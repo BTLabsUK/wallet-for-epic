@@ -1,0 +1,3869 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppLocalizationsRu extends AppLocalizations {
+  AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appTitle => 'Кошелёк Epic Cash';
+
+  @override
+  String get commonCancel => 'Отмена';
+
+  @override
+  String get commonClose => 'Закрыть';
+
+  @override
+  String get noticeLevelInfo => 'Информация';
+
+  @override
+  String get noticeLevelSuccess => 'Готово';
+
+  @override
+  String get noticeLevelWarning => 'Предупреждение';
+
+  @override
+  String get noticeLevelError => 'Ошибка';
+
+  @override
+  String get commonContinue => 'Продолжить';
+
+  @override
+  String get commonCopy => 'Копировать';
+
+  @override
+  String get commonDelete => 'Удалить';
+
+  @override
+  String get commonDone => 'Готово';
+
+  @override
+  String get commonError => 'Ошибка';
+
+  @override
+  String get commonOk => 'ОК';
+
+  @override
+  String get commonPaste => 'Вставить';
+
+  @override
+  String get commonRetry => 'Повторить';
+
+  @override
+  String get commonSave => 'Сохранить';
+
+  @override
+  String get commonShare => 'Поделиться';
+
+  @override
+  String get commonUnknown => 'Неизвестно';
+
+  @override
+  String get passwordShow => 'Показать пароль';
+
+  @override
+  String get passwordHide => 'Скрыть пароль';
+
+  @override
+  String get slateCopyTooltip => 'Копировать текст транзакции';
+
+  @override
+  String get slateCopied => 'Текст транзакции скопирован';
+
+  @override
+  String get slatePastedTitle => 'Вставленный платёж';
+
+  @override
+  String get slateCopyReply => 'Копировать ответ';
+
+  @override
+  String get biometricPromptTitle => 'Разблокировать кошелёк';
+
+  @override
+  String get biometricPromptSubtitle =>
+      'Подтвердите отпечатком пальца или лицом';
+
+  @override
+  String get biometricPromptUsePin => 'Ввести PIN-код';
+
+  @override
+  String get amountEnterExample => 'Введите сумму, например 1,5';
+
+  @override
+  String amountTooManyDecimals(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не более $count знака после запятой',
+      many: 'Не более $count знаков после запятой',
+      few: 'Не более $count знаков после запятой',
+      one: 'Не более $count знака после запятой',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dateWithTime(String date, String time) {
+    return '$date, $time';
+  }
+
+  @override
+  String get dateToday => 'Сегодня';
+
+  @override
+  String get dateYesterday => 'Вчера';
+
+  @override
+  String get txMiningReward => 'Награда за майнинг';
+
+  @override
+  String get txRestoredFunds => 'Восстановленные средства';
+
+  @override
+  String get txOutgoingPayment => 'Исходящий платёж';
+
+  @override
+  String get txIncomingPayment => 'Входящий платёж';
+
+  @override
+  String get txStatusWaitingRecipient => 'Ждёт получателя';
+
+  @override
+  String get txStatusWaitingSender => 'Ждёт отправителя';
+
+  @override
+  String txStatusConfirming(int count, int target) {
+    return 'Подтверждение $count/$target';
+  }
+
+  @override
+  String get txStatusCompleted => 'Завершён';
+
+  @override
+  String get txStatusCancelled => 'Отменён';
+
+  @override
+  String get txStatusFromBackup => 'Из резервной копии, статус неизвестен';
+
+  @override
+  String get txIconCancelled => 'Отменён';
+
+  @override
+  String get txIconIncoming => 'Входящий';
+
+  @override
+  String get txIconOutgoing => 'Исходящий';
+
+  @override
+  String get txSpokenHiddenAmount => 'сумма скрыта';
+
+  @override
+  String txSpokenMiningReward(String amount) {
+    return 'Награда за майнинг: $amount';
+  }
+
+  @override
+  String txSpokenRestoredFunds(String amount) {
+    return 'Восстановленные средства: $amount';
+  }
+
+  @override
+  String txSpokenCancelledSend(String amount) {
+    return 'Отменённая отправка: $amount';
+  }
+
+  @override
+  String txSpokenCancelledSendTo(String amount, String who) {
+    return 'Отменённая отправка: $amount, получатель: $who';
+  }
+
+  @override
+  String txSpokenCancelledReceive(String amount) {
+    return 'Отменённое получение: $amount';
+  }
+
+  @override
+  String txSpokenCancelledReceiveFrom(String amount, String who) {
+    return 'Отменённое получение: $amount, отправитель: $who';
+  }
+
+  @override
+  String txSpokenSending(String amount) {
+    return 'Отправка: $amount';
+  }
+
+  @override
+  String txSpokenSendingTo(String amount, String who) {
+    return 'Отправка: $amount, получатель: $who';
+  }
+
+  @override
+  String txSpokenReceiving(String amount) {
+    return 'Получение: $amount';
+  }
+
+  @override
+  String txSpokenReceivingFrom(String amount, String who) {
+    return 'Получение: $amount, отправитель: $who';
+  }
+
+  @override
+  String txSpokenSent(String amount) {
+    return 'Отправлено: $amount';
+  }
+
+  @override
+  String txSpokenSentTo(String amount, String who) {
+    return 'Отправлено: $amount, получатель: $who';
+  }
+
+  @override
+  String txSpokenReceived(String amount) {
+    return 'Получено: $amount';
+  }
+
+  @override
+  String txSpokenReceivedFrom(String amount, String who) {
+    return 'Получено: $amount, отправитель: $who';
+  }
+
+  @override
+  String txSpokenRow(String what, String status, String date) {
+    return '$what, $status, $date';
+  }
+
+  @override
+  String get errorInvalidMnemonic =>
+      'Неверная фраза восстановления. Проверьте каждое слово и порядок слов.';
+
+  @override
+  String get errorWrongPassword => 'Неверный пароль.';
+
+  @override
+  String get errorWalletAlreadyExists =>
+      'Кошелёк для этой сети уже существует.';
+
+  @override
+  String get errorWalletNotFound => 'Кошелёк для этой сети не найден.';
+
+  @override
+  String get errorNodeUnreachable =>
+      'Не удаётся подключиться к узлу. Проверьте адрес узла и подключение к сети.';
+
+  @override
+  String get errorNotEnoughFunds =>
+      'Недостаточно доступных средств для этой суммы с учётом комиссии.';
+
+  @override
+  String get errorInvalidSlate =>
+      'Этот текст транзакции не подходит для данного шага. Проверьте, что он вставлен целиком.';
+
+  @override
+  String get errorInvalidInput => 'Неверные данные.';
+
+  @override
+  String get errorTransportFailed => 'Не удалось связаться с получателем.';
+
+  @override
+  String get errorChainBusy =>
+      'Кошелёк ещё занят в другой сети. Подождите немного и повторите попытку или перезапустите приложение.';
+
+  @override
+  String get errorWalletBusy =>
+      'Кошелёк ещё завершает задачу. Повторите попытку чуть позже.';
+
+  @override
+  String get errorPaymentExpired =>
+      'Ответ на этот платёж пришёл слишком поздно, поэтому платёж отменён. Ничего не отправлено.';
+
+  @override
+  String get errorIo => 'Не удалось прочитать или записать файлы кошелька.';
+
+  @override
+  String get errorOther => 'Ошибка кошелька.';
+
+  @override
+  String get errorScanFailed => 'Ошибка сканирования.';
+
+  @override
+  String get errorUnexpected => 'Непредвиденная ошибка. Повторите попытку.';
+
+  @override
+  String get errorHistoryNotOurs =>
+      'Это не файл истории, экспортированный этим приложением.';
+
+  @override
+  String get errorHistoryNewer =>
+      'Этот файл истории создан более новой версией приложения.';
+
+  @override
+  String get errorHistoryDamaged => 'Этот файл истории повреждён.';
+
+  @override
+  String get errorHistoryOtherWallet =>
+      'Этот файл истории относится к другому кошельку.';
+
+  @override
+  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
+    return 'Этот файл истории из сети $fileNetwork, а этот кошелёк работает в сети $walletNetwork.';
+  }
+
+  @override
+  String get networkMainnet => 'Mainnet';
+
+  @override
+  String get networkFloonet => 'Floonet';
+
+  @override
+  String get networkUsernet => 'Usernet';
+
+  @override
+  String get networkMainnetDescription =>
+      'Основная сеть Epic Cash с настоящими монетами.';
+
+  @override
+  String get networkFloonetDescription =>
+      'Публичная тестовая сеть, чтобы попробовать приложение. Её монеты ничего не стоят; бесплатные можно получить на floo-explorer.btlabs.uk.';
+
+  @override
+  String get networkUsernetDescription =>
+      'Тестовая сеть на этом компьютере, для разработчиков.';
+
+  @override
+  String networkTestSuffix(String network) {
+    return ' ($network, тестовые монеты)';
+  }
+
+  @override
+  String get autoLockNever => 'Никогда';
+
+  @override
+  String get autoLockImmediately => 'Сразу';
+
+  @override
+  String autoLockAfterMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Через $minutes минуты',
+      many: 'Через $minutes минут',
+      few: 'Через $minutes минуты',
+      one: 'Через $minutes минуту',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanStarting => 'Запуск сканирования';
+
+  @override
+  String scanProgress(int percent) {
+    return 'Сканирование блокчейна ($percent%)';
+  }
+
+  @override
+  String get scanComplete => 'Сканирование завершено';
+
+  @override
+  String get languageSetting => 'Язык';
+
+  @override
+  String get languageSystem => 'Как в системе';
+
+  @override
+  String get currencyUsd => 'Доллар США';
+
+  @override
+  String get currencyEur => 'Евро';
+
+  @override
+  String get currencyGbp => 'Британский фунт';
+
+  @override
+  String get currencyBtc => 'Биткоин';
+
+  @override
+  String get currencyJpy => 'Японская иена';
+
+  @override
+  String get currencyCny => 'Китайский юань';
+
+  @override
+  String get currencyCad => 'Канадский доллар';
+
+  @override
+  String get currencyAud => 'Австралийский доллар';
+
+  @override
+  String get currencyChf => 'Швейцарский франк';
+
+  @override
+  String get currencyInr => 'Индийская рупия';
+
+  @override
+  String get currencyBrl => 'Бразильский реал';
+
+  @override
+  String get currencyKrw => 'Южнокорейская вона';
+
+  @override
+  String get currencyPln => 'Польский злотый';
+
+  @override
+  String get currencyTry => 'Турецкая лира';
+
+  @override
+  String txDetailsWaitingTooLong(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Платёж ждёт уже $_temp0. Сервер epicbox удаляет платежи через 7 дней, поэтому этот платёж уже не завершится. Отмените его, чтобы разблокировать средства, а затем отправьте снова.';
+  }
+
+  @override
+  String get txDetailsWaitingEpicbox =>
+      'Отправлено в epicbox получателя. Платёж завершится, когда кошелёк получателя появится в сети. До этого или до отмены ваши средства остаются заблокированными.';
+
+  @override
+  String get txDetailsWaitingRecipient =>
+      'Ожидается ответ получателя с файлом транзакции. До этого или до отмены ваши средства остаются заблокированными.';
+
+  @override
+  String get txDetailsWaitingSender =>
+      'Вы приняли этот платёж. Он будет выполнен, когда отправитель завершит его и опубликует в сети.';
+
+  @override
+  String get txDetailsPublished =>
+      'Опубликовано в сети. Ожидается первое подтверждение.';
+
+  @override
+  String get txDetailsWaitingConfirmation => 'Ожидается подтверждение сетью.';
+
+  @override
+  String txDetailsConfirmingMinutes(
+    String height,
+    int count,
+    int target,
+    int minutes,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target подтверждения',
+      many: '$target подтверждений',
+      few: '$target подтверждений',
+      one: '$target подтверждения',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes минуты',
+      many: '$minutes минут',
+      few: '$minutes минуты',
+      one: '$minutes минуту',
+    );
+    return 'В блоке $height. $count из $_temp0; станет окончательным примерно через $_temp1.';
+  }
+
+  @override
+  String txDetailsConfirmingHours(
+    String height,
+    int count,
+    int target,
+    int hours,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target подтверждения',
+      many: '$target подтверждений',
+      few: '$target подтверждений',
+      one: '$target подтверждения',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours часа',
+      many: '$hours часов',
+      few: '$hours часа',
+      one: '$hours час',
+    );
+    return 'В блоке $height. $count из $_temp0; станет окончательным примерно через $_temp1.';
+  }
+
+  @override
+  String txDetailsConfirmingDays(
+    String height,
+    int count,
+    int target,
+    int days,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target подтверждения',
+      many: '$target подтверждений',
+      few: '$target подтверждений',
+      one: '$target подтверждения',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'В блоке $height. $count из $_temp0; станет окончательным примерно через $_temp1.';
+  }
+
+  @override
+  String get txDetailsCompleted => 'Завершено.';
+
+  @override
+  String txDetailsCompletedInBlock(String height) {
+    return 'Завершено в блоке $height.';
+  }
+
+  @override
+  String get txDetailsCancelledByUser =>
+      'Отменено. Ничего не отправлено, средства снова доступны.';
+
+  @override
+  String get txDetailsCancelledReleased =>
+      'Сеть так и не приняла этот платёж, поэтому его средства разблокированы. Прежде чем отправлять снова, убедитесь, что получатель его не получил.';
+
+  @override
+  String get txDetailsCancelledNotOnChain =>
+      'Платёж не попал в сеть за 14 дней, поэтому кошелёк отменил его. Прежде чем отправлять снова, убедитесь, что получатель его не получил.';
+
+  @override
+  String get txDetailsCancelledUnanswered =>
+      'Получатель не ответил за 14 дней, поэтому кошелёк отменил платёж. Ничего не отправлено, средства снова доступны.';
+
+  @override
+  String get txDetailsCancelledLateAnswer =>
+      'Получатель ответил после 14-дневного срока, поэтому кошелёк отменил платёж вместо завершения. Ничего не отправлено, средства снова доступны.';
+
+  @override
+  String get txDetailsCancelledUndelivered =>
+      'Платёж не удалось доставить получателю, поэтому кошелёк сразу отменил его. Ничего не отправлено, средства снова доступны.';
+
+  @override
+  String get txDetailsCancelledIncoming => 'Отменено. Этот платёж не поступит.';
+
+  @override
+  String get txDetailsFromBackup =>
+      'Этот платёж взят из резервной копии истории и не был завершён на момент её создания. У этого кошелька нет собственной записи о нём, поэтому неизвестно, завершился ли он. Ничего не заблокировано.';
+
+  @override
+  String txDetailsCancelsAtBlock(String height) {
+    return 'Автоматически отменится, если не завершится к блоку $height.';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes минуты',
+      many: '$minutes минут',
+      few: '$minutes минуты',
+      one: '$minutes минуту',
+    );
+    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours часа',
+      many: '$hours часов',
+      few: '$hours часа',
+      one: '$hours час',
+    );
+    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInDays(String height, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+  }
+
+  @override
+  String txDetailsExpiredAtBlock(String height) {
+    return 'Срок истёк на блоке $height. Кошелёк отменит платёж при следующем обновлении.';
+  }
+
+  @override
+  String get txDetailsTitle => 'Платёж';
+
+  @override
+  String get txDetailsLoading => 'Загрузка';
+
+  @override
+  String get txDetailsGone => 'Этого платежа больше нет в кошельке.';
+
+  @override
+  String get txDetailsWorking => 'Выполняется';
+
+  @override
+  String get txDetailsAmountHidden => 'Сумма скрыта';
+
+  @override
+  String get txDetailsNotConfirmedYet => 'Пока не подтверждено';
+
+  @override
+  String get txDetailsStuckBody =>
+      'Сеть ещё не приняла этот платёж. Повторная отправка безопасна: один и тот же платёж не может пройти дважды.';
+
+  @override
+  String get txDetailsBroadcastAgain => 'Отправить повторно';
+
+  @override
+  String get txDetailsBroadcastAgainDone =>
+      'Отправлено повторно. Подтверждение ожидается в течение нескольких минут.';
+
+  @override
+  String get txDetailsRefusedBody =>
+      'Сеть отклонила этот платёж, и он не попал в блокчейн. Вы можете разблокировать средства, которые он удерживает.';
+
+  @override
+  String get txDetailsReleaseFunds => 'Разблокировать средства';
+
+  @override
+  String get txDetailsReleaseTitle => 'Разблокировать средства?';
+
+  @override
+  String get txDetailsReleaseBody =>
+      'Делайте это, только если платёж точно не подтвердится. Если он всё же подтвердится, баланс может отображаться неверно до повторного сканирования.';
+
+  @override
+  String get txDetailsReleaseKeepWaiting => 'Подождать ещё';
+
+  @override
+  String get txDetailsFundsReleased => 'Средства разблокированы';
+
+  @override
+  String get txDetailsCancelPayment => 'Отменить платёж';
+
+  @override
+  String get txDetailsCancelTitle => 'Отменить платёж?';
+
+  @override
+  String get txDetailsCancelReceiveBody =>
+      'Отправитель ещё может завершить этот платёж. Если это произойдёт после отмены, платёж не отобразится до повторного сканирования.';
+
+  @override
+  String get txDetailsCancelSendBody =>
+      'Отменить этот платёж и разблокировать его средства? Делайте это, только если получатель его не завершил.';
+
+  @override
+  String get txDetailsCancelKeep => 'Оставить';
+
+  @override
+  String get txDetailsPaymentCancelled => 'Платёж отменён';
+
+  @override
+  String get txDetailsDate => 'Дата';
+
+  @override
+  String get txDetailsCreated => 'Создан';
+
+  @override
+  String get txDetailsSentTo => 'Получатель';
+
+  @override
+  String get txDetailsReceivedFrom => 'Отправитель';
+
+  @override
+  String get txDetailsCopyAddress => 'Копировать адрес';
+
+  @override
+  String get txDetailsAddressCopied => 'Адрес скопирован';
+
+  @override
+  String get txDetailsAddToContacts => 'Добавить в контакты';
+
+  @override
+  String get txDetailsSendAgain => 'Отправить ещё раз';
+
+  @override
+  String get txDetailsFee => 'Комиссия';
+
+  @override
+  String get txDetailsNoteLabel => 'Заметка';
+
+  @override
+  String get txDetailsPrivateNoteLabel =>
+      'Личная заметка, только на этом устройстве';
+
+  @override
+  String get txDetailsMessageFromSender => 'Сообщение отправителя';
+
+  @override
+  String get txDetailsMessageFromRecipient => 'Сообщение получателя';
+
+  @override
+  String get txDetailsYourMessage => 'Ваше сообщение';
+
+  @override
+  String get txDetailsNoNote =>
+      'Заметки нет. Добавьте её, чтобы помнить, за что этот платёж.';
+
+  @override
+  String get txDetailsAddNote => 'Добавить заметку';
+
+  @override
+  String get txDetailsEditNote => 'Изменить заметку';
+
+  @override
+  String get txDetailsNoteDialogTitle => 'Заметка';
+
+  @override
+  String get txDetailsNoteHelper =>
+      'Хранится только на этом устройстве и в ваших резервных копиях истории.';
+
+  @override
+  String get txDetailsNoteSaved => 'Заметка сохранена';
+
+  @override
+  String get txDetailsNoteRemoved => 'Заметка удалена';
+
+  @override
+  String get txDetailsExplorerLink =>
+      'Копировать ссылку на обозреватель блоков';
+
+  @override
+  String get txDetailsExplorerLinkCopy =>
+      'Копировать ссылку на обозреватель блоков';
+
+  @override
+  String get txDetailsLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get txDetailsTechnical => 'Технические сведения';
+
+  @override
+  String get txDetailsBlockHeight => 'Высота блока';
+
+  @override
+  String get txDetailsSlateId => 'ID слейта';
+
+  @override
+  String get txDetailsSlateIdCopy => 'Копировать ID слейта';
+
+  @override
+  String get txDetailsSlateIdCopied => 'ID слейта скопирован';
+
+  @override
+  String get txDetailsKernel => 'Ядро';
+
+  @override
+  String get txDetailsKernelCopy => 'Копировать ядро';
+
+  @override
+  String get txDetailsKernelCopied => 'Ядро скопировано';
+
+  @override
+  String get txDetailsOutputCommitment => 'Коммитмент выхода';
+
+  @override
+  String get txDetailsOutputCommitmentCopy => 'Копировать коммитмент выхода';
+
+  @override
+  String get txDetailsOutputCommitmentCopied => 'Коммитмент выхода скопирован';
+
+  @override
+  String txDetailsOutputCommitmentNumbered(int number) {
+    return 'Коммитмент выхода $number';
+  }
+
+  @override
+  String txDetailsOutputCommitmentNumberedCopy(int number) {
+    return 'Копировать коммитмент выхода $number';
+  }
+
+  @override
+  String txDetailsOutputCommitmentNumberedCopied(int number) {
+    return 'Коммитмент выхода $number скопирован';
+  }
+
+  @override
+  String get txDetailsExpiryHeight => 'Высота истечения срока';
+
+  @override
+  String get txDetailsLocalId => 'Локальный ID';
+
+  @override
+  String get txDetailsSourceRestored =>
+      'Найден при сканировании блокчейна. Такие сведения, как отправитель и комиссия, в блокчейне не хранятся; импортируйте резервную копию истории, чтобы восстановить их.';
+
+  @override
+  String get txDetailsSourceImported =>
+      'Импортирован из резервной копии истории. У этого кошелька нет собственной записи о нём, поэтому его статус может быть устаревшим.';
+
+  @override
+  String get historyTitle => 'История';
+
+  @override
+  String get historyLoading => 'Загрузка платежей';
+
+  @override
+  String get historyRefreshing => 'Обновление';
+
+  @override
+  String get historySearchLabel => 'Поиск';
+
+  @override
+  String get historySearchHint => 'Заметка, контакт, адрес или сумма';
+
+  @override
+  String get historyClearSearch => 'Очистить поиск';
+
+  @override
+  String get historyFilterAll => 'Все';
+
+  @override
+  String get historyFilterSent => 'Отправленные';
+
+  @override
+  String get historyFilterReceived => 'Полученные';
+
+  @override
+  String get historyFilterPending => 'Ожидающие';
+
+  @override
+  String get historyFilterCancelled => 'Отменённые';
+
+  @override
+  String get historySectionPending => 'В ожидании';
+
+  @override
+  String get historyEmpty =>
+      'Пока пусто. Здесь появятся отправленные и полученные платежи.';
+
+  @override
+  String get historyNoSent => 'Нет отправленных платежей.';
+
+  @override
+  String get historyNoReceived => 'Нет полученных платежей.';
+
+  @override
+  String get historyNoPending => 'Нет ожидающих платежей.';
+
+  @override
+  String get historyNoCancelled => 'Нет отменённых платежей.';
+
+  @override
+  String historyNoMatch(String query) {
+    return 'По запросу «$query» ничего не найдено.';
+  }
+
+  @override
+  String get historyBackupSaveDialogTitle => 'Сохранить историю платежей';
+
+  @override
+  String get historyBackupOpenDialogTitle => 'Открыть резервную копию истории';
+
+  @override
+  String get historyBackupFileTooLarge =>
+      'Этот файл слишком большой для резервной копии.';
+
+  @override
+  String get historyBackupShare => 'Поделиться';
+
+  @override
+  String get historyBackupShareSubtitle =>
+      'Сохраните копию вне телефона, например в почте или облаке';
+
+  @override
+  String get historyBackupSaveToDevice => 'Сохранить на устройстве';
+
+  @override
+  String get historyBackupSaveToDeviceSubtitle =>
+      'Имеет смысл, только если вы также скопируете файл с телефона.';
+
+  @override
+  String historyBackupSaved(String fileName) {
+    return 'Сохранено: $fileName';
+  }
+
+  @override
+  String get historyBackupExportTitle => 'Экспорт резервной копии истории';
+
+  @override
+  String get historyBackupExportNote =>
+      'Резервная копия истории содержит платежи на текущий момент. После новых платежей экспортируйте её снова.';
+
+  @override
+  String get historyBackupCsvTitle => 'Экспорт в CSV';
+
+  @override
+  String get historyBackupCsvWarning =>
+      'Файл CSV не зашифрован. Любой, кто его получит, увидит ваши суммы, даты, адреса и заметки. Импортировать его обратно нельзя; для этого используйте «Экспорт резервной копии истории».';
+
+  @override
+  String get historyBackupCsvConfirm => 'Экспортировать CSV';
+
+  @override
+  String get historyBackupImportedTitle => 'История импортирована';
+
+  @override
+  String historyBackupImportFailed(String reason) {
+    return 'История не импортирована. $reason';
+  }
+
+  @override
+  String get historyBackupImportNothingNew =>
+      'В резервной копии нет ничего нового.';
+
+  @override
+  String historyBackupImportMerged(int merged) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportAdded(int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedAdded(int merged, int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportSkipped(int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedSkipped(int merged, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportAddedSkipped(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedSkipped(
+    int merged,
+    int added,
+    int skipped,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportContacts(int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedContacts(int merged, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportAddedContacts(int added, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedContacts(
+    int merged,
+    int added,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportSkippedContacts(int skipped, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedSkippedContacts(
+    int merged,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportAddedSkippedContacts(
+    int added,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedSkippedContacts(
+    int merged,
+    int added,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: '$merged платежа дополнены данными из копии',
+      many: '$merged платежей дополнены данными из копии',
+      few: '$merged платежа дополнены данными из копии',
+      one: '$merged платёж дополнен данными из копии',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added старых платежа добавлены',
+      many: '$added старых платежей добавлены',
+      few: '$added старых платежа добавлены',
+      one: '$added старый платёж добавлен',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped записи уже были в кошельке',
+      many: '$skipped записей уже были в кошельке',
+      few: '$skipped записи уже были в кошельке',
+      one: '$skipped запись уже была в кошельке',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: '$contacts контакта добавлены',
+      many: '$contacts контактов добавлены',
+      few: '$contacts контакта добавлены',
+      one: '$contacts контакт добавлен',
+    );
+    return '$_temp0, $_temp1, $_temp2, $_temp3.';
+  }
+
+  @override
+  String get homeLockTooltip => 'Заблокировать кошелёк';
+
+  @override
+  String get shellTitle => 'Epic Cash';
+
+  @override
+  String get demoWelcomeTitle => 'Попробуйте Epic Cash';
+
+  @override
+  String get demoWelcomeLine =>
+      'Настоящий кошелёк с бесплатными тестовыми монетами, которые ничего не стоят. Он удаляется через 24 часа.';
+
+  @override
+  String get demoStart => 'Начать демо';
+
+  @override
+  String get demoEndedTitle => 'Ваше демо закончилось';
+
+  @override
+  String get demoEndedBody => 'Его кошелёк и тестовые монеты удалены.';
+
+  @override
+  String get demoStartAgain => 'Начать заново';
+
+  @override
+  String demoEndsAt(String time) {
+    return 'Ваше демо закончится $time. Тогда его кошелёк и тестовые монеты будут удалены.';
+  }
+
+  @override
+  String get demoEndingSoon =>
+      'Ваше демо закончится через 30 минут. Тогда его кошелёк и тестовые монеты будут удалены.';
+
+  @override
+  String get demoTestCoins => 'Получить тестовые монеты';
+
+  @override
+  String get demoTestCoinsPaid =>
+      'Тестовые монеты в пути. Они придут через минуту-две.';
+
+  @override
+  String demoTestCoinsCooldown(int seconds) {
+    return 'Крану нужна пауза. Попробуйте снова через $seconds с.';
+  }
+
+  @override
+  String get demoTestCoinsFailed =>
+      'На этот раз кран ничего не отправил. Попробуйте снова через минуту.';
+
+  @override
+  String get demoEnd => 'Завершить демо';
+
+  @override
+  String get demoEndTitle => 'Завершить демо?';
+
+  @override
+  String get demoEndBody =>
+      'Демо-кошелёк и его тестовые монеты будут удалены сейчас. Потом можно начать новое демо.';
+
+  @override
+  String get demoServerUnreachable =>
+      'Не удаётся связаться с демо-сервером. Проверьте подключение и попробуйте снова.';
+
+  @override
+  String demoStartFull(int minutes) {
+    return 'Сейчас демо заполнено. Попробуйте снова через $minutes мин.';
+  }
+
+  @override
+  String demoStartTooMany(int minutes) {
+    return 'Из вашей сети запущено слишком много демо. Попробуйте снова через $minutes мин.';
+  }
+
+  @override
+  String get demoConnectionLost => 'Соединение потеряно, переподключение.';
+
+  @override
+  String get demoConnectionBack => 'Соединение восстановлено.';
+
+  @override
+  String get homeSettingsTooltip => 'Настройки';
+
+  @override
+  String get homeSettingsUpdateTooltip => 'Настройки: доступно обновление';
+
+  @override
+  String get homeSendButton => 'Отправить';
+
+  @override
+  String get shellWalletTab => 'Кошелёк';
+
+  @override
+  String get homeReceiveButton => 'Получить';
+
+  @override
+  String get homeScanTooltip => 'Сканировать QR-код для отправки';
+
+  @override
+  String get homeRecentActivity => 'Последние операции';
+
+  @override
+  String get homeSeeAll => 'Все';
+
+  @override
+  String get homeBackedUpNotice => 'Фраза восстановления сохранена';
+
+  @override
+  String get homeNoticeView => 'Открыть';
+
+  @override
+  String get homePushNotice =>
+      'В вашем epicbox ждёт платёж. Он поступит, как только приложение подключится.';
+
+  @override
+  String get homeNoticeReceived =>
+      'Платёж в пути. Он поступит, когда отправитель его завершит.';
+
+  @override
+  String homeNoticeReceivedFrom(String who) {
+    return '$who отправляет вам платёж. Он поступит, когда отправитель его завершит.';
+  }
+
+  @override
+  String homeNoticeReceivedAmount(String amount) {
+    return '$amount в пути. Платёж поступит, когда отправитель его завершит.';
+  }
+
+  @override
+  String homeNoticeReceivedAmountFrom(String amount, String who) {
+    return '$who отправляет вам $amount. Платёж поступит, когда отправитель его завершит.';
+  }
+
+  @override
+  String get homeNoticeFinished => 'Платёж завершён. Ожидаются подтверждения.';
+
+  @override
+  String homeNoticeFinishedTo(String who) {
+    return 'Платёж завершён, получатель: $who. Ожидаются подтверждения.';
+  }
+
+  @override
+  String get homeNoticeRepeated =>
+      'Этот платёж уже принят. Отправитель снова получил тот же ответ; второго платежа не будет.';
+
+  @override
+  String homeNoticeRepeatedFrom(String who) {
+    return 'Платёж от $who уже принят. Отправитель снова получил тот же ответ; второго платежа не будет.';
+  }
+
+  @override
+  String get homeNoticeDelayed =>
+      'Не удаётся подключиться к узлу. Платёж будет завершён, как только это станет возможно.';
+
+  @override
+  String get homeNoticeRelayProblem =>
+      'Сервер epicbox сообщил о проблеме. Пробуем снова.';
+
+  @override
+  String get homeNoticePaymentFailed => 'Не удалось завершить платёж.';
+
+  @override
+  String get homeBackupCardText => 'Сохраните фразу восстановления.';
+
+  @override
+  String get homeBackupCardButton => 'Сохранить';
+
+  @override
+  String get homeBackupCardDismiss => 'Скрыть';
+
+  @override
+  String homeHistoryNotBackedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа не входят в резервную копию истории',
+      many: '$count платежей не входят в резервную копию истории',
+      few: '$count платежа не входят в резервную копию истории',
+      one: '$count платёж не входит в резервную копию истории',
+    );
+    return '$_temp0. Фраза восстановления вернёт только баланс.';
+  }
+
+  @override
+  String homeHistoryChangedSinceBackup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count платежа добавлены или изменены после последней резервной копии истории',
+      many:
+          '$count платежей добавлены или изменены после последней резервной копии истории',
+      few:
+          '$count платежа добавлены или изменены после последней резервной копии истории',
+      one:
+          '$count платёж добавлен или изменён после последней резервной копии истории',
+    );
+    return '$_temp0. Фраза восстановления вернёт только баланс.';
+  }
+
+  @override
+  String get homeHistoryReminderNotNow => 'Не сейчас';
+
+  @override
+  String get homeHistoryExportButton => 'Экспортировать копию';
+
+  @override
+  String get homeBalanceSpendable => 'Доступно';
+
+  @override
+  String get balanceHelpLabel => 'Что означают эти балансы';
+
+  @override
+  String get balanceTotal => 'Всего';
+
+  @override
+  String balanceHelpRow(String label, String amount) {
+    return '$label: $amount';
+  }
+
+  @override
+  String get balanceTotalHelp => 'Всё в этом кошельке, доступное и нет.';
+
+  @override
+  String get homeBalanceHiddenLabel => 'Баланс скрыт';
+
+  @override
+  String get homeShowBalances => 'Показать баланс';
+
+  @override
+  String get homeHideBalances => 'Скрыть баланс';
+
+  @override
+  String get homeBalanceConfirming => 'Подтверждается';
+
+  @override
+  String get balanceConfirmingHelp =>
+      'В блокчейне, ждёт достаточно подтверждений.';
+
+  @override
+  String get homeBalanceNotOnChain => 'Ещё не в блокчейне';
+
+  @override
+  String get balanceNotOnChainHelp =>
+      'Платежи вам, которые отправитель ещё не завершил или которые ещё не попали в блок, и сдача с ваших отправок. Учитываются только после попадания в блок: просто предложенный платёж может так и не прийти.';
+
+  @override
+  String get homeBalanceLocked => 'Заблокировано текущим платежом';
+
+  @override
+  String get balanceLockedHelp =>
+      'Зарезервировано для начатого платежа; сдача вернётся после его завершения.';
+
+  @override
+  String get homeBalanceImmature => 'Награды за майнинг (пока недоступны)';
+
+  @override
+  String get balanceImmatureHelp =>
+      'Награды за майнинг ждут определённое число блоков, прежде чем их можно потратить.';
+
+  @override
+  String get balanceLineAllConfirmed => 'Всё подтверждено';
+
+  @override
+  String get balanceLineNothingYet => 'Пока ничего нет';
+
+  @override
+  String get homeSyncSyncing => 'Синхронизация…';
+
+  @override
+  String homeSyncSyncingPercent(int percent) {
+    return 'Синхронизация… $percent%';
+  }
+
+  @override
+  String get homeSyncNodeUnreachable =>
+      'Узел недоступен. Баланс может быть устаревшим.';
+
+  @override
+  String get homeSyncNotValidated =>
+      'Не проверено узлом. Баланс может быть устаревшим.';
+
+  @override
+  String get homeSyncUpToDate => 'Актуально.';
+
+  @override
+  String get homeSyncContactingNode => 'Подключение к узлу…';
+
+  @override
+  String get statusNodeOnline => 'Узел в сети';
+
+  @override
+  String get statusNodeSyncing => 'Синхронизация узла';
+
+  @override
+  String statusNodeSyncingPercent(int percent) {
+    return 'Синхронизация узла $percent%';
+  }
+
+  @override
+  String get statusNodeConnecting => 'Подключение к узлу';
+
+  @override
+  String get statusNodeOffline => 'Узел не в сети';
+
+  @override
+  String get statusEpicboxOnline => 'epicbox в сети';
+
+  @override
+  String get statusEpicboxConnecting => 'Подключение к epicbox';
+
+  @override
+  String get statusEpicboxOffline => 'epicbox не в сети';
+
+  @override
+  String statusNodeTestNetwork(String network) {
+    return '$network, тестовые монеты';
+  }
+
+  @override
+  String statusNodeHost(Object host) {
+    return 'Узел: $host';
+  }
+
+  @override
+  String statusNodeVersion(Object version) {
+    return 'Версия узла $version';
+  }
+
+  @override
+  String statusRelay(Object relay) {
+    return 'Сервер: $relay';
+  }
+
+  @override
+  String get homeEpicboxOffline => 'Epicbox недоступен, переподключение.';
+
+  @override
+  String get homeEpicboxConnecting => 'Подключение к epicbox…';
+
+  @override
+  String homeSyncedAtBlock(String height) {
+    return 'Синхронизировано на блоке $height';
+  }
+
+  @override
+  String homePendingTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа ждут ответа получателей',
+      many: '$count платежей ждут ответа получателей',
+      few: '$count платежа ждут ответа получателей',
+      one: '$count платёж ждёт ответа получателя',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homePendingBody(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$amount ждёт ответа кошельков получателей. До тех пор средства заблокированы. Если кто-то не ответит, откройте платёж и нажмите «Отменить платёж».',
+      many:
+          '$amount ждёт ответа кошельков получателей. До тех пор средства заблокированы. Если кто-то не ответит, откройте платёж и нажмите «Отменить платёж».',
+      few:
+          '$amount ждёт ответа кошельков получателей. До тех пор средства заблокированы. Если кто-то не ответит, откройте платёж и нажмите «Отменить платёж».',
+      one:
+          '$amount ждёт ответа кошелька получателя. До тех пор средства заблокированы. Если ответа не будет, откройте платёж и нажмите «Отменить платёж».',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homePendingWhy => 'Почему задержка?';
+
+  @override
+  String homePendingView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Открыть все',
+      many: 'Открыть все',
+      few: 'Открыть все',
+      one: 'Открыть',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeNoPayments => 'Платежей пока нет.';
+
+  @override
+  String get invoicesTitle => 'Счета';
+
+  @override
+  String invoicesEntryTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Счета, $count ждут',
+      many: 'Счета, $count ждут',
+      few: 'Счета, $count ждут',
+      one: 'Счета, $count ждёт',
+      zero: 'Счета',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get invoicesChecking => 'Проверка счетов';
+
+  @override
+  String get invoicesEmpty =>
+      'Нет ожидающих счетов. Когда доверенный сервис выставит вам счёт, он появится здесь. Ничего не оплачивается без вашего одобрения.';
+
+  @override
+  String get invoicesUnnamedService => 'Сервис без названия';
+
+  @override
+  String invoiceTimeLeftHours(int hours, int minutes) {
+    return 'Осталось $hours ч $minutes мин';
+  }
+
+  @override
+  String invoiceTimeLeftMinutes(int minutes) {
+    return 'Осталось $minutes мин';
+  }
+
+  @override
+  String get invoiceTimeLeftUnderMinute => 'Осталось меньше минуты';
+
+  @override
+  String get invoiceExpired => 'Срок этого счёта истёк. Ничего не оплачено.';
+
+  @override
+  String get invoiceGone => 'Этот счёт больше не открыт. Ничего не оплачено.';
+
+  @override
+  String get invoiceReviewTitle => 'Проверка счёта';
+
+  @override
+  String invoiceReviewAsks(String service) {
+    return 'Сервис $service просит оплатить';
+  }
+
+  @override
+  String get invoiceReviewMessageLabel => 'Сообщение от сервиса';
+
+  @override
+  String get invoiceReviewNote =>
+      'Кошелёк добавит сетевую комиссию. Ничего не оплачивается, пока вы не одобрите.';
+
+  @override
+  String get invoiceApprove => 'Одобрить и оплатить';
+
+  @override
+  String get invoiceDecline => 'Отклонить';
+
+  @override
+  String get invoicePinReason => 'Введите PIN, чтобы оплатить этот счёт.';
+
+  @override
+  String get invoiceDeclineTitle => 'Отклонить этот счёт?';
+
+  @override
+  String invoiceDeclineBody(String service) {
+    return 'Сервис $service узнает, что вы отказались. Ничего не оплачивается.';
+  }
+
+  @override
+  String get invoiceDeclineKeep => 'Оставить';
+
+  @override
+  String get invoiceDeclinedNotice => 'Счёт отклонён.';
+
+  @override
+  String invoicePaidNotice(String service) {
+    return 'Оплачено. Сервис $service завершает платёж.';
+  }
+
+  @override
+  String invoiceReplyFailedTitle(String service) {
+    return 'Платёж ещё не дошёл до сервиса $service';
+  }
+
+  @override
+  String get invoiceReplyFailedBody =>
+      'Он подписан и сохранён на этом устройстве. «Повторить» отправит его снова, без повторного одобрения.';
+
+  @override
+  String get invoiceReplyFailedNotice =>
+      'Платёж не дошёл до сервиса. Нажмите «Повторить», чтобы отправить его снова.';
+
+  @override
+  String get invoiceRetry => 'Повторить';
+
+  @override
+  String get invoiceDetailsSection => 'Счёт';
+
+  @override
+  String get invoiceDetailsService => 'Выставил';
+
+  @override
+  String invoiceDetailsReplied(String service) {
+    return 'Ожидание, пока сервис $service опубликует платёж.';
+  }
+
+  @override
+  String invoiceDetailsPosted(String service) {
+    return 'Сервис $service сообщает, что опубликовал платёж. Он завершится, когда сеть его подтвердит.';
+  }
+
+  @override
+  String invoiceDetailsReplyFailed(String service) {
+    return 'Сервис $service ещё не получил ваш платёж. «Повторить» отправит его снова, без повторного одобрения.';
+  }
+
+  @override
+  String invoiceDetailsWithdrawn(String service) {
+    return 'Сервис $service отозвал этот счёт после оплаты. Если платёж не подтвердится, отмените его, чтобы разблокировать средства.';
+  }
+
+  @override
+  String get invoiceNoticeReceived => 'Счёт ждёт вашего одобрения.';
+
+  @override
+  String get invoiceNoticePosted =>
+      'Сервис сообщает, что опубликовал ваш платёж.';
+
+  @override
+  String get invoiceNoticeWithdrawnPaid =>
+      'Сервис отозвал уже оплаченный счёт.';
+
+  @override
+  String get invoiceNoticeWithdrawn => 'Сервис отозвал счёт до вашего ответа.';
+
+  @override
+  String get invoiceNoticeExpired => 'Срок счёта истёк до вашего ответа.';
+
+  @override
+  String get receiveRequestTitle => 'Запросить платёж';
+
+  @override
+  String get requestTitle => 'Запросить платёж';
+
+  @override
+  String get requestStepsIntro =>
+      'Кошелёк плательщика должен принимать счета. Перед запросом:';
+
+  @override
+  String get requestStepTrust =>
+      '1. Плательщик добавляет ваш адрес ниже в свои доверенные сервисы.';
+
+  @override
+  String get requestStepAddress =>
+      '2. Плательщик даёт вам свой адрес для счетов.';
+
+  @override
+  String get requestYourAddress => 'Ваш адрес';
+
+  @override
+  String get requestPayerLabel => 'Адрес для счетов плательщика';
+
+  @override
+  String get requestPayerMissing =>
+      'Вставьте или отсканируйте адрес для счетов плательщика.';
+
+  @override
+  String get requestPayerOwn =>
+      'Это один из ваших собственных адресов. Введите адрес для счетов, который даст вам плательщик.';
+
+  @override
+  String get requestMessageLabel => 'Сообщение плательщику (необязательно)';
+
+  @override
+  String get requestMessageHelper =>
+      'Плательщик увидит это сообщение вместе с запросом.';
+
+  @override
+  String get requestButton => 'Запросить';
+
+  @override
+  String requestSentNotice(String payer) {
+    return 'Запрос отправлен: $payer.';
+  }
+
+  @override
+  String get invoicesToPaySection => 'К оплате';
+
+  @override
+  String get invoicesNoneToPay => 'Нечего оплачивать.';
+
+  @override
+  String get invoicesSentSection => 'Отправленные запросы';
+
+  @override
+  String get issuedPaid => 'Оплачен';
+
+  @override
+  String get issuedDeclined => 'Отклонён';
+
+  @override
+  String get issuedWithdrawn => 'Отозван';
+
+  @override
+  String get issuedExpired => 'Истёк';
+
+  @override
+  String get issuedWithdraw => 'Отозвать';
+
+  @override
+  String get issuedWithdrawTitle => 'Отозвать этот запрос?';
+
+  @override
+  String issuedWithdrawBody(String payer) {
+    return '$payer больше не сможет его оплатить. Это нельзя отменить.';
+  }
+
+  @override
+  String get issuedWithdrawKeep => 'Оставить';
+
+  @override
+  String get issuedDetailsSection => 'Запрос платежа';
+
+  @override
+  String get issuedDetailsPayer => 'Запрошено у';
+
+  @override
+  String get issuedDetailsWaiting =>
+      'Ждём плательщика. Ваш кошелёк завершит платёж, когда он придёт.';
+
+  @override
+  String get issuedDetailsPaid =>
+      'Оплачен. Ваш кошелёк завершил платёж; он будет готов, когда сеть его подтвердит.';
+
+  @override
+  String get issuedDetailsDeclined =>
+      'Плательщик отклонил этот запрос, поэтому он отозван. Ничего не оплачено.';
+
+  @override
+  String get issuedDetailsWithdrawn =>
+      'Вы отозвали этот запрос. Ничего не оплачено.';
+
+  @override
+  String get issuedDetailsExpired =>
+      'Срок этого запроса истёк до оплаты. Ничего не оплачено.';
+
+  @override
+  String get issuerNoticePaid => 'Один из ваших запросов оплачен.';
+
+  @override
+  String get issuerNoticeDeclined => 'Один из ваших запросов отклонён.';
+
+  @override
+  String get issuerNoticeWithdrawn =>
+      'Запрос отозван. Его больше нельзя оплатить.';
+
+  @override
+  String get issuerNoticeExpired =>
+      'Срок одного из ваших запросов истёк без оплаты.';
+
+  @override
+  String issuerNoticeBouncedFrom(String payer) {
+    return 'Кошелёк $payer не умеет оплачивать запросы и вернул ваш, поэтому он отозван. Попросите этого человека отправить вам платёж обычным способом: на ваш адрес или файлом платежа.';
+  }
+
+  @override
+  String get issuedBounced => 'Возвращён';
+
+  @override
+  String get issuedDetailsBounced =>
+      'Кошелёк плательщика не умеет оплачивать запросы и вернул этот, поэтому он отозван. Ничего не оплачено. Попросите этого человека отправить вам платёж обычным способом: на ваш адрес или файлом платежа.';
+
+  @override
+  String get requestPayerNoInvoices =>
+      'Этот кошелёк уже возвращал запрос: он не умеет оплачивать запросы. Попросите этого человека отправить вам платёж обычным способом: на ваш адрес или файлом платежа.';
+
+  @override
+  String get txStatusWaitingPayer => 'Ждёт плательщика';
+
+  @override
+  String get txStepRequested => 'Запрошено';
+
+  @override
+  String get txStepPaid => 'Оплачено';
+
+  @override
+  String get txDetailsWaitingPayer =>
+      'Вы запросили этот платёж. Пока ничего не поступило: платёж придёт, когда плательщик оплатит запрос.';
+
+  @override
+  String get txDetailsRequestEnded =>
+      'Этот запрос завершён без оплаты. Ничего не поступило.';
+
+  @override
+  String get txDetailsRequestedFrom => 'Запрошено у';
+
+  @override
+  String get txPaymentRequest => 'Запрошенный платёж';
+
+  @override
+  String txSpokenRequesting(String amount) {
+    return 'Запрошено: $amount';
+  }
+
+  @override
+  String txSpokenRequestingFrom(String amount, String who) {
+    return 'Запрошено: $amount, плательщик: $who';
+  }
+
+  @override
+  String get receiveEpicboxConnected => 'Epicbox подключён';
+
+  @override
+  String get receiveQrLabel => 'QR-код вашего адреса';
+
+  @override
+  String get receiveAddressLabel => 'Ваш адрес';
+
+  @override
+  String get receiveEpicboxOfflineBody =>
+      'Отправленные вам платежи сейчас ждут в epicbox и придут, когда кошелёк снова подключится.';
+
+  @override
+  String get receiveShareCardHeadline => 'Заплатите мне в Epic Cash';
+
+  @override
+  String get receiveHelpButton => 'Как работает получение';
+
+  @override
+  String get receiveAddressCopied => 'Адрес скопирован';
+
+  @override
+  String get receiveFileTitle => 'Получить по платёжному файлу';
+
+  @override
+  String get receiveFileBody =>
+      'Получили платёжный файл? Откройте его или скопируйте его текст и вставьте сюда.';
+
+  @override
+  String get receiveFileOpen => 'Открыть файл';
+
+  @override
+  String get receivePasteEmpty =>
+      'Сначала скопируйте текст платежа, затем нажмите «Вставить».';
+
+  @override
+  String get updateChecking => 'Проверка обновлений…';
+
+  @override
+  String get updateUpToDate => 'Установлена последняя версия.';
+
+  @override
+  String updateAvailable(String version) {
+    return 'Доступна версия $version.';
+  }
+
+  @override
+  String updateDownloading(String version, int percent) {
+    return 'Загрузка версии $version… $percent%';
+  }
+
+  @override
+  String updateInstalling(String version) {
+    return 'Установка версии $version…';
+  }
+
+  @override
+  String get updateFailed => 'Не удалось обновить приложение.';
+
+  @override
+  String get updateInstallButton => 'Обновить';
+
+  @override
+  String get updateTryAgain => 'Повторить';
+
+  @override
+  String get updateDownloadProgressLabel => 'Ход загрузки';
+
+  @override
+  String get updateNeedsPermission =>
+      'Разрешите этому приложению устанавливать обновления на открывшемся экране, затем снова нажмите «Обновить».';
+
+  @override
+  String updateNotInstalled(String detail) {
+    return 'Обновление не установлено: $detail';
+  }
+
+  @override
+  String updateCannotInstall(String detail) {
+    return 'Не удаётся установить обновление: $detail.';
+  }
+
+  @override
+  String get updateCannotInstallUnknown =>
+      'Не удаётся установить обновление: неизвестная ошибка.';
+
+  @override
+  String get updateManifestNotJson =>
+      'Сведения об обновлении не являются корректным JSON.';
+
+  @override
+  String get updateManifestWrongShape =>
+      'Сведения об обновлении имеют неверную структуру.';
+
+  @override
+  String get updateManifestOtherApp =>
+      'Сведения об обновлении относятся к другому приложению.';
+
+  @override
+  String get updateManifestNoApks =>
+      'В сведениях об обновлении нет ни одного APK.';
+
+  @override
+  String updateDownloadHttpFailed(int status) {
+    return 'Ошибка загрузки (HTTP $status).';
+  }
+
+  @override
+  String get updateDownloadTooLarge =>
+      'Загруженный файл больше заявленного размера.';
+
+  @override
+  String get updateDownloadIncomplete => 'Файл загружен не полностью.';
+
+  @override
+  String get updateDownloadDamaged =>
+      'Загруженный файл повреждён (контрольная сумма не совпадает).';
+
+  @override
+  String get updateDownloadInterrupted => 'Загрузка прервана.';
+
+  @override
+  String get updateServerUnreachable =>
+      'Не удаётся связаться с сервером обновлений.';
+
+  @override
+  String updateServerHttpStatus(int status) {
+    return 'Сервер обновлений ответил: HTTP $status.';
+  }
+
+  @override
+  String get updateServerTimeout => 'Сервер обновлений не ответил вовремя.';
+
+  @override
+  String get updateConnectionFailed =>
+      'Не удалось подключиться к серверу обновлений.';
+
+  @override
+  String get updateCheckFailed => 'Не удалось проверить обновления.';
+
+  @override
+  String get setupTitle => 'Настройки сети';
+
+  @override
+  String get setupNetworkSettingsTooltip => 'Настройки сети';
+
+  @override
+  String get setupNetworkHeading => 'Сеть';
+
+  @override
+  String get setupNodeUrlLabel => 'URL узла';
+
+  @override
+  String get setupNodeUrlInvalid =>
+      'Введите полный URL, например https://node.example.com';
+
+  @override
+  String get setupTestConnection => 'Проверить подключение';
+
+  @override
+  String setupTestConnected(String height, String version) {
+    return 'Подключено. Узел на блоке $height, версия $version.';
+  }
+
+  @override
+  String setupTestFailed(String error) {
+    return 'Не удалось подключиться. $error';
+  }
+
+  @override
+  String get setupConnectedIconLabel => 'Подключено';
+
+  @override
+  String get setupRelayHeading => 'Сервер epicbox';
+
+  @override
+  String get setupRelayHint => 'Этот сервер входит в ваш адрес.';
+
+  @override
+  String get setupCustomRelayLabel =>
+      'Другой сервер epicbox (хост или host:port)';
+
+  @override
+  String get setupCustomRelayUse => 'Использовать этот сервер';
+
+  @override
+  String get setupCustomRelayInvalid =>
+      'Введите хост, например epicbox.example.com';
+
+  @override
+  String get setupRelayChangeWarning =>
+      'При смене сервера epicbox меняется ваш адрес. Сообщите отправителям новый адрес. Платежи, отправленные на старый, будут ждать на старом сервере, пока вы не переключитесь обратно.';
+
+  @override
+  String get setupWalletPerNetwork =>
+      'У каждой сети свой кошелёк. Для сети без кошелька будет создан новый.';
+
+  @override
+  String get setupRelayHealthyIconLabel => 'Работает';
+
+  @override
+  String get setupRelayDownIconLabel => 'Не работает';
+
+  @override
+  String get setupRelayHealthUnavailable =>
+      'Не удалось получить состояние серверов с status.btlabs.uk.';
+
+  @override
+  String get setupRelayHealthSource =>
+      'Состояние по данным status.btlabs.uk, проверка ведётся с его сервера.';
+
+  @override
+  String get setupRelayNotMonitored => 'Не отслеживается';
+
+  @override
+  String get setupRelayUp => 'Работает';
+
+  @override
+  String get setupRelayDown => 'Не работает';
+
+  @override
+  String get setupRelayOfficial => 'официальный';
+
+  @override
+  String setupRelayUptime(String percent) {
+    return 'доступность $percent% за сутки';
+  }
+
+  @override
+  String get restoreTitle => 'Восстановление кошелька';
+
+  @override
+  String get restorePhraseLabel => 'Фраза восстановления';
+
+  @override
+  String get restorePhraseHelper => '12 или 24 слова через пробел.';
+
+  @override
+  String get restoreStartHeading => 'Начало сканирования';
+
+  @override
+  String get restoreStartByDate => 'Дата';
+
+  @override
+  String get restoreStartByHeight => 'Высота блока';
+
+  @override
+  String get restoreStartHeightLabel => 'Начальная высота (необязательно)';
+
+  @override
+  String get restoreStartHeightHelper =>
+      'Сканировать с этого блока. Оставьте пустым, чтобы просканировать весь блокчейн.';
+
+  @override
+  String get restoreStartHeightInvalid =>
+      'Начальная высота должна быть целым числом.';
+
+  @override
+  String get restoreBackToPhrase => 'Вернуться к фразе';
+
+  @override
+  String get restoreDatePickerTitle => 'Когда вы создали кошелёк?';
+
+  @override
+  String get restorePickDate => 'Выберите дату создания кошелька';
+
+  @override
+  String restoreFromDate(String date) {
+    return 'С $date';
+  }
+
+  @override
+  String get restoreDateHint =>
+      'Необязательно. Если не уверены, выберите более раннюю дату. Если дата позже вашего первого платежа, часть средств не найдётся. Без даты сканируется весь блокчейн, это дольше.';
+
+  @override
+  String restoreDateStart(String height) {
+    return 'Сканирование начнётся за два дня до этой даты, с блока $height.';
+  }
+
+  @override
+  String get restoreWholeChain => 'Сканировать весь блокчейн';
+
+  @override
+  String get restoreScanIntro =>
+      'Ищем ваши средства в блокчейне. Не закрывайте приложение до завершения.';
+
+  @override
+  String get restoreOpenWallet => 'Открыть кошелёк';
+
+  @override
+  String get restoreRescanLater =>
+      'Полное повторное сканирование можно запустить позже в настройках.';
+
+  @override
+  String get restoreDoneIconLabel => 'Готово';
+
+  @override
+  String get restoreDoneTitle => 'Кошелёк восстановлен';
+
+  @override
+  String get restoreImportExplanation =>
+      'В блокчейне хранится ваш баланс, но не получатели платежей, комиссии и заметки. Если вы экспортировали резервную копию истории из этого кошелька, импортируйте её сейчас, чтобы вернуть их. Это файл .wfeh, который вы отправили или сохранили вне старого телефона.';
+
+  @override
+  String get restoreImportButton => 'Импортировать резервную копию истории';
+
+  @override
+  String get restoreImportNotNow => 'Не сейчас';
+
+  @override
+  String get restoreImportLater => 'Импортировать её можно позже в настройках.';
+
+  @override
+  String get restoreScanProgressLabel => 'Ход сканирования';
+
+  @override
+  String get firstRunTitle => 'Добро пожаловать';
+
+  @override
+  String get firstRunRestore => 'У меня уже есть кошелёк: восстановить';
+
+  @override
+  String get firstRunSecuring => 'Защищаем кошелёк…';
+
+  @override
+  String get firstRunTryAgain => 'Повторить';
+
+  @override
+  String get firstRunBiometricsNotSetUp =>
+      'Биометрическая разблокировка не настроена. Её можно включить в настройках.';
+
+  @override
+  String get backupTitle => 'Фраза восстановления';
+
+  @override
+  String get backupPinReason =>
+      'Введите PIN-код, чтобы показать фразу восстановления.';
+
+  @override
+  String get backupCopyWarning =>
+      'Снимок или фото фразы — это полная копия вашего кошелька: любой, кто его увидит, сможет забрать ваши средства, а приложения для фото могут загрузить его в облако. Бумага надёжнее всего.';
+
+  @override
+  String get backupCopyAgree => 'Я буду хранить любую копию фразы в тайне';
+
+  @override
+  String get backupShowPhrase => 'Показать фразу восстановления';
+
+  @override
+  String get backupWarningIconLabel => 'Предупреждение';
+
+  @override
+  String backupWriteDown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Запишите эти $count слова на бумаге по порядку и никому их не показывайте. Только с их помощью можно восстановить этот кошелёк.',
+      many:
+          'Запишите эти $count слов на бумаге по порядку и никому их не показывайте. Только с их помощью можно восстановить этот кошелёк.',
+      few:
+          'Запишите эти $count слова на бумаге по порядку и никому их не показывайте. Только с их помощью можно восстановить этот кошелёк.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupWordSpoken(int number, String word) {
+    return 'Слово $number: $word';
+  }
+
+  @override
+  String get unlockTitle => 'Разблокировать кошелёк';
+
+  @override
+  String get pinLabel => 'PIN-код';
+
+  @override
+  String get pinRepeatLabel => 'Повторите PIN-код';
+
+  @override
+  String pinChooseTitle(int digits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      digits,
+      locale: localeName,
+      other: 'Придумайте $digits-значный PIN-код',
+      many: 'Придумайте $digits-значный PIN-код',
+      few: 'Придумайте $digits-значный PIN-код',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinConfirmTitle => 'Введите PIN-код ещё раз';
+
+  @override
+  String get pinChooseDifferent => 'Выбрать другой PIN-код';
+
+  @override
+  String get pinMismatch => 'PIN-коды не совпадают. Придумайте PIN-код заново.';
+
+  @override
+  String get pinBiometricsIconLabel => 'Биометрия';
+
+  @override
+  String get pinBiometricsQuestion =>
+      'Разблокировать отпечатком пальца или лицом?';
+
+  @override
+  String get pinBiometricsPinStillWorks =>
+      'PIN-код по-прежнему можно использовать в любой момент.';
+
+  @override
+  String get pinBiometricsEnable => 'Использовать биометрию';
+
+  @override
+  String get pinBiometricsNotNow => 'Не сейчас';
+
+  @override
+  String pinWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'До паузы осталось $count попытки.',
+      many: 'До паузы осталось $count попыток.',
+      few: 'До паузы осталось $count попытки.',
+      one: 'До паузы осталась $count попытка.',
+    );
+    return 'Неверный PIN-код. $_temp0';
+  }
+
+  @override
+  String pinWrongWaitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count секунды',
+      many: '$count секунд',
+      few: '$count секунды',
+      one: '$count секунду',
+    );
+    return 'Неверный PIN-код. Следующая попытка будет проверена через $_temp0.';
+  }
+
+  @override
+  String pinWrongWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count минуты',
+      many: '$count минут',
+      few: '$count минуты',
+      one: '$count минуту',
+    );
+    return 'Неверный PIN-код. Следующая попытка будет проверена через $_temp0.';
+  }
+
+  @override
+  String pinCheckingSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count секунды',
+      many: '$count секунд',
+      few: '$count секунды',
+      one: '$count секунду',
+    );
+    return 'Проверка PIN-кода через $_temp0…';
+  }
+
+  @override
+  String pinCheckingMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count минуты',
+      many: '$count минут',
+      few: '$count минуты',
+      one: '$count минуту',
+    );
+    return 'Проверка PIN-кода через $_temp0…';
+  }
+
+  @override
+  String get pinChecking => 'Проверка PIN-кода…';
+
+  @override
+  String get pinPromptTitle => 'Введите PIN-код';
+
+  @override
+  String get pinUseBiometrics => 'Использовать биометрию';
+
+  @override
+  String get pinForgot => 'Забыли PIN-код?';
+
+  @override
+  String get pinResetTitle => 'Забыли PIN-код';
+
+  @override
+  String get pinResetBody =>
+      'PIN-код невозможно восстановить. Можно удалить этот кошелёк с устройства и восстановить его с помощью фразы восстановления. Без фразы средства будут потеряны навсегда.';
+
+  @override
+  String get pinResetConfirm => 'У меня есть фраза восстановления';
+
+  @override
+  String get pinResetKeep => 'Оставить кошелёк';
+
+  @override
+  String get pinResetDelete => 'Удалить кошелёк';
+
+  @override
+  String get launchTryAgain => 'Повторить';
+
+  @override
+  String get unlockStranded =>
+      'Этот кошелёк не удалось прочитать как положено. Ничего не удалено. Попробуйте снова после перезагрузки устройства. Если ошибка останется, удалите кошелёк через «Забыли PIN-код?» и восстановите его по фразе восстановления.';
+
+  @override
+  String get sendAmountNegative => 'Сумма не может быть отрицательной.';
+
+  @override
+  String sendAmountAmbiguous(String asWhole, String asDecimal) {
+    return 'Напишите $asWhole или $asDecimal, чтобы сумма была однозначной.';
+  }
+
+  @override
+  String get sendAmountUnclear =>
+      'Напишите сумму без разделителей, например 1234,5, чтобы она была однозначной.';
+
+  @override
+  String get sendAmountNoPrice => 'Сейчас нет курса. Введите сумму в EPIC.';
+
+  @override
+  String get sendAmountEnterFiatExample => 'Введите сумму, например 10,50';
+
+  @override
+  String get sendAmountTooLarge =>
+      'Столько EPIC никогда не будет существовать. Проверьте сумму.';
+
+  @override
+  String get sendAmountZero => 'Введите сумму больше нуля.';
+
+  @override
+  String get sendUrlUnsupported =>
+      'Платежи на URL кошелька не поддерживаются. Попросите у получателя его адрес epicbox.';
+
+  @override
+  String get scanQrTooltip => 'Сканировать QR-код';
+
+  @override
+  String get sendScanButton => 'Сканировать';
+
+  @override
+  String get sendChooseContactTooltip => 'Выбрать контакт';
+
+  @override
+  String get sendContactsButton => 'Контакты';
+
+  @override
+  String get sendMethodEpicbox => 'Адрес epicbox';
+
+  @override
+  String get sendMethodFile => 'Платёжный файл';
+
+  @override
+  String get sendFileHelpTooltip => 'Как работает оплата файлом';
+
+  @override
+  String sendAmountLabel(String unit) {
+    return 'Сумма ($unit)';
+  }
+
+  @override
+  String sendUseUnit(String unit) {
+    return 'В $unit';
+  }
+
+  @override
+  String get sendMax => 'Макс.';
+
+  @override
+  String sendMessageCounter(int used, int limit) {
+    return '$used/$limit';
+  }
+
+  @override
+  String get sendCopyPasteInstead => 'Или скопируйте и вставьте текст';
+
+  @override
+  String get sendSlateBoxTitle => 'Текст транзакции';
+
+  @override
+  String get sendPasteResponseLabel => 'Вставьте ответ получателя';
+
+  @override
+  String get sendPasteResponseMissing => 'Вставьте текст ответа от получателя.';
+
+  @override
+  String get slateFinishPayment => 'Завершить платёж';
+
+  @override
+  String sendResultAutoCancel(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Если через $_temp0 платёж всё ещё не будет завершён, он отменится сам и сумма разблокируется. Чтобы остановить его раньше, откройте платёж и нажмите «Отменить платёж».';
+  }
+
+  @override
+  String sendResultFeeChanged(String charged, String reviewed) {
+    return 'Списана комиссия $charged, а не $reviewed, как было показано ранее: при отправке кошелёк заново подобрал монеты.';
+  }
+
+  @override
+  String get sendResultNoteNotSaved =>
+      'Не удалось сохранить заметку. Её можно добавить, открыв платёж.';
+
+  @override
+  String get sendHelp => 'Справка';
+
+  @override
+  String get sendReviewTotal => 'Итого';
+
+  @override
+  String sendReviewTotalWithFiat(String amount, String fiat) {
+    return '$amount (≈ $fiat)';
+  }
+
+  @override
+  String sendReviewSendButton(String amount) {
+    return 'Отправить $amount';
+  }
+
+  @override
+  String get sendReviewEdit => 'Изменить';
+
+  @override
+  String get slateFileTitle => 'Файл транзакции';
+
+  @override
+  String get slateWrongPayment =>
+      'Этот ответ относится к другому платежу. Откройте файл, который получатель вернул для этой отправки.';
+
+  @override
+  String get slateInvoiceUnsupported =>
+      'Запросы на оплату (счета) пока не поддерживаются.';
+
+  @override
+  String get slateNotTransactionFile => 'Это не файл транзакции.';
+
+  @override
+  String get slateReading => 'Чтение файла';
+
+  @override
+  String get slateFileTooLarge =>
+      'Этот файл слишком большой для файла транзакции.';
+
+  @override
+  String slatePostedHeadline(String amount) {
+    return 'Платёж на $amount отправлен в сеть.';
+  }
+
+  @override
+  String slatePostedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подтверждения',
+      many: '$count подтверждений',
+      few: '$count подтверждений',
+      one: '$count подтверждения',
+    );
+    return 'Статус «Завершён» появится после $_temp0.';
+  }
+
+  @override
+  String slateAcceptedHeadline(String file) {
+    return 'Принято. Верните $file отправителю.';
+  }
+
+  @override
+  String slateAcceptedBody(String amount) {
+    return 'Сумма $amount поступит, когда отправитель завершит платёж и он попадёт в блокчейн.';
+  }
+
+  @override
+  String slateRepeatedHeadline(String file) {
+    return 'Уже принято. Верните $file отправителю ещё раз.';
+  }
+
+  @override
+  String slateRepeatedBody(String amount) {
+    return 'Вы уже приняли этот платёж, поэтому это тот же ответ, а не второй платёж. Сумма $amount поступит, когда отправитель завершит платёж и он попадёт в блокчейн.';
+  }
+
+  @override
+  String slateIncomingSend(String amount) {
+    return 'Вам отправляют $amount.';
+  }
+
+  @override
+  String slateIncomingResponse(String amount, String fee) {
+    return 'Ответ получателя на вашу отправку: $amount (комиссия $fee).';
+  }
+
+  @override
+  String get slateIncomingSendHint =>
+      'Примите его, затем верните файл ответа отправителю.';
+
+  @override
+  String get slateIncomingResponseHint =>
+      'Завершите платёж, чтобы отправить его в сеть.';
+
+  @override
+  String get slateAcceptPayment => 'Принять платёж';
+
+  @override
+  String slateHandOverFailed(String file) {
+    return 'Не удалось передать $file. Повторите попытку.';
+  }
+
+  @override
+  String get slateSaveToDevice => 'Сохранить на устройстве';
+
+  @override
+  String slateSaved(String file) {
+    return 'Сохранено: $file';
+  }
+
+  @override
+  String get slateSaveDialogTitle => 'Сохранить файл транзакции';
+
+  @override
+  String get slateOpenDialogTitle => 'Открыть файл транзакции';
+
+  @override
+  String get slateNotPostedTitle => 'Пока не в сети';
+
+  @override
+  String get slateNotPostedBody =>
+      'Платёж завершён, но сеть его ещё не приняла. Он будет повторно передан в сеть со страницы платежа. Не отправляйте эту сумму ещё раз.';
+
+  @override
+  String get slateOpenPayment => 'Открыть платёж';
+
+  @override
+  String get scanQrTitle => 'Сканирование QR-кода';
+
+  @override
+  String get scanQrHint => 'Наведите камеру на QR-код получателя.';
+
+  @override
+  String get scanQrCameraDenied =>
+      'У кошелька нет доступа к камере. Чтобы сканировать, разрешите этому приложению доступ к камере в настройках телефона. Можно также вставить адрес вручную.';
+
+  @override
+  String get scanQrCameraFailed =>
+      'Не удалось запустить камеру. Вставьте адрес вручную или повторите попытку.';
+
+  @override
+  String get scanQrTryAgain => 'Повторить';
+
+  @override
+  String get scanQrBack => 'Назад';
+
+  @override
+  String get contactsTitle => 'Контакты';
+
+  @override
+  String get contactsPickTitle => 'Выберите контакт';
+
+  @override
+  String get contactsAdd => 'Добавить контакт';
+
+  @override
+  String get contactsEmpty =>
+      'Контактов пока нет. Добавьте тех, кому часто платите, чтобы не вставлять их адрес каждый раз.';
+
+  @override
+  String get contactsSearchLabel => 'Поиск контактов';
+
+  @override
+  String get contactsNoMatch => 'Контакты не найдены.';
+
+  @override
+  String get contactsNameMissing => 'Введите имя.';
+
+  @override
+  String contactsDeleteTitle(String name) {
+    return 'Удалить контакт «$name»?';
+  }
+
+  @override
+  String get contactsDeleteBody =>
+      'Адрес будет удалён из контактов. Прошлые платежи это не затронет.';
+
+  @override
+  String get contactsKeep => 'Оставить';
+
+  @override
+  String get contactsEditTitle => 'Изменить контакт';
+
+  @override
+  String get contactsNewTitle => 'Новый контакт';
+
+  @override
+  String get contactsDeleteTooltip => 'Удалить контакт';
+
+  @override
+  String get contactsNameLabel => 'Имя';
+
+  @override
+  String get contactsAddressLabel => 'Адрес epicbox';
+
+  @override
+  String contactsDuplicate(String name) {
+    return 'Этот адрес уже сохранён как «$name».';
+  }
+
+  @override
+  String get contactsNoteLabel => 'Заметка (необязательно)';
+
+  @override
+  String get contactsSave => 'Сохранить контакт';
+
+  @override
+  String get contactsAddressMissing => 'Введите адрес epicbox.';
+
+  @override
+  String contactsUrlIncomplete(String example) {
+    return 'Введите полный URL кошелька, например $example';
+  }
+
+  @override
+  String contactsAddressInvalid(String example) {
+    return 'Это недействительный адрес. Правильный адрес выглядит так: $example';
+  }
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get settingsSectionNetwork => 'Сеть';
+
+  @override
+  String get settingsNetworkAndNode => 'Сеть и узел';
+
+  @override
+  String settingsNetworkSubtitle(String network, String node) {
+    return '$network · $node';
+  }
+
+  @override
+  String get settingsSectionDisplay => 'Отображение';
+
+  @override
+  String get settingsCurrency => 'Валюта';
+
+  @override
+  String settingsCurrencyWithCode(String name, String code) {
+    return '$name ($code)';
+  }
+
+  @override
+  String get settingsShowPrices => 'Показывать цены';
+
+  @override
+  String get settingsHideBalances => 'Скрывать баланс';
+
+  @override
+  String get settingsTheme => 'Тема';
+
+  @override
+  String get settingsThemeSystem => 'Как на устройстве';
+
+  @override
+  String get settingsThemeLight => 'Светлая';
+
+  @override
+  String get settingsThemeDark => 'Тёмная';
+
+  @override
+  String get settingsPricesOnNotice =>
+      'Цены берутся из CoinGecko; этот сервис видит ваш IP-адрес.';
+
+  @override
+  String get settingsSectionNotifications => 'Уведомления';
+
+  @override
+  String get settingsPaymentNotifications => 'Уведомления о платежах';
+
+  @override
+  String get settingsPushHint => 'Доставляются через Google Firebase.';
+
+  @override
+  String get settingsPushOnNotice =>
+      'Пока ни один сервер epicbox их не отправляет. Чтобы получить платёж, откройте приложение.';
+
+  @override
+  String get settingsPushOffNotice =>
+      'Уведомления прекратятся при следующем запуске приложения.';
+
+  @override
+  String get settingsPushBlocked =>
+      'Уведомления заблокированы в настройках системы';
+
+  @override
+  String get settingsPushUnavailable => 'Уведомления недоступны в этой сборке';
+
+  @override
+  String get settingsSectionSecurity => 'Безопасность';
+
+  @override
+  String get settingsChangePin => 'Изменить PIN-код';
+
+  @override
+  String get settingsBiometrics => 'Разблокировка биометрией';
+
+  @override
+  String get settingsBiometricsOn => 'Биометрическая разблокировка включена';
+
+  @override
+  String get settingsBiometricsOff => 'Биометрическая разблокировка выключена';
+
+  @override
+  String get settingsBiometricsFailed =>
+      'Биометрическая разблокировка не настроена';
+
+  @override
+  String get settingsBiometricsPinReason =>
+      'Введите PIN-код, чтобы включить биометрическую разблокировку.';
+
+  @override
+  String get settingsAutoLock => 'Автоблокировка';
+
+  @override
+  String get settingsBackupPhrase => 'Сохранить фразу восстановления';
+
+  @override
+  String get settingsPhraseConfirmed => 'Фраза восстановления подтверждена';
+
+  @override
+  String get settingsLockWallet => 'Заблокировать кошелёк';
+
+  @override
+  String get settingsSectionHistory => 'История платежей';
+
+  @override
+  String get settingsExportHistory => 'Экспорт резервной копии истории';
+
+  @override
+  String get settingsExportCsv => 'Экспорт в CSV';
+
+  @override
+  String get settingsImportHistory => 'Импорт резервной копии истории';
+
+  @override
+  String get settingsSectionWallet => 'Кошелёк';
+
+  @override
+  String get settingsContacts => 'Контакты';
+
+  @override
+  String get settingsSectionInvoices => 'Счета';
+
+  @override
+  String get settingsInvoices => 'Адрес для счетов и доверенные сервисы';
+
+  @override
+  String get settingsInvoicesSubtitle =>
+      'Доверенные сервисы могут выставлять вам счета. Каждый счёт вы подтверждаете сами.';
+
+  @override
+  String get invoiceSettingsTitle => 'Счета';
+
+  @override
+  String get invoiceSettingsAddressTitle => 'Ваш адрес для счетов';
+
+  @override
+  String get invoiceSettingsAddressBody =>
+      'Передайте этот адрес сервису, которому доверяете, чтобы он мог присылать вам счета. Ваш адрес для платежей не меняется.';
+
+  @override
+  String get invoiceSettingsQrLabel => 'QR-код вашего адреса для счетов';
+
+  @override
+  String get invoiceSettingsAddressCopied => 'Адрес для счетов скопирован.';
+
+  @override
+  String get invoiceSettingsServicesTitle => 'Доверенные сервисы';
+
+  @override
+  String get invoiceSettingsNoServices =>
+      'Доверенных сервисов пока нет. Счета от других до вас не доходят.';
+
+  @override
+  String get invoiceSettingsAddService => 'Добавить сервис';
+
+  @override
+  String invoiceSettingsRemoveTooltip(String name) {
+    return 'Удалить $name';
+  }
+
+  @override
+  String invoiceSettingsRemoveTitle(String name) {
+    return 'Удалить $name?';
+  }
+
+  @override
+  String get invoiceSettingsRemoveBody =>
+      'Этот сервис больше не сможет присылать вам счета. Уже сделанные платежи это не затрагивает.';
+
+  @override
+  String get invoiceSettingsKeep => 'Оставить';
+
+  @override
+  String get invoiceSettingsRemoveConfirm => 'Удалить';
+
+  @override
+  String invoiceSettingsRemoved(String name) {
+    return '$name больше не может присылать вам счета.';
+  }
+
+  @override
+  String get invoiceSettingsRotate => 'Получить новый адрес для счетов';
+
+  @override
+  String get invoiceSettingsRotateHint => 'Текущий перестанет работать.';
+
+  @override
+  String get invoiceSettingsRotateTitle => 'Получить новый адрес для счетов?';
+
+  @override
+  String get invoiceSettingsRotateBody =>
+      'Текущий адрес для счетов перестанет работать навсегда. Каждому сервису, который выставляет вам счета, нужен новый.';
+
+  @override
+  String get invoiceSettingsRotateConfirm => 'Новый адрес';
+
+  @override
+  String get invoiceSettingsRotated =>
+      'Новый адрес для счетов готов. Передайте его своим сервисам.';
+
+  @override
+  String invoiceSettingsDropped(int count) {
+    return 'Отброшено за сеанс (неизвестные отправители): $count';
+  }
+
+  @override
+  String get invoiceSettingsAddTitle => 'Добавить доверенный сервис';
+
+  @override
+  String get invoiceSettingsAddExplanation =>
+      'Доверенный сервис может присылать счета на ваш адрес для счетов; сообщения от других отбрасываются. Ничего не оплачивается, пока вы не подтвердите каждый счёт PIN-кодом или отпечатком пальца.';
+
+  @override
+  String get invoiceSettingsLabelLabel => 'Название';
+
+  @override
+  String get invoiceSettingsLabelMissing => 'Дайте сервису название.';
+
+  @override
+  String get invoiceSettingsServiceAddressLabel => 'Адрес epicbox сервиса';
+
+  @override
+  String get invoiceSettingsAddressMissing =>
+      'Вставьте или отсканируйте адрес, который показывает сервис.';
+
+  @override
+  String get invoiceSettingsAddButton => 'Добавить сервис';
+
+  @override
+  String invoiceSettingsAdded(String name) {
+    return '$name теперь может присылать вам счета.';
+  }
+
+  @override
+  String get settingsRescan => 'Пересканировать блокчейн';
+
+  @override
+  String get settingsRescanFinished => 'Повторное сканирование завершено';
+
+  @override
+  String get settingsRescanTitle => 'Пересканировать блокчейн';
+
+  @override
+  String get settingsRescanBody =>
+      'Кошелёк заново ищет свои средства. Чем раньше начало, тем больше найдётся, но тем дольше это займёт; сканирование всего блокчейна может занять много времени.';
+
+  @override
+  String get settingsRescanFromDate => 'С даты';
+
+  @override
+  String get settingsRescanFromHeight => 'С высоты блока';
+
+  @override
+  String get settingsRescanWholeChain => 'Весь блокчейн';
+
+  @override
+  String get settingsRescanPickDate => 'Выбрать дату';
+
+  @override
+  String get settingsRescanPickDateFirst => 'Сначала выберите дату.';
+
+  @override
+  String get settingsRescanStartHeight => 'Начальная высота';
+
+  @override
+  String get settingsRescanHeightInvalid => 'Введите высоту блока не меньше 1.';
+
+  @override
+  String get settingsRescanButton => 'Сканировать';
+
+  @override
+  String get settingsDeleteWallet => 'Удалить этот кошелёк';
+
+  @override
+  String get settingsDeleteDuringScan =>
+      'Дождитесь окончания сканирования, прежде чем удалять кошелёк.';
+
+  @override
+  String get settingsDeletePinReason =>
+      'Введите PIN-код, чтобы удалить этот кошелёк.';
+
+  @override
+  String get settingsDeleteWarningIcon => 'Предупреждение';
+
+  @override
+  String get settingsDeleteTitle => 'Удалить этот кошелёк?';
+
+  @override
+  String get settingsDeleteBody =>
+      'Кошелёк, его история и PIN-код будут удалены с этого устройства. Вернуть средства можно только с помощью фразы восстановления. Без неё они будут потеряны навсегда.';
+
+  @override
+  String get settingsDeleteHavePhrase => 'Фраза восстановления у меня записана';
+
+  @override
+  String get settingsDeleteConfirmWord => 'удалить';
+
+  @override
+  String settingsDeleteTypeToConfirm(String word) {
+    return 'Введите «$word»';
+  }
+
+  @override
+  String get settingsDeleteKeep => 'Оставить кошелёк';
+
+  @override
+  String get settingsDeleteConfirm => 'Удалить кошелёк';
+
+  @override
+  String get settingsSectionAbout => 'О приложении';
+
+  @override
+  String get settingsVersion => 'Версия';
+
+  @override
+  String get settingsAboutNetwork => 'Сеть';
+
+  @override
+  String get settingsEpicboxServer => 'Сервер epicbox';
+
+  @override
+  String settingsUpdateTo(String version) {
+    return 'Обновить до $version';
+  }
+
+  @override
+  String get settingsUpdateInstall => 'Установить';
+
+  @override
+  String get settingsCheckUpdates => 'Проверить обновления';
+
+  @override
+  String get settingsHelp => 'Справка';
+
+  @override
+  String get settingsSendFeedback => 'Отправить отзыв';
+
+  @override
+  String get settingsSendFeedbackHint =>
+      'Сообщите о проблеме или предложите идею';
+
+  @override
+  String get settingsSourceCode => 'Исходный код';
+
+  @override
+  String get settingsCopyLink => 'Копировать ссылку';
+
+  @override
+  String get settingsLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get settingsPinTitle => 'Изменить PIN-код';
+
+  @override
+  String get settingsPinEnterCurrent => 'Введите текущий PIN-код';
+
+  @override
+  String get settingsPinCurrentLabel => 'Текущий PIN-код';
+
+  @override
+  String settingsPinChooseNew(int digits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      digits,
+      locale: localeName,
+      other: 'Придумайте новый $digits-значный PIN-код',
+      many: 'Придумайте новый $digits-значный PIN-код',
+      few: 'Придумайте новый $digits-значный PIN-код',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsPinChanged => 'PIN-код изменён';
+
+  @override
+  String get settingsPinChangedBiometricsOff =>
+      'PIN-код изменён. Биометрическая разблокировка выключена; включите её снова ниже.';
+
+  @override
+  String get helpTitle => 'Справка';
+
+  @override
+  String get helpWaitingQuestion =>
+      'Почему у платежа статус «Ждёт получателя»?';
+
+  @override
+  String helpWaitingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Платёж Epic Cash создают оба кошелька вместе: ваш начинает его, кошелёк получателя принимает, затем ваш завершает. Сервис epicbox хранит ваш платёж около недели, пока кошелёк получателя не появится в сети и не ответит. До тех пор сумма заблокирована в вашем кошельке, чтобы её нельзя было потратить дважды. Если платёж не будет завершён, кошелёк сам отменит его через $_temp0 и разблокирует сумму.';
+  }
+
+  @override
+  String get helpCancellingQuestion => 'Нужно ли отменять платёж?';
+
+  @override
+  String helpCancellingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Обычно не нужно: незавершённый платёж сам отменяется через $_temp0, и сумма разблокируется. Чтобы остановить его раньше, например если получатель говорит, что никогда не ответит, откройте платёж, пока у него статус «Ждёт получателя», и нажмите «Отменить платёж»; тогда его придётся отправить заново. Платёж, который уже подтверждается, отменить нельзя. Платежи, созданные в старых версиях этого приложения, сами не отменяются: если такой платёж ждёт больше двух недель, отмените его и отправьте снова.';
+  }
+
+  @override
+  String get helpReceivingQuestion =>
+      'Почему для получения приложение должно быть открыто?';
+
+  @override
+  String helpReceivingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return 'Ваш кошелёк должен принять каждый входящий платёж, а сделать это он может, только пока приложение открыто и подключено к epicbox. Платёж, отправленный, когда приложение закрыто, ждёт в epicbox около недели и поступит при следующей разблокировке. После этого epicbox удаляет его; если отправитель пользуется этим приложением, его кошелёк сам отменит платёж через $_temp0, и отправитель сможет отправить его снова. Когда ваш кошелёк примет платёж, его должен завершить кошелёк отправителя; до тех пор у платежа статус «Ждёт отправителя».';
+  }
+
+  @override
+  String helpConfirmationsQuestion(int count) {
+    return 'Что такое подтверждения и почему их $count?';
+  }
+
+  @override
+  String helpConfirmationsAnswer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подтверждения (примерно $count минуты)',
+      many: '$count подтверждений (примерно $count минут)',
+      few: '$count подтверждений (примерно $count минуты)',
+      one: '$count подтверждения (примерно $count минута)',
+    );
+    return 'Подтверждением называется новый блок, добавленный в блокчейн Epic Cash после блока с вашим платежом; блоки появляются примерно раз в минуту. С каждым блоком отменить платёж всё труднее. После $_temp0 платёж получает статус «Завершён», а полученные монеты можно тратить; таков стандарт кошелька Epic.';
+  }
+
+  @override
+  String get helpHistoryQuestion =>
+      'Почему после восстановления пропала история?';
+
+  @override
+  String get helpHistoryAnswer =>
+      'Фраза восстановления возвращает баланс: кошелёк ищет в блокчейне принадлежащие ему монеты. Сведения о том, кому вы платили, ваши заметки и большинство дат в блокчейне не хранятся, поэтому при восстановлении их не найти. Если вы сохранили резервную копию истории, импортируйте её, чтобы вернуть их: «Настройки», раздел «История платежей», пункт «Импорт резервной копии истории». Резервная копия должна храниться вне потерянного телефона, например в почте или облаке.';
+
+  @override
+  String get helpAddressQuestion => 'Меняется ли мой адрес?';
+
+  @override
+  String get helpAddressAnswer =>
+      'Ваш адрес создаётся из фразы восстановления и используемого сервера epicbox и заканчивается символом @ и именем этого сервера. Он не меняется, пока вы пользуетесь тем же сервером epicbox. Если выбрать другой сервер в настройках сети, адрес изменится, поэтому сообщите новый адрес тем, кто вам платит.';
+
+  @override
+  String get helpPhraseQuestion =>
+      'Что такое фраза восстановления и кто её видит?';
+
+  @override
+  String get helpPhraseAnswer =>
+      'Фраза восстановления представляет собой список слов, который служит ключом к вашим деньгам: любой, у кого она есть, может забрать ваши монеты, а с её помощью вы можете восстановить кошелёк на новом телефоне. Приложение показывает её только после ввода PIN-кода и никуда её не отправляет. Запишите её на бумаге, храните в надёжном месте, никому не сообщайте и не вводите на сайтах.';
+
+  @override
+  String get helpFeesQuestion => 'За что взимается комиссия?';
+
+  @override
+  String get helpFeesAnswer =>
+      'Комиссия достаётся майнерам, которые добавляют ваш платёж в блокчейн. Обычно это малая доля EPIC; она зависит от того, сколько монет кошелёк объединяет для платежа. Точную комиссию вы увидите перед отправкой.';
+
+  @override
+  String get helpNodeQuestion => 'Что такое узел?';
+
+  @override
+  String get helpNodeAnswer =>
+      'Узлом называется компьютер, который хранит копию блокчейна Epic Cash. Кошелёк запрашивает у узла ваш баланс и через него отправляет платежи в сеть. Узел видит ваш IP-адрес и то, о каких монетах спрашивает кошелёк, поэтому выберите в настройках сети узел, которому доверяете. Настройки сети доступны после включения «Расширенных настроек», а также на экране разблокировки.';
+
+  @override
+  String get helpOtherWaysQuestion => 'Есть ли другие способы отправки?';
+
+  @override
+  String get helpOtherWaysAnswer =>
+      'Для опытных пользователей. Без epicbox используйте «Отправить файлом транзакции» в разделе «Другие способы отправки»: вы передаёте файл, получатель принимает его и возвращает файл .response, а вы открываете этот файл, чтобы завершить платёж. Раздел «Другие способы отправки» появляется после включения «Расширенных настроек».';
+
+  @override
+  String get helpStillStuck => 'Остались вопросы?';
+
+  @override
+  String get helpTellUs => 'Расскажите, что произошло или что непонятно.';
+
+  @override
+  String get helpSendFeedback => 'Отправить отзыв';
+
+  @override
+  String get feedbackTitle => 'Отправить отзыв';
+
+  @override
+  String get feedbackIntro =>
+      'Расскажите, что пошло не так или что можно улучшить.';
+
+  @override
+  String get feedbackMessageLabel => 'Ваше сообщение';
+
+  @override
+  String get feedbackMessageMissing =>
+      'Напишите пару слов о том, что произошло.';
+
+  @override
+  String get feedbackEmailLabel => 'Эл. почта для ответа (необязательно)';
+
+  @override
+  String get feedbackEmailInvalid =>
+      'Это не похоже на адрес электронной почты.';
+
+  @override
+  String get feedbackAttachLogs => 'Приложить журналы диагностики';
+
+  @override
+  String get feedbackAttachLogsHint =>
+      'Помогает найти проблему. Фраза восстановления, PIN-код и другие секретные данные предварительно удаляются.';
+
+  @override
+  String get feedbackPreviewButton => 'Посмотреть, что будет отправлено';
+
+  @override
+  String get feedbackSend => 'Отправить';
+
+  @override
+  String get feedbackShareOrSaveInstead => 'Поделиться или сохранить файл';
+
+  @override
+  String get feedbackFileExplanation =>
+      'Ваш отзыв будет сохранён в текстовый файл, который можно отправить по почте или в мессенджере либо сохранить.';
+
+  @override
+  String get feedbackShareOrSave => 'Поделиться или сохранить';
+
+  @override
+  String get feedbackShareHint => 'Отправьте по почте или в мессенджере';
+
+  @override
+  String get feedbackSaveToDevice => 'Сохранить на устройстве';
+
+  @override
+  String get feedbackSaveDialogTitle => 'Сохранить отзыв';
+
+  @override
+  String feedbackSavedFile(String name) {
+    return 'Сохранено: $name';
+  }
+
+  @override
+  String get feedbackSent => 'Спасибо! Ваш отзыв отправлен.';
+
+  @override
+  String get feedbackThanks => 'Спасибо за отзыв.';
+
+  @override
+  String feedbackServerAnswered(int status) {
+    return 'Сервер отзывов ответил: $status.';
+  }
+
+  @override
+  String get feedbackServerNoAnswer => 'Сервер отзывов не ответил.';
+
+  @override
+  String get feedbackServerUnreachable =>
+      'Не удалось связаться с сервером отзывов.';
+
+  @override
+  String get feedbackPreviewTitle => 'Что будет отправлено';
+
+  @override
+  String get settingsAdvancedOptions => 'Расширенные настройки';
+
+  @override
+  String get settingsAdvancedOptionsSubtitle =>
+      'Сеть, узел, сервер epicbox, файлы и журналы';
+
+  @override
+  String get txStepStarted => 'Платёж начат';
+
+  @override
+  String get txStepAccepted => 'Получатель принял';
+
+  @override
+  String get txStepPosted => 'Отправлен в сеть';
+
+  @override
+  String get txStepConfirming => 'Подтверждение';
+
+  @override
+  String get txStepConfirmed => 'Подтверждён';
+
+  @override
+  String get txStepArrived => 'Платёж получен';
+
+  @override
+  String get txStepSenderFinished => 'Отправитель завершил его';
+
+  @override
+  String get fileHelpTitle => 'Как работает платёжный файл';
+
+  @override
+  String get fileHelpYou => 'Вы';
+
+  @override
+  String get fileHelpFriend => 'Друг';
+
+  @override
+  String get fileHelpSendStep1 => 'Вы создаёте платёжный файл.';
+
+  @override
+  String get fileHelpSendStep2 =>
+      'Вы отправляете его другу любым удобным способом, например в чате или по почте.';
+
+  @override
+  String get fileHelpSendStep3 =>
+      'Друг открывает его в своём кошельке и присылает вам подписанный ответ.';
+
+  @override
+  String get fileHelpSendStep4 => 'Вы открываете ответ, и платёж уже в пути.';
+
+  @override
+  String get fileHelpReceiveStep1 => 'Друг создаёт для вас платёжный файл.';
+
+  @override
+  String get fileHelpReceiveStep2 =>
+      'Он отправляет его вам любым удобным способом, например в чате или по почте.';
+
+  @override
+  String get fileHelpReceiveStep3 =>
+      'Вы открываете его в своём кошельке и отправляете подписанный ответ.';
+
+  @override
+  String get fileHelpReceiveStep4 =>
+      'Друг открывает ответ, и платёж уже в пути к вам.';
+
+  @override
+  String fileHelpStepOf(int step, int count) {
+    return 'Шаг $step из $count';
+  }
+
+  @override
+  String get fileHelpPause => 'Приостановить анимацию';
+
+  @override
+  String get fileHelpPlay => 'Воспроизвести анимацию';
+
+  @override
+  String get demoPinFilled => 'Демо-PIN введён за вас';
+
+  @override
+  String get demoPinSkip => 'Пропустить';
+
+  @override
+  String get demoPinSetUpTitle => 'Настраиваем ваш демо-кошелёк';
+
+  @override
+  String get demoPinUnlockTitle => 'Открываем ваш демо-кошелёк';
+
+  @override
+  String get sendStepRecipient => 'Получатель';
+
+  @override
+  String get sendStepAmount => 'Сумма';
+
+  @override
+  String get sendStepReview => 'Проверка';
+
+  @override
+  String sendStepOf(int step, int total) {
+    return '$step из $total';
+  }
+
+  @override
+  String get sendHowItWorks => 'Как это работает';
+
+  @override
+  String get sendAddressLabel => 'Адрес Epic';
+
+  @override
+  String get sendAddressMissing => 'Введите адрес получателя.';
+
+  @override
+  String get sendAddressWebLink => 'Это веб-ссылка, а не адрес Epic.';
+
+  @override
+  String get sendAddressIncomplete => 'Адрес выглядит неполным.';
+
+  @override
+  String get sendAddressNotEpic => 'Это не адрес Epic.';
+
+  @override
+  String get sendNewRecipient => 'Новый получатель';
+
+  @override
+  String get sendSaveContact => 'Сохранить в контакты';
+
+  @override
+  String get sendRecent => 'Недавние';
+
+  @override
+  String get sendUseFile => 'Нет адреса? Используйте файл платежа';
+
+  @override
+  String sendTo(String who) {
+    return 'Кому: $who';
+  }
+
+  @override
+  String sendAvailable(String amount) {
+    return 'Доступно $amount';
+  }
+
+  @override
+  String sendFeeQuiet(String fee) {
+    return 'Комиссия сети $fee';
+  }
+
+  @override
+  String get sendAddNote => 'Добавить заметку';
+
+  @override
+  String get sendNoteLabel => 'Заметка';
+
+  @override
+  String get sendNoteHelper => 'Получатель тоже её увидит.';
+
+  @override
+  String get sendNetworkFee => 'Комиссия сети';
+
+  @override
+  String get sendChecking => 'Проверка…';
+
+  @override
+  String get sendReady => 'Готово к отправке';
+
+  @override
+  String get sendNodeDown => 'Сеть сейчас недоступна.';
+
+  @override
+  String get sendRelayDown => 'Их ретранслятор не отвечает.';
+
+  @override
+  String get sendListenerDown => 'Ещё нет подключения. Отправить можно.';
+
+  @override
+  String get sendPayWithFile => 'Оплатить файлом';
+
+  @override
+  String get sendAnyway => 'Всё равно отправить';
+
+  @override
+  String sendTrackSentTo(String name) {
+    return 'Отправлено: $name';
+  }
+
+  @override
+  String get sendTrackSent => 'Отправлено';
+
+  @override
+  String sendTrackWaitingFor(String name) {
+    return 'Ждём кошелёк: $name';
+  }
+
+  @override
+  String get sendTrackWaiting => 'Ждём кошелёк получателя';
+
+  @override
+  String sendTrackSignedBy(String name) {
+    return 'Кошелёк $name подписал';
+  }
+
+  @override
+  String get sendTrackSigned => 'Кошелёк получателя подписал';
+
+  @override
+  String get sendTrackOnNetwork => 'Отправлено в сеть';
+
+  @override
+  String get sendTrackConfirmed => 'Подтверждено';
+
+  @override
+  String sendTrackOffline(String amount) {
+    return 'Кошелёк получателя завершит платёж, когда откроется. До тех пор $amount заблокировано.';
+  }
+
+  @override
+  String get sendTrackIfNot => 'А если платёж не завершится?';
+
+  @override
+  String get sendTrackCancelled => 'Этот платёж отменён.';
+
+  @override
+  String get sendNoCoins => 'Пока нет монет для отправки.';
+
+  @override
+  String get sendFileTitle => 'Оплата файлом';
+
+  @override
+  String get sendMakeFile => 'Создать файл платежа';
+
+  @override
+  String get sendFileMade => 'Файл создан';
+
+  @override
+  String sendFileOnHold(String amount) {
+    return '$amount заблокировано';
+  }
+
+  @override
+  String get sendFileWaitingReply => 'Ждём ответный файл';
+
+  @override
+  String get sendFileShareHint =>
+      'Отправьте им этот файл, затем откройте их ответ.';
+
+  @override
+  String get sendOpenReply => 'Открыть ответ';
+
+  @override
+  String get handshakePayment => 'Платёж';
+
+  @override
+  String get handshakeRequest => 'Запрос';
+
+  @override
+  String get handshakeYou => 'Вы';
+
+  @override
+  String get handshakeThem => 'Они';
+
+  @override
+  String get handshakeNetwork => 'Сеть';
+
+  @override
+  String get handshakePay1 =>
+      'Ваш кошелёк отправляет платёж на ретранслятор. Ваши монеты блокируются.';
+
+  @override
+  String get handshakePay2 =>
+      'Ретранслятор передаёт его дальше. Их кошелёк добавляет свою часть и подписывает.';
+
+  @override
+  String get handshakeFinish =>
+      'Ваш кошелёк завершает его и отправляет в сеть.';
+
+  @override
+  String get handshakeConfirm => 'Сеть его подтверждает.';
+
+  @override
+  String get handshakeReq1 => 'Ваш кошелёк отправляет запрос на ретранслятор.';
+
+  @override
+  String get handshakeReq2 =>
+      'Ретранслятор передаёт его дальше. Они одобряют его, их кошелёк добавляет монеты и подписывает.';
+
+  @override
+  String get handshakeRelay => 'Ретранслятор';
+
+  @override
+  String get handshakeFile => 'Файл';
+
+  @override
+  String get handshakeBack =>
+      'Их кошелёк отправляет его обратно на ретранслятор.';
+
+  @override
+  String get handshakeRelayBack =>
+      'Ретранслятор передаёт его обратно вашему кошельку.';
+
+  @override
+  String get handshakeFile1 =>
+      'Ваш кошелёк сохраняет платёжный файл. Вы сами отправляете его им.';
+
+  @override
+  String get handshakeFile2 =>
+      'Они открывают его. Их кошелёк добавляет свою часть, подписывает и сохраняет ответ.';
+
+  @override
+  String get handshakeFile3 => 'Они отправляют вам файл ответа.';
+
+  @override
+  String get handshakeFile4 => 'Вы открываете их ответ в своём кошельке.';
+
+  @override
+  String get handshakePrevious => 'Предыдущий шаг';
+
+  @override
+  String get handshakeNext => 'Следующий шаг';
+
+  @override
+  String sendRelayRefused(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Их ретранслятор не принял платёж. Сумма заблокирована, пока вы его не отмените, но не дольше $days дня.',
+      many:
+          'Их ретранслятор не принял платёж. Сумма заблокирована, пока вы его не отмените, но не дольше $days дней.',
+      few:
+          'Их ретранслятор не принял платёж. Сумма заблокирована, пока вы его не отмените, но не дольше $days дней.',
+      one:
+          'Их ретранслятор не принял платёж. Сумма заблокирована, пока вы его не отмените, но не дольше $days дня.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sendRelayRefusedLost =>
+      'Их ретранслятор не принял платёж. Проверьте Кошелёк, прежде чем отправлять снова.';
+
+  @override
+  String get sendCancelAndFile => 'Отменить и оплатить файлом';
+
+  @override
+  String get sendLeaveIt => 'Оставить пока';
+
+  @override
+  String get sendSending => 'Отправка…';
+
+  @override
+  String trackStepDone(String step) {
+    return '$step, выполнено';
+  }
+
+  @override
+  String trackStepNow(String step) {
+    return '$step, сейчас';
+  }
+
+  @override
+  String trackStepLater(String step) {
+    return '$step, позже';
+  }
+
+  @override
+  String balanceLineOnHold(String amount) {
+    return '$amount на удержании';
+  }
+
+  @override
+  String balanceLineComingIn(String amount) {
+    return '+$amount поступает';
+  }
+
+  @override
+  String get demoTestCoinsPill => 'Тестовые монеты';
+
+  @override
+  String get demoTestCoinsPillTip =>
+      'Floonet, тестовая сеть Epic. Монеты ничего не стоят.';
+
+  @override
+  String demoLeftHours(int hours) {
+    return 'осталось $hours ч';
+  }
+
+  @override
+  String demoLeftMinutes(int minutes) {
+    return 'осталось $minutes мин';
+  }
+
+  @override
+  String get demoReceiveKeepOpen =>
+      'Не закрывайте эту вкладку, чтобы получать платежи.';
+
+  @override
+  String get demoGuideTitle => 'Попробуйте платёж';
+
+  @override
+  String get demoGuideSend => 'Отправьте немного кому-нибудь';
+
+  @override
+  String get demoGuideSendHint =>
+      'Заплатите в демо друга или откройте эту страницу в другом браузере или приватном окне.';
+
+  @override
+  String get demoGuideOpenSend => 'К отправке';
+
+  @override
+  String get demoGuideAsking =>
+      'Запрашиваем тестовый кран. Это может занять минуту.';
+
+  @override
+  String get demoGuideDone => 'Готово. Осматривайтесь, пока идёт демо.';
+
+  @override
+  String get demoGuideHide => 'Скрыть';
+
+  @override
+  String get demoGuideHideLabel => 'Скрыть шаги демо';
+
+  @override
+  String demoGuideStepDone(String step) {
+    return '$step, готово';
+  }
+
+  @override
+  String demoGuideStepToDo(String step) {
+    return '$step, ещё не сделано';
+  }
+}

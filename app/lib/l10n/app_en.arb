@@ -1,0 +1,4530 @@
+{
+  "@@locale": "en",
+  "appTitle": "Epic Cash Wallet",
+  "@appTitle": {
+    "description": "The app's name in the task switcher and window title."
+  },
+  "commonCancel": "Cancel",
+  "commonClose": "Close",
+  "noticeLevelInfo": "Information",
+  "@noticeLevelInfo": {
+    "description": "Said by a screen reader before the text of an info notice, followed by a colon."
+  },
+  "noticeLevelSuccess": "Done",
+  "@noticeLevelSuccess": {
+    "description": "Said by a screen reader before the text of a success notice, followed by a colon."
+  },
+  "noticeLevelWarning": "Warning",
+  "@noticeLevelWarning": {
+    "description": "Said by a screen reader before the text of a warning notice, followed by a colon."
+  },
+  "noticeLevelError": "Error",
+  "@noticeLevelError": {
+    "description": "Said by a screen reader before the text of an error notice, followed by a colon."
+  },
+  "commonContinue": "Continue",
+  "commonCopy": "Copy",
+  "commonDelete": "Delete",
+  "commonDone": "Done",
+  "commonError": "Error",
+  "@commonError": {
+    "description": "Screen-reader label of the icon in front of an error message."
+  },
+  "commonOk": "OK",
+  "commonPaste": "Paste",
+  "commonRetry": "Retry",
+  "commonSave": "Save",
+  "commonShare": "Share",
+  "commonUnknown": "Unknown",
+  "@commonUnknown": {
+    "description": "Shown where a value (network, relay, version) is not known."
+  },
+  "passwordShow": "Show password",
+  "passwordHide": "Hide password",
+  "slateCopyTooltip": "Copy transaction text",
+  "@slateCopyTooltip": {
+    "description": "Tooltip on the copy button of a box holding a transaction's text (an Epic Cash slate, JSON) that the user passes to the other side."
+  },
+  "slateCopied": "Transaction text copied",
+  "slatePastedTitle": "Pasted payment",
+  "@slatePastedTitle": {
+    "description": "Heading of the payment file screen when the payment came as pasted text, where a file name would be."
+  },
+  "slateCopyReply": "Copy reply",
+  "@slateCopyReply": {
+    "description": "Button that copies the signed reply's text, after a pasted payment was accepted."
+  },
+  "biometricPromptTitle": "Unlock wallet",
+  "@biometricPromptTitle": {
+    "description": "Title of the system fingerprint/face prompt."
+  },
+  "biometricPromptSubtitle": "Confirm with your fingerprint or face",
+  "biometricPromptUsePin": "Use PIN",
+  "@biometricPromptUsePin": {
+    "description": "Button in the system biometric prompt that falls back to the 6-digit PIN."
+  },
+  "amountEnterExample": "Enter an amount such as 1.5",
+  "@amountEnterExample": {
+    "description": "Amount field error. Write the example number with this language's decimal separator."
+  },
+  "amountTooManyDecimals": "{count, plural, =1{At most 1 decimal place} other{At most {count} decimal places}}",
+  "@amountTooManyDecimals": {
+    "description": "Amount field error: EPIC has 8 decimal places.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dateWithTime": "{date}, {time}",
+  "@dateWithTime": {
+    "description": "A date or day word followed by a clock time, e.g. '21 Sep 2026, 14:05' or 'Today, 14:05'.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "21 Sep 2026"
+      },
+      "time": {
+        "type": "String",
+        "example": "14:05"
+      }
+    }
+  },
+  "dateToday": "Today",
+  "dateYesterday": "Yesterday",
+  "txMiningReward": "Mining reward",
+  "@txMiningReward": {
+    "description": "A payment created by mining a block (coinbase)."
+  },
+  "txRestoredFunds": "Restored funds",
+  "@txRestoredFunds": {
+    "description": "Funds the wallet found by scanning the chain after a restore, with no record of who sent them."
+  },
+  "txOutgoingPayment": "Outgoing payment",
+  "txIncomingPayment": "Incoming payment",
+  "txStatusWaitingRecipient": "Waiting for recipient",
+  "@txStatusWaitingRecipient": {
+    "description": "Status chip: the payment was sent, the recipient has not answered yet. Keep it short."
+  },
+  "txStatusWaitingSender": "Waiting for sender",
+  "@txStatusWaitingSender": {
+    "description": "Status chip: we answered a payment, the sender has not finished it yet. Keep it short."
+  },
+  "txStatusConfirming": "Confirming {count}/{target}",
+  "@txStatusConfirming": {
+    "description": "Status chip: the payment is on the chain with count of target confirmations.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "txStatusCompleted": "Completed",
+  "@txStatusCompleted": {
+    "description": "Status chip of a finished payment."
+  },
+  "txStatusCancelled": "Cancelled",
+  "@txStatusCancelled": {
+    "description": "Status chip of a cancelled payment."
+  },
+  "txStatusFromBackup": "From backup, status unknown",
+  "@txStatusFromBackup": {
+    "description": "Status chip of a pending payment imported from a history backup, which this wallet cannot follow up."
+  },
+  "txIconCancelled": "Cancelled",
+  "@txIconCancelled": {
+    "description": "Screen-reader label of a cancelled payment's icon."
+  },
+  "txIconIncoming": "Incoming",
+  "@txIconIncoming": {
+    "description": "Screen-reader label of an incoming payment's icon."
+  },
+  "txIconOutgoing": "Outgoing",
+  "@txIconOutgoing": {
+    "description": "Screen-reader label of an outgoing payment's icon."
+  },
+  "txSpokenHiddenAmount": "a hidden amount",
+  "@txSpokenHiddenAmount": {
+    "description": "Read by the screen reader in place of the amount when balances are hidden; goes into the {amount} of the txSpoken messages."
+  },
+  "txSpokenMiningReward": "Mining reward of {amount}",
+  "@txSpokenMiningReward": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenRestoredFunds": "Restored funds of {amount}",
+  "@txSpokenRestoredFunds": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledSend": "Cancelled send of {amount}",
+  "@txSpokenCancelledSend": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledSendTo": "Cancelled send of {amount} to {who}",
+  "@txSpokenCancelledSendTo": {
+    "description": "Screen-reader text of a payment row. who is a contact name or a short address.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenCancelledReceive": "Cancelled receive of {amount}",
+  "@txSpokenCancelledReceive": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledReceiveFrom": "Cancelled receive of {amount} from {who}",
+  "@txSpokenCancelledReceiveFrom": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenSending": "Sending {amount}",
+  "@txSpokenSending": {
+    "description": "Screen-reader text of a pending outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenSendingTo": "Sending {amount} to {who}",
+  "@txSpokenSendingTo": {
+    "description": "Screen-reader text of a pending outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenReceiving": "Receiving {amount}",
+  "@txSpokenReceiving": {
+    "description": "Screen-reader text of a pending incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenReceivingFrom": "Receiving {amount} from {who}",
+  "@txSpokenReceivingFrom": {
+    "description": "Screen-reader text of a pending incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenSent": "Sent {amount}",
+  "@txSpokenSent": {
+    "description": "Screen-reader text of a finished outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenSentTo": "Sent {amount} to {who}",
+  "@txSpokenSentTo": {
+    "description": "Screen-reader text of a finished outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenReceived": "Received {amount}",
+  "@txSpokenReceived": {
+    "description": "Screen-reader text of a finished incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenReceivedFrom": "Received {amount} from {who}",
+  "@txSpokenReceivedFrom": {
+    "description": "Screen-reader text of a finished incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenRow": "{what}, {status}, {date}",
+  "@txSpokenRow": {
+    "description": "Whole screen-reader sentence for a payment row: what happened, its status word, its date.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "example": "Received 10 EPIC from Alice"
+      },
+      "status": {
+        "type": "String",
+        "example": "completed"
+      },
+      "date": {
+        "type": "String",
+        "example": "Today, 10:01"
+      }
+    }
+  },
+  "errorInvalidMnemonic": "The recovery phrase is not valid. Check each word and the word order.",
+  "errorWrongPassword": "Wrong password.",
+  "errorWalletAlreadyExists": "A wallet already exists for this network.",
+  "errorWalletNotFound": "No wallet found for this network.",
+  "errorNodeUnreachable": "Cannot reach the node. Check the node URL and your connection.",
+  "@errorNodeUnreachable": {
+    "description": "The node is the Epic Cash server the wallet reads the chain from."
+  },
+  "errorNotEnoughFunds": "Not enough spendable funds for this amount plus the fee.",
+  "errorInvalidSlate": "This transaction text is not valid for this step. Check that you pasted all of it.",
+  "errorInvalidInput": "Invalid input.",
+  "@errorInvalidInput": {
+    "description": "Summary in front of a technical detail the wallet core wrote in English."
+  },
+  "errorTransportFailed": "Could not reach the recipient.",
+  "@errorTransportFailed": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorChainBusy": "The wallet is still busy on the other network. Wait a moment and try again, or close and reopen the app.",
+  "errorWalletBusy": "The wallet is still finishing a task. Try again in a moment.",
+  "errorPaymentExpired": "The answer to this payment came too late, so the payment was cancelled. Nothing was sent.",
+  "errorIo": "Could not read or write wallet files.",
+  "@errorIo": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorOther": "Wallet error.",
+  "@errorOther": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorScanFailed": "The scan failed.",
+  "@errorScanFailed": {
+    "description": "A scan of the blockchain for the wallet's funds failed. Summary in front of a technical detail in English."
+  },
+  "errorUnexpected": "Unexpected error. Please try again.",
+  "errorHistoryNotOurs": "This is not a history file exported by this app.",
+  "@errorHistoryNotOurs": {
+    "description": "Importing a payment-history backup file (.wfeh) failed."
+  },
+  "errorHistoryNewer": "This history file was made by a newer version of the app.",
+  "errorHistoryDamaged": "This history file is damaged.",
+  "errorHistoryOtherWallet": "This history file belongs to a different wallet.",
+  "errorHistoryOtherNetwork": "This history file is from {fileNetwork}, but this wallet is on {walletNetwork}.",
+  "@errorHistoryOtherNetwork": {
+    "description": "Network names stay as given (Mainnet, Floonet, Usernet).",
+    "placeholders": {
+      "fileNetwork": {
+        "type": "String",
+        "example": "Floonet"
+      },
+      "walletNetwork": {
+        "type": "String",
+        "example": "Mainnet"
+      }
+    }
+  },
+  "networkMainnet": "Mainnet",
+  "@networkMainnet": {
+    "description": "The real Epic Cash network, where coins have value. Short; used as a screen title."
+  },
+  "networkFloonet": "Floonet",
+  "@networkFloonet": {
+    "description": "Name of Epic Cash's public test network. A proper name: do not translate."
+  },
+  "networkUsernet": "Usernet",
+  "@networkUsernet": {
+    "description": "Name of a local developer test network. A proper name: do not translate."
+  },
+  "networkMainnetDescription": "The real Epic Cash network.",
+  "networkFloonetDescription": "A public test network for trying the app. Its coins have no value; get free ones from floo-explorer.btlabs.uk.",
+  "networkUsernetDescription": "A test network running on this computer, for developers.",
+  "networkTestSuffix": " ({network}, test coins)",
+  "@networkTestSuffix": {
+    "description": "Appended to a title on a test network, e.g. 'Unlock wallet (Floonet, test coins)'. Keep the leading space if this language puts one before parentheses.",
+    "placeholders": {
+      "network": {
+        "type": "String",
+        "example": "Floonet"
+      }
+    }
+  },
+  "autoLockNever": "Never",
+  "@autoLockNever": {
+    "description": "Auto-lock choice: the wallet never locks by itself."
+  },
+  "autoLockImmediately": "Immediately",
+  "@autoLockImmediately": {
+    "description": "Auto-lock choice: lock as soon as the app goes to the background."
+  },
+  "autoLockAfterMinutes": "{minutes, plural, =1{After 1 minute} other{After {minutes} minutes}}",
+  "@autoLockAfterMinutes": {
+    "description": "Auto-lock choice: lock this long after the app went to the background.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "scanStarting": "Starting scan",
+  "@scanStarting": {
+    "description": "Progress line when a scan of the blockchain for the wallet's funds begins."
+  },
+  "scanProgress": "Scanning the chain ({percent}%)",
+  "@scanProgress": {
+    "description": "Progress line of a scan of the blockchain for the wallet's funds.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "scanComplete": "Scan complete",
+  "languageSetting": "Language",
+  "@languageSetting": {
+    "description": "Settings row that picks the app's language."
+  },
+  "languageSystem": "System default",
+  "@languageSystem": {
+    "description": "Language choice that follows the phone's language."
+  },
+  "currencyUsd": "US dollar",
+  "currencyEur": "Euro",
+  "currencyGbp": "British pound",
+  "currencyBtc": "Bitcoin",
+  "currencyJpy": "Japanese yen",
+  "currencyCny": "Chinese yuan",
+  "currencyCad": "Canadian dollar",
+  "currencyAud": "Australian dollar",
+  "currencyChf": "Swiss franc",
+  "currencyInr": "Indian rupee",
+  "currencyBrl": "Brazilian real",
+  "currencyKrw": "South Korean won",
+  "currencyPln": "Polish złoty",
+  "currencyTry": "Turkish lira",
+  "txDetailsWaitingTooLong": "{days, plural, =1{Waiting for 1 day. The epicbox deletes payments after 7 days, so this one can no longer complete. Cancel it to unlock your funds, then send again.} other{Waiting for {days} days. The epicbox deletes payments after 7 days, so this one can no longer complete. Cancel it to unlock your funds, then send again.}}",
+  "@txDetailsWaitingTooLong": {
+    "description": "Payment details, status explanation of a send that has waited days for an answer. epicbox is the relay service that carries payments (a proper name).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsWaitingEpicbox": "Sent to the recipient's epicbox. It completes when their wallet comes online. Your funds stay locked until then, or until you cancel.",
+  "@txDetailsWaitingEpicbox": {
+    "description": "Payment details, status explanation of a send waiting for its recipient. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "txDetailsWaitingRecipient": "Waiting for the recipient to answer with their transaction file. Your funds stay locked until then, or until you cancel.",
+  "@txDetailsWaitingRecipient": {
+    "description": "Payment details, status explanation of a send passed by file or copy and paste. The transaction file holds the slate, the JSON a payment passes between sender and recipient."
+  },
+  "txDetailsWaitingSender": "You accepted this payment. It completes when the sender finishes it and publishes it to the network.",
+  "@txDetailsWaitingSender": {
+    "description": "Payment details, status explanation of a receive the sender has not finished yet."
+  },
+  "txDetailsPublished": "Published to the network. Waiting for the first confirmation.",
+  "@txDetailsPublished": {
+    "description": "Payment details, status explanation of a finished send that is not in a block yet."
+  },
+  "txDetailsWaitingConfirmation": "Waiting for the network to confirm it.",
+  "@txDetailsWaitingConfirmation": {
+    "description": "Payment details, status explanation of a receive that is not in a block yet."
+  },
+  "txDetailsConfirmingMinutes": "In block {height}. {count} of {target, plural, =1{1 confirmation} other{{target} confirmations}}; final in about {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+  "@txDetailsConfirmingMinutes": {
+    "description": "Payment details, status explanation of a payment on the chain that is still gaining confirmations (blocks on top of it). The wallet calls it final at target confirmations; minutes is a rough estimate of the time left.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,120"
+      },
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsConfirmingHours": "In block {height}. {count} of {target, plural, =1{1 confirmation} other{{target} confirmations}}; final in about {hours, plural, =1{1 hour} other{{hours} hours}}.",
+  "@txDetailsConfirmingHours": {
+    "description": "As txDetailsConfirmingMinutes, with the time left in hours.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,120"
+      },
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsConfirmingDays": "In block {height}. {count} of {target, plural, =1{1 confirmation} other{{target} confirmations}}; final in about {days, plural, =1{1 day} other{{days} days}}.",
+  "@txDetailsConfirmingDays": {
+    "description": "As txDetailsConfirmingMinutes, with the time left in days.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,120"
+      },
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCompleted": "Completed.",
+  "@txDetailsCompleted": {
+    "description": "Payment details, status explanation of a finished payment whose block is not known."
+  },
+  "txDetailsCompletedInBlock": "Completed in block {height}.",
+  "@txDetailsCompletedInBlock": {
+    "description": "Payment details, status explanation of a finished payment.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,120"
+      }
+    }
+  },
+  "txDetailsCancelledByUser": "Cancelled. Nothing was sent, and the funds are spendable again.",
+  "@txDetailsCancelledByUser": {
+    "description": "Payment details, why a send is cancelled: the user cancelled it before it was sent."
+  },
+  "txDetailsCancelledReleased": "The network never took it, so its funds were released. Check the recipient did not receive it before sending again.",
+  "@txDetailsCancelledReleased": {
+    "description": "Payment details, why a send is cancelled: the user released the funds of a send the network refused."
+  },
+  "txDetailsCancelledNotOnChain": "It did not reach the network within 14 days, so the wallet cancelled it. Check the recipient did not receive it before sending again.",
+  "@txDetailsCancelledNotOnChain": {
+    "description": "Payment details, why a send is cancelled: it was finished but never confirmed within its 14-day limit."
+  },
+  "txDetailsCancelledUnanswered": "The recipient did not answer within 14 days, so the wallet cancelled it. Nothing was sent, and the funds are spendable again.",
+  "@txDetailsCancelledUnanswered": {
+    "description": "Payment details, why a send is cancelled: the recipient never answered within its 14-day limit."
+  },
+  "txDetailsCancelledLateAnswer": "The recipient answered after the 14-day limit, so the wallet cancelled it instead of finishing it. Nothing was sent, and the funds are spendable again.",
+  "@txDetailsCancelledLateAnswer": {
+    "description": "Payment details, why a send is cancelled: the answer came too late."
+  },
+  "txDetailsCancelledUndelivered": "It could not be delivered to the recipient, so the wallet cancelled it at once. Nothing was sent, and the funds are spendable again.",
+  "@txDetailsCancelledUndelivered": {
+    "description": "Payment details, why a send is cancelled: it never reached the recipient."
+  },
+  "txDetailsCancelledIncoming": "Cancelled. This payment will not arrive.",
+  "@txDetailsCancelledIncoming": {
+    "description": "Payment details, status explanation of a cancelled receive."
+  },
+  "txDetailsFromBackup": "This payment comes from a history backup and was not finished when the backup was made. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.",
+  "@txDetailsFromBackup": {
+    "description": "Payment details, status explanation of an unfinished payment imported from a history backup file."
+  },
+  "txDetailsCancelsAtBlock": "Cancels automatically if not completed by block {height}.",
+  "@txDetailsCancelsAtBlock": {
+    "description": "Payment details, small line under the status of a pending payment, shown when the current block height is not known.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInMinutes": "Cancels automatically if not completed by block {height} (in about {minutes, plural, =1{1 minute} other{{minutes} minutes}}).",
+  "@txDetailsCancelsAtBlockInMinutes": {
+    "description": "Payment details, small line under the status of a pending payment; minutes is a rough estimate of the time until that block.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInHours": "Cancels automatically if not completed by block {height} (in about {hours, plural, =1{1 hour} other{{hours} hours}}).",
+  "@txDetailsCancelsAtBlockInHours": {
+    "description": "As txDetailsCancelsAtBlockInMinutes, in hours.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInDays": "Cancels automatically if not completed by block {height} (in about {days, plural, =1{1 day} other{{days} days}}).",
+  "@txDetailsCancelsAtBlockInDays": {
+    "description": "As txDetailsCancelsAtBlockInMinutes, in days.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsExpiredAtBlock": "Expired at block {height}. The wallet cancels it on the next refresh.",
+  "@txDetailsExpiredAtBlock": {
+    "description": "Payment details, small line under the status of a pending payment whose limit has passed.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      }
+    }
+  },
+  "txDetailsTitle": "Payment",
+  "@txDetailsTitle": {
+    "description": "Title of the payment details screen while the payment is loading or gone."
+  },
+  "txDetailsLoading": "Loading",
+  "@txDetailsLoading": {
+    "description": "Screen-reader label of the progress bar while the payment details load."
+  },
+  "txDetailsGone": "This payment is no longer in the wallet.",
+  "txDetailsWorking": "Working",
+  "@txDetailsWorking": {
+    "description": "Screen-reader label of the progress bar while an action on the payment runs."
+  },
+  "txDetailsAmountHidden": "Amount hidden",
+  "@txDetailsAmountHidden": {
+    "description": "Screen-reader label of the amount while balances are hidden."
+  },
+  "txDetailsNotConfirmedYet": "Not confirmed yet",
+  "@txDetailsNotConfirmedYet": {
+    "description": "Small heading above txDetailsStuckBody, for a send the network has not included for a while."
+  },
+  "txDetailsStuckBody": "The network has not taken this payment yet. Broadcasting it again is safe. The same payment cannot go through twice.",
+  "txDetailsBroadcastAgain": "Broadcast again",
+  "@txDetailsBroadcastAgain": {
+    "description": "Button: send the finished payment to the network again."
+  },
+  "txDetailsBroadcastAgainDone": "Broadcast again. It should confirm within a few minutes.",
+  "@txDetailsBroadcastAgainDone": {
+    "description": "Notice after the payment was sent to the network again."
+  },
+  "txDetailsRefusedBody": "The network refused this payment and it never reached the chain. You can release the funds it locked.",
+  "txDetailsReleaseFunds": "Release funds",
+  "@txDetailsReleaseFunds": {
+    "description": "Button on the details card and in the confirmation dialog: unlock the funds of a send the network refused."
+  },
+  "txDetailsReleaseTitle": "Release funds?",
+  "@txDetailsReleaseTitle": {
+    "description": "Title of the dialog that confirms releasing the funds of a refused send."
+  },
+  "txDetailsReleaseBody": "Use this only if the payment will never confirm. If it still does, you may see a wrong balance until you rescan.",
+  "@txDetailsReleaseBody": {
+    "description": "Release dialog text. Rescan means scanning the blockchain for the wallet's funds again."
+  },
+  "txDetailsReleaseKeepWaiting": "Keep waiting",
+  "@txDetailsReleaseKeepWaiting": {
+    "description": "Release dialog button that closes it without releasing."
+  },
+  "txDetailsFundsReleased": "Funds released",
+  "@txDetailsFundsReleased": {
+    "description": "Notice after the funds of a refused send were unlocked."
+  },
+  "txDetailsCancelPayment": "Cancel payment",
+  "@txDetailsCancelPayment": {
+    "description": "Button on the details card and in the confirmation dialog that cancels a pending payment. Other screens tell the user to tap it by this name."
+  },
+  "txDetailsCancelTitle": "Cancel payment?",
+  "@txDetailsCancelTitle": {
+    "description": "Title of the dialog that confirms cancelling a pending payment."
+  },
+  "txDetailsCancelReceiveBody": "The sender may still finish this payment. If they do after you cancel, it will not show until you rescan.",
+  "@txDetailsCancelReceiveBody": {
+    "description": "Cancel dialog text for a pending receive. Rescan means scanning the blockchain for the wallet's funds again."
+  },
+  "txDetailsCancelSendBody": "Cancel this payment and unlock its funds? Only do this if the recipient has not finished it.",
+  "@txDetailsCancelSendBody": {
+    "description": "Cancel dialog text for a pending send."
+  },
+  "txDetailsCancelKeep": "Keep",
+  "@txDetailsCancelKeep": {
+    "description": "Cancel dialog button that keeps the payment pending."
+  },
+  "txDetailsPaymentCancelled": "Payment cancelled",
+  "@txDetailsPaymentCancelled": {
+    "description": "Notice after a payment was cancelled."
+  },
+  "txDetailsDate": "Date",
+  "@txDetailsDate": {
+    "description": "Label of a details row: when the payment happened."
+  },
+  "txDetailsCreated": "Created",
+  "@txDetailsCreated": {
+    "description": "Label of a details row: when the payment was started, shown when it differs from the date it reached the chain."
+  },
+  "txDetailsSentTo": "Sent to",
+  "@txDetailsSentTo": {
+    "description": "Label of the row with the recipient's address."
+  },
+  "txDetailsReceivedFrom": "Received from",
+  "@txDetailsReceivedFrom": {
+    "description": "Label of the row with the sender's address."
+  },
+  "txDetailsCopyAddress": "Copy address",
+  "@txDetailsCopyAddress": {
+    "description": "Tooltip of the copy button beside the other side's address."
+  },
+  "txDetailsAddressCopied": "Address copied",
+  "@txDetailsAddressCopied": {
+    "description": "Notice after the other side's address was copied."
+  },
+  "txDetailsAddToContacts": "Add to contacts",
+  "@txDetailsAddToContacts": {
+    "description": "Button: save the other side's address in the address book."
+  },
+  "txDetailsSendAgain": "Send again",
+  "@txDetailsSendAgain": {
+    "description": "Button: start a new payment to the same address."
+  },
+  "txDetailsFee": "Fee",
+  "@txDetailsFee": {
+    "description": "Label of a details row: the network fee of a send."
+  },
+  "txDetailsNoteLabel": "Note",
+  "@txDetailsNoteLabel": {
+    "description": "Label of the field that edits the payment's note. The note is the user's own text about the payment."
+  },
+  "txDetailsPrivateNoteLabel": "Private note, only on this device",
+  "@txDetailsPrivateNoteLabel": {
+    "description": "Label of the details row with the user's own note on the payment. It is never sent to the other party, unlike the message."
+  },
+  "txDetailsMessageFromSender": "Message from the sender",
+  "@txDetailsMessageFromSender": {
+    "description": "Label of the message the person who sent the money wrote into the payment. Shown in payment details and on a transaction file before accepting it."
+  },
+  "txDetailsMessageFromRecipient": "Message from the recipient",
+  "@txDetailsMessageFromRecipient": {
+    "description": "Label of the message the person who received the money wrote into their answer to the payment."
+  },
+  "txDetailsYourMessage": "Your message",
+  "@txDetailsYourMessage": {
+    "description": "Label of the message this wallet's user wrote into the payment, which the other party sees."
+  },
+  "txDetailsNoNote": "No note. Add one to remember what this was for.",
+  "txDetailsAddNote": "Add note",
+  "@txDetailsAddNote": {
+    "description": "Tooltip of the button that adds a note to the payment."
+  },
+  "txDetailsEditNote": "Edit note",
+  "@txDetailsEditNote": {
+    "description": "Tooltip of the button that changes the payment's note."
+  },
+  "txDetailsNoteDialogTitle": "Note",
+  "@txDetailsNoteDialogTitle": {
+    "description": "Title of the dialog that edits the payment's note."
+  },
+  "txDetailsNoteHelper": "Only on this device and in your history backups.",
+  "@txDetailsNoteHelper": {
+    "description": "Helper text under the note field: where the note is stored."
+  },
+  "txDetailsNoteSaved": "Note saved",
+  "@txDetailsNoteSaved": {
+    "description": "Notice after the note was saved."
+  },
+  "txDetailsNoteRemoved": "Note removed",
+  "@txDetailsNoteRemoved": {
+    "description": "Notice after the note was cleared."
+  },
+  "txDetailsExplorerLink": "Copy explorer link",
+  "@txDetailsExplorerLink": {
+    "description": "Label of the row with the payment's link in a block explorer (a website that shows the blockchain); tapping the row copies it."
+  },
+  "txDetailsExplorerLinkCopy": "Copy explorer link",
+  "@txDetailsExplorerLinkCopy": {
+    "description": "Tooltip of the copy button on the block explorer link row."
+  },
+  "txDetailsLinkCopied": "Link copied",
+  "@txDetailsLinkCopied": {
+    "description": "Notice after the block explorer link was copied."
+  },
+  "txDetailsTechnical": "Technical details",
+  "@txDetailsTechnical": {
+    "description": "Heading of a collapsed section with the payment's block height, IDs and commitments."
+  },
+  "txDetailsBlockHeight": "Block height",
+  "@txDetailsBlockHeight": {
+    "description": "Label: number of the block that holds the payment."
+  },
+  "txDetailsSlateId": "Slate ID",
+  "@txDetailsSlateId": {
+    "description": "Label: the payment's ID. A slate is the JSON a payment passes between sender and recipient."
+  },
+  "txDetailsSlateIdCopy": "Copy slate id",
+  "@txDetailsSlateIdCopy": {
+    "description": "Tooltip of the copy button on the Slate ID row."
+  },
+  "txDetailsSlateIdCopied": "Slate ID copied",
+  "txDetailsKernel": "Kernel",
+  "@txDetailsKernel": {
+    "description": "Label: the payment's kernel, the part of a transaction that stays on the blockchain and proves it."
+  },
+  "txDetailsKernelCopy": "Copy kernel",
+  "@txDetailsKernelCopy": {
+    "description": "Tooltip of the copy button on the Kernel row."
+  },
+  "txDetailsKernelCopied": "Kernel copied",
+  "txDetailsOutputCommitment": "Output commitment",
+  "@txDetailsOutputCommitment": {
+    "description": "Label: the on-chain commitment of the payment's only output (a coin the payment created)."
+  },
+  "txDetailsOutputCommitmentCopy": "Copy output commitment",
+  "@txDetailsOutputCommitmentCopy": {
+    "description": "Tooltip of the copy button on the Output commitment row."
+  },
+  "txDetailsOutputCommitmentCopied": "Output commitment copied",
+  "txDetailsOutputCommitmentNumbered": "Output commitment {number}",
+  "@txDetailsOutputCommitmentNumbered": {
+    "description": "Label: the on-chain commitment of one of the payment's outputs, numbered from 1.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsOutputCommitmentNumberedCopy": "Copy output commitment {number}",
+  "@txDetailsOutputCommitmentNumberedCopy": {
+    "description": "Tooltip of the copy button on a numbered Output commitment row.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsOutputCommitmentNumberedCopied": "Output commitment {number} copied",
+  "@txDetailsOutputCommitmentNumberedCopied": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsExpiryHeight": "Expiry height",
+  "@txDetailsExpiryHeight": {
+    "description": "Label: the block number by which a pending payment cancels itself."
+  },
+  "txDetailsLocalId": "Local id",
+  "@txDetailsLocalId": {
+    "description": "Label: the payment's number in this wallet's own records."
+  },
+  "txDetailsSourceRestored": "Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import a history backup to restore them.",
+  "@txDetailsSourceRestored": {
+    "description": "Note on a payment the wallet found by scanning the blockchain after a restore."
+  },
+  "txDetailsSourceImported": "Imported from a history backup. This wallet has no record of its own for it, so its status may be out of date.",
+  "@txDetailsSourceImported": {
+    "description": "Note on a payment that came from a history backup file."
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Title of the screen with every payment."
+  },
+  "historyLoading": "Loading payments",
+  "@historyLoading": {
+    "description": "Screen-reader label of the progress bar while the payment list loads."
+  },
+  "historyRefreshing": "Refreshing",
+  "@historyRefreshing": {
+    "description": "Screen-reader label of the progress bar while the payment list refreshes."
+  },
+  "historySearchLabel": "Search",
+  "@historySearchLabel": {
+    "description": "Label of the search field on the history screen."
+  },
+  "historySearchHint": "Note, contact, address or amount",
+  "@historySearchHint": {
+    "description": "Hint in the history search field: what it searches."
+  },
+  "historyClearSearch": "Clear search",
+  "@historyClearSearch": {
+    "description": "Tooltip of the button that empties the search field."
+  },
+  "historyFilterAll": "All",
+  "@historyFilterAll": {
+    "description": "Filter chip: show every payment. Keep it short."
+  },
+  "historyFilterSent": "Sent",
+  "@historyFilterSent": {
+    "description": "Filter chip: show outgoing payments. Keep it short."
+  },
+  "historyFilterReceived": "Received",
+  "@historyFilterReceived": {
+    "description": "Filter chip: show incoming payments. Keep it short."
+  },
+  "historyFilterPending": "Pending",
+  "@historyFilterPending": {
+    "description": "Filter chip: show unfinished payments. Keep it short."
+  },
+  "historyFilterCancelled": "Cancelled",
+  "@historyFilterCancelled": {
+    "description": "Filter chip: show cancelled payments. Keep it short."
+  },
+  "historySectionPending": "Pending",
+  "@historySectionPending": {
+    "description": "Heading of the section with unfinished payments, above the sections by day."
+  },
+  "historyEmpty": "Nothing yet. Payments you send or receive show up here.",
+  "@historyEmpty": {
+    "description": "History screen when the wallet has no payments."
+  },
+  "historyNoSent": "No sent payments.",
+  "@historyNoSent": {
+    "description": "History screen when the Sent filter matches nothing."
+  },
+  "historyNoReceived": "No received payments.",
+  "@historyNoReceived": {
+    "description": "History screen when the Received filter matches nothing."
+  },
+  "historyNoPending": "No pending payments.",
+  "@historyNoPending": {
+    "description": "History screen when the Pending filter matches nothing."
+  },
+  "historyNoCancelled": "No cancelled payments.",
+  "@historyNoCancelled": {
+    "description": "History screen when the Cancelled filter matches nothing."
+  },
+  "historyNoMatch": "Nothing matches \"{query}\".",
+  "@historyNoMatch": {
+    "description": "History screen when the search finds nothing; query is what the user typed. Use this language's quotation marks.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "alice"
+      }
+    }
+  },
+  "historyBackupSaveDialogTitle": "Save payment history",
+  "@historyBackupSaveDialogTitle": {
+    "description": "Title of the system save dialog for a payment-history file (desktop only)."
+  },
+  "historyBackupOpenDialogTitle": "Open history backup",
+  "@historyBackupOpenDialogTitle": {
+    "description": "Title of the system file picker for a payment-history backup (desktop only)."
+  },
+  "historyBackupFileTooLarge": "That file is too large to be a backup.",
+  "@historyBackupFileTooLarge": {
+    "description": "Import error: the picked file is far larger than a history backup."
+  },
+  "historyBackupShare": "Share",
+  "@historyBackupShare": {
+    "description": "Choice in a sheet: hand the history file to another app through the share sheet."
+  },
+  "historyBackupShareSubtitle": "Keep a copy off this phone, such as email or cloud storage",
+  "@historyBackupShareSubtitle": {
+    "description": "Second line of the Share choice."
+  },
+  "historyBackupSaveToDevice": "Save to device",
+  "@historyBackupSaveToDevice": {
+    "description": "Choice in a sheet: save the history file in a folder on this device."
+  },
+  "historyBackupSaveToDeviceSubtitle": "Only useful if you also copy it off this phone.",
+  "@historyBackupSaveToDeviceSubtitle": {
+    "description": "Second line of the Save to device choice."
+  },
+  "historyBackupSaved": "Saved {fileName}",
+  "@historyBackupSaved": {
+    "description": "Notice after a history file was saved on the device.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "epic-history-mainnet-20260930.wfeh"
+      }
+    }
+  },
+  "historyBackupExportTitle": "Export history backup",
+  "@historyBackupExportTitle": {
+    "description": "Title of the sheet that hands over the encrypted payment-history backup file."
+  },
+  "historyBackupExportNote": "History backups hold payments up to now. Export again after new payments.",
+  "@historyBackupExportNote": {
+    "description": "Text in the export sheet under its title."
+  },
+  "historyBackupCsvTitle": "Export CSV",
+  "@historyBackupCsvTitle": {
+    "description": "Title of the warning dialog and of the sheet that hands over the payment list as a CSV spreadsheet file."
+  },
+  "historyBackupCsvWarning": "The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export history backup for that.",
+  "@historyBackupCsvWarning": {
+    "description": "Warning before a CSV export. Export history backup is the name of the settings row that makes the encrypted backup: use the same words as there."
+  },
+  "historyBackupCsvConfirm": "Export CSV",
+  "@historyBackupCsvConfirm": {
+    "description": "Button in the CSV warning dialog that goes ahead with the export."
+  },
+  "historyBackupImportedTitle": "History imported",
+  "@historyBackupImportedTitle": {
+    "description": "Title of the dialog with the result of a history backup import."
+  },
+  "historyBackupImportFailed": "Could not import the history backup. {reason}",
+  "@historyBackupImportFailed": {
+    "description": "Error notice when a history backup could not be imported; reason is the error, a whole sentence.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "The file is not a history backup."
+      }
+    }
+  },
+  "historyBackupImportNothingNew": "The backup held nothing new.",
+  "@historyBackupImportNothingNew": {
+    "description": "Import result when the backup added nothing."
+  },
+  "historyBackupImportMerged": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}.",
+  "@historyBackupImportMerged": {
+    "description": "Import result. The historyBackupImport… messages are one sentence per combination of counts, each count shown only when above zero: merged payments already in the list got their note, address and fee back from the backup; added older payments were not in the list; skipped records were imported before; contacts went into the address book.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportAdded": "{added, plural, =1{1 older payment added} other{{added} older payments added}}.",
+  "@historyBackupImportAdded": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedAdded": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {added, plural, =1{1 older payment added} other{{added} older payments added}}.",
+  "@historyBackupImportMergedAdded": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportSkipped": "{skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}.",
+  "@historyBackupImportSkipped": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedSkipped": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}.",
+  "@historyBackupImportMergedSkipped": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportAddedSkipped": "{added, plural, =1{1 older payment added} other{{added} older payments added}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}.",
+  "@historyBackupImportAddedSkipped": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedAddedSkipped": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {added, plural, =1{1 older payment added} other{{added} older payments added}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}.",
+  "@historyBackupImportMergedAddedSkipped": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportContacts": "{contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedContacts": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportMergedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportAddedContacts": "{added, plural, =1{1 older payment added} other{{added} older payments added}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportAddedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedAddedContacts": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {added, plural, =1{1 older payment added} other{{added} older payments added}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportMergedAddedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportSkippedContacts": "{skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportSkippedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "skipped": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedSkippedContacts": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportMergedSkippedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportAddedSkippedContacts": "{added, plural, =1{1 older payment added} other{{added} older payments added}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportAddedSkippedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBackupImportMergedAddedSkippedContacts": "{merged, plural, =1{1 payment got their details back} other{{merged} payments got their details back}}, {added, plural, =1{1 older payment added} other{{added} older payments added}}, {skipped, plural, =1{1 record was already here} other{{skipped} records were already here}}, {contacts, plural, =1{1 contact added} other{{contacts} contacts added}}.",
+  "@historyBackupImportMergedAddedSkippedContacts": {
+    "description": "Import result; see historyBackupImportMerged.",
+    "placeholders": {
+      "merged": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "contacts": {
+        "type": "int"
+      }
+    }
+  },
+  "homeLockTooltip": "Lock wallet",
+  "@homeLockTooltip": {
+    "description": "Tooltip of the app-bar button that closes the wallet and returns to the PIN screen."
+  },
+  "shellTitle": "Epic Cash",
+  "@shellTitle": {
+    "description": "App-bar title of the wallet's main page. The coin's name; do not translate."
+  },
+  "demoWelcomeTitle": "Try Epic Cash",
+  "@demoWelcomeTitle": {
+    "description": "Heading of the web demo's welcome screen, under the mark."
+  },
+  "demoWelcomeLine": "A real wallet with free test coins, which have no value. It is deleted after 24 hours.",
+  "@demoWelcomeLine": {
+    "description": "The welcome screen's one line under its heading. 'Floonet' is a network's name; keep it."
+  },
+  "demoStart": "Start the demo",
+  "@demoStart": {
+    "description": "Main button of the demo's welcome screen. It creates a demo wallet, then asks for a PIN."
+  },
+  "demoEndedTitle": "Your demo ended",
+  "@demoEndedTitle": {
+    "description": "Heading of the screen shown when the 24 hours of a web demo ran out."
+  },
+  "demoEndedBody": "Its wallet and test coins were deleted.",
+  "@demoEndedBody": {
+    "description": "Body of the screen shown when a web demo ran out. 'Start again' is the button below (demoStartAgain); use the same words."
+  },
+  "demoStartAgain": "Start again",
+  "@demoStartAgain": {
+    "description": "Button on the ended screen of the web demo: starts a new demo."
+  },
+  "demoEndsAt": "Your demo ends at {time}. Its wallet and test coins are deleted then.",
+  "@demoEndsAt": {
+    "description": "Tooltip of the demo countdown. {time} is a date and time, such as '21 Sep 2026, 14:05'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "demoEndingSoon": "Your demo ends in 30 minutes. Its wallet and test coins are deleted then.",
+  "@demoEndingSoon": {
+    "description": "Warning notice shown once, 30 minutes before a web demo ends."
+  },
+  "demoTestCoins": "Get test coins",
+  "@demoTestCoins": {
+    "description": "Button in the web demo that asks the Floonet faucet to send free test coins to this wallet."
+  },
+  "demoTestCoinsPaid": "Test coins are on their way. They arrive in a minute or two.",
+  "@demoTestCoinsPaid": {
+    "description": "Notice after the faucet accepted a claim for test coins."
+  },
+  "demoTestCoinsCooldown": "The faucet needs a pause. Try again in {seconds} s.",
+  "@demoTestCoinsCooldown": {
+    "description": "Notice when the faucet refused a claim because the last one was too recent. {seconds} is a number, with the seconds abbreviation.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "demoTestCoinsFailed": "The faucet sent nothing this time. Try again in a minute.",
+  "@demoTestCoinsFailed": {
+    "description": "Notice when the faucet failed or did not answer."
+  },
+  "demoEnd": "End demo",
+  "@demoEnd": {
+    "description": "Settings row in the web demo, instead of Delete this wallet, and the confirm button of its dialog."
+  },
+  "demoEndTitle": "End the demo?",
+  "@demoEndTitle": {
+    "description": "Title of the dialog before a web demo is ended."
+  },
+  "demoEndBody": "Your demo wallet and its test coins are deleted now. You can start a new demo afterwards.",
+  "@demoEndBody": {
+    "description": "Body of the dialog before a web demo is ended."
+  },
+  "demoServerUnreachable": "Cannot reach the demo server. Check your connection and try again.",
+  "@demoServerUnreachable": {
+    "description": "Error on the web demo's welcome screen when the demo server did not answer."
+  },
+  "demoStartFull": "The demo is full right now. Try again in {minutes} min.",
+  "@demoStartFull": {
+    "description": "Error when the demo server already runs as many demos as it allows. {minutes} is a number, with the minute abbreviation.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "demoStartTooMany": "Too many demos were started from your network. Try again in {minutes} min.",
+  "@demoStartTooMany": {
+    "description": "Error when the visitor's network started too many demos in the last hour. {minutes} is a number, with the minute abbreviation.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "demoConnectionLost": "Connection lost, reconnecting.",
+  "@demoConnectionLost": {
+    "description": "Warning notice in the web demo while the connection to its wallet server is down and the app retries."
+  },
+  "demoConnectionBack": "Connected again.",
+  "@demoConnectionBack": {
+    "description": "Success notice in the web demo once the connection to its wallet server is back."
+  },
+  "homeSettingsTooltip": "Settings",
+  "@homeSettingsTooltip": {
+    "description": "Tooltip of the app-bar button that opens settings."
+  },
+  "homeSettingsUpdateTooltip": "Settings: an update is available",
+  "@homeSettingsUpdateTooltip": {
+    "description": "Tooltip and screen-reader label of the app-bar Settings button while it carries a small dot because a newer app version is available."
+  },
+  "homeSendButton": "Send",
+  "@homeSendButton": {
+    "description": "Label of the left tab of the bottom tab bar, where payments are sent. Short."
+  },
+  "shellWalletTab": "Wallet",
+  "@shellWalletTab": {
+    "description": "Label of the middle tab of the bottom tab bar: balance, reminders and recent payments. Short."
+  },
+  "homeReceiveButton": "Receive",
+  "@homeReceiveButton": {
+    "description": "Label of the right tab of the bottom tab bar, which shows the wallet's address. Short."
+  },
+  "homeScanTooltip": "Scan a QR code to send",
+  "@homeScanTooltip": {
+    "description": "Tooltip of the app-bar button that scans a recipient's QR code and opens Send with it."
+  },
+  "homeRecentActivity": "Recent activity",
+  "@homeRecentActivity": {
+    "description": "Heading above the latest payments on home."
+  },
+  "homeSeeAll": "See all",
+  "@homeSeeAll": {
+    "description": "Button beside the Recent activity heading that opens the full payment history."
+  },
+  "homeBackedUpNotice": "Recovery phrase backed up",
+  "@homeBackedUpNotice": {
+    "description": "Short notice after the user wrote down the recovery phrase (the 12 or 24 words)."
+  },
+  "homeNoticeView": "View",
+  "@homeNoticeView": {
+    "description": "Button on a payment notice that opens the payment's details. Short."
+  },
+  "homePushNotice": "A payment is waiting in your epicbox. It arrives once the app is connected.",
+  "@homePushNotice": {
+    "description": "Notice when a push message says a payment is waiting. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "homeNoticeReceived": "A payment is on the way. It completes when the sender finishes.",
+  "@homeNoticeReceived": {
+    "description": "Notice: the wallet accepted an incoming payment; the sender still has to finish it."
+  },
+  "homeNoticeReceivedFrom": "A payment from {who} is on the way. It completes when the sender finishes.",
+  "@homeNoticeReceivedFrom": {
+    "description": "Notice: the wallet accepted an incoming payment from a saved contact; the sender still has to finish it.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeReceivedAmount": "{amount} on the way. It completes when the sender finishes.",
+  "@homeNoticeReceivedAmount": {
+    "description": "Notice: the wallet accepted an incoming payment of this amount; the sender still has to finish it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "homeNoticeReceivedAmountFrom": "{amount} from {who} on the way. It completes when the sender finishes.",
+  "@homeNoticeReceivedAmountFrom": {
+    "description": "Notice: the wallet accepted an incoming payment of this amount from a saved contact; the sender still has to finish it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeFinished": "Payment finished. Waiting for confirmations.",
+  "@homeNoticeFinished": {
+    "description": "Notice: an outgoing payment was finished and posted to the chain, not yet confirmed."
+  },
+  "homeNoticeFinishedTo": "Payment to {who} finished. Waiting for confirmations.",
+  "@homeNoticeFinishedTo": {
+    "description": "Notice: an outgoing payment was finished and posted to the chain, not yet confirmed. who is a contact name or a short address.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  },
+  "homeNoticeRepeated": "This payment was already accepted. The sender got the same answer again; no second payment is on the way.",
+  "@homeNoticeRepeated": {
+    "description": "Notice: an incoming payment the wallet accepted before arrived again and got the same answer; it is not a second payment."
+  },
+  "homeNoticeRepeatedFrom": "The payment from {who} was already accepted. They got the same answer again; no second payment is on the way.",
+  "@homeNoticeRepeatedFrom": {
+    "description": "Notice: an incoming payment from a saved contact that the wallet accepted before arrived again and got the same answer; it is not a second payment.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeDelayed": "Could not reach the node. The payment will finish once it can.",
+  "@homeNoticeDelayed": {
+    "description": "Notice: the answer to a payment arrived but the node (the Epic Cash server the wallet reads the chain from) could not be reached; the wallet retries."
+  },
+  "homeNoticeRelayProblem": "The epicbox server reported a problem. Retrying.",
+  "@homeNoticeRelayProblem": {
+    "description": "Notice: the epicbox relay (a proper name; it carries payments) reported an error not tied to a payment."
+  },
+  "homeNoticePaymentFailed": "A payment could not be completed.",
+  "@homeNoticePaymentFailed": {
+    "description": "Notice: something went wrong with one payment."
+  },
+  "homeBackupCardText": "Back up your recovery phrase.",
+  "@homeBackupCardText": {
+    "description": "Card on home until the user writes down the recovery phrase (the 12 or 24 words)."
+  },
+  "homeBackupCardButton": "Back up",
+  "@homeBackupCardButton": {
+    "description": "Button on the recovery phrase card. Short: it shares a row with the card's text."
+  },
+  "homeBackupCardDismiss": "Dismiss",
+  "@homeBackupCardDismiss": {
+    "description": "Tooltip of the close button that hides the recovery phrase card for good."
+  },
+  "homeHistoryNotBackedUp": "{count, plural, =1{1 payment is not in a history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are not in a history backup. A restore from your recovery phrase brings back only your balance.}}",
+  "@homeHistoryNotBackedUp": {
+    "description": "Card on home before the first history backup. A history backup is a file with the payment list, notes and contacts; a restore from the recovery phrase (the 12 or 24 words) finds the funds but not that list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeHistoryChangedSinceBackup": "{count, plural, =1{1 payment is new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.}}",
+  "@homeHistoryChangedSinceBackup": {
+    "description": "Card on home when payments changed after the last history backup (a file with the payment list, notes and contacts).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeHistoryReminderNotNow": "Not now",
+  "@homeHistoryReminderNotNow": {
+    "description": "Button that hides the history backup card for a week."
+  },
+  "homeHistoryExportButton": "Export history backup",
+  "@homeHistoryExportButton": {
+    "description": "Button on the history backup card that saves the backup file."
+  },
+  "homeBalanceSpendable": "Spendable",
+  "@homeBalanceSpendable": {
+    "description": "Label above the large balance on home: the funds that can be sent now."
+  },
+  "balanceHelpLabel": "What these balances mean",
+  "@balanceHelpLabel": {
+    "description": "Screen-reader label of the ? beside the balance; a tap shows every balance with a short explanation."
+  },
+  "balanceTotal": "Total",
+  "@balanceTotal": {
+    "description": "Label in the balance explanation: everything in the wallet. Followed by a colon and the amount."
+  },
+  "balanceHelpRow": "{label}: {amount}",
+  "@balanceHelpRow": {
+    "description": "One balance in the balance explanation: its name, then the amount.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Total"
+      },
+      "amount": {
+        "type": "String",
+        "example": "50 EPIC"
+      }
+    }
+  },
+  "balanceTotalHelp": "Everything in this wallet, spendable or not.",
+  "@balanceTotalHelp": {
+    "description": "Explanation under Total in the balance explanation."
+  },
+  "homeBalanceHiddenLabel": "Balance hidden",
+  "@homeBalanceHiddenLabel": {
+    "description": "Screen-reader label of the balance while amounts are hidden."
+  },
+  "homeShowBalances": "Show balances",
+  "@homeShowBalances": {
+    "description": "Tooltip of the eye button while amounts are hidden."
+  },
+  "homeHideBalances": "Hide balances",
+  "@homeHideBalances": {
+    "description": "Tooltip of the eye button that hides all amounts."
+  },
+  "homeBalanceConfirming": "Confirming",
+  "@homeBalanceConfirming": {
+    "description": "Row of the balance breakdown: payments on the chain still collecting confirmations."
+  },
+  "balanceConfirmingHelp": "On the chain, waiting for enough confirmations.",
+  "@balanceConfirmingHelp": {
+    "description": "Explanation under Confirming in the balance explanation."
+  },
+  "homeBalanceNotOnChain": "Not on chain yet",
+  "@homeBalanceNotOnChain": {
+    "description": "Row of the balance breakdown: outputs not in a block yet (payments the sender has not finished, payments in the pool, change of a send). Never counted as money."
+  },
+  "balanceNotOnChainHelp": "Payments to you that the sender has not finished or that are not in a block yet, and change from your sends. Not counted until they are on chain: a payment someone only offered may never arrive.",
+  "@balanceNotOnChainHelp": {
+    "description": "Explanation under Not on chain yet in the balance explanation."
+  },
+  "homeBalanceLocked": "Locked by a payment in progress",
+  "@homeBalanceLocked": {
+    "description": "Row of the balance breakdown: funds held by an outgoing payment until it finishes or is cancelled."
+  },
+  "balanceLockedHelp": "Held for a payment you started; the change comes back when it completes.",
+  "@balanceLockedHelp": {
+    "description": "Explanation under Locked in the balance explanation."
+  },
+  "homeBalanceImmature": "Mining rewards not spendable yet",
+  "@homeBalanceImmature": {
+    "description": "Row of the balance breakdown: mined coins that need more blocks before they can be spent."
+  },
+  "balanceImmatureHelp": "Mining rewards wait a set number of blocks before they can be spent.",
+  "@balanceImmatureHelp": {
+    "description": "Explanation under the mining rewards line in the balance explanation."
+  },
+  "balanceLineAllConfirmed": "All confirmed",
+  "@balanceLineAllConfirmed": {
+    "description": "That line when nothing is pending: the whole balance is spendable. No full stop."
+  },
+  "balanceLineNothingYet": "Nothing here yet",
+  "@balanceLineNothingYet": {
+    "description": "That line in a wallet that has had no payments yet. No full stop."
+  },
+  "homeSyncSyncing": "Syncing…",
+  "@homeSyncSyncing": {
+    "description": "Status line under the balance while the wallet syncs with the node."
+  },
+  "homeSyncSyncingPercent": "Syncing… {percent}%",
+  "@homeSyncSyncingPercent": {
+    "description": "Status line under the balance while the wallet syncs with the node.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSyncNodeUnreachable": "Node unreachable. Balances may be out of date.",
+  "@homeSyncNodeUnreachable": {
+    "description": "Status line under the balance. The node is the Epic Cash server the wallet reads the chain from."
+  },
+  "homeSyncNotValidated": "Not validated with node. Balances may be out of date.",
+  "@homeSyncNotValidated": {
+    "description": "Status line under the balance: the node (the Epic Cash server the wallet reads the chain from) has not confirmed the figures."
+  },
+  "homeSyncUpToDate": "Up to date.",
+  "@homeSyncUpToDate": {
+    "description": "Status line under the balance when it matches the chain."
+  },
+  "homeSyncContactingNode": "Contacting node…",
+  "@homeSyncContactingNode": {
+    "description": "Status line under the balance before the node (the Epic Cash server the wallet reads the chain from) answered."
+  },
+  "statusNodeOnline": "Node online",
+  "@statusNodeOnline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The node works."
+  },
+  "statusNodeSyncing": "Node syncing",
+  "@statusNodeSyncing": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The wallet reads new blocks from the node."
+  },
+  "statusNodeSyncingPercent": "Node syncing {percent}%",
+  "@statusNodeSyncingPercent": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. statusNodeSyncing with how far it got.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusNodeConnecting": "Node connecting",
+  "@statusNodeConnecting": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. No answer from the node yet."
+  },
+  "statusNodeOffline": "Node offline",
+  "@statusNodeOffline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The node cannot be reached, or did not check the balances."
+  },
+  "statusEpicboxOnline": "Epicbox online",
+  "@statusEpicboxOnline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. Connected to the epicbox relay, so payments arrive."
+  },
+  "statusEpicboxConnecting": "Epicbox connecting",
+  "@statusEpicboxConnecting": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. No connection to the epicbox relay yet."
+  },
+  "statusEpicboxOffline": "Epicbox offline",
+  "@statusEpicboxOffline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The connection to the epicbox relay was lost; it retries."
+  },
+  "statusNodeTestNetwork": "{network}, test coins",
+  "@statusNodeTestNetwork": {
+    "description": "First line of the node status tooltip on a test network only, since the app bar names no network: the network's name (for example Floonet) and that its coins are test coins with no value.",
+    "placeholders": {
+      "network": {
+        "type": "String",
+        "example": "Floonet"
+      }
+    }
+  },
+  "statusNodeHost": "Node: {host}",
+  "@statusNodeHost": {
+    "description": "Line in the node status tooltip: the node's host name."
+  },
+  "statusNodeVersion": "Node version {version}",
+  "@statusNodeVersion": {
+    "description": "Line in the node status tooltip."
+  },
+  "statusRelay": "Server: {relay}",
+  "@statusRelay": {
+    "description": "Line in the epicbox status tooltip: the epicbox server as host:port."
+  },
+  "homeEpicboxOffline": "Epicbox offline, reconnecting.",
+  "@homeEpicboxOffline": {
+    "description": "Second sentence of the status line: the connection to epicbox (the relay service that carries payments, a proper name) was lost."
+  },
+  "homeEpicboxConnecting": "Connecting to epicbox…",
+  "@homeEpicboxConnecting": {
+    "description": "Second sentence of the status line while the app connects to epicbox (the relay service that carries payments, a proper name)."
+  },
+  "homeSyncedAtBlock": "Synced at block {height}",
+  "@homeSyncedAtBlock": {
+    "description": "Tooltip of the status line: the chain height the balance was last checked at.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,000"
+      }
+    }
+  },
+  "homePendingTitle": "{count, plural, =1{A payment is waiting for the recipient} other{{count} payments are waiting for their recipients}}",
+  "@homePendingTitle": {
+    "description": "Title of the card on home about sent payments the recipient has not answered yet. No full stop.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homePendingBody": "{count, plural, =1{{amount} is waiting for the recipient's wallet to answer. Until then the funds stay locked. If it never answers, open the payment and tap Cancel payment.} other{{amount} is waiting for the recipients' wallets to answer. Until then the funds stay locked. If one never answers, open the payment and tap Cancel payment.}}",
+  "@homePendingBody": {
+    "description": "Text of the card about sent payments the recipient has not answered yet. amount is the total of those payments. 'Cancel payment' is the button on a payment's details screen: use the same words as that button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String",
+        "example": "2 EPIC"
+      }
+    }
+  },
+  "homePendingWhy": "Why is it waiting?",
+  "@homePendingWhy": {
+    "description": "Button on the waiting-payments card that opens help. Short: it shares a row with the View button."
+  },
+  "homePendingView": "{count, plural, =1{View payment} other{View payments}}",
+  "@homePendingView": {
+    "description": "Button on the waiting-payments card that opens the payment, or the list of waiting payments. Short.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeNoPayments": "No payments yet.",
+  "@homeNoPayments": {
+    "description": "Shown on home in place of the payment list in a new wallet."
+  },
+  "invoicesTitle": "Invoices",
+  "@invoicesTitle": {
+    "description": "Title of the Invoices screen: invoices that services the user trusts sent, waiting for the user's answer. Also the word for an invoice elsewhere."
+  },
+  "invoicesEntryTooltip": "{count, plural, =0{Invoices} =1{Invoices, 1 waiting} other{Invoices, {count} waiting}}",
+  "@invoicesEntryTooltip": {
+    "description": "Tooltip and screen-reader label of the Invoices button in home's app bar. count is how many invoices wait for an answer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoicesChecking": "Checking for invoices",
+  "@invoicesChecking": {
+    "description": "Screen-reader label of the progress line while the Invoices screen fetches new invoices."
+  },
+  "invoicesEmpty": "No invoices are waiting. When a service you trust bills you, the invoice appears here, and nothing is paid until you approve it.",
+  "@invoicesEmpty": {
+    "description": "Shown on the Invoices screen when no invoice waits."
+  },
+  "invoicesUnnamedService": "Unnamed service",
+  "@invoicesUnnamedService": {
+    "description": "Name shown for a trusted service whose label was lost. Never the name the invoice gives itself."
+  },
+  "invoiceTimeLeftHours": "{hours} h {minutes} min left",
+  "@invoiceTimeLeftHours": {
+    "description": "How long an invoice can still be paid, with an hour or more left. Short units, no plural forms needed.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "invoiceTimeLeftMinutes": "{minutes} min left",
+  "@invoiceTimeLeftMinutes": {
+    "description": "How long an invoice can still be paid, under an hour left. Short unit, no plural forms needed.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "invoiceTimeLeftUnderMinute": "Less than a minute left",
+  "@invoiceTimeLeftUnderMinute": {
+    "description": "How long an invoice can still be paid, under a minute left."
+  },
+  "invoiceExpired": "This invoice has expired. Nothing was paid.",
+  "@invoiceExpired": {
+    "description": "On the invoice review screen once the invoice's time ran out."
+  },
+  "invoiceGone": "This invoice is no longer open. Nothing was paid.",
+  "@invoiceGone": {
+    "description": "On the invoice review screen when the service withdrew the invoice while the user looked at it."
+  },
+  "invoiceReviewTitle": "Review invoice",
+  "@invoiceReviewTitle": {
+    "description": "Title of the screen where the user approves or declines one invoice."
+  },
+  "invoiceReviewAsks": "{service} asks you to pay",
+  "@invoiceReviewAsks": {
+    "description": "Heading above the invoiced amount. service is the name the user gave the service. No full stop.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceReviewMessageLabel": "Message from the service",
+  "@invoiceReviewMessageLabel": {
+    "description": "Label above the one line of text the service put in its invoice."
+  },
+  "invoiceReviewNote": "Your wallet adds the network fee. Nothing is paid until you approve it.",
+  "@invoiceReviewNote": {
+    "description": "Under the invoice on the review screen."
+  },
+  "invoiceApprove": "Approve and pay",
+  "@invoiceApprove": {
+    "description": "Main button of the invoice review screen; it asks for the PIN, then pays."
+  },
+  "invoiceDecline": "Decline",
+  "@invoiceDecline": {
+    "description": "Button that declines an invoice and tells the service."
+  },
+  "invoicePinReason": "Enter your PIN to pay this invoice.",
+  "@invoicePinReason": {
+    "description": "In the PIN dialog after the user approves an invoice."
+  },
+  "invoiceDeclineTitle": "Decline this invoice?",
+  "@invoiceDeclineTitle": {
+    "description": "Title of the dialog that confirms declining an invoice."
+  },
+  "invoiceDeclineBody": "{service} is told that you declined. Nothing is paid.",
+  "@invoiceDeclineBody": {
+    "description": "Text of the dialog that confirms declining an invoice. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDeclineKeep": "Keep it",
+  "@invoiceDeclineKeep": {
+    "description": "Button of the decline dialog that keeps the invoice open."
+  },
+  "invoiceDeclinedNotice": "Invoice declined.",
+  "@invoiceDeclinedNotice": {
+    "description": "Notice after the user declined an invoice."
+  },
+  "invoicePaidNotice": "Paid. {service} now finishes the payment.",
+  "@invoicePaidNotice": {
+    "description": "Notice after an approved invoice's payment reached the service, which finalizes and posts it. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceReplyFailedTitle": "Your payment has not reached {service}",
+  "@invoiceReplyFailedTitle": {
+    "description": "Heading on the review screen when the approved payment could not be delivered to the service. No full stop.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceReplyFailedBody": "It is signed and kept on this device. Retry sends it again; you do not approve it again.",
+  "@invoiceReplyFailedBody": {
+    "description": "Under invoiceReplyFailedTitle. 'Retry' is the button below: use the same word as invoiceRetry."
+  },
+  "invoiceReplyFailedNotice": "Your payment could not reach the service. Tap Retry to send it again.",
+  "@invoiceReplyFailedNotice": {
+    "description": "Error notice when an approved invoice's payment could not be delivered. 'Retry' is the button: use the same word as invoiceRetry."
+  },
+  "invoiceRetry": "Retry",
+  "@invoiceRetry": {
+    "description": "Button that sends an approved invoice's payment to the service again, without approving again."
+  },
+  "invoiceDetailsSection": "Invoice",
+  "@invoiceDetailsSection": {
+    "description": "Section heading in a payment's details when the payment paid an invoice."
+  },
+  "invoiceDetailsService": "Billed by",
+  "@invoiceDetailsService": {
+    "description": "Label of the service's name in a paid invoice's details."
+  },
+  "invoiceDetailsReplied": "Waiting for {service} to post the payment.",
+  "@invoiceDetailsReplied": {
+    "description": "Paid invoice's details: the service got the payment and has not reported posting it yet. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsPosted": "{service} reports it posted the payment. It completes once the network confirms it.",
+  "@invoiceDetailsPosted": {
+    "description": "Paid invoice's details after the service's receipt arrived. The receipt only informs: the status above comes from the chain. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsReplyFailed": "{service} has not received your payment yet. Retry sends it again; you do not approve it again.",
+  "@invoiceDetailsReplyFailed": {
+    "description": "Paid invoice's details when the payment could not be delivered to the service. 'Retry' is the button below: use the same word as invoiceRetry. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsWithdrawn": "{service} withdrew this invoice after you paid it. If the payment does not confirm, cancel it to unlock your funds.",
+  "@invoiceDetailsWithdrawn": {
+    "description": "Warning in a paid invoice's details when the service withdrew the invoice after payment. The Cancel payment button follows. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceNoticeReceived": "An invoice is waiting for your approval.",
+  "@invoiceNoticeReceived": {
+    "description": "Notice when a trusted service's invoice arrived."
+  },
+  "invoiceNoticePosted": "A service reports it posted your payment.",
+  "@invoiceNoticePosted": {
+    "description": "Notice when a service's receipt for a paid invoice arrived."
+  },
+  "invoiceNoticeWithdrawnPaid": "A service withdrew an invoice you already paid.",
+  "@invoiceNoticeWithdrawnPaid": {
+    "description": "Warning notice when a service withdrew an invoice after the user paid it."
+  },
+  "invoiceNoticeWithdrawn": "A service withdrew an invoice before you answered it.",
+  "@invoiceNoticeWithdrawn": {
+    "description": "Notice when a service withdrew an invoice the user had not answered."
+  },
+  "invoiceNoticeExpired": "An invoice expired before you answered it.",
+  "@invoiceNoticeExpired": {
+    "description": "Notice when an invoice's time ran out before the user answered it."
+  },
+  "receiveRequestTitle": "Request a payment",
+  "@receiveRequestTitle": {
+    "description": "Button on Receive's Epicbox address tab that opens the request form: the user asks someone to pay them over epicbox (an invoice they send). Shown beside Get test coins in the web demo, so keep it short."
+  },
+  "requestTitle": "Request a payment",
+  "@requestTitle": {
+    "description": "Title of the screen where the user asks someone to pay them."
+  },
+  "requestStepsIntro": "Their wallet must take invoices. Before you request:",
+  "@requestStepsIntro": {
+    "description": "First line of the request screen, above the two numbered steps the payer must take first."
+  },
+  "requestStepTrust": "1. They add your address below to their trusted services.",
+  "@requestStepTrust": {
+    "description": "First step on the request screen. 'Trusted services' is the list in the payer's invoice settings; the user's own address is shown in full right below."
+  },
+  "requestStepAddress": "2. They give you their invoice address.",
+  "@requestStepAddress": {
+    "description": "Second step on the request screen: the payer's invoice address goes in the field below."
+  },
+  "requestYourAddress": "Your address",
+  "@requestYourAddress": {
+    "description": "Label above the user's own payments address on the request screen, which the payer must trust."
+  },
+  "requestPayerLabel": "Their invoice address",
+  "@requestPayerLabel": {
+    "description": "Label of the field for the payer's invoice address."
+  },
+  "requestPayerMissing": "Paste or scan their invoice address.",
+  "@requestPayerMissing": {
+    "description": "Error under the payer field when it is empty."
+  },
+  "requestPayerOwn": "That is one of your own addresses. Enter the invoice address the payer gives you.",
+  "@requestPayerOwn": {
+    "description": "Error under the payer field when it holds the user's own payments or invoice address."
+  },
+  "requestMessageLabel": "Message to the payer (optional)",
+  "@requestMessageLabel": {
+    "description": "Label of the optional message field on the request screen."
+  },
+  "requestMessageHelper": "The payer sees this message with your request.",
+  "@requestMessageHelper": {
+    "description": "Helper text under the request's message field."
+  },
+  "requestButton": "Request",
+  "@requestButton": {
+    "description": "Main button of the request screen: sends the request to the payer."
+  },
+  "requestSentNotice": "Request sent to {payer}.",
+  "@requestSentNotice": {
+    "description": "Notice after a request reached the relay. payer is the contact's name or the start of their address.",
+    "placeholders": {
+      "payer": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "invoicesToPaySection": "To pay",
+  "@invoicesToPaySection": {
+    "description": "Heading on the Invoices screen above invoices that services sent the user."
+  },
+  "invoicesNoneToPay": "Nothing to pay.",
+  "@invoicesNoneToPay": {
+    "description": "Shown under invoicesToPaySection when no invoice waits but the user has sent requests."
+  },
+  "invoicesSentSection": "Requests you sent",
+  "@invoicesSentSection": {
+    "description": "Heading on the Invoices screen above the payment requests the user sent to others."
+  },
+  "issuedPaid": "Paid",
+  "@issuedPaid": {
+    "description": "State of a request the user sent: the payer paid it."
+  },
+  "issuedDeclined": "Declined",
+  "@issuedDeclined": {
+    "description": "State of a request the user sent: the payer declined it."
+  },
+  "issuedWithdrawn": "Withdrawn",
+  "@issuedWithdrawn": {
+    "description": "State of a request the user sent: the user withdrew it."
+  },
+  "issuedExpired": "Expired",
+  "@issuedExpired": {
+    "description": "State of a request the user sent: its time ran out unpaid."
+  },
+  "issuedWithdraw": "Withdraw",
+  "@issuedWithdraw": {
+    "description": "Button that withdraws a request the user sent, so it can no longer be paid. Asks first."
+  },
+  "issuedWithdrawTitle": "Withdraw this request?",
+  "@issuedWithdrawTitle": {
+    "description": "Title of the confirm before a request is withdrawn."
+  },
+  "issuedWithdrawBody": "{payer} can no longer pay it. This cannot be undone.",
+  "@issuedWithdrawBody": {
+    "description": "Body of the withdraw confirm. payer is the contact's name or the start of their address.",
+    "placeholders": {
+      "payer": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "issuedWithdrawKeep": "Keep it",
+  "@issuedWithdrawKeep": {
+    "description": "Button in the withdraw confirm that keeps the request open."
+  },
+  "issuedDetailsSection": "Payment request",
+  "@issuedDetailsSection": {
+    "description": "Heading of the request block in a transaction's details, for a request the user sent."
+  },
+  "issuedDetailsPayer": "Requested from",
+  "@issuedDetailsPayer": {
+    "description": "Label above the payer in the request block of a transaction's details."
+  },
+  "issuedDetailsWaiting": "Waiting for the payer. Your wallet finishes the payment when it arrives.",
+  "@issuedDetailsWaiting": {
+    "description": "Request block, while the request is unpaid."
+  },
+  "issuedDetailsPaid": "Paid. Your wallet finished the payment; it completes once the network confirms it.",
+  "@issuedDetailsPaid": {
+    "description": "Request block, once the payer paid."
+  },
+  "issuedDetailsDeclined": "The payer declined this request, so it was withdrawn. Nothing was paid.",
+  "@issuedDetailsDeclined": {
+    "description": "Request block, after the payer declined."
+  },
+  "issuedDetailsWithdrawn": "You withdrew this request. Nothing was paid.",
+  "@issuedDetailsWithdrawn": {
+    "description": "Request block, after the user withdrew it."
+  },
+  "issuedDetailsExpired": "This request expired before it was paid. Nothing was paid.",
+  "@issuedDetailsExpired": {
+    "description": "Request block, after its time ran out unpaid."
+  },
+  "issuerNoticePaid": "A request you sent was paid.",
+  "@issuerNoticePaid": {
+    "description": "Notice when a payer paid a request the user sent, and the wallet finished the payment."
+  },
+  "issuerNoticeDeclined": "A request you sent was declined.",
+  "@issuerNoticeDeclined": {
+    "description": "Notice when a payer declined a request the user sent."
+  },
+  "issuerNoticeWithdrawn": "Request withdrawn. It can no longer be paid.",
+  "@issuerNoticeWithdrawn": {
+    "description": "Notice after the user withdrew a request."
+  },
+  "issuerNoticeExpired": "A request you sent expired unpaid.",
+  "@issuerNoticeExpired": {
+    "description": "Notice when a request the user sent ran out of time unpaid."
+  },
+  "issuerNoticeBouncedFrom": "{payer}'s wallet cannot pay requests and sent yours back, so it was withdrawn. Ask them to send you the payment instead, to your address or as a payment file.",
+  "@issuerNoticeBouncedFrom": {
+    "description": "Warning when a request the user sent came back from the payer's wallet, which cannot pay invoices (for example the standard epic-wallet). The app withdrew the request. payer is the contact name or the start of the address.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "issuedBounced": "Sent back",
+  "@issuedBounced": {
+    "description": "State of a request the user sent: the payer's wallet cannot pay invoices and sent it back."
+  },
+  "issuedDetailsBounced": "The payer's wallet cannot pay requests and sent this one back, so it was withdrawn. Nothing was paid. Ask them to send you the payment instead, to your address or as a payment file.",
+  "@issuedDetailsBounced": {
+    "description": "Request details: the payer's wallet cannot pay invoices and sent the request back, so the app withdrew it."
+  },
+  "requestPayerNoInvoices": "This wallet sent a request back before: it cannot pay requests. Ask them to send you the payment instead, to your address or as a payment file.",
+  "@requestPayerNoInvoices": {
+    "description": "Warning on the request form, before Request: this payer's wallet sent a request back before, so it cannot pay requests. Shown with a button that explains payment files."
+  },
+  "txStatusWaitingPayer": "Waiting for payer",
+  "@txStatusWaitingPayer": {
+    "description": "Status of a payment request the user sent: the payer has not paid it yet."
+  },
+  "txStepRequested": "Requested",
+  "@txStepRequested": {
+    "description": "Timeline step of a payment request: the user sent the request."
+  },
+  "txStepPaid": "Paid",
+  "@txStepPaid": {
+    "description": "Timeline step of a payment request: the payer paid it and the wallet published the payment."
+  },
+  "txDetailsWaitingPayer": "You asked for this payment. Nothing has arrived yet: it comes when the payer pays the request.",
+  "@txDetailsWaitingPayer": {
+    "description": "Details of a payment request the user sent that is not paid yet. Nothing has arrived."
+  },
+  "txDetailsRequestEnded": "This request ended unpaid. Nothing arrived.",
+  "@txDetailsRequestEnded": {
+    "description": "Details of a payment request that ended unpaid: declined, withdrawn, sent back or expired."
+  },
+  "txDetailsRequestedFrom": "Requested from",
+  "@txDetailsRequestedFrom": {
+    "description": "Details label above the address of the person a payment request went to."
+  },
+  "txPaymentRequest": "Requested payment",
+  "@txPaymentRequest": {
+    "description": "Title of a payment request the user sent, when no name or address is known."
+  },
+  "txSpokenRequesting": "Requesting {amount}",
+  "@txSpokenRequesting": {
+    "description": "Screen reader label of a payment request row that is not paid yet. amount is the formatted amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "txSpokenRequestingFrom": "Requesting {amount} from {who}",
+  "@txSpokenRequestingFrom": {
+    "description": "Screen reader label of a payment request row that is not paid yet. amount is the formatted amount, who the contact name or short address.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveEpicboxConnected": "Epicbox connected",
+  "@receiveEpicboxConnected": {
+    "description": "Tooltip and screen-reader label of the connection dot. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "receiveQrLabel": "QR code of your address",
+  "@receiveQrLabel": {
+    "description": "Screen-reader label of the QR code image."
+  },
+  "receiveAddressLabel": "Your address",
+  "@receiveAddressLabel": {
+    "description": "Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address."
+  },
+  "receiveEpicboxOfflineBody": "Payments sent to you now wait at epicbox and arrive once the wallet connects again.",
+  "@receiveEpicboxOfflineBody": {
+    "description": "Shown under 'Epicbox offline' on the Receive tab, above a Retry button. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "receiveShareCardHeadline": "Pay me in Epic Cash",
+  "@receiveShareCardHeadline": {
+    "description": "One line at the top of the picture Share sends, above the QR code and the address. Epic Cash is the coin's name."
+  },
+  "receiveHelpButton": "How receiving works",
+  "@receiveHelpButton": {
+    "description": "Button on the Receive tab that opens help about receiving."
+  },
+  "receiveAddressCopied": "Address copied",
+  "@receiveAddressCopied": {
+    "description": "Notice after the wallet's address was copied."
+  },
+  "receiveFileTitle": "Receive by payment file",
+  "@receiveFileTitle": {
+    "description": "Heading of the Receive tab's card for a payment that comes as a file (or its text) instead of over epicbox."
+  },
+  "receiveFileBody": "Got a payment file from someone? Open it, or copy its text and paste it here.",
+  "@receiveFileBody": {
+    "description": "Line in the payment file card, above the Open file and Paste buttons."
+  },
+  "receiveFileOpen": "Open file",
+  "@receiveFileOpen": {
+    "description": "Button in the payment file card that picks the file."
+  },
+  "receivePasteEmpty": "Copy the payment text first, then tap Paste.",
+  "@receivePasteEmpty": {
+    "description": "Notice when Paste is tapped and the clipboard holds no text."
+  },
+  "updateChecking": "Checking for updates…",
+  "@updateChecking": {
+    "description": "Notice at the top of the screen while the app checks for a new version."
+  },
+  "updateUpToDate": "This is the latest version.",
+  "@updateUpToDate": {
+    "description": "Notice at the top of the screen after a check found no new version."
+  },
+  "updateAvailable": "Version {version} is available.",
+  "@updateAvailable": {
+    "description": "Notice under the app bar; beside it is the Update button.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      }
+    }
+  },
+  "updateDownloading": "Downloading version {version}… {percent}%",
+  "@updateDownloading": {
+    "description": "Notice at the top of the screen while the new version downloads.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateInstalling": "Installing version {version}…",
+  "@updateInstalling": {
+    "description": "Notice at the top of the screen while Android installs the new version.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      }
+    }
+  },
+  "updateFailed": "The update failed.",
+  "@updateFailed": {
+    "description": "Notice at the top of the screen when an update failed for no known reason."
+  },
+  "updateInstallButton": "Update",
+  "@updateInstallButton": {
+    "description": "Button that downloads and installs the new version. Short."
+  },
+  "updateTryAgain": "Try again",
+  "@updateTryAgain": {
+    "description": "Button after a failed update check or install. Short."
+  },
+  "updateDownloadProgressLabel": "Download progress",
+  "@updateDownloadProgressLabel": {
+    "description": "Screen-reader label of the progress bar while the new version downloads."
+  },
+  "updateNeedsPermission": "Allow this app to install updates in the screen that opened, then tap Update again.",
+  "@updateNeedsPermission": {
+    "description": "Android opened its settings screen for installing apps from this source. 'Update' is the updateInstallButton label: use the same word."
+  },
+  "updateNotInstalled": "The update was not installed: {detail}",
+  "@updateNotInstalled": {
+    "description": "Android's installer refused the update. detail is the installer's own message, in English.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+      }
+    }
+  },
+  "updateCannotInstall": "Cannot install the update: {detail}.",
+  "@updateCannotInstall": {
+    "description": "Handing the update to Android's installer failed. detail is the system's own message, in English.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "Permission denied"
+      }
+    }
+  },
+  "updateCannotInstallUnknown": "Cannot install the update: unknown error.",
+  "@updateCannotInstallUnknown": {
+    "description": "Handing the update to Android's installer failed and the system gave no reason."
+  },
+  "updateManifestNotJson": "The update information is not valid JSON.",
+  "@updateManifestNotJson": {
+    "description": "The file that describes the new version could not be read."
+  },
+  "updateManifestWrongShape": "The update information has the wrong shape.",
+  "@updateManifestWrongShape": {
+    "description": "The file that describes the new version is not laid out as expected."
+  },
+  "updateManifestOtherApp": "The update information is for another app.",
+  "@updateManifestOtherApp": {
+    "description": "The file that describes the new version names a different app."
+  },
+  "updateManifestNoApks": "The update information lists no APKs.",
+  "@updateManifestNoApks": {
+    "description": "The file that describes the new version lists no install files (APK is Android's app file format)."
+  },
+  "updateDownloadHttpFailed": "The download failed (HTTP {status}).",
+  "@updateDownloadHttpFailed": {
+    "description": "The server answered the download with an HTTP error code.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "updateDownloadTooLarge": "The download is larger than announced.",
+  "updateDownloadIncomplete": "The download is incomplete.",
+  "updateDownloadDamaged": "The download is damaged (checksum mismatch).",
+  "@updateDownloadDamaged": {
+    "description": "The downloaded file's SHA-256 checksum does not match the one announced, so it is not installed."
+  },
+  "updateDownloadInterrupted": "The download was interrupted.",
+  "updateServerUnreachable": "Cannot reach the update server.",
+  "updateServerHttpStatus": "The update server answered HTTP {status}.",
+  "@updateServerHttpStatus": {
+    "description": "Checking for updates got an HTTP error code.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "updateServerTimeout": "The update server did not answer in time.",
+  "updateConnectionFailed": "The connection to the update server failed.",
+  "updateCheckFailed": "Checking for updates failed.",
+  "@updateCheckFailed": {
+    "description": "An update check or install failed for a reason the app does not know."
+  },
+  "setupTitle": "Network settings",
+  "@setupTitle": {
+    "description": "Title of the screen that picks the network, the node and the epicbox server."
+  },
+  "setupNetworkSettingsTooltip": "Network settings",
+  "@setupNetworkSettingsTooltip": {
+    "description": "Tooltip of the icon button on the welcome and unlock screens that opens the network settings."
+  },
+  "setupNetworkHeading": "Network",
+  "@setupNetworkHeading": {
+    "description": "Heading above the choice of Mainnet, Floonet or Usernet."
+  },
+  "setupNodeUrlLabel": "Node URL",
+  "@setupNodeUrlLabel": {
+    "description": "Field label: the web address of the node, the Epic Cash server the wallet reads the chain from."
+  },
+  "setupNodeUrlInvalid": "Enter a full URL such as https://node.example.com",
+  "@setupNodeUrlInvalid": {
+    "description": "Error under the node URL field. Keep the example URL as it is."
+  },
+  "setupTestConnection": "Test connection",
+  "@setupTestConnection": {
+    "description": "Button that checks the node URL works."
+  },
+  "setupTestConnected": "Connected. The node is at block {height}, running version {version}.",
+  "@setupTestConnected": {
+    "description": "Result of a successful connection test. The node is the Epic Cash server the wallet reads the chain from.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "3,712,345"
+      },
+      "version": {
+        "type": "String",
+        "example": "3.6.0"
+      }
+    }
+  },
+  "setupTestFailed": "Could not connect. {error}",
+  "@setupTestFailed": {
+    "description": "Result of a failed connection test, followed by the reason as one or more sentences.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "Cannot reach the node. Check the node URL and your connection."
+      }
+    }
+  },
+  "setupConnectedIconLabel": "Connected",
+  "@setupConnectedIconLabel": {
+    "description": "Screen-reader label of the check icon in front of a successful connection test."
+  },
+  "setupRelayHeading": "Epicbox server",
+  "@setupRelayHeading": {
+    "description": "Heading above the list of epicbox servers. Epicbox is the relay service that carries payments, a proper name."
+  },
+  "setupRelayHint": "Your address includes this server.",
+  "@setupRelayHint": {
+    "description": "Under the epicbox server heading: the wallet's address ends with the server's host."
+  },
+  "setupCustomRelayLabel": "Other epicbox server (host or host:port)",
+  "@setupCustomRelayLabel": {
+    "description": "Field label for typing an epicbox server that is not in the list. Keep host:port as it is."
+  },
+  "setupCustomRelayUse": "Use this server",
+  "@setupCustomRelayUse": {
+    "description": "Tooltip of the check button that selects the typed epicbox server."
+  },
+  "setupCustomRelayInvalid": "Enter a host such as epicbox.example.com",
+  "@setupCustomRelayInvalid": {
+    "description": "Error under the epicbox server field. Keep the example host as it is."
+  },
+  "setupRelayChangeWarning": "Changing the epicbox server changes your address. Give senders the new address. Payments sent to the old one wait on the old server until you switch back.",
+  "@setupRelayChangeWarning": {
+    "description": "Warning shown once a different epicbox server is selected."
+  },
+  "setupWalletPerNetwork": "Each network has its own wallet. A network without one gets a new wallet.",
+  "setupRelayHealthyIconLabel": "Healthy",
+  "@setupRelayHealthyIconLabel": {
+    "description": "Screen-reader label of the icon of an epicbox server that is working."
+  },
+  "setupRelayDownIconLabel": "Down",
+  "@setupRelayDownIconLabel": {
+    "description": "Screen-reader label of the icon of an epicbox server that is not working."
+  },
+  "setupRelayHealthUnavailable": "Server health is unavailable from status.btlabs.uk.",
+  "@setupRelayHealthUnavailable": {
+    "description": "Under the epicbox server list when the monitoring site could not be read. Keep status.btlabs.uk as it is."
+  },
+  "setupRelayHealthSource": "Health from status.btlabs.uk, measured from its server.",
+  "@setupRelayHealthSource": {
+    "description": "Under the epicbox server list: where the up/down information comes from. Keep status.btlabs.uk as it is."
+  },
+  "setupRelayNotMonitored": "Not monitored",
+  "@setupRelayNotMonitored": {
+    "description": "Subtitle of an epicbox server the monitoring site does not list."
+  },
+  "setupRelayUp": "Up",
+  "@setupRelayUp": {
+    "description": "First item of an epicbox server's subtitle, a list separated by ' · ' such as 'Up · epicnet.us · official · 99.5% up in the last day': the server is working."
+  },
+  "setupRelayDown": "Down",
+  "@setupRelayDown": {
+    "description": "First item of an epicbox server's subtitle, a list separated by ' · ': the server is not working."
+  },
+  "setupRelayOfficial": "official",
+  "@setupRelayOfficial": {
+    "description": "Item in an epicbox server's subtitle, a list separated by ' · ' such as 'Up · epicnet.us · official': the server is run by a known operator. Lower case in English because it follows other items."
+  },
+  "setupRelayUptime": "{percent}% up in the last day",
+  "@setupRelayUptime": {
+    "description": "Last item in an epicbox server's subtitle, a list separated by ' · ': how much of the last 24 hours the server was working.",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "example": "99.5"
+      }
+    }
+  },
+  "restoreTitle": "Restore wallet",
+  "@restoreTitle": {
+    "description": "Title of the screen that restores a wallet from its recovery phrase (the 12 or 24 words)."
+  },
+  "restorePhraseLabel": "Recovery phrase",
+  "@restorePhraseLabel": {
+    "description": "Label of the field where the user types the 12 or 24 words."
+  },
+  "restorePhraseHelper": "The 12 or 24 words, separated by spaces.",
+  "@restorePhraseHelper": {
+    "description": "Help under the recovery phrase field. The words themselves are always English."
+  },
+  "restoreStartHeading": "Where to start scanning",
+  "@restoreStartHeading": {
+    "description": "Heading above the choice of a start date or a start block for the scan of the blockchain for the wallet's funds."
+  },
+  "restoreStartByDate": "Date",
+  "@restoreStartByDate": {
+    "description": "Segment button: give the scan's start as a date. Short."
+  },
+  "restoreStartByHeight": "Block height",
+  "@restoreStartByHeight": {
+    "description": "Segment button: give the scan's start as a block number. Short."
+  },
+  "restoreStartHeightLabel": "Start height (optional)",
+  "@restoreStartHeightLabel": {
+    "description": "Field label: the block number the scan starts from."
+  },
+  "restoreStartHeightHelper": "Scan from this block. Leave empty to scan the whole chain.",
+  "restoreStartHeightInvalid": "Start height must be a whole number.",
+  "restoreBackToPhrase": "Back to the phrase",
+  "@restoreBackToPhrase": {
+    "description": "Button after a failed restore that returns to the recovery phrase field."
+  },
+  "restoreDatePickerTitle": "When did you create the wallet?",
+  "@restoreDatePickerTitle": {
+    "description": "Heading of the date picker for the scan's start."
+  },
+  "restorePickDate": "Pick the date you created the wallet",
+  "@restorePickDate": {
+    "description": "Button that opens the date picker."
+  },
+  "restoreFromDate": "From {date}",
+  "@restoreFromDate": {
+    "description": "Button showing the chosen start date of the scan.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "1 Sep 2026"
+      }
+    }
+  },
+  "restoreDateHint": "Optional. If you are not sure, pick an earlier date. A date after your first payment misses funds. Without a date the whole chain is scanned, which takes longer.",
+  "restoreDateStart": "Scanning starts two days before this date, from block {height}.",
+  "@restoreDateStart": {
+    "description": "Under the chosen start date: the block number the scan starts from.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "3,712,345"
+      }
+    }
+  },
+  "restoreWholeChain": "Scan the whole chain instead",
+  "@restoreWholeChain": {
+    "description": "Button that clears the start date."
+  },
+  "restoreScanIntro": "Looking for your funds on the blockchain. Keep the app open until this finishes.",
+  "restoreOpenWallet": "Open wallet",
+  "@restoreOpenWallet": {
+    "description": "Button after the scan that goes to the wallet's home screen."
+  },
+  "restoreRescanLater": "You can run a full rescan later from Settings.",
+  "restoreDoneIconLabel": "Done",
+  "@restoreDoneIconLabel": {
+    "description": "Screen-reader label of the check icon above 'Your wallet is restored'."
+  },
+  "restoreDoneTitle": "Your wallet is restored",
+  "restoreImportExplanation": "The chain holds your balance, but not who you paid, fees or notes. If you exported a history backup from this wallet, import it now to get them back. It is the .wfeh file you shared or saved outside your old phone.",
+  "@restoreImportExplanation": {
+    "description": "Offer to import a payment-history backup after a restore. Keep .wfeh, the backup file's extension, as it is."
+  },
+  "restoreImportButton": "Import a history backup",
+  "restoreImportNotNow": "Not now",
+  "@restoreImportNotNow": {
+    "description": "Button that skips the history import and opens the wallet."
+  },
+  "restoreImportLater": "You can import one later from Settings.",
+  "restoreScanProgressLabel": "Scan progress",
+  "@restoreScanProgressLabel": {
+    "description": "Screen-reader label of the progress bar of a scan of the blockchain for the wallet's funds."
+  },
+  "firstRunTitle": "Welcome",
+  "@firstRunTitle": {
+    "description": "Title of the first screen after installing, where the user picks a PIN while the wallet is made."
+  },
+  "firstRunRestore": "I already have a wallet: restore it",
+  "@firstRunRestore": {
+    "description": "Button that opens the restore from a recovery phrase instead of making a new wallet."
+  },
+  "firstRunSecuring": "Securing your wallet…",
+  "@firstRunSecuring": {
+    "description": "Shown after the PIN while the wallet is locked under it."
+  },
+  "firstRunTryAgain": "Try again",
+  "@firstRunTryAgain": {
+    "description": "Button after making the wallet failed."
+  },
+  "firstRunBiometricsNotSetUp": "Biometric unlock was not set up. You can turn it on in Settings.",
+  "@firstRunBiometricsNotSetUp": {
+    "description": "Notice after the first run when the fingerprint or face unlock the user asked for could not be enabled."
+  },
+  "backupTitle": "Recovery phrase",
+  "@backupTitle": {
+    "description": "Title of the screen that shows the 12 or 24 words that restore the wallet."
+  },
+  "backupPinReason": "Enter your PIN to show the recovery phrase.",
+  "@backupPinReason": {
+    "description": "Shown in the PIN prompt before the recovery phrase appears."
+  },
+  "backupCopyWarning": "A screenshot or photo of the phrase is a full copy of your wallet: anyone who sees it can take your funds, and photo apps may upload it to the cloud. Paper is safest.",
+  "@backupCopyWarning": {
+    "description": "Warning before the recovery phrase is shown: what a screenshot, photo or other copy of the phrase means."
+  },
+  "backupCopyAgree": "I will keep any copy of the phrase private",
+  "@backupCopyAgree": {
+    "description": "Checkbox the user ticks before the recovery phrase can be shown."
+  },
+  "backupShowPhrase": "Show recovery phrase",
+  "@backupShowPhrase": {
+    "description": "Button that asks for the PIN and then shows the recovery phrase."
+  },
+  "backupWarningIconLabel": "Warning",
+  "@backupWarningIconLabel": {
+    "description": "Screen-reader label of the warning icon above the recovery phrase."
+  },
+  "backupWriteDown": "{count, plural, other{Write these {count} words on paper, in order, and keep them private. They are the only way to restore this wallet.}}",
+  "@backupWriteDown": {
+    "description": "Warning above the recovery phrase. count is 12 or 24.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupWordSpoken": "Word {number}: {word}",
+  "@backupWordSpoken": {
+    "description": "Screen-reader label of one word of the recovery phrase. The word is always English; number is its position.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "word": {
+        "type": "String",
+        "example": "apple"
+      }
+    }
+  },
+  "unlockTitle": "Unlock wallet",
+  "@unlockTitle": {
+    "description": "Title of the screen that opens the wallet with the PIN or biometrics."
+  },
+  "pinLabel": "PIN",
+  "@pinLabel": {
+    "description": "Label of the 6-digit PIN field."
+  },
+  "pinRepeatLabel": "Repeat PIN",
+  "@pinRepeatLabel": {
+    "description": "Label of the field that confirms a new 6-digit PIN."
+  },
+  "pinChooseTitle": "{digits, plural, other{Choose a {digits}-digit PIN}}",
+  "@pinChooseTitle": {
+    "description": "Heading above the field for a new PIN. digits is 6.",
+    "placeholders": {
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+  "pinConfirmTitle": "Enter the PIN again",
+  "@pinConfirmTitle": {
+    "description": "Heading above the field that confirms a new PIN."
+  },
+  "pinChooseDifferent": "Choose a different PIN",
+  "@pinChooseDifferent": {
+    "description": "Button that goes back from confirming a new PIN to choosing one."
+  },
+  "pinMismatch": "The PINs do not match. Choose a PIN again.",
+  "pinBiometricsIconLabel": "Biometrics",
+  "@pinBiometricsIconLabel": {
+    "description": "Screen-reader label of the fingerprint icon above the question about fingerprint or face unlock."
+  },
+  "pinBiometricsQuestion": "Unlock with fingerprint or face?",
+  "@pinBiometricsQuestion": {
+    "description": "Asked after a new PIN, on devices with fingerprint or face recognition."
+  },
+  "pinBiometricsPinStillWorks": "You can still use your PIN at any time.",
+  "pinBiometricsEnable": "Use biometrics",
+  "@pinBiometricsEnable": {
+    "description": "Button answering yes to 'Unlock with fingerprint or face?': turns fingerprint or face unlock on."
+  },
+  "pinBiometricsNotNow": "Not now",
+  "@pinBiometricsNotNow": {
+    "description": "Button answering no to 'Unlock with fingerprint or face?'."
+  },
+  "pinWrong": "{count, plural, =1{Wrong PIN. 1 try left before a pause.} other{Wrong PIN. {count} tries left before a pause.}}",
+  "@pinWrong": {
+    "description": "Error under the PIN field while tries are still checked at once. After the last one, each try waits before it is checked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinWrongWaitSeconds": "{count, plural, =1{Wrong PIN. The next try is checked after 1 second.} other{Wrong PIN. The next try is checked after {count} seconds.}}",
+  "@pinWrongWaitSeconds": {
+    "description": "Error under the PIN field after the free tries are used up: each further try waits before the PIN is checked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinWrongWaitMinutes": "{count, plural, =1{Wrong PIN. The next try is checked after 1 minute.} other{Wrong PIN. The next try is checked after {count} minutes.}}",
+  "@pinWrongWaitMinutes": {
+    "description": "Error under the PIN field after the free tries are used up, for waits of two minutes or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinCheckingSeconds": "{count, plural, =1{Checking the PIN in 1 second…} other{Checking the PIN in {count} seconds…}}",
+  "@pinCheckingSeconds": {
+    "description": "Countdown under the PIN field while the wallet waits before it checks a PIN, after repeated wrong PINs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinCheckingMinutes": "{count, plural, =1{Checking the PIN in 1 minute…} other{Checking the PIN in {count} minutes…}}",
+  "@pinCheckingMinutes": {
+    "description": "Countdown under the PIN field, for waits of two minutes or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinChecking": "Checking the PIN…",
+  "@pinChecking": {
+    "description": "Shown under the PIN field when the wait before checking a PIN is over."
+  },
+  "pinPromptTitle": "Enter your PIN",
+  "@pinPromptTitle": {
+    "description": "Title of the dialog that asks for the PIN before a protected action."
+  },
+  "pinUseBiometrics": "Use biometrics",
+  "@pinUseBiometrics": {
+    "description": "Button that unlocks now with fingerprint or face instead of the PIN."
+  },
+  "pinForgot": "Forgot PIN?",
+  "@pinForgot": {
+    "description": "Button on the unlock screen that explains how to start over."
+  },
+  "pinResetTitle": "Forgot PIN",
+  "@pinResetTitle": {
+    "description": "Title of the dialog that deletes the wallet when the PIN is forgotten."
+  },
+  "pinResetBody": "The PIN cannot be recovered. You can delete this wallet from the device and restore it from its recovery phrase. Without the phrase, its funds are lost for good.",
+  "pinResetConfirm": "I have my recovery phrase",
+  "@pinResetConfirm": {
+    "description": "Checkbox the user must tick before the wallet can be deleted."
+  },
+  "pinResetKeep": "Keep wallet",
+  "@pinResetKeep": {
+    "description": "Dialog button that closes without deleting."
+  },
+  "pinResetDelete": "Delete wallet",
+  "@pinResetDelete": {
+    "description": "Dialog button that deletes the wallet from this device."
+  },
+  "launchTryAgain": "Try again",
+  "@launchTryAgain": {
+    "description": "Button on the start screen after the wallet could not be found or opened."
+  },
+  "unlockStranded": "This wallet could not be read as it should be. Nothing was deleted. Try again after restarting the device. If this stays, you can remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.",
+  "@unlockStranded": {
+    "description": "Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically."
+  },
+
+  "sendAmountNegative": "The amount cannot be negative.",
+  "@sendAmountNegative": {
+    "description": "Amount field error."
+  },
+  "sendAmountAmbiguous": "Write {asWhole} or {asDecimal}, so the amount is clear.",
+  "@sendAmountAmbiguous": {
+    "description": "Amount field error when a typed amount such as '1,234' could be a whole number with a thousands separator or a decimal. asWhole is the whole-number reading, asDecimal the decimal reading in this language's decimal separator.",
+    "placeholders": {
+      "asWhole": {
+        "type": "String",
+        "example": "1234"
+      },
+      "asDecimal": {
+        "type": "String",
+        "example": "1.234"
+      }
+    }
+  },
+  "sendAmountUnclear": "Write the amount without separators, such as 1234.5, so the amount is clear.",
+  "@sendAmountUnclear": {
+    "description": "Amount field error when the thousands separators in a typed amount are misplaced. Write the example number with this language's decimal separator and no thousands separator."
+  },
+  "sendAmountNoPrice": "No price right now. Enter EPIC instead.",
+  "@sendAmountNoPrice": {
+    "description": "Amount field error while entering the amount in a fiat currency and no exchange rate is known. EPIC is the coin's ticker."
+  },
+  "sendAmountEnterFiatExample": "Enter an amount such as 10.50",
+  "@sendAmountEnterFiatExample": {
+    "description": "Amount field error while entering the amount in a fiat currency. Write the example number with this language's decimal separator."
+  },
+  "sendAmountTooLarge": "That is more EPIC than will ever exist. Check the amount.",
+  "@sendAmountTooLarge": {
+    "description": "Amount field error: more than the 21 million EPIC that will ever exist."
+  },
+  "sendAmountZero": "Enter an amount above zero.",
+  "@sendAmountZero": {
+    "description": "Amount field error."
+  },
+  "sendUrlUnsupported": "Payments to a wallet URL are not supported. Ask the recipient for their epicbox address.",
+  "@sendUrlUnsupported": {
+    "description": "Error under the recipient field when the user entered a wallet URL (http:// or https://). The wallet sends over epicbox and by transaction file only. epicbox is a proper name."
+  },
+  "scanQrTooltip": "Scan QR code",
+  "@scanQrTooltip": {
+    "description": "Tooltip of a button that opens the camera to read an address from a QR code."
+  },
+  "sendScanButton": "Scan",
+  "@sendScanButton": {
+    "description": "Short button label under the recipient field; opens the camera to read a QR code."
+  },
+  "sendChooseContactTooltip": "Choose a contact",
+  "@sendChooseContactTooltip": {
+    "description": "Tooltip of the button that picks the recipient from the address book."
+  },
+  "sendContactsButton": "Contacts",
+  "@sendContactsButton": {
+    "description": "Short button label under the recipient field; opens the address book."
+  },
+  "sendMethodEpicbox": "Epicbox address",
+  "@sendMethodEpicbox": {
+    "description": "Send form, first choice of how to send: to the recipient's epicbox address. Also Receive's first tab, which shows this wallet's epicbox address. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "sendMethodFile": "Payment file",
+  "@sendMethodFile": {
+    "description": "Send form, second choice of how to send: a payment file the user passes on any way they like, and the recipient's signed reply. Also Receive's second tab, for accepting a payment file."
+  },
+  "sendFileHelpTooltip": "How paying by file works",
+  "@sendFileHelpTooltip": {
+    "description": "Tooltip and label of the ? button in payment file mode that opens an animated explanation."
+  },
+  "sendAmountLabel": "Amount ({unit})",
+  "@sendAmountLabel": {
+    "description": "Label of the amount field. unit is EPIC or a currency code.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "EPIC"
+      }
+    }
+  },
+  "sendUseUnit": "Use {unit}",
+  "@sendUseUnit": {
+    "description": "Small button inside the amount field that switches the amount between EPIC and a fiat currency. Space is tight.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "USD"
+      }
+    }
+  },
+  "sendMax": "Max",
+  "@sendMax": {
+    "description": "Small button inside the amount field that fills in the most that can be sent. Space is tight."
+  },
+  "sendMessageCounter": "{used}/{limit}",
+  "@sendMessageCounter": {
+    "description": "Counter under the message field: how much of the message's size limit is used, in bytes. Most letters count 1, accented letters 2, Chinese characters 3.",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCopyPasteInstead": "Copy and paste instead",
+  "@sendCopyPasteInstead": {
+    "description": "Heading of a section that expands to exchange the transaction as text instead of a file."
+  },
+  "sendSlateBoxTitle": "Transaction text",
+  "@sendSlateBoxTitle": {
+    "description": "Title of a box with the payment's text (the slate, JSON) to copy to the recipient."
+  },
+  "sendPasteResponseLabel": "Paste the recipient's response",
+  "@sendPasteResponseLabel": {
+    "description": "Label of the field for the text the recipient sent back."
+  },
+  "sendPasteResponseMissing": "Paste the response text from the recipient.",
+  "@sendPasteResponseMissing": {
+    "description": "Error when finishing a payment with the response field empty."
+  },
+  "slateFinishPayment": "Finish payment",
+  "@slateFinishPayment": {
+    "description": "Button that completes a payment with the recipient's answer and sends it to the network."
+  },
+  "sendResultAutoCancel": "{days, plural, =1{If it is still not completed after 1 day, it cancels by itself and the amount unlocks. To stop it sooner, open the payment and tap Cancel payment.} other{If it is still not completed after {days} days, it cancels by itself and the amount unlocks. To stop it sooner, open the payment and tap Cancel payment.}}",
+  "@sendResultAutoCancel": {
+    "description": "After an epicbox send. 'Cancel payment' is the button on the payment's details screen; use the same words.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendResultFeeChanged": "The fee charged was {charged}, not the {reviewed} shown before, because the wallet picked its coins again when sending.",
+  "@sendResultFeeChanged": {
+    "description": "After a send whose fee differs from the one shown in the review.",
+    "placeholders": {
+      "charged": {
+        "type": "String",
+        "example": "0.012 EPIC"
+      },
+      "reviewed": {
+        "type": "String",
+        "example": "0.008 EPIC"
+      }
+    }
+  },
+  "sendResultNoteNotSaved": "The note could not be saved. You can add it by opening the payment.",
+  "sendHelp": "Help",
+  "@sendHelp": {
+    "description": "Button after a send that opens the matching help answer."
+  },
+  "sendReviewTotal": "Total",
+  "@sendReviewTotal": {
+    "description": "Row label in the payment review: amount plus fee. Space is tight (about 9 characters)."
+  },
+  "sendReviewTotalWithFiat": "{amount} (≈ {fiat})",
+  "@sendReviewTotalWithFiat": {
+    "description": "The total in the payment review with its value in a fiat currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.508 EPIC"
+      },
+      "fiat": {
+        "type": "String",
+        "example": "0.12 USD"
+      }
+    }
+  },
+  "sendReviewSendButton": "Send {amount}",
+  "@sendReviewSendButton": {
+    "description": "Button in the payment review that sends the payment.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "sendReviewEdit": "Edit",
+  "@sendReviewEdit": {
+    "description": "Button in the payment review that goes back to change the payment."
+  },
+  "slateFileTitle": "Transaction file",
+  "@slateFileTitle": {
+    "description": "Title of the screen that opens a transaction file (a file holding a payment's slate, JSON) to accept or finish it."
+  },
+  "slateWrongPayment": "This response is for a different payment. Open the file the recipient returned for this send.",
+  "slateInvoiceUnsupported": "Payment requests (invoices) are not supported yet.",
+  "slateNotTransactionFile": "That file is not a transaction file.",
+  "slateReading": "Reading the file",
+  "@slateReading": {
+    "description": "Screen reader label of the spinner while a transaction file is being read."
+  },
+  "slateFileTooLarge": "That file is too large to be a transaction file.",
+  "slatePostedHeadline": "Payment of {amount} sent to the network.",
+  "@slatePostedHeadline": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slatePostedBody": "{count, plural, =1{It shows as Completed after 1 confirmation.} other{It shows as Completed after {count} confirmations.}}",
+  "@slatePostedBody": {
+    "description": "'Completed' is the payment's status chip (txStatusCompleted); use the same word.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slateAcceptedHeadline": "Accepted. Return {file} to the sender.",
+  "@slateAcceptedHeadline": {
+    "description": "After accepting a payment from a file: the answer file to give back.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx.response"
+      }
+    }
+  },
+  "slateAcceptedBody": "The {amount} arrive once the sender finishes the payment and it is on the chain.",
+  "@slateAcceptedBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slateRepeatedHeadline": "Already accepted. Return {file} to the sender again.",
+  "@slateRepeatedHeadline": {
+    "description": "A transaction file this wallet accepted before was opened again: the same answer file can be given back; nothing new happened.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx.response"
+      }
+    }
+  },
+  "slateRepeatedBody": "You accepted this payment before, so this is the same answer, not a second payment. The {amount} arrive once the sender finishes it and it is on the chain.",
+  "@slateRepeatedBody": {
+    "description": "Body under slateRepeatedHeadline: the payment was accepted before; this is the same answer, not a second payment.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slateIncomingSend": "Someone is sending you {amount}.",
+  "@slateIncomingSend": {
+    "description": "A transaction file that pays this wallet.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slateIncomingResponse": "The recipient's answer to your send of {amount} (fee {fee}).",
+  "@slateIncomingResponse": {
+    "description": "A transaction file that answers a payment this wallet started.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      },
+      "fee": {
+        "type": "String",
+        "example": "0.008 EPIC"
+      }
+    }
+  },
+  "slateIncomingSendHint": "Accept it, then return the response file to the sender.",
+  "slateIncomingResponseHint": "Finish it to send the payment to the network.",
+  "slateAcceptPayment": "Accept payment",
+  "@slateAcceptPayment": {
+    "description": "Button that signs a payment received in a file."
+  },
+  "slateHandOverFailed": "Could not hand over {file}. Please try again.",
+  "@slateHandOverFailed": {
+    "description": "Notice when saving or sharing a transaction file failed.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx"
+      }
+    }
+  },
+  "slateSaveToDevice": "Save to device",
+  "@slateSaveToDevice": {
+    "description": "Button that saves a transaction file where the user picks (Downloads, Drive, a USB stick)."
+  },
+  "slateSaved": "Saved {file}",
+  "@slateSaved": {
+    "description": "Notice after a transaction file was saved.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx"
+      }
+    }
+  },
+  "slateSaveDialogTitle": "Save transaction file",
+  "@slateSaveDialogTitle": {
+    "description": "Title of the system dialog that saves a transaction file."
+  },
+  "slateOpenDialogTitle": "Open transaction file",
+  "@slateOpenDialogTitle": {
+    "description": "Title of the system dialog that picks a transaction file."
+  },
+  "slateNotPostedTitle": "Not on the network yet",
+  "@slateNotPostedTitle": {
+    "description": "Headline when a finished payment was not accepted by the network yet."
+  },
+  "slateNotPostedBody": "The payment is finished but the network has not taken it yet. It will be broadcast again from the payment. Do not send it again.",
+  "slateOpenPayment": "Open the payment",
+  "@slateOpenPayment": {
+    "description": "Button that opens the payment's details screen."
+  },
+  "scanQrTitle": "Scan QR code",
+  "@scanQrTitle": {
+    "description": "Title of the camera screen that reads a QR code."
+  },
+  "scanQrHint": "Point the camera at the recipient's QR code.",
+  "@scanQrHint": {
+    "description": "Shown over the camera picture."
+  },
+  "scanQrCameraDenied": "The wallet may not use the camera. To scan, allow camera access for this app in your phone's settings. You can also paste the address instead.",
+  "scanQrCameraFailed": "The camera could not start. Paste the address instead, or try again.",
+  "scanQrTryAgain": "Try again",
+  "@scanQrTryAgain": {
+    "description": "Button that starts the camera again."
+  },
+  "scanQrBack": "Back",
+  "@scanQrBack": {
+    "description": "Button that leaves the camera screen."
+  },
+  "contactsTitle": "Contacts",
+  "@contactsTitle": {
+    "description": "Title of the address book screen."
+  },
+  "contactsPickTitle": "Choose a contact",
+  "@contactsPickTitle": {
+    "description": "Title of the address book when it was opened to pick a recipient."
+  },
+  "contactsAdd": "Add contact",
+  "@contactsAdd": {
+    "description": "Floating button on the address book."
+  },
+  "contactsEmpty": "No contacts yet. Add the people you pay often, so you do not have to paste their address each time.",
+  "contactsSearchLabel": "Search contacts",
+  "@contactsSearchLabel": {
+    "description": "Label of the search field on the address book."
+  },
+  "contactsNoMatch": "No contact matches.",
+  "@contactsNoMatch": {
+    "description": "The address book search found nothing."
+  },
+  "contactsNameMissing": "Enter a name.",
+  "@contactsNameMissing": {
+    "description": "Error under the contact's name field."
+  },
+  "contactsDeleteTitle": "Delete {name}?",
+  "@contactsDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "contactsDeleteBody": "The address is removed from your contacts. Past payments are not affected.",
+  "contactsKeep": "Keep",
+  "@contactsKeep": {
+    "description": "Dialog button that does not delete the contact."
+  },
+  "contactsEditTitle": "Edit contact",
+  "@contactsEditTitle": {
+    "description": "Screen title."
+  },
+  "contactsNewTitle": "New contact",
+  "@contactsNewTitle": {
+    "description": "Screen title."
+  },
+  "contactsDeleteTooltip": "Delete contact",
+  "@contactsDeleteTooltip": {
+    "description": "Tooltip of the delete icon on the contact screen."
+  },
+  "contactsNameLabel": "Name",
+  "@contactsNameLabel": {
+    "description": "Label of the contact's name field."
+  },
+  "contactsAddressLabel": "Epicbox address",
+  "@contactsAddressLabel": {
+    "description": "Label of the contact's address field, which holds an epicbox address. epicbox is a proper name."
+  },
+  "contactsDuplicate": "This address is already saved as {name}.",
+  "@contactsDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "contactsNoteLabel": "Note (optional)",
+  "@contactsNoteLabel": {
+    "description": "Label of the field for a note on the contact."
+  },
+  "contactsSave": "Save contact",
+  "@contactsSave": {
+    "description": "Button that saves the contact."
+  },
+  "contactsAddressMissing": "Enter their epicbox address.",
+  "@contactsAddressMissing": {
+    "description": "Error under a recipient or contact address field left empty."
+  },
+  "contactsUrlIncomplete": "Enter the full wallet URL, such as {example}",
+  "@contactsUrlIncomplete": {
+    "description": "Error under an address field holding an incomplete web address.",
+    "placeholders": {
+      "example": {
+        "type": "String",
+        "example": "http://203.0.113.5:3415"
+      }
+    }
+  },
+  "contactsAddressInvalid": "This is not a valid address. It looks like {example}",
+  "@contactsAddressInvalid": {
+    "description": "Error under an address field. example shows the shape of an epicbox address.",
+    "placeholders": {
+      "example": {
+        "type": "String",
+        "example": "es5x…@epicbox.epiccash.com"
+      }
+    }
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the settings screen."
+  },
+  "settingsSectionNetwork": "Network",
+  "@settingsSectionNetwork": {
+    "description": "Section heading in settings."
+  },
+  "settingsNetworkAndNode": "Network and node",
+  "@settingsNetworkAndNode": {
+    "description": "Settings row that opens the network setup. The node is the Epic Cash server the wallet reads the chain from."
+  },
+  "settingsNetworkSubtitle": "{network} · {node}",
+  "@settingsNetworkSubtitle": {
+    "description": "Under the Network and node row: the network's name and the node's host name.",
+    "placeholders": {
+      "network": {
+        "type": "String",
+        "example": "Mainnet"
+      },
+      "node": {
+        "type": "String",
+        "example": "node.btlabs.uk"
+      }
+    }
+  },
+  "settingsSectionDisplay": "Display",
+  "@settingsSectionDisplay": {
+    "description": "Section heading in settings."
+  },
+  "settingsCurrency": "Currency",
+  "@settingsCurrency": {
+    "description": "Settings row, and the title of its dialog, that picks the currency prices are shown in."
+  },
+  "settingsCurrencyWithCode": "{name} ({code})",
+  "@settingsCurrencyWithCode": {
+    "description": "A display currency: its name and its code.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      },
+      "code": {
+        "type": "String",
+        "example": "EUR"
+      }
+    }
+  },
+  "settingsShowPrices": "Show prices",
+  "@settingsShowPrices": {
+    "description": "Settings switch that turns fiat prices of EPIC on and off."
+  },
+  "settingsHideBalances": "Hide balances",
+  "@settingsHideBalances": {
+    "description": "Settings switch that shows amounts as dots."
+  },
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Settings row, and the title of its dialog, that picks light or dark colours."
+  },
+  "settingsThemeSystem": "Same as the device",
+  "@settingsThemeSystem": {
+    "description": "Theme choice that follows the phone's light or dark setting."
+  },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Theme choice."
+  },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Theme choice."
+  },
+  "settingsPricesOnNotice": "Prices come from CoinGecko, which sees your IP address.",
+  "@settingsPricesOnNotice": {
+    "description": "Short notice after prices are turned on. CoinGecko is a price service (a proper name)."
+  },
+  "settingsSectionNotifications": "Notifications",
+  "@settingsSectionNotifications": {
+    "description": "Section heading in settings."
+  },
+  "settingsPaymentNotifications": "Payment notifications",
+  "@settingsPaymentNotifications": {
+    "description": "Settings switch for push notifications about incoming payments."
+  },
+  "settingsPushHint": "Delivered by Google Firebase.",
+  "@settingsPushHint": {
+    "description": "Under the payment notifications switch. Google Firebase is a proper name."
+  },
+  "settingsPushOnNotice": "No epicbox server sends them yet. Open the app to receive a payment.",
+  "@settingsPushOnNotice": {
+    "description": "Notice after payment notifications are turned on. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "settingsPushOffNotice": "Notifications stop the next time the app starts.",
+  "@settingsPushOffNotice": {
+    "description": "Notice after payment notifications are turned off."
+  },
+  "settingsPushBlocked": "Notifications are blocked in system settings",
+  "@settingsPushBlocked": {
+    "description": "Under the payment notifications switch, in red, after the phone denied notification permission. No full stop, like the original."
+  },
+  "settingsPushUnavailable": "Notifications are not available in this build",
+  "@settingsPushUnavailable": {
+    "description": "Under the payment notifications switch, in red, after the notification service failed to start. No full stop, like the original."
+  },
+  "settingsSectionSecurity": "Security",
+  "@settingsSectionSecurity": {
+    "description": "Section heading in settings."
+  },
+  "settingsChangePin": "Change PIN",
+  "@settingsChangePin": {
+    "description": "Settings row that opens the screen for a new 6-digit PIN."
+  },
+  "settingsBiometrics": "Unlock with biometrics",
+  "@settingsBiometrics": {
+    "description": "Settings switch: unlock with fingerprint or face instead of the PIN."
+  },
+  "settingsBiometricsOn": "Biometric unlock turned on",
+  "@settingsBiometricsOn": {
+    "description": "Short notice."
+  },
+  "settingsBiometricsOff": "Biometric unlock turned off",
+  "@settingsBiometricsOff": {
+    "description": "Short notice."
+  },
+  "settingsBiometricsFailed": "Biometric unlock was not set up",
+  "@settingsBiometricsFailed": {
+    "description": "Short notice after turning on biometric unlock failed or was cancelled."
+  },
+  "settingsBiometricsPinReason": "Enter your PIN to turn on biometric unlock.",
+  "@settingsBiometricsPinReason": {
+    "description": "In the PIN dialog shown before biometric unlock is turned on."
+  },
+  "settingsAutoLock": "Auto-lock",
+  "@settingsAutoLock": {
+    "description": "Settings row, and the title of its dialog, that picks when the wallet locks by itself after the app goes to the background."
+  },
+  "settingsBackupPhrase": "Back up recovery phrase",
+  "@settingsBackupPhrase": {
+    "description": "Settings row that shows the 12 or 24 recovery words to write down."
+  },
+  "settingsPhraseConfirmed": "Recovery phrase confirmed",
+  "@settingsPhraseConfirmed": {
+    "description": "Notice after the user proved they wrote down the recovery words."
+  },
+  "settingsLockWallet": "Lock wallet",
+  "@settingsLockWallet": {
+    "description": "Settings row that closes the wallet until the PIN is entered again."
+  },
+  "settingsSectionHistory": "Payment history",
+  "@settingsSectionHistory": {
+    "description": "Section heading in settings. The help page refers to it by this name."
+  },
+  "settingsExportHistory": "Export history backup",
+  "@settingsExportHistory": {
+    "description": "Settings row: save an encrypted copy of payment notes, contacts and dates."
+  },
+  "settingsExportCsv": "Export CSV",
+  "@settingsExportCsv": {
+    "description": "Settings row: save the payment history as a spreadsheet (CSV) file."
+  },
+  "settingsImportHistory": "Import history backup",
+  "@settingsImportHistory": {
+    "description": "Settings row: open a history backup file. The help page refers to it by this name."
+  },
+  "settingsSectionWallet": "Wallet",
+  "@settingsSectionWallet": {
+    "description": "Section heading in settings."
+  },
+  "settingsContacts": "Contacts",
+  "@settingsContacts": {
+    "description": "Settings row that opens the address book."
+  },
+  "settingsSectionInvoices": "Invoices",
+  "@settingsSectionInvoices": {
+    "description": "Settings section header for invoices from trusted services."
+  },
+  "settingsInvoices": "Invoice address and trusted services",
+  "@settingsInvoices": {
+    "description": "Settings row that opens the invoice settings."
+  },
+  "settingsInvoicesSubtitle": "Let services you trust bill you. You approve every invoice.",
+  "@settingsInvoicesSubtitle": {
+    "description": "Hint under the invoice settings row."
+  },
+  "invoiceSettingsTitle": "Invoices",
+  "@invoiceSettingsTitle": {
+    "description": "Title of the invoice settings screen."
+  },
+  "invoiceSettingsAddressTitle": "Your invoice address",
+  "@invoiceSettingsAddressTitle": {
+    "description": "Heading above the invoice address and its QR code."
+  },
+  "invoiceSettingsAddressBody": "Give this address to a service you trust, so it can send you invoices. Your address for payments stays the same.",
+  "@invoiceSettingsAddressBody": {
+    "description": "Explains the invoice address, which is separate from the receive address."
+  },
+  "invoiceSettingsQrLabel": "QR code of your invoice address",
+  "@invoiceSettingsQrLabel": {
+    "description": "Screen reader label of the invoice address QR code."
+  },
+  "invoiceSettingsAddressCopied": "Invoice address copied.",
+  "@invoiceSettingsAddressCopied": {
+    "description": "Notice after copying the invoice address."
+  },
+  "invoiceSettingsServicesTitle": "Trusted services",
+  "@invoiceSettingsServicesTitle": {
+    "description": "Heading above the list of services allowed to send invoices."
+  },
+  "invoiceSettingsNoServices": "No trusted services yet. Invoices from anyone else never reach you.",
+  "@invoiceSettingsNoServices": {
+    "description": "Shown when no service is allowed to send invoices."
+  },
+  "invoiceSettingsAddService": "Add a service",
+  "@invoiceSettingsAddService": {
+    "description": "Button that opens the form to add a trusted service."
+  },
+  "invoiceSettingsRemoveTooltip": "Remove {name}",
+  "@invoiceSettingsRemoveTooltip": {
+    "description": "Tooltip of the button that removes a trusted service.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Exchange"
+      }
+    }
+  },
+  "invoiceSettingsRemoveTitle": "Remove {name}?",
+  "@invoiceSettingsRemoveTitle": {
+    "description": "Title of the dialog that confirms removing a trusted service.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Exchange"
+      }
+    }
+  },
+  "invoiceSettingsRemoveBody": "This service can no longer send you invoices. Payments you already made are not affected.",
+  "@invoiceSettingsRemoveBody": {
+    "description": "Body of the dialog that confirms removing a trusted service."
+  },
+  "invoiceSettingsKeep": "Keep",
+  "@invoiceSettingsKeep": {
+    "description": "Dialog button that leaves the invoice settings as they are."
+  },
+  "invoiceSettingsRemoveConfirm": "Remove",
+  "@invoiceSettingsRemoveConfirm": {
+    "description": "Dialog button that removes a trusted service."
+  },
+  "invoiceSettingsRemoved": "{name} can no longer send you invoices.",
+  "@invoiceSettingsRemoved": {
+    "description": "Notice after removing a trusted service.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Exchange"
+      }
+    }
+  },
+  "invoiceSettingsRotate": "Get a new invoice address",
+  "@invoiceSettingsRotate": {
+    "description": "Advanced settings row that replaces the invoice address."
+  },
+  "invoiceSettingsRotateHint": "The current one stops working.",
+  "@invoiceSettingsRotateHint": {
+    "description": "Hint under the row that replaces the invoice address."
+  },
+  "invoiceSettingsRotateTitle": "Get a new invoice address?",
+  "@invoiceSettingsRotateTitle": {
+    "description": "Title of the dialog that confirms replacing the invoice address."
+  },
+  "invoiceSettingsRotateBody": "Your current invoice address stops working for good. Every service that bills you needs the new one.",
+  "@invoiceSettingsRotateBody": {
+    "description": "Body of the dialog that confirms replacing the invoice address."
+  },
+  "invoiceSettingsRotateConfirm": "Get new address",
+  "@invoiceSettingsRotateConfirm": {
+    "description": "Dialog button that replaces the invoice address."
+  },
+  "invoiceSettingsRotated": "New invoice address ready. Give it to your services.",
+  "@invoiceSettingsRotated": {
+    "description": "Notice after the invoice address was replaced."
+  },
+  "invoiceSettingsDropped": "Dropped from unknown senders this session: {count}",
+  "@invoiceSettingsDropped": {
+    "description": "Advanced readout: messages to the invoice address from senders not on the list, dropped unread.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoiceSettingsAddTitle": "Add a trusted service",
+  "@invoiceSettingsAddTitle": {
+    "description": "Title of the form that adds a trusted service."
+  },
+  "invoiceSettingsAddExplanation": "A trusted service can send invoices to your invoice address; messages from anyone else are dropped. Nothing is paid until you approve each invoice with your PIN or fingerprint.",
+  "@invoiceSettingsAddExplanation": {
+    "description": "Explains, in two sentences, what adding a trusted service allows."
+  },
+  "invoiceSettingsLabelLabel": "Name",
+  "@invoiceSettingsLabelLabel": {
+    "description": "Label of the field for the user's own name for a service."
+  },
+  "invoiceSettingsLabelMissing": "Give the service a name.",
+  "@invoiceSettingsLabelMissing": {
+    "description": "Field error when the service name is empty."
+  },
+  "invoiceSettingsServiceAddressLabel": "The service's epicbox address",
+  "@invoiceSettingsServiceAddressLabel": {
+    "description": "Label of the field for the address a service shows."
+  },
+  "invoiceSettingsAddressMissing": "Paste or scan the address the service shows.",
+  "@invoiceSettingsAddressMissing": {
+    "description": "Field error when the service address is empty."
+  },
+  "invoiceSettingsAddButton": "Add service",
+  "@invoiceSettingsAddButton": {
+    "description": "Button that saves a trusted service."
+  },
+  "invoiceSettingsAdded": "{name} can now send you invoices.",
+  "@invoiceSettingsAdded": {
+    "description": "Notice after adding a trusted service.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Exchange"
+      }
+    }
+  },
+  "settingsRescan": "Rescan the chain",
+  "@settingsRescan": {
+    "description": "Settings row: search the blockchain for the wallet's funds again."
+  },
+  "settingsRescanFinished": "Rescan finished",
+  "@settingsRescanFinished": {
+    "description": "Short notice."
+  },
+  "settingsRescanTitle": "Rescan the chain",
+  "@settingsRescanTitle": {
+    "description": "Title of the dialog that starts a new search of the blockchain for the wallet's funds."
+  },
+  "settingsRescanBody": "The wallet looks for its funds again. An earlier start finds more but takes longer; the whole chain can take a long time.",
+  "settingsRescanFromDate": "From a date",
+  "@settingsRescanFromDate": {
+    "description": "Choice in the rescan dialog: start at the block of a picked day."
+  },
+  "settingsRescanFromHeight": "From a block height",
+  "@settingsRescanFromHeight": {
+    "description": "Choice in the rescan dialog: start at a block number."
+  },
+  "settingsRescanWholeChain": "The whole chain",
+  "@settingsRescanWholeChain": {
+    "description": "Choice in the rescan dialog: start at the first block."
+  },
+  "settingsRescanPickDate": "Pick a date",
+  "@settingsRescanPickDate": {
+    "description": "Button in the rescan dialog that opens a calendar."
+  },
+  "settingsRescanPickDateFirst": "Pick a date first.",
+  "@settingsRescanPickDateFirst": {
+    "description": "Error in the rescan dialog."
+  },
+  "settingsRescanStartHeight": "Start height",
+  "@settingsRescanStartHeight": {
+    "description": "Label of the block number field in the rescan dialog."
+  },
+  "settingsRescanHeightInvalid": "Enter a block height of 1 or more.",
+  "@settingsRescanHeightInvalid": {
+    "description": "Error in the rescan dialog."
+  },
+  "settingsRescanButton": "Rescan",
+  "@settingsRescanButton": {
+    "description": "Button that starts the rescan."
+  },
+  "settingsDeleteWallet": "Delete this wallet",
+  "@settingsDeleteWallet": {
+    "description": "Settings row, in red."
+  },
+  "settingsDeleteDuringScan": "Wait for the scan to finish before deleting the wallet.",
+  "@settingsDeleteDuringScan": {
+    "description": "Notice when delete is tapped while a search of the blockchain runs."
+  },
+  "settingsDeletePinReason": "Enter your PIN to delete this wallet.",
+  "@settingsDeletePinReason": {
+    "description": "In the PIN dialog shown before the wallet is deleted."
+  },
+  "settingsDeleteWarningIcon": "Warning",
+  "@settingsDeleteWarningIcon": {
+    "description": "Screen-reader label of the warning icon in the delete dialog."
+  },
+  "settingsDeleteTitle": "Delete this wallet?",
+  "@settingsDeleteTitle": {
+    "description": "Title of the delete dialog."
+  },
+  "settingsDeleteBody": "This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the funds back. Without it, they are lost for good.",
+  "settingsDeleteHavePhrase": "I have written down my recovery phrase",
+  "@settingsDeleteHavePhrase": {
+    "description": "Checkbox in the delete dialog."
+  },
+  "settingsDeleteConfirmWord": "delete",
+  "@settingsDeleteConfirmWord": {
+    "description": "The word the user must type to confirm deleting the wallet. One word, easy to type on a phone keyboard; case does not matter."
+  },
+  "settingsDeleteTypeToConfirm": "Type \"{word}\" to confirm",
+  "@settingsDeleteTypeToConfirm": {
+    "description": "Label of the field in the delete dialog.",
+    "placeholders": {
+      "word": {
+        "type": "String",
+        "example": "delete"
+      }
+    }
+  },
+  "settingsDeleteKeep": "Keep wallet",
+  "@settingsDeleteKeep": {
+    "description": "Button that closes the delete dialog without deleting."
+  },
+  "settingsDeleteConfirm": "Delete wallet",
+  "@settingsDeleteConfirm": {
+    "description": "Red button that deletes the wallet."
+  },
+  "settingsSectionAbout": "About",
+  "@settingsSectionAbout": {
+    "description": "Section heading in settings."
+  },
+  "settingsVersion": "Version",
+  "@settingsVersion": {
+    "description": "Settings row showing the app's version."
+  },
+  "settingsAboutNetwork": "Network",
+  "@settingsAboutNetwork": {
+    "description": "Settings row in About showing which network the wallet is on (Mainnet, Floonet, Usernet)."
+  },
+  "settingsEpicboxServer": "Epicbox server",
+  "@settingsEpicboxServer": {
+    "description": "Settings row showing the epicbox server's host. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "settingsUpdateTo": "Update to {version}",
+  "@settingsUpdateTo": {
+    "description": "First row of Settings while a newer app version is available; Install is beside it.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.6.1"
+      }
+    }
+  },
+  "settingsUpdateInstall": "Install",
+  "@settingsUpdateInstall": {
+    "description": "Button on the Settings row that offers a newer app version; downloads and installs it."
+  },
+  "settingsCheckUpdates": "Check for updates",
+  "@settingsCheckUpdates": {
+    "description": "Settings row."
+  },
+  "settingsHelp": "Help",
+  "@settingsHelp": {
+    "description": "Settings row that opens the help page."
+  },
+  "settingsSendFeedback": "Send feedback",
+  "@settingsSendFeedback": {
+    "description": "Settings row that opens the feedback form."
+  },
+  "settingsSendFeedbackHint": "Report a problem or suggest an idea",
+  "@settingsSendFeedbackHint": {
+    "description": "Under the Send feedback row."
+  },
+  "settingsSourceCode": "Source code",
+  "@settingsSourceCode": {
+    "description": "Settings row with the link to the app's source code."
+  },
+  "settingsCopyLink": "Copy link",
+  "@settingsCopyLink": {
+    "description": "Screen-reader label of the copy icon on a link row."
+  },
+  "settingsLinkCopied": "Link copied",
+  "@settingsLinkCopied": {
+    "description": "Notice after a web link was copied."
+  },
+  "settingsPinTitle": "Change PIN",
+  "@settingsPinTitle": {
+    "description": "Title of the screen that sets a new 6-digit PIN."
+  },
+  "settingsPinEnterCurrent": "Enter your current PIN",
+  "@settingsPinEnterCurrent": {
+    "description": "Heading above the PIN field."
+  },
+  "settingsPinCurrentLabel": "Current PIN",
+  "@settingsPinCurrentLabel": {
+    "description": "Label of the PIN field."
+  },
+  "settingsPinChooseNew": "{digits, plural, other{Choose a new {digits}-digit PIN}}",
+  "@settingsPinChooseNew": {
+    "description": "Heading above the field for the new PIN.",
+    "placeholders": {
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPinChanged": "PIN changed",
+  "@settingsPinChanged": {
+    "description": "Short notice."
+  },
+  "settingsPinChangedBiometricsOff": "PIN changed. Biometric unlock is off; turn it on again below.",
+  "@settingsPinChangedBiometricsOff": {
+    "description": "Notice after a PIN change when the fingerprint or face prompt that updates biometric unlock was dismissed."
+  },
+  "helpTitle": "Help",
+  "@helpTitle": {
+    "description": "Title of the help page."
+  },
+  "helpWaitingQuestion": "Why does my payment say \"Waiting for recipient\"?",
+  "@helpWaitingQuestion": {
+    "description": "A question on the help page. Quote the status chip's text exactly as txStatusWaitingRecipient translates it."
+  },
+  "helpWaitingAnswer": "An Epic Cash payment is built by both wallets together: yours starts it, the recipient's wallet accepts it, then yours finishes it. Epic's epicbox service holds your payment for about a week, until the recipient's wallet comes online and answers. Until then the amount stays locked in your wallet, so you cannot spend it twice. If the payment is not completed, your wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount.",
+  "@helpWaitingAnswer": {
+    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "helpCancellingQuestion": "Should I cancel a payment?",
+  "@helpCancellingQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpCancellingAnswer": "Usually you do not need to: a payment that is not completed cancels itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount. To stop one sooner, for example when the recipient says they will never answer, open it while it still says \"Waiting for recipient\" and tap Cancel payment; you would then have to send it again. A payment that is already confirming cannot be cancelled. Payments made with older versions of this app do not cancel themselves: if one has waited more than two weeks, cancel it and send again.",
+  "@helpCancellingAnswer": {
+    "description": "Answer on the help page. \"Waiting for recipient\" is the status chip (txStatusWaitingRecipient) and Cancel payment the button on the payment's details screen: use the same words as those.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "helpReceivingQuestion": "Why must I keep the app open to receive?",
+  "@helpReceivingQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpReceivingAnswer": "Your wallet has to accept every incoming payment, and it can only do that while the app is open and connected to epicbox. A payment sent while the app is closed waits in epicbox for about a week and arrives the next time you unlock. After that epicbox deletes it; if the sender uses this app, their wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}}, and they can send it again. Once your wallet accepts a payment, the sender's wallet must finish it; until then it shows as Waiting for sender.",
+  "@helpReceivingAnswer": {
+    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name). Waiting for sender is the status chip (txStatusWaitingSender): use the same words.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "helpConfirmationsQuestion": "What are confirmations and why {count}?",
+  "@helpConfirmationsQuestion": {
+    "description": "A question on the help page: why the wallet waits for this many blocks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpConfirmationsAnswer": "A confirmation is a new block added to the Epic Cash blockchain after the one that holds your payment; a block arrives about once a minute. Each block makes it harder to undo the payment. After {count, plural, =1{1 confirmation, about 1 minute} other{{count} confirmations, about {count} minutes}}, a payment shows as Completed and received coins can be spent; that is the Epic wallet's standard.",
+  "@helpConfirmationsAnswer": {
+    "description": "Answer on the help page. Completed is the status chip (txStatusCompleted): use the same word.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpHistoryQuestion": "Why is my history missing after a restore?",
+  "@helpHistoryQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpHistoryAnswer": "The recovery phrase brings back your balance: the wallet scans the blockchain for coins that belong to it. Who you paid, your notes and most dates are never stored on the blockchain, so a restore cannot find them. If you saved a history backup, import it in Settings, under Payment history, Import history backup, to get them back. The backup must be a copy you kept outside the lost phone, for example in email or cloud storage.",
+  "@helpHistoryAnswer": {
+    "description": "Answer on the help page. Settings, Payment history and Import history backup are the names on the settings screen (settingsTitle, settingsSectionHistory, settingsImportHistory): use the same words."
+  },
+  "helpAddressQuestion": "Does my address ever change?",
+  "@helpAddressQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpAddressAnswer": "Your address is made from your recovery phrase and the epicbox server you use, and it ends in @ and that server's name. It stays the same as long as you keep the same epicbox server. If you pick another one in network settings, your address changes, so give the new one to people who pay you.",
+  "@helpAddressAnswer": {
+    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "helpPhraseQuestion": "What is the recovery phrase and who can see it?",
+  "@helpPhraseQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpPhraseAnswer": "The recovery phrase is a list of words that is the key to your money: anyone who has it can take your coins, and with it you can restore your wallet on a new phone. The app shows it only after you enter your PIN, and it never sends it anywhere. Write it on paper, keep it somewhere safe, and never share it or type it into a website.",
+  "@helpPhraseAnswer": {
+    "description": "Answer on the help page."
+  },
+  "helpFeesQuestion": "What does the fee pay for?",
+  "@helpFeesQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpFeesAnswer": "The fee goes to the miners who add your payment to the blockchain. It is usually a small fraction of an EPIC and depends on how many coins your wallet combines to make the payment. You see the exact fee before you send.",
+  "@helpFeesAnswer": {
+    "description": "Answer on the help page. EPIC is the coin's ticker: keep it."
+  },
+  "helpNodeQuestion": "What is a node?",
+  "@helpNodeQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpNodeAnswer": "A node is a computer that keeps a copy of the Epic Cash blockchain. The wallet asks a node for your balance and sends your payments to the network through it. The node sees your IP address and which coins the wallet asks about, so pick one you trust in network settings. Network settings are in Settings once Advanced options is on, and on the unlock screen.",
+  "@helpNodeAnswer": {
+    "description": "Answer on the help page."
+  },
+  "helpOtherWaysQuestion": "Are there other ways to send?",
+  "@helpOtherWaysQuestion": {
+    "description": "A question on the help page."
+  },
+  "helpOtherWaysAnswer": "For advanced users. Without epicbox, use \"Send by transaction file\" under \"Other ways to send\": you share a file, the recipient accepts it and returns a .response file, and you open that file to finish. \"Other ways to send\" appears once Advanced options is on in Settings.",
+  "@helpOtherWaysAnswer": {
+    "description": "Answer on the help page. \"Send by transaction file\" and \"Other ways to send\" are names on the send screen: use the same words. Keep .response as it is."
+  },
+  "helpStillStuck": "Still stuck?",
+  "@helpStillStuck": {
+    "description": "Heading at the end of the help page."
+  },
+  "helpTellUs": "Tell us what happened or what is unclear.",
+  "@helpTellUs": {
+    "description": "Under the Still stuck? heading."
+  },
+  "helpSendFeedback": "Send feedback",
+  "@helpSendFeedback": {
+    "description": "Button at the end of the help page that opens the feedback form."
+  },
+  "feedbackTitle": "Send feedback",
+  "@feedbackTitle": {
+    "description": "Title of the feedback form."
+  },
+  "feedbackIntro": "Tell us what went wrong or what could be better.",
+  "@feedbackIntro": {
+    "description": "First line of the feedback form."
+  },
+  "feedbackMessageLabel": "Your message",
+  "@feedbackMessageLabel": {
+    "description": "Label of the message field."
+  },
+  "feedbackMessageMissing": "Write a few words about what happened.",
+  "@feedbackMessageMissing": {
+    "description": "Error under an empty message field."
+  },
+  "feedbackEmailLabel": "Email for a reply (optional)",
+  "@feedbackEmailLabel": {
+    "description": "Label of the email field."
+  },
+  "feedbackEmailInvalid": "This does not look like an email address.",
+  "@feedbackEmailInvalid": {
+    "description": "Error under the email field."
+  },
+  "feedbackAttachLogs": "Attach diagnostic logs",
+  "@feedbackAttachLogs": {
+    "description": "Switch: add the app's log to the report."
+  },
+  "feedbackAttachLogsHint": "Helps us find the problem. Your recovery phrase, PIN and other secrets are removed first.",
+  "@feedbackAttachLogsHint": {
+    "description": "Under the Attach diagnostic logs switch."
+  },
+  "feedbackPreviewButton": "Preview what is sent",
+  "@feedbackPreviewButton": {
+    "description": "Button that shows the report's full text. The report itself stays in English."
+  },
+  "feedbackSend": "Send",
+  "@feedbackSend": {
+    "description": "Button that sends the report to the feedback server."
+  },
+  "feedbackShareOrSaveInstead": "Share or save instead",
+  "@feedbackShareOrSaveInstead": {
+    "description": "Button under Send: hand the report over as a file instead."
+  },
+  "feedbackFileExplanation": "Your feedback becomes a text file you can send by email or chat, or save.",
+  "@feedbackFileExplanation": {
+    "description": "Shown above the Share or save button in builds without a feedback server."
+  },
+  "feedbackShareOrSave": "Share or save",
+  "@feedbackShareOrSave": {
+    "description": "Button that hands the report over as a text file."
+  },
+  "feedbackShareHint": "Send it by email or a chat app",
+  "@feedbackShareHint": {
+    "description": "Under Share in the sheet that picks where the report file goes."
+  },
+  "feedbackSaveToDevice": "Save to device",
+  "@feedbackSaveToDevice": {
+    "description": "Choice in the sheet that picks where the report file goes."
+  },
+  "feedbackSaveDialogTitle": "Save feedback",
+  "@feedbackSaveDialogTitle": {
+    "description": "Title of the system dialog that picks where to save the report file (desktop)."
+  },
+  "feedbackSavedFile": "Saved {name}",
+  "@feedbackSavedFile": {
+    "description": "Notice after the report file was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "epic-wallet-feedback-20261001-0905.txt"
+      }
+    }
+  },
+  "feedbackSent": "Thank you. Your feedback was sent.",
+  "@feedbackSent": {
+    "description": "Notice after the report reached the feedback server."
+  },
+  "feedbackThanks": "Thank you for your feedback.",
+  "@feedbackThanks": {
+    "description": "Notice after the report file was handed to another app."
+  },
+  "feedbackServerAnswered": "The feedback server answered {status}.",
+  "@feedbackServerAnswered": {
+    "description": "Error: the feedback server refused the report. status is an HTTP status code such as 503.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackServerNoAnswer": "The feedback server did not answer.",
+  "@feedbackServerNoAnswer": {
+    "description": "Error: the feedback server timed out."
+  },
+  "feedbackServerUnreachable": "Could not reach the feedback server.",
+  "@feedbackServerUnreachable": {
+    "description": "Error: no connection to the feedback server."
+  },
+  "feedbackPreviewTitle": "What is sent",
+  "@feedbackPreviewTitle": {
+    "description": "Title of the screen that shows the report's full text, which stays in English."
+  },
+  "settingsAdvancedOptions": "Advanced options",
+  "@settingsAdvancedOptions": {
+    "description": "Settings switch that shows the technical controls (network, node, epicbox server, transaction files, logs) across the app. Off by default."
+  },
+  "settingsAdvancedOptionsSubtitle": "Network, node, epicbox server, files and logs",
+  "@settingsAdvancedOptionsSubtitle": {
+    "description": "Under the Advanced options switch: what it shows. epicbox is a proper name."
+  },
+  "txStepStarted": "Payment started",
+  "@txStepStarted": {
+    "description": "Payment details timeline, first step of a send: we created it and set the funds aside."
+  },
+  "txStepAccepted": "Recipient accepted",
+  "@txStepAccepted": {
+    "description": "Payment details timeline, a send: the recipient's wallet signed it. Shown once it happened."
+  },
+  "txStepPosted": "Sent to the network",
+  "@txStepPosted": {
+    "description": "Payment details timeline, a send: the finished payment was posted to the chain."
+  },
+  "txStepConfirming": "Confirming",
+  "@txStepConfirming": {
+    "description": "Payment details timeline: the confirmation step, before it has started. Short."
+  },
+  "txStepConfirmed": "Confirmed",
+  "@txStepConfirmed": {
+    "description": "Payment details timeline: the confirmation step, once enough blocks confirmed the payment."
+  },
+  "txStepArrived": "Payment arrived",
+  "@txStepArrived": {
+    "description": "Payment details timeline, first step of an incoming payment: our wallet signed it and sent it back."
+  },
+  "txStepSenderFinished": "Sender finished it",
+  "@txStepSenderFinished": {
+    "description": "Payment details timeline, an incoming payment: the sender finished it and posted it to the chain."
+  },
+  "fileHelpTitle": "How a payment file works",
+  "@fileHelpTitle": {
+    "description": "Title of the sheet that explains, with an animation, how paying by file works: one wallet makes a file, the other signs it and sends it back."
+  },
+  "fileHelpYou": "You",
+  "@fileHelpYou": {
+    "description": "Label under the figure that stands for the user in the payment file animation."
+  },
+  "fileHelpFriend": "Friend",
+  "@fileHelpFriend": {
+    "description": "Label under the figure that stands for the other person in the payment file animation."
+  },
+  "fileHelpSendStep1": "You make a payment file.",
+  "@fileHelpSendStep1": {
+    "description": "Payment file animation, told by the person who pays, step 1 of 4."
+  },
+  "fileHelpSendStep2": "You send it to your friend any way you like, such as a chat or an email.",
+  "@fileHelpSendStep2": {
+    "description": "Payment file animation, sender's side, step 2 of 4."
+  },
+  "fileHelpSendStep3": "Your friend opens it in their wallet and sends you back the signed reply.",
+  "@fileHelpSendStep3": {
+    "description": "Payment file animation, sender's side, step 3 of 4. The reply is a second file."
+  },
+  "fileHelpSendStep4": "You open the reply, and the payment is on its way.",
+  "@fileHelpSendStep4": {
+    "description": "Payment file animation, sender's side, step 4 of 4."
+  },
+  "fileHelpReceiveStep1": "Your friend makes a payment file for you.",
+  "@fileHelpReceiveStep1": {
+    "description": "Payment file animation, told by the person who gets paid, step 1 of 4."
+  },
+  "fileHelpReceiveStep2": "They send it to you any way they like, such as a chat or an email.",
+  "@fileHelpReceiveStep2": {
+    "description": "Payment file animation, receiver's side, step 2 of 4."
+  },
+  "fileHelpReceiveStep3": "You open it in your wallet and send back the signed reply.",
+  "@fileHelpReceiveStep3": {
+    "description": "Payment file animation, receiver's side, step 3 of 4. The reply is a second file."
+  },
+  "fileHelpReceiveStep4": "Your friend opens the reply, and the payment is on its way to you.",
+  "@fileHelpReceiveStep4": {
+    "description": "Payment file animation, receiver's side, step 4 of 4."
+  },
+  "fileHelpStepOf": "Step {step} of {count}",
+  "@fileHelpStepOf": {
+    "description": "Screen-reader label of the dots under the payment file animation.",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileHelpPause": "Pause the animation",
+  "@fileHelpPause": {
+    "description": "Screen-reader label of the payment file animation while it plays; a tap pauses it."
+  },
+  "fileHelpPlay": "Play the animation",
+  "@fileHelpPlay": {
+    "description": "Screen-reader label of the payment file animation while it is paused; a tap plays it."
+  },
+  "demoPinFilled": "Demo PIN, filled in for you",
+  "@demoPinFilled": {
+    "description": "Web demo: under the six dots that fill in the demo wallet's fixed PIN on first run, unlock and PIN prompts. Also the screen-reader announcement."
+  },
+  "demoPinSkip": "Skip",
+  "@demoPinSkip": {
+    "description": "Web demo: button that stops the PIN fill animation and goes on at once."
+  },
+  "demoPinSetUpTitle": "Setting up your demo wallet",
+  "@demoPinSetUpTitle": {
+    "description": "Web demo: heading of the first run while the demo PIN fills in and the wallet is created. Replaces the usual title with its network name."
+  },
+  "demoPinUnlockTitle": "Opening your demo wallet",
+  "@demoPinUnlockTitle": {
+    "description": "Web demo: heading of the unlock screen while the demo PIN fills in. The usual title returns with the PIN field."
+  },
+  "sendStepRecipient": "Recipient",
+  "@sendStepRecipient": {
+    "description": "Send, step 1: heading of the step where the user enters who to pay."
+  },
+  "sendStepAmount": "Amount",
+  "@sendStepAmount": {
+    "description": "Send, step 2: heading of the step where the user enters how much."
+  },
+  "sendStepReview": "Review",
+  "@sendStepReview": {
+    "description": "Send, step 3: heading of the step that shows the payment before it is sent."
+  },
+  "sendStepOf": "{step} of {total}",
+  "@sendStepOf": {
+    "description": "Send: which step of the three the user is on, beside the step heading.",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sendHowItWorks": "How it works",
+  "@sendHowItWorks": {
+    "description": "Send: tooltip and label of the info button that opens the animated explanation of how an Epic payment works; also the heading of that sheet."
+  },
+  "sendAddressLabel": "Epic address",
+  "@sendAddressLabel": {
+    "description": "Send, step 1: label of the field for the recipient's address."
+  },
+  "sendAddressMissing": "Enter their address.",
+  "@sendAddressMissing": {
+    "description": "Send, step 1: shown when Continue is tapped with an empty address field."
+  },
+  "sendAddressWebLink": "This is a web link, not an Epic address.",
+  "@sendAddressWebLink": {
+    "description": "Send, step 1: the pasted text is a web URL; the wallet only pays Epic addresses or by file."
+  },
+  "sendAddressIncomplete": "This address looks incomplete.",
+  "@sendAddressIncomplete": {
+    "description": "Send, step 1: the text looks like the start of an Epic address but is too short or lacks its server part."
+  },
+  "sendAddressNotEpic": "This is not an Epic address.",
+  "@sendAddressNotEpic": {
+    "description": "Send, step 1: the text is not a valid Epic address for this network."
+  },
+  "sendNewRecipient": "New recipient",
+  "@sendNewRecipient": {
+    "description": "Send: shown on the recipient card instead of a name when the address is not in the user's contacts."
+  },
+  "sendSaveContact": "Save as contact",
+  "@sendSaveContact": {
+    "description": "Send: quiet button that saves the recipient's address as a contact."
+  },
+  "sendRecent": "Recent",
+  "@sendRecent": {
+    "description": "Send, step 1: heading of the short list of people the user paid recently."
+  },
+  "sendUseFile": "No address? Use a payment file",
+  "@sendUseFile": {
+    "description": "Send, step 1: quiet row that opens paying with a payment file instead of an address."
+  },
+  "sendTo": "To {who}",
+  "@sendTo": {
+    "description": "Send: who the payment goes to, a contact name or a shortened address, above the amount and under it on the tracker.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "sendAvailable": "Available {amount}",
+  "@sendAvailable": {
+    "description": "Send, step 2: the amount the wallet can spend now, under the amount field. {amount} is like '7.49 EPIC'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFeeQuiet": "Network fee {fee}",
+  "@sendFeeQuiet": {
+    "description": "Send, step 2: the estimated network fee as a quiet figure under the amount.",
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "sendAddNote": "Add a note",
+  "@sendAddNote": {
+    "description": "Send, step 2: folded row that opens the optional note field."
+  },
+  "sendNoteLabel": "Note",
+  "@sendNoteLabel": {
+    "description": "Send, step 2: label of the optional note field."
+  },
+  "sendNoteHelper": "They see it too.",
+  "@sendNoteHelper": {
+    "description": "Send, step 2: under the note field; the recipient sees the note as well."
+  },
+  "sendNetworkFee": "Network fee",
+  "@sendNetworkFee": {
+    "description": "Send, review: label of the row with the network fee."
+  },
+  "sendChecking": "Checking…",
+  "@sendChecking": {
+    "description": "Send, review: the checks of the network and the recipient's relay are running."
+  },
+  "sendReady": "Ready to send",
+  "@sendReady": {
+    "description": "Send, review: every check passed."
+  },
+  "sendNodeDown": "Can't reach the network right now.",
+  "@sendNodeDown": {
+    "description": "Send, review: the node does not answer, so the payment cannot be sent; a Retry button follows."
+  },
+  "sendRelayDown": "Their relay isn't answering.",
+  "@sendRelayDown": {
+    "description": "Send, review: the recipient's message relay does not answer, so the payment may not arrive; paying with a file is offered."
+  },
+  "sendListenerDown": "Not connected yet. You can still send.",
+  "@sendListenerDown": {
+    "description": "Send, review: this wallet is not connected to its message relay yet; sending is still allowed."
+  },
+  "sendPayWithFile": "Pay with a file instead",
+  "@sendPayWithFile": {
+    "description": "Send, review: button that switches to paying with a payment file, keeping the amount and note."
+  },
+  "sendAnyway": "Send anyway",
+  "@sendAnyway": {
+    "description": "Send, review: sends although the recipient's relay did not answer."
+  },
+  "sendTrackSentTo": "Sent to {name}",
+  "@sendTrackSentTo": {
+    "description": "Send tracker, step 1 done: the payment went to the contact {name}.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTrackSent": "Sent",
+  "@sendTrackSent": {
+    "description": "Send tracker, step 1 done, for a recipient without a contact name."
+  },
+  "sendTrackWaitingFor": "Waiting for {name}'s wallet",
+  "@sendTrackWaitingFor": {
+    "description": "Send tracker, step 2 current: the contact's wallet has not signed yet.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTrackWaiting": "Waiting for their wallet",
+  "@sendTrackWaiting": {
+    "description": "Send tracker, step 2 current, for a recipient without a contact name."
+  },
+  "sendTrackSignedBy": "{name}'s wallet signed",
+  "@sendTrackSignedBy": {
+    "description": "Send tracker, step 2 done: the contact's wallet signed the payment.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTrackSigned": "Their wallet signed",
+  "@sendTrackSigned": {
+    "description": "Send tracker, step 2 done, for a recipient without a contact name; also the file route's reply step once done."
+  },
+  "sendTrackOnNetwork": "Sent to the network",
+  "@sendTrackOnNetwork": {
+    "description": "Send tracker: the finished payment was handed to the network."
+  },
+  "sendTrackConfirmed": "Confirmed",
+  "@sendTrackConfirmed": {
+    "description": "Send tracker, last step: the network confirmed the payment."
+  },
+  "sendTrackOffline": "Their wallet finishes it when it opens. {amount} stays on hold until then.",
+  "@sendTrackOffline": {
+    "description": "Send tracker, while waiting for the recipient's wallet. {amount} is the amount plus fee, like '2.508 EPIC'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTrackIfNot": "What if it never finishes?",
+  "@sendTrackIfNot": {
+    "description": "Send tracker: small expandable row with the automatic cancel rule."
+  },
+  "sendTrackCancelled": "This payment was cancelled.",
+  "@sendTrackCancelled": {
+    "description": "Send tracker: the payment was cancelled or expired."
+  },
+  "sendNoCoins": "No coins to send yet.",
+  "@sendNoCoins": {
+    "description": "Send: empty state when the wallet has no coins at all, spendable or on the way."
+  },
+  "sendFileTitle": "Pay with a file",
+  "@sendFileTitle": {
+    "description": "Send, file route: heading of the steps that pay with a payment file."
+  },
+  "sendMakeFile": "Make payment file",
+  "@sendMakeFile": {
+    "description": "Send, file route: button that makes the payment file for the amount."
+  },
+  "sendFileMade": "File made",
+  "@sendFileMade": {
+    "description": "Send, file route tracker: the payment file exists."
+  },
+  "sendFileOnHold": "{amount} on hold",
+  "@sendFileOnHold": {
+    "description": "Send, file route tracker: detail under 'File made'; the amount is held until the payment finishes.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFileWaitingReply": "Waiting for their reply",
+  "@sendFileWaitingReply": {
+    "description": "Send, file route tracker, current step: waiting for the file the other person sends back."
+  },
+  "sendFileShareHint": "Send them this file. Then open their reply.",
+  "@sendFileShareHint": {
+    "description": "Send, file route: one line above the save and share buttons."
+  },
+  "sendOpenReply": "Open their reply",
+  "@sendOpenReply": {
+    "description": "Send, file route: button that opens the file the other person sent back."
+  },
+  "handshakePayment": "Payment",
+  "@handshakePayment": {
+    "description": "How it works sheet: toggle segment for the flow where you pay someone."
+  },
+  "handshakeRequest": "Request",
+  "@handshakeRequest": {
+    "description": "How it works sheet: toggle segment for the flow where you ask someone for coins (an invoice)."
+  },
+  "handshakeYou": "You",
+  "@handshakeYou": {
+    "description": "How it works sheet: label of the user's wallet in the diagram."
+  },
+  "handshakeThem": "Them",
+  "@handshakeThem": {
+    "description": "How it works sheet: label of the other person's wallet in the diagram."
+  },
+  "handshakeNetwork": "Network",
+  "@handshakeNetwork": {
+    "description": "How it works sheet: label of the Epic network in the diagram."
+  },
+  "handshakePay1": "Your wallet sends the payment to the relay. Your coins go on hold.",
+  "@handshakePay1": {
+    "description": "How it works, payment, step 1: your wallet sends the payment to the epicbox relay."
+  },
+  "handshakePay2": "The relay passes it on. Their wallet adds its part and signs.",
+  "@handshakePay2": {
+    "description": "How it works, payment, step 2: the relay hands it to their wallet, which signs."
+  },
+  "handshakeFinish": "Your wallet finishes it and sends it to the network.",
+  "@handshakeFinish": {
+    "description": "How it works, step 3 of both flows: the wallet that started finishes and broadcasts it."
+  },
+  "handshakeConfirm": "The network confirms it.",
+  "@handshakeConfirm": {
+    "description": "How it works, step 4 of both flows."
+  },
+  "handshakeReq1": "Your wallet sends the request to the relay.",
+  "@handshakeReq1": {
+    "description": "How it works, request, step 1: you ask them for coins through the relay."
+  },
+  "handshakeReq2": "The relay passes it on. They approve it, and their wallet adds the coins and signs.",
+  "@handshakeReq2": {
+    "description": "How it works, request, step 2: the relay hands the request to the payer, who approves; their wallet pays and signs."
+  },
+  "handshakeRelay": "Relay",
+  "@handshakeRelay": {
+    "description": "How it works sheet: label of the epicbox relay in the diagram, which carries the payment between the two wallets."
+  },
+  "handshakeFile": "File",
+  "@handshakeFile": {
+    "description": "How it works sheet: toggle segment for paying with a payment file, and the label of the file in the diagram. Keep it short."
+  },
+  "handshakeBack": "Their wallet sends it back to the relay.",
+  "@handshakeBack": {
+    "description": "How it works, step 3 of the payment and the request: the other wallet sends it back to the relay."
+  },
+  "handshakeRelayBack": "The relay passes it back to your wallet.",
+  "@handshakeRelayBack": {
+    "description": "How it works, step 4 of the payment and the request: the relay hands it back to your wallet."
+  },
+  "handshakeFile1": "Your wallet saves a payment file. You send it to them yourself.",
+  "@handshakeFile1": {
+    "description": "How it works, payment file, step 1: your wallet makes a payment file and you pass it on by hand (message, email…)."
+  },
+  "handshakeFile2": "They open it. Their wallet adds its part, signs and saves a reply.",
+  "@handshakeFile2": {
+    "description": "How it works, payment file, step 2."
+  },
+  "handshakeFile3": "They send the reply file back to you.",
+  "@handshakeFile3": {
+    "description": "How it works, payment file, step 3."
+  },
+  "handshakeFile4": "You open their reply in your wallet.",
+  "@handshakeFile4": {
+    "description": "How it works, payment file, step 4: you open the reply file."
+  },
+  "handshakePrevious": "Previous step",
+  "@handshakePrevious": {
+    "description": "How it works sheet: tooltip of the button that shows the step before."
+  },
+  "handshakeNext": "Next step",
+  "@handshakeNext": {
+    "description": "How it works sheet: tooltip of the button that shows the next step."
+  },
+  "sendRelayRefused": "{days, plural, =1{Their relay didn't take it. The amount is on hold until you cancel it, or for at most 1 day.} other{Their relay didn't take it. The amount is on hold until you cancel it, or for at most {days} days.}}",
+  "@sendRelayRefused": {
+    "description": "Send, review: the send failed at the recipient's relay; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendRelayRefusedLost": "Their relay didn't take it. Check Wallet before you send again.",
+  "@sendRelayRefusedLost": {
+    "description": "Send, review: the send failed at the recipient's relay and the app could not find the payment it may have left; the user should look in Wallet before trying again."
+  },
+  "sendCancelAndFile": "Cancel and pay with a file",
+  "@sendCancelAndFile": {
+    "description": "Send, review after a failed send: cancels the payment the wallet kept, then pays the same amount with a payment file."
+  },
+  "sendLeaveIt": "Leave it for now",
+  "@sendLeaveIt": {
+    "description": "Send, review after a failed send: leaves the payment on hold (it can be cancelled later from Wallet) and goes back to Wallet."
+  },
+  "sendSending": "Sending…",
+  "@sendSending": {
+    "description": "Send, review: the payment is being sent; it can take a while when a relay is slow."
+  },
+  "trackStepDone": "{step}, done",
+  "@trackStepDone": {
+    "description": "Screen readers, a step of a payment's progress that is done. {step} is the step's label.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "trackStepNow": "{step}, now",
+  "@trackStepNow": {
+    "description": "Screen readers, the step of a payment's progress that is happening now.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "trackStepLater": "{step}, later",
+  "@trackStepLater": {
+    "description": "Screen readers, a step of a payment's progress still to come.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceLineOnHold": "{amount} on hold",
+  "@balanceLineOnHold": {
+    "description": "Under the balance: coins a send holds until it completes (locked outputs), with the amount. Keep it short; it shares one line with balanceLineComingIn.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10"
+      }
+    }
+  },
+  "balanceLineComingIn": "+{amount} coming in",
+  "@balanceLineComingIn": {
+    "description": "Under the balance: coins on their way in (in a block and confirming, mining rewards maturing), with the amount. Keep it short.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "7.49"
+      }
+    }
+  },
+  "demoTestCoinsPill": "Test coins",
+  "@demoTestCoinsPill": {
+    "description": "Web demo: a small pill in the app bar saying the wallet holds test coins. Keep it very short."
+  },
+  "demoTestCoinsPillTip": "Floonet, Epic's test network. The coins have no value.",
+  "@demoTestCoinsPillTip": {
+    "description": "Web demo: tooltip and screen-reader text of the Test coins pill. Floonet is a proper name."
+  },
+  "demoLeftHours": "{hours} h left",
+  "@demoLeftHours": {
+    "description": "Web demo: in the Test coins pill, hours until the demo wallet is deleted, with the hour abbreviation.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "demoLeftMinutes": "{minutes} min left",
+  "@demoLeftMinutes": {
+    "description": "Web demo: in the Test coins pill, minutes until the demo wallet is deleted, with the minute abbreviation.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "demoReceiveKeepOpen": "Keep this tab open to receive.",
+  "@demoReceiveKeepOpen": {
+    "description": "Web demo, Receive: under the address. Payments arrive only while the browser tab with the demo is open."
+  },
+  "demoGuideTitle": "Try a payment",
+  "@demoGuideTitle": {
+    "description": "Web demo, Wallet tab: heading of the short checklist that guides a visitor through a first payment."
+  },
+  "demoGuideSend": "Send some to someone",
+  "@demoGuideSend": {
+    "description": "Web demo checklist, step 2: send some test coins to someone."
+  },
+  "demoGuideSendHint": "Pay a friend's demo, or open this page in a different browser or a private window.",
+  "@demoGuideSendHint": {
+    "description": "Web demo checklist, under step 2. A demo is tied to the browser's cookies: another browser, or a private window opened from a normal one, starts a second, separate demo; a second tab or a second private window opens the same one, so do not say 'new tab'."
+  },
+  "demoGuideOpenSend": "Go to Send",
+  "@demoGuideOpenSend": {
+    "description": "Web demo checklist, step 2's button: switches to the Send tab."
+  },
+  "demoGuideAsking": "Asking the test faucet. This can take a minute.",
+  "@demoGuideAsking": {
+    "description": "Web demo checklist: while the faucet claim runs, which takes up to about a minute."
+  },
+  "demoGuideDone": "Both done. Look around as long as the demo lasts.",
+  "@demoGuideDone": {
+    "description": "Web demo checklist: the one line left once both steps are done."
+  },
+  "demoGuideHide": "Hide",
+  "@demoGuideHide": {
+    "description": "Web demo checklist: small button that hides the checklist."
+  },
+  "demoGuideHideLabel": "Hide the demo steps",
+  "@demoGuideHideLabel": {
+    "description": "Web demo checklist: screen-reader label of the Hide button."
+  },
+  "demoGuideStepDone": "{step}, done",
+  "@demoGuideStepDone": {
+    "description": "Web demo checklist: what a screen reader says for a finished step; step is the step's text.",
+    "placeholders": {
+      "step": {
+        "type": "String",
+        "example": "Get test coins"
+      }
+    }
+  },
+  "demoGuideStepToDo": "{step}, not done yet",
+  "@demoGuideStepToDo": {
+    "description": "Web demo checklist: what a screen reader says for a step not done yet; step is the step's text.",
+    "placeholders": {
+      "step": {
+        "type": "String",
+        "example": "Send some to someone"
+      }
+    }
+  }
+}

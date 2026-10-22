@@ -1,0 +1,198 @@
+/// The desktop UI's saved state: settings, the settings screens' choices, own nodes and the
+/// wallet's name. Not secret, but kept in the app's [SecretStore], as the phone keeps its
+/// preferences (`settings.dart`), so the app needs no preferences dependency.
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../log.dart';
+import '../../secret_store_api.dart';
+import 'models.dart';
+
+class DeskStore {
+  const DeskStore(this._secrets);
+
+  final SecretStore _secrets;
+
+  static const settingsKey = 'desk.settings';
+  static const prefsKey = 'desk.prefs';
+  static const nodesKey = 'desk.nodes';
+  static const favouritesKey = 'desk.favourites';
+
+  /// The wallet of [chain]: name, creation time, whether a scan is due. The first wallet's
+  /// key; a wallet added later has [walletMetaKey].
+  static String walletKey(String chain) => 'desk.wallet.$chain';
+
+  /// [walletKey] of the wallet with registry [walletId]: unchanged for the first wallet (null).
+  static String walletMetaKey(String chain, String? walletId) =>
+      walletId == null ? walletKey(chain) : 'desk.wallet.$chain.$walletId';
+
+  /// [favouritesKey] of the wallet with registry [walletId]: unchanged for the first wallet.
+  static String favouritesKeyOf(String? walletId) => walletId == null ? favouritesKey : '$favouritesKey.$walletId';
+
+  /// The HTTP listener's settings of the wallet with registry [walletId]: reach, port and
+  /// Start with the wallet. The first wallet (null) keeps them where 0.1.0 wrote them
+  /// ([settingsKey], [prefsKey]); an added wallet has its own key.
+  static const httpKey = 'desk.http';
+  static String httpKeyOf(String? walletId) => '$httpKey.$walletId';
+
+  Future<HttpPrefs> httpPrefs(String? walletId) async {
+    const d = HttpPrefs();
+    if (walletId != null) {
+      final j = await readJson(httpKeyOf(walletId));
+      return j is Map<String, dynamic> ? _httpPrefsFromJson(j, d) : d;
+    }
+    final settings = await readJson(settingsKey);
+    final prefs = await readJson(prefsKey);
+    final fromSettings = settings is Map<String, dynamic>
+        ? _httpPrefsFromJson(settings, d)
+        : d;
+    final autostart = prefs is Map<String, dynamic>
+        ? prefs['httpAutostart']
+        : null;
+    return HttpPrefs(
+      publicMode: fromSettings.publicMode,
+      port: fromSettings.port,
+      autostart: autostart is bool ? autostart : d.autostart,
+    );
+  }
+
+  Future<void> saveHttpPrefs(String? walletId, HttpPrefs p) async {
+    if (walletId != null) {
+      return writeJson(httpKeyOf(walletId), {
+        'publicMode': p.publicMode,
+        'httpPort': p.port,
+        'autostart': p.autostart,
+      });
+    }
+    final settings = await readJson(settingsKey);
+    final prefs = await readJson(prefsKey);
+    await writeJson(settingsKey, {
+      ...?(settings is Map<String, dynamic> ? settings : null),
+      'publicMode': p.publicMode,
+      'httpPort': p.port,
+    });
+    await writeJson(prefsKey, {
+      ...?(prefs is Map<String, dynamic> ? prefs : null),
+      'httpAutostart': p.autostart,
+    });
+  }
+
+  Future<Object?> readJson(String key) async {
+    final text = await _secrets.read(key);
+    if (text == null) return null;
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      logWarn('desk', 'saved $key is not JSON; using defaults');
+      return null;
+    }
+  }
+
+  Future<void> writeJson(String key, Object? value) => _secrets.write(key, jsonEncode(value));
+
+  Future<void> delete(String key) => _secrets.delete(key);
+
+  Future<DeskSettings> settings() async {
+    final json = await readJson(settingsKey);
+    return json is Map<String, dynamic> ? deskSettingsFromJson(json) : const DeskSettings();
+  }
+
+  /// The app-wide settings. The HTTP reach and port belong to the open wallet ([saveHttpPrefs]),
+  /// so what is saved for the first wallet stays as it is.
+  Future<void> saveSettings(DeskSettings s) async {
+    final saved = await settings();
+    await writeJson(settingsKey, deskSettingsToJson(s.copyWith(publicMode: saved.publicMode, httpPort: saved.httpPort)));
+  }
+
+  /// The settings screens' choices ([SettingsPrefs.toJson]); Start HTTP with the wallet is the
+  /// open wallet's ([saveHttpPrefs]), so the saved one stays.
+  Future<void> savePrefs(Map<String, Object?> json) async {
+    final saved = await readJson(prefsKey);
+    final autostart = saved is Map<String, dynamic> ? saved['httpAutostart'] : null;
+    await writeJson(prefsKey, {...json, 'httpAutostart': ?autostart});
+  }
+}
+
+/// A wallet's HTTP listener settings.
+@immutable
+class HttpPrefs {
+  const HttpPrefs({this.publicMode = false, this.port = 3415, this.autostart = false});
+
+  final bool publicMode;
+  final int port;
+  final bool autostart;
+
+  @override
+  bool operator ==(Object other) => other is HttpPrefs && other.publicMode == publicMode && other.port == port && other.autostart == autostart;
+
+  @override
+  int get hashCode => Object.hash(publicMode, port, autostart);
+}
+
+HttpPrefs _httpPrefsFromJson(Map<String, dynamic> j, HttpPrefs d) {
+  final port = j['httpPort'];
+  final public = j['publicMode'];
+  final auto = j['autostart'];
+  return HttpPrefs(
+    publicMode: public is bool ? public : d.publicMode,
+    port: port is int && port > 0 && port < 65536 ? port : d.port,
+    autostart: auto is bool ? auto : d.autostart,
+  );
+}
+
+Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
+  'theme': s.theme.name,
+  'scale': s.scale,
+  'hideAmounts': s.hideAmounts,
+  'newLookSeen': s.newLookSeen,
+  'autoLockMinutes': s.autoLockMinutes,
+  'publicMode': s.publicMode,
+  'httpPort': s.httpPort,
+};
+
+/// Each value of the wrong type falls back to its default, so bad saved data cannot block
+/// startup.
+DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
+  const d = DeskSettings();
+  final scale = j['scale'];
+  final hide = j['hideAmounts'];
+  final seen = j['newLookSeen'];
+  final lock = j['autoLockMinutes'];
+  final public = j['publicMode'];
+  final port = j['httpPort'];
+  return DeskSettings(
+    theme: ThemeChoice.values.where((t) => t.name == j['theme']).firstOrNull ?? d.theme,
+    scale: scale is int && deskScales.contains(scale) ? scale : d.scale,
+    hideAmounts: hide is bool ? hide : d.hideAmounts,
+    newLookSeen: seen is bool ? seen : d.newLookSeen,
+    publicMode: public is bool ? public : d.publicMode,
+    httpPort: port is int && port > 0 && port < 65536 ? port : d.httpPort,
+    // A saved null stays null.
+    autoLockMinutes: lock is int ? lock : (j.containsKey('autoLockMinutes') && lock == null ? null : d.autoLockMinutes),
+  );
+}
+
+/// What the app read before its first frame, so theme and scale apply on the first screen.
+@immutable
+class DeskBoot {
+  const DeskBoot({this.settings = const DeskSettings(), this.prefs});
+
+  final DeskSettings settings;
+
+  /// The settings screens' saved choices (`prefs.dart`), as JSON.
+  final Map<String, dynamic>? prefs;
+
+  static Future<DeskBoot> load(DeskStore store) async {
+    final prefs = await store.readJson(DeskStore.prefsKey);
+    return DeskBoot(settings: await store.settings(), prefs: prefs is Map<String, dynamic> ? prefs : null);
+  }
+}
+
+/// Where the desktop UI saves; null (the mock, the tests) saves nothing.
+final deskStoreProvider = Provider<DeskStore?>((ref) => null);
+
+final deskBootProvider = Provider<DeskBoot>((ref) => const DeskBoot());

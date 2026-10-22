@@ -1,0 +1,929 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app_log.dart';
+import '../demo.dart';
+import '../errors.dart';
+import '../l10n.dart';
+import '../providers.dart';
+import '../settings.dart';
+import '../slate_files.dart';
+import '../wallet_service.dart';
+import 'common.dart';
+import 'demo_screens.dart' show TestCoinsButton;
+import 'file_exchange_help.dart';
+import 'help_screen.dart';
+import 'invoice_request_screen.dart' show InvoiceRequestScreen;
+import 'slate_file_screen.dart';
+import 'theme/advanced.dart';
+import 'theme/brand.dart';
+import 'theme/protocol.dart';
+import 'theme/tokens.dart';
+
+/// Which of Receive's tabs shows: false for Epicbox address, true for Payment file. Kept
+/// while the app runs, across tab changes and rebuilds; Epicbox address at start.
+final receiveByFileProvider = NotifierProvider<ReceiveTabNotifier, bool>(
+  ReceiveTabNotifier.new,
+);
+
+class ReceiveTabNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void choose({required bool byFile}) => state = byFile;
+}
+
+/// The key of Receive's tab choice, for tests.
+const Key receiveTabsKey = ValueKey('receive-tabs');
+
+/// The QR code's side on Receive: at most [receiveQrMaxSize], and less when the Epicbox tab
+/// would not fit the screen otherwise, down to [receiveQrMinSize]. Below that the page scrolls.
+const double receiveQrMaxSize = 240, receiveQrMinSize = 160;
+
+/// Receiving: epicbox payments arrive by themselves while connected; a payment file or its
+/// text can still be accepted by hand. There is no HTTP receive, because a phone cannot
+/// accept connections.
+///
+/// The Receive tab's content: a choice at the top with Send's look and labels, then on
+/// Epicbox address the address (tap to copy, Share inside), the epicbox line, the QR code, and
+/// the demo's test coins and requesting a payment when the wallet handles invoices; on Payment
+/// file the file card. Help ends both. The QR code takes the room left, so the Epicbox tab
+/// fits a phone without scrolling.
+class ReceiveView extends ConsumerWidget {
+  const ReceiveView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final byFile = ref.watch(receiveByFileProvider);
+    final address = ref.watch(addressProvider);
+    final demo = ref.watch(demoModeProvider);
+    final invoices = ref.watch(sessionProvider)?.supportsInvoices ?? false;
+    final help = Center(
+      child: TextButton.icon(
+        icon: const Icon(Icons.help_outline),
+        label: Text(l.receiveHelpButton),
+        onPressed: () => openHelp(context, HelpTopic.receiving),
+      ),
+    );
+    final tabs = SegmentedButton<bool>(
+      key: receiveTabsKey,
+      segments: [
+        ButtonSegment(
+          value: false,
+          icon: const Icon(Icons.alternate_email),
+          label: Text(l.sendMethodEpicbox),
+        ),
+        ButtonSegment(
+          value: true,
+          icon: const Icon(Icons.description_outlined),
+          label: Text(l.sendMethodFile),
+        ),
+      ],
+      selected: {byFile},
+      showSelectedIcon: false,
+      expandedInsets: EdgeInsets.zero,
+      onSelectionChanged: (selected) => ref
+          .read(receiveByFileProvider.notifier)
+          .choose(byFile: selected.first),
+    );
+    Widget column(List<Widget> children) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+    final value = address.value;
+    final Widget above;
+    final Widget? code;
+    final Widget below;
+    if (byFile) {
+      above = column([const _FileCard(), const SizedBox(height: 8), help]);
+      code = null;
+      below = const SizedBox.shrink();
+    } else {
+      above = column([
+        if (value != null) ...[
+          _AddressRow(address: value),
+          const SizedBox(height: 8),
+          const _EpicboxLine(),
+          if (demo) const _KeepTabOpenLine(),
+          const SizedBox(height: 8),
+        ] else if (address.hasError)
+          ErrorText(describeError(l, address.error!))
+        else
+          const LinearProgressIndicator(),
+      ]);
+      code = value == null
+          ? null
+          : LayoutBuilder(
+              builder: (context, room) => _AddressQr(
+                address: value,
+                size:
+                    math
+                        .min(room.maxWidth, room.maxHeight)
+                        .clamp(
+                          receiveQrMinSize + _AddressQr.frame,
+                          receiveQrMaxSize + _AddressQr.frame,
+                        ) -
+                    _AddressQr.frame,
+              ),
+            );
+      below = column([
+        if (demo || invoices) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (demo && value != null) const TestCoinsButton(),
+              if (invoices) const _RequestButton(),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        help,
+      ]);
+    }
+    const padding = 16.0;
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (context, viewport) => SingleChildScrollView(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Padding(
+                padding: const EdgeInsets.all(padding),
+                child: _ReceivePage(
+                  height: math.max(0, viewport.maxHeight - 2 * padding),
+                  leastCode: receiveQrMinSize + _AddressQr.frame,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: tabs,
+                    ),
+                    above,
+                    ?code,
+                    below,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Receive's page: the tabs at the top, then the rest centred in the room under them. With
+/// four children the third is the QR code, which gets the room the others leave, at least
+/// [leastCode]: the page is [height] tall, or taller and scrolled when even the least code
+/// does not fit.
+class _ReceivePage extends MultiChildRenderObjectWidget {
+  const _ReceivePage({
+    required this.height,
+    required this.leastCode,
+    required super.children,
+  });
+
+  final double height;
+  final double leastCode;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReceivePage(height, leastCode);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderReceivePage render) {
+    render
+      ..height = height
+      ..leastCode = leastCode;
+  }
+}
+
+class _ReceivePageData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderReceivePage extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ReceivePageData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ReceivePageData> {
+  _RenderReceivePage(this._height, this._leastCode);
+
+  double _height;
+  set height(double value) {
+    if (value == _height) return;
+    _height = value;
+    markNeedsLayout();
+  }
+
+  double _leastCode;
+  set leastCode(double value) {
+    if (value == _leastCode) return;
+    _leastCode = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ReceivePageData) {
+      child.parentData = _ReceivePageData();
+    }
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height;
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      constraints.constrain(Size(constraints.maxWidth, _height));
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final children = getChildrenAsList();
+    final loose = BoxConstraints(maxWidth: width);
+    final tight = BoxConstraints.tightFor(width: width);
+    // The tabs, the part above the code and the part below it: as tall as they are.
+    final rest = [
+      for (final (i, child) in children.indexed)
+        if (children.length < 4 || i != 2) child,
+    ];
+    var used = 0.0;
+    for (final child in rest) {
+      child.layout(tight, parentUsesSize: true);
+      used += child.size.height;
+    }
+    if (children.length == 4) {
+      final code = children[2];
+      code.layout(
+        loose.copyWith(maxHeight: math.max(_height - used, _leastCode)),
+        parentUsesSize: true,
+      );
+      used += code.size.height;
+    }
+    size = constraints.constrain(Size(width, math.max(_height, used)));
+    // The tabs stay at the top; the rest is centred in the room under them.
+    final head = children.first;
+    var y = head.size.height + (size.height - used) / 2;
+    (head.parentData! as _ReceivePageData).offset = Offset.zero;
+    for (final child in children.skip(1)) {
+      (child.parentData! as _ReceivePageData).offset = Offset(
+        (width - child.size.width) / 2,
+        y,
+      );
+      y += child.size.height;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+}
+
+/// The key of the address card, which copies on a tap, for tests.
+const Key receiveAddressKey = ValueKey('receive-address');
+
+/// The key of Share inside the address card, for tests.
+const Key receiveShareKey = ValueKey('receive-share');
+
+/// The key of the epicbox line, for tests.
+const Key receiveEpicboxKey = ValueKey('receive-epicbox');
+
+/// The full address in a full-width card that copies on a tap anywhere on it, with the copy
+/// icon and, where the device shares, Share stacked on its right.
+class _AddressRow extends ConsumerStatefulWidget {
+  const _AddressRow({required this.address});
+
+  final String address;
+
+  @override
+  ConsumerState<_AddressRow> createState() => _AddressRowState();
+}
+
+class _AddressRowState extends ConsumerState<_AddressRow> {
+  bool _sharing = false;
+
+  void _copy() =>
+      copyText(context, widget.address, context.l10n.receiveAddressCopied);
+
+  Future<void> _share() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      await shareAddress(
+        context,
+        ref,
+        address: widget.address,
+        chain: ref.read(walletConfigProvider)?.chain,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final files = ref.watch(slateFilesProvider);
+    final address = widget.address;
+    // The web demo has no share card.
+    final canShare =
+        !ref.watch(demoModeProvider) && (files.canShare || files.canShareText);
+    // A 48 dp box for each icon, stacked on the card's right: copy above share.
+    const icon = 48.0;
+    const inset = 4.0;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Semantics(
+            key: receiveAddressKey,
+            container: true,
+            button: true,
+            label: l.receiveAddressLabel,
+            value: address,
+            onTapHint: l.commonCopy,
+            onTap: _copy,
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: _copy,
+              child: ConstrainedBox(
+                // Room for both icons, however short the address.
+                constraints: BoxConstraints(
+                  minHeight: canShare ? 2 * icon + 2 * inset : 0,
+                ),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    16,
+                    inset,
+                    inset,
+                    inset,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l.receiveAddressLabel,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: t.dim,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              // Selectable for a long press; a tap copies, like the card.
+                              SelectableText(
+                                address,
+                                onTap: _copy,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontFamily: t.monoFamily,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox.square(
+                        dimension: icon,
+                        child: Icon(Icons.copy, size: 20, color: t.accentText),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (canShare)
+            PositionedDirectional(
+              top: inset + icon,
+              end: inset,
+              child: IconButton(
+                key: receiveShareKey,
+                tooltip: l.commonShare,
+                constraints: const BoxConstraints.tightFor(
+                  width: icon,
+                  height: icon,
+                ),
+                padding: EdgeInsets.zero,
+                onPressed: _sharing ? null : _share,
+                // Through the button, so it greys while a share is under way.
+                color: t.accentText,
+                icon: const Icon(Icons.share, size: 20),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the epicbox listener stands, in one quiet line. Offline or stopped, it says what that
+/// means for receiving and offers Retry, which restarts the listener.
+class _EpicboxLine extends ConsumerWidget {
+  const _EpicboxLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final listener = ref.watch(listenerProvider);
+    final offline = !listener.connected && (listener.lost || listener.stopped);
+    final (IconData icon, String word, Color color) = listener.connected
+        ? (Icons.mark_email_read_outlined, l.statusEpicboxOnline, t.ok)
+        : offline
+        ? (Icons.unsubscribe_outlined, l.statusEpicboxOffline, t.risk)
+        : (Icons.mail_outline, l.statusEpicboxConnecting, t.dim);
+    final config = ref.watch(walletConfigProvider);
+    return Column(
+      key: receiveEpicboxKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  word,
+                  style: theme.textTheme.labelMedium?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (config != null)
+          Advanced(
+            child: Center(
+              child: Readout(
+                l.statusRelay('${config.epicboxDomain}:${config.epicboxPort}'),
+              ),
+            ),
+          ),
+        if (offline) ...[
+          const SizedBox(height: 4),
+          Text(
+            l.receiveEpicboxOfflineBody,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+          ),
+          Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              icon: const Icon(Icons.refresh),
+              label: Text(l.commonRetry),
+              onPressed: () => ref.read(listenerProvider.notifier).restart(),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The web demo's one rule for receiving, under the epicbox line: payments arrive only while
+/// this browser tab is open.
+class _KeepTabOpenLine extends StatelessWidget {
+  const _KeepTabOpenLine();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Text(
+      context.l10n.demoReceiveKeepOpen,
+      key: receiveKeepOpenKey,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: context.tokens.dim),
+    ),
+  );
+}
+
+/// The key of the demo's "keep this tab open" line on Receive, for tests.
+const Key receiveKeepOpenKey = ValueKey('receive-keep-open');
+
+/// The address as a QR code of [size] with the mark, framed by corner ticks.
+class _AddressQr extends StatelessWidget {
+  const _AddressQr({required this.address, required this.size});
+
+  final String address;
+  final double size;
+
+  /// What the frame adds to the code's side: the ticks' and the white margin's padding.
+  static const double frame = 2 * 12 + 2 * 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Center(
+      // As tall as the code, so the page centres it with the rest.
+      heightFactor: 1,
+      // The corner ticks frame the code as the screen's one object.
+      child: CustomPaint(
+        foregroundPainter: CornerTicksPainter(t.tick, length: 16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              // Dark modules on white scan reliably in either theme.
+              color: protocolLight.surface,
+              borderRadius: BorderRadius.circular(t.radiusSmall),
+              boxShadow: [
+                BoxShadow(
+                  color: t.accent.withValues(alpha: dark ? 0.22 : 0.12),
+                  blurRadius: 40,
+                ),
+              ],
+            ),
+            child: Semantics(
+              label: context.l10n.receiveQrLabel,
+              image: true,
+              child: MarkedQr(data: address, size: size),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Receiving by payment file, for everyone: Open file, Paste, and a ? for the explainer.
+class _FileCard extends ConsumerWidget {
+  const _FileCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l.receiveFileTitle,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.fileHelpTitle,
+                  icon: const Icon(Icons.help_outline),
+                  onPressed: () => showFileExchangeHelp(
+                    context,
+                    role: FileExchangeRole.receiver,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Text(
+                l.receiveFileBody,
+                style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: Text(l.receiveFileOpen),
+                      onPressed: () => openSlateFile(context, ref),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.content_paste),
+                      label: Text(l.commonPaste),
+                      onPressed: () => pasteSlate(context, ref),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The key of Receive's request button, for tests.
+const Key receiveRequestKey = ValueKey('receive-request');
+
+/// Asking someone to pay this wallet, when the wallet handles invoices: the button to the
+/// request form.
+class _RequestButton extends StatelessWidget {
+  const _RequestButton();
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    key: receiveRequestKey,
+    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+    icon: const Icon(Icons.request_quote_outlined),
+    label: Text(context.l10n.receiveRequestTitle),
+    onPressed: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const InvoiceRequestScreen()),
+    ),
+  );
+}
+
+/// Reads payment text from the clipboard and opens it in [SlateFileScreen], as a file would
+/// be. Says so in a notice when the clipboard holds nothing that can be one.
+Future<void> pasteSlate(BuildContext context, WidgetRef ref) async {
+  final notice = ref.read(noticeProvider.notifier);
+  final l = context.l10n;
+  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+  if (text == null || text.isEmpty) {
+    notice.show(l.receivePasteEmpty, level: NoticeLevel.info);
+    return;
+  }
+  final String json;
+  try {
+    json = decodeSlateFile(utf8.encode(text));
+  } on FormatException catch (error) {
+    notice.show(describeError(l, error), level: NoticeLevel.error);
+    return;
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) => SlateFileScreen(
+        file: SlateFile(name: pastedSlateName, json: json),
+        pasted: true,
+      ),
+    ),
+  );
+}
+
+/// The share card's size in logical pixels, and the pixel ratio it is rendered at: a
+/// 1080 x 1800 PNG.
+const Size shareCardSize = Size(360, 600);
+const double shareCardPixelRatio = 3;
+
+/// The name of the shared card image.
+const String shareCardFileName = 'epic-cash-address.png';
+
+/// Shares [address]: as a [ShareCard] image with the address as its text where files can be
+/// shared, else as the address alone. Holds auto-lock while the share sheet is open.
+Future<void> shareAddress(
+  BuildContext context,
+  WidgetRef ref, {
+  required String address,
+  Chain? chain,
+}) async {
+  final files = ref.read(slateFilesProvider);
+  final hold = ref.read(autoLockHoldProvider.notifier);
+  if (!files.canShare) {
+    await hold.during(() => files.shareText(address));
+    return;
+  }
+  Uint8List? png;
+  try {
+    png = await renderShareCard(context, address: address, chain: chain);
+  } catch (error) {
+    // The address alone still gets it across.
+    logWarn(
+      'share',
+      'rendering the address card failed: '
+          '${describeError(englishStrings, error)}',
+    );
+  }
+  if (png == null) {
+    await hold.during(() => files.shareText(address));
+    return;
+  }
+  final image = png;
+  await hold.during(
+    () => files.shareImage(name: shareCardFileName, png: image, text: address),
+  );
+}
+
+/// Renders the [ShareCard] for [address] to a PNG of [shareCardSize] at
+/// [shareCardPixelRatio], in the light theme, offscreen. Words come from [context]'s language.
+Future<Uint8List> renderShareCard(
+  BuildContext context, {
+  required String address,
+  Chain? chain,
+}) {
+  final l = context.l10n;
+  final card = ShareCard(
+    address: address,
+    headline: l.receiveShareCardHeadline,
+    network: chain == null || chain == Chain.mainnet
+        ? null
+        : chainName(l, chain),
+  );
+  return renderOffscreen(
+    view: View.of(context),
+    size: shareCardSize,
+    pixelRatio: shareCardPixelRatio,
+    textDirection: Directionality.of(context),
+    child: Theme(
+      data: buildWalletTheme(protocolLight, Brightness.light),
+      child: card,
+    ),
+  );
+}
+
+/// Lays out and paints [child] in a tree of its own, never on screen, and returns it as a PNG
+/// of [size] times [pixelRatio]. [child] sees no providers, localizations or inherited theme:
+/// give it what it needs.
+Future<Uint8List> renderOffscreen({
+  required ui.FlutterView view,
+  required Size size,
+  required double pixelRatio,
+  required TextDirection textDirection,
+  required Widget child,
+}) async {
+  final boundary = RenderRepaintBoundary();
+  final renderView = RenderView(
+    view: view,
+    configuration: ViewConfiguration(
+      logicalConstraints: BoxConstraints.tight(size),
+      physicalConstraints: BoxConstraints.tight(size * pixelRatio),
+      devicePixelRatio: pixelRatio,
+    ),
+    child: RenderPositionedBox(child: boundary),
+  );
+  final pipeline = PipelineOwner()..rootNode = renderView;
+  renderView.prepareInitialFrame();
+  final focus = FocusManager();
+  final build = BuildOwner(focusManager: focus);
+  final root = RenderObjectToWidgetAdapter<RenderBox>(
+    container: boundary,
+    child: MediaQuery(
+      data: MediaQueryData(size: size, devicePixelRatio: pixelRatio),
+      child: Directionality(
+        textDirection: textDirection,
+        child: SizedBox.fromSize(size: size, child: child),
+      ),
+    ),
+  ).attachToRenderTree(build);
+  try {
+    build.buildScope(root);
+    build.finalizeTree();
+    pipeline
+      ..flushLayout()
+      ..flushCompositingBits()
+      ..flushPaint();
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      return bytes!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    // Unmounts the tree, so its elements and render objects are released.
+    RenderObjectToWidgetAdapter<RenderBox>(container: boundary)
+        .attachToRenderTree(build, root);
+    build.finalizeTree();
+    focus.dispose();
+  }
+}
+
+/// The picture Share sends: the mark, [headline], the QR code with the mark, the full
+/// [address], and the [network] name off mainnet. Built for [shareCardSize] in the light
+/// theme; it reads its colours from the theme's tokens.
+class ShareCard extends StatelessWidget {
+  const ShareCard({
+    super.key,
+    required this.address,
+    required this.headline,
+    this.network,
+  });
+
+  final String address;
+  final String headline;
+  final String? network;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final network = this.network;
+    return Material(
+      color: t.bg,
+      child: Padding(
+        // The ticks sit inside the edge, so a chat's rounded crop does not cut them.
+        padding: const EdgeInsets.all(14),
+        child: CustomPaint(
+          foregroundPainter: CornerTicksPainter(t.tick, length: 18),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: EpicMark(size: 48)),
+                const SizedBox(height: 16),
+                Text(
+                  headline,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontFamily: t.headFamily,
+                    color: t.text,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      border: Border.all(color: t.line),
+                      borderRadius: BorderRadius.circular(t.radiusSmall),
+                    ),
+                    child: MarkedQr(data: address, size: 232),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  address,
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFamily: t.monoFamily,
+                    color: t.text,
+                    height: 1.35,
+                  ),
+                ),
+                if (network != null) ...[
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.accentSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        network,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: t.accentText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

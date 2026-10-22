@@ -1,0 +1,2144 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+
+import '../app_log.dart';
+import '../amount.dart';
+import '../contacts.dart';
+import '../demo.dart' show demoModeProvider;
+import '../errors.dart';
+import '../l10n.dart';
+import '../network.dart';
+import '../price.dart';
+import '../providers.dart';
+import '../send_preflight.dart';
+import '../settings.dart';
+import '../slate_files.dart';
+import '../wallet_service.dart';
+import 'centered_body.dart';
+import 'common.dart';
+import 'contacts_screen.dart';
+import 'demo_screens.dart' show TestCoinsButton;
+import 'file_exchange_help.dart';
+import 'handshake.dart';
+import 'help_screen.dart';
+import 'scan_screen.dart';
+import 'shell_header.dart' show comingIn;
+import 'send_tracker.dart';
+import 'slate_file_screen.dart';
+import 'theme/brand.dart';
+import 'theme/protocol.dart' show TimelineState, TimelineStep;
+import 'theme/tokens.dart';
+
+// Sending, in three steps: the recipient, the amount, a review with quiet checks; then a
+// tracker that follows the payment as both wallets finish it. A payment file is the
+// fallback: from a row on the first step, or when their relay does not answer.
+
+/// The most EPIC that will ever exist, 21 million. Anything above is a typo.
+final BigInt maxSendAtomic = BigInt.from(21000000) * atomicPerEpic;
+
+/// Cleans a typed or pasted amount for parsing: removes spaces (also no-break and thin ones)
+/// and apostrophes, a trailing unit such as "EPIC" or "USD", and thousands separators, and turns
+/// a decimal comma into a dot.
+///
+/// Separators: when both `.` and `,` occur, the last one is the decimal separator
+/// ("1,234.56", "1.234,56"). When only one kind occurs, more than one of it means thousands
+/// ("1,234,567"). Thousands separators must group by exactly three after the first group, or
+/// the amount is refused with a question ("1,234,5", "12,34.5"). A single one is the decimal
+/// separator ("1,5", "0.25"). A single [groupSeparator], the one the app shows amounts with in
+/// the reader's language (`,` in English, `.` in German), followed by exactly three digits
+/// ("1,234") could be either, so it is refused with a question.
+///
+/// Throws a [LocalizedFormatException] for a negative or ambiguous amount.
+String normalizeAmountText(
+  String text, {
+  required String unit,
+  String groupSeparator = ',',
+}) {
+  var clean = text.replaceAll(RegExp(r"[\s\u00A0\u2009\u202F']"), '');
+  final lower = clean.toLowerCase();
+  if (lower.endsWith(unit.toLowerCase())) {
+    clean = clean.substring(0, clean.length - unit.length);
+  }
+  if (clean.startsWith('-') || clean.startsWith('\u2212')) {
+    throw LocalizedFormatException((l) => l.sendAmountNegative, text);
+  }
+  final dot = clean.lastIndexOf('.');
+  final comma = clean.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) {
+    final decimal = dot > comma ? '.' : ',';
+    final thousands = decimal == '.' ? ',' : '.';
+    final at = clean.lastIndexOf(decimal);
+    final whole = clean.substring(0, at);
+    // One decimal separator, and the whole part grouped properly: "1,234.5", not "12,34.5"
+    // or "1.2.3,4".
+    if (whole.contains(decimal) || !_isGrouped(whole, thousands)) {
+      throw _unclearAmount(text);
+    }
+    clean = '${whole.replaceAll(thousands, '')}.${clean.substring(at + 1)}';
+  } else if (comma >= 0 || dot >= 0) {
+    final sep = comma >= 0 ? ',' : '.';
+    if (sep.allMatches(clean).length > 1) {
+      // Several of one kind can only be thousands separators, so they must group by three:
+      // "1,234,567", not "1,234,5".
+      if (!_isGrouped(clean, sep)) throw _unclearAmount(text);
+      clean = clean.replaceAll(sep, '');
+    } else {
+      final whole = clean.substring(0, clean.indexOf(sep));
+      final fraction = clean.substring(clean.indexOf(sep) + 1);
+      // "1,234" is 1.234 with a decimal comma but 1234 with a thousands comma, as the app
+      // shows amounts in English ("1.234" in German). Guessing wrong sends 1000 times too much
+      // or too little, so ask.
+      if (sep == groupSeparator &&
+          fraction.length == 3 &&
+          RegExp(r'^[1-9]\d{0,2}$').hasMatch(whole)) {
+        throw LocalizedFormatException(
+          (l) => l.sendAmountAmbiguous(
+            '$whole$fraction',
+            localDecimal(l, '$whole.$fraction'),
+          ),
+          text,
+        );
+      }
+      clean = clean.replaceAll(sep, '.');
+    }
+  }
+  return clean;
+}
+
+LocalizedFormatException _unclearAmount(String text) =>
+    LocalizedFormatException((l) => l.sendAmountUnclear, text);
+
+/// Whether [digits] is 1 to 3 digits, then groups of exactly three after each [sep].
+bool _isGrouped(String digits, String sep) =>
+    RegExp('^\\d{1,3}(${RegExp.escape(sep)}\\d{3})*\$').hasMatch(digits);
+
+/// The key of the row under the amount with "Use USD" and "Max", for tests.
+const Key amountSuffixKey = ValueKey('send-amount-suffix');
+
+/// Each step's fields have their own key, so a step never takes over another's text field:
+/// on the web, Flutter keeps one DOM element per field and cannot turn the address's
+/// multi-line one into a number input.
+const Key sendRecipientFieldKey = ValueKey('send-recipient-field');
+const Key sendAmountFieldKey = ValueKey('send-amount-field');
+const Key sendFileAmountFieldKey = ValueKey('send-file-amount-field');
+const Key sendNoteFieldKey = ValueKey('send-note-field');
+const Key sendFileNoteFieldKey = ValueKey('send-file-note-field');
+const Key sendReplyFieldKey = ValueKey('send-reply-field');
+
+/// The payment Send's tracker is showing, while it shows one, so home does not repeat the
+/// tracker's news in a notice.
+final trackedSendProvider = NotifierProvider<TrackedSendNotifier, String?>(
+  TrackedSendNotifier.new,
+);
+
+class TrackedSendNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(sessionProvider);
+    return null;
+  }
+
+  /// [key] is the [TxEntry.key] on the tracker, or null when none is shown.
+  void track(String? key) => state = key;
+}
+
+/// Where the Send tab is. An address payment goes recipient, amount, review, then the
+/// tracker; a payment file goes amount, file made, then sent.
+enum SendStage {
+  recipient,
+  amount,
+  review,
+  sent,
+  fileAmount,
+  fileMade,
+  fileSent,
+}
+
+/// The Send tab's content. The recipient comes from [sendRecipientProvider] (a scanned QR code,
+/// Send again), at the start and whenever a new one is handed over.
+class SendView extends ConsumerStatefulWidget {
+  const SendView({super.key, required this.onDone});
+
+  /// The payment is finished or handed to the network: the shell goes back to Wallet and
+  /// starts a fresh form.
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<SendView> createState() => _SendViewState();
+}
+
+/// What the tracker follows.
+class _Sent {
+  const _Sent({
+    required this.tx,
+    required this.amount,
+    required this.to,
+    this.reviewedFee,
+    this.noteSaved = true,
+  });
+
+  /// The payment as the send returned it; the tracker follows it in [homeProvider].
+  final TxEntry tx;
+  final BigInt amount;
+  final Recipient to;
+
+  /// The fee the review showed, to compare with the one charged.
+  final BigInt? reviewedFee;
+  final bool noteSaved;
+
+  /// The fee charged, when it differs from the one reviewed.
+  BigInt? get changedFee {
+    final charged = tx.fee;
+    final reviewed = reviewedFee;
+    if (charged == null || reviewed == null || charged == reviewed) return null;
+    return charged;
+  }
+}
+
+/// Coins held back from spending: confirming, coming in, newly mined or in a pending send.
+BigInt _onHold(WalletSummary s) =>
+    s.awaitingConfirmation + s.awaitingFinalization + s.immature + s.locked;
+
+class _SendViewState extends ConsumerState<SendView> {
+  final _recipient = TextEditingController();
+  final _amount = TextEditingController();
+  final _note = TextEditingController();
+  final _response = TextEditingController();
+  final _recipientFocus = FocusNode();
+  final _amountFocus = FocusNode();
+  final _noteFocus = FocusNode();
+
+  /// The [RecipientHandoff.id] this form took last.
+  int? _handoff;
+
+  SendStage _stage = SendStage.recipient;
+
+  /// The amount field holds fiat instead of EPIC.
+  bool _fiatEntry = false;
+  Timer? _debounce;
+  BigInt? _parsedAmount;
+  String? _amountError;
+  String? _recipientError;
+  FeeEstimate? _estimate;
+  String? _estimateError;
+
+  /// The amount came from Max, so Continue asks for the maximum again rather than a fee.
+  bool _maxUsed = false;
+
+  /// The note field is unfolded.
+  bool _noteOpen = false;
+
+  /// The review's checks, kept from the tap on Continue until the review is left, so they
+  /// run beside the fee estimate and each review asks the node again.
+  ProviderSubscription<SendPreflight>? _checks;
+
+  /// The send itself failed at their relay. LEPIC stored the payment with its coins on hold,
+  /// so the review never sends again: it offers to cancel that payment ([_undelivered]) and
+  /// pay by file, or says it could not find it.
+  bool _sendFailed = false;
+
+  /// The payment a failed send left behind, when it was found.
+  TxEntry? _undelivered;
+
+  /// The failed send changed neither the balance nor the payments: nothing is held, so a
+  /// payment file cannot pay twice.
+  bool _nothingStored = false;
+
+  /// Cancelling [_undelivered] failed and it did not go ahead either: only Done is left.
+  bool _cancelFailed = false;
+
+  /// A recipient handed over while the tracker or a file screen shows, for the next form.
+  String? _laterRecipient;
+
+  Slate? _slate;
+  _Sent? _sent;
+
+  /// A file payment finished from a pasted reply.
+  TxEntry? _filePosted;
+  String? _error;
+  bool _busy = false;
+
+  /// Continue on the amount is asking the wallet for the fee; its button shows a spinner.
+  bool _estimating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _recipientFocus.addListener(_recipientFocusChanged);
+    final handoff = ref.read(sendRecipientProvider);
+    if (handoff != null) {
+      _handoff = handoff.id;
+      _recipient.text = parseRecipient(handoff.text).address;
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _checks?.close();
+    _recipient.dispose();
+    _amount.dispose();
+    _note.dispose();
+    _response.dispose();
+    _recipientFocus.dispose();
+    _amountFocus.dispose();
+    _noteFocus.dispose();
+    super.dispose();
+  }
+
+  double? get _price => ref.read(priceProvider).value;
+
+  String get _currency =>
+      ref.read(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+
+  String get _noteText => _note.text.trim();
+
+  // Recipient.
+
+  /// What is wrong with [text] as a recipient, in one short line, or null. Empty text is
+  /// only a problem with [required], when the user tries to go on.
+  String? _recipientProblem(String text, {bool required = false}) {
+    final l = context.l10n;
+    if (text.trim().isEmpty) return required ? l.sendAddressMissing : null;
+    final to = parseRecipient(text);
+    // The wallet pays over epicbox and by file only.
+    if (to.kind == RecipientKind.http) return l.sendAddressWebLink;
+    if (checkRecipient(l, ref.read(walletServiceProvider), text) == null) {
+      return null;
+    }
+    final at = to.address.indexOf('@');
+    final key = at < 0 ? to.address : to.address.substring(0, at);
+    final looksLikeKey = RegExp(r'^[1-9A-HJ-NP-Za-km-z]+$').hasMatch(key);
+    return looksLikeKey && (key.length < 52 || at < 0)
+        ? l.sendAddressIncomplete
+        : l.sendAddressNotEpic;
+  }
+
+  void _recipientFocusChanged() {
+    if (_recipientFocus.hasFocus || _stage != SendStage.recipient) return;
+    setState(() => _recipientError = _recipientProblem(_recipient.text));
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim();
+    if (text == null || text.isEmpty || !mounted) return;
+    _setRecipient(text);
+  }
+
+  Future<void> _scan() async {
+    final text = await ref.read(qrScannerProvider).scan(context);
+    if (text != null && mounted) _setRecipient(text);
+  }
+
+  Future<void> _pickContact() async {
+    final contact = await Navigator.of(context).push<Contact>(
+      MaterialPageRoute<Contact>(
+        builder: (_) => const ContactsScreen(pick: true),
+      ),
+    );
+    if (contact != null && mounted) _setRecipient(contact.address);
+  }
+
+  /// Fills the recipient and checks it at once, as after a paste.
+  void _setRecipient(String text) {
+    if (_stage == SendStage.sent ||
+        _stage == SendStage.fileMade ||
+        _stage == SendStage.fileSent ||
+        _sendFailed) {
+      // Not over a payment in progress, or one a refused send holds: the next form takes
+      // it, so Send again cannot make a second payment meanwhile.
+      _laterRecipient = text;
+      return;
+    }
+    _recipient.text = parseRecipient(text).address;
+    if (_stage == SendStage.amount || _stage == SendStage.review) {
+      _closeChecks();
+      _stage = SendStage.recipient;
+    }
+    setState(() {
+      _recipientError = _recipientProblem(_recipient.text);
+      _error = null;
+    });
+  }
+
+  void _saveContact(String address) => Navigator.of(context).push<Contact>(
+    MaterialPageRoute<Contact>(
+      builder: (_) => ContactEditScreen(address: address),
+    ),
+  );
+
+  void _toAmount() {
+    final problem = _recipientProblem(_recipient.text, required: true);
+    setState(() {
+      _recipientError = problem;
+      _error = null;
+      if (problem == null) _stage = SendStage.amount;
+    });
+    if (problem == null) _amountFocus.requestFocus();
+  }
+
+  void _toRecipient() {
+    _closeChecks();
+    setState(() {
+      _stage = SendStage.recipient;
+      _error = null;
+    });
+  }
+
+  /// The file route, from the recipient step or from a relay that does not answer. The
+  /// amount and the note stay.
+  void _toFileRoute() {
+    _closeChecks();
+    setState(() {
+      _stage = SendStage.fileAmount;
+      _error = null;
+      _sendFailed = false;
+      _undelivered = null;
+      _nothingStored = false;
+      _cancelFailed = false;
+    });
+  }
+
+  // Amount.
+
+  /// Parses the amount field in the current unit into atomic EPIC.
+  BigInt _parseAmount(String text) {
+    final clean = normalizeAmountText(
+      text,
+      unit: _fiatEntry ? _currency : 'epic',
+      groupSeparator: NumberFormat.decimalPattern(context.l10n.localeName)
+          .symbols
+          .GROUP_SEP,
+    );
+    final BigInt amount;
+    if (_fiatEntry) {
+      final price = _price;
+      if (price == null || price <= 0) {
+        throw LocalizedFormatException((l) => l.sendAmountNoPrice, text);
+      }
+      // `normalizeAmountText` leaves only digits and one dot, so no NaN, Infinity or 1e400.
+      if (!RegExp(r'^\d*\.?\d*$').hasMatch(clean) || clean == '.') {
+        throw LocalizedFormatException(
+          (l) => l.sendAmountEnterFiatExample,
+          text,
+        );
+      }
+      amount = BigInt.from((double.parse(clean) / price * 100000000).round());
+    } else {
+      amount = parseEpic(clean);
+    }
+    if (amount > maxSendAtomic) {
+      throw LocalizedFormatException((l) => l.sendAmountTooLarge, text);
+    }
+    return amount;
+  }
+
+  void _onAmountChanged(String text) {
+    _debounce?.cancel();
+    _maxUsed = false;
+    final l = context.l10n;
+    BigInt? amount;
+    String? problem;
+    if (text.trim().isNotEmpty) {
+      try {
+        amount = _parseAmount(text);
+        if (amount == BigInt.zero) problem = l.sendAmountZero;
+      } on FormatException catch (e) {
+        problem = describeError(l, e);
+      }
+    }
+    setState(() {
+      _parsedAmount = problem == null ? amount : null;
+      _amountError = problem;
+      _estimate = null;
+      _estimateError = null;
+      _error = null;
+    });
+    final valid = _parsedAmount;
+    if (valid != null) {
+      _debounce = Timer(
+        const Duration(milliseconds: 400),
+        () => _estimateFee(valid),
+      );
+    }
+  }
+
+  Future<FeeEstimate?> _estimateFee(BigInt amount) async {
+    final session = ref.read(sessionProvider);
+    if (session == null) return null;
+    try {
+      final estimate = await session.estimateFee(
+        amount: amount,
+        minimumConfirmations: ref.read(minimumConfirmationsProvider),
+      );
+      if (mounted && _parsedAmount == amount) {
+        setState(() => _estimate = estimate);
+      }
+      return estimate;
+    } catch (error) {
+      if (mounted && _parsedAmount == amount) {
+        setState(() => _estimateError = describeError(context.l10n, error));
+      }
+      return null;
+    }
+  }
+
+  /// Switches the amount field between EPIC and fiat, keeping the amount.
+  void _toggleUnit() {
+    final price = _price;
+    final amount = _parsedAmount;
+    if (price == null) {
+      // The price went away while entering fiat: start over in EPIC.
+      _amount.clear();
+      setState(() => _fiatEntry = false);
+      _onAmountChanged('');
+      return;
+    }
+    setState(() => _fiatEntry = !_fiatEntry);
+    if (amount == null) {
+      _onAmountChanged(_amount.text);
+      return;
+    }
+    // Only the text changes. The exact amount (from Max, say) stays until the user edits the
+    // field; re-reading the rounded fiat text would change it.
+    _amount.text = localDecimal(
+      context.l10n,
+      _fiatEntry
+          ? (amount / atomicPerEpic * price).toStringAsFixed(2)
+          : formatEpic(amount),
+    );
+  }
+
+  /// Fills in the largest amount that can be sent now, with its fee.
+  Future<void> _max() async {
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    _debounce?.cancel();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final estimate = await session.estimateMax(
+        minimumConfirmations: ref.read(minimumConfirmationsProvider),
+      );
+      if (!mounted) return;
+      _amount.text = localDecimal(context.l10n, formatEpic(estimate.amount));
+      setState(() {
+        _fiatEntry = false;
+        _maxUsed = true;
+        _parsedAmount = estimate.amount;
+        _amountError = null;
+        _estimate = estimate;
+        _estimateError = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _estimateError = describeError(context.l10n, error));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool get _amountReady =>
+      _parsedAmount != null && _estimateError == null && !_estimating;
+
+  // Review.
+
+  void _closeChecks() {
+    _checks?.close();
+    _checks = null;
+  }
+
+  EpicboxRelay? get _relay =>
+      recipientRelay(parseRecipient(_recipient.text).address);
+
+  /// Asks the wallet for the fee again (outputs may have changed since the last estimate)
+  /// while [sendPreflightProvider] checks the node and epicbox, then shows the review.
+  Future<void> _toReview() async {
+    if (_estimating || _busy) return;
+    final session = ref.read(sessionProvider);
+    final amount = _parsedAmount;
+    if (session == null || amount == null) return;
+    final problem = _recipientProblem(_recipient.text, required: true);
+    if (problem != null) {
+      setState(() {
+        _recipientError = problem;
+        _stage = SendStage.recipient;
+      });
+      return;
+    }
+    _closeChecks();
+    _checks = ref.listenManual(sendPreflightProvider(_relay), (_, _) {});
+    setState(() {
+      _estimating = true;
+      _error = null;
+      _sendFailed = false;
+      _undelivered = null;
+      _nothingStored = false;
+      _cancelFailed = false;
+    });
+    try {
+      final minimum = ref.read(minimumConfirmationsProvider);
+      final estimate = _maxUsed
+          ? await session.estimateMax(minimumConfirmations: minimum)
+          : await session.estimateFee(
+              amount: amount,
+              minimumConfirmations: minimum,
+            );
+      if (!mounted) return;
+      setState(() {
+        _estimate = estimate;
+        _estimateError = null;
+        if (_maxUsed && estimate.amount != amount) {
+          _parsedAmount = estimate.amount;
+          if (!_fiatEntry) {
+            _amount.text = localDecimal(
+              context.l10n,
+              formatEpic(estimate.amount),
+            );
+          }
+        }
+        _stage = SendStage.review;
+      });
+    } catch (error) {
+      _closeChecks();
+      if (mounted) {
+        setState(() => _estimateError = describeError(context.l10n, error));
+      }
+    } finally {
+      if (mounted) setState(() => _estimating = false);
+    }
+  }
+
+  void _backToAmount() {
+    _closeChecks();
+    setState(() {
+      _stage = SendStage.amount;
+      _error = null;
+      _sendFailed = false;
+      _undelivered = null;
+      _nothingStored = false;
+      _cancelFailed = false;
+    });
+  }
+
+  /// Runs one wallet action at a time; a second tap while one runs does nothing.
+  Future<void> _run(Future<void> Function(WalletSession session) action) async {
+    if (_busy) return;
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action(session);
+    } catch (error) {
+      if (mounted) setState(() => _error = describeError(context.l10n, error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() {
+    final reviewed = _estimate;
+    // A second tap can land on the old button after the first send already finished.
+    if (reviewed == null || _stage != SendStage.review) return Future.value();
+    final to = parseRecipient(_recipient.text);
+    // Captured now: after the await the screen may be gone, and home must still refresh.
+    final container = ProviderScope.containerOf(context, listen: false);
+    // A slow send must not lock the wallet under the user and lose the tracker.
+    final hold = ref.read(autoLockHoldProvider.notifier);
+    final amount = reviewed.amount;
+    final note = _noteText;
+    return _run((session) async {
+      // What the wallet held before, to tell the payment a failed send leaves behind.
+      final minimum = ref.read(minimumConfirmationsProvider);
+      final before = {
+        for (final t in await session.transactions(refresh: false)) t.key,
+      };
+      final spendableBefore = (await session.summary(
+        refresh: false,
+        minimumConfirmations: minimum,
+      )).spendable;
+      final TxEntry tx;
+      try {
+        tx = await hold.during(
+          () => session.sendEpicbox(
+            amount: amount,
+            minimumConfirmations: ref.read(minimumConfirmationsProvider),
+            address: to.address,
+            message: note.isEmpty ? null : note,
+          ),
+        );
+      } on WalletError catch (error) {
+        if (error.kind != WalletErrorKind.transportFailed) rethrow;
+        logWarn(
+          'send',
+          'the relay did not take it: ${describeError(englishStrings, error)}',
+        );
+        // LEPIC stores the payment and holds its coins before the relay refuses it.
+        container.invalidate(homeProvider);
+        final after = await session.transactions(refresh: false);
+        final spendableAfter = (await session.summary(
+          refresh: false,
+          minimumConfirmations: minimum,
+        )).spendable;
+        final left =
+            after
+                .where(
+                  (t) =>
+                      !before.contains(t.key) &&
+                      t.kind == TxKind.sent &&
+                      t.status == TxStatus.awaitingRecipient &&
+                      t.id != null &&
+                      t.counterparty?.trim() == to.address &&
+                      txAmount(t).amount == amount,
+                )
+                .toList()
+              ..sort((a, b) => b.createdAtUnix.compareTo(a.createdAtUnix));
+        if (mounted) {
+          setState(() {
+            _sendFailed = true;
+            _undelivered = left.firstOrNull;
+            _nothingStored =
+                left.isEmpty &&
+                spendableAfter == spendableBefore &&
+                after.length == before.length &&
+                after.every((t) => before.contains(t.key));
+          });
+        }
+        return;
+      }
+      // The payment is out; a note that fails to save must not look like a failed send.
+      var noteSaved = true;
+      if (note.isNotEmpty) {
+        try {
+          await session.setTxNote(key: tx.key, note: note);
+        } catch (error) {
+          logWarn(
+            'send',
+            'saving the note failed: ${describeError(englishStrings, error)}',
+          );
+          noteSaved = false;
+        }
+      }
+      container.invalidate(homeProvider);
+      container.read(trackedSendProvider.notifier).track(tx.key);
+      if (mounted) {
+        _closeChecks();
+        setState(() {
+          _sent = _Sent(
+            tx: tx,
+            amount: amount,
+            to: to,
+            reviewedFee: reviewed.fee,
+            noteSaved: noteSaved,
+          );
+          _stage = SendStage.sent;
+        });
+      }
+    });
+  }
+
+  /// Cancels the payment a failed send left behind, then the file route with the amount and
+  /// the note. After Max the maximum is asked again, now that the coins are free.
+  Future<void> _cancelAndFile() async {
+    final stuck = _undelivered;
+    final session = ref.read(sessionProvider);
+    if (stuck == null || session == null || _busy) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await session.cancelTransaction(txId: stuck.id!);
+      container.invalidate(homeProvider);
+      if (!mounted) return;
+      _closeChecks();
+      setState(() {
+        _sendFailed = false;
+        _undelivered = null;
+        _stage = SendStage.fileAmount;
+      });
+    } catch (error) {
+      // Their reply may have come first: then the payment is going ahead, not held.
+      container.invalidate(homeProvider);
+      TxEntry? now;
+      try {
+        now = (await session.transactions(refresh: true))
+            .where((t) => t.key == stuck.key)
+            .firstOrNull;
+      } catch (_) {
+        // Said by the error below.
+      }
+      if (!mounted) return;
+      final moved =
+          now != null &&
+          now.status != TxStatus.awaitingRecipient &&
+          now.status != TxStatus.cancelled;
+      if (moved) {
+        container.read(trackedSendProvider.notifier).track(now.key);
+        _closeChecks();
+        setState(() {
+          _sent = _Sent(
+            tx: now!,
+            amount: txAmount(now).amount,
+            to: parseRecipient(_recipient.text),
+            reviewedFee: _estimate?.fee,
+          );
+          _stage = SendStage.sent;
+          _sendFailed = false;
+          _undelivered = null;
+        });
+      } else {
+        setState(() {
+          _cancelFailed = true;
+          _error = describeError(context.l10n, error);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted || _stage != SendStage.fileAmount) return;
+    final amount = _parsedAmount;
+    if (_maxUsed) {
+      await _max();
+    } else if (amount != null) {
+      setState(() {
+        _estimate = null;
+        _estimateError = null;
+      });
+      await _estimateFee(amount);
+    }
+  }
+
+  // File route.
+
+  Future<void> _createFile() async {
+    final amount = _parsedAmount;
+    if (amount == null) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    await _run((session) async {
+      final message = _noteText;
+      final slate = await session.createSendSlate(
+        amount: amount,
+        minimumConfirmations: ref.read(minimumConfirmationsProvider),
+        message: message.isEmpty ? null : message,
+      );
+      // The sender keeps the message as the private note too. The file is made, so a note
+      // that fails to save only goes to the log.
+      if (message.isNotEmpty) {
+        try {
+          await session.setTxNote(key: 's:${slate.slateId}', note: message);
+        } catch (error) {
+          logWarn(
+            'send',
+            'saving the note failed: ${describeError(englishStrings, error)}',
+          );
+        }
+      }
+      container.invalidate(homeProvider);
+      if (mounted) {
+        setState(() {
+          _slate = slate;
+          _stage = SendStage.fileMade;
+        });
+      }
+    });
+  }
+
+  Future<void> _openReply() async {
+    final slate = _slate;
+    if (slate == null) return;
+    final posted = await openSlateFile(
+      context,
+      ref,
+      expectedSlateId: slate.slateId,
+    );
+    if (posted && mounted) setState(() => _stage = SendStage.fileSent);
+  }
+
+  Future<void> _finalizePasted() async {
+    final json = _response.text.trim();
+    if (json.isEmpty) {
+      setState(() => _error = context.l10n.sendPasteResponseMissing);
+      return;
+    }
+    final slate = _slate;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final hold = ref.read(autoLockHoldProvider.notifier);
+    final service = ref.read(walletServiceProvider);
+    await _run((session) async {
+      // Only the answer to this file, as opening a reply file checks.
+      final SlateInfo info;
+      try {
+        info = await service.inspectSlate(json: json);
+      } on WalletError {
+        if (mounted) {
+          setState(() => _error = context.l10n.slateNotTransactionFile);
+        }
+        return;
+      }
+      if (slate != null && info.slateId != slate.slateId) {
+        if (mounted) setState(() => _error = context.l10n.slateWrongPayment);
+        return;
+      }
+      final tx = await hold.during(
+        () => session.finalizeAndPost(slateJson: json),
+      );
+      container.invalidate(homeProvider);
+      if (mounted) {
+        setState(() {
+          _filePosted = tx;
+          _stage = SendStage.fileSent;
+        });
+      }
+    });
+  }
+
+  void _done() {
+    ref.read(trackedSendProvider.notifier).track(null);
+    final later = _laterRecipient;
+    // The shell clears the handoff for a fresh form; one that came meanwhile goes to it.
+    final handoff = ref.read(sendRecipientProvider.notifier);
+    widget.onDone();
+    if (later != null) {
+      _laterRecipient = null;
+      handoff.hand(later);
+    }
+  }
+
+  // Build.
+
+  @override
+  Widget build(BuildContext context) {
+    // An estimate made against the old balance is stale: coins that confirmed may cover it
+    // now, or a send elsewhere may have spent them.
+    ref.listen(homeProvider.select((home) => home.value?.summary.spendable), (
+      before,
+      now,
+    ) {
+      final amount = _parsedAmount;
+      if (before == now || amount == null) return;
+      if (_stage != SendStage.amount && _stage != SendStage.fileAmount) {
+        return;
+      }
+      setState(() {
+        _estimate = null;
+        _estimateError = null;
+      });
+      // After Max the amount is the old balance's maximum; ask for the new one.
+      _maxUsed ? _max() : _estimateFee(amount);
+    });
+    // A recipient handed over while the tab is kept alive fills the form in place.
+    ref.listen(sendRecipientProvider, (_, handoff) {
+      if (handoff == null || handoff.id == _handoff) return;
+      _handoff = handoff.id;
+      _setRecipient(handoff.text);
+    });
+
+    // Keeps the listener running while Send shows, as home does, so the review's check sees
+    // its state at once.
+    ref.watch(listenerProvider.select((s) => s.connected));
+    final summary = ref.watch(homeProvider).value?.summary;
+    final starting =
+        _stage == SendStage.recipient ||
+        _stage == SendStage.amount ||
+        _stage == SendStage.fileAmount;
+    // Nothing to send and nothing on its way: say so instead of a form that fails late.
+    if (starting &&
+        summary != null &&
+        summary.spendable == BigInt.zero &&
+        _onHold(summary) == BigInt.zero) {
+      return _emptyState(context);
+    }
+
+    final (children, bottom) = switch (_stage) {
+      SendStage.recipient => (_recipientStep(context), _recipientAction()),
+      SendStage.amount => (_amountStep(context), _amountAction()),
+      SendStage.review => (_reviewStep(context), _reviewAction(context)),
+      SendStage.sent => (_trackerStep(context, _sent!), _doneAction()),
+      SendStage.fileAmount => (_fileAmountStep(context), _fileAmountAction()),
+      SendStage.fileMade => (
+        _fileMadeStep(context, _slate!),
+        _openReplyAction(),
+      ),
+      SendStage.fileSent => (_fileSentStep(context), _doneAction()),
+    };
+    return ScreenBody(
+      bottom: bottom,
+      children: [...children, if (_error != null) ErrorText(_error!)],
+    );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    final demo = ref.watch(demoModeProvider);
+    return CenteredScroll(
+      child: CenteredBody(
+        children: [
+          EmptyState(
+            icon: const Icon(Icons.north_east),
+            message: context.l10n.sendNoCoins,
+            action: demo ? const TestCoinsButton() : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(
+    BuildContext context,
+    String title, {
+    int? step,
+    VoidCallback? onBack,
+    Widget? extra,
+  }) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          if (onBack != null)
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const Icon(Icons.arrow_back),
+              onPressed: _busy || _estimating ? null : onBack,
+            ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: onBack == null ? 0 : 4,
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(title, style: theme.textTheme.titleLarge),
+              ),
+            ),
+          ),
+          if (step != null)
+            Text(
+              l.sendStepOf(step, 3),
+              style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+            ),
+          ?extra,
+          IconButton(
+            tooltip: l.sendHowItWorks,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showHandshakeSheet(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _contactName(String address) {
+    final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
+    return contactNameFor(contacts, address);
+  }
+
+  List<Widget> _recipientStep(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final scan = offersQrScan(ref);
+    final text = _recipient.text.trim();
+    final to = parseRecipient(text);
+    final valid = text.isNotEmpty && _recipientProblem(text) == null;
+    final recent = recentRecipients(
+      ref.watch(homeProvider).value?.transactions ?? const <TxEntry>[],
+    );
+    return [
+      _header(context, l.sendStepRecipient, step: 1),
+      TextField(
+        key: sendRecipientFieldKey,
+        controller: _recipient,
+        focusNode: _recipientFocus,
+        autocorrect: false,
+        enableSuggestions: false,
+        // Grows to show the whole address, so its start can be checked.
+        minLines: 1,
+        maxLines: null,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.next,
+        onEditingComplete: _toAmount,
+        style: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily),
+        onChanged: (_) => setState(() {
+          _recipientError = null;
+          _error = null;
+        }),
+        decoration: InputDecoration(
+          labelText: l.sendAddressLabel,
+          error: _recipientError == null
+              ? null
+              : LiveFieldError(_recipientError!),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          Tooltip(
+            message: l.commonPaste,
+            child: TextButton.icon(
+              icon: const Icon(Icons.content_paste),
+              label: Text(l.commonPaste),
+              onPressed: _paste,
+            ),
+          ),
+          if (scan)
+            Tooltip(
+              message: l.scanQrTooltip,
+              child: TextButton.icon(
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(l.sendScanButton),
+                onPressed: _scan,
+              ),
+            ),
+          Tooltip(
+            message: l.sendChooseContactTooltip,
+            child: TextButton.icon(
+              icon: const Icon(Icons.contacts),
+              label: Text(l.sendContactsButton),
+              onPressed: _pickContact,
+            ),
+          ),
+        ],
+      ),
+      if (valid) ...[
+        const SizedBox(height: 8),
+        RecipientCard(
+          address: to.address,
+          name: _contactName(to.address),
+          onSave: _contactName(to.address) == null
+              ? () => _saveContact(to.address)
+              : null,
+        ),
+      ],
+      if (text.isEmpty && recent.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Text(
+          l.sendRecent,
+          style: theme.textTheme.labelLarge?.copyWith(color: t.dim),
+        ),
+        const SizedBox(height: 4),
+        for (final address in recent)
+          _RecentRow(
+            address: address,
+            name: _contactName(address),
+            onTap: () {
+              _setRecipient(address);
+              _toAmount();
+            },
+          ),
+      ],
+      const SizedBox(height: 16),
+      Divider(color: t.line, height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        minTileHeight: 56,
+        leading: Icon(Icons.description_outlined, color: t.dim),
+        title: Text(l.sendUseFile, style: theme.textTheme.bodyMedium),
+        trailing: Icon(Icons.chevron_right, color: t.dim),
+        onTap: _toFileRoute,
+      ),
+    ];
+  }
+
+  Widget _recipientAction() => BusyButton(
+    label: context.l10n.commonContinue,
+    onPressed: _recipient.text.trim().isEmpty ? null : _toAmount,
+  );
+
+  /// The big amount, what is available, Use USD and Max, the fee, and the folded note.
+  List<Widget> _amountFields(BuildContext context, {required bool file}) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final summary = ref.watch(homeProvider).value?.summary;
+    final price = ref.watch(priceProvider).value;
+    final currency =
+        ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+    final amount = _parsedAmount;
+    final estimate = _estimate;
+    String? amountHelper;
+    if (amount != null && price != null) {
+      amountHelper = _fiatEntry
+          ? '≈ ${epicExact(l, amount)}'
+          : '≈ ${localDigits(l, fiatText(amount, price, currency))}';
+    }
+    // Why nothing is available yet, in the header's words.
+    final held = [
+      if (summary != null && summary.spendable == BigInt.zero) ...[
+        if (summary.locked > BigInt.zero)
+          l.balanceLineOnHold(epicText(l, summary.locked)),
+        if (comingIn(summary) > BigInt.zero)
+          l.balanceLineComingIn(epicText(l, comingIn(summary))),
+      ],
+    ];
+    return [
+      TextField(
+        key: file ? sendFileAmountFieldKey : sendAmountFieldKey,
+        controller: _amount,
+        focusNode: _amountFocus,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        textAlign: TextAlign.center,
+        onEditingComplete: () {
+          if (_noteOpen) {
+            _noteFocus.requestFocus();
+          } else {
+            _submitAmount(file: file);
+          }
+        },
+        onChanged: _onAmountChanged,
+        style: theme.textTheme.displaySmall?.copyWith(
+          fontFamily: t.monoFamily,
+          color: t.text,
+        ),
+        decoration: InputDecoration(
+          labelText: l.sendAmountLabel(
+            _fiatEntry ? currency.toUpperCase() : 'EPIC',
+          ),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          floatingLabelAlignment: FloatingLabelAlignment.center,
+          hintText: '0',
+          helperText: amountHelper,
+          error: _amountError == null ? null : LiveFieldError(_amountError!),
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (summary != null)
+        Text(
+          l.sendAvailable(epicExact(l, summary.spendable)),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+        ),
+      for (final line in held)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            line,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+          ),
+        ),
+      const SizedBox(height: 12),
+      Wrap(
+        key: amountSuffixKey,
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (price != null || _fiatEntry)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
+              onPressed: _toggleUnit,
+              child: Text(
+                l.sendUseUnit(_fiatEntry ? 'EPIC' : currency.toUpperCase()),
+              ),
+            ),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
+            onPressed: _busy ? null : _max,
+            child: Text(l.sendMax),
+          ),
+        ],
+      ),
+      if (estimate != null && _estimateError == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              l.sendFeeQuiet(epicExact(l, estimate.fee)),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+            ),
+          ),
+        ),
+      if (_estimateError != null) ErrorText(_estimateError!),
+      const SizedBox(height: 12),
+      Divider(color: t.line, height: 1),
+      if (!_noteOpen)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          minTileHeight: 56,
+          title: Text(l.sendAddNote, style: theme.textTheme.bodyMedium),
+          trailing: Icon(Icons.expand_more, color: t.dim),
+          onTap: () {
+            setState(() => _noteOpen = true);
+            _noteFocus.requestFocus();
+          },
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: TextField(
+            key: file ? sendFileNoteFieldKey : sendNoteFieldKey,
+            controller: _note,
+            focusNode: _noteFocus,
+            // LEPIC signs at most this many bytes; the field stops there instead of cutting.
+            inputFormatters: const [Utf8LengthLimiter(slateMessageMaxBytes)],
+            onChanged: (_) => setState(() {}),
+            buildCounter:
+                (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => Text(
+                  l.sendMessageCounter(
+                    utf8Length(_note.text),
+                    slateMessageMaxBytes,
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submitAmount(file: file),
+            decoration: InputDecoration(
+              labelText: l.sendNoteLabel,
+              helperText: l.sendNoteHelper,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  void _submitAmount({required bool file}) {
+    if (!_amountReady || _busy) return;
+    file ? _createFile() : _toReview();
+  }
+
+  List<Widget> _amountStep(BuildContext context) {
+    final l = context.l10n;
+    final address = parseRecipient(_recipient.text).address;
+    return [
+      _header(context, l.sendStepAmount, step: 2, onBack: _toRecipient),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _ToChip(address: address, name: _contactName(address)),
+      ),
+      const SizedBox(height: 20),
+      ..._amountFields(context, file: false),
+    ];
+  }
+
+  Widget _amountAction() => BusyButton(
+    label: context.l10n.commonContinue,
+    busy: _estimating,
+    onPressed: _amountReady && !_busy ? _toReview : null,
+  );
+
+  List<Widget> _reviewStep(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final estimate = _estimate!;
+    final total = estimate.amount + estimate.fee;
+    final price = ref.watch(priceProvider).value;
+    final currency =
+        ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+    final to = parseRecipient(_recipient.text);
+    final checks = ref.watch(sendPreflightProvider(_relay));
+    return [
+      // After a failed send the payment exists: no way back to send it again.
+      _header(
+        context,
+        l.sendStepReview,
+        step: 3,
+        onBack: _sendFailed ? null : _backToAmount,
+      ),
+      RecipientCard(address: to.address, name: _contactName(to.address)),
+      const SizedBox(height: 20),
+      Text(
+        epicExact(l, estimate.amount),
+        style: theme.textTheme.headlineMedium?.copyWith(
+          fontFamily: t.monoFamily,
+          color: t.text,
+        ),
+      ),
+      const SizedBox(height: 12),
+      _Row(label: l.sendNetworkFee, value: epicExact(l, estimate.fee)),
+      _Row(
+        label: l.sendReviewTotal,
+        value: price == null
+            ? epicExact(l, total)
+            : l.sendReviewTotalWithFiat(
+                epicExact(l, total),
+                localDigits(l, fiatText(total, price, currency)),
+              ),
+        strong: true,
+      ),
+      const SizedBox(height: 8),
+      Divider(color: t.line, height: 1),
+      const SizedBox(height: 8),
+      _ReadyLine(
+        checks: checks,
+        sending: _busy,
+        failed: !_sendFailed
+            ? null
+            : _nothingStored
+            ? l.sendRelayDown
+            : _undelivered == null
+            ? l.sendRelayRefusedLost
+            : l.sendRelayRefused(sendTtlDays),
+      ),
+    ];
+  }
+
+  Widget _reviewAction(BuildContext context) {
+    final l = context.l10n;
+    final checks = ref.watch(sendPreflightProvider(_relay));
+    final relayDown = checks.relayOutcome == CheckOutcome.failed;
+    // Without a node answer the send could not be built or posted.
+    final canSend = checks.ready && !_busy;
+    final amount = epicExact(l, _estimate!.amount);
+    final quiet = TextButton.styleFrom(minimumSize: const Size.fromHeight(44));
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The send failed and LEPIC holds the payment: never a second send from here.
+        if (_sendFailed && _cancelFailed)
+          BusyButton(label: l.commonDone, onPressed: _done)
+        else if (_sendFailed && _undelivered != null) ...[
+          BusyButton(
+            label: l.sendCancelAndFile,
+            busy: _busy,
+            onPressed: _cancelAndFile,
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: quiet,
+            onPressed: _busy ? null : _done,
+            child: Text(l.sendLeaveIt),
+          ),
+        ] else if (_sendFailed && _nothingStored) ...[
+          // Nothing is held, so a file is the one payment.
+          BusyButton(
+            label: l.sendPayWithFile,
+            onPressed: _busy ? null : _toFileRoute,
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: quiet,
+            onPressed: _busy ? null : _done,
+            child: Text(l.commonDone),
+          ),
+        ] else if (_sendFailed)
+          BusyButton(label: l.commonDone, onPressed: _done)
+        // Their relay is down before any attempt: nothing is stored yet.
+        else if (relayDown) ...[
+          BusyButton(
+            label: l.sendPayWithFile,
+            onPressed: _busy ? null : _toFileRoute,
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: quiet,
+            onPressed: canSend ? _send : null,
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l.sendAnyway),
+          ),
+        ] else ...[
+          BusyButton(
+            label: l.sendReviewSendButton(amount),
+            busy: _busy,
+            onPressed: canSend ? _send : null,
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: quiet,
+            onPressed: _busy ? null : _backToAmount,
+            child: Text(l.sendReviewEdit),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _doneAction() =>
+      BusyButton(label: context.l10n.commonDone, onPressed: _done);
+
+  List<Widget> _trackerStep(BuildContext context, _Sent sent) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final live =
+        ref
+            .watch(homeProvider)
+            .value
+            ?.transactions
+            .where((tx) => tx.key == sent.tx.key)
+            .firstOrNull ??
+        sent.tx;
+    final target = confirmationsTargetOf(ref);
+    final tip = tipHeight(ref);
+    final track = sendTrackerAt(live, tip, target: target);
+    if (track == SendTrack.notPosted) {
+      // Finished but not taken by the network: no way back to the form, so it cannot be
+      // sent twice.
+      return [NotPostedNotice(tx: live)];
+    }
+    final name = _contactName(sent.to.address);
+    final who = name ?? shortAddress(sent.to.address);
+    final at = sendTrackerStep(track);
+    final confirmations = txConfirmations(live, tip) ?? 0;
+    final labels = <(String done, String now)>[
+      (
+        name == null ? l.sendTrackSent : l.sendTrackSentTo(name),
+        name == null ? l.sendTrackSent : l.sendTrackSentTo(name),
+      ),
+      (
+        name == null ? l.sendTrackSigned : l.sendTrackSignedBy(name),
+        name == null ? l.sendTrackWaiting : l.sendTrackWaitingFor(name),
+      ),
+      (l.sendTrackOnNetwork, l.sendTrackOnNetwork),
+      (l.sendTrackConfirmed, l.txStatusConfirming(confirmations, target)),
+    ];
+    final steps = [
+      for (final (i, (done, now)) in labels.indexed)
+        TimelineStep(
+          i == at ? now : done,
+          i < at
+              ? TimelineState.done
+              : i == at
+              ? TimelineState.current
+              : TimelineState.todo,
+        ),
+    ];
+    final waiting = track == SendTrack.waitingRecipient;
+    final unknown = name == null;
+    return [
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: IconButton(
+          tooltip: l.sendHowItWorks,
+          icon: const Icon(Icons.info_outline),
+          onPressed: () => showHandshakeSheet(context),
+        ),
+      ),
+      Center(
+        child: Text(
+          epicExact(l, sent.amount),
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontFamily: t.monoFamily,
+            color: t.text,
+          ),
+        ),
+      ),
+      Center(
+        child: Text(
+          l.sendTo(who),
+          style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+        ),
+      ),
+      const SizedBox(height: 24),
+      if (track == SendTrack.cancelled)
+        Semantics(
+          liveRegion: true,
+          child: Text(l.sendTrackCancelled, style: theme.textTheme.bodyLarge),
+        )
+      else
+        RoundSteps(steps: steps),
+      if (waiting)
+        Text(
+          l.sendTrackOffline(
+            epicText(l, sent.amount + (live.fee ?? sent.tx.fee ?? BigInt.zero)),
+          ),
+          style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+        ),
+      if (sent.changedFee case final fee?) ...[
+        const SizedBox(height: 8),
+        Text(
+          l.sendResultFeeChanged(
+            epicExact(l, fee),
+            epicExact(l, sent.reviewedFee!),
+          ),
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+      if (!sent.noteSaved) ...[
+        const SizedBox(height: 8),
+        Text(l.sendResultNoteNotSaved, style: theme.textTheme.bodyMedium),
+      ],
+      if (waiting) ...[
+        const SizedBox(height: 8),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          shape: const Border(),
+          title: Text(l.sendTrackIfNot, style: theme.textTheme.bodyMedium),
+          children: [
+            Text(
+              l.sendResultAutoCancel(sendTtlDays),
+              style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.help_outline),
+              label: Text(l.sendHelp),
+              onPressed: () => openHelp(context, HelpTopic.waitingForRecipient),
+            ),
+          ],
+        ),
+      ],
+      if (unknown) ...[
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.person_add_alt),
+            label: Text(l.sendSaveContact),
+            onPressed: () => _saveContact(sent.to.address),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _fileAmountStep(BuildContext context) {
+    final l = context.l10n;
+    return [
+      _header(
+        context,
+        l.sendFileTitle,
+        onBack: _toRecipient,
+        extra: IconButton(
+          tooltip: l.sendFileHelpTooltip,
+          icon: const Icon(Icons.help_outline),
+          onPressed: () =>
+              showFileExchangeHelp(context, role: FileExchangeRole.sender),
+        ),
+      ),
+      ..._amountFields(context, file: true),
+    ];
+  }
+
+  Widget _fileAmountAction() => BusyButton(
+    label: context.l10n.sendMakeFile,
+    busy: _busy,
+    onPressed: _amountReady ? _createFile : null,
+  );
+
+  /// The file route's three steps, [at] the current one (3 when all are done).
+  Widget _fileSteps(BuildContext context, int at, BigInt amount) {
+    final l = context.l10n;
+    final labels = [
+      (l.sendFileMade, l.sendFileMade),
+      (l.sendTrackSigned, l.sendFileWaitingReply),
+      (l.sendTrackOnNetwork, l.sendTrackOnNetwork),
+    ];
+    return RoundSteps(
+      steps: [
+        for (final (i, (done, now)) in labels.indexed)
+          TimelineStep(
+            i == at ? now : done,
+            i < at
+                ? TimelineState.done
+                : i == at
+                ? TimelineState.current
+                : TimelineState.todo,
+            detail: i == 0 && at < 3
+                ? l.sendFileOnHold(epicExact(l, amount))
+                : null,
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _fileMadeStep(BuildContext context, Slate slate) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final name = sendFileName(slate.slateId);
+    return [
+      _header(context, l.sendFileTitle),
+      _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
+      Text(
+        l.sendFileShareHint,
+        style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+      ),
+      const SizedBox(height: 12),
+      SlateFileButtons(name: name, json: slate.json),
+      const SizedBox(height: 8),
+      // The text itself is a detail for those who copy it by hand.
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        shape: const Border(),
+        title: Text(l.sendCopyPasteInstead, style: theme.textTheme.bodyMedium),
+        children: [
+          SlateBox(title: l.sendSlateBoxTitle, json: slate.json),
+          const SizedBox(height: 16),
+          SlateInput(
+            key: sendReplyFieldKey,
+            controller: _response,
+            label: l.sendPasteResponseLabel,
+          ),
+          const SizedBox(height: 16),
+          BusyButton(
+            label: l.slateFinishPayment,
+            busy: _busy,
+            onPressed: _finalizePasted,
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: _done,
+        child: Text(l.commonDone),
+      ),
+    ];
+  }
+
+  Widget _openReplyAction() => BusyButton(
+    label: context.l10n.sendOpenReply,
+    onPressed: _busy ? null : _openReply,
+  );
+
+  List<Widget> _fileSentStep(BuildContext context) {
+    final l = context.l10n;
+    final slate = _slate;
+    final posted =
+        _filePosted ??
+        (slate == null
+            ? null
+            : ref
+                  .watch(homeProvider)
+                  .value
+                  ?.transactions
+                  .where((tx) => tx.key == 's:${slate.slateId}')
+                  .firstOrNull);
+    if (posted != null && posted.repostable) {
+      return [NotPostedNotice(tx: posted)];
+    }
+    return [
+      _header(context, l.sendFileTitle),
+      _fileSteps(context, 3, _parsedAmount ?? BigInt.zero),
+    ];
+  }
+}
+
+/// The recipient as a person: their name or "New recipient", and the address with the ends
+/// of its key strong and the middle dim, for checking with them. [onSave] offers to save a
+/// new one as a contact.
+class RecipientCard extends StatelessWidget {
+  const RecipientCard({
+    super.key,
+    required this.address,
+    this.name,
+    this.onSave,
+  });
+
+  final String address;
+  final String? name;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final name = this.name;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.line),
+        borderRadius: BorderRadius.circular(t.radiusSmall),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Initial(name: name),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name ?? l.sendNewRecipient,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: t.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    AddressEnds(address: address),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (onSave != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.person_add_alt, size: 18),
+                label: Text(l.sendSaveContact),
+                onPressed: onSave,
+              ),
+            )
+          else
+            const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+}
+
+/// An address in the mono face with the first and last 6 characters of its key strong and
+/// the rest dim, and the relay on its own line.
+class AddressEnds extends StatelessWidget {
+  const AddressEnds({super.key, required this.address});
+
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final base = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(fontFamily: t.monoFamily, color: t.dim, height: 1.45);
+    final strong = base?.copyWith(color: t.text, fontWeight: FontWeight.w700);
+    final at = address.indexOf('@');
+    final key = at < 0 ? address : address.substring(0, at);
+    final relay = at < 0 ? null : address.substring(at);
+    final spans = key.length <= 12
+        ? [TextSpan(text: key, style: strong)]
+        : [
+            TextSpan(text: key.substring(0, 6), style: strong),
+            TextSpan(text: key.substring(6, key.length - 6)),
+            TextSpan(text: key.substring(key.length - 6), style: strong),
+          ];
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          ...spans,
+          if (relay != null) TextSpan(text: '\n$relay'),
+        ],
+      ),
+    );
+  }
+}
+
+/// A round tile with the contact's initial, or a person for a new recipient.
+class _Initial extends StatelessWidget {
+  const _Initial({this.name});
+
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final name = this.name?.trim();
+    return ExcludeSemantics(
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: t.surfaceHi,
+          shape: BoxShape.circle,
+          border: Border.all(color: t.lineStrong),
+        ),
+        child: name == null || name.isEmpty
+            ? Icon(Icons.person_outline, size: 20, color: t.dim)
+            : Text(
+                name.characters.first.toUpperCase(),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: t.text),
+              ),
+      ),
+    );
+  }
+}
+
+/// "To Bob" above the amount.
+class _ToChip extends StatelessWidget {
+  const _ToChip({required this.address, this.name});
+
+  final String address;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 14, 4),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.line),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.scale(scale: 0.8, child: _Initial(name: name)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              context.l10n.sendTo(name ?? shortAddress(address)),
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: t.text),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One recent recipient: their name where known, else the short address.
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.address, this.name, required this.onTap});
+
+  final String address;
+  final String? name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: 52,
+      leading: _Initial(name: name),
+      title: Text(
+        name ?? shortAddress(address),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyLarge?.copyWith(color: t.text),
+      ),
+      subtitle: name == null
+          ? null
+          : Text(
+              shortAddress(address),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: t.dim,
+                fontFamily: t.monoFamily,
+              ),
+            ),
+      onTap: onTap,
+    );
+  }
+}
+
+/// The review's checks of [SendPreflight] as one quiet line: "Ready to send" when they
+/// pass, else the one that matters most. Only the node blocks.
+class _ReadyLine extends ConsumerWidget {
+  const _ReadyLine({
+    required this.checks,
+    required this.sending,
+    required this.failed,
+  });
+
+  final SendPreflight checks;
+
+  /// The send runs; with a relay that hangs it can take a quarter of a minute.
+  final bool sending;
+
+  /// What a send that failed at their relay left behind, in words; null when none failed.
+  final String? failed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final relayDown = checks.relayOutcome == CheckOutcome.failed;
+    final failed = this.failed;
+    final spinner = MediaQuery.disableAnimationsOf(context)
+        ? Icon(Icons.hourglass_empty, size: 18, color: t.dim)
+        : const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+    final running =
+        checks.node == CheckOutcome.running ||
+        checks.relayOutcome == CheckOutcome.running;
+    final (Widget icon, String text, Color color, bool retry) = switch (()) {
+      _ when sending => (spinner, l.sendSending, t.dim, false),
+      _ when failed != null => (
+        Icon(Icons.warning_amber, size: 18, color: t.warn),
+        failed,
+        t.text,
+        false,
+      ),
+      _ when checks.node == CheckOutcome.failed => (
+        Icon(Icons.error_outline, size: 18, color: t.risk),
+        l.sendNodeDown,
+        t.text,
+        true,
+      ),
+      _ when relayDown => (
+        Icon(Icons.warning_amber, size: 18, color: t.warn),
+        l.sendRelayDown,
+        t.text,
+        false,
+      ),
+      // A still icon under reduced motion, where a spinner would be an animation.
+      _ when running => (spinner, l.sendChecking, t.dim, false),
+      _ when checks.listener == CheckOutcome.failed => (
+        Icon(Icons.sync, size: 18, color: t.dim),
+        l.sendListenerDown,
+        t.dim,
+        false,
+      ),
+      _ => (
+        Icon(Icons.check, size: 18, color: t.ok),
+        l.sendReady,
+        t.dim,
+        false,
+      ),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: SizedBox(width: 20, child: Center(child: icon)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
+              ),
+            ),
+            if (retry)
+              TextButton(
+                onPressed: () => ref.invalidate(sendNodeCheckProvider),
+                child: Text(l.commonRetry),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value, this.strong = false});
+
+  final String label;
+  final String value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: strong ? t.text : t.dim,
+      fontWeight: strong ? FontWeight.w600 : null,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 12),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: style?.copyWith(fontFamily: t.monoFamily),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The length of [text] in UTF-8 bytes, as LEPIC counts a slate message.
+int utf8Length(String text) => utf8.encode(text).length;
+
+/// Keeps a field's text within [maxBytes] UTF-8 bytes. An edit that would pass it keeps the
+/// text around the edit and as many whole characters of what was typed or pasted as fit, with
+/// the cursor after them, so a long paste is cut, never refused, and nothing already written
+/// is lost.
+class Utf8LengthLimiter extends TextInputFormatter {
+  const Utf8LengthLimiter(this.maxBytes);
+
+  final int maxBytes;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (utf8Length(newValue.text) <= maxBytes) return newValue;
+    final old = oldValue.text;
+    final edited = oldValue.selection;
+    // The edit replaced the old selection with the inserted text, when it reads that way.
+    if (edited.isValid && edited.start >= 0 && edited.end <= old.length) {
+      final before = old.substring(0, edited.start);
+      final after = old.substring(edited.end);
+      final text = newValue.text;
+      if (text.length >= before.length + after.length &&
+          text.startsWith(before) &&
+          text.endsWith(after)) {
+        final inserted = text.substring(
+          before.length,
+          text.length - after.length,
+        );
+        final room = maxBytes - utf8Length(before) - utf8Length(after);
+        final kept = _fit(inserted, room);
+        return TextEditingValue(
+          text: '$before$kept$after',
+          selection: TextSelection.collapsed(
+            offset: before.length + kept.length,
+          ),
+        );
+      }
+    }
+    final kept = _fit(newValue.text, maxBytes);
+    return TextEditingValue(
+      text: kept,
+      selection: TextSelection.collapsed(offset: kept.length),
+    );
+  }
+
+  /// The longest run of whole characters from the start of [text] within [room] bytes.
+  static String _fit(String text, int room) {
+    final kept = StringBuffer();
+    var bytes = 0;
+    for (final c in text.characters) {
+      final n = utf8Length(c);
+      if (bytes + n > room) break;
+      kept.write(c);
+      bytes += n;
+    }
+    return kept.toString();
+  }
+}

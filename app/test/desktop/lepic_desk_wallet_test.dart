@@ -1,0 +1,940 @@
+// LepicDeskWallet on FakeWalletService: the desktop UI's adapter over the wallet core. The
+// passwords and phrases here are throwaway test values.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:epic_wallet/src/desktop/app/screens.dart';
+import 'package:epic_wallet/src/desktop/data/desk_store.dart';
+import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
+import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/secret_store_api.dart';
+import 'package:epic_wallet/src/wallet_service.dart' as core;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _password = 'test-pass-1234';
+
+/// Throws [core.WalletErrorKind.damagedDatabase] on the first open, as LEPIC does once it has
+/// set a damaged database aside.
+class _DamagedOnce extends core.FakeWalletService {
+  _DamagedOnce() : super(password: _password);
+
+  bool damaged = true;
+
+  @override
+  Future<core.WalletSession> open({required core.WalletConfig config, required String password}) async {
+    if (damaged) {
+      damaged = false;
+      throw const core.WalletError(kind: core.WalletErrorKind.damagedDatabase, message: 'moved aside');
+    }
+    return super.open(config: config, password: password);
+  }
+}
+
+/// Checks the password on [mnemonic], as LEPIC does.
+class _StrictSession extends core.FakeWalletSession {
+  @override
+  Future<String> mnemonic({required String password}) async {
+    if (password != _password) throw const core.WalletError(kind: core.WalletErrorKind.wrongPassword, message: 'wrong');
+    return phrase;
+  }
+}
+
+/// Opens like LEPIC, except: a config [refuse] picks fails, and [gate] holds every open.
+class _Opens extends core.FakeWalletService {
+  _Opens() : super(password: _password, session: _StrictSession());
+
+  bool Function(core.WalletConfig config)? refuse;
+  Completer<void>? gate;
+
+  @override
+  Future<core.WalletSession> open({required core.WalletConfig config, required String password}) async {
+    await gate?.future;
+    if (refuse?.call(config) ?? false) throw const core.WalletError(kind: core.WalletErrorKind.io, message: 'locked by another process');
+    return super.open(config: config, password: password);
+  }
+}
+
+/// Records every config [open] was given.
+class _Recording extends core.FakeWalletService {
+  _Recording() : super(password: _password, session: _StrictSession());
+
+  final List<core.WalletConfig> opened = [];
+
+  /// Thrown by [create] when set.
+  core.WalletError? createError;
+
+  @override
+  Future<core.WalletSession> create({required core.WalletConfig config, String? mnemonic, required String password}) async {
+    if (createError != null) throw createError!;
+    return super.create(config: config, mnemonic: mnemonic, password: password);
+  }
+
+  @override
+  Future<core.WalletSession> open({required core.WalletConfig config, required String password}) async {
+    opened.add(config);
+    return super.open(config: config, password: password);
+  }
+}
+
+/// A session whose scan waits for [gate].
+class _GatedScan extends _StrictSession {
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Stream<core.ScanProgress> scan({BigInt? startHeight}) async* {
+    await gate.future;
+    yield* super.scan(startHeight: startHeight);
+  }
+}
+
+/// [deleteWallet] fails, as when the disk refuses.
+class _DeleteFails extends _Recording {
+  @override
+  Future<void> deleteWallet({required core.WalletConfig config}) async =>
+      throw const core.WalletError(kind: core.WalletErrorKind.io, message: 'disk refused');
+}
+
+void main() {
+  late Directory files;
+  late Directory support;
+  late MemorySecretStore secrets;
+  late core.FakeWalletService service;
+  late LepicDeskWallet wallet;
+
+  /// As `defaultWalletDir`: `<support>/wallets/<chain>`, made when asked for.
+  Future<String> walletDir(core.Chain chain) async {
+    final dir = Directory('${support.path}${Platform.pathSeparator}wallets${Platform.pathSeparator}${chain.name}');
+    await dir.create(recursive: true);
+    return dir.path;
+  }
+
+  LepicDeskWallet make(core.FakeWalletService s) => LepicDeskWallet(
+    service: s,
+    walletDir: walletDir,
+    secrets: secrets,
+    filesDir: () async => files,
+    nodePoll: const Duration(hours: 1),
+  );
+
+  setUp(() async {
+    files = await Directory.systemTemp.createTemp('desk-wallet-test-');
+    support = await Directory.systemTemp.createTemp('desk-wallet-support-');
+    secrets = MemorySecretStore();
+    service = core.FakeWalletService(password: _password, session: _StrictSession());
+    wallet = make(service);
+  });
+
+  tearDown(() async {
+    await wallet.dispose();
+    await files.delete(recursive: true);
+    await support.delete(recursive: true);
+  });
+
+  Future<void> created() async {
+    await wallet.createWallet(name: 'Main', password: _password);
+    expect(await wallet.unlock(_password), isTrue);
+    await wallet.sync();
+  }
+
+  group('create and restore', () {
+    test('refuses a short password before touching the core', () async {
+      await expectLater(wallet.createWallet(name: '', password: 'short'), throwsA(isA<DeskError>()));
+      expect(service.createdConfig, isNull);
+    });
+
+    test('creates a mainnet wallet in its own folder and returns its phrase', () async {
+      final phrase = await wallet.createWallet(name: 'Main', password: _password);
+      expect(phrase, hasLength(24));
+      expect(service.createdConfig!.dataDir, '${support.path}/wallets/mainnet');
+      expect(service.createdConfig!.chain, core.Chain.mainnet);
+      expect(service.createdMnemonic, isNull);
+      expect(service.session.disposeCalls, 1, reason: 'the session closes until Unlock');
+      final ws = await wallet.wallets();
+      expect(ws.single.name, 'Main');
+      expect(ws.single.network, 'mainnet');
+    });
+
+    test('no wallet yet: the wallet list is empty', () async {
+      expect(await wallet.wallets(), isEmpty);
+    });
+
+    test('restore checks the phrase, then scans after unlock', () async {
+      await expectLater(
+        wallet.restoreWallet(name: '', password: _password, phrase: ['abandon', 'abandon']),
+        throwsA(isA<DeskError>()),
+      );
+      await wallet.restoreWallet(name: 'Old', password: _password, phrase: service.phrase.toUpperCase().split(' '));
+      expect(service.createdMnemonic, service.phrase);
+      expect(service.session.scanCalls, 0);
+      expect(await wallet.unlock(_password), isTrue);
+      await wallet.sync();
+      expect(service.session.scanCalls, 1);
+      // The scan ran to its end: the next unlock only refreshes.
+      await wallet.lock();
+      await wallet.unlock(_password);
+      await wallet.sync();
+      expect(service.session.scanCalls, 1);
+    });
+
+    test('words are checked against the BIP-39 list', () async {
+      expect(await wallet.checkPhraseWord('abandon'), isTrue);
+      expect(await wallet.checkPhraseWord('h4rbor'), isFalse);
+    });
+  });
+
+  group('unlock and lock', () {
+    setUp(() => wallet.createWallet(name: 'Main', password: _password));
+
+    test('a wrong password is refused, the right one opens', () async {
+      expect(await wallet.unlock('not-the-password'), isFalse);
+      expect(await wallet.unlock(_password), isTrue);
+      expect(await wallet.epicboxAddress(), service.session.address);
+    });
+
+    test('lock closes the session and the listener', () async {
+      await wallet.unlock(_password);
+      await wallet.setListening(true);
+      final before = service.session.disposeCalls;
+      await wallet.lock();
+      expect(service.session.disposeCalls, before + 1);
+      expect(service.session.listenerStops, 1);
+      await expectLater(wallet.balance(), throwsA(isA<DeskError>()));
+    });
+
+    test('a damaged database is rebuilt: opened again, then scanned', () async {
+      final damaged = _DamagedOnce();
+      final w = make(damaged);
+      await w.createWallet(name: '', password: _password);
+      expect(await w.unlock(_password), isTrue);
+      expect((await w.status()).notice, 'Wallet database damaged, rebuilding');
+      await w.sync();
+      expect(damaged.session.scanCalls, 1);
+      expect((await w.status()).notice, isNull);
+      await w.dispose();
+    });
+  });
+
+  group('reading', () {
+    setUp(created);
+
+    test('balance and history map onto the UI types', () async {
+      final s = service.session;
+      s.summaryValue = core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500000),
+        minimumConfirmations: BigInt.from(10),
+        total: BigInt.from(700),
+        spendable: BigInt.from(500),
+        awaitingConfirmation: BigInt.from(100),
+        awaitingFinalization: BigInt.from(40),
+        immature: BigInt.from(60),
+        locked: BigInt.from(40),
+        validatedWithNode: true,
+      );
+      s.transactionsValue = [
+        core.fakeTx(id: 1, slateId: 's1', kind: core.TxKind.received, status: core.TxStatus.confirmed, amountCredited: BigInt.from(300), blockHeight: BigInt.from(2400000), counterparty: 'esA@epicbox.epiccash.com', messages: const [core.SlateMessage(role: core.SlateRole.sender, text: 'hi')]),
+        core.fakeTx(id: 2, slateId: 's2', kind: core.TxKind.sent, status: core.TxStatus.awaitingRecipient, amountDebited: BigInt.from(1000), amountCredited: BigInt.from(390), fee: BigInt.from(10)),
+        core.fakeTx(id: 3, slateId: 's3', kind: core.TxKind.sent, status: core.TxStatus.awaitingConfirmation, amountDebited: BigInt.from(110), fee: BigInt.from(10), blockHeight: BigInt.from(2499998), counterparty: 'esB@epicbox.epiccash.com'),
+        core.fakeTx(kind: core.TxKind.coinbase, source: core.TxSource.restored, status: core.TxStatus.cancelled),
+      ];
+      await wallet.sync();
+      final b = await wallet.balance();
+      expect((b.spendable, b.awaitingConfirmation, b.awaitingFinalization, b.immature, b.locked), (500, 100, 40, 60, 40));
+
+      final txs = await wallet.transactions();
+      expect(txs, hasLength(4));
+      final r = txs[0];
+      expect((r.id, r.direction, r.state, r.method, r.amount, r.fee, r.message), (1, TxDirection.received, TxState.confirmed, TxMethod.epicbox, 300, 0, 'hi'));
+      expect(r.confirmations, 2500000 - 2400000 + 1);
+      final waiting = txs[1];
+      expect((waiting.direction, waiting.state, waiting.method, waiting.amount, waiting.fee), (TxDirection.sent, TxState.waitingRecipient, TxMethod.file, 600, 10));
+      final confirming = txs[2];
+      expect((confirming.state, confirming.confirmations, confirming.amount), (TxState.confirming, 3, 100));
+      final restored = txs[3];
+      expect((restored.coinbase, restored.foundByScan, restored.state), (true, true, TxState.cancelled));
+      expect(restored.id, isNegative, reason: 'no local id: not cancellable');
+    });
+
+    test('status follows the node, the sync and the listener', () async {
+      final st = await wallet.status();
+      expect(st.node.url, 'https://node.btlabs.uk');
+      expect(st.nodeHeight, 2500000);
+      expect(st.nodeHealth, ServiceHealth.ok);
+      expect(st.epicbox.domain, 'epicbox.stackwallet.com');
+      expect(st.epicboxHealth, ServiceHealth.off);
+      expect(st.syncProgress, isNull);
+      expect(await wallet.outputs(), isEmpty);
+    });
+
+    test('the listener: on, connected, a payment, off', () async {
+      final changes = <void>[];
+      final sub = wallet.changes().listen(changes.add);
+      await wallet.setListening(true);
+      expect(service.session.listenerStarts, 1);
+      expect((await wallet.status()).epicboxHealth, ServiceHealth.checking);
+      service.session.listenerEvents.add(const core.ListenerEvent(kind: core.ListenerEventKind.connected, message: 'listening'));
+      await pumpEventQueue();
+      expect((await wallet.status()).epicboxHealth, ServiceHealth.ok);
+      final before = service.session.transactionsCalls;
+      service.session.listenerEvents.add(core.ListenerEvent(kind: core.ListenerEventKind.received, message: 'got it', amount: BigInt.one));
+      await pumpEventQueue();
+      expect(service.session.transactionsCalls, greaterThan(before));
+      service.session.listenerEvents.add(const core.ListenerEvent(kind: core.ListenerEventKind.disconnected, message: 'dropped'));
+      await pumpEventQueue();
+      expect((await wallet.status()).epicboxHealth, ServiceHealth.down);
+      await wallet.setListening(false);
+      expect(service.session.listenerStops, 1);
+      expect((await wallet.status()).epicboxHealth, ServiceHealth.off);
+      expect(changes, isNotEmpty);
+      await sub.cancel();
+    });
+
+    test('contacts round trip, favourites kept by the app', () async {
+      await wallet.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      final cs = await wallet.contacts();
+      expect(cs.single.name, 'Ann');
+      expect(cs.single.favourite, isTrue);
+      await wallet.deleteContact(cs.single.id);
+      expect(await wallet.contacts(), isEmpty);
+    });
+
+    test('hidden features throw instead of faking', () async {
+      expect(() => wallet.torAddress(), throwsUnsupportedError);
+      expect(() => wallet.exportProof(1), throwsUnsupportedError);
+      expect(() => wallet.changePassword(_password, 'another-pass'), throwsUnsupportedError);
+      expect(() => wallet.send(const SendRequest(method: TxMethod.tor, amount: 1, to: 'http://x.onion')), throwsUnsupportedError);
+    });
+  });
+
+  group('sending and files', () {
+    setUp(() async {
+      await created();
+      service.session.summaryValue = core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500000),
+        minimumConfirmations: BigInt.from(10),
+        total: BigInt.from(100000000),
+        spendable: BigInt.from(100000000),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+      );
+    });
+
+    test('fee, max and an Epicbox send', () async {
+      expect(await wallet.estimateFee(1000), service.session.fee.toInt());
+      final (max, fee) = await wallet.estimateMax();
+      expect(max + fee, 100000000);
+      final to = '${'1' * 52}@epicbox.epiccash.com';
+      expect(await wallet.send(const SendRequest(method: TxMethod.epicbox, amount: 1000, to: 'nope')), isA<SendFailed>());
+      final r = await wallet.send(SendRequest(method: TxMethod.epicbox, amount: 1000, to: to, message: ' lunch '));
+      expect(r, isA<SendDone>());
+      expect(service.session.epicboxSends.single.to, to);
+      expect(service.session.sentMessages.single, 'lunch');
+    });
+
+    test('a refused Epicbox send says the payment waits', () async {
+      service.session.sendError = const core.WalletError(kind: core.WalletErrorKind.transportFailed, message: 'relay down');
+      final r = await wallet.send(SendRequest(method: TxMethod.epicbox, amount: 1000, to: '${'1' * 52}@epicbox.epiccash.com'));
+      expect((r as SendFailed).message, startsWith('Not delivered'));
+      expect(r.inActivity, isTrue, reason: 'the payment exists: no second review');
+    });
+
+    test('send all sends the reviewed amount, not a new maximum', () async {
+      final to = '${'1' * 52}@epicbox.epiccash.com';
+      final r = await wallet.send(SendRequest(method: TxMethod.epicbox, amount: 1234, to: to, sendAll: true));
+      expect(r, isA<SendDone>());
+      expect(service.session.epicboxSends.single.amount, BigInt.from(1234));
+    });
+
+    test('a slate file that cannot be written fails clearly; the payment is in Activity', () async {
+      final blocker = File('${files.path}${Platform.pathSeparator}not-a-folder')..writeAsStringSync('x');
+      final w = LepicDeskWallet(
+        service: service,
+        walletDir: walletDir,
+        secrets: secrets,
+        filesDir: () async => Directory(blocker.path),
+        nodePoll: const Duration(hours: 1),
+      );
+      addTearDown(w.dispose);
+      expect(await w.unlock(_password), isTrue);
+      final r = await w.send(const SendRequest(method: TxMethod.file, amount: 5000));
+      expect(r, isA<SendFailed>().having((f) => f.inActivity, 'inActivity', isTrue).having((f) => f.message, 'message', contains('Activity')));
+      expect(service.session.sentAmounts.single, BigInt.from(5000));
+    });
+
+    test('a response that cannot go beside the slate goes to the files folder', () async {
+      final ro = await Directory('${files.path}${Platform.pathSeparator}ro').create();
+      final incoming = File('${ro.path}${Platform.pathSeparator}in.tx')..writeAsStringSync('{"id":"in"}');
+      await Process.run('chmod', ['555', ro.path]);
+      addTearDown(() => Process.run('chmod', ['755', ro.path]));
+      final r = await wallet.receiveFile(incoming.path);
+      expect(r.response, '${files.path}${Platform.pathSeparator}in.tx.response');
+      expect(File(r.response).readAsStringSync(), service.session.responseSlate.json);
+      expect(File('${incoming.path}.response').existsSync(), isFalse);
+    }, skip: Platform.isWindows || Platform.environment['USER'] == 'root' ? 'needs POSIX permissions' : false);
+
+    test('file send, receive and finalize go through files on disk', () async {
+      final sent = await wallet.send(const SendRequest(method: TxMethod.file, amount: 5000));
+      final ready = sent as SendFileReady;
+      expect(ready.fileName, '${files.path}${Platform.pathSeparator}slate-1.tx');
+      expect(File(ready.fileName).readAsStringSync(), service.session.sendSlate.json);
+
+      final incoming = File('${files.path}${Platform.pathSeparator}in.tx')..writeAsStringSync('{"id":"in"}');
+      expect((await wallet.receiveFile(incoming.path)).response, '${incoming.path}.response');
+      expect(service.session.receivedSlates.single, '{"id":"in"}');
+      expect(File('${incoming.path}.response').readAsStringSync(), service.session.responseSlate.json);
+
+      final reply = File('${files.path}${Platform.pathSeparator}reply.tx.response')..writeAsStringSync(service.session.responseSlate.json);
+      final tx = await wallet.finalizeFile(reply.path);
+      expect(service.session.finalizedSlates.single, service.session.responseSlate.json);
+      expect(tx.direction, TxDirection.sent);
+
+      final junk = File('${files.path}${Platform.pathSeparator}junk.txt')..writeAsStringSync('hello');
+      await expectLater(wallet.finalizeFile(junk.path), throwsA(isA<DeskError>().having((e) => e.message, 'message', 'Not a transaction file')));
+      await expectLater(wallet.receiveFile('${files.path}/missing.tx'), throwsA(isA<DeskError>()));
+    });
+
+    test('remove wallet checks the password, then deletes only its folder', () async {
+      await expectLater(wallet.removeWallet('legacy-mainnet', WalletRemoval.delete, password: 'wrong-pass-123'), throwsA(isA<DeskError>()));
+      expect(service.deletedWallets, isEmpty);
+    });
+  });
+
+  test('remove wallet with the right password deletes its folder and data', () async {
+    await created();
+    await wallet.removeWallet('legacy-mainnet', WalletRemoval.delete, password: _password);
+    expect(service.deletedWallets, ['${support.path}/wallets/mainnet']);
+    expect(await wallet.wallets(), isEmpty);
+    expect(await secrets.read(DeskStore.walletKey('mainnet')), isNull);
+  });
+
+  test('node and Epicbox choices are saved under the phone keys and reopen the wallet', () async {
+    await created();
+    await wallet.useNode('https://node.epicnet.us:3413');
+    expect(await secrets.read('app.node.mainnet'), 'https://node.epicnet.us:3413');
+    expect((await wallet.status()).node.url, 'https://node.epicnet.us:3413');
+    await wallet.useEpicbox('epicbox.epicnet.us');
+    expect(await secrets.read('app.relay.mainnet'), 'epicbox.epicnet.us');
+    expect((await wallet.status()).epicbox.domain, 'epicbox.epicnet.us');
+    final checked = await wallet.checkNode('https://node.btlabs.uk');
+    expect((checked.health, checked.height, checked.version), (ServiceHealth.ok, 2500000, '3.6.0'));
+    await wallet.addNode(const NodeServer(url: 'http://10.0.0.5:3413', label: 'Home', own: true));
+    expect((await wallet.nodes()).where((n) => n.own).single.label, 'Home');
+  });
+
+  group('server changes reopen the wallet', () {
+    late _Opens opens;
+    late LepicDeskWallet w;
+    const next = 'https://node.epicnet.us:3413';
+
+    setUp(() async {
+      opens = _Opens();
+      w = make(opens);
+      await w.createWallet(name: 'Main', password: _password);
+      expect(await w.unlock(_password), isTrue);
+    });
+
+    tearDown(() => w.dispose());
+
+    test('a node the wallet cannot open on is not saved; the old one is back', () async {
+      opens.refuse = (c) => c.nodeUrl == next;
+      await expectLater(w.useNode(next), throwsA(isA<DeskError>().having((e) => e.locked, 'locked', isFalse).having((e) => e.message, 'message', startsWith('Not changed'))));
+      expect(await secrets.read('app.node.mainnet'), isNull);
+      expect((await w.status()).node.url, isNot(next));
+      expect(await w.epicboxAddress(), opens.session.address, reason: 'open on the old node');
+    });
+
+    test('when the old config fails too, the wallet locks and says so', () async {
+      opens.refuse = (_) => true;
+      await expectLater(w.useNode(next), throwsA(isA<DeskError>().having((e) => e.locked, 'locked', isTrue)));
+      await expectLater(w.balance(), throwsA(isA<DeskError>()));
+      expect(await secrets.read('app.node.mainnet'), isNull);
+    });
+
+    test('a lock during the reopen wins: the new session closes at once', () async {
+      await w.setListening(true);
+      opens.gate = Completer<void>();
+      final change = w.useNode(next);
+      await pumpEventQueue();
+      await w.lock();
+      final disposed = opens.session.disposeCalls;
+      final starts = opens.session.listenerStarts;
+      opens.gate!.complete();
+      await change;
+      expect(opens.session.disposeCalls, disposed + 1);
+      expect(opens.session.listenerStarts, starts, reason: 'no listener on a locked wallet');
+      await expectLater(w.balance(), throwsA(isA<DeskError>()));
+    });
+  });
+
+  group('settings persistence', () {
+    test('DeskSettings and SettingsPrefs survive a restart', () async {
+      final store = DeskStore(secrets);
+      await store.saveSettings(const DeskSettings(theme: ThemeChoice.light, scale: 125, hideAmounts: true, newLookSeen: true));
+      final container = ProviderContainer(overrides: [deskStoreProvider.overrideWithValue(store)]);
+      container.read(settingsPrefsProvider.notifier).set(const SettingsPrefs(epicboxOnStart: false, walletLabel: 'Savings', nodeLabels: {'http://a': 'A'}));
+      await pumpEventQueue();
+      container.dispose();
+      expect(jsonDecode((await secrets.read(DeskStore.prefsKey))!), containsPair('walletLabel', 'Savings'));
+
+      final boot = await DeskBoot.load(store);
+      expect((boot.settings.theme, boot.settings.scale, boot.settings.hideAmounts, boot.settings.newLookSeen), (ThemeChoice.light, 125, true, true));
+      final again = ProviderContainer(overrides: [deskStoreProvider.overrideWithValue(store), deskBootProvider.overrideWithValue(boot)]);
+      addTearDown(again.dispose);
+      final prefs = again.read(settingsPrefsProvider);
+      expect((prefs.epicboxOnStart, prefs.walletLabel), (false, 'Savings'));
+      expect(prefs.nodeLabels, {'http://a': 'A'});
+      expect(again.read(deskProvider).settings.scale, 125);
+    });
+
+    test('a saved setting through the controller lands in the store', () async {
+      final store = DeskStore(secrets);
+      final container = ProviderContainer(overrides: [deskStoreProvider.overrideWithValue(store)]);
+      addTearDown(container.dispose);
+      await container.read(deskProvider.notifier).saveSettings(const DeskSettings(scale: 150));
+      expect((await store.settings()).scale, 150);
+    });
+
+    test('damaged saved settings fall back to the defaults', () async {
+      await secrets.write(DeskStore.settingsKey, 'not json');
+      expect((await DeskStore(secrets).settings()).theme, ThemeChoice.dark);
+    });
+
+    test('saved values of the wrong type fall back one by one', () async {
+      await secrets.write(DeskStore.settingsKey, jsonEncode({'theme': 'light', 'scale': '125', 'hideAmounts': 1, 'newLookSeen': 'yes', 'autoLockMinutes': '5'}));
+      final s = await DeskStore(secrets).settings();
+      const d = DeskSettings();
+      expect((s.theme, s.scale, s.hideAmounts, s.newLookSeen, s.autoLockMinutes), (ThemeChoice.light, d.scale, d.hideAmounts, d.newLookSeen, d.autoLockMinutes));
+      expect(deskSettingsFromJson({'autoLockMinutes': null}).autoLockMinutes, isNull);
+      expect(deskSettingsFromJson({'autoLockMinutes': 30}).autoLockMinutes, 30);
+    });
+  });
+
+  // Every hidden feature stays hidden: no route, row, segment or menu item renders.
+  group('several wallets', () {
+    late _Recording rec;
+    late LepicDeskWallet w;
+    String first() => '${support.path}/wallets/mainnet';
+
+    setUp(() async {
+      rec = _Recording();
+      w = make(rec);
+    });
+
+    tearDown(() => w.dispose());
+
+    /// A wallet's lepic folder and an epic-wallet seed folder, as on a real disk.
+    void fill(String dir) {
+      File('$dir/lepic/wallet.db').createSync(recursive: true);
+      File('$dir/wallet_data/wallet.seed').createSync(recursive: true);
+    }
+
+    test('the first wallet keeps the 0.1.0 folder, a null walletId and the old store key', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      expect(rec.createdConfig!.dataDir, first());
+      expect(rec.createdConfig!.walletId, isNull);
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet'))!), containsPair('name', 'Main'));
+      final ws = await w.wallets();
+      expect((ws.single.id, ws.single.name, ws.single.folder, ws.single.current), ('legacy-mainnet', 'Main', first(), true));
+      expect(File('${support.path}/wallets.json').readAsStringSync(), contains('"legacy-mainnet"'));
+      expect(await w.unlock(_password), isTrue);
+      expect(rec.opened.last.walletId, isNull);
+      expect(rec.opened.last.dataDir, first());
+    });
+
+    test('a 0.1.0 wallet is listed as the first one, under its saved name', () async {
+      rec.existingWallets.add(first());
+      await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester', 'created': 1700000000}));
+      final before = await secrets.read('desk.wallet.mainnet');
+      final ws = await w.wallets();
+      expect((ws.single.id, ws.single.name, ws.single.folder), ('legacy-mainnet', 'Tester', first()));
+      expect(await w.unlock(_password), isTrue);
+      expect(rec.opened.single.dataDir, first());
+      expect(rec.opened.single.walletId, isNull);
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet'))!), containsPair('name', 'Tester'));
+      expect(jsonDecode(before!)['created'], 1700000000);
+    });
+
+    test('a second wallet gets its own folder, walletId and store key, and is selected', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      final firstMeta = await secrets.read('desk.wallet.mainnet');
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      expect(id, matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(rec.createdConfig!.dataDir, '${support.path}/wallets/$id/mainnet');
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('name', 'Savings'));
+      expect(await secrets.read('desk.wallet.mainnet'), firstMeta, reason: 'the first wallet is not touched');
+      final ws = await w.wallets();
+      expect(ws.map((e) => e.name), ['Main', 'Savings']);
+      expect(ws.where((e) => e.current).single.id, id);
+    });
+
+    test('a folder written into wallets.json by hand is never opened', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      final list = File('${support.path}/wallets.json');
+      final elsewhere = '${support.path}/elsewhere/.epic/main';
+      list.writeAsStringSync(list.readAsStringSync().replaceAll('${support.path}/wallets/$id/mainnet', elsewhere));
+      final again = make(rec);
+      addTearDown(again.dispose);
+      await again.selectWallet(id);
+      expect(await again.unlock(_password), isTrue);
+      expect(rec.opened.last.dataDir, '${support.path}/wallets/$id/mainnet');
+      expect(Directory(elsewhere).existsSync(), isFalse);
+    });
+
+    test('unlock opens the selected wallet and remembers it', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      await w.selectWallet('legacy-mainnet');
+      expect(await w.unlock(_password), isTrue);
+      expect((rec.opened.last.dataDir, rec.opened.last.walletId), (first(), null));
+      expect((await w.account()).name, 'Main');
+      await w.selectWallet(id);
+      expect(await w.unlock(_password), isTrue);
+      expect((rec.opened.last.dataDir, rec.opened.last.walletId), ('${support.path}/wallets/$id/mainnet', id));
+      expect((await w.account()).id, id);
+      expect((await w.wallets()).where((e) => e.current).single.id, id);
+      await expectLater(w.selectWallet('nope'), throwsA(isA<DeskError>()));
+      // Next start: the wallet opened last comes first.
+      final again = make(rec);
+      addTearDown(again.dispose);
+      expect((await again.wallets()).where((e) => e.current).single.id, id);
+    });
+
+    test('rename changes the list and the wallet name, and refuses a bad label', () async {
+      await w.createWallet(name: '', password: _password);
+      await w.createWallet(name: '', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Wallet 2']);
+      await w.renameWallet(id, '  Savings ');
+      expect((await w.wallets()).last.name, 'Savings');
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('name', 'Savings'));
+      await expectLater(w.renameWallet(id, ''), throwsA(isA<DeskError>()));
+      await expectLater(w.renameWallet(id, 'x' * 33), throwsA(isA<DeskError>()));
+    });
+
+    test('remove from list keeps every file; Add back returns it under its name', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      final dir = '${support.path}/wallets/$id/mainnet';
+      fill(dir);
+      await w.removeWallet(id, WalletRemoval.list);
+      expect(rec.deletedWallets, isEmpty);
+      expect(File('$dir/lepic/wallet.db').existsSync(), isTrue);
+      expect(await secrets.read('desk.wallet.mainnet.$id'), isNotNull);
+      expect((await w.wallets()).map((e) => e.id), ['legacy-mainnet']);
+      final removed = await w.findRemoved();
+      expect((removed.single.id, removed.single.name), (id, 'Savings'));
+      await w.addBack(id);
+      expect((await w.wallets()).map((e) => e.name), ['Main', 'Savings']);
+    });
+
+    test('the first wallet removed from the list stays off after a restart until added back', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      await w.removeWallet('legacy-mainnet', WalletRemoval.list);
+      expect(rec.deletedWallets, isEmpty);
+      final again = make(rec);
+      addTearDown(again.dispose);
+      expect((await again.wallets()).map((e) => e.name), ['Savings']);
+      expect((await again.findRemoved()).single.id, 'legacy-mainnet');
+      await again.addBack('legacy-mainnet');
+      expect((await again.wallets()).map((e) => e.name), unorderedEquals(['Main', 'Savings']));
+    });
+
+    test('delete removes only that wallet\'s lepic folder, never wallet_data or the first wallet', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      final dir = '${support.path}/wallets/$id/mainnet';
+      fill(first());
+      fill(dir);
+      final firstMeta = await secrets.read('desk.wallet.mainnet');
+      await w.selectWallet(id);
+      expect(await w.unlock(_password), isTrue);
+      await w.removeWallet(id, WalletRemoval.delete, password: _password);
+      expect(rec.deletedWallets, [dir]);
+      expect(Directory('$dir/lepic').existsSync(), isFalse);
+      expect(File('$dir/wallet_data/wallet.seed').existsSync(), isTrue);
+      expect(File('${first()}/lepic/wallet.db').existsSync(), isTrue);
+      expect(File('${first()}/wallet_data/wallet.seed').existsSync(), isTrue);
+      expect(await secrets.read('desk.wallet.mainnet.$id'), isNull);
+      expect(await secrets.read('desk.wallet.mainnet'), firstMeta);
+      expect((await w.wallets()).map((e) => e.id), ['legacy-mainnet']);
+    });
+
+    test('removing the open wallet needs its password and locks it first', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      expect(await w.unlock(_password), isTrue);
+      await expectLater(w.removeWallet(id, WalletRemoval.delete), throwsA(isA<DeskError>()));
+      await expectLater(w.removeWallet(id, WalletRemoval.delete, password: 'wrong-pass-123'), throwsA(isA<DeskError>()));
+      expect(rec.deletedWallets, isEmpty);
+      expect(await w.epicboxAddress(), rec.session.address, reason: 'still open after a refused delete');
+      await w.removeWallet(id, WalletRemoval.delete, password: _password);
+      await expectLater(w.balance(), throwsA(isA<DeskError>()));
+      expect(rec.deletedWallets, ['${support.path}/wallets/$id/mainnet']);
+      expect((await w.wallets()).single.current, isTrue);
+    });
+
+    test('deleting the first wallet while it is open leaves the second one\'s keys and folder', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      final dir = '${support.path}/wallets/$id/mainnet';
+      fill(first());
+      fill(dir);
+      await w.selectWallet('legacy-mainnet');
+      expect(await w.unlock(_password), isTrue);
+      await w.removeWallet('legacy-mainnet', WalletRemoval.delete, password: _password);
+      expect(rec.deletedWallets, [first()]);
+      expect(await secrets.read('desk.wallet.mainnet'), isNull);
+      expect(await secrets.read('desk.wallet.mainnet.$id'), isNotNull);
+      expect(File('$dir/lepic/wallet.db').existsSync(), isTrue);
+      expect((await w.wallets()).map((e) => e.id), [id]);
+    });
+
+    test('a wallet that is not open cannot be deleted, but can be removed from the list', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      final dir = '${support.path}/wallets/$id/mainnet';
+      fill(dir);
+      expect(await w.unlock(_password), isTrue); // Savings is selected: it is the open one
+      await expectLater(
+        w.removeWallet('legacy-mainnet', WalletRemoval.delete, password: _password),
+        throwsA(isA<DeskError>().having((e) => e.message, 'message', 'Open the wallet to delete it')),
+      );
+      await expectLater(w.removeWallet('legacy-mainnet', WalletRemoval.delete), throwsA(isA<DeskError>()));
+      expect(rec.deletedWallets, isEmpty);
+      expect((await w.wallets()).map((e) => e.id), ['legacy-mainnet', id]);
+      await w.removeWallet('legacy-mainnet', WalletRemoval.list);
+      expect((await w.wallets()).map((e) => e.id), [id]);
+    });
+
+    test('a failed delete of the open wallet still locks it', () async {
+      final bad = _DeleteFails();
+      final f = make(bad);
+      addTearDown(f.dispose);
+      await f.createWallet(name: 'Main', password: _password);
+      await f.createWallet(name: 'Savings', password: _password);
+      final id = bad.createdConfig!.walletId!;
+      expect(await f.unlock(_password), isTrue);
+      await expectLater(f.removeWallet(id, WalletRemoval.delete, password: _password), throwsA(isA<DeskError>()));
+      await expectLater(f.balance(), throwsA(isA<DeskError>()), reason: 'locked, not open over a failed removal');
+    });
+
+    test('creating a wallet while another is open keeps the open one marked current', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      expect(await w.unlock(_password), isTrue);
+      await w.createWallet(name: 'Savings', password: _password);
+      final ws = await w.wallets();
+      expect(ws.map((e) => e.name), ['Main', 'Savings']);
+      expect(ws.where((e) => e.current).single.id, 'legacy-mainnet');
+      await w.restoreWallet(name: 'Third', password: _password, phrase: rec.phrase.split(' '));
+      expect((await w.wallets()).where((e) => e.current).single.id, 'legacy-mainnet');
+    });
+
+    test('a node change with the second wallet open reopens that wallet, not the first', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      expect(await w.unlock(_password), isTrue);
+      await w.useNode('https://node.epicnet.us:3413');
+      expect((rec.opened.last.walletId, rec.opened.last.dataDir), (id, '${support.path}/wallets/$id/mainnet'));
+      await w.useEpicbox('epicbox.epicnet.us');
+      expect((rec.opened.last.walletId, rec.opened.last.dataDir), (id, '${support.path}/wallets/$id/mainnet'));
+      expect((await w.account()).id, id);
+    });
+
+    test('favourites are kept per wallet', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      await w.selectWallet('legacy-mainnet');
+      expect(await w.unlock(_password), isTrue);
+      await w.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      expect((await w.contacts()).single.favourite, isTrue);
+      expect(await secrets.read('desk.favourites'), isNotNull);
+      await w.selectWallet(id);
+      expect(await w.unlock(_password), isTrue);
+      expect((await w.contacts()).single.favourite, isFalse, reason: 'wallet 2 has not marked it');
+      expect(await secrets.read('desk.favourites.$id'), isNull);
+      final firstFavourites = await secrets.read('desk.favourites');
+      await w.saveContact(Contact(id: (await w.contacts()).single.id, name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      expect(await secrets.read('desk.favourites.$id'), isNotNull);
+      expect(await secrets.read('desk.favourites'), firstFavourites);
+    });
+
+    test('a scan that ends after a switch clears the flag of the wallet it ran for', () async {
+      final session = _GatedScan();
+      final g = _Recording();
+      final gw = make(core.FakeWalletService(password: _password, session: session));
+      addTearDown(gw.dispose);
+      await gw.createWallet(name: 'Main', password: _password);
+      await gw.restoreWallet(name: 'Savings', password: _password, phrase: g.phrase.split(' '));
+      final id = (await gw.wallets()).last.id;
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('scanPending', true));
+      expect(await gw.unlock(_password), isTrue); // Savings: the scan starts and waits
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await gw.lock();
+      await gw.selectWallet('legacy-mainnet');
+      expect(await gw.unlock(_password), isTrue);
+      session.gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('scanPending', false));
+      expect(jsonDecode((await secrets.read('desk.wallet.mainnet'))!).containsKey('scanPending'), isFalse);
+    });
+
+    group('a wallet list this version cannot write', () {
+      File list() => File('${support.path}/wallets.json');
+
+      test('a newer wallets.json still lists and opens the first wallet', () async {
+        rec.existingWallets.add(first());
+        await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester'}));
+        list().writeAsStringSync(jsonEncode({'version': 2, 'wallets': []}));
+        final ws = await w.wallets();
+        expect((ws.single.id, ws.single.name), ('legacy-mainnet', 'Tester'));
+        expect(await w.unlock(_password), isTrue);
+        await expectLater(
+          w.renameWallet('legacy-mainnet', 'Other'),
+          throwsA(isA<DeskError>().having((e) => e.message, 'message', 'Update the app to change the list')),
+        );
+      });
+
+      test('a newer wallets.json does not bring back a first wallet removed from the list', () async {
+        rec.existingWallets.add(first());
+        await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester', 'unlisted': true}));
+        list().writeAsStringSync(jsonEncode({'version': 2, 'wallets': []}));
+        expect(await w.wallets(), isEmpty);
+      });
+
+      test('an unreadable wallets.json lists the first wallet unless it was removed', () async {
+        rec.existingWallets.add(first());
+        await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester'}));
+        Directory(list().path).createSync(); // a folder where the file goes
+        expect((await w.wallets()).single.id, 'legacy-mainnet');
+        await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester', 'unlisted': true}));
+        expect(await w.wallets(), isEmpty);
+      });
+
+      test('a damaged wallets.json does not bring back a first wallet removed from the list', () async {
+        rec.existingWallets.add(first());
+        Directory('${first()}/lepic').createSync(recursive: true);
+        await secrets.write('desk.wallet.mainnet', jsonEncode({'name': 'Tester', 'unlisted': true}));
+        list().writeAsStringSync('not json');
+        expect(await w.wallets(), isEmpty);
+      });
+    });
+
+    test('a wallet that fails to be made leaves no half-made folder', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      rec.createError = const core.WalletError(kind: core.WalletErrorKind.io, message: 'disk full');
+      await expectLater(w.createWallet(name: 'Savings', password: _password), throwsA(isA<DeskError>()));
+      expect(rec.deletedWallets.length, 1, reason: 'the new entry went through the registry delete path');
+      expect(rec.deletedWallets.single, isNot(first()));
+    });
+
+    test('a wallet whose folder is gone is flagged', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      await w.createWallet(name: 'Savings', password: _password);
+      final id = rec.createdConfig!.walletId!;
+      await Directory('${support.path}/wallets/$id').delete(recursive: true);
+      final ws = await w.wallets();
+      expect(ws.firstWhere((e) => e.id == id).missing, isTrue);
+      expect(ws.firstWhere((e) => e.id == 'legacy-mainnet').missing, isFalse);
+    });
+
+    test('a wallet the core refuses to make leaves no entry', () async {
+      await w.createWallet(name: 'Main', password: _password);
+      rec.createError = const core.WalletError(kind: core.WalletErrorKind.io, message: 'disk full');
+      await expectLater(w.createWallet(name: 'Savings', password: _password), throwsA(isA<DeskError>()));
+      expect((await w.wallets()).map((e) => e.name), ['Main']);
+      expect(Directory('${support.path}/wallets').listSync().map((e) => e.path.split('/').last), ['mainnet']);
+    });
+  });
+
+  group('hidden features', () {
+    Future<void> pump(WidgetTester tester, DeskRoute route) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: deskScreen(DeskLocation(route)))),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    Future<void> done(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    }
+
+    testWidgets('welcome offers the import, no folder or network choice', (tester) async {
+      await pump(tester, DeskRoute.welcome);
+      expect(find.text('Import wallets'), findsOneWidget);
+      expect(find.text('Advanced'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('settings list All wallets; node has no built-in node', (tester) async {
+      await pump(tester, DeskRoute.settingsNode);
+      expect(find.text('All wallets'), findsOneWidget);
+      expect(find.text('Sync in background'), findsNothing);
+      expect(find.textContaining('last block'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('receiving has the HTTP listener, no Tor', (tester) async {
+      await pump(tester, DeskRoute.settingsReceiving);
+      expect(find.text('HTTP listener'), findsOneWidget);
+      expect(find.text('Tor'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('send has Direct (HTTP only), no Dandelion++', (tester) async {
+      await pump(tester, DeskRoute.send);
+      expect(find.text('Direct'), findsOneWidget);
+      expect(find.textContaining('Dandelion'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('receive has the HTTP address, no Tor address', (tester) async {
+      await pump(tester, DeskRoute.receive);
+      expect(find.text('HTTP address'), findsOneWidget);
+      expect(find.text('Tor address'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('activity has no Outputs tab; account no password change', (tester) async {
+      await pump(tester, DeskRoute.activity);
+      expect(find.text('Outputs'), findsNothing);
+      await done(tester);
+      await pump(tester, DeskRoute.settingsAccount);
+      expect(find.text('Change password…'), findsNothing);
+      expect(find.text('Delete…'), findsOneWidget);
+      await done(tester);
+    });
+
+    testWidgets('rescan has no repair option or Stop', (tester) async {
+      await pump(tester, DeskRoute.settingsRescan);
+      expect(find.text('Delete unconfirmed transactions'), findsNothing);
+      await done(tester);
+    });
+  });
+}

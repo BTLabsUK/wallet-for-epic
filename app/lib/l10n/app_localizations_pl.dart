@@ -1,0 +1,3886 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Polish (`pl`).
+class AppLocalizationsPl extends AppLocalizations {
+  AppLocalizationsPl([String locale = 'pl']) : super(locale);
+
+  @override
+  String get appTitle => 'Epic Cash Wallet';
+
+  @override
+  String get commonCancel => 'Anuluj';
+
+  @override
+  String get commonClose => 'Zamknij';
+
+  @override
+  String get noticeLevelInfo => 'Informacja';
+
+  @override
+  String get noticeLevelSuccess => 'Gotowe';
+
+  @override
+  String get noticeLevelWarning => 'Ostrzeżenie';
+
+  @override
+  String get noticeLevelError => 'Błąd';
+
+  @override
+  String get commonContinue => 'Dalej';
+
+  @override
+  String get commonCopy => 'Kopiuj';
+
+  @override
+  String get commonDelete => 'Usuń';
+
+  @override
+  String get commonDone => 'Gotowe';
+
+  @override
+  String get commonError => 'Błąd';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String get commonPaste => 'Wklej';
+
+  @override
+  String get commonRetry => 'Ponów';
+
+  @override
+  String get commonSave => 'Zapisz';
+
+  @override
+  String get commonShare => 'Udostępnij';
+
+  @override
+  String get commonUnknown => 'Nieznane';
+
+  @override
+  String get passwordShow => 'Pokaż hasło';
+
+  @override
+  String get passwordHide => 'Ukryj hasło';
+
+  @override
+  String get slateCopyTooltip => 'Kopiuj tekst transakcji';
+
+  @override
+  String get slateCopied => 'Skopiowano tekst transakcji';
+
+  @override
+  String get slatePastedTitle => 'Wklejona płatność';
+
+  @override
+  String get slateCopyReply => 'Kopiuj odpowiedź';
+
+  @override
+  String get biometricPromptTitle => 'Odblokuj portfel';
+
+  @override
+  String get biometricPromptSubtitle => 'Potwierdź odciskiem palca lub twarzą';
+
+  @override
+  String get biometricPromptUsePin => 'Użyj kodu PIN';
+
+  @override
+  String get amountEnterExample => 'Wpisz kwotę, np. 1,5';
+
+  @override
+  String amountTooManyDecimals(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Maksymalnie $count miejsca po przecinku',
+      many: 'Maksymalnie $count miejsc po przecinku',
+      few: 'Maksymalnie $count miejsca po przecinku',
+      one: 'Maksymalnie $count miejsce po przecinku',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dateWithTime(String date, String time) {
+    return '$date, $time';
+  }
+
+  @override
+  String get dateToday => 'Dzisiaj';
+
+  @override
+  String get dateYesterday => 'Wczoraj';
+
+  @override
+  String get txMiningReward => 'Nagroda za wydobycie';
+
+  @override
+  String get txRestoredFunds => 'Odzyskane środki';
+
+  @override
+  String get txOutgoingPayment => 'Płatność wychodząca';
+
+  @override
+  String get txIncomingPayment => 'Płatność przychodząca';
+
+  @override
+  String get txStatusWaitingRecipient => 'Czeka na odbiorcę';
+
+  @override
+  String get txStatusWaitingSender => 'Czeka na nadawcę';
+
+  @override
+  String txStatusConfirming(int count, int target) {
+    return 'Potwierdzanie $count/$target';
+  }
+
+  @override
+  String get txStatusCompleted => 'Zakończona';
+
+  @override
+  String get txStatusCancelled => 'Anulowana';
+
+  @override
+  String get txStatusFromBackup => 'Z kopii, stan nieznany';
+
+  @override
+  String get txIconCancelled => 'Anulowana';
+
+  @override
+  String get txIconIncoming => 'Przychodząca';
+
+  @override
+  String get txIconOutgoing => 'Wychodząca';
+
+  @override
+  String get txSpokenHiddenAmount => 'ukryta kwota';
+
+  @override
+  String txSpokenMiningReward(String amount) {
+    return 'Nagroda za wydobycie: $amount';
+  }
+
+  @override
+  String txSpokenRestoredFunds(String amount) {
+    return 'Odzyskane środki: $amount';
+  }
+
+  @override
+  String txSpokenCancelledSend(String amount) {
+    return 'Anulowana wysyłka: $amount';
+  }
+
+  @override
+  String txSpokenCancelledSendTo(String amount, String who) {
+    return 'Anulowana wysyłka: $amount, odbiorca: $who';
+  }
+
+  @override
+  String txSpokenCancelledReceive(String amount) {
+    return 'Anulowany odbiór: $amount';
+  }
+
+  @override
+  String txSpokenCancelledReceiveFrom(String amount, String who) {
+    return 'Anulowany odbiór: $amount, nadawca: $who';
+  }
+
+  @override
+  String txSpokenSending(String amount) {
+    return 'Wysyłanie: $amount';
+  }
+
+  @override
+  String txSpokenSendingTo(String amount, String who) {
+    return 'Wysyłanie: $amount, odbiorca: $who';
+  }
+
+  @override
+  String txSpokenReceiving(String amount) {
+    return 'Odbieranie: $amount';
+  }
+
+  @override
+  String txSpokenReceivingFrom(String amount, String who) {
+    return 'Odbieranie: $amount, nadawca: $who';
+  }
+
+  @override
+  String txSpokenSent(String amount) {
+    return 'Wysłano: $amount';
+  }
+
+  @override
+  String txSpokenSentTo(String amount, String who) {
+    return 'Wysłano: $amount, odbiorca: $who';
+  }
+
+  @override
+  String txSpokenReceived(String amount) {
+    return 'Odebrano: $amount';
+  }
+
+  @override
+  String txSpokenReceivedFrom(String amount, String who) {
+    return 'Odebrano: $amount, nadawca: $who';
+  }
+
+  @override
+  String txSpokenRow(String what, String status, String date) {
+    return '$what, $status, $date';
+  }
+
+  @override
+  String get errorInvalidMnemonic =>
+      'Fraza odzyskiwania jest nieprawidłowa. Sprawdź każde słowo i ich kolejność.';
+
+  @override
+  String get errorWrongPassword => 'Nieprawidłowe hasło.';
+
+  @override
+  String get errorWalletAlreadyExists => 'Portfel dla tej sieci już istnieje.';
+
+  @override
+  String get errorWalletNotFound => 'Nie znaleziono portfela dla tej sieci.';
+
+  @override
+  String get errorNodeUnreachable =>
+      'Nie można połączyć się z węzłem. Sprawdź adres URL węzła i połączenie z internetem.';
+
+  @override
+  String get errorNotEnoughFunds =>
+      'Za mało dostępnych środków na tę kwotę wraz z opłatą.';
+
+  @override
+  String get errorInvalidSlate =>
+      'Ten tekst transakcji nie pasuje do tego kroku. Sprawdź, czy wklejono go w całości.';
+
+  @override
+  String get errorInvalidInput => 'Nieprawidłowe dane.';
+
+  @override
+  String get errorTransportFailed => 'Nie udało się połączyć z odbiorcą.';
+
+  @override
+  String get errorChainBusy =>
+      'Portfel jest jeszcze zajęty w drugiej sieci. Poczekaj chwilę i spróbuj ponownie albo zamknij i ponownie otwórz aplikację.';
+
+  @override
+  String get errorWalletBusy =>
+      'Portfel kończy jeszcze zadanie. Spróbuj ponownie za chwilę.';
+
+  @override
+  String get errorPaymentExpired =>
+      'Odpowiedź na tę płatność nadeszła za późno, więc płatność anulowano. Nic nie zostało wysłane.';
+
+  @override
+  String get errorIo => 'Nie można odczytać ani zapisać plików portfela.';
+
+  @override
+  String get errorOther => 'Błąd portfela.';
+
+  @override
+  String get errorScanFailed => 'Skanowanie nie powiodło się.';
+
+  @override
+  String get errorUnexpected => 'Nieoczekiwany błąd. Spróbuj ponownie.';
+
+  @override
+  String get errorHistoryNotOurs =>
+      'To nie jest plik historii wyeksportowany z tej aplikacji.';
+
+  @override
+  String get errorHistoryNewer =>
+      'Ten plik historii utworzono w nowszej wersji aplikacji.';
+
+  @override
+  String get errorHistoryDamaged => 'Ten plik historii jest uszkodzony.';
+
+  @override
+  String get errorHistoryOtherWallet =>
+      'Ten plik historii należy do innego portfela.';
+
+  @override
+  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
+    return 'Ten plik historii pochodzi z sieci $fileNetwork, a ten portfel działa w sieci $walletNetwork.';
+  }
+
+  @override
+  String get networkMainnet => 'Mainnet';
+
+  @override
+  String get networkFloonet => 'Floonet';
+
+  @override
+  String get networkUsernet => 'Usernet';
+
+  @override
+  String get networkMainnetDescription => 'Prawdziwa sieć Epic Cash.';
+
+  @override
+  String get networkFloonetDescription =>
+      'Publiczna sieć testowa do wypróbowania aplikacji. Jej monety nie mają wartości; darmowe można zdobyć na floo-explorer.btlabs.uk.';
+
+  @override
+  String get networkUsernetDescription =>
+      'Sieć testowa działająca na tym komputerze, dla programistów.';
+
+  @override
+  String networkTestSuffix(String network) {
+    return ' ($network, monety testowe)';
+  }
+
+  @override
+  String get autoLockNever => 'Nigdy';
+
+  @override
+  String get autoLockImmediately => 'Natychmiast';
+
+  @override
+  String autoLockAfterMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Po $minutes minuty',
+      many: 'Po $minutes minutach',
+      few: 'Po $minutes minutach',
+      one: 'Po $minutes minucie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanStarting => 'Rozpoczynanie skanowania';
+
+  @override
+  String scanProgress(int percent) {
+    return 'Skanowanie łańcucha ($percent%)';
+  }
+
+  @override
+  String get scanComplete => 'Skanowanie zakończone';
+
+  @override
+  String get languageSetting => 'Język';
+
+  @override
+  String get languageSystem => 'Język systemu';
+
+  @override
+  String get currencyUsd => 'Dolar amerykański';
+
+  @override
+  String get currencyEur => 'Euro';
+
+  @override
+  String get currencyGbp => 'Funt brytyjski';
+
+  @override
+  String get currencyBtc => 'Bitcoin';
+
+  @override
+  String get currencyJpy => 'Jen japoński';
+
+  @override
+  String get currencyCny => 'Juan chiński';
+
+  @override
+  String get currencyCad => 'Dolar kanadyjski';
+
+  @override
+  String get currencyAud => 'Dolar australijski';
+
+  @override
+  String get currencyChf => 'Frank szwajcarski';
+
+  @override
+  String get currencyInr => 'Rupia indyjska';
+
+  @override
+  String get currencyBrl => 'Real brazylijski';
+
+  @override
+  String get currencyKrw => 'Won południowokoreański';
+
+  @override
+  String get currencyPln => 'Polski złoty';
+
+  @override
+  String get currencyTry => 'Lira turecka';
+
+  @override
+  String txDetailsWaitingTooLong(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Płatność czeka już $days dnia. Serwer epicbox usuwa płatności po 7 dniach, więc tej nie da się już dokończyć. Anuluj ją, aby odblokować środki, a potem wyślij ponownie.',
+      many:
+          'Płatność czeka już $days dni. Serwer epicbox usuwa płatności po 7 dniach, więc tej nie da się już dokończyć. Anuluj ją, aby odblokować środki, a potem wyślij ponownie.',
+      few:
+          'Płatność czeka już $days dni. Serwer epicbox usuwa płatności po 7 dniach, więc tej nie da się już dokończyć. Anuluj ją, aby odblokować środki, a potem wyślij ponownie.',
+      one:
+          'Płatność czeka już $days dzień. Serwer epicbox usuwa płatności po 7 dniach, więc tej nie da się już dokończyć. Anuluj ją, aby odblokować środki, a potem wyślij ponownie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txDetailsWaitingEpicbox =>
+      'Wysłano na serwer epicbox odbiorcy. Płatność zakończy się, gdy portfel odbiorcy połączy się z siecią. Do tego czasu lub do anulowania środki pozostaną zablokowane.';
+
+  @override
+  String get txDetailsWaitingRecipient =>
+      'Oczekiwanie, aż odbiorca odeśle plik transakcji. Do tego czasu lub do anulowania środki pozostaną zablokowane.';
+
+  @override
+  String get txDetailsWaitingSender =>
+      'Ta płatność została przyjęta. Zakończy się, gdy nadawca ją sfinalizuje i opublikuje w sieci.';
+
+  @override
+  String get txDetailsPublished =>
+      'Opublikowano w sieci. Oczekiwanie na pierwsze potwierdzenie.';
+
+  @override
+  String get txDetailsWaitingConfirmation =>
+      'Oczekiwanie na potwierdzenie przez sieć.';
+
+  @override
+  String txDetailsConfirmingMinutes(
+    String height,
+    int count,
+    int target,
+    int minutes,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target potwierdzenia',
+      many: '$target potwierdzeń',
+      few: '$target potwierdzeń',
+      one: '$target potwierdzenia',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minuty',
+      many: '$minutes minut',
+      few: '$minutes minuty',
+      one: '$minutes minutę',
+    );
+    return 'W bloku $height. $count z $_temp0; pełne potwierdzenie za około $_temp1.';
+  }
+
+  @override
+  String txDetailsConfirmingHours(
+    String height,
+    int count,
+    int target,
+    int hours,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target potwierdzenia',
+      many: '$target potwierdzeń',
+      few: '$target potwierdzeń',
+      one: '$target potwierdzenia',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours godziny',
+      many: '$hours godzin',
+      few: '$hours godziny',
+      one: '$hours godzinę',
+    );
+    return 'W bloku $height. $count z $_temp0; pełne potwierdzenie za około $_temp1.';
+  }
+
+  @override
+  String txDetailsConfirmingDays(
+    String height,
+    int count,
+    int target,
+    int days,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: '$target potwierdzenia',
+      many: '$target potwierdzeń',
+      few: '$target potwierdzeń',
+      one: '$target potwierdzenia',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dni',
+      few: '$days dni',
+      one: '$days dzień',
+    );
+    return 'W bloku $height. $count z $_temp0; pełne potwierdzenie za około $_temp1.';
+  }
+
+  @override
+  String get txDetailsCompleted => 'Płatność zakończona.';
+
+  @override
+  String txDetailsCompletedInBlock(String height) {
+    return 'Płatność zakończona w bloku $height.';
+  }
+
+  @override
+  String get txDetailsCancelledByUser =>
+      'Anulowano. Nic nie zostało wysłane, a środki są znów dostępne.';
+
+  @override
+  String get txDetailsCancelledReleased =>
+      'Sieć nie przyjęła tej płatności, więc jej środki zostały zwolnione. Przed ponownym wysłaniem sprawdź, czy odbiorca jej nie otrzymał.';
+
+  @override
+  String get txDetailsCancelledNotOnChain =>
+      'Płatność nie trafiła do sieci w ciągu 14 dni, więc portfel ją anulował. Przed ponownym wysłaniem sprawdź, czy odbiorca jej nie otrzymał.';
+
+  @override
+  String get txDetailsCancelledUnanswered =>
+      'Odbiorca nie odpowiedział w ciągu 14 dni, więc portfel anulował płatność. Nic nie zostało wysłane, a środki są znów dostępne.';
+
+  @override
+  String get txDetailsCancelledLateAnswer =>
+      'Odbiorca odpowiedział po upływie 14 dni, więc portfel anulował płatność, zamiast ją dokończyć. Nic nie zostało wysłane, a środki są znów dostępne.';
+
+  @override
+  String get txDetailsCancelledUndelivered =>
+      'Nie udało się dostarczyć płatności do odbiorcy, więc portfel od razu ją anulował. Nic nie zostało wysłane, a środki są znów dostępne.';
+
+  @override
+  String get txDetailsCancelledIncoming => 'Anulowano. Ta płatność nie dotrze.';
+
+  @override
+  String get txDetailsFromBackup =>
+      'Ta płatność pochodzi z kopii historii i nie była zakończona, gdy kopię tworzono. Ten portfel nie ma własnego zapisu tej płatności, więc nie wie, czy się zakończyła. Nic nie jest zablokowane.';
+
+  @override
+  String txDetailsCancelsAtBlock(String height) {
+    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height.';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minuty',
+      many: '$minutes minut',
+      few: '$minutes minuty',
+      one: '$minutes minutę',
+    );
+    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours godziny',
+      many: '$hours godzin',
+      few: '$hours godziny',
+      one: '$hours godzinę',
+    );
+    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+  }
+
+  @override
+  String txDetailsCancelsAtBlockInDays(String height, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dni',
+      few: '$days dni',
+      one: '$days dzień',
+    );
+    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+  }
+
+  @override
+  String txDetailsExpiredAtBlock(String height) {
+    return 'Wygasła w bloku $height. Portfel anuluje ją przy następnym odświeżeniu.';
+  }
+
+  @override
+  String get txDetailsTitle => 'Płatność';
+
+  @override
+  String get txDetailsLoading => 'Wczytywanie';
+
+  @override
+  String get txDetailsGone => 'Tej płatności nie ma już w portfelu.';
+
+  @override
+  String get txDetailsWorking => 'Przetwarzanie';
+
+  @override
+  String get txDetailsAmountHidden => 'Kwota ukryta';
+
+  @override
+  String get txDetailsNotConfirmedYet => 'Jeszcze niepotwierdzona';
+
+  @override
+  String get txDetailsStuckBody =>
+      'Sieć jeszcze nie przyjęła tej płatności. Ponowne rozgłoszenie jest bezpieczne. Ta sama płatność nie może przejść dwa razy.';
+
+  @override
+  String get txDetailsBroadcastAgain => 'Rozgłoś ponownie';
+
+  @override
+  String get txDetailsBroadcastAgainDone =>
+      'Rozgłoszono ponownie. Płatność powinna zostać potwierdzona w ciągu kilku minut.';
+
+  @override
+  String get txDetailsRefusedBody =>
+      'Sieć odrzuciła tę płatność i nigdy nie trafiła ona do łańcucha. Możesz zwolnić zablokowane przez nią środki.';
+
+  @override
+  String get txDetailsReleaseFunds => 'Zwolnij środki';
+
+  @override
+  String get txDetailsReleaseTitle => 'Zwolnić środki?';
+
+  @override
+  String get txDetailsReleaseBody =>
+      'Użyj tej opcji tylko wtedy, gdy płatność nigdy nie zostanie potwierdzona. Jeśli jednak zostanie, saldo może być błędne do czasu ponownego skanowania.';
+
+  @override
+  String get txDetailsReleaseKeepWaiting => 'Czekaj dalej';
+
+  @override
+  String get txDetailsFundsReleased => 'Środki zwolnione';
+
+  @override
+  String get txDetailsCancelPayment => 'Anuluj płatność';
+
+  @override
+  String get txDetailsCancelTitle => 'Anulować płatność?';
+
+  @override
+  String get txDetailsCancelReceiveBody =>
+      'Nadawca może jeszcze dokończyć tę płatność. Jeśli zrobi to po anulowaniu, płatność nie będzie widoczna do czasu ponownego skanowania.';
+
+  @override
+  String get txDetailsCancelSendBody =>
+      'Anulować tę płatność i odblokować jej środki? Zrób to tylko wtedy, gdy odbiorca jej nie sfinalizował.';
+
+  @override
+  String get txDetailsCancelKeep => 'Zachowaj';
+
+  @override
+  String get txDetailsPaymentCancelled => 'Płatność anulowana';
+
+  @override
+  String get txDetailsDate => 'Data';
+
+  @override
+  String get txDetailsCreated => 'Utworzono';
+
+  @override
+  String get txDetailsSentTo => 'Wysłano do';
+
+  @override
+  String get txDetailsReceivedFrom => 'Otrzymano od';
+
+  @override
+  String get txDetailsCopyAddress => 'Kopiuj adres';
+
+  @override
+  String get txDetailsAddressCopied => 'Skopiowano adres';
+
+  @override
+  String get txDetailsAddToContacts => 'Dodaj do kontaktów';
+
+  @override
+  String get txDetailsSendAgain => 'Wyślij ponownie';
+
+  @override
+  String get txDetailsFee => 'Opłata';
+
+  @override
+  String get txDetailsNoteLabel => 'Notatka';
+
+  @override
+  String get txDetailsPrivateNoteLabel =>
+      'Prywatna notatka, tylko na tym urządzeniu';
+
+  @override
+  String get txDetailsMessageFromSender => 'Wiadomość od nadawcy';
+
+  @override
+  String get txDetailsMessageFromRecipient => 'Wiadomość od odbiorcy';
+
+  @override
+  String get txDetailsYourMessage => 'Twoja wiadomość';
+
+  @override
+  String get txDetailsNoNote =>
+      'Brak notatki. Dodaj ją, aby pamiętać, czego dotyczyła płatność.';
+
+  @override
+  String get txDetailsAddNote => 'Dodaj notatkę';
+
+  @override
+  String get txDetailsEditNote => 'Edytuj notatkę';
+
+  @override
+  String get txDetailsNoteDialogTitle => 'Notatka';
+
+  @override
+  String get txDetailsNoteHelper =>
+      'Tylko na tym urządzeniu i w kopiach historii.';
+
+  @override
+  String get txDetailsNoteSaved => 'Zapisano notatkę';
+
+  @override
+  String get txDetailsNoteRemoved => 'Usunięto notatkę';
+
+  @override
+  String get txDetailsExplorerLink => 'Kopiuj link do eksploratora';
+
+  @override
+  String get txDetailsExplorerLinkCopy => 'Kopiuj link do eksploratora';
+
+  @override
+  String get txDetailsLinkCopied => 'Skopiowano link';
+
+  @override
+  String get txDetailsTechnical => 'Szczegóły techniczne';
+
+  @override
+  String get txDetailsBlockHeight => 'Wysokość bloku';
+
+  @override
+  String get txDetailsSlateId => 'ID slate';
+
+  @override
+  String get txDetailsSlateIdCopy => 'Kopiuj ID slate';
+
+  @override
+  String get txDetailsSlateIdCopied => 'Skopiowano ID slate';
+
+  @override
+  String get txDetailsKernel => 'Kernel';
+
+  @override
+  String get txDetailsKernelCopy => 'Kopiuj kernel';
+
+  @override
+  String get txDetailsKernelCopied => 'Skopiowano kernel';
+
+  @override
+  String get txDetailsOutputCommitment => 'Zobowiązanie wyjścia';
+
+  @override
+  String get txDetailsOutputCommitmentCopy => 'Kopiuj zobowiązanie wyjścia';
+
+  @override
+  String get txDetailsOutputCommitmentCopied =>
+      'Skopiowano zobowiązanie wyjścia';
+
+  @override
+  String txDetailsOutputCommitmentNumbered(int number) {
+    return 'Zobowiązanie wyjścia $number';
+  }
+
+  @override
+  String txDetailsOutputCommitmentNumberedCopy(int number) {
+    return 'Kopiuj zobowiązanie wyjścia $number';
+  }
+
+  @override
+  String txDetailsOutputCommitmentNumberedCopied(int number) {
+    return 'Skopiowano zobowiązanie wyjścia $number';
+  }
+
+  @override
+  String get txDetailsExpiryHeight => 'Wysokość wygaśnięcia';
+
+  @override
+  String get txDetailsLocalId => 'Lokalny identyfikator';
+
+  @override
+  String get txDetailsSourceRestored =>
+      'Znaleziono podczas skanowania łańcucha. Szczegóły, takie jak nadawca i opłata, nie są zapisywane w łańcuchu; zaimportuj kopię historii, aby je przywrócić.';
+
+  @override
+  String get txDetailsSourceImported =>
+      'Zaimportowano z kopii historii. Ten portfel nie ma własnego zapisu tej płatności, więc jej stan może być nieaktualny.';
+
+  @override
+  String get historyTitle => 'Historia';
+
+  @override
+  String get historyLoading => 'Wczytywanie płatności';
+
+  @override
+  String get historyRefreshing => 'Odświeżanie';
+
+  @override
+  String get historySearchLabel => 'Szukaj';
+
+  @override
+  String get historySearchHint => 'Notatka, kontakt, adres lub kwota';
+
+  @override
+  String get historyClearSearch => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get historyFilterAll => 'Wszystkie';
+
+  @override
+  String get historyFilterSent => 'Wysłane';
+
+  @override
+  String get historyFilterReceived => 'Odebrane';
+
+  @override
+  String get historyFilterPending => 'Oczekujące';
+
+  @override
+  String get historyFilterCancelled => 'Anulowane';
+
+  @override
+  String get historySectionPending => 'Oczekujące';
+
+  @override
+  String get historyEmpty =>
+      'Nic tu jeszcze nie ma. Tutaj pojawią się wysłane i odebrane płatności.';
+
+  @override
+  String get historyNoSent => 'Brak wysłanych płatności.';
+
+  @override
+  String get historyNoReceived => 'Brak odebranych płatności.';
+
+  @override
+  String get historyNoPending => 'Brak oczekujących płatności.';
+
+  @override
+  String get historyNoCancelled => 'Brak anulowanych płatności.';
+
+  @override
+  String historyNoMatch(String query) {
+    return 'Brak wyników dla „$query”.';
+  }
+
+  @override
+  String get historyBackupSaveDialogTitle => 'Zapisz historię płatności';
+
+  @override
+  String get historyBackupOpenDialogTitle => 'Otwórz kopię historii';
+
+  @override
+  String get historyBackupFileTooLarge =>
+      'Ten plik jest za duży, aby mógł być kopią.';
+
+  @override
+  String get historyBackupShare => 'Udostępnij';
+
+  @override
+  String get historyBackupShareSubtitle =>
+      'Zachowaj kopię poza telefonem, np. w e-mailu lub w chmurze';
+
+  @override
+  String get historyBackupSaveToDevice => 'Zapisz na urządzeniu';
+
+  @override
+  String get historyBackupSaveToDeviceSubtitle =>
+      'Ma sens tylko, jeśli skopiujesz plik także poza ten telefon.';
+
+  @override
+  String historyBackupSaved(String fileName) {
+    return 'Zapisano $fileName';
+  }
+
+  @override
+  String get historyBackupExportTitle => 'Eksportuj kopię historii';
+
+  @override
+  String get historyBackupExportNote =>
+      'Kopia historii obejmuje płatności do tej chwili. Po nowych płatnościach wyeksportuj ją ponownie.';
+
+  @override
+  String get historyBackupCsvTitle => 'Eksportuj CSV';
+
+  @override
+  String get historyBackupCsvWarning =>
+      'Plik CSV nie jest zaszyfrowany. Każdy, kto go zdobędzie, odczyta kwoty, daty, adresy i notatki. Nie da się go z powrotem zaimportować; do tego służy „Eksportuj kopię historii”.';
+
+  @override
+  String get historyBackupCsvConfirm => 'Eksportuj CSV';
+
+  @override
+  String get historyBackupImportedTitle => 'Zaimportowano historię';
+
+  @override
+  String historyBackupImportFailed(String reason) {
+    return 'Nie zaimportowano historii. $reason';
+  }
+
+  @override
+  String get historyBackupImportNothingNew =>
+      'Kopia nie zawierała niczego nowego.';
+
+  @override
+  String historyBackupImportMerged(int merged) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportAdded(int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added starszych płatności',
+      many: 'Dodano $added starszych płatności',
+      few: 'Dodano $added starsze płatności',
+      one: 'Dodano $added starszą płatność',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedAdded(int merged, int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'dodano $added starszych płatności',
+      many: 'dodano $added starszych płatności',
+      few: 'dodano $added starsze płatności',
+      one: 'dodano $added starszą płatność',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportSkipped(int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedSkipped(int merged, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportAddedSkipped(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added starszych płatności',
+      many: 'Dodano $added starszych płatności',
+      few: 'Dodano $added starsze płatności',
+      one: 'Dodano $added starszą płatność',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedSkipped(
+    int merged,
+    int added,
+    int skipped,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'dodano $added starszych płatności',
+      many: 'dodano $added starszych płatności',
+      few: 'dodano $added starsze płatności',
+      one: 'dodano $added starszą płatność',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportContacts(int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'Dodano $contacts kontaktu',
+      many: 'Dodano $contacts kontaktów',
+      few: 'Dodano $contacts kontakty',
+      one: 'Dodano $contacts kontakt',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String historyBackupImportMergedContacts(int merged, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportAddedContacts(int added, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added starszych płatności',
+      many: 'Dodano $added starszych płatności',
+      few: 'Dodano $added starsze płatności',
+      one: 'Dodano $added starszą płatność',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedContacts(
+    int merged,
+    int added,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'dodano $added starszych płatności',
+      many: 'dodano $added starszych płatności',
+      few: 'dodano $added starsze płatności',
+      one: 'dodano $added starszą płatność',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportSkippedContacts(int skipped, int contacts) {
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String historyBackupImportMergedSkippedContacts(
+    int merged,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportAddedSkippedContacts(
+    int added,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added starszych płatności',
+      many: 'Dodano $added starszych płatności',
+      few: 'Dodano $added starsze płatności',
+      one: 'Dodano $added starszą płatność',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1, $_temp2.';
+  }
+
+  @override
+  String historyBackupImportMergedAddedSkippedContacts(
+    int merged,
+    int added,
+    int skipped,
+    int contacts,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      merged,
+      locale: localeName,
+      other: 'Uzupełniono szczegóły $merged płatności',
+      many: 'Uzupełniono szczegóły $merged płatności',
+      few: 'Uzupełniono szczegóły $merged płatności',
+      one: 'Uzupełniono szczegóły $merged płatności',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'dodano $added starszych płatności',
+      many: 'dodano $added starszych płatności',
+      few: 'dodano $added starsze płatności',
+      one: 'dodano $added starszą płatność',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped wpisu już istniało',
+      many: '$skipped wpisów już istniało',
+      few: '$skipped wpisy już istniały',
+      one: '$skipped wpis już istniał',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      contacts,
+      locale: localeName,
+      other: 'dodano $contacts kontaktu',
+      many: 'dodano $contacts kontaktów',
+      few: 'dodano $contacts kontakty',
+      one: 'dodano $contacts kontakt',
+    );
+    return '$_temp0, $_temp1, $_temp2, $_temp3.';
+  }
+
+  @override
+  String get homeLockTooltip => 'Zablokuj portfel';
+
+  @override
+  String get shellTitle => 'Epic Cash';
+
+  @override
+  String get demoWelcomeTitle => 'Wypróbuj Epic Cash';
+
+  @override
+  String get demoWelcomeLine =>
+      'Prawdziwy portfel z darmowymi monetami testowymi bez wartości. Zostanie usunięty po 24 godzinach.';
+
+  @override
+  String get demoStart => 'Uruchom demo';
+
+  @override
+  String get demoEndedTitle => 'Twoje demo się skończyło';
+
+  @override
+  String get demoEndedBody => 'Jego portfel i monety testowe zostały usunięte.';
+
+  @override
+  String get demoStartAgain => 'Zacznij od nowa';
+
+  @override
+  String demoEndsAt(String time) {
+    return 'Twoje demo kończy się $time. Wtedy jego portfel i monety testowe zostaną usunięte.';
+  }
+
+  @override
+  String get demoEndingSoon =>
+      'Twoje demo kończy się za 30 minut. Wtedy jego portfel i monety testowe zostaną usunięte.';
+
+  @override
+  String get demoTestCoins => 'Pobierz monety testowe';
+
+  @override
+  String get demoTestCoinsPaid =>
+      'Monety testowe są w drodze. Dotrą w ciągu minuty lub dwóch.';
+
+  @override
+  String demoTestCoinsCooldown(int seconds) {
+    return 'Kran potrzebuje przerwy. Spróbuj ponownie za $seconds s.';
+  }
+
+  @override
+  String get demoTestCoinsFailed =>
+      'Kran tym razem nic nie wysłał. Spróbuj ponownie za minutę.';
+
+  @override
+  String get demoEnd => 'Zakończ demo';
+
+  @override
+  String get demoEndTitle => 'Zakończyć demo?';
+
+  @override
+  String get demoEndBody =>
+      'Portfel demo i jego monety testowe zostaną teraz usunięte. Potem możesz uruchomić nowe demo.';
+
+  @override
+  String get demoServerUnreachable =>
+      'Nie można połączyć się z serwerem demo. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String demoStartFull(int minutes) {
+    return 'Demo jest teraz pełne. Spróbuj ponownie za $minutes min.';
+  }
+
+  @override
+  String demoStartTooMany(int minutes) {
+    return 'Z Twojej sieci uruchomiono zbyt wiele wersji demo. Spróbuj ponownie za $minutes min.';
+  }
+
+  @override
+  String get demoConnectionLost =>
+      'Utracono połączenie, trwa ponowne łączenie.';
+
+  @override
+  String get demoConnectionBack => 'Połączono ponownie.';
+
+  @override
+  String get homeSettingsTooltip => 'Ustawienia';
+
+  @override
+  String get homeSettingsUpdateTooltip =>
+      'Ustawienia: dostępna jest aktualizacja';
+
+  @override
+  String get homeSendButton => 'Wyślij';
+
+  @override
+  String get shellWalletTab => 'Portfel';
+
+  @override
+  String get homeReceiveButton => 'Odbierz';
+
+  @override
+  String get homeScanTooltip => 'Zeskanuj kod QR, aby wysłać';
+
+  @override
+  String get homeRecentActivity => 'Ostatnia aktywność';
+
+  @override
+  String get homeSeeAll => 'Wszystkie';
+
+  @override
+  String get homeBackedUpNotice => 'Fraza odzyskiwania zabezpieczona';
+
+  @override
+  String get homeNoticeView => 'Pokaż';
+
+  @override
+  String get homePushNotice =>
+      'Na serwerze epicbox czeka płatność. Dotrze, gdy aplikacja się połączy.';
+
+  @override
+  String get homeNoticeReceived =>
+      'Płatność jest w drodze. Zakończy się, gdy nadawca ją sfinalizuje.';
+
+  @override
+  String homeNoticeReceivedFrom(String who) {
+    return '$who wysyła płatność. Zakończy się, gdy nadawca ją sfinalizuje.';
+  }
+
+  @override
+  String homeNoticeReceivedAmount(String amount) {
+    return '$amount w drodze. Płatność zakończy się, gdy nadawca ją sfinalizuje.';
+  }
+
+  @override
+  String homeNoticeReceivedAmountFrom(String amount, String who) {
+    return '$who wysyła $amount. Płatność zakończy się, gdy nadawca ją sfinalizuje.';
+  }
+
+  @override
+  String get homeNoticeFinished =>
+      'Płatność sfinalizowana. Oczekiwanie na potwierdzenia.';
+
+  @override
+  String homeNoticeFinishedTo(String who) {
+    return 'Płatność sfinalizowana (odbiorca: $who). Oczekiwanie na potwierdzenia.';
+  }
+
+  @override
+  String get homeNoticeRepeated =>
+      'Ta płatność została już przyjęta. Nadawca ponownie otrzymał tę samą odpowiedź; żadna druga płatność nie jest w drodze.';
+
+  @override
+  String homeNoticeRepeatedFrom(String who) {
+    return 'Płatność od $who została już przyjęta. Nadawca ponownie otrzymał tę samą odpowiedź; żadna druga płatność nie jest w drodze.';
+  }
+
+  @override
+  String get homeNoticeDelayed =>
+      'Nie można połączyć się z węzłem. Płatność zostanie sfinalizowana, gdy będzie to możliwe.';
+
+  @override
+  String get homeNoticeRelayProblem =>
+      'Serwer epicbox zgłosił problem. Ponawianie próby.';
+
+  @override
+  String get homeNoticePaymentFailed => 'Nie udało się zrealizować płatności.';
+
+  @override
+  String get homeBackupCardText => 'Zabezpiecz frazę odzyskiwania.';
+
+  @override
+  String get homeBackupCardButton => 'Zabezpiecz';
+
+  @override
+  String get homeBackupCardDismiss => 'Ukryj';
+
+  @override
+  String homeHistoryNotBackedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count płatności nie ma jeszcze kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      many:
+          '$count płatności nie ma jeszcze kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      few:
+          '$count płatności nie mają jeszcze kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      one:
+          '$count płatność nie ma jeszcze kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeHistoryChangedSinceBackup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count płatności jest nowych lub zmienionych od ostatniej kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      many:
+          '$count płatności jest nowych lub zmienionych od ostatniej kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      few:
+          '$count płatności są nowe lub zmienione od ostatniej kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+      one:
+          '$count płatność jest nowa lub zmieniona od ostatniej kopii historii. Przywrócenie z frazy odzyskiwania odtwarza tylko saldo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeHistoryReminderNotNow => 'Nie teraz';
+
+  @override
+  String get homeHistoryExportButton => 'Eksportuj kopię historii';
+
+  @override
+  String get homeBalanceSpendable => 'Dostępne';
+
+  @override
+  String get balanceHelpLabel => 'Co oznaczają te salda';
+
+  @override
+  String get balanceTotal => 'Łącznie';
+
+  @override
+  String balanceHelpRow(String label, String amount) {
+    return '$label: $amount';
+  }
+
+  @override
+  String get balanceTotalHelp => 'Wszystko w tym portfelu, dostępne lub nie.';
+
+  @override
+  String get homeBalanceHiddenLabel => 'Saldo ukryte';
+
+  @override
+  String get homeShowBalances => 'Pokaż salda';
+
+  @override
+  String get homeHideBalances => 'Ukryj salda';
+
+  @override
+  String get homeBalanceConfirming => 'Potwierdzanie';
+
+  @override
+  String get balanceConfirmingHelp =>
+      'W łańcuchu, czeka na wystarczającą liczbę potwierdzeń.';
+
+  @override
+  String get homeBalanceNotOnChain => 'Jeszcze nie w łańcuchu';
+
+  @override
+  String get balanceNotOnChainHelp =>
+      'Płatności do Ciebie, których nadawca jeszcze nie dokończył lub które nie są jeszcze w bloku, oraz reszta z Twoich wysyłek. Liczą się dopiero w bloku: płatność tylko zaproponowana może nigdy nie dotrzeć.';
+
+  @override
+  String get homeBalanceLocked => 'Zablokowane przez trwającą płatność';
+
+  @override
+  String get balanceLockedHelp =>
+      'Zarezerwowane na rozpoczętą płatność; reszta wróci po jej zakończeniu.';
+
+  @override
+  String get homeBalanceImmature => 'Nagrody za wydobycie jeszcze niedostępne';
+
+  @override
+  String get balanceImmatureHelp =>
+      'Nagrody za kopanie czekają określoną liczbę bloków, zanim można je wydać.';
+
+  @override
+  String get balanceLineAllConfirmed => 'Wszystko potwierdzone';
+
+  @override
+  String get balanceLineNothingYet => 'Jeszcze nic tu nie ma';
+
+  @override
+  String get homeSyncSyncing => 'Synchronizacja…';
+
+  @override
+  String homeSyncSyncingPercent(int percent) {
+    return 'Synchronizacja… $percent%';
+  }
+
+  @override
+  String get homeSyncNodeUnreachable =>
+      'Węzeł nieosiągalny. Salda mogą być nieaktualne.';
+
+  @override
+  String get homeSyncNotValidated =>
+      'Niezweryfikowane przez węzeł. Salda mogą być nieaktualne.';
+
+  @override
+  String get homeSyncUpToDate => 'Aktualne.';
+
+  @override
+  String get homeSyncContactingNode => 'Łączenie z węzłem…';
+
+  @override
+  String get statusNodeOnline => 'Węzeł online';
+
+  @override
+  String get statusNodeSyncing => 'Synchronizacja węzła';
+
+  @override
+  String statusNodeSyncingPercent(int percent) {
+    return 'Synchronizacja węzła $percent%';
+  }
+
+  @override
+  String get statusNodeConnecting => 'Łączenie z węzłem';
+
+  @override
+  String get statusNodeOffline => 'Węzeł offline';
+
+  @override
+  String get statusEpicboxOnline => 'epicbox online';
+
+  @override
+  String get statusEpicboxConnecting => 'Łączenie z epicbox';
+
+  @override
+  String get statusEpicboxOffline => 'epicbox offline';
+
+  @override
+  String statusNodeTestNetwork(String network) {
+    return '$network, monety testowe';
+  }
+
+  @override
+  String statusNodeHost(Object host) {
+    return 'Węzeł: $host';
+  }
+
+  @override
+  String statusNodeVersion(Object version) {
+    return 'Wersja węzła $version';
+  }
+
+  @override
+  String statusRelay(Object relay) {
+    return 'Serwer: $relay';
+  }
+
+  @override
+  String get homeEpicboxOffline =>
+      'Brak połączenia z epicbox, ponowne łączenie.';
+
+  @override
+  String get homeEpicboxConnecting => 'Łączenie z epicbox…';
+
+  @override
+  String homeSyncedAtBlock(String height) {
+    return 'Zsynchronizowano do bloku $height';
+  }
+
+  @override
+  String homePendingTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count płatności czeka na odbiorców',
+      many: '$count płatności czeka na odbiorców',
+      few: '$count płatności czekają na odbiorców',
+      one: 'Płatność czeka na odbiorcę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homePendingBody(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$amount czeka na odpowiedź portfeli odbiorców. Do tego czasu środki pozostaną zablokowane. Jeśli któraś odpowiedź nigdy nie nadejdzie, otwórz płatność i dotknij „Anuluj płatność”.',
+      many:
+          '$amount czeka na odpowiedź portfeli odbiorców. Do tego czasu środki pozostaną zablokowane. Jeśli któraś odpowiedź nigdy nie nadejdzie, otwórz płatność i dotknij „Anuluj płatność”.',
+      few:
+          '$amount czeka na odpowiedź portfeli odbiorców. Do tego czasu środki pozostaną zablokowane. Jeśli któraś odpowiedź nigdy nie nadejdzie, otwórz płatność i dotknij „Anuluj płatność”.',
+      one:
+          '$amount czeka na odpowiedź portfela odbiorcy. Do tego czasu środki pozostaną zablokowane. Jeśli odpowiedź nigdy nie nadejdzie, otwórz płatność i dotknij „Anuluj płatność”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homePendingWhy => 'Dlaczego czeka?';
+
+  @override
+  String homePendingView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokaż płatności',
+      many: 'Pokaż płatności',
+      few: 'Pokaż płatności',
+      one: 'Pokaż płatność',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeNoPayments => 'Brak płatności.';
+
+  @override
+  String get invoicesTitle => 'Faktury';
+
+  @override
+  String invoicesEntryTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faktury, $count oczekuje',
+      many: 'Faktury, $count oczekuje',
+      few: 'Faktury, $count oczekują',
+      one: 'Faktury, $count oczekuje',
+      zero: 'Faktury',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get invoicesChecking => 'Sprawdzanie faktur';
+
+  @override
+  String get invoicesEmpty =>
+      'Brak oczekujących faktur. Gdy zaufany serwis wystawi Ci fakturę, pojawi się tutaj. Nic nie zostanie zapłacone bez Twojej zgody.';
+
+  @override
+  String get invoicesUnnamedService => 'Serwis bez nazwy';
+
+  @override
+  String invoiceTimeLeftHours(int hours, int minutes) {
+    return 'Zostało $hours godz. $minutes min';
+  }
+
+  @override
+  String invoiceTimeLeftMinutes(int minutes) {
+    return 'Zostało $minutes min';
+  }
+
+  @override
+  String get invoiceTimeLeftUnderMinute => 'Została niecała minuta';
+
+  @override
+  String get invoiceExpired => 'Ta faktura wygasła. Nic nie zostało zapłacone.';
+
+  @override
+  String get invoiceGone =>
+      'Ta faktura nie jest już otwarta. Nic nie zostało zapłacone.';
+
+  @override
+  String get invoiceReviewTitle => 'Sprawdź fakturę';
+
+  @override
+  String invoiceReviewAsks(String service) {
+    return 'Serwis $service prosi o zapłatę';
+  }
+
+  @override
+  String get invoiceReviewMessageLabel => 'Wiadomość od serwisu';
+
+  @override
+  String get invoiceReviewNote =>
+      'Portfel doliczy opłatę sieciową. Nic nie zostanie zapłacone, dopóki nie zatwierdzisz.';
+
+  @override
+  String get invoiceApprove => 'Zatwierdź i zapłać';
+
+  @override
+  String get invoiceDecline => 'Odrzuć';
+
+  @override
+  String get invoicePinReason => 'Wpisz PIN, aby zapłacić tę fakturę.';
+
+  @override
+  String get invoiceDeclineTitle => 'Odrzucić tę fakturę?';
+
+  @override
+  String invoiceDeclineBody(String service) {
+    return 'Serwis $service dowie się, że odrzucasz fakturę. Nic nie zostanie zapłacone.';
+  }
+
+  @override
+  String get invoiceDeclineKeep => 'Zostaw';
+
+  @override
+  String get invoiceDeclinedNotice => 'Faktura odrzucona.';
+
+  @override
+  String invoicePaidNotice(String service) {
+    return 'Zapłacono. Serwis $service teraz kończy płatność.';
+  }
+
+  @override
+  String invoiceReplyFailedTitle(String service) {
+    return 'Płatność nie dotarła jeszcze do serwisu $service';
+  }
+
+  @override
+  String get invoiceReplyFailedBody =>
+      'Jest podpisana i zapisana na tym urządzeniu. „Ponów” wyśle ją jeszcze raz, bez ponownego zatwierdzania.';
+
+  @override
+  String get invoiceReplyFailedNotice =>
+      'Płatność nie dotarła do serwisu. Dotknij „Ponów”, aby wysłać ją ponownie.';
+
+  @override
+  String get invoiceRetry => 'Ponów';
+
+  @override
+  String get invoiceDetailsSection => 'Faktura';
+
+  @override
+  String get invoiceDetailsService => 'Wystawca';
+
+  @override
+  String invoiceDetailsReplied(String service) {
+    return 'Oczekiwanie, aż serwis $service opublikuje płatność.';
+  }
+
+  @override
+  String invoiceDetailsPosted(String service) {
+    return 'Serwis $service zgłasza, że płatność została opublikowana. Zakończy się, gdy sieć ją potwierdzi.';
+  }
+
+  @override
+  String invoiceDetailsReplyFailed(String service) {
+    return 'Serwis $service nie otrzymał jeszcze Twojej płatności. „Ponów” wyśle ją jeszcze raz, bez ponownego zatwierdzania.';
+  }
+
+  @override
+  String invoiceDetailsWithdrawn(String service) {
+    return 'Serwis $service wycofał tę fakturę po jej opłaceniu. Jeśli płatność nie zostanie potwierdzona, anuluj ją, aby odblokować środki.';
+  }
+
+  @override
+  String get invoiceNoticeReceived => 'Faktura czeka na Twoje zatwierdzenie.';
+
+  @override
+  String get invoiceNoticePosted =>
+      'Serwis zgłasza, że opublikował Twoją płatność.';
+
+  @override
+  String get invoiceNoticeWithdrawnPaid =>
+      'Serwis wycofał fakturę, która jest już opłacona.';
+
+  @override
+  String get invoiceNoticeWithdrawn =>
+      'Serwis wycofał fakturę przed Twoją odpowiedzią.';
+
+  @override
+  String get invoiceNoticeExpired => 'Faktura wygasła przed Twoją odpowiedzią.';
+
+  @override
+  String get receiveRequestTitle => 'Poproś o płatność';
+
+  @override
+  String get requestTitle => 'Poproś o płatność';
+
+  @override
+  String get requestStepsIntro =>
+      'Portfel płacącego musi przyjmować faktury. Przed prośbą:';
+
+  @override
+  String get requestStepTrust =>
+      '1. Płacący dodaje Twój adres poniżej do swoich zaufanych serwisów.';
+
+  @override
+  String get requestStepAddress => '2. Płacący podaje Ci swój adres do faktur.';
+
+  @override
+  String get requestYourAddress => 'Twój adres';
+
+  @override
+  String get requestPayerLabel => 'Adres do faktur płacącego';
+
+  @override
+  String get requestPayerMissing =>
+      'Wklej lub zeskanuj adres do faktur płacącego.';
+
+  @override
+  String get requestPayerOwn =>
+      'To jeden z Twoich własnych adresów. Wpisz adres do faktur, który poda Ci płacący.';
+
+  @override
+  String get requestMessageLabel => 'Wiadomość do płacącego (opcjonalnie)';
+
+  @override
+  String get requestMessageHelper =>
+      'Płacący zobaczy tę wiadomość razem z prośbą.';
+
+  @override
+  String get requestButton => 'Poproś';
+
+  @override
+  String requestSentNotice(String payer) {
+    return 'Wysłano prośbę do: $payer.';
+  }
+
+  @override
+  String get invoicesToPaySection => 'Do zapłaty';
+
+  @override
+  String get invoicesNoneToPay => 'Nic do zapłaty.';
+
+  @override
+  String get invoicesSentSection => 'Wysłane prośby';
+
+  @override
+  String get issuedPaid => 'Zapłacona';
+
+  @override
+  String get issuedDeclined => 'Odrzucona';
+
+  @override
+  String get issuedWithdrawn => 'Wycofana';
+
+  @override
+  String get issuedExpired => 'Wygasła';
+
+  @override
+  String get issuedWithdraw => 'Wycofaj';
+
+  @override
+  String get issuedWithdrawTitle => 'Wycofać tę prośbę?';
+
+  @override
+  String issuedWithdrawBody(String payer) {
+    return '$payer nie będzie mógł już jej zapłacić. Tego nie można cofnąć.';
+  }
+
+  @override
+  String get issuedWithdrawKeep => 'Zostaw';
+
+  @override
+  String get issuedDetailsSection => 'Prośba o płatność';
+
+  @override
+  String get issuedDetailsPayer => 'Prośba do';
+
+  @override
+  String get issuedDetailsWaiting =>
+      'Czekamy na płacącego. Twój portfel zakończy płatność, gdy ona dotrze.';
+
+  @override
+  String get issuedDetailsPaid =>
+      'Zapłacona. Twój portfel zakończył płatność; będzie gotowa, gdy sieć ją potwierdzi.';
+
+  @override
+  String get issuedDetailsDeclined =>
+      'Płacący odrzucił tę prośbę, więc została wycofana. Nic nie zapłacono.';
+
+  @override
+  String get issuedDetailsWithdrawn =>
+      'Ta prośba została przez Ciebie wycofana. Nic nie zapłacono.';
+
+  @override
+  String get issuedDetailsExpired =>
+      'Ta prośba wygasła, zanim ją zapłacono. Nic nie zapłacono.';
+
+  @override
+  String get issuerNoticePaid => 'Jedna z Twoich próśb została zapłacona.';
+
+  @override
+  String get issuerNoticeDeclined => 'Jedna z Twoich próśb została odrzucona.';
+
+  @override
+  String get issuerNoticeWithdrawn =>
+      'Prośba wycofana. Nie można jej już zapłacić.';
+
+  @override
+  String get issuerNoticeExpired => 'Jedna z Twoich próśb wygasła bez zapłaty.';
+
+  @override
+  String issuerNoticeBouncedFrom(String payer) {
+    return 'Portfel $payer nie umie płacić próśb i odesłał Twoją, więc została wycofana. Poproś tę osobę, by zamiast tego wysłała Ci płatność na Twój adres lub jako plik płatności.';
+  }
+
+  @override
+  String get issuedBounced => 'Odesłana';
+
+  @override
+  String get issuedDetailsBounced =>
+      'Portfel płacącego nie umie płacić próśb i odesłał tę, więc została wycofana. Nic nie zapłacono. Poproś tę osobę, by zamiast tego wysłała Ci płatność na Twój adres lub jako plik płatności.';
+
+  @override
+  String get requestPayerNoInvoices =>
+      'Ten portfel odesłał już prośbę: nie umie płacić próśb. Poproś tę osobę, by zamiast tego wysłała Ci płatność na Twój adres lub jako plik płatności.';
+
+  @override
+  String get txStatusWaitingPayer => 'Czeka na płacącego';
+
+  @override
+  String get txStepRequested => 'Wysłano prośbę';
+
+  @override
+  String get txStepPaid => 'Opłacono';
+
+  @override
+  String get txDetailsWaitingPayer =>
+      'Poproszono o tę płatność. Nic jeszcze nie dotarło: płatność przyjdzie, gdy płacący opłaci prośbę.';
+
+  @override
+  String get txDetailsRequestEnded =>
+      'Ta prośba zakończyła się bez płatności. Nic nie dotarło.';
+
+  @override
+  String get txDetailsRequestedFrom => 'Prośba do';
+
+  @override
+  String get txPaymentRequest => 'Wysłana prośba o płatność';
+
+  @override
+  String txSpokenRequesting(String amount) {
+    return 'Prośba o $amount';
+  }
+
+  @override
+  String txSpokenRequestingFrom(String amount, String who) {
+    return 'Prośba o $amount, płacący: $who';
+  }
+
+  @override
+  String get receiveEpicboxConnected => 'Połączono z epicbox';
+
+  @override
+  String get receiveQrLabel => 'Kod QR Twojego adresu';
+
+  @override
+  String get receiveAddressLabel => 'Twój adres';
+
+  @override
+  String get receiveEpicboxOfflineBody =>
+      'Płatności wysłane do Ciebie czekają teraz w epicbox i dotrą, gdy portfel znów się połączy.';
+
+  @override
+  String get receiveShareCardHeadline => 'Zapłać mi w Epic Cash';
+
+  @override
+  String get receiveHelpButton => 'Jak działa odbieranie';
+
+  @override
+  String get receiveAddressCopied => 'Skopiowano adres';
+
+  @override
+  String get receiveFileTitle => 'Odbierz przez plik płatności';
+
+  @override
+  String get receiveFileBody =>
+      'Dostałeś plik płatności? Otwórz go albo skopiuj jego tekst i wklej tutaj.';
+
+  @override
+  String get receiveFileOpen => 'Otwórz plik';
+
+  @override
+  String get receivePasteEmpty =>
+      'Najpierw skopiuj tekst płatności, a potem dotknij Wklej.';
+
+  @override
+  String get updateChecking => 'Sprawdzanie aktualizacji…';
+
+  @override
+  String get updateUpToDate => 'To najnowsza wersja.';
+
+  @override
+  String updateAvailable(String version) {
+    return 'Dostępna jest wersja $version.';
+  }
+
+  @override
+  String updateDownloading(String version, int percent) {
+    return 'Pobieranie wersji $version… $percent%';
+  }
+
+  @override
+  String updateInstalling(String version) {
+    return 'Instalowanie wersji $version…';
+  }
+
+  @override
+  String get updateFailed => 'Aktualizacja nie powiodła się.';
+
+  @override
+  String get updateInstallButton => 'Aktualizuj';
+
+  @override
+  String get updateTryAgain => 'Ponów';
+
+  @override
+  String get updateDownloadProgressLabel => 'Postęp pobierania';
+
+  @override
+  String get updateNeedsPermission =>
+      'Na ekranie, który się otworzył, zezwól tej aplikacji na instalowanie aktualizacji, a potem ponownie dotknij „Aktualizuj”.';
+
+  @override
+  String updateNotInstalled(String detail) {
+    return 'Aktualizacja nie została zainstalowana: $detail';
+  }
+
+  @override
+  String updateCannotInstall(String detail) {
+    return 'Nie można zainstalować aktualizacji: $detail.';
+  }
+
+  @override
+  String get updateCannotInstallUnknown =>
+      'Nie można zainstalować aktualizacji: nieznany błąd.';
+
+  @override
+  String get updateManifestNotJson =>
+      'Informacje o aktualizacji nie są poprawnym plikiem JSON.';
+
+  @override
+  String get updateManifestWrongShape =>
+      'Informacje o aktualizacji mają nieprawidłową strukturę.';
+
+  @override
+  String get updateManifestOtherApp =>
+      'Informacje o aktualizacji dotyczą innej aplikacji.';
+
+  @override
+  String get updateManifestNoApks =>
+      'Informacje o aktualizacji nie zawierają żadnych plików APK.';
+
+  @override
+  String updateDownloadHttpFailed(int status) {
+    return 'Pobieranie nie powiodło się (HTTP $status).';
+  }
+
+  @override
+  String get updateDownloadTooLarge =>
+      'Pobierany plik jest większy niż zapowiedziano.';
+
+  @override
+  String get updateDownloadIncomplete => 'Pobrany plik jest niekompletny.';
+
+  @override
+  String get updateDownloadDamaged =>
+      'Pobrany plik jest uszkodzony (niezgodna suma kontrolna).';
+
+  @override
+  String get updateDownloadInterrupted => 'Pobieranie zostało przerwane.';
+
+  @override
+  String get updateServerUnreachable =>
+      'Nie można połączyć się z serwerem aktualizacji.';
+
+  @override
+  String updateServerHttpStatus(int status) {
+    return 'Serwer aktualizacji zwrócił HTTP $status.';
+  }
+
+  @override
+  String get updateServerTimeout =>
+      'Serwer aktualizacji nie odpowiedział na czas.';
+
+  @override
+  String get updateConnectionFailed =>
+      'Połączenie z serwerem aktualizacji nie powiodło się.';
+
+  @override
+  String get updateCheckFailed => 'Sprawdzanie aktualizacji nie powiodło się.';
+
+  @override
+  String get setupTitle => 'Ustawienia sieci';
+
+  @override
+  String get setupNetworkSettingsTooltip => 'Ustawienia sieci';
+
+  @override
+  String get setupNetworkHeading => 'Sieć';
+
+  @override
+  String get setupNodeUrlLabel => 'Adres URL węzła';
+
+  @override
+  String get setupNodeUrlInvalid =>
+      'Wpisz pełny adres URL, np. https://node.example.com';
+
+  @override
+  String get setupTestConnection => 'Sprawdź połączenie';
+
+  @override
+  String setupTestConnected(String height, String version) {
+    return 'Połączono. Węzeł jest na bloku $height i działa w wersji $version.';
+  }
+
+  @override
+  String setupTestFailed(String error) {
+    return 'Nie udało się połączyć. $error';
+  }
+
+  @override
+  String get setupConnectedIconLabel => 'Połączono';
+
+  @override
+  String get setupRelayHeading => 'Serwer epicbox';
+
+  @override
+  String get setupRelayHint => 'Ten serwer jest częścią Twojego adresu.';
+
+  @override
+  String get setupCustomRelayLabel =>
+      'Inny serwer epicbox (host lub host:port)';
+
+  @override
+  String get setupCustomRelayUse => 'Użyj tego serwera';
+
+  @override
+  String get setupCustomRelayInvalid => 'Wpisz host, np. epicbox.example.com';
+
+  @override
+  String get setupRelayChangeWarning =>
+      'Zmiana serwera epicbox zmienia Twój adres. Przekaż nadawcom nowy adres. Płatności wysłane na stary adres czekają na starym serwerze, dopóki do niego nie wrócisz.';
+
+  @override
+  String get setupWalletPerNetwork =>
+      'Każda sieć ma własny portfel. W sieci, która go nie ma, zostanie utworzony nowy.';
+
+  @override
+  String get setupRelayHealthyIconLabel => 'Działa';
+
+  @override
+  String get setupRelayDownIconLabel => 'Nie działa';
+
+  @override
+  String get setupRelayHealthUnavailable =>
+      'Brak danych o stanie serwerów z status.btlabs.uk.';
+
+  @override
+  String get setupRelayHealthSource =>
+      'Stan według status.btlabs.uk, mierzony z jego serwera.';
+
+  @override
+  String get setupRelayNotMonitored => 'Niemonitorowany';
+
+  @override
+  String get setupRelayUp => 'Działa';
+
+  @override
+  String get setupRelayDown => 'Nie działa';
+
+  @override
+  String get setupRelayOfficial => 'oficjalny';
+
+  @override
+  String setupRelayUptime(String percent) {
+    return '$percent% dostępności w ostatniej dobie';
+  }
+
+  @override
+  String get restoreTitle => 'Przywróć portfel';
+
+  @override
+  String get restorePhraseLabel => 'Fraza odzyskiwania';
+
+  @override
+  String get restorePhraseHelper => '12 lub 24 słowa oddzielone spacjami.';
+
+  @override
+  String get restoreStartHeading => 'Początek skanowania';
+
+  @override
+  String get restoreStartByDate => 'Data';
+
+  @override
+  String get restoreStartByHeight => 'Wysokość bloku';
+
+  @override
+  String get restoreStartHeightLabel => 'Wysokość początkowa (opcjonalnie)';
+
+  @override
+  String get restoreStartHeightHelper =>
+      'Skanuj od tego bloku. Zostaw puste, aby przeskanować cały łańcuch.';
+
+  @override
+  String get restoreStartHeightInvalid =>
+      'Wysokość początkowa musi być liczbą całkowitą.';
+
+  @override
+  String get restoreBackToPhrase => 'Wróć do frazy';
+
+  @override
+  String get restoreDatePickerTitle => 'Kiedy utworzono portfel?';
+
+  @override
+  String get restorePickDate => 'Wybierz datę utworzenia portfela';
+
+  @override
+  String restoreFromDate(String date) {
+    return 'Od $date';
+  }
+
+  @override
+  String get restoreDateHint =>
+      'Opcjonalnie. W razie wątpliwości wybierz wcześniejszą datę. Data późniejsza niż pierwsza płatność pominie część środków. Bez daty skanowany jest cały łańcuch, co trwa dłużej.';
+
+  @override
+  String restoreDateStart(String height) {
+    return 'Skanowanie zacznie się dwa dni przed tą datą, od bloku $height.';
+  }
+
+  @override
+  String get restoreWholeChain => 'Skanuj cały łańcuch';
+
+  @override
+  String get restoreScanIntro =>
+      'Wyszukiwanie środków w łańcuchu bloków. Nie zamykaj aplikacji, dopóki się nie zakończy.';
+
+  @override
+  String get restoreOpenWallet => 'Otwórz portfel';
+
+  @override
+  String get restoreRescanLater =>
+      'Pełne ponowne skanowanie możesz później uruchomić w Ustawieniach.';
+
+  @override
+  String get restoreDoneIconLabel => 'Gotowe';
+
+  @override
+  String get restoreDoneTitle => 'Portfel przywrócony';
+
+  @override
+  String get restoreImportExplanation =>
+      'Łańcuch bloków przechowuje saldo, ale nie odbiorców płatności, opłaty ani notatki. Jeśli z tego portfela eksportowano kopię historii, zaimportuj ją teraz, aby je odzyskać. To plik .wfeh udostępniony lub zapisany poza starym telefonem.';
+
+  @override
+  String get restoreImportButton => 'Importuj kopię historii';
+
+  @override
+  String get restoreImportNotNow => 'Nie teraz';
+
+  @override
+  String get restoreImportLater =>
+      'Możesz ją zaimportować później w Ustawieniach.';
+
+  @override
+  String get restoreScanProgressLabel => 'Postęp skanowania';
+
+  @override
+  String get firstRunTitle => 'Witaj';
+
+  @override
+  String get firstRunRestore => 'Mam już portfel: przywróć go';
+
+  @override
+  String get firstRunSecuring => 'Zabezpieczanie portfela…';
+
+  @override
+  String get firstRunTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get firstRunBiometricsNotSetUp =>
+      'Nie skonfigurowano odblokowania biometrycznego. Możesz je włączyć w Ustawieniach.';
+
+  @override
+  String get backupTitle => 'Fraza odzyskiwania';
+
+  @override
+  String get backupPinReason => 'Wpisz PIN, aby wyświetlić frazę odzyskiwania.';
+
+  @override
+  String get backupCopyWarning =>
+      'Zrzut lub zdjęcie frazy to pełna kopia portfela: każdy, kto je zobaczy, może zabrać twoje środki, a aplikacje ze zdjęciami mogą wysłać je do chmury. Papier jest najbezpieczniejszy.';
+
+  @override
+  String get backupCopyAgree => 'Każdą kopię frazy zachowam tylko dla siebie';
+
+  @override
+  String get backupShowPhrase => 'Pokaż frazę odzyskiwania';
+
+  @override
+  String get backupWarningIconLabel => 'Ostrzeżenie';
+
+  @override
+  String backupWriteDown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Zapisz te $count słowa na papierze w podanej kolejności i nikomu ich nie pokazuj. Tylko za ich pomocą można przywrócić ten portfel.',
+      many:
+          'Zapisz te $count słów na papierze w podanej kolejności i nikomu ich nie pokazuj. Tylko za ich pomocą można przywrócić ten portfel.',
+      few:
+          'Zapisz te $count słowa na papierze w podanej kolejności i nikomu ich nie pokazuj. Tylko za ich pomocą można przywrócić ten portfel.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupWordSpoken(int number, String word) {
+    return 'Słowo $number: $word';
+  }
+
+  @override
+  String get unlockTitle => 'Odblokuj portfel';
+
+  @override
+  String get pinLabel => 'PIN';
+
+  @override
+  String get pinRepeatLabel => 'Powtórz PIN';
+
+  @override
+  String pinChooseTitle(int digits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      digits,
+      locale: localeName,
+      other: 'Wybierz $digits-cyfrowy PIN',
+      many: 'Wybierz $digits-cyfrowy PIN',
+      few: 'Wybierz $digits-cyfrowy PIN',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinConfirmTitle => 'Wpisz PIN ponownie';
+
+  @override
+  String get pinChooseDifferent => 'Wybierz inny PIN';
+
+  @override
+  String get pinMismatch => 'Kody PIN nie są zgodne. Wybierz PIN ponownie.';
+
+  @override
+  String get pinBiometricsIconLabel => 'Biometria';
+
+  @override
+  String get pinBiometricsQuestion =>
+      'Odblokowywać odciskiem palca lub twarzą?';
+
+  @override
+  String get pinBiometricsPinStillWorks =>
+      'Kodu PIN możesz nadal używać w każdej chwili.';
+
+  @override
+  String get pinBiometricsEnable => 'Użyj biometrii';
+
+  @override
+  String get pinBiometricsNotNow => 'Nie teraz';
+
+  @override
+  String pinWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nieprawidłowy PIN. Pozostało $count próby do czasowej blokady.',
+      many: 'Nieprawidłowy PIN. Pozostało $count prób do czasowej blokady.',
+      few: 'Nieprawidłowy PIN. Pozostały $count próby do czasowej blokady.',
+      one: 'Nieprawidłowy PIN. Pozostała $count próba do czasowej blokady.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinWrongWaitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count sekundy.',
+      many:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count sekundach.',
+      few:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count sekundach.',
+      one:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count sekundzie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinWrongWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count minuty.',
+      many:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count minutach.',
+      few:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count minutach.',
+      one:
+          'Nieprawidłowy PIN. Następna próba zostanie sprawdzona po $count minucie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinCheckingSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sprawdzanie PIN-u za $count sekundy…',
+      many: 'Sprawdzanie PIN-u za $count sekund…',
+      few: 'Sprawdzanie PIN-u za $count sekundy…',
+      one: 'Sprawdzanie PIN-u za $count sekundę…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinCheckingMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sprawdzanie PIN-u za $count minuty…',
+      many: 'Sprawdzanie PIN-u za $count minut…',
+      few: 'Sprawdzanie PIN-u za $count minuty…',
+      one: 'Sprawdzanie PIN-u za $count minutę…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinChecking => 'Sprawdzanie PIN-u…';
+
+  @override
+  String get pinPromptTitle => 'Wpisz PIN';
+
+  @override
+  String get pinUseBiometrics => 'Użyj biometrii';
+
+  @override
+  String get pinForgot => 'Nie pamiętasz kodu PIN?';
+
+  @override
+  String get pinResetTitle => 'Zapomniany PIN';
+
+  @override
+  String get pinResetBody =>
+      'Kodu PIN nie da się odzyskać. Możesz usunąć ten portfel z urządzenia i przywrócić go z frazy odzyskiwania. Bez frazy środki zostaną utracone na zawsze.';
+
+  @override
+  String get pinResetConfirm => 'Mam swoją frazę odzyskiwania';
+
+  @override
+  String get pinResetKeep => 'Zachowaj portfel';
+
+  @override
+  String get pinResetDelete => 'Usuń portfel';
+
+  @override
+  String get launchTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get unlockStranded =>
+      'Nie udało się poprawnie odczytać tego portfela. Nic nie zostało usunięte. Spróbuj ponownie po ponownym uruchomieniu urządzenia. Jeśli to nie pomoże, możesz usunąć portfel przez „Nie pamiętasz kodu PIN?” i przywrócić go z frazy odzyskiwania.';
+
+  @override
+  String get sendAmountNegative => 'Kwota nie może być ujemna.';
+
+  @override
+  String sendAmountAmbiguous(String asWhole, String asDecimal) {
+    return 'Wpisz $asWhole lub $asDecimal, aby kwota była jednoznaczna.';
+  }
+
+  @override
+  String get sendAmountUnclear =>
+      'Wpisz kwotę bez separatorów, np. 1234,5, aby była jednoznaczna.';
+
+  @override
+  String get sendAmountNoPrice => 'Brak aktualnego kursu. Wpisz kwotę w EPIC.';
+
+  @override
+  String get sendAmountEnterFiatExample => 'Wpisz kwotę, np. 10,50';
+
+  @override
+  String get sendAmountTooLarge =>
+      'To więcej EPIC, niż kiedykolwiek będzie istnieć. Sprawdź kwotę.';
+
+  @override
+  String get sendAmountZero => 'Wpisz kwotę większą od zera.';
+
+  @override
+  String get sendUrlUnsupported =>
+      'Płatności na URL portfela nie są obsługiwane. Poproś odbiorcę o jego adres epicbox.';
+
+  @override
+  String get scanQrTooltip => 'Zeskanuj kod QR';
+
+  @override
+  String get sendScanButton => 'Skanuj';
+
+  @override
+  String get sendChooseContactTooltip => 'Wybierz kontakt';
+
+  @override
+  String get sendContactsButton => 'Kontakty';
+
+  @override
+  String get sendMethodEpicbox => 'Adres epicbox';
+
+  @override
+  String get sendMethodFile => 'Plik płatności';
+
+  @override
+  String get sendFileHelpTooltip => 'Jak działa płatność plikiem';
+
+  @override
+  String sendAmountLabel(String unit) {
+    return 'Kwota ($unit)';
+  }
+
+  @override
+  String sendUseUnit(String unit) {
+    return 'Użyj $unit';
+  }
+
+  @override
+  String get sendMax => 'Maks.';
+
+  @override
+  String sendMessageCounter(int used, int limit) {
+    return '$used/$limit';
+  }
+
+  @override
+  String get sendCopyPasteInstead => 'Albo skopiuj i wklej';
+
+  @override
+  String get sendSlateBoxTitle => 'Tekst transakcji';
+
+  @override
+  String get sendPasteResponseLabel => 'Wklej odpowiedź odbiorcy';
+
+  @override
+  String get sendPasteResponseMissing => 'Wklej tekst odpowiedzi od odbiorcy.';
+
+  @override
+  String get slateFinishPayment => 'Sfinalizuj płatność';
+
+  @override
+  String sendResultAutoCancel(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Jeśli po $days dnia płatność nadal nie będzie zakończona, anuluje się sama, a kwota zostanie odblokowana. Aby zatrzymać ją wcześniej, otwórz płatność i dotknij „Anuluj płatność”.',
+      many:
+          'Jeśli po $days dniach płatność nadal nie będzie zakończona, anuluje się sama, a kwota zostanie odblokowana. Aby zatrzymać ją wcześniej, otwórz płatność i dotknij „Anuluj płatność”.',
+      few:
+          'Jeśli po $days dniach płatność nadal nie będzie zakończona, anuluje się sama, a kwota zostanie odblokowana. Aby zatrzymać ją wcześniej, otwórz płatność i dotknij „Anuluj płatność”.',
+      one:
+          'Jeśli po $days dniu płatność nadal nie będzie zakończona, anuluje się sama, a kwota zostanie odblokowana. Aby zatrzymać ją wcześniej, otwórz płatność i dotknij „Anuluj płatność”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sendResultFeeChanged(String charged, String reviewed) {
+    return 'Pobrano opłatę $charged zamiast wcześniej pokazanej $reviewed, ponieważ przy wysyłce portfel ponownie dobrał monety.';
+  }
+
+  @override
+  String get sendResultNoteNotSaved =>
+      'Nie udało się zapisać notatki. Możesz ją dodać, otwierając płatność.';
+
+  @override
+  String get sendHelp => 'Pomoc';
+
+  @override
+  String get sendReviewTotal => 'Razem';
+
+  @override
+  String sendReviewTotalWithFiat(String amount, String fiat) {
+    return '$amount (≈ $fiat)';
+  }
+
+  @override
+  String sendReviewSendButton(String amount) {
+    return 'Wyślij $amount';
+  }
+
+  @override
+  String get sendReviewEdit => 'Edytuj';
+
+  @override
+  String get slateFileTitle => 'Plik transakcji';
+
+  @override
+  String get slateWrongPayment =>
+      'Ta odpowiedź dotyczy innej płatności. Otwórz plik, który odbiorca odesłał dla tej wysyłki.';
+
+  @override
+  String get slateInvoiceUnsupported =>
+      'Żądania płatności (faktury) nie są jeszcze obsługiwane.';
+
+  @override
+  String get slateNotTransactionFile => 'To nie jest plik transakcji.';
+
+  @override
+  String get slateReading => 'Odczytywanie pliku';
+
+  @override
+  String get slateFileTooLarge =>
+      'Ten plik jest za duży, aby mógł być plikiem transakcji.';
+
+  @override
+  String slatePostedHeadline(String amount) {
+    return 'Płatność na kwotę $amount wysłana do sieci.';
+  }
+
+  @override
+  String slatePostedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Otrzyma status „Zakończona” po $count potwierdzenia.',
+      many: 'Otrzyma status „Zakończona” po $count potwierdzeniach.',
+      few: 'Otrzyma status „Zakończona” po $count potwierdzeniach.',
+      one: 'Otrzyma status „Zakończona” po $count potwierdzeniu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String slateAcceptedHeadline(String file) {
+    return 'Przyjęto. Odeślij $file nadawcy.';
+  }
+
+  @override
+  String slateAcceptedBody(String amount) {
+    return 'Kwota $amount dotrze, gdy nadawca sfinalizuje płatność i trafi ona do łańcucha.';
+  }
+
+  @override
+  String slateRepeatedHeadline(String file) {
+    return 'Już przyjęto. Odeślij $file nadawcy ponownie.';
+  }
+
+  @override
+  String slateRepeatedBody(String amount) {
+    return 'Ta płatność została już przyjęta, więc to ta sama odpowiedź, a nie druga płatność. Kwota $amount dotrze, gdy nadawca ją sfinalizuje i trafi ona do łańcucha.';
+  }
+
+  @override
+  String slateIncomingSend(String amount) {
+    return 'Ktoś wysyła Ci $amount.';
+  }
+
+  @override
+  String slateIncomingResponse(String amount, String fee) {
+    return 'Odpowiedź odbiorcy dotycząca Twojej płatności: $amount (opłata $fee).';
+  }
+
+  @override
+  String get slateIncomingSendHint =>
+      'Przyjmij ją, a potem odeślij plik odpowiedzi nadawcy.';
+
+  @override
+  String get slateIncomingResponseHint =>
+      'Sfinalizuj ją, aby wysłać płatność do sieci.';
+
+  @override
+  String get slateAcceptPayment => 'Przyjmij płatność';
+
+  @override
+  String slateHandOverFailed(String file) {
+    return 'Nie udało się przekazać pliku $file. Spróbuj ponownie.';
+  }
+
+  @override
+  String get slateSaveToDevice => 'Zapisz na urządzeniu';
+
+  @override
+  String slateSaved(String file) {
+    return 'Zapisano $file';
+  }
+
+  @override
+  String get slateSaveDialogTitle => 'Zapisz plik transakcji';
+
+  @override
+  String get slateOpenDialogTitle => 'Otwórz plik transakcji';
+
+  @override
+  String get slateNotPostedTitle => 'Jeszcze nie w sieci';
+
+  @override
+  String get slateNotPostedBody =>
+      'Płatność jest sfinalizowana, ale sieć jeszcze jej nie przyjęła. Zostanie ponownie rozgłoszona z poziomu płatności. Nie wysyłaj jej ponownie.';
+
+  @override
+  String get slateOpenPayment => 'Otwórz płatność';
+
+  @override
+  String get scanQrTitle => 'Zeskanuj kod QR';
+
+  @override
+  String get scanQrHint => 'Skieruj aparat na kod QR odbiorcy.';
+
+  @override
+  String get scanQrCameraDenied =>
+      'Portfel nie ma dostępu do aparatu. Aby skanować, zezwól tej aplikacji na dostęp do aparatu w ustawieniach telefonu. Możesz też wkleić adres.';
+
+  @override
+  String get scanQrCameraFailed =>
+      'Nie udało się uruchomić aparatu. Wklej adres albo spróbuj ponownie.';
+
+  @override
+  String get scanQrTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get scanQrBack => 'Wstecz';
+
+  @override
+  String get contactsTitle => 'Kontakty';
+
+  @override
+  String get contactsPickTitle => 'Wybierz kontakt';
+
+  @override
+  String get contactsAdd => 'Dodaj kontakt';
+
+  @override
+  String get contactsEmpty =>
+      'Brak kontaktów. Dodaj osoby, którym często płacisz, aby nie wklejać ich adresu za każdym razem.';
+
+  @override
+  String get contactsSearchLabel => 'Szukaj w kontaktach';
+
+  @override
+  String get contactsNoMatch => 'Brak pasujących kontaktów.';
+
+  @override
+  String get contactsNameMissing => 'Wpisz nazwę.';
+
+  @override
+  String contactsDeleteTitle(String name) {
+    return 'Usunąć kontakt $name?';
+  }
+
+  @override
+  String get contactsDeleteBody =>
+      'Adres zostanie usunięty z kontaktów. Nie wpłynie to na wcześniejsze płatności.';
+
+  @override
+  String get contactsKeep => 'Zachowaj';
+
+  @override
+  String get contactsEditTitle => 'Edytuj kontakt';
+
+  @override
+  String get contactsNewTitle => 'Nowy kontakt';
+
+  @override
+  String get contactsDeleteTooltip => 'Usuń kontakt';
+
+  @override
+  String get contactsNameLabel => 'Nazwa';
+
+  @override
+  String get contactsAddressLabel => 'Adres epicbox';
+
+  @override
+  String contactsDuplicate(String name) {
+    return 'Ten adres jest już zapisany jako $name.';
+  }
+
+  @override
+  String get contactsNoteLabel => 'Notatka (opcjonalnie)';
+
+  @override
+  String get contactsSave => 'Zapisz kontakt';
+
+  @override
+  String get contactsAddressMissing => 'Wpisz adres epicbox odbiorcy.';
+
+  @override
+  String contactsUrlIncomplete(String example) {
+    return 'Wpisz pełny URL portfela, np. $example';
+  }
+
+  @override
+  String contactsAddressInvalid(String example) {
+    return 'To nie jest prawidłowy adres. Prawidłowy wygląda tak: $example';
+  }
+
+  @override
+  String get settingsTitle => 'Ustawienia';
+
+  @override
+  String get settingsSectionNetwork => 'Sieć';
+
+  @override
+  String get settingsNetworkAndNode => 'Sieć i węzeł';
+
+  @override
+  String settingsNetworkSubtitle(String network, String node) {
+    return '$network · $node';
+  }
+
+  @override
+  String get settingsSectionDisplay => 'Wyświetlanie';
+
+  @override
+  String get settingsCurrency => 'Waluta';
+
+  @override
+  String settingsCurrencyWithCode(String name, String code) {
+    return '$name ($code)';
+  }
+
+  @override
+  String get settingsShowPrices => 'Pokazuj ceny';
+
+  @override
+  String get settingsHideBalances => 'Ukrywaj salda';
+
+  @override
+  String get settingsTheme => 'Motyw';
+
+  @override
+  String get settingsThemeSystem => 'Jak w urządzeniu';
+
+  @override
+  String get settingsThemeLight => 'Jasny';
+
+  @override
+  String get settingsThemeDark => 'Ciemny';
+
+  @override
+  String get settingsPricesOnNotice =>
+      'Ceny pochodzą z serwisu CoinGecko, który widzi Twój adres IP.';
+
+  @override
+  String get settingsSectionNotifications => 'Powiadomienia';
+
+  @override
+  String get settingsPaymentNotifications => 'Powiadomienia o płatnościach';
+
+  @override
+  String get settingsPushHint => 'Dostarczane przez Google Firebase.';
+
+  @override
+  String get settingsPushOnNotice =>
+      'Żaden serwer epicbox jeszcze ich nie wysyła. Aby odebrać płatność, otwórz aplikację.';
+
+  @override
+  String get settingsPushOffNotice =>
+      'Powiadomienia przestaną przychodzić po następnym uruchomieniu aplikacji.';
+
+  @override
+  String get settingsPushBlocked =>
+      'Powiadomienia są zablokowane w ustawieniach systemu';
+
+  @override
+  String get settingsPushUnavailable =>
+      'Powiadomienia nie są dostępne w tej wersji aplikacji';
+
+  @override
+  String get settingsSectionSecurity => 'Bezpieczeństwo';
+
+  @override
+  String get settingsChangePin => 'Zmień PIN';
+
+  @override
+  String get settingsBiometrics => 'Odblokowanie biometryczne';
+
+  @override
+  String get settingsBiometricsOn => 'Włączono odblokowanie biometryczne';
+
+  @override
+  String get settingsBiometricsOff => 'Wyłączono odblokowanie biometryczne';
+
+  @override
+  String get settingsBiometricsFailed =>
+      'Nie skonfigurowano odblokowania biometrycznego';
+
+  @override
+  String get settingsBiometricsPinReason =>
+      'Wpisz PIN, aby włączyć odblokowanie biometryczne.';
+
+  @override
+  String get settingsAutoLock => 'Automatyczna blokada';
+
+  @override
+  String get settingsBackupPhrase => 'Zabezpiecz frazę odzyskiwania';
+
+  @override
+  String get settingsPhraseConfirmed => 'Fraza odzyskiwania potwierdzona';
+
+  @override
+  String get settingsLockWallet => 'Zablokuj portfel';
+
+  @override
+  String get settingsSectionHistory => 'Historia płatności';
+
+  @override
+  String get settingsExportHistory => 'Eksportuj kopię historii';
+
+  @override
+  String get settingsExportCsv => 'Eksportuj CSV';
+
+  @override
+  String get settingsImportHistory => 'Importuj kopię historii';
+
+  @override
+  String get settingsSectionWallet => 'Portfel';
+
+  @override
+  String get settingsContacts => 'Kontakty';
+
+  @override
+  String get settingsSectionInvoices => 'Faktury';
+
+  @override
+  String get settingsInvoices => 'Adres do faktur i zaufane serwisy';
+
+  @override
+  String get settingsInvoicesSubtitle =>
+      'Zaufane serwisy mogą wystawiać Ci faktury. Każdą zatwierdzasz sam.';
+
+  @override
+  String get invoiceSettingsTitle => 'Faktury';
+
+  @override
+  String get invoiceSettingsAddressTitle => 'Twój adres do faktur';
+
+  @override
+  String get invoiceSettingsAddressBody =>
+      'Podaj ten adres serwisowi, któremu ufasz, aby mógł wysyłać Ci faktury. Twój adres do płatności się nie zmienia.';
+
+  @override
+  String get invoiceSettingsQrLabel => 'Kod QR Twojego adresu do faktur';
+
+  @override
+  String get invoiceSettingsAddressCopied => 'Skopiowano adres do faktur.';
+
+  @override
+  String get invoiceSettingsServicesTitle => 'Zaufane serwisy';
+
+  @override
+  String get invoiceSettingsNoServices =>
+      'Brak zaufanych serwisów. Faktury od innych nigdy do Ciebie nie dotrą.';
+
+  @override
+  String get invoiceSettingsAddService => 'Dodaj serwis';
+
+  @override
+  String invoiceSettingsRemoveTooltip(String name) {
+    return 'Usuń $name';
+  }
+
+  @override
+  String invoiceSettingsRemoveTitle(String name) {
+    return 'Usunąć $name?';
+  }
+
+  @override
+  String get invoiceSettingsRemoveBody =>
+      'Ten serwis nie będzie mógł już wysyłać Ci faktur. Dokonane płatności pozostają bez zmian.';
+
+  @override
+  String get invoiceSettingsKeep => 'Zostaw';
+
+  @override
+  String get invoiceSettingsRemoveConfirm => 'Usuń';
+
+  @override
+  String invoiceSettingsRemoved(String name) {
+    return '$name nie może już wysyłać Ci faktur.';
+  }
+
+  @override
+  String get invoiceSettingsRotate => 'Utwórz nowy adres do faktur';
+
+  @override
+  String get invoiceSettingsRotateHint => 'Obecny przestanie działać.';
+
+  @override
+  String get invoiceSettingsRotateTitle => 'Utworzyć nowy adres do faktur?';
+
+  @override
+  String get invoiceSettingsRotateBody =>
+      'Obecny adres do faktur przestanie działać na zawsze. Każdy serwis, który wystawia Ci faktury, potrzebuje nowego.';
+
+  @override
+  String get invoiceSettingsRotateConfirm => 'Nowy adres';
+
+  @override
+  String get invoiceSettingsRotated =>
+      'Nowy adres do faktur gotowy. Przekaż go swoim serwisom.';
+
+  @override
+  String invoiceSettingsDropped(int count) {
+    return 'Odrzucone w tej sesji (nieznani nadawcy): $count';
+  }
+
+  @override
+  String get invoiceSettingsAddTitle => 'Dodaj zaufany serwis';
+
+  @override
+  String get invoiceSettingsAddExplanation =>
+      'Zaufany serwis może wysyłać faktury na Twój adres do faktur; wiadomości od innych są odrzucane. Nic nie zostanie zapłacone, dopóki nie zatwierdzisz każdej faktury PIN-em lub odciskiem palca.';
+
+  @override
+  String get invoiceSettingsLabelLabel => 'Nazwa';
+
+  @override
+  String get invoiceSettingsLabelMissing => 'Nadaj serwisowi nazwę.';
+
+  @override
+  String get invoiceSettingsServiceAddressLabel => 'Adres epicbox serwisu';
+
+  @override
+  String get invoiceSettingsAddressMissing =>
+      'Wklej lub zeskanuj adres, który pokazuje serwis.';
+
+  @override
+  String get invoiceSettingsAddButton => 'Dodaj serwis';
+
+  @override
+  String invoiceSettingsAdded(String name) {
+    return '$name może teraz wysyłać Ci faktury.';
+  }
+
+  @override
+  String get settingsRescan => 'Skanuj łańcuch ponownie';
+
+  @override
+  String get settingsRescanFinished => 'Ponowne skanowanie zakończone';
+
+  @override
+  String get settingsRescanTitle => 'Skanuj łańcuch ponownie';
+
+  @override
+  String get settingsRescanBody =>
+      'Portfel ponownie wyszuka swoje środki. Wcześniejszy początek znajdzie więcej, ale potrwa dłużej; skanowanie całego łańcucha może zająć dużo czasu.';
+
+  @override
+  String get settingsRescanFromDate => 'Od daty';
+
+  @override
+  String get settingsRescanFromHeight => 'Od wysokości bloku';
+
+  @override
+  String get settingsRescanWholeChain => 'Cały łańcuch';
+
+  @override
+  String get settingsRescanPickDate => 'Wybierz datę';
+
+  @override
+  String get settingsRescanPickDateFirst => 'Najpierw wybierz datę.';
+
+  @override
+  String get settingsRescanStartHeight => 'Wysokość początkowa';
+
+  @override
+  String get settingsRescanHeightInvalid =>
+      'Wpisz wysokość bloku równą 1 lub większą.';
+
+  @override
+  String get settingsRescanButton => 'Skanuj';
+
+  @override
+  String get settingsDeleteWallet => 'Usuń ten portfel';
+
+  @override
+  String get settingsDeleteDuringScan =>
+      'Przed usunięciem portfela poczekaj na zakończenie skanowania.';
+
+  @override
+  String get settingsDeletePinReason => 'Wpisz PIN, aby usunąć ten portfel.';
+
+  @override
+  String get settingsDeleteWarningIcon => 'Ostrzeżenie';
+
+  @override
+  String get settingsDeleteTitle => 'Usunąć ten portfel?';
+
+  @override
+  String get settingsDeleteBody =>
+      'Portfel, jego historia i PIN zostaną usunięte z tego urządzenia. Tylko fraza odzyskiwania pozwoli odzyskać środki. Bez niej zostaną utracone na zawsze.';
+
+  @override
+  String get settingsDeleteHavePhrase => 'Mam zapisaną frazę odzyskiwania';
+
+  @override
+  String get settingsDeleteConfirmWord => 'skasuj';
+
+  @override
+  String settingsDeleteTypeToConfirm(String word) {
+    return 'Wpisz „$word”';
+  }
+
+  @override
+  String get settingsDeleteKeep => 'Zachowaj portfel';
+
+  @override
+  String get settingsDeleteConfirm => 'Usuń portfel';
+
+  @override
+  String get settingsSectionAbout => 'O aplikacji';
+
+  @override
+  String get settingsVersion => 'Wersja';
+
+  @override
+  String get settingsAboutNetwork => 'Sieć';
+
+  @override
+  String get settingsEpicboxServer => 'Serwer epicbox';
+
+  @override
+  String settingsUpdateTo(String version) {
+    return 'Zaktualizuj do $version';
+  }
+
+  @override
+  String get settingsUpdateInstall => 'Zainstaluj';
+
+  @override
+  String get settingsCheckUpdates => 'Sprawdź aktualizacje';
+
+  @override
+  String get settingsHelp => 'Pomoc';
+
+  @override
+  String get settingsSendFeedback => 'Wyślij opinię';
+
+  @override
+  String get settingsSendFeedbackHint => 'Zgłoś problem lub zaproponuj pomysł';
+
+  @override
+  String get settingsSourceCode => 'Kod źródłowy';
+
+  @override
+  String get settingsCopyLink => 'Kopiuj link';
+
+  @override
+  String get settingsLinkCopied => 'Skopiowano link';
+
+  @override
+  String get settingsPinTitle => 'Zmień PIN';
+
+  @override
+  String get settingsPinEnterCurrent => 'Wpisz obecny PIN';
+
+  @override
+  String get settingsPinCurrentLabel => 'Obecny PIN';
+
+  @override
+  String settingsPinChooseNew(int digits) {
+    String _temp0 = intl.Intl.pluralLogic(
+      digits,
+      locale: localeName,
+      other: 'Wybierz nowy $digits-cyfrowy PIN',
+      many: 'Wybierz nowy $digits-cyfrowy PIN',
+      few: 'Wybierz nowy $digits-cyfrowy PIN',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsPinChanged => 'Zmieniono PIN';
+
+  @override
+  String get settingsPinChangedBiometricsOff =>
+      'Zmieniono PIN. Odblokowanie biometryczne jest wyłączone; włącz je ponownie poniżej.';
+
+  @override
+  String get helpTitle => 'Pomoc';
+
+  @override
+  String get helpWaitingQuestion =>
+      'Dlaczego moja płatność ma status „Czeka na odbiorcę”?';
+
+  @override
+  String helpWaitingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dniach',
+      few: '$days dniach',
+      one: '$days dniu',
+    );
+    return 'Płatność Epic Cash tworzą oba portfele razem: Twój ją rozpoczyna, portfel odbiorcy ją przyjmuje, a potem Twój ją finalizuje. Usługa epicbox przechowuje płatność przez około tydzień, aż portfel odbiorcy połączy się z siecią i odpowie. Do tego czasu kwota pozostaje zablokowana w Twoim portfelu, więc nie da się jej wydać dwa razy. Jeśli płatność nie zostanie zakończona, portfel sam ją anuluje po $_temp0 i odblokuje kwotę.';
+  }
+
+  @override
+  String get helpCancellingQuestion => 'Czy mam anulować płatność?';
+
+  @override
+  String helpCancellingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dniach',
+      few: '$days dniach',
+      one: '$days dniu',
+    );
+    return 'Zwykle nie trzeba: płatność, która nie zostanie zakończona, anuluje się sama po $_temp0 i odblokuje kwotę. Aby zatrzymać ją wcześniej, np. gdy odbiorca mówi, że nigdy nie odpowie, otwórz ją, dopóki ma status „Czeka na odbiorcę”, i dotknij „Anuluj płatność”; potem trzeba będzie wysłać ją ponownie. Płatności, która jest już potwierdzana, nie można anulować. Płatności utworzone w starszych wersjach tej aplikacji nie anulują się same: jeśli któraś czeka dłużej niż dwa tygodnie, anuluj ją i wyślij ponownie.';
+  }
+
+  @override
+  String get helpReceivingQuestion =>
+      'Dlaczego do odbierania aplikacja musi być otwarta?';
+
+  @override
+  String helpReceivingAnswer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dniach',
+      few: '$days dniach',
+      one: '$days dniu',
+    );
+    return 'Portfel musi przyjąć każdą przychodzącą płatność, a może to zrobić tylko wtedy, gdy aplikacja jest otwarta i połączona z epicbox. Płatność wysłana, gdy aplikacja jest zamknięta, czeka w epicbox około tygodnia i dotrze przy następnym odblokowaniu. Potem epicbox ją usuwa; jeśli nadawca korzysta z tej aplikacji, jego portfel sam ją anuluje po $_temp0, a nadawca może wysłać ją ponownie. Gdy portfel przyjmie płatność, portfel nadawcy musi ją sfinalizować; do tego czasu ma ona status „Czeka na nadawcę”.';
+  }
+
+  @override
+  String helpConfirmationsQuestion(int count) {
+    return 'Czym są potwierdzenia i dlaczego $count?';
+  }
+
+  @override
+  String helpConfirmationsAnswer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count potwierdzenia, czyli po około $count minuty',
+      many: '$count potwierdzeniach, czyli po około $count minutach',
+      few: '$count potwierdzeniach, czyli po około $count minutach',
+      one: '$count potwierdzeniu, czyli po około $count minucie',
+    );
+    return 'Potwierdzenie to nowy blok dodany do łańcucha bloków Epic Cash po bloku, który zawiera płatność; blok pojawia się mniej więcej raz na minutę. Każdy kolejny blok utrudnia cofnięcie płatności. Po $_temp0 płatność otrzymuje status „Zakończona”, a odebrane monety można wydać; taki jest standard portfela Epic.';
+  }
+
+  @override
+  String get helpHistoryQuestion =>
+      'Dlaczego po przywróceniu brakuje historii?';
+
+  @override
+  String get helpHistoryAnswer =>
+      'Fraza odzyskiwania przywraca saldo: portfel skanuje łańcuch bloków w poszukiwaniu należących do niego monet. Informacje o tym, komu płacono, notatki i większość dat nigdy nie trafiają do łańcucha bloków, więc przywracanie ich nie znajdzie. Jeśli zapisano kopię historii, zaimportuj ją w Ustawieniach, w sekcji „Historia płatności”, opcją „Importuj kopię historii”, aby je odzyskać. Musi to być kopia przechowywana poza utraconym telefonem, np. w e-mailu lub w chmurze.';
+
+  @override
+  String get helpAddressQuestion => 'Czy mój adres może się zmienić?';
+
+  @override
+  String get helpAddressAnswer =>
+      'Adres powstaje z frazy odzyskiwania i używanego serwera epicbox, a kończy się znakiem @ i nazwą tego serwera. Pozostaje taki sam, dopóki korzystasz z tego samego serwera epicbox. Jeśli wybierzesz inny w ustawieniach sieci, adres się zmieni, więc przekaż nowy osobom, które Ci płacą.';
+
+  @override
+  String get helpPhraseQuestion =>
+      'Czym jest fraza odzyskiwania i kto może ją zobaczyć?';
+
+  @override
+  String get helpPhraseAnswer =>
+      'Fraza odzyskiwania to lista słów, która jest kluczem do Twoich pieniędzy: każdy, kto ją zna, może zabrać Twoje monety, a dzięki niej możesz przywrócić portfel na nowym telefonie. Aplikacja pokazuje ją dopiero po wpisaniu kodu PIN i nigdzie jej nie wysyła. Zapisz ją na papierze, przechowuj w bezpiecznym miejscu i nigdy nikomu jej nie udostępniaj ani nie wpisuj na żadnej stronie internetowej.';
+
+  @override
+  String get helpFeesQuestion => 'Za co pobierana jest opłata?';
+
+  @override
+  String get helpFeesAnswer =>
+      'Opłata trafia do górników, którzy dodają płatność do łańcucha bloków. Zwykle jest to niewielki ułamek EPIC i zależy od tego, ile monet portfel łączy, aby utworzyć płatność. Dokładną opłatę widzisz przed wysłaniem.';
+
+  @override
+  String get helpNodeQuestion => 'Czym jest węzeł?';
+
+  @override
+  String get helpNodeAnswer =>
+      'Węzeł to komputer przechowujący kopię łańcucha bloków Epic Cash. Portfel pyta węzeł o saldo i przez niego wysyła płatności do sieci. Węzeł widzi Twój adres IP i to, o które monety pyta portfel, więc w ustawieniach sieci wybierz taki, któremu ufasz. Ustawienia sieci znajdziesz w ustawieniach po włączeniu „Opcji zaawansowanych”, a także na ekranie odblokowania.';
+
+  @override
+  String get helpOtherWaysQuestion => 'Czy są inne sposoby wysyłki?';
+
+  @override
+  String get helpOtherWaysAnswer =>
+      'Dla zaawansowanych. Bez epicbox użyj opcji „Wyślij plikiem transakcji” w sekcji „Inne sposoby wysyłki”: przekazujesz plik, odbiorca go przyjmuje i odsyła plik .response, a Ty otwierasz ten plik, aby dokończyć płatność. Sekcja „Inne sposoby wysyłki” pojawi się, gdy włączysz „Opcje zaawansowane” w ustawieniach.';
+
+  @override
+  String get helpStillStuck => 'Nadal masz problem?';
+
+  @override
+  String get helpTellUs => 'Napisz nam, co się stało lub co jest niejasne.';
+
+  @override
+  String get helpSendFeedback => 'Wyślij opinię';
+
+  @override
+  String get feedbackTitle => 'Wyślij opinię';
+
+  @override
+  String get feedbackIntro =>
+      'Napisz nam, co poszło nie tak lub co można poprawić.';
+
+  @override
+  String get feedbackMessageLabel => 'Twoja wiadomość';
+
+  @override
+  String get feedbackMessageMissing => 'Napisz kilka słów o tym, co się stało.';
+
+  @override
+  String get feedbackEmailLabel => 'E-mail do odpowiedzi (opcjonalnie)';
+
+  @override
+  String get feedbackEmailInvalid => 'To nie wygląda na adres e-mail.';
+
+  @override
+  String get feedbackAttachLogs => 'Dołącz dzienniki diagnostyczne';
+
+  @override
+  String get feedbackAttachLogsHint =>
+      'Pomaga nam znaleźć problem. Fraza odzyskiwania, PIN i inne poufne dane są wcześniej usuwane.';
+
+  @override
+  String get feedbackPreviewButton => 'Podgląd wysyłanych danych';
+
+  @override
+  String get feedbackSend => 'Wyślij';
+
+  @override
+  String get feedbackShareOrSaveInstead => 'Zamiast tego udostępnij lub zapisz';
+
+  @override
+  String get feedbackFileExplanation =>
+      'Opinia zostanie zapisana jako plik tekstowy, który możesz wysłać e-mailem lub w komunikatorze albo zachować.';
+
+  @override
+  String get feedbackShareOrSave => 'Udostępnij lub zapisz';
+
+  @override
+  String get feedbackShareHint => 'Wyślij e-mailem lub w komunikatorze';
+
+  @override
+  String get feedbackSaveToDevice => 'Zapisz na urządzeniu';
+
+  @override
+  String get feedbackSaveDialogTitle => 'Zapisz opinię';
+
+  @override
+  String feedbackSavedFile(String name) {
+    return 'Zapisano $name';
+  }
+
+  @override
+  String get feedbackSent => 'Dziękujemy. Opinia została wysłana.';
+
+  @override
+  String get feedbackThanks => 'Dziękujemy za opinię.';
+
+  @override
+  String feedbackServerAnswered(int status) {
+    return 'Serwer opinii odpowiedział kodem $status.';
+  }
+
+  @override
+  String get feedbackServerNoAnswer => 'Serwer opinii nie odpowiedział.';
+
+  @override
+  String get feedbackServerUnreachable =>
+      'Nie można połączyć się z serwerem opinii.';
+
+  @override
+  String get feedbackPreviewTitle => 'Co zostanie wysłane';
+
+  @override
+  String get settingsAdvancedOptions => 'Opcje zaawansowane';
+
+  @override
+  String get settingsAdvancedOptionsSubtitle =>
+      'Sieć, węzeł, serwer epicbox, pliki i dzienniki';
+
+  @override
+  String get txStepStarted => 'Rozpoczęto płatność';
+
+  @override
+  String get txStepAccepted => 'Odbiorca przyjął';
+
+  @override
+  String get txStepPosted => 'Wysłano do sieci';
+
+  @override
+  String get txStepConfirming => 'Potwierdzanie';
+
+  @override
+  String get txStepConfirmed => 'Potwierdzona';
+
+  @override
+  String get txStepArrived => 'Płatność dotarła';
+
+  @override
+  String get txStepSenderFinished => 'Nadawca ją zakończył';
+
+  @override
+  String get fileHelpTitle => 'Jak działa plik płatności';
+
+  @override
+  String get fileHelpYou => 'Ty';
+
+  @override
+  String get fileHelpFriend => 'Znajomy';
+
+  @override
+  String get fileHelpSendStep1 => 'Tworzysz plik płatności.';
+
+  @override
+  String get fileHelpSendStep2 =>
+      'Wysyłasz go znajomemu w dowolny sposób, na przykład czatem lub e-mailem.';
+
+  @override
+  String get fileHelpSendStep3 =>
+      'Znajomy otwiera go w swoim portfelu i odsyła ci podpisaną odpowiedź.';
+
+  @override
+  String get fileHelpSendStep4 =>
+      'Otwierasz odpowiedź i płatność jest w drodze.';
+
+  @override
+  String get fileHelpReceiveStep1 =>
+      'Znajomy tworzy dla ciebie plik płatności.';
+
+  @override
+  String get fileHelpReceiveStep2 =>
+      'Wysyła ci go w dowolny sposób, na przykład czatem lub e-mailem.';
+
+  @override
+  String get fileHelpReceiveStep3 =>
+      'Otwierasz go w swoim portfelu i odsyłasz podpisaną odpowiedź.';
+
+  @override
+  String get fileHelpReceiveStep4 =>
+      'Znajomy otwiera odpowiedź i płatność jest w drodze do ciebie.';
+
+  @override
+  String fileHelpStepOf(int step, int count) {
+    return 'Krok $step z $count';
+  }
+
+  @override
+  String get fileHelpPause => 'Wstrzymaj animację';
+
+  @override
+  String get fileHelpPlay => 'Odtwórz animację';
+
+  @override
+  String get demoPinFilled => 'PIN demo, wpisany za ciebie';
+
+  @override
+  String get demoPinSkip => 'Pomiń';
+
+  @override
+  String get demoPinSetUpTitle => 'Przygotowujemy twój portfel demo';
+
+  @override
+  String get demoPinUnlockTitle => 'Otwieramy twój portfel demo';
+
+  @override
+  String get sendStepRecipient => 'Odbiorca';
+
+  @override
+  String get sendStepAmount => 'Kwota';
+
+  @override
+  String get sendStepReview => 'Sprawdź';
+
+  @override
+  String sendStepOf(int step, int total) {
+    return '$step z $total';
+  }
+
+  @override
+  String get sendHowItWorks => 'Jak to działa';
+
+  @override
+  String get sendAddressLabel => 'Adres Epic';
+
+  @override
+  String get sendAddressMissing => 'Wpisz adres odbiorcy.';
+
+  @override
+  String get sendAddressWebLink => 'To link internetowy, a nie adres Epic.';
+
+  @override
+  String get sendAddressIncomplete => 'Ten adres wygląda na niepełny.';
+
+  @override
+  String get sendAddressNotEpic => 'To nie jest adres Epic.';
+
+  @override
+  String get sendNewRecipient => 'Nowy odbiorca';
+
+  @override
+  String get sendSaveContact => 'Zapisz jako kontakt';
+
+  @override
+  String get sendRecent => 'Ostatnio';
+
+  @override
+  String get sendUseFile => 'Brak adresu? Użyj pliku płatności';
+
+  @override
+  String sendTo(String who) {
+    return 'Do $who';
+  }
+
+  @override
+  String sendAvailable(String amount) {
+    return 'Dostępne $amount';
+  }
+
+  @override
+  String sendFeeQuiet(String fee) {
+    return 'Opłata sieciowa $fee';
+  }
+
+  @override
+  String get sendAddNote => 'Dodaj notatkę';
+
+  @override
+  String get sendNoteLabel => 'Notatka';
+
+  @override
+  String get sendNoteHelper => 'Odbiorca też ją zobaczy.';
+
+  @override
+  String get sendNetworkFee => 'Opłata sieciowa';
+
+  @override
+  String get sendChecking => 'Sprawdzanie…';
+
+  @override
+  String get sendReady => 'Gotowe do wysłania';
+
+  @override
+  String get sendNodeDown => 'Brak połączenia z siecią.';
+
+  @override
+  String get sendRelayDown => 'Ich przekaźnik nie odpowiada.';
+
+  @override
+  String get sendListenerDown => 'Jeszcze bez połączenia. Możesz już wysłać.';
+
+  @override
+  String get sendPayWithFile => 'Zapłać plikiem';
+
+  @override
+  String get sendAnyway => 'Wyślij mimo to';
+
+  @override
+  String sendTrackSentTo(String name) {
+    return 'Wysłano do: $name';
+  }
+
+  @override
+  String get sendTrackSent => 'Wysłano';
+
+  @override
+  String sendTrackWaitingFor(String name) {
+    return 'Czekamy na portfel: $name';
+  }
+
+  @override
+  String get sendTrackWaiting => 'Czekamy na portfel odbiorcy';
+
+  @override
+  String sendTrackSignedBy(String name) {
+    return 'Portfel $name podpisał';
+  }
+
+  @override
+  String get sendTrackSigned => 'Portfel odbiorcy podpisał';
+
+  @override
+  String get sendTrackOnNetwork => 'Wysłano do sieci';
+
+  @override
+  String get sendTrackConfirmed => 'Potwierdzono';
+
+  @override
+  String sendTrackOffline(String amount) {
+    return 'Portfel odbiorcy dokończy ją po otwarciu. Do tego czasu $amount jest wstrzymane.';
+  }
+
+  @override
+  String get sendTrackIfNot => 'A jeśli się nie zakończy?';
+
+  @override
+  String get sendTrackCancelled => 'Ta płatność została anulowana.';
+
+  @override
+  String get sendNoCoins => 'Nie masz jeszcze monet do wysłania.';
+
+  @override
+  String get sendFileTitle => 'Płatność plikiem';
+
+  @override
+  String get sendMakeFile => 'Utwórz plik płatności';
+
+  @override
+  String get sendFileMade => 'Plik utworzony';
+
+  @override
+  String sendFileOnHold(String amount) {
+    return '$amount wstrzymane';
+  }
+
+  @override
+  String get sendFileWaitingReply => 'Czekamy na odpowiedź';
+
+  @override
+  String get sendFileShareHint =>
+      'Wyślij im ten plik. Potem otwórz ich odpowiedź.';
+
+  @override
+  String get sendOpenReply => 'Otwórz odpowiedź';
+
+  @override
+  String get handshakePayment => 'Płatność';
+
+  @override
+  String get handshakeRequest => 'Prośba';
+
+  @override
+  String get handshakeYou => 'Ty';
+
+  @override
+  String get handshakeThem => 'Oni';
+
+  @override
+  String get handshakeNetwork => 'Sieć';
+
+  @override
+  String get handshakePay1 =>
+      'Twój portfel wysyła płatność do przekaźnika. Twoje monety są wstrzymane.';
+
+  @override
+  String get handshakePay2 =>
+      'Przekaźnik przekazuje ją dalej. Ich portfel dodaje swoją część i podpisuje.';
+
+  @override
+  String get handshakeFinish => 'Twój portfel kończy ją i wysyła do sieci.';
+
+  @override
+  String get handshakeConfirm => 'Sieć ją potwierdza.';
+
+  @override
+  String get handshakeReq1 => 'Twój portfel wysyła prośbę do przekaźnika.';
+
+  @override
+  String get handshakeReq2 =>
+      'Przekaźnik przekazuje ją dalej. Oni ją akceptują, a ich portfel dodaje monety i podpisuje.';
+
+  @override
+  String get handshakeRelay => 'Przekaźnik';
+
+  @override
+  String get handshakeFile => 'Plik';
+
+  @override
+  String get handshakeBack => 'Ich portfel odsyła ją do przekaźnika.';
+
+  @override
+  String get handshakeRelayBack =>
+      'Przekaźnik przekazuje ją z powrotem do twojego portfela.';
+
+  @override
+  String get handshakeFile1 =>
+      'Twój portfel zapisuje plik płatności. Sam wysyłasz go do nich.';
+
+  @override
+  String get handshakeFile2 =>
+      'Oni go otwierają. Ich portfel dodaje swoją część, podpisuje i zapisuje odpowiedź.';
+
+  @override
+  String get handshakeFile3 => 'Odsyłają ci plik odpowiedzi.';
+
+  @override
+  String get handshakeFile4 => 'Otwierasz ich odpowiedź w swoim portfelu.';
+
+  @override
+  String get handshakePrevious => 'Poprzedni krok';
+
+  @override
+  String get handshakeNext => 'Następny krok';
+
+  @override
+  String sendRelayRefused(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Ich przekaźnik jej nie przyjął. Kwota jest wstrzymana, dopóki jej nie anulujesz, najwyżej $days dnia.',
+      many:
+          'Ich przekaźnik jej nie przyjął. Kwota jest wstrzymana, dopóki jej nie anulujesz, najwyżej $days dni.',
+      few:
+          'Ich przekaźnik jej nie przyjął. Kwota jest wstrzymana, dopóki jej nie anulujesz, najwyżej $days dni.',
+      one:
+          'Ich przekaźnik jej nie przyjął. Kwota jest wstrzymana, dopóki jej nie anulujesz, najwyżej $days dzień.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sendRelayRefusedLost =>
+      'Ich przekaźnik jej nie przyjął. Sprawdź Portfel przed ponownym wysłaniem.';
+
+  @override
+  String get sendCancelAndFile => 'Anuluj i zapłać plikiem';
+
+  @override
+  String get sendLeaveIt => 'Zostaw na razie';
+
+  @override
+  String get sendSending => 'Wysyłanie…';
+
+  @override
+  String trackStepDone(String step) {
+    return '$step, gotowe';
+  }
+
+  @override
+  String trackStepNow(String step) {
+    return '$step, teraz';
+  }
+
+  @override
+  String trackStepLater(String step) {
+    return '$step, później';
+  }
+
+  @override
+  String balanceLineOnHold(String amount) {
+    return '$amount wstrzymane';
+  }
+
+  @override
+  String balanceLineComingIn(String amount) {
+    return '+$amount w drodze';
+  }
+
+  @override
+  String get demoTestCoinsPill => 'Monety testowe';
+
+  @override
+  String get demoTestCoinsPillTip =>
+      'Floonet, sieć testowa Epic. Monety nie mają wartości.';
+
+  @override
+  String demoLeftHours(int hours) {
+    return 'zostało $hours h';
+  }
+
+  @override
+  String demoLeftMinutes(int minutes) {
+    return 'zostało $minutes min';
+  }
+
+  @override
+  String get demoReceiveKeepOpen => 'Nie zamykaj tej karty, aby odbierać.';
+
+  @override
+  String get demoGuideTitle => 'Wypróbuj płatność';
+
+  @override
+  String get demoGuideSend => 'Wyślij komuś trochę';
+
+  @override
+  String get demoGuideSendHint =>
+      'Zapłać do demo znajomego albo otwórz tę stronę w innej przeglądarce lub oknie prywatnym.';
+
+  @override
+  String get demoGuideOpenSend => 'Przejdź do Wyślij';
+
+  @override
+  String get demoGuideAsking => 'Pytamy testowy kran. To może potrwać minutę.';
+
+  @override
+  String get demoGuideDone => 'Gotowe. Rozejrzyj się, póki trwa demo.';
+
+  @override
+  String get demoGuideHide => 'Ukryj';
+
+  @override
+  String get demoGuideHideLabel => 'Ukryj kroki demo';
+
+  @override
+  String demoGuideStepDone(String step) {
+    return '$step, zrobione';
+  }
+
+  @override
+  String demoGuideStepToDo(String step) {
+    return '$step, jeszcze nie';
+  }
+}
