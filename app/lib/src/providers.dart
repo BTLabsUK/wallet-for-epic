@@ -206,6 +206,30 @@ class SessionNotifier extends Notifier<WalletSession?> {
   }
 }
 
+/// Why the wallet is locked, which decides whether the unlock screen starts biometrics by
+/// itself: on a cold start and after the auto-lock timeout it does, after a lock the user asked
+/// for it never does (the prompt would open the wallet again at once).
+enum LockReason { coldStart, timeout, manual }
+
+final lockReasonProvider = NotifierProvider<LockReasonNotifier, LockReason>(
+  LockReasonNotifier.new,
+);
+
+class LockReasonNotifier extends Notifier<LockReason> {
+  @override
+  LockReason build() => LockReason.coldStart;
+
+  void set(LockReason reason) => state = reason;
+
+  /// Whether the unlock screen may start biometrics itself. It answers true once per cold
+  /// start or auto-lock, so a dismissed prompt is not offered again until the next one.
+  bool takeAutoPrompt() {
+    final auto = state != LockReason.manual;
+    state = LockReason.manual;
+    return auto;
+  }
+}
+
 WalletSession _requireSession(Ref ref) {
   final session = ref.watch(sessionProvider);
   if (session == null) throw StateError('Wallet is locked');
@@ -524,16 +548,46 @@ class ListenerNotifier extends Notifier<ListenerState> {
   Completer<void>? _ended;
   bool _restarting = false;
 
+  /// The connection dropped, or the network went, since the listener was last connected:
+  /// LEPIC may be sleeping out its backoff, so a resume or a returning network restarts it.
+  bool _down = false;
+
   static const String _connecting = 'Connecting to the epicbox relay…';
 
   @override
   ListenerState build() {
     final session = ref.watch(sessionProvider);
-    ref.onDispose(() => _events?.cancel());
+    ref.onDispose(() {
+      _events?.cancel();
+      _down = false;
+    });
     if (session == null) return const ListenerState();
+    // Android reports the network that is up as soon as this listens; only with a drop seen
+    // before is a returning network a reason to reconnect.
+    final network = ref.watch(networkChangesProvider).listen((available) {
+      if (available) {
+        unawaited(wake('network'));
+      } else {
+        _down = true;
+      }
+    });
+    ref.onDispose(network.cancel);
     _listen(session);
     return const ListenerState(status: _connecting);
   }
+
+  /// Restarts a listener that is down, so it reconnects now rather than after LEPIC's backoff,
+  /// which grows to 60 s and does not count the time the phone slept. Called when the app
+  /// comes back to the foreground and when the network returns. A listener still making its
+  /// first connection and a stopped one are left alone; a connected one only when the network
+  /// changed under it (its socket went with the old network, though LEPIC has not noticed).
+  Future<void> wake(String why) async {
+    if (!_down || state.stopped) return;
+    if (state.connected && why != 'network') return;
+    logInfo('listener', 'reconnect on $why');
+    await restart();
+  }
+
 
   void _listen(WalletSession session) {
     final ended = _ended = Completer<void>();
@@ -544,6 +598,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
     // An error already said Offline; the stream's end after it changes nothing.
     var failed = false;
     late final StreamSubscription<ListenerEvent> events;
+    logInfo('listener', 'epicbox connecting');
     events = session.startListener().listen(
       (event) {
         if (event.kind == ListenerEventKind.stopped) end();
@@ -622,14 +677,28 @@ class ListenerNotifier extends Notifier<ListenerState> {
   void _onEvent(ListenerEvent event) {
     switch (event.kind) {
       case ListenerEventKind.connected:
+        if (!state.connected) logInfo('listener', 'epicbox subscribed');
+        _down = false;
         state = ListenerState(connected: true, last: state.last);
       case ListenerEventKind.disconnected:
+        // LEPIC sends one per failed attempt, between its backoff waits.
+        final reason = event.reason ?? event.message;
+        final wait = event.retryInMs;
+        logInfo(
+          'listener',
+          'epicbox disconnected'
+              '${reason.isEmpty ? '' : ': $reason'}'
+              '${wait == null ? '' : ', LEPIC retries in $wait ms'}',
+        );
+        // Raw: the status shows it only once it lasts (walletStatusProvider).
+        _down = true;
         state = ListenerState(
           lost: true,
           status: 'Reconnecting to the relay: ${event.message}',
           last: state.last,
         );
       case ListenerEventKind.stopped:
+        logInfo('listener', 'epicbox listener stopped');
         state = ListenerState(
           stopped: true,
           status: 'Listener stopped',

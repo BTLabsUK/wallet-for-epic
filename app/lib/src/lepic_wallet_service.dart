@@ -36,13 +36,23 @@ Future<void> initLepic({String? libraryPath}) => lepic.RustLib.init(
       : ExternalLibrary.open(libraryPath),
 );
 
+/// LEPIC info lines that come on a timer and say nothing new (the refresh every minute was
+/// a third of a support log): logged as debug, so only Detailed logging keeps them.
+const Set<(String, String)> lepicRoutineLines = {
+  ('lepic_wallet::refresh', 'refresh completed'),
+};
+
 /// Logs one entry of `LepicRuntime.logs()` under its own target:
 /// `lepic_wallet::send: slate received in send slate_id=… height=…`. Trace entries are
-/// dropped; debug ones reach the log only while [AppLog.detailed] is on.
+/// dropped; debug ones, and [lepicRoutineLines], reach the log only while [AppLog.detailed]
+/// is on.
 void logLepicEntry(lepic.LogEntry entry) {
   final level = switch (entry.level) {
     lepic.LogLevel.error => LogLevel.error,
     lepic.LogLevel.warn => LogLevel.warn,
+    lepic.LogLevel.info
+        when lepicRoutineLines.contains((entry.target, entry.message)) =>
+      LogLevel.debug,
     lepic.LogLevel.info => LogLevel.info,
     lepic.LogLevel.debug => LogLevel.debug,
     lepic.LogLevel.trace => null,
@@ -259,7 +269,13 @@ ListenerEvent? lepicListenerEvent(lepic.ListenerEvent e) {
   };
   return kind == null
       ? null
-      : ListenerEvent(kind: kind, txId: e.txId, message: e.message);
+      : ListenerEvent(
+          kind: kind,
+          txId: e.txId,
+          message: e.message,
+          reason: e.reason,
+          retryInMs: e.retryInMs?.toInt(),
+        );
 }
 
 /// The slate id of the issued invoice a listener event says came back unpaid, or null for
@@ -268,14 +284,18 @@ String? lepicListenerBounce(lepic.ListenerEvent e) =>
     e.kind == lepic.ListenerEventKind.invoiceBounced ? e.slateId : null;
 
 /// LEPIC's view of a peer as the app's.
-/// The app's send options as LEPIC's.
-lepic.SendOptions lepicSendOptions(SendOptions o) => lepic.SendOptions(
-  strategy: switch (o.strategy) {
-    SelectionStrategy.smallest => lepic.SelectionStrategy.smallest,
-    SelectionStrategy.all => lepic.SelectionStrategy.all,
-  },
-  changeOutputs: o.changeOutputs,
-);
+/// The app's send options as LEPIC's. Strategy All spends every output, a consolidating
+/// send, so its change is always one output, whatever count it was given.
+lepic.SendOptions lepicSendOptions(SendOptions o) => switch (o.strategy) {
+  SelectionStrategy.smallest => lepic.SendOptions(
+    strategy: lepic.SelectionStrategy.smallest,
+    changeOutputs: o.changeOutputs,
+  ),
+  SelectionStrategy.all => const lepic.SendOptions(
+    strategy: lepic.SelectionStrategy.all,
+    changeOutputs: 1,
+  ),
+};
 
 FeeEstimate lepicFeeEstimate(lepic.FeeEstimate e) => FeeEstimate(
   amount: e.amount,
