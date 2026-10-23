@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Builds the 0.1.0 Android release from the checkout: LEPIC at the pin (tools/lepic.rev), the
-# split-per-ABI APKs (arm64-v8a, x86_64) and a universal APK, copies them to an output dir with
-# release names, writes SHA256SUMS and verifies each APK (signing cert, package, version, label,
-# LEPIC library, no Firebase config). The signing key is the debug keystore, as for every earlier
-# build (release buildType in android/app/build.gradle.kts).
+# Builds the Android release from the checkout: LEPIC at the pin (tools/lepic.rev), the
+# arm64-v8a APK (the one phone download; no universal APK), copies it to an output dir with its
+# release name, writes SHA256SUMS and verifies it (signing cert, package, version, label,
+# LEPIC library, Tor's libtor.so and licence, 16 KB-aligned ELF segments, the Firebase config of the package). The signing key is the release key named by
+# WFE_ANDROID_KEY_PROPERTIES (default ~/.config/btlabs/android/key.properties, never in a
+# repository); without it the build stops (android/app/build.gradle.kts, README "Release signing").
 #
-# Usage: tool/build_android_release.sh [output-dir]      default: app/build/release-0.1.0/
+# Usage: tool/build_android_release.sh [output-dir]      default: app/build/release-<version>/
 #
-# No WFE_UPDATE_URL is passed: the default feed is the project's GitHub update.json, and the
-# updater ignores any manifest whose packageName differs from the installed app's
+# WFE_EMULATOR_X86_64=1 also builds an x86_64 APK for our own emulator tests, into
+# <output-dir>/emulator/: never published, not in SHA256SUMS.
+#
+# No WFE_UPDATE_URL is passed: the default feed is BT Labs' signed update.json, and the
+# updater refuses a verified manifest whose packageName differs from the installed app's
 # (lib/src/updater.dart), so this build never offers the 1.x builds (com.blacktyger.epic_wallet).
 set -euo pipefail
 
@@ -16,62 +20,122 @@ app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../../tools/env.sh
 . "$app_dir/../tools/env.sh"
 
-version=0.1.0
-want_package=com.blacktyger.epicwallet
-want_label="Epic Wallet 0.1"
-want_cert=5fdcc602f907c83839b5b0a60d9ee15bb44d12411f8f1a67b28e92a95f259d0e
+# pubspec.yaml's version and build number (https://docs.btlabs.uk/developers/releases/); every APK carries that build
+# number as its versionCode, with no ABI offset (android/gradle.properties).
+"$app_dir/../tools/version.sh" check >/dev/null || { "$app_dir/../tools/version.sh" check; exit 1; }
+version="$("$app_dir/../tools/version.sh" name)"
+want_code="$("$app_dir/../tools/version.sh" code)"
+want_package=com.blacktyger.epiccashmobile
+want_label="Epic Cash Mobile"
+# The release certificate. 0.1.0 (build 1) was signed with this host's debug key
+# (5fdcc602...259d0e); later builds never are.
+want_cert=59e4c290f3922d8e7d3b189eb98e7002dc50754c52d612ea91e82386390ec0aa
+debug_cert=5fdcc602f907c83839b5b0a60d9ee15bb44d12411f8f1a67b28e92a95f259d0e
 out_dir="$(realpath -m "${1:-$app_dir/build/release-$version}")"
+# The commit, shown beside the version in Settings (lib/src/app_info.dart).
+build_id="$(git -C "$app_dir" rev-parse --short=7 HEAD)"
 
 bt="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)"
-aapt2="$bt/aapt2" apksigner="$bt/apksigner"
-[[ -x "$aapt2" && -x "$apksigner" ]] || { echo "aapt2/apksigner not found in $bt" >&2; exit 1; }
+aapt2="$bt/aapt2" apksigner="$bt/apksigner" zipalign="$bt/zipalign"
+[[ -x "$aapt2" && -x "$apksigner" && -x "$zipalign" ]] \
+  || { echo "aapt2/apksigner/zipalign not found in $bt" >&2; exit 1; }
+readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+[[ -x "$readelf" ]] || { echo "llvm-readelf not found in $ANDROID_NDK_HOME" >&2; exit 1; }
 
-[[ ! -e "$app_dir/android/app/google-services.json" ]] \
-  || { echo "android/app/google-services.json exists: 0.1.0 ships without Firebase" >&2; exit 1; }
+# Releases include Firebase (push notifications, off by default and while Tor is on). The config
+# is git-ignored; BT Labs keeps it in ~/.config/btlabs/fcm/google-services.json.
+services="$app_dir/android/app/google-services.json"
+[[ -f "$services" ]] \
+  || { echo "android/app/google-services.json is missing: copy ~/.config/btlabs/fcm/google-services.json" >&2; exit 1; }
+grep -q "\"package_name\": *\"$want_package\"" "$services" \
+  || { echo "android/app/google-services.json has no client for $want_package" >&2; exit 1; }
 
 cd "$app_dir"
 flutter pub get
+"$app_dir/../tools/fetch-tor.sh" android "$app_dir/android/app/src/main/tor-jniLibs"
 "$app_dir/../tools/lepic.sh" sync
 "$app_dir/../tools/lepic.sh" build android
 
 apks="$app_dir/build/app/outputs/flutter-apk"
 mkdir -p "$out_dir"
-rm -f "$out_dir"/epic-wallet-$version-*.apk "$out_dir/SHA256SUMS"
+rm -f "$out_dir"/epic-cash-mobile-$version-*.apk "$out_dir/SHA256SUMS" "$out_dir"/emulator/epic-cash-mobile-$version-*.apk
 
-flutter build apk --release --target-platform android-arm64,android-x64 --split-per-abi
-cp "$apks/app-arm64-v8a-release.apk" "$out_dir/epic-wallet-$version-arm64-v8a.apk"
-cp "$apks/app-x86_64-release.apk" "$out_dir/epic-wallet-$version-x86_64.apk"
-flutter build apk --release --target-platform android-arm64,android-x64
-cp "$apks/app-release.apk" "$out_dir/epic-wallet-$version-universal.apk"
-
-(cd "$out_dir" && sha256sum epic-wallet-$version-*.apk >SHA256SUMS)
+emulator=()
+[[ "${WFE_EMULATOR_X86_64:-}" == 1 ]] && emulator=(x86_64)
+platforms=android-arm64
+[[ ${#emulator[@]} -gt 0 ]] && platforms=android-arm64,android-x64
+flutter build apk --release --target-platform "$platforms" --split-per-abi \
+  --dart-define=WFE_BUILD_ID="$build_id"
+cp "$apks/app-arm64-v8a-release.apk" "$out_dir/epic-cash-mobile-$version-arm64-v8a.apk"
+(cd "$out_dir" && sha256sum epic-cash-mobile-$version-*.apk >SHA256SUMS)
+if [[ ${#emulator[@]} -gt 0 ]]; then
+  mkdir -p "$out_dir/emulator"
+  cp "$apks/app-x86_64-release.apk" "$out_dir/emulator/epic-cash-mobile-$version-x86_64.apk"
+fi
 
 fail=0
 check() { # description, condition result (0 = ok)
   if [[ "$2" == 0 ]]; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi
 }
-for apk in "$out_dir"/epic-wallet-$version-*.apk; do
+shopt -s nullglob
+for apk in "$out_dir"/epic-cash-mobile-$version-*.apk "$out_dir"/emulator/epic-cash-mobile-$version-*.apk; do
   name="$(basename "$apk")"
-  abi="${name#epic-wallet-$version-}"; abi="${abi%.apk}"
+  abi="${name#epic-cash-mobile-$version-}"; abi="${abi%.apk}"
   echo "$name"
   certs="$("$apksigner" verify --print-certs "$apk")"
   grep -q "certificate SHA-256 digest: $want_cert" <<<"$certs" && r=0 || r=1
   check "signed by $want_cert" $r
+  grep -q "certificate SHA-256 digest: $debug_cert" <<<"$certs" && r=1 || r=0
+  check "not signed by the debug key" $r
   badging="$("$aapt2" dump badging "$apk")"
   head1="${badging%%$'\n'*}"
   grep -q "name='$want_package'" <<<"$head1" && r=0 || r=1; check "package $want_package" $r
   grep -q "versionName='$version'" <<<"$head1" && r=0 || r=1; check "versionName $version" $r
+  # The published arm64-v8a APK carries exactly the derived code; the emulator's never more.
+  code="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<<"$head1")"
+  if [[ "$abi" == arm64-v8a ]]; then
+    [[ "$code" == "$want_code" ]] && r=0 || r=1; check "versionCode $code = $want_code" $r
+  else
+    [[ -n "$code" ]] && (( code <= want_code )) && r=0 || r=1; check "versionCode $code <= $want_code" $r
+  fi
   echo "       $head1"
   grep -q "^application-label:'$want_label'" <<<"$badging" && r=0 || r=1; check "label $want_label" $r
   libs="$(unzip -Z1 "$apk")"
-  if [[ "$abi" == universal ]]; then abis=(arm64-v8a x86_64); else abis=("$abi"); fi
+  abis=("$abi")
   for a in "${abis[@]}"; do
     grep -q "^lib/$a/liblepic_ffi.so$" <<<"$libs" && r=0 || r=1; check "lib/$a/liblepic_ffi.so" $r
+    grep -q "^lib/$a/libtor.so$" <<<"$libs" && r=0 || r=1; check "lib/$a/libtor.so" $r
   done
+  # Tor's GPL licence, shown in the app's licences (lib/src/tor_licence.dart).
+  tor_licence=assets/flutter_assets/assets/licenses/tor.txt
+  grep -q "^$tor_licence$" <<<"$libs" && r=0 || r=1; check "$tor_licence" $r
+  # Devices with 16 KB pages (Android 15+) need every ELF LOAD segment aligned to 0x4000 or
+  # more. The libraries are packed compressed (useLegacyPackaging, so tor can be extracted as a
+  # file), so zipalign cannot vouch for them; the ELF headers are what count.
+  unpacked="$(mktemp -d)"
+  # Only the APK's own ABI: the QR scanner's AAR also carries a 32-bit ARM libbarhopper_v3.so
+  # that is not 16 KB aligned.
+  for a in "${abis[@]}"; do unzip -q "$apk" "lib/$a/*.so" -d "$unpacked"; done
+  while IFS= read -r so; do
+    r=0
+    while read -r align; do (( align >= 16384 )) || r=1; done \
+      < <("$readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }')
+    check "${so#"$unpacked"/} LOAD align >= 0x4000" $r
+  done < <(find "$unpacked" -name '*.so' | sort)
+  rm -r -- "$unpacked"
+  "$zipalign" -c -P 16 4 "$apk" >/dev/null && r=0 || r=1; check "zipalign -c -P 16 4" $r
+  # The merged manifest must let Android extract the libraries at install.
+  manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
+  grep -q 'extractNativeLibs.*=true' <<<"$manifest" && r=0 || r=1
+  check "manifest extractNativeLibs=true" $r
   grep -qiE 'google-services|firebase|google_app_id' <<<"$("$aapt2" dump resources "$apk" 2>/dev/null | grep -iE 'google_app_id|firebase_database_url|gcm_defaultSenderId' || true)" \
-    && r=1 || r=0
-  check "no Firebase config" $r
+    && r=0 || r=1
+  check "Firebase config" $r
 done
+# The phone download is arm64-v8a only.
+published="$(cd "$out_dir" && ls epic-cash-mobile-$version-*.apk)"
+[[ "$published" == "epic-cash-mobile-$version-arm64-v8a.apk" ]] && r=0 || r=1
+check "only the arm64-v8a APK is published ($published)" $r
 echo "SHA256SUMS:"; cat "$out_dir/SHA256SUMS"
 [[ $fail == 0 ]] || { echo "verification FAILED" >&2; exit 1; }
-echo "Release $version built and verified in $out_dir"
+echo "Release $version ($build_id) built and verified in $out_dir"

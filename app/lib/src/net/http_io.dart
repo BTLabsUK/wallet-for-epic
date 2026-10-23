@@ -4,14 +4,19 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'http_types.dart';
+import 'tor_net.dart';
 
+/// With [maxBytes], a body longer than that is not read to its end: the call throws
+/// [NetTooLarge] as soon as it passes the limit.
 Future<HttpReply> httpGet(
   Uri url, {
   Map<String, String> headers = const {},
   Duration timeout = defaultHttpTimeout,
-}) => _send('GET', url, headers, null, timeout);
+  int? maxBytes,
+}) => _send('GET', url, headers, null, timeout, maxBytes);
 
 /// Posts [body] with a declared length, not chunked encoding, which simple receivers cannot
 /// read.
@@ -27,6 +32,7 @@ Future<HttpReply> httpPost(
   {...headers, HttpHeaders.contentTypeHeader: contentType},
   body,
   timeout,
+  null,
 );
 
 Future<HttpReply> _send(
@@ -35,8 +41,22 @@ Future<HttpReply> _send(
   Map<String, String> headers,
   List<int>? body,
   Duration timeout,
+  int? maxBytes,
 ) async {
-  final client = HttpClient()..connectionTimeout = timeout;
+  // With Tor on and not connected yet, held until it is: never direct meanwhile.
+  if (!isLoopbackUrl(url)) await TorNet.untilConnected();
+  // No User-Agent (Dart's default names Dart and its version) and no cookie jar: a request
+  // looks like any other client's.
+  final client = HttpClient()
+    ..connectionTimeout = timeout
+    ..userAgent = null;
+  // Through tor while the Tor switch covers these requests; none while it is not connected.
+  try {
+    TorNet.configure(client, loopback: isLoopbackUrl(url));
+  } on NetError {
+    client.close(force: true);
+    rethrow;
+  }
   try {
     return await () async {
       final request = await client.openUrl(method, url);
@@ -46,9 +66,15 @@ Future<HttpReply> _send(
         request.add(body);
       }
       final response = await request.close();
-      final text = await response
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .join();
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        bytes.add(chunk);
+        if (maxBytes != null && bytes.length > maxBytes) {
+          throw NetTooLarge(maxBytes);
+        }
+      }
+      final text = const Utf8Decoder(allowMalformed: true)
+          .convert(bytes.takeBytes());
       return HttpReply(response.statusCode, text);
     }().timeout(timeout);
   } on IOException catch (error) {

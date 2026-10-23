@@ -1,22 +1,26 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/push.dart';
+import 'package:epic_wallet/src/push_registration.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
+import 'package:epic_wallet/src/tor_licence.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/settings_invoices.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'package:epic_wallet/src/ui/settings_pin.dart';
+import 'package:epic_wallet/src/ui/licences_screen.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -32,6 +36,7 @@ const _pin = '123456';
 
 class _FakePush implements PushPlatform {
   int starts = 0;
+  int deleted = 0;
   bool permitted = true;
   bool configuredBuild = true;
   Object? failure;
@@ -48,6 +53,9 @@ class _FakePush implements PushPlatform {
 
   @override
   Future<String?> token() async => 'token';
+
+  @override
+  Future<void> deleteToken() async => deleted++;
 
   @override
   Stream<String> get tokenRefresh => const Stream.empty();
@@ -72,7 +80,7 @@ class _ScanSession extends FakeWalletSession {
   BigInt? lastStart;
 
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) {
+  Stream<ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false}) {
     lastStart = startHeight;
     final c = controller;
     return c == null ? super.scan(startHeight: startHeight) : c.stream;
@@ -146,6 +154,7 @@ class _Harness {
   final files = FakeHistoryFiles();
   final session = _ScanSession();
   final push = _FakePush();
+  final posts = <({Uri url, String body, Duration timeout})>[];
   final FakeQrScanner scanner;
   final updates = _UpdateScript();
   int cleanups = 0;
@@ -175,6 +184,10 @@ class _Harness {
           priceSourceProvider.overrideWithValue(_FixedPrice()),
           clockProvider.overrideWithValue(() => now),
           pushPlatformProvider.overrideWithValue(push),
+          pushPostProvider.overrideWithValue((url, body, timeout) async {
+            posts.add((url: url, body: body, timeout: timeout));
+            return 204;
+          }),
           qrScannerProvider.overrideWithValue(scanner),
           sharedFilesCleanupProvider.overrideWithValue(() async => cleanups++),
         ],
@@ -250,6 +263,7 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 
 Future<void> _enter(WidgetTester tester, String label, String text) async {
   final field = find.widgetWithText(TextField, label);
+  await _reveal(tester, field);
   await tester.enterText(field, text);
   await tester.pumpAndSettle();
 }
@@ -874,6 +888,8 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.ensureVisible(tile);
+      await tester.pump();
       await tester.tap(tile);
       await tester.pump(const Duration(milliseconds: 300));
       expect(
@@ -887,28 +903,121 @@ void main() {
     });
   });
 
-  group('payment notifications', () {
-    testWidgets('are off by default and start only when turned on', (
+  group('notifications', () {
+    const relay = 'esPushKey@flooepicbox.btlabs.uk';
+
+    Finder row() => find.byKey(settingsPushKey);
+
+    /// Unlocks, then moves the wallet to the BT Labs relay, the only one that can push.
+    Future<void> unlockOnRelay(_Harness h, WidgetTester tester) async {
+      await h.unlock(tester);
+      final config = h.container.read(walletConfigProvider)!;
+      h.container
+          .read(walletConfigProvider.notifier)
+          .select(
+            WalletConfig(
+              dataDir: config.dataDir,
+              chain: config.chain,
+              nodeUrl: config.nodeUrl,
+              nodeApiSecret: config.nodeApiSecret,
+              epicboxDomain: 'flooepicbox.btlabs.uk',
+              epicboxPort: 443,
+              walletId: config.walletId,
+            ),
+          );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapRow(WidgetTester tester) async {
+      await _reveal(tester, row());
+      await tester.tap(row());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> turnOn(WidgetTester tester) async {
+      await tapRow(tester);
+      await tester.tap(find.text(englishStrings.pushConfirmAction));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('are off by default; turning on asks first and Cancel keeps them off', (
       tester,
     ) async {
       final h = _Harness();
+      h.session.address = relay;
       await h.pump(tester);
-      await h.unlock(tester);
+      await unlockOnRelay(h, tester);
       expect(h.push.starts, 0);
       await h.openSettings(tester);
-      await _reveal(tester, find.text(englishStrings.settingsPushHint));
-      expect(find.text(englishStrings.settingsPushHint), findsOneWidget);
-      await _tapText(tester, 'Payment notifications');
-      expect(h.push.starts, 1);
-      expect(h.store.values['app.push'], 'true');
-      expect(find.text(englishStrings.settingsPushOnNotice), findsOneWidget);
-      await _tapText(tester, 'Payment notifications');
-      expect(h.store.values['app.push'], 'false');
+      // The label alone, with its explanation behind the info icon, and no state line.
+      await _reveal(tester, row());
       expect(
-        find.text('Notifications stop the next time the app starts.'),
+        find.descendant(of: row(), matching: find.text('Notifications')),
         findsOneWidget,
       );
+      expect(
+        find.descendant(
+          of: row(),
+          matching: find.byTooltip(
+            'Uses Google’s notification service. No sensitive data is shared.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(row()).subtitle, isNull);
+
+      await tapRow(tester);
+      expect(find.text('Turn on notifications?'), findsOneWidget);
+      expect(
+        find.text(
+          'Notifications use Google’s notification service. No sensitive data is shared.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(h.push.starts, 0);
+      expect(h.store.values['app.push'], isNot('true'));
+      expect(h.posts, isEmpty);
+      expect(tester.widget<SwitchListTile>(row()).value, isFalse);
+    });
+
+    testWidgets('Turn on registers; turning off unregisters, drops the token and says so', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.session.address = relay;
+      await h.pump(tester);
+      await unlockOnRelay(h, tester);
+      await h.openSettings(tester);
+      await turnOn(tester);
       expect(h.push.starts, 1);
+      expect(h.store.values['app.push'], 'true');
+      expect(tester.widget<SwitchListTile>(row()).value, isTrue);
+      expect(h.posts, hasLength(1));
+      expect(h.posts.single.url.toString(),
+          'https://flooepicbox.btlabs.uk/push/v1/register');
+      final body = jsonDecode(h.posts.single.body) as Map<String, dynamic>;
+      expect(body['address'], relay);
+      expect(body['token'], 'token');
+      final stamp = h.now.millisecondsSinceEpoch ~/ 1000;
+      expect(body['timestamp'], stamp);
+      expect(body['signature'], 'sig:register:token:$stamp');
+      expect(h.session.pushSignatures.single.action, 'register');
+
+      await tapRow(tester);
+      expect(h.store.values['app.push'], 'false');
+      expect(h.posts, hasLength(2));
+      expect(h.posts.last.url.path, '/push/v1/unregister');
+      expect(h.push.deleted, 1);
+      expect(
+        find.descendant(
+          of: find.byKey(noticeKey),
+          matching: find.text('Notifications off'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(row()).value, isFalse);
     });
 
     testWidgets('turn back off and say so when the system blocks them', (
@@ -917,21 +1026,19 @@ void main() {
       final h = _Harness();
       h.push.permitted = false;
       await h.pump(tester);
-      await h.unlock(tester);
+      await unlockOnRelay(h, tester);
       await h.openSettings(tester);
       expect(find.text(englishStrings.settingsPushBlocked), findsNothing);
-      await _tapText(tester, 'Payment notifications');
+      await turnOn(tester);
       expect(h.push.starts, 1);
       expect(h.store.values['app.push'], 'false');
       expect(find.text(englishStrings.settingsPushBlocked), findsOneWidget);
-      final toggle = tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Payment notifications'),
-      );
-      expect(toggle.value, isFalse);
+      expect(tester.widget<SwitchListTile>(row()).value, isFalse);
+      expect(h.posts, isEmpty);
 
       // Allowed now: turning them on asks again and the warning goes.
       h.push.permitted = true;
-      await _tapText(tester, 'Payment notifications');
+      await turnOn(tester);
       expect(h.push.starts, 2);
       expect(h.store.values['app.push'], 'true');
       expect(find.text(englishStrings.settingsPushBlocked), findsNothing);
@@ -943,22 +1050,24 @@ void main() {
       final h = _Harness();
       h.push.failure = Exception('no Firebase options');
       await h.pump(tester);
-      await h.unlock(tester);
+      await unlockOnRelay(h, tester);
       await h.openSettings(tester);
-      await _tapText(tester, 'Payment notifications');
+      await turnOn(tester);
       expect(h.push.starts, 1);
       expect(h.store.values['app.push'], 'false');
       expect(find.text(englishStrings.settingsPushUnavailable), findsOneWidget);
       expect(find.text(englishStrings.settingsPushBlocked), findsNothing);
     });
 
-    testWidgets('turn off at launch when Firebase fails to start', (
+    testWidgets('turn off at unlock when Firebase fails to start', (
       tester,
     ) async {
       final h = _Harness();
       h.push.failure = Exception('no Firebase options');
       h.store.values['app.push'] = 'true';
       await h.pump(tester);
+      expect(h.push.starts, 0, reason: 'nothing before the wallet opens');
+      await unlockOnRelay(h, tester);
       expect(h.push.starts, 1);
       expect(h.store.values['app.push'], 'false');
     });
@@ -969,17 +1078,130 @@ void main() {
       final h = _Harness();
       h.push.configuredBuild = false;
       await h.pump(tester);
-      await h.unlock(tester);
+      await unlockOnRelay(h, tester);
       await h.openSettings(tester);
-      expect(find.text('Payment notifications'), findsNothing);
+      expect(row(), findsNothing);
       expect(find.text('Notifications'), findsNothing);
+      expect(h.push.starts, 0);
     });
 
-    testWidgets('start at launch when saved on', (tester) async {
+    testWidgets('on another relay: one confirm says so, then the relay moves live and it registers', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.unlock(tester);
+      final before = h.container.read(walletConfigProvider)!;
+      expect(before.epicboxDomain, isNot('flooepicbox.btlabs.uk'));
+      final session = h.container.read(sessionProvider);
+      await h.openSettings(tester);
+      await tapRow(tester);
+      expect(find.text('Turn on notifications?'), findsOneWidget);
+      expect(
+        find.text(
+          'Notifications use the BT Labs Epicbox and Google’s notification service. '
+          'No sensitive data is shared.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Your Epicbox address will change. Share the new one.',
+        ),
+        findsOneWidget,
+      );
+      expect(h.posts, isEmpty, reason: 'nothing before the confirm');
+      await tester.tap(find.text(englishStrings.pushConfirmAction));
+      await tester.pumpAndSettle();
+      final after = h.container.read(walletConfigProvider)!;
+      expect(after.epicboxDomain, 'flooepicbox.btlabs.uk');
+      expect(after.nodeUrl, before.nodeUrl, reason: 'only the relay moves');
+      expect(
+        h.container.read(sessionProvider),
+        same(session),
+        reason: 'live: no lock, no reopen',
+      );
+      expect(h.posts.map((p) => p.url.path), ['/push/v1/register']);
+      expect(
+        (jsonDecode(h.posts.single.body) as Map)['address'],
+        endsWith('@flooepicbox.btlabs.uk'),
+      );
+      expect(h.store.values['app.push'], 'true');
+      // Off again: the relay stays.
+      await tapRow(tester);
+      expect(
+        h.container.read(walletConfigProvider)!.epicboxDomain,
+        'flooepicbox.btlabs.uk',
+      );
+      expect(h.store.values['app.push'], 'false');
+    });
+
+    testWidgets('on another relay, Cancel moves nothing', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.unlock(tester);
+      final before = h.container.read(walletConfigProvider)!.epicboxDomain;
+      await h.openSettings(tester);
+      await tapRow(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(h.container.read(walletConfigProvider)!.epicboxDomain, before);
+      expect(h.posts, isEmpty);
+      expect(h.push.starts, 0);
+    });
+
+    testWidgets('start and register after each unlock when saved on', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.session.address = relay;
+      h.store.values['app.push'] = 'true';
+      await h.pump(tester);
+      expect(h.push.starts, 0);
+      await unlockOnRelay(h, tester);
+      expect(h.push.starts, 1);
+      expect(h.posts.map((p) => p.url.path), ['/push/v1/register']);
+    });
+
+    testWidgets('the one-time reminder comes a minute after unlock, once', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await unlockOnRelay(h, tester);
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.byKey(noticeKey), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(noticeKey),
+          matching: find.text('Notifications are available in Settings.'),
+        ),
+        findsOneWidget,
+      );
+      expect(h.store.values['app.push_hint_shown'], 'true');
+    });
+
+    testWidgets('no reminder once it was shown', (tester) async {
+      final h = _Harness();
+      h.store.values['app.push_hint_shown'] = 'true';
+      await h.pump(tester);
+      await unlockOnRelay(h, tester);
+      await tester.pump(const Duration(seconds: 90));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey), findsNothing);
+    });
+
+    testWidgets('no reminder when they are on', (tester) async {
       final h = _Harness();
       h.store.values['app.push'] = 'true';
       await h.pump(tester);
-      expect(h.push.starts, 1);
+      await unlockOnRelay(h, tester);
+      await tester.pump(const Duration(seconds: 90));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey), findsNothing);
+      expect(h.store.values['app.push_hint_shown'], isNull);
     });
   });
 
@@ -1103,9 +1325,11 @@ void main() {
       await _tapText(tester, 'Add service');
       expect(find.byType(TrustedServiceAddScreen), findsNothing);
       expect(h.session.allowlist, [shop]);
-      expect(await h.session.trustedServices(), [
-        TrustedService(address: shop, label: 'Shop'),
-      ]);
+      // The fake dates the entry when it is added (TrustedService.since).
+      expect(
+        [for (final t in await h.session.trustedServices()) (t.address, t.label)],
+        [(shop, 'Shop')],
+      );
       expect(find.text('Shop'), findsOneWidget);
       expect(notice('Shop can now send you invoices.'), findsOneWidget);
       // Adding never paid anything.
@@ -1248,6 +1472,48 @@ void main() {
     );
   });
 
+  group('about', () {
+    testWidgets('Licences opens the licence page with the bundled tor in it', (
+      tester,
+    ) async {
+      registerTorLicence();
+      final h = _Harness();
+      await h.pump(tester);
+      await h.unlock(tester);
+      await h.openSettings(tester);
+      await _reveal(tester, find.byKey(settingsLicencesKey));
+      expect(find.text('Licences'), findsOneWidget);
+      final row = tester.widget<ListTile>(find.byKey(settingsLicencesKey));
+      expect(row.subtitle, isNull, reason: 'label only');
+      await tester.tap(find.byKey(settingsLicencesKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      // The short screen: one line per component, the tor source note, the full texts behind
+      // one button.
+      expect(find.byType(LicencesScreen), findsOneWidget);
+      expect(find.textContaining('Tor: GNU General Public License, version 3.'), findsOneWidget);
+      expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache 2.0'), findsOneWidget);
+      expect(find.textContaining('tor 0.4.9.14, unmodified'), findsOneWidget);
+      await _reveal(tester, find.byKey(licencesFullKey));
+      await tester.tap(find.byKey(licencesFullKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.text('Epic Cash Mobile'), findsWidgets);
+      // British, like the row and the rest of the app.
+      expect(find.text('Licences'), findsOneWidget);
+      expect(find.text('Licenses'), findsNothing);
+      // The registry reads the licences on real async.
+      for (var i = 0; i < 50 && find.text('tor').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.text('tor'), findsOneWidget);
+    });
+  });
+
   group('wording', () {
     testWidgets('says where prices come from when they are turned on', (
       tester,
@@ -1297,7 +1563,8 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester);
-      await _tapText(tester, 'Network and node');
+      await _tapText(tester, 'Node and Epicbox');
+      await _reveal(tester, find.text('Epicbox server'));
       expect(find.text('Epicbox server'), findsOneWidget);
       // An empty field offers no use button, so it does not look confirmed.
       expect(find.byTooltip('Use this server'), findsNothing);
@@ -1313,6 +1580,10 @@ void main() {
       );
       await tester.tap(find.byTooltip('Use this server'));
       await tester.pumpAndSettle();
+      await _reveal(
+        tester,
+        find.textContaining('Changing the epicbox server changes your address'),
+      );
       expect(
         find.textContaining('Changing the epicbox server changes your address'),
         findsOneWidget,
@@ -1330,8 +1601,10 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester);
-      await _tapText(tester, 'Network and node');
-      expect(find.text('The real Epic Cash network.'), findsOneWidget);
+      await _tapText(tester, 'Node and Epicbox');
+      // A release names no network: no picker, no description of the chain.
+      expect(find.text('The real Epic Cash network.'), findsNothing);
+      expect(find.text('Mainnet'), findsNothing);
       await _tapText(tester, 'Test connection');
       expect(
         find.text(
@@ -1339,8 +1612,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Back up to the node field, above the relay list.
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, 2000));
+      await tester.pumpAndSettle();
       await _enter(tester, 'Node URL', 'not a url');
       await _tapText(tester, 'Test connection');
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, 2000));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Enter a full URL'), findsOneWidget);
     });
   });
@@ -1372,16 +1650,14 @@ void main() {
       await h.openSettings(tester);
 
       final off = await settingsTexts(tester);
-      for (final hidden in [
-        'Network and node',
-        'Rescan the chain',
-        'Network',
-        'Epicbox server',
-      ]) {
+      for (final hidden in ['Rescan the chain', 'Epicbox server']) {
         expect(off, isNot(contains(hidden)), reason: hidden);
       }
-      // Kept: the Home backup reminder points at these, and help is for everyone.
+      // Kept: the connection is for everyone (the status card on Home opens the same
+      // pickers), the Home backup reminder points at the exports, and help is for everyone.
       for (final kept in [
+        'Node and Epicbox',
+        'Servers',
         'Export history backup',
         'Export CSV',
         'Import history backup',
@@ -1396,9 +1672,9 @@ void main() {
       expect(h.store.values['app.advanced'], 'true');
       final on = await settingsTexts(tester);
       for (final shown in [
-        'Network and node',
+        'Node and Epicbox',
         'Rescan the chain',
-        'Network',
+        'Servers',
         'Epicbox server',
       ]) {
         expect(on, contains(shown), reason: shown);
@@ -1409,34 +1685,35 @@ void main() {
       expect(await settingsTexts(tester), isNot(contains('Rescan the chain')));
     });
 
-    testWidgets('restore scans the whole chain and offers no start without it', (
-      tester,
-    ) async {
-      final h = _Harness(sealed: false, walletExists: false);
-      await h.pump(tester);
-      // The network choice shows without Advanced too, so a new install can reach floonet.
-      // By its semantics label, as label or icon: network_settings_button_test.dart checks
-      // which form shows, with the real faces.
-      expect(find.bySemanticsLabel('Network settings'), findsOneWidget);
-      await _tapText(tester, 'I already have a wallet: restore it');
-      expect(find.text('Where to start scanning'), findsNothing);
-      expect(find.text('Pick the date you created the wallet'), findsNothing);
-      expect(find.text('Block height'), findsNothing);
-      await _enter(tester, 'Recovery phrase', h.service.phrase);
-      await _tapText(tester, 'Continue');
-      await _enter(tester, 'PIN', _pin);
-      await _enter(tester, 'Repeat PIN', _pin);
-      expect(h.session.scanCalls, 1);
-      // No start height: the core scans a restored wallet from block 1.
-      expect(h.session.lastStart, isNull);
-    });
+    testWidgets(
+      'restore scans the whole chain and offers no start without it',
+      (tester) async {
+        final h = _Harness(sealed: false, walletExists: false);
+        await h.pump(tester);
+        // The network choice shows without Advanced too, so a new install can reach floonet.
+        // By its semantics label, as label or icon: network_settings_button_test.dart checks
+        // which form shows, with the real faces.
+        expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
+        await _tapText(tester, 'I already have a wallet: restore it');
+        expect(find.text('Where to start scanning'), findsNothing);
+        expect(find.text('Pick the date you created the wallet'), findsNothing);
+        expect(find.text('Block height'), findsNothing);
+        await _enter(tester, 'Recovery phrase', h.service.phrase);
+        await _tapText(tester, 'Continue');
+        await _enter(tester, 'PIN', _pin);
+        await _enter(tester, 'Repeat PIN', _pin);
+        expect(h.session.scanCalls, 1);
+        // No start height: the core scans a restored wallet from block 1.
+        expect(h.session.lastStart, isNull);
+      },
+    );
 
     testWidgets('restore and first run offer the choices with it', (
       tester,
     ) async {
       final h = _Harness(sealed: false, walletExists: false, advanced: true);
       await h.pump(tester);
-      expect(find.bySemanticsLabel('Network settings'), findsOneWidget);
+      expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
       await _tapText(tester, 'I already have a wallet: restore it');
       expect(find.text('Where to start scanning'), findsOneWidget);
       expect(find.text('Pick the date you created the wallet'), findsOneWidget);

@@ -5,17 +5,42 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../models.dart' show SelectionStrategy, SendOptions;
+import '../../providers.dart' show defaultMinimumConfirmations;
+import '../../smart_outputs.dart' show smartOutputsDefault;
+
+export '../../models.dart' show SelectionStrategy, SendOptions;
+export '../../send_summary.dart' show SendEstimate, SendSummary;
+
 /// Amounts are kept in nanoepic (1 EPIC = 10^8), as the wallet does.
 const int nanoPerEpic = 100000000;
 
-String formatEpic(int nano, {int decimals = 8, bool trim = true}) {
+/// "1,234.5000": thousands grouped, trailing zeros trimmed down to [minDecimals] (4, as the
+/// GUI shows amounts, so a zero balance reads 0.0000 and never a bare 0).
+String formatEpic(int nano, {int decimals = 8, bool trim = true, int minDecimals = 4}) {
   final neg = nano < 0;
   final v = nano.abs();
   final whole = v ~/ nanoPerEpic;
   var frac = (v % nanoPerEpic).toString().padLeft(8, '0').substring(0, decimals);
   if (trim) frac = frac.replaceFirst(RegExp(r'0+$'), '');
+  if (frac.length < minDecimals) frac = frac.padRight(minDecimals, '0');
   final w = whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
   return '${neg ? '-' : ''}$w${frac.isEmpty ? '' : '.$frac'}';
+}
+
+/// [parseEpic]'s answer for more than 8 decimals.
+const int epicTooLong = -1;
+
+/// Amount text ("12.5", "12,5") to nanoepic: null when it is not a number, [epicTooLong]
+/// for more than 8 decimals.
+int? parseEpic(String raw) {
+  final s = raw.trim().replaceAll(',', '.');
+  if (s.isEmpty) return null;
+  final m = RegExp(r'^(\d*)(?:\.(\d*))?$').firstMatch(s);
+  if (m == null || (m.group(1)!.isEmpty && (m.group(2) ?? '').isEmpty)) return null;
+  final frac = m.group(2) ?? '';
+  if (frac.length > 8) return epicTooLong;
+  return (int.tryParse(m.group(1)!.isEmpty ? '0' : m.group(1)!) ?? 0) * nanoPerEpic + (int.tryParse(frac.padRight(8, '0')) ?? 0);
 }
 
 @immutable
@@ -26,6 +51,8 @@ class Balance {
     required this.locked,
     required this.awaitingFinalization,
     this.immature = 0,
+    this.minConfirmations = defaultMinimumConfirmations,
+    this.reportedTotal,
   });
 
   final int spendable;
@@ -38,7 +65,19 @@ class Balance {
   /// Mining rewards below their lock height.
   final int immature;
 
-  int get total => spendable + awaitingConfirmation + locked + immature;
+  /// Confirmations a coin needs to count as [spendable]: the count LEPIC worked this balance
+  /// out with. Sends ask for the same, so they can spend exactly [spendable].
+  final int minConfirmations;
+
+  /// The core's total; null where none was reported (the mock, an empty Overview).
+  final int? reportedTotal;
+
+  /// The wallet's total as the core reports it (LEPIC's `WalletSummary.total`, as
+  /// `epic-wallet info`): every unspent and locked output, not what awaits finalization. A
+  /// pending send's change awaits finalization until the same refresh that marks its locked
+  /// inputs spent confirms it, so nothing counts twice. Without the core's figure, the same
+  /// sum of the parts.
+  int get total => reportedTotal ?? spendable + awaitingConfirmation + locked + immature;
 }
 
 enum TxDirection { received, sent }
@@ -58,10 +97,16 @@ enum TxState {
 
 enum TxMethod { epicbox, http, tor, file }
 
+/// Who started a transaction: the sender ([payment]) or the receiver with a request ([invoice]).
+enum TxFlow { payment, invoice }
+
 /// Confirmations before a mining reward can be spent.
 const int coinbaseMaturity = 1440;
 
 enum OutputStatus { unconfirmed, confirming, unspent, immature, locked, spent }
+
+/// The word the Outputs page shows for an output, one place (design spec §2.2, §5.5).
+enum OutputWord { spendable, confirming, finalizing, unpaidInvoice, immature, mining, locked, spent }
 
 /// One coin of the balance (an output and its commitment).
 @immutable
@@ -72,7 +117,14 @@ class Output {
     required this.status,
     this.height,
     this.confirmations = 0,
+    this.confirmationsNeeded = defaultMinimumConfirmations,
     this.lockHeight,
+    this.isCoinbase = false,
+    this.awaitingFinalization = false,
+    this.unpaidInvoice = false,
+    this.hasCategory = true,
+    this.mmrIndex,
+    this.txId,
   });
 
   final String commitment;
@@ -81,8 +133,81 @@ class Output {
   final int? height;
   final int confirmations;
 
+  /// Confirmations before it is spendable ([Balance.minConfirmations]).
+  final int confirmationsNeeded;
+
   /// Height a mining reward unlocks at.
   final int? lockHeight;
+
+  /// A mining reward.
+  final bool isCoinbase;
+
+  /// LEPIC's category is awaiting finalization (a send's change, a payment coming in).
+  final bool awaitingFinalization;
+
+  /// This wallet's output of an invoice it issued that is not paid yet: in no balance figure.
+  final bool unpaidInvoice;
+
+  /// LEPIC gave the output a category; a reward still being mined has none.
+  final bool hasCategory;
+
+  /// Its position in the chain's output set, once found there.
+  final int? mmrIndex;
+
+  /// The transaction that made it or, once a send locks or spends it, that send ([Tx.id]).
+  final int? txId;
+
+  /// Can be spent now.
+  bool get spendable => status == OutputStatus.unspent;
+
+  /// Design spec §2.2, the one place: unconfirmed and awaiting finalization is finalizing; a
+  /// reward without a category, mining; any other unconfirmed output, like one on chain under
+  /// the confirmations needed, is confirming.
+  OutputWord get word => switch (status) {
+    OutputStatus.unspent => OutputWord.spendable,
+    OutputStatus.confirming => OutputWord.confirming,
+    OutputStatus.unconfirmed =>
+      unpaidInvoice
+          ? OutputWord.unpaidInvoice
+          : awaitingFinalization
+          ? OutputWord.finalizing
+          : isCoinbase && !hasCategory
+          ? OutputWord.mining
+          : OutputWord.confirming,
+    OutputStatus.immature => OutputWord.immature,
+    OutputStatus.locked => OutputWord.locked,
+    OutputStatus.spent => OutputWord.spent,
+  };
+}
+
+/// A split or consolidate, finalized and posted: [txId] spent the inputs and holds the
+/// change, [receivedTxId] holds the output of [amount].
+@immutable
+class SelfSend {
+  const SelfSend({required this.txId, required this.receivedTxId, required this.amount, required this.fee, required this.inputCount, required this.outputCount});
+
+  final int txId;
+  final int receivedTxId;
+  final int amount;
+  final int fee;
+  final int inputCount;
+  final int outputCount;
+}
+
+/// The Outputs page's choices for one wallet: the strategy sends use unless Send
+/// overrides it, and whether SmartOutputs splits the change.
+@immutable
+class OutputPrefs {
+  const OutputPrefs({this.strategy = SelectionStrategy.smallest, this.smartOutputs = smartOutputsDefault});
+
+  final SelectionStrategy strategy;
+  final bool smartOutputs;
+
+  @override
+  bool operator ==(Object other) => other is OutputPrefs && strategy == other.strategy && smartOutputs == other.smartOutputs;
+
+  @override
+  int get hashCode => Object.hash(strategy, smartOutputs);
 }
 
 @immutable
@@ -97,6 +222,7 @@ class Tx {
     required this.fee,
     required this.created,
     this.confirmations = 0,
+    this.confirmationsNeeded = defaultMinimumConfirmations,
     this.counterparty,
     this.contactName,
     this.message,
@@ -105,7 +231,14 @@ class Tx {
     this.hasProof = false,
     this.coinbase = false,
     this.foundByScan = false,
+    this.foundDuring,
+    this.datedByBlock = true,
+    this.fromBackup = false,
+    this.cancellable = false,
+    this.notPosted = false,
     this.confirmedAt,
+    this.detail,
+    this.flow = TxFlow.payment,
   });
 
   final int id;
@@ -117,6 +250,9 @@ class Tx {
   final int fee;
   final DateTime created;
   final int confirmations;
+
+  /// Confirmations before it is final and its coins spendable ([Balance.minConfirmations]).
+  final int confirmationsNeeded;
 
   /// Address, URL or file name of the other side.
   final String? counterparty;
@@ -131,7 +267,35 @@ class Tx {
 
   /// A received output a scan found with no transaction record (another copy of the seed).
   final bool foundByScan;
+
+  /// For [foundByScan]: which scan found it; null when the core did not record that.
+  final FoundDuring? foundDuring;
+
+  /// False when [created] is the time of the scan: the block's time could not be read.
+  final bool datedByBlock;
+
+  /// A payment only an imported history backup knows: the chain was not asked about it.
+  final bool fromBackup;
+
+  /// The core allows cancelling this payment. An incoming one is cancelled only while the node has
+  /// not seen it: the core asks the node and refuses otherwise. False for an issued invoice request.
+  final bool cancellable;
+
+  /// Our send, finalized but refused by the node (or never answered): stored for a repost, its
+  /// outputs locked. It can still be cancelled; the core asks the node first.
+  final bool notPosted;
   final DateTime? confirmedAt;
+
+  /// Why the state is what it is, when that is not obvious: where an imported transaction came
+  /// from, or what the blockchain says against the older wallet.
+  final String? detail;
+
+  /// Who started it: the sender (a payment) or the receiver with a request. An incoming
+  /// invoice transaction is a request this wallet sent; an outgoing one an invoice it paid
+  /// (`invoices.dart` holds their states).
+  final TxFlow flow;
+
+  bool get isInvoice => flow == TxFlow.invoice;
 
   bool get immature => coinbase && state != TxState.cancelled && confirmations > 0 && confirmations < coinbaseMaturity;
 
@@ -139,9 +303,21 @@ class Tx {
   bool get pending => state == TxState.waitingRecipient || state == TxState.posted || state == TxState.confirming;
 }
 
+/// Which scan found an output with no record: the one after a restore, or a later one.
+enum FoundDuring { restore, rescan }
+
 @immutable
 class Contact {
-  const Contact({required this.id, required this.name, required this.address, this.note, this.favourite = false, this.lastUsed, this.hasPicture = false});
+  const Contact({
+    required this.id,
+    required this.name,
+    required this.address,
+    this.note,
+    this.favourite = false,
+    this.lastUsed,
+    this.hasPicture = false,
+    this.invoiceAddress,
+  });
 
   final String id;
   final String name;
@@ -152,6 +328,10 @@ class Contact {
 
   /// A picture was added for the contact (the mock draws a placeholder).
   final bool hasPicture;
+
+  /// Their invoice address, where requests to them go (`invoices.dart`); null when not known.
+  /// Whether they may send this wallet invoices is the trusted list's, by [address]'s key.
+  final String? invoiceAddress;
 }
 
 enum ServiceHealth { ok, slow, down, off, checking }
@@ -206,6 +386,12 @@ class ServiceStatus {
     required this.httpListener,
     required this.tor,
     this.httpProblem,
+    this.torProgress,
+    this.torProblem,
+    this.torCanSend = false,
+    this.torIncluded = true,
+    this.torSlowStart = false,
+    this.epicboxViaTor = false,
     this.syncProgress,
     this.lastUpdate,
     this.notice,
@@ -223,7 +409,33 @@ class ServiceStatus {
 
   /// Why the HTTP listener is down, in a few words ("Port 3415 in use"); null otherwise.
   final String? httpProblem;
+
+  /// The wallet's tor: off, connecting ([ServiceHealth.checking], with [torProgress] until
+  /// connected, then publishing the onion), ready, running for sends only
+  /// ([ServiceHealth.slow], with [torProblem]), or stopped by a failure ([ServiceHealth.down],
+  /// with [torProblem]).
   final ServiceHealth tor;
+
+  /// 0 to 100 while tor connects to the Tor network; null otherwise.
+  final int? torProgress;
+
+  /// Why tor is down or the onion is not published, in a few words; null otherwise.
+  final String? torProblem;
+
+  /// Tor is connected: sends to an onion work.
+  final bool torCanSend;
+
+  /// This build has the bundled tor; without it Tor cannot be turned on.
+  final bool torIncluded;
+
+  /// Tor has been connecting for a minute without progress to show: Retry is offered while
+  /// it still tries.
+  final bool torSlowStart;
+
+  /// The Epicbox connection goes through Tor ([DeskWalletApi.setEpicboxOverTor] on and Tor on):
+  /// it waits for tor and never goes directly, so an [epicboxHealth] of checking or down then
+  /// means "Connecting via Tor".
+  final bool epicboxViaTor;
 
   /// 0..1 while the wallet scans; null when idle.
   final double? syncProgress;
@@ -233,24 +445,133 @@ class ServiceStatus {
   final String? notice;
 }
 
+/// The Tor line of the status card and Settings › Receiving: what tor is doing now.
+String torStatusLine(ServiceStatus s) {
+  if (!s.torIncluded) return 'Tor not included in this build';
+  return switch (s.tor) {
+    ServiceHealth.off => 'Off',
+    ServiceHealth.ok => 'Ready',
+    ServiceHealth.down => s.torProblem ?? 'Tor stopped',
+    ServiceHealth.slow => '${s.torProblem ?? 'Onion address not published'}. Sends work.',
+    ServiceHealth.checking => s.torCanSend ? 'Publishing the onion address…' : 'Connecting to Tor… ${s.torProgress ?? 0} %',
+  };
+}
+
 /// New wallet passwords must have at least this many characters (LEPIC refuses shorter ones).
 const int minPasswordLength = 8;
 
 /// One step of a rescan: the core's message and, when it gives one, the percentage.
+/// [finished] is set on the last step of a scan that ran to its end (not on a stopped one),
+/// with what it found in [counts] when the core reports them.
 @immutable
 class ScanStep {
-  const ScanStep(this.message, {this.percent});
+  const ScanStep(this.message, {this.percent, this.finished = false, this.counts});
 
   final String message;
   final int? percent;
+  final bool finished;
+  final ScanCounts? counts;
+}
+
+/// What a finished rescan did: outputs found on the chain, restored to the wallet, back to
+/// unspent (stored as spent), unlocked (locked by a send that never completed) and deleted
+/// (unconfirmed); the last two only with "Delete unconfirmed". [resumed]: it continued a
+/// stopped scan, and the counts cover only that part.
+@immutable
+class ScanCounts {
+  const ScanCounts({this.found = 0, this.restored = 0, this.revived = 0, this.unlocked = 0, this.deleted = 0, this.resumed = false});
+
+  final int found;
+  final int restored;
+  final int revived;
+  final int unlocked;
+  final int deleted;
+  final bool resumed;
+}
+
+/// The history backup record of the open wallet, for the Backup rows, the export dialog
+/// and the Overview reminder.
+@immutable
+class HistoryBackupState {
+  const HistoryBackupState({this.lastExport, this.unbacked = 0, this.reminder, this.payments = 0, this.contacts = 0, this.network = 'mainnet'});
+
+  /// The last export saved; null: never.
+  final DateTime? lastExport;
+
+  /// Payments a backup would keep that the last export does not have.
+  final int unbacked;
+
+  /// The count the Overview reminder names; null while it stays hidden (the rule).
+  final int? reminder;
+
+  /// What an export holds now.
+  final int payments, contacts;
+
+  /// The chain's name, as in the file name (`mainnet`, `floonet`).
+  final String network;
+}
+
+/// What an import of a history backup did.
+@immutable
+class HistoryImport {
+  const HistoryImport({this.merged = 0, this.added = 0, this.skipped = 0, this.contactsAdded = 0});
+
+  /// Payments already here that got details back.
+  final int merged;
+
+  /// Payments only the file knew, now shown as From backup.
+  final int added;
+
+  /// Records already here, unchanged.
+  final int skipped;
+  final int contactsAdded;
+
+  bool get nothingNew => merged == 0 && added == 0 && contactsAdded == 0;
+}
+
+/// Why a history backup file was refused.
+enum HistoryFileProblem {
+  otherWallet("Another wallet's backup"),
+  otherChain('Wrong network'),
+  notOurs('Not a history backup'),
+  newer('Newer file'),
+  damaged('File damaged'),
+  tooLarge('Not a history backup');
+
+  const HistoryFileProblem(this.title);
+
+  final String title;
+}
+
+/// A refused history backup file: [problem]'s title, and [text] saying why.
+class HistoryFileError implements Exception {
+  const HistoryFileError(this.problem, this.text);
+
+  final HistoryFileProblem problem;
+  final String text;
+
+  @override
+  String toString() => text;
 }
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false});
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx});
 
   final String message;
   final bool wrongPassword;
+
+  /// A restore whose phrase belongs to this listed wallet: nothing was made. The restore
+  /// flow offers to open it instead.
+  final WalletEntry? sameWallet;
+
+  /// A send or split the coins at hand cannot build (change too small to split, too heavy):
+  /// ask for fewer change outputs.
+  final bool unbuildable;
+
+  /// A split or consolidate stored with its outputs locked that the node did not take: the
+  /// send's [Tx.id], to post again ([DeskWalletApi.repostTx]) or cancel.
+  final int? notPostedTx;
 
   /// An import whose old password is too short for the app: it needs a new one.
   final bool newPasswordNeeded;
@@ -298,9 +619,14 @@ class DeskSettings {
     this.publicMode = false,
     this.httpPort = 3415,
     this.httpAutostart = false,
+    this.epicboxAutostart = true,
+    this.torAutostart = false,
     this.autoLockMinutes = 15,
     this.fiat = 'USD',
     this.newLookSeen = false,
+    this.internetGuideSeen = false,
+    this.tourSeen = false,
+    this.useStatusSite = true,
   });
 
   final ThemeChoice theme;
@@ -329,11 +655,27 @@ class DeskSettings {
   /// The HTTP listener starts at unlock. Like [publicMode] and [httpPort] it is the open
   /// wallet's own, not app-wide.
   final bool httpAutostart;
+
+  /// Epicbox receiving starts at unlock. The open wallet's own, like [httpAutostart].
+  final bool epicboxAutostart;
+
+  /// Tor starts at unlock. The open wallet's own; [tor] alone is the now-state.
+  final bool torAutostart;
   final int? autoLockMinutes;
   final String fiat;
 
   /// The one-time "new look" notice on Overview was closed.
   final bool newLookSeen;
+
+  /// The Receive from the internet guide was shown once: From the internet then switches
+  /// straight away; the guide stays behind the (?) next to it. App-wide.
+  final bool internetGuideSeen;
+  /// The tour was shown once (opened, closed or skipped): it does not open by itself again.
+  final bool tourSeen;
+
+  /// Settings › Privacy: server health and node lists from status.btlabs.uk (`statusSite`).
+  /// Off, only the servers themselves are asked.
+  final bool useStatusSite;
 
   DeskSettings copyWith({
     ThemeChoice? theme,
@@ -347,9 +689,14 @@ class DeskSettings {
     bool? publicMode,
     int? httpPort,
     bool? httpAutostart,
+    bool? epicboxAutostart,
+    bool? torAutostart,
     int? autoLockMinutes,
     String? fiat,
     bool? newLookSeen,
+    bool? internetGuideSeen,
+    bool? tourSeen,
+    bool? useStatusSite,
   }) => DeskSettings(
     theme: theme ?? this.theme,
     scale: scale ?? this.scale,
@@ -362,16 +709,21 @@ class DeskSettings {
     publicMode: publicMode ?? this.publicMode,
     httpPort: httpPort ?? this.httpPort,
     httpAutostart: httpAutostart ?? this.httpAutostart,
+    epicboxAutostart: epicboxAutostart ?? this.epicboxAutostart,
+    torAutostart: torAutostart ?? this.torAutostart,
     autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
     fiat: fiat ?? this.fiat,
     newLookSeen: newLookSeen ?? this.newLookSeen,
+    internetGuideSeen: internetGuideSeen ?? this.internetGuideSeen,
+    tourSeen: tourSeen ?? this.tourSeen,
+    useStatusSite: useStatusSite ?? this.useStatusSite,
   );
 }
 
 /// What Send hands over.
 @immutable
 class SendRequest {
-  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false});
+  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options});
 
   final TxMethod method;
   final int amount;
@@ -386,7 +738,14 @@ class SendRequest {
 
   /// The user agreed to send over plain `http` to another computer, unencrypted.
   final bool allowPlainHttp;
+
+  /// Strategy and change outputs, as estimated ([DeskWalletApi.estimateSend]); null keeps
+  /// the wallet's default. Not over Tor: LEPIC's Tor send takes none.
+  final SendOptions? options;
 }
+
+/// Whether [error] is a split the coins cannot build: retry with one change output.
+bool deskSplitRefused(Object error) => error is DeskError && error.unbuildable;
 
 sealed class SendResult {
   const SendResult();

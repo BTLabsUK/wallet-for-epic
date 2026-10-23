@@ -38,16 +38,25 @@ class Contact {
   final String address;
   final String? note;
 
+  /// Their invoice address, where requests to them go; null when not known. Optional in the
+  /// record, so a file written before it still reads.
+  final String? invoiceAddress;
+
   const Contact({
     required this.id,
     required this.name,
     required this.address,
     this.note,
+    this.invoiceAddress,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ address.hashCode ^ note.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      address.hashCode ^
+      note.hashCode ^
+      invoiceAddress.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -57,18 +66,42 @@ class Contact {
           id == other.id &&
           name == other.name &&
           address == other.address &&
-          note == other.note;
+          note == other.note &&
+          invoiceAddress == other.invoiceAddress;
 }
 
 /// `amount` is the amount to send, as requested; `fee` comes on top of it.
+///
+/// The rest is what the send would spend and get back: [inputCount] of the wallet's outputs
+/// worth [locked] (`amount + fee + change`), locked from the send until it confirms, and
+/// [change] in [changeOutputs] outputs (zero when there is no change). A core that does not
+/// report them leaves them zero.
 class FeeEstimate {
   final BigInt amount;
   final BigInt fee;
+  final int inputCount;
+  final BigInt change;
+  final BigInt locked;
+  final int changeOutputs;
 
-  const FeeEstimate({required this.amount, required this.fee});
+  FeeEstimate({
+    required this.amount,
+    required this.fee,
+    this.inputCount = 0,
+    BigInt? change,
+    BigInt? locked,
+    this.changeOutputs = 0,
+  }) : change = change ?? BigInt.zero,
+       locked = locked ?? BigInt.zero;
 
   @override
-  int get hashCode => amount.hashCode ^ fee.hashCode;
+  int get hashCode =>
+      amount.hashCode ^
+      fee.hashCode ^
+      inputCount.hashCode ^
+      change.hashCode ^
+      locked.hashCode ^
+      changeOutputs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -76,10 +109,264 @@ class FeeEstimate {
       other is FeeEstimate &&
           runtimeType == other.runtimeType &&
           amount == other.amount &&
-          fee == other.fee;
+          fee == other.fee &&
+          inputCount == other.inputCount &&
+          change == other.change &&
+          locked == other.locked &&
+          changeOutputs == other.changeOutputs;
+}
+
+/// What a send the core cannot build from the coins at hand (change too small for the change
+/// outputs asked for, too heavy) says, with [WalletErrorKind.invalidArgument].
+const String sendUnbuildable = 'This send cannot be built from the coins available.';
+
+/// What a consolidation with fewer than two spendable outputs says (LEPIC's
+/// `nothingToConsolidate`), with [WalletErrorKind.invalidArgument]. Nothing was stored.
+const String nothingToConsolidate = 'Nothing to consolidate: fewer than two spendable outputs.';
+
+/// How a send chooses the outputs it spends, as `epic-wallet send --selection_strategy`.
+enum SelectionStrategy {
+  /// The fewest of the smallest outputs that cover amount and fee: the rest of the balance
+  /// stays spendable while the send confirms. The default.
+  smallest,
+
+  /// Every spendable output: the whole balance is locked until the send confirms, and one
+  /// larger output comes back. Suits sending everything.
+  all,
+}
+
+/// The fewest and most outputs a send's change, or a split, may be cut into.
+const int minChangeOutputs = 1;
+const int maxChangeOutputs = 10;
+const int minSplitOutputs = 2;
+const int maxSplitOutputs = 10;
+
+/// How a send chooses its inputs and change. Calls given none use [SendOptions.standard].
+class SendOptions {
+  final SelectionStrategy strategy;
+
+  /// The outputs the change is split into, in equal parts, [minChangeOutputs] to
+  /// [maxChangeOutputs]; each one adds to the fee. No change makes no change output.
+  final int changeOutputs;
+
+  const SendOptions({
+    this.strategy = SelectionStrategy.smallest,
+    this.changeOutputs = 1,
+  });
+
+  /// Smallest, one change output.
+  static const SendOptions standard = SendOptions();
+
+  @override
+  int get hashCode => strategy.hashCode ^ changeOutputs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SendOptions &&
+          strategy == other.strategy &&
+          changeOutputs == other.changeOutputs;
+
+  @override
+  String toString() => 'SendOptions(${strategy.name}, $changeOutputs)';
+}
+
+/// An output's state, as `epic-wallet outputs` shows it.
+enum WalletOutputStatus {
+  /// Not on chain yet: change or a received output of a transaction in progress.
+  unconfirmed,
+  unspent,
+
+  /// An input of a send that is not confirmed yet.
+  locked,
+  spent,
+}
+
+/// Where an output counts in [WalletSummary].
+enum OutputCategory {
+  spendable,
+  awaitingConfirmation,
+  awaitingFinalization,
+  immature,
+  locked,
+
+  /// This wallet's output of an invoice it issued that is not paid yet: no balance figure
+  /// counts it.
+  unpaidInvoice,
+}
+
+/// One output (coin) of the wallet, from [WalletSession.outputs].
+class WalletOutput {
+  /// The Pedersen commitment, 66 lowercase hex characters.
+  final String commitment;
+  final BigInt value;
+  final WalletOutputStatus status;
+
+  /// Where it counts in the summary; null for a spent output and an unconfirmed coinbase.
+  final OutputCategory? category;
+
+  /// A mining reward, spendable only from [lockHeight].
+  final bool isCoinbase;
+
+  /// The height it was mined at, or for an output not on chain yet, the tip it was made at.
+  final BigInt height;
+
+  /// The first height at which it may be spent.
+  final BigInt lockHeight;
+
+  /// Its position in the chain's output set, once found there.
+  final BigInt? mmrIndex;
+
+  /// Zero while unconfirmed.
+  final BigInt confirmations;
+
+  /// The transaction that made it or, once a send locks or spends it, that send.
+  final int? txId;
+
+  const WalletOutput({
+    required this.commitment,
+    required this.value,
+    required this.status,
+    this.category,
+    required this.isCoinbase,
+    required this.height,
+    required this.lockHeight,
+    this.mmrIndex,
+    required this.confirmations,
+    this.txId,
+  });
+
+  @override
+  int get hashCode => Object.hash(
+    commitment,
+    value,
+    status,
+    category,
+    isCoinbase,
+    height,
+    lockHeight,
+    mmrIndex,
+    confirmations,
+    txId,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WalletOutput &&
+          commitment == other.commitment &&
+          value == other.value &&
+          status == other.status &&
+          category == other.category &&
+          isCoinbase == other.isCoinbase &&
+          height == other.height &&
+          lockHeight == other.lockHeight &&
+          mmrIndex == other.mmrIndex &&
+          confirmations == other.confirmations &&
+          txId == other.txId;
+}
+
+/// A send to the wallet itself (split or consolidate), finalized and posted.
+class SelfSentTx {
+  /// The outgoing transaction: it spent the inputs and holds the change outputs.
+  final int txId;
+
+  /// The incoming transaction: it holds the output of [amount].
+  final int receivedTxId;
+  final BigInt amount;
+  final BigInt fee;
+
+  /// How many outputs it spent.
+  final int inputCount;
+
+  /// How many outputs it made: the received one and the change.
+  final int outputCount;
+
+  const SelfSentTx({
+    required this.txId,
+    required this.receivedTxId,
+    required this.amount,
+    required this.fee,
+    required this.inputCount,
+    required this.outputCount,
+  });
+
+  @override
+  int get hashCode =>
+      Object.hash(txId, receivedTxId, amount, fee, inputCount, outputCount);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SelfSentTx &&
+          txId == other.txId &&
+          receivedTxId == other.receivedTxId &&
+          amount == other.amount &&
+          fee == other.fee &&
+          inputCount == other.inputCount &&
+          outputCount == other.outputCount;
 }
 
 /// What `import_history` did.
+/// Why [WalletSession.importLegacyHistory] imported nothing, or that it did.
+enum LegacyHistoryStatus {
+  imported,
+
+  /// Imported before; links and dates were brought up to date.
+  alreadyImported,
+
+  /// The folder holds no wallet database.
+  noHistory,
+
+  /// A wallet of epic-wallet before 3.3 (GUI 5.3 or older), whose database is not read.
+  oldFormat,
+
+  /// The database is encrypted, damaged or not an epic-wallet database.
+  unreadable,
+
+  /// The database kept changing while it was copied: the old wallet is running.
+  sourceBusy,
+  tooLarge,
+
+  /// The history belongs to a wallet with another recovery phrase.
+  otherWallet,
+
+  /// This wallet already holds a different imported history.
+  otherHistory,
+}
+
+/// What [WalletSession.importLegacyHistory] did. Counts are of records, not of money.
+class LegacyHistoryImport {
+  final LegacyHistoryStatus status;
+  final int transactions;
+
+  /// Payments a scan had already found, now shown under the old wallet's transaction.
+  final int linked;
+
+  /// Records of the old wallet left out.
+  final int skipped;
+
+  const LegacyHistoryImport({
+    required this.status,
+    this.transactions = 0,
+    this.linked = 0,
+    this.skipped = 0,
+  });
+
+  @override
+  int get hashCode =>
+      status.hashCode ^ transactions.hashCode ^ linked.hashCode ^ skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LegacyHistoryImport &&
+          status == other.status &&
+          transactions == other.transactions &&
+          linked == other.linked &&
+          skipped == other.skipped;
+}
+
 class ImportReport {
   /// Records that matched a transaction already shown and filled in its details.
   final int merged;
@@ -325,14 +612,223 @@ class HttpSent {
           posted == other.posted;
 }
 
+/// What the wallet's tor did. Never names a sender, the slate or a key.
+/// A TLS host that is also an onion service with the host's certificate: connections to
+/// [host]:[port] through tor dial [onion]:[onionPort] instead (LEPIC's onion routes).
+typedef TorOnionRoute = ({String host, int port, String onion, int onionPort});
+
+enum TorEventKind {
+  /// Starting and connecting to the Tor network, [TorEvent.progress] percent done.
+  starting,
+
+  /// Connected to the Tor network: sends to onions work from now on.
+  bootstrapped,
+
+  /// The onion is being published.
+  publishing,
+
+  /// Other wallets can reach this one at [TorEvent.onion].
+  ready,
+
+  /// Tor failed for [TorEvent.failure]. After [TorFailure.listener] or [TorFailure.keys] tor
+  /// keeps running for sends; after any other `stopped` follows.
+  failed,
+
+  /// A send or resend over Tor started to reach the other wallet; up to about 150 seconds.
+  sending,
+
+  /// Signed a payment that came in over Tor and answered it.
+  received,
+
+  /// Refused a payment that came in over Tor for [TorEvent.refusal].
+  refused,
+
+  /// Tor and its listener stopped; no more events follow.
+  stopped,
+}
+
+/// Why the wallet's tor is not working.
+enum TorFailure {
+  /// No tor binary at the path given to `startTor`.
+  missing,
+
+  /// Tor did not start, or its control port did not answer.
+  start,
+
+  /// No progress connecting: no network, or the network blocks Tor.
+  network,
+
+  /// The computer's clock is wrong.
+  clock,
+
+  /// The wallet's own listener did not start, so the onion would lead nowhere.
+  listener,
+
+  /// Tor exited after it had connected.
+  stopped,
+
+  /// The onion was not published in time.
+  publish,
+
+  /// Tor refused the onion key or published another onion.
+  keys,
+}
+
+class TorEvent {
+  final TorEventKind kind;
+
+  /// For `starting`, 0 to 100.
+  final int? progress;
+
+  /// For `ready`: `<56 characters>.onion`.
+  final String? onion;
+
+  /// For `failed`.
+  final TorFailure? failure;
+
+  /// For `received`.
+  final int? txId;
+
+  /// For `received`, in the smallest unit.
+  final BigInt? amount;
+
+  /// For `received`.
+  final bool repeated;
+
+  /// For `refused`.
+  final HttpRefusal? refusal;
+
+  /// For `bootstrapped`, `publishing` and `ready`: the port of tor's SOCKS proxy on
+  /// 127.0.0.1, for the app's own requests. It changes when tor restarts.
+  final int? socksPort;
+
+  const TorEvent({
+    required this.kind,
+    this.progress,
+    this.onion,
+    this.failure,
+    this.txId,
+    this.amount,
+    this.repeated = false,
+    this.refusal,
+    this.socksPort,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      progress.hashCode ^
+      onion.hashCode ^
+      failure.hashCode ^
+      txId.hashCode ^
+      amount.hashCode ^
+      repeated.hashCode ^
+      refusal.hashCode ^
+      socksPort.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TorEvent &&
+          kind == other.kind &&
+          progress == other.progress &&
+          onion == other.onion &&
+          failure == other.failure &&
+          txId == other.txId &&
+          amount == other.amount &&
+          repeated == other.repeated &&
+          refusal == other.refusal &&
+          socksPort == other.socksPort;
+}
+
+enum TorStatusKind {
+  /// Not started, stopped, or ended after a failure.
+  off,
+  starting,
+
+  /// Sends work; the onion is not published, or could not be ([TorStatus.failure]).
+  bootstrapped,
+  publishing,
+
+  /// Sends work and other wallets can reach this one at [TorStatus.onion].
+  ready,
+}
+
+/// A push registration signed with the wallet's Epicbox address key: [address] is the full
+/// Epicbox address, [signature] the DER hex over the text `services/push/PROTOCOL.md` fixes.
+class PushSignature {
+  const PushSignature({required this.address, required this.signature});
+
+  final String address;
+  final String signature;
+
+  @override
+  int get hashCode => address.hashCode ^ signature.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PushSignature &&
+          address == other.address &&
+          signature == other.signature;
+
+  // Never the signature: it is only meant for the registration request.
+  @override
+  String toString() => 'PushSignature($address)';
+}
+
+/// The wallet's tor now.
+class TorStatus {
+  final TorStatusKind kind;
+
+  /// For `starting`, 0 to 100.
+  final int? progress;
+
+  /// For `ready`.
+  final String? onion;
+
+  /// Why the onion is not published while tor runs for sends: `listener` or `keys`.
+  final TorFailure? failure;
+
+  const TorStatus({
+    required this.kind,
+    this.progress,
+    this.onion,
+    this.failure,
+  });
+
+  static const off = TorStatus(kind: TorStatusKind.off);
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^ progress.hashCode ^ onion.hashCode ^ failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TorStatus &&
+          kind == other.kind &&
+          progress == other.progress &&
+          onion == other.onion &&
+          failure == other.failure;
+}
+
 class NodeTip {
   final BigInt height;
   final String nodeVersion;
 
-  const NodeTip({required this.height, required this.nodeVersion});
+  /// Whether the node says it can take transactions; null for nodes that do not say (before
+  /// 4.1.0), which are judged by their height alone.
+  final bool? readyForTxs;
+
+  const NodeTip({
+    required this.height,
+    required this.nodeVersion,
+    this.readyForTxs,
+  });
 
   @override
-  int get hashCode => height.hashCode ^ nodeVersion.hashCode;
+  int get hashCode => height.hashCode ^ nodeVersion.hashCode ^ readyForTxs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -340,7 +836,8 @@ class NodeTip {
       other is NodeTip &&
           runtimeType == other.runtimeType &&
           height == other.height &&
-          nodeVersion == other.nodeVersion;
+          nodeVersion == other.nodeVersion &&
+          readyForTxs == other.readyForTxs;
 }
 
 /// Progress of `EpicWallet::refresh`. Only the last event of a successful refresh has `summary`.
@@ -380,10 +877,14 @@ class ScanProgress {
   final String message;
   final bool finished;
 
+  /// What the scan did; on the `finished` event of a core that reports it, else null.
+  final ScanResult? result;
+
   const ScanProgress({
     this.percent,
     required this.message,
     required this.finished,
+    this.result,
   });
 
   @override
@@ -397,6 +898,37 @@ class ScanProgress {
           percent == other.percent &&
           message == other.message &&
           finished == other.finished;
+}
+
+/// What a completed scan did, as LEPIC counts it. [resumed]: it continued a stopped scan, and
+/// the counts cover only the part scanned this time. [unlocked] and [deleted] come only with
+/// `deleteUnconfirmed`.
+class ScanResult {
+  const ScanResult({
+    this.resumed = false,
+    this.found = 0,
+    this.restored = 0,
+    this.revived = 0,
+    this.unlocked = 0,
+    this.deleted = 0,
+  });
+
+  final bool resumed;
+
+  /// Outputs found on the chain, stored before or not.
+  final int found;
+
+  /// Found but not stored; now stored, each with a received transaction.
+  final int restored;
+
+  /// Stored as spent but unspent on the chain; their transactions were cancelled.
+  final int revived;
+
+  /// Locked but on the chain; spendable again, their transactions cancelled.
+  final int unlocked;
+
+  /// Unconfirmed and not on the chain; deleted, their transactions cancelled.
+  final int deleted;
 }
 
 /// A transaction slate travelling between two wallets as JSON.
@@ -558,6 +1090,10 @@ class TxEntry {
   /// Epicbox address or URL of the other side, when known.
   final String? counterparty;
 
+  /// What carried the slate, as LEPIC names it (`epicbox`, `file`, `http`, `tor`), when known.
+  /// Not sent over the remote protocol.
+  final String? transport;
+
   /// The user's private note. It stays on this device and in history backups.
   final String? note;
 
@@ -591,6 +1127,14 @@ class TxEntry {
   /// ([TxFlow.invoice]). Imported and restored rows are payments.
   final TxFlow flow;
 
+  /// For a row a scan found with no record ([TxSource.restored]): which scan, when LEPIC says.
+  /// Null for other rows and for entries stored before LEPIC recorded it.
+  final TxFoundDuring? foundDuring;
+
+  /// False when [timeUnix] is the time of the scan, not of the output's block (LEPIC could
+  /// not read the block header). True for every other row.
+  final bool datedByBlock;
+
   const TxEntry({
     required this.key,
     this.id,
@@ -611,6 +1155,7 @@ class TxEntry {
     this.kernelExcess,
     required this.outputCommits,
     this.counterparty,
+    this.transport,
     this.note,
     this.messages = const [],
     this.ttlCutoffHeight,
@@ -621,6 +1166,8 @@ class TxEntry {
     this.finalizedAtUnix,
     this.cancelReason,
     this.flow = TxFlow.payment,
+    this.foundDuring,
+    this.datedByBlock = true,
   });
 
   /// A request this wallet sent: an invoice it issued, paid or not. LEPIC keeps it as an
@@ -658,6 +1205,7 @@ class TxEntry {
       kernelExcess.hashCode ^
       outputCommits.hashCode ^
       counterparty.hashCode ^
+      transport.hashCode ^
       note.hashCode ^
       Object.hashAll(messages) ^
       ttlCutoffHeight.hashCode ^
@@ -667,7 +1215,9 @@ class TxEntry {
       releasable.hashCode ^
       finalizedAtUnix.hashCode ^
       cancelReason.hashCode ^
-      flow.hashCode;
+      flow.hashCode ^
+      foundDuring.hashCode ^
+      datedByBlock.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -693,6 +1243,7 @@ class TxEntry {
           kernelExcess == other.kernelExcess &&
           outputCommits == other.outputCommits &&
           counterparty == other.counterparty &&
+          transport == other.transport &&
           note == other.note &&
           _listEquals(messages, other.messages) &&
           ttlCutoffHeight == other.ttlCutoffHeight &&
@@ -702,7 +1253,18 @@ class TxEntry {
           releasable == other.releasable &&
           finalizedAtUnix == other.finalizedAtUnix &&
           cancelReason == other.cancelReason &&
-          flow == other.flow;
+          flow == other.flow &&
+          foundDuring == other.foundDuring &&
+          datedByBlock == other.datedByBlock;
+}
+
+/// Which scan found an output with no record (LEPIC `FoundDuring`).
+enum TxFoundDuring {
+  /// The first scan after a restore from the recovery phrase: the wallet held it before.
+  restore,
+
+  /// Any later scan (a balance recheck), or the first scan of a new wallet.
+  rescan,
 }
 
 enum TxKind { coinbase, received, sent, receivedCancelled, sentCancelled }
@@ -838,6 +1400,23 @@ enum WalletErrorKind {
   /// The epicbox relay or the recipient's HTTP listener could not be reached, or refused.
   transportFailed,
 
+  /// No pending invoice has the id given to pay or decline: it was paid, declined, withdrawn
+  /// or has expired. Nothing was changed.
+  invoiceNotFound,
+
+  /// The amount given to pay an invoice is not the invoiced amount. Nothing was paid.
+  amountMismatch,
+
+  /// The invoice was paid already (here, or its answer was stored). Nothing more was paid.
+  invoiceAlreadyPaid,
+
+  /// The invoice's kernel is locked until a block above the chain's tip; it cannot be paid.
+  /// Nothing was stored.
+  invoiceLockedAboveTip,
+
+  /// The invoice or its answer differs from what was stored for it. Nothing was paid.
+  invoiceChanged,
+
   /// A wallet is still open on another network, or a call on this wallet is still running
   /// (network switch, delete). Waiting a moment and trying again usually works.
   chainBusy,
@@ -860,6 +1439,18 @@ enum WalletErrorKind {
 
   /// Plain `http` to another computer without the user's consent. Nothing was stored.
   plainHttpNotAllowed,
+
+  /// The address given to a Tor send is not an onion v3 address, or has a typo. Nothing was
+  /// stored.
+  onionAddressInvalid,
+
+  /// The wallet's tor is not running or not yet connected. Before the send nothing was
+  /// stored; when tor stopped during the delivery the send is stored and waits.
+  torNotRunning,
+
+  /// The other wallet is not online with Tor on, or was not reached in time. The send is
+  /// stored and waits with its inputs locked: resend it later or cancel it.
+  onionUnreachable,
   io,
   other,
 }
@@ -875,17 +1466,21 @@ class TrustedService {
   final String address;
   final String? label;
 
-  const TrustedService({required this.address, this.label});
+  /// When the service was allowed, from the wallet's list; null where the list has no date.
+  final DateTime? since;
+
+  const TrustedService({required this.address, this.label, this.since});
 
   @override
-  int get hashCode => address.hashCode ^ label.hashCode;
+  int get hashCode => address.hashCode ^ label.hashCode ^ since.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is TrustedService &&
           address == other.address &&
-          label == other.label;
+          label == other.label &&
+          since == other.since;
 }
 
 /// The label the user gave the service at [address], matched on the key. Never anything the
@@ -1049,6 +1644,15 @@ enum InvoiceEventKind {
 
   /// The invoice's time ran out before the user answered it.
   expired,
+
+  /// The payment of an invoice this wallet does not know arrived and was refused: another
+  /// install on the same recovery phrase may have issued it. Its id and sender are not
+  /// verified: inform the user only, never act on it.
+  unknownInvoicePayment,
+
+  /// The answer to a send this wallet does not know arrived and was refused: another install
+  /// on the same recovery phrase may have made it. Inform only, as [unknownInvoicePayment].
+  unknownSendAnswer,
 }
 
 class InvoiceEvent {

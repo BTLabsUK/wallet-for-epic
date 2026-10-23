@@ -11,6 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_log.dart';
 import 'l10n.dart' show appLanguages;
 import 'providers.dart';
+import 'relay_directory.dart' show statusSite;
+import 'models.dart' show SelectionStrategy;
+import 'secret_store.dart';
 import 'wallet_service.dart' show Chain, TxEntry, TxSource, TxStatus;
 
 /// What a history backup export held, beyond its time: the payments still pending then, and a
@@ -107,16 +110,30 @@ class AppSettings {
     this.pushNotifications = false,
     this.historyExportedAt = const {},
     this.historyReminderDismissedAt = const {},
+    this.historyReminderFirstSeenAt = const {},
     this.historyExportSnapshots = const {},
     this.language,
     this.advancedOptions = false,
+    this.useStatusSite = true,
+    this.sendStrategy = SelectionStrategy.smallest,
+    this.splitChange = true,
   });
 
   final ThemeMode themeMode;
 
+  /// Server health and node lists from status.btlabs.uk (`statusSite`). Off, only the servers
+  /// themselves are asked.
+  final bool useStatusSite;
+
   /// Show the technical controls: node, relay, block heights, transport, files and logs.
   /// Off by default, so the simple path never mentions them.
   final bool advancedOptions;
+
+  /// Which outputs a send spends unless Send overrides it (Outputs).
+  final SelectionStrategy sendStrategy;
+
+  /// Split the change of a send into several outputs when few would be left (Outputs).
+  final bool splitChange;
 
   /// The app's language as a code from `appLanguages` (`de`), or null to follow the system.
   final String? language;
@@ -147,6 +164,10 @@ class AppSettings {
   /// When the history backup reminder was last dismissed, per network, in Unix seconds.
   final Map<String, int> historyReminderDismissedAt;
 
+  /// When the history backup reminder first had something to remind of, per network, in Unix
+  /// seconds. The pause of a wallet never exported nor dismissed counts from here.
+  final Map<String, int> historyReminderFirstSeenAt;
+
   /// What the last history backup export held, per network. Absent for exports made before
   /// snapshots were kept.
   final Map<String, HistoryExportSnapshot> historyExportSnapshots;
@@ -160,9 +181,13 @@ class AppSettings {
     bool? pushNotifications,
     Map<String, int>? historyExportedAt,
     Map<String, int>? historyReminderDismissedAt,
+    Map<String, int>? historyReminderFirstSeenAt,
     Map<String, HistoryExportSnapshot>? historyExportSnapshots,
     String? Function()? language,
     bool? advancedOptions,
+    bool? useStatusSite,
+    SelectionStrategy? sendStrategy,
+    bool? splitChange,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     fiatCurrency: fiatCurrency ?? this.fiatCurrency,
@@ -175,12 +200,22 @@ class AppSettings {
     historyExportedAt: historyExportedAt ?? this.historyExportedAt,
     historyReminderDismissedAt:
         historyReminderDismissedAt ?? this.historyReminderDismissedAt,
+    historyReminderFirstSeenAt:
+        historyReminderFirstSeenAt ?? this.historyReminderFirstSeenAt,
     historyExportSnapshots:
         historyExportSnapshots ?? this.historyExportSnapshots,
     language: language != null ? language() : this.language,
     advancedOptions: advancedOptions ?? this.advancedOptions,
+    useStatusSite: useStatusSite ?? this.useStatusSite,
+    sendStrategy: sendStrategy ?? this.sendStrategy,
+    splitChange: splitChange ?? this.splitChange,
   );
 }
+
+/// The saved Use status.btlabs.uk choice, read before the first screen (`main.dart`), so an
+/// opted-out phone never asks the site while its settings load.
+Future<bool> readUseStatusSite(SecretStore store) async =>
+    await store.read(AppSettingsNotifier.statusSiteKey) != 'false';
 
 final appSettingsProvider =
     AsyncNotifierProvider<AppSettingsNotifier, AppSettings>(
@@ -196,10 +231,15 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _pushKey = 'app.push';
   static const String _languageKey = 'app.language';
   static const String _advancedKey = 'app.advanced';
+  static const String _strategyKey = 'app.send_strategy';
+  static const String _splitChangeKey = 'app.split_change';
+  static const String statusSiteKey = 'app.status_site';
   static String _exportedKey(Chain chain) =>
       'app.history_exported.${chain.name}';
   static String _dismissedKey(Chain chain) =>
       'app.history_reminder_dismissed.${chain.name}';
+  static String _firstSeenKey(Chain chain) =>
+      'app.history_reminder_first_seen.${chain.name}';
   static String _snapshotKey(Chain chain) =>
       'app.history_export_snapshot.${chain.name}';
   static const String _never = 'never';
@@ -216,12 +256,17 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final push = await store.read(_pushKey);
     final language = await store.read(_languageKey);
     final advanced = await store.read(_advancedKey);
+    final strategy = await store.read(_strategyKey);
+    final splitChange = await store.read(_splitChangeKey);
+    final site = await store.read(statusSiteKey) != 'false';
+    statusSite.on = site;
     Future<Map<String, int>> perChain(String Function(Chain) key) async => {
       for (final chain in Chain.values)
         chain.name: ?int.tryParse(await store.read(key(chain)) ?? ''),
     };
     final exported = await perChain(_exportedKey);
     final dismissed = await perChain(_dismissedKey);
+    final firstSeen = await perChain(_firstSeenKey);
     final snapshots = <String, HistoryExportSnapshot>{};
     for (final chain in Chain.values) {
       final raw = await store.read(_snapshotKey(chain));
@@ -258,12 +303,21 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
           : push == 'true',
       historyExportedAt: exported,
       historyReminderDismissedAt: dismissed,
+      historyReminderFirstSeenAt: firstSeen,
       historyExportSnapshots: snapshots,
       // A code no translation has any more (a language removed) falls back to the system.
       language: appLanguages.any((a) => a.code == language) ? language : null,
       advancedOptions: advanced == null
           ? defaults.advancedOptions
           : advanced == 'true',
+      useStatusSite: site,
+      sendStrategy: SelectionStrategy.values.firstWhere(
+        (v) => v.name == strategy,
+        orElse: () => defaults.sendStrategy,
+      ),
+      splitChange: splitChange == null
+          ? defaults.splitChange
+          : splitChange == 'true',
     );
   }
 
@@ -292,11 +346,33 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<void> setHideBalances(bool hide) async =>
       _put(_hideKey, '$hide', (await _current()).copyWith(hideBalances: hide));
 
+  Future<void> setSendStrategy(SelectionStrategy strategy) async => _put(
+    _strategyKey,
+    strategy.name,
+    (await _current()).copyWith(sendStrategy: strategy),
+  );
+
+  Future<void> setSplitChange(bool on) async => _put(
+    _splitChangeKey,
+    '$on',
+    (await _current()).copyWith(splitChange: on),
+  );
+
   Future<void> setAdvancedOptions(bool on) async => _put(
     _advancedKey,
     '$on',
     (await _current()).copyWith(advancedOptions: on),
   );
+
+  /// Settings › Privacy › Use status.btlabs.uk; applies at once ([statusSite]).
+  Future<void> setUseStatusSite(bool on) async {
+    statusSite.on = on;
+    await _put(
+      statusSiteKey,
+      '$on',
+      (await _current()).copyWith(useStatusSite: on),
+    );
+  }
 
   Future<void> setAutoLockMinutes(int? minutes) async => _put(
     _autoLockKey,
@@ -351,11 +427,14 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final store = ref.read(secretStoreProvider);
     await store.delete(_exportedKey(chain));
     await store.delete(_dismissedKey(chain));
+    await store.delete(_firstSeenKey(chain));
     await store.delete(_snapshotKey(chain));
     state = AsyncData(
       current.copyWith(
         historyExportedAt: {...current.historyExportedAt}..remove(chain.name),
         historyReminderDismissedAt: {...current.historyReminderDismissedAt}
+          ..remove(chain.name),
+        historyReminderFirstSeenAt: {...current.historyReminderFirstSeenAt}
           ..remove(chain.name),
         historyExportSnapshots: {...current.historyExportSnapshots}
           ..remove(chain.name),
@@ -373,6 +452,24 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       current.copyWith(
         historyReminderDismissedAt: {
           ...current.historyReminderDismissedAt,
+          chain.name: seconds,
+        },
+      ),
+    );
+  }
+
+  /// Records at [when] that the history backup reminder on [chain] first had something to
+  /// remind of. Keeps the first time: later calls change nothing.
+  Future<void> markHistoryReminderSeen(Chain chain, DateTime when) async {
+    final current = await _current();
+    if (current.historyReminderFirstSeenAt.containsKey(chain.name)) return;
+    final seconds = when.millisecondsSinceEpoch ~/ 1000;
+    await _put(
+      _firstSeenKey(chain),
+      '$seconds',
+      current.copyWith(
+        historyReminderFirstSeenAt: {
+          ...current.historyReminderFirstSeenAt,
           chain.name: seconds,
         },
       ),

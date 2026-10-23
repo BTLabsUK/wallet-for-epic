@@ -7,8 +7,9 @@
 # Env:   WFE_TARGET=lib/main_desktop.dart   entry point
 #        WFE_NODE_BIN=<path to epic>        bundle the built-in node's binary as usr/bin/bin/epic
 #        WFE_BUILD_LEPIC=0                  skip the LEPIC build (the mock build does not use it)
+#        WFE_TOR=0                          leave out the Tor bundle (tools/fetch-tor.sh, in by default)
 #        LEPIC_REPO=../lepic                 where the pinned LEPIC commit is read from
-# Output: build-linux/WalletForEpic-<version>-x86_64.AppImage
+# Output: build-linux/EpicCashDesktop-<version>-x86_64.AppImage
 # Caches: docker volumes wfe-linux-{pub,cargo,home,lepic-target} keep rebuilds fast.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,12 +22,18 @@ src="${XDG_CACHE_HOME:-$HOME/.cache}/wfe-linux-build/lepic-$rev"
 # (possibly stale) app/third_party/lepic clone is neither used nor touched.
 if [[ ! -f "$src/.exported" ]]; then
   mkdir -p "$src"
-  git -C "$lepic_repo" archive "$rev" | tar -x -C "$src"
+  # -m: files get the extraction time, not the commit time. The target volume is shared by
+  # every pin, so a commit-time mtime older than the last build would leave a crate stale.
+  git -C "$lepic_repo" archive "$rev" | tar -x -m -C "$src"
   mkdir -p "$src/target"
   touch "$src/.exported"
 fi
 rust="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$src/rust-toolchain.toml")"
 flutter_v="$(tr -d '[:space:]' < "$root/scripts/linux/flutter.version")"
+# The commit, shown beside the version in the app (WFE_BUILD_ID, lib/src/app_info.dart); a
+# WFE_WORKTREE=1 build of uncommitted changes says so.
+build_id="$(git -C "$root" rev-parse --short=7 HEAD)"
+if [[ "${WFE_WORKTREE:-0}" = 1 && -n "$(git -C "$root" status --porcelain)" ]]; then build_id+=-dirty; fi
 
 docker build -q -t "$image" --build-arg "RUST_VERSION=$rust" --build-arg "FLUTTER_VERSION=$flutter_v" \
   "$root/scripts/linux" >/dev/null
@@ -41,7 +48,7 @@ if [[ "${WFE_WORKTREE:-0}" = 1 ]]; then
   rsync -a --exclude=/.git --exclude=/app/build --exclude=/app/.dart_tool --exclude=/app/third_party \
     --exclude=/build-linux --exclude=/app/linux/flutter/ephemeral "$root/" "$stage/"
 else
-  git -C "$root" archive HEAD | tar -x -C "$stage"
+  git -C "$root" archive HEAD | tar -x -m -C "$stage"
 fi
 mkdir -p "$stage/app/third_party/lepic" "$stage/app/build"
 rsync -a --delete --exclude=/app/build --exclude=/app/.dart_tool --exclude=/app/third_party \
@@ -56,11 +63,20 @@ if [[ -n "${WFE_NODE_BIN:-}" ]]; then
 else
   : > "$work/node-bin/epic"
 fi
+# Tor (tools/fetch-tor.sh, checked against tools/tor-bundle.json) goes in as tor-bundle/ and ends up
+# at usr/bin/bin/tor-bundle, where lib/src/tor_location.dart looks. Fetched on the host: it needs
+# curl and jq, and keeps the tarball in ~/.cache/epic-gui-tor between builds.
+rm -rf "$work/tor-bundle"
+mkdir -p "$work/tor-bundle"
+if [[ "${WFE_TOR:-1}" = 1 ]]; then
+  "$root/tools/fetch-tor.sh" linux "$work/tor-bundle"
+fi
 # Fresh named volumes are root-owned; hand the build-cache ones to the host user once.
 docker run --rm -v wfe-linux-lepic-target:/t -v wfe-linux-build:/b -v wfe-linux-pub:/p -v wfe-linux-home:/h "$image" \
   chown "$(id -u):$(id -g)" /t /b /p /h
 docker run --rm --user "$(id -u):$(id -g)" \
   -e WFE_TARGET="${WFE_TARGET:-lib/main_desktop.dart}" -e WFE_BUILD_LEPIC="${WFE_BUILD_LEPIC:-1}" \
+  -e WFE_BUILD_ID="$build_id" \
   -v "$work:/work" \
   -v wfe-linux-build:/work/app/build \
   -v "$src:/work/app/third_party/lepic" \

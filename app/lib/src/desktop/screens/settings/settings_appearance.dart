@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../widgets/kit.dart';
-import '../../app/tour.dart';
 import 'settings_frame.dart';
 
 class SettingsAppearanceScreen extends ConsumerWidget {
@@ -21,8 +20,11 @@ class SettingsAppearanceScreen extends ConsumerWidget {
         rows: [
           ESetRow(
             title: 'Theme',
-            text: 'System follows the computer’s setting.',
-            control: ESegmented<ThemeChoice>(
+            hint: 'System follows the computer’s setting.',
+            control: ERowControl(
+              wide: true,
+              child: ESegmented<ThemeChoice>(
+              stretch: true,
               segments: const [
                 ESegment(ThemeChoice.system, 'System', icon: EIcons.themeSystem),
                 ESegment(ThemeChoice.dark, 'Dark', icon: EIcons.moon),
@@ -31,13 +33,14 @@ class SettingsAppearanceScreen extends ConsumerWidget {
               value: s.theme,
               onChanged: (v) => n.saveSettings(s.copyWith(theme: v)),
             ),
+            ),
           ),
           ESetRow(
             title: 'Interface scale',
-            text: 'Text and controls, larger or smaller. Applies at once.',
-            control: SizedBox(
-              width: 200.u,
+            hint: 'Text and controls, larger or smaller. Applies at once.',
+            control: ERowControl(
               child: ESelect<int>(
+                size: EBtnSize.sm,
                 semanticLabel: 'Interface scale',
                 value: s.scale,
                 items: [for (final v in deskScales) ESelectItem(v, '$v%')],
@@ -48,10 +51,10 @@ class SettingsAppearanceScreen extends ConsumerWidget {
           if (DeskFeatures.languages)
           ESetRow(
             title: 'Language',
-            text: 'Applies at once.',
-            control: SizedBox(
-              width: 200.u,
+            hint: 'Applies at once.',
+            control: ERowControl(
               child: ESelect<String>(
+                size: EBtnSize.sm,
                 semanticLabel: 'Language',
                 value: s.language,
                 // The app's own translations (lib/l10n), as on Setup.
@@ -68,13 +71,8 @@ class SettingsAppearanceScreen extends ConsumerWidget {
           ),
           ESetRow(
             title: 'Hide amounts',
-            text: 'Blurs balances and amounts until pointed at.',
+            hint: 'Shows dots in place of balances and amounts.',
             control: ESwitch(value: s.hideAmounts, semanticLabel: 'Hide amounts', onChanged: (v) => n.saveSettings(s.copyWith(hideAmounts: v))),
-          ),
-          ESetRow(
-            title: 'Tour',
-            text: 'A short walk through balance, sending, receiving, activity and settings.',
-            control: EButton(label: 'Show the tour', size: EBtnSize.sm, icon: EIcons.restart, onPressed: () => startDeskTour(ref)),
           ),
         ],
       ),

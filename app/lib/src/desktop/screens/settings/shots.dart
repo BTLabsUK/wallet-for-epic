@@ -3,12 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_dialogs.dart';
 import '../../app/shots.dart';
 import '../../app/tour.dart';
+import '../../data/desk_node.dart';
+import '../../data/mock_wallet.dart';
 import '../../widgets/kit.dart';
+import 'backup.dart';
 import 'dialogs.dart';
+import '../onboarding/local_node_step.dart' show showLocalNodeSetupDialog;
+import 'local_node_dialogs.dart';
 import 'prefs.dart';
+import 'report_problem.dart';
 import 'settings_node.dart';
 import 'settings_phrase.dart';
+import 'settings_privacy.dart' show PrivacyDemo;
+import 'settings_http.dart' show InternetGuide, InternetGuideChoice;
 import 'settings_receiving.dart';
+import 'settings_help.dart' show HelpDemo;
 import 'settings_rescan.dart';
 
 /// A wallet that is not open, for the remove dialog's shots.
@@ -20,18 +29,96 @@ Future<void> resetSettingsDemo(ProviderContainer c) async {
   final n = c.read(deskProvider.notifier);
   await n.saveSettings(c.read(deskProvider).settings.copyWith(tor: false, publicMode: false));
   await n.setHttp(false);
+  final node = c.read(deskNodeProvider);
+  if (node is MockDeskNode) node.show(mockLocalNode(LocalNodePhase.stopped));
+}
+
+/// The local node panel in [state] with the fallback [consent], through the mock node layer.
+Future<void> showLocalNode(ProviderContainer c, LocalNodeState state, FallbackConsent consent) async {
+  final node = c.read(deskNodeProvider);
+  if (node is MockDeskNode) node.show(state);
+  await c.read(deskFallbackProvider.notifier).set(FallbackChoice(consent, nodeUrl: defaultFallbackNodeUrl, at: consent == FallbackConsent.unasked ? null : DateTime(2026, 10, 22, 13)));
+  fallbackAskedThisSession = true; // the question is its own shot
+  await Future<void>.delayed(const Duration(milliseconds: 50));
 }
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
 final List<DeskShot> settingsShots = [
+  const DeskShot(id: '20-node', title: 'Settings › Node: the node card', route: DeskRoute.settingsNode),
+  const DeskShot(id: '20b-node-behind', title: 'Node card, behind', route: DeskRoute.settingsNode, arg: NodeDemo.behind),
+  const DeskShot(id: '20c-node-old', title: 'Node card, older version', route: DeskRoute.settingsNode, arg: NodeDemo.old),
+  const DeskShot(id: '20d-node-limited', title: 'Node card, limited info', route: DeskRoute.settingsNode, arg: NodeDemo.limited),
+  const DeskShot(id: '20e-node-down', title: 'Node card, not answering', route: DeskRoute.settingsNode, arg: NodeDemo.down),
   const DeskShot(id: '22-settings-node', title: 'Settings, node', route: DeskRoute.settingsNode),
   const DeskShot(id: '22-settings-node-narrow', title: 'Settings, node at 1000x700', route: DeskRoute.settingsNode, width: 1000, height: 700),
   const DeskShot(id: '22b-node-combobox-open', title: 'Node combobox open', route: DeskRoute.settingsNode, arg: NodeDemo.comboOpen),
   const DeskShot(id: '22c-node-typed', title: 'Node combobox, typed address', route: DeskRoute.settingsNode, arg: NodeDemo.typed),
   const DeskShot(id: '22d-node-pick-failed', title: 'Node pick failed', route: DeskRoute.settingsNode, arg: NodeDemo.pickFailed),
-  const DeskShot(id: '22e-node-builtin', title: 'Built-in node in use', route: DeskRoute.settingsNode, arg: NodeDemo.builtin),
-  const DeskShot(id: '22f-node-chain-in-use', title: 'Built-in node on older chain data', route: DeskRoute.settingsNode, arg: NodeDemo.chainInUse),
+  for (final (id, title, state, consent) in [
+    ('21-local-starting', 'Local node, starting', mockLocalNode(LocalNodePhase.starting), FallbackConsent.accepted),
+    ('21-local-syncing', 'Local node, syncing headers with the fallback', mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: 3764975, eta: const Duration(hours: 3)), FallbackConsent.accepted),
+    ('21-local-syncing-download', 'Local node, chain state download', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.chainStateDownload, overall: 0.46, done: 1900000000, total: 4100000000, eta: const Duration(minutes: 40)), FallbackConsent.accepted),
+    ('21-local-syncing-kernels', 'Local node, checking kernels', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.chainStateKernels, overall: 0.7, done: 2100000, total: 3400000), FallbackConsent.accepted),
+    ('21-local-syncing-nofallback', 'Local node, syncing without the fallback', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.blocks, overall: 0.96, done: 3702100, total: 3764975, eta: const Duration(minutes: 12)), FallbackConsent.declined),
+    ('21-local-synced', 'Local node, synced', mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
+    ('21-local-stalled', 'Local node, stalled', mockLocalNode(LocalNodePhase.error, stalled: true), FallbackConsent.accepted),
+    ('21-local-failed-port', 'Local node, port in use', mockLocalNode(LocalNodePhase.error, failure: NodeFailure.portInUse), FallbackConsent.accepted),
+    ('21-local-failed-disk', 'Local node, disk low', mockLocalNode(LocalNodePhase.error, failure: NodeFailure.diskLow), FallbackConsent.accepted),
+    ('21-local-failed-binary', 'Local node, program missing', mockLocalNode(LocalNodePhase.error, failure: NodeFailure.binaryMissing), FallbackConsent.accepted),
+    ('21-local-failed-exited', 'Local node, stopped by itself', mockLocalNode(LocalNodePhase.error, failure: NodeFailure.exited, reason: 'exit code 101'), FallbackConsent.accepted),
+    ('21-local-stopped', 'Local node, stopped', mockLocalNode(LocalNodePhase.stopped), FallbackConsent.accepted),
+    ('21-local-restart-needed', 'Local node, settings changed', mockLocalNode(LocalNodePhase.synced, restartNeeded: true, userToml: true), FallbackConsent.accepted),
+  ])
+    DeskShot(id: id, title: title, route: DeskRoute.settingsNode, arg: NodeDemo.builtin, prepare: (c, _) => showLocalNode(c, state, consent)),
+  DeskShot(
+    id: '21-local-peers',
+    title: 'Local node, Peers tab',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.peers,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
+  ),
+  DeskShot(
+    id: '21b-dlg-fallback-ask',
+    title: 'Use the public node until synced? (D-7)',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: 3764975), FallbackConsent.unasked),
+    dialog: (ctx) => showFallbackAskDialog(ctx, host: 'node.epiccash.com'),
+  ),
+  DeskShot(
+    id: '21c-dlg-delete-chain',
+    title: 'Delete chain data',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
+    dialog: (ctx) => showEDialog<void>(ctx, builder: (_) => DeleteChainDataDialog(api: MockDeskNode(), state: mockLocalNode(LocalNodePhase.synced))),
+  ),
+  DeskShot(
+    id: '21d-dlg-reuse-chain',
+    title: 'Chain data found on this computer',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.stopped), FallbackConsent.accepted),
+    dialog: (ctx) => showReuseChainDataDialog(ctx, MockDeskNode()),
+  ),
+  DeskShot(
+    id: '21e-dlg-node-log',
+    title: 'Node log',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
+    dialog: (ctx) => showNodeLogDialog(ctx, MockDeskNode()),
+  ),
+  DeskShot(
+    id: '21f-dlg-fallback-picker',
+    title: 'Node while syncing: the list',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.syncing, overall: 0.12), FallbackConsent.accepted),
+    dialog: (ctx) => showFallbackPickerDialog(ctx, current: defaultFallbackNodeUrl),
+  ),
+  DeskShot(id: '22-node-local-dialog', title: 'Local node: the dialog from Settings', route: DeskRoute.settingsNode, dialog: (c) => showLocalNodeSetupDialog(c)),
   DeskShot(id: '22g-dlg-chain-offer', title: 'Existing blockchain data', route: DeskRoute.settingsNode, dialog: showChainOfferDialog),
   DeskShot(id: '22h-dlg-chain-offer-in-use', title: 'Existing blockchain data, in use', route: DeskRoute.settingsNode, dialog: (c) => showChainOfferDialog(c, inUse: true)),
   DeskShot(
@@ -41,10 +128,28 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) => resetSettingsDemo(c),
   ),
   const DeskShot(id: '23b-epicbox-combobox-open', title: 'Epicbox combobox open', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.comboOpen),
-  const DeskShot(id: '23c-receiving-tor-on', title: 'Receiving, Tor on', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.torOn),
+  DeskShot(
+    id: '23c-receiving-tor-on',
+    title: 'Receiving, Tor on',
+    route: DeskRoute.settingsReceiving,
+    arg: ReceivingDemo.torOn,
+    height: 1200,
+  ),
   const DeskShot(id: '23d-receiving-epicbox-down', title: 'Receiving, Epicbox down', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.epicboxDown),
-  const DeskShot(id: '23e-receiving-http-on', title: 'Receiving, HTTP listener on', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpOn),
-  const DeskShot(id: '23f-receiving-http-failed', title: 'Receiving, HTTP listener failed', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpFailed),
+  const DeskShot(id: '23e-receiving-http-on', title: 'Receiving, HTTP on', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpOn),
+  const DeskShot(id: '23f-receiving-http-failed', title: 'Receiving, HTTP failed', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpFailed),
+  DeskShot(
+    id: '23h-receiving-tor-stopped',
+    title: 'Receiving, Tor stopped',
+    route: DeskRoute.settingsReceiving,
+    arg: ReceivingDemo.torStopped,
+    height: 1200,
+  ),
+  const DeskShot(id: '23i-receiving-http-public', title: 'Receiving, HTTP from the internet', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpPublic, height: 1000),
+  const DeskShot(id: '23j-privacy', title: 'Privacy, Tor off', route: DeskRoute.settingsPrivacy),
+  const DeskShot(id: '23k-privacy-tor-starting', title: 'Privacy, Tor starting', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torStarting),
+  const DeskShot(id: '23l-privacy-tor-on', title: 'Privacy, Tor on', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torOn),
+  const DeskShot(id: '23m-privacy-tor-failed', title: 'Privacy, Tor not connected', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torFailed),
   DeskShot(
     id: '24-settings-appearance',
     title: 'Settings, appearance',
@@ -53,6 +158,48 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) => resetSettingsDemo(c),
   ),
   const DeskShot(id: '25-settings-account', title: 'Settings, this wallet', route: DeskRoute.settingsAccount),
+  DeskShot(id: '25b-dlg-change-password', title: 'Change password', route: DeskRoute.settingsAccount, dialog: showChangePasswordDialog),
+  DeskShot(
+    id: '25c-settings-backup',
+    title: 'Settings, this wallet: Backup, never exported',
+    route: DeskRoute.settingsAccount,
+    height: 1100,
+    prepare: (c, _) async => _backup(c, const HistoryBackupState(unbacked: 12, payments: 48, contacts: 6)),
+  ),
+  const DeskShot(id: '25d-settings-backup-since', title: 'Settings, this wallet: Backup, payments since', route: DeskRoute.settingsAccount, height: 1100),
+  const DeskShot(
+    id: '25e-settings-backup-busy',
+    title: 'Settings, this wallet: Backup, exporting',
+    route: DeskRoute.settingsAccount,
+    arg: BackupDemo.busy,
+    height: 1100,
+  ),
+  DeskShot(id: '25f-dlg-export-history', title: 'Export history backup', route: DeskRoute.settingsAccount, dialog: showExportHistoryDialog),
+  DeskShot(
+    id: '25g-dlg-export-history-saved',
+    title: 'Export history backup, saved',
+    route: DeskRoute.settingsAccount,
+    dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportHistoryDialog(savedDemo: '~/Documents/epic-history-mainnet-20261022.wfeh')),
+  ),
+  DeskShot(id: '25h-dlg-import-history', title: 'Import history backup', route: DeskRoute.settingsAccount, dialog: showImportHistoryDialog),
+  DeskShot(
+    id: '25i-dlg-import-history-done',
+    title: 'Import history backup, imported',
+    route: DeskRoute.settingsAccount,
+    dialog: (c) => showEDialog<void>(
+      c,
+      builder: (_) => const ImportHistoryDialog(
+        doneDemo: (name: 'epic-history-mainnet-20261003.wfeh', result: HistoryImport(merged: 12, added: 3, skipped: 33, contactsAdded: 2)),
+      ),
+    ),
+  ),
+  DeskShot(id: '25j-dlg-export-csv', title: 'Export CSV', route: DeskRoute.settingsAccount, dialog: showExportCsvDialog),
+  DeskShot(
+    id: '25k-dlg-export-csv-custom',
+    title: 'Export CSV, custom range',
+    route: DeskRoute.settingsAccount,
+    dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportCsvDialog(initial: CsvRange.custom)),
+  ),
   const DeskShot(id: '26-settings-wallets', title: 'Settings, all wallets', route: DeskRoute.settingsWallets),
   const DeskShot(id: '27-settings-phrase', title: 'Recovery phrase', route: DeskRoute.settingsPhrase),
   const DeskShot(id: '27b-settings-phrase-shown', title: 'Recovery phrase, shown', route: DeskRoute.settingsPhrase, arg: PhraseDemo.shown),
@@ -60,8 +207,17 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '28-settings-rescan', title: 'Recheck balance', route: DeskRoute.settingsRescan),
   const DeskShot(id: '28b-settings-rescan-running', title: 'Recheck balance, running', route: DeskRoute.settingsRescan, arg: RescanDemo.running),
   const DeskShot(id: '29-settings-about', title: 'About', route: DeskRoute.settingsAbout),
-  const DeskShot(id: '30-settings-help', title: 'Help', route: DeskRoute.settingsHelp),
+  const DeskShot(id: '30-settings-help', title: 'Help', route: DeskRoute.settingsHelp, height: 1000),
   const DeskShot(id: '30b-settings-help-search', title: 'Help, search', route: DeskRoute.settingsHelp, arg: 'file'),
+  const DeskShot(id: '30d-settings-help-open', title: 'Help, a topic open', route: DeskRoute.settingsHelp, arg: HelpDemo.open),
+  const DeskShot(id: '30e-settings-help-bottom', title: 'Help, the end: Tor and Logs', route: DeskRoute.settingsHelp, arg: HelpDemo.bottom),
+  DeskShot(
+    id: '23g-dlg-internet-guide',
+    title: 'Receive from the internet: the guide',
+    route: DeskRoute.settingsReceiving,
+    dialog: (c) => showEDialog<InternetGuideChoice>(c, builder: (_) => const InternetGuide(port: 3415, isPublic: false)),
+  ),
+  DeskShot(id: '30c-dlg-report-problem', title: 'Report a problem', route: DeskRoute.settingsHelp, dialog: showReportProblemDialog),
   DeskShot(id: '31-dlg-my-node', title: 'Add to my nodes', route: DeskRoute.settingsNode, dialog: (c) => showMyNodeDialog(c, adding: true)),
   DeskShot(
     id: '31b-dlg-my-node-error',
@@ -84,7 +240,7 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showRemoveWalletDialog(c, demoOtherWallet, mode: RemoveMode.everything),
   ),
   DeskShot(id: '38-dlg-change-password', title: 'Change password', route: DeskRoute.settingsAccount, dialog: showChangePasswordDialog),
-  DeskShot(id: '39-dlg-node-synced', title: 'Built-in node synced', route: DeskRoute.overview, dialog: showNodeSyncedDialog),
+  DeskShot(id: '39-dlg-node-synced', title: 'Local node synced', route: DeskRoute.overview, dialog: showNodeSyncedDialog),
   DeskShot(id: '40-dlg-first-scan', title: 'Wallet first scan', route: DeskRoute.overview, dialog: (c) => showFirstScanDialog(c)),
   DeskShot(
     id: '41-tour',
@@ -107,3 +263,10 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) async => c.read(deskTourProvider.notifier).open(at: 1),
   ),
 ];
+
+/// The mock's backup record for a shot.
+void _backup(ProviderContainer c, HistoryBackupState state) {
+  final api = c.read(deskApiProvider);
+  if (api is MockDeskWallet) api.backup = state;
+  c.invalidate(historyBackupProvider);
+}

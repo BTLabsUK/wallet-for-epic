@@ -1,10 +1,13 @@
 import '../../app/shots.dart';
+import '../../data/mock_wallet.dart' show MockDeskWallet;
 import '../../widgets/kit.dart';
 import 'create_screen.dart';
 import 'import_wallets_screen.dart';
 import 'kill_process_dialog.dart';
 import 'onboarding_parts.dart';
 import 'restore_screen.dart';
+import 'same_wallet_dialog.dart';
+import 'local_node_step.dart' show LocalNodeDemo;
 import 'setup_screen.dart';
 import 'unlock_screen.dart';
 
@@ -16,17 +19,64 @@ final List<DeskShot> onboardingShots = [
   const DeskShot(id: '01c-welcome-add', title: 'Add a wallet', route: DeskRoute.welcome, arg: 'add'),
   const DeskShot(id: '02a-create', title: 'Create: password', route: DeskRoute.create, arg: CreateStep.account),
   const DeskShot(id: '02b-create-phrase', title: 'Create: recovery phrase', route: DeskRoute.create, arg: CreateStep.phrase),
-  const DeskShot(id: '02c-create-confirm', title: 'Create: check phrase', route: DeskRoute.create, arg: CreateStep.confirm),
   const DeskShot(id: '02d-create-creating', title: 'Create: creating', route: DeskRoute.create, arg: CreateStep.creating),
   const DeskShot(id: '02e-create-failed', title: 'Create: failed', route: DeskRoute.create, arg: CreateStep.failed),
   const DeskShot(id: '02f-create-locking', title: 'Create: locking the open wallet', route: DeskRoute.create, arg: CreateStep.locking),
   const DeskShot(id: '03-restore', title: 'Restore: phrase', route: DeskRoute.restore, arg: RestoreStep.words),
-  const DeskShot(id: '03b-restore-words', title: 'Restore: words', route: DeskRoute.restore, arg: RestoreStep.wordsFilled),
+  const DeskShot(id: '03b-restore-words', title: 'Restore: a word off the list', route: DeskRoute.restore, arg: RestoreStep.wordsFilled),
+  const DeskShot(
+    id: '03b2-restore-typing',
+    title: 'Restore: typing, the completion dim',
+    route: DeskRoute.restore,
+    arg: RestoreSample('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abo', typing: true),
+  ),
+  const DeskShot(
+    id: '03b3-restore-pasted-24',
+    title: 'Restore: 24 words pasted',
+    route: DeskRoute.restore,
+    arg: RestoreSample(
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon '
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art',
+    ),
+  ),
+  const DeskShot(
+    id: '03b4-restore-pasted-12',
+    title: 'Restore: 12 words pasted',
+    route: DeskRoute.restore,
+    arg: RestoreSample('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'),
+  ),
+  const DeskShot(
+    id: '03b5-restore-bad-checksum',
+    title: 'Restore: the check number does not match',
+    route: DeskRoute.restore,
+    arg: RestoreSample('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon'),
+  ),
+  const DeskShot(
+    id: '03b6-restore-13-words',
+    title: 'Restore: 13 words pasted',
+    route: DeskRoute.restore,
+    arg: RestoreSample('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon'),
+  ),
+  DeskShot(
+    id: '03b7-dlg-restore-same-wallet',
+    title: 'Restore: the phrase is already here',
+    route: DeskRoute.restore,
+    arg: const RestoreSample(MockDeskWallet.samePhrase),
+    dialog: (c) => showSameWalletDialog(
+      c,
+      const WalletEntry(id: '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f', name: 'Savings', folder: '~/.epic/main/savings', network: 'mainnet'),
+    ),
+  ),
   const DeskShot(id: '03c-restore-password', title: 'Restore: password', route: DeskRoute.restore, arg: RestoreStep.account),
   const DeskShot(id: '03d-restore-restoring', title: 'Restore: restoring', route: DeskRoute.restore, arg: RestoreStep.restoring),
   const DeskShot(id: '03e-restore-failed', title: 'Restore: failed', route: DeskRoute.restore, arg: RestoreStep.failed),
   const DeskShot(id: '04-setup', title: 'Setup: preferences', route: DeskRoute.setup, arg: SetupStep.prefs),
   const DeskShot(id: '04b-setup-node', title: 'Setup: node', route: DeskRoute.setup, arg: SetupStep.node),
+  const DeskShot(id: '03-setup-node', title: 'Setup: choose a node', route: DeskRoute.setup, arg: SetupStep.node),
+  const DeskShot(id: '03b-setup-local', title: 'Setup: the local node step', route: DeskRoute.setup, arg: SetupDemo(SetupStep.local)),
+  const DeskShot(id: '03c-setup-existing', title: 'Setup: a node already running here', route: DeskRoute.setup, arg: SetupDemo(SetupStep.local, local: LocalNodeDemo.found)),
+  const DeskShot(id: '03d-setup-notfound', title: 'Setup: no node answers', route: DeskRoute.setup, arg: SetupDemo(SetupStep.local, local: LocalNodeDemo.notFound)),
+  const DeskShot(id: '03e-setup-review', title: 'Setup: review with the local node', route: DeskRoute.setup, arg: SetupDemo(SetupStep.review, localChosen: true)),
   const DeskShot(id: '04c-setup-epicbox', title: 'Setup: Epicbox', route: DeskRoute.setup, arg: SetupStep.epicbox),
   const DeskShot(id: '04d-setup-review', title: 'Setup: review', route: DeskRoute.setup, arg: SetupStep.review),
   const DeskShot(id: '05-unlock', title: 'Unlock', route: DeskRoute.unlock),
@@ -34,7 +84,7 @@ final List<DeskShot> onboardingShots = [
   const DeskShot(id: '05c-unlock-progress', title: 'Unlock: unlocking', route: DeskRoute.unlock, arg: UnlockShow.progress),
   const DeskShot(id: '05d-unlock-failed', title: 'Unlock: failed', route: DeskRoute.unlock, arg: UnlockShow.failed),
   const DeskShot(id: '05e-unlock-missing', title: 'Unlock: folder missing', route: DeskRoute.unlock, arg: UnlockShow.missing),
-  const DeskShot(id: '05f-unlock-added', title: 'Unlock: wallet added', route: DeskRoute.unlock, arg: UnlockAdded('Savings')),
+  const DeskShot(id: '05f-unlock-added', title: 'Unlock: wallet added', route: DeskRoute.unlock, arg: UnlockAdded('Savings', id: '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f')),
   DeskShot(
     id: '05g-dlg-kill-process',
     title: 'Epic is already running',

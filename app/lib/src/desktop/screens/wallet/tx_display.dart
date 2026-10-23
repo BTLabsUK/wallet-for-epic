@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../desk_l10n.dart';
+import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
-
-/// Confirmations after which received funds are spendable.
-const int minConfirmations = 10;
+import '../invoices/invoice_parts.dart' show payStateWord, requestStateWord;
 
 String methodLabel(TxMethod m) => switch (m) {
   TxMethod.epicbox => 'Epicbox',
-  TxMethod.http => 'Direct HTTP',
+  TxMethod.http => 'HTTP',
   TxMethod.tor => 'Tor',
   TxMethod.file => 'File',
 };
@@ -19,16 +19,44 @@ String methodLabel(TxMethod m) => switch (m) {
 String whoOf(Tx t) {
   if (t.contactName != null) return t.contactName!;
   if (t.coinbase) return 'Mining reward';
-  if (t.foundByScan) return 'Found by scan';
+  if (t.foundByScan) return foundTexts(t).label;
   final cp = t.counterparty;
+  if (cp == null && t.fromBackup) return t.incoming ? 'Received' : 'Sent';
   if (cp == null) return t.incoming ? 'Unknown sender' : 'Unknown recipient';
   if (t.method == TxMethod.file) return cp;
-  return shortAddress(cp);
+  // An invoice's other side is an Epicbox address: first six and last six, no host.
+  return shortAddress(cp, compact: t.isInvoice);
+}
+
+/// The words for a payment a scan found with no record, by which scan found it. An
+/// entry stored before the core recorded the scan makes no claim about it.
+typedef FoundTexts = ({String label, String line, String step, String note, String tip});
+
+FoundTexts foundTexts(Tx t) {
+  const unknown = 'The sender is not recorded.';
+  final note = t.datedByBlock ? 'Block time. $unknown' : "Time of the scan; the block's time could not be read. $unknown";
+  return switch (t.foundDuring) {
+    FoundDuring.restore => (
+      label: 'Restored',
+      line: 'Found while restoring',
+      step: 'Found while restoring this wallet',
+      note: note,
+      tip: 'Found on the chain while restoring this wallet. $unknown',
+    ),
+    FoundDuring.rescan => (
+      label: 'Found by scan',
+      line: 'Found by a balance recheck',
+      step: 'Found by a balance recheck',
+      note: note,
+      tip: 'Found on the chain by a balance recheck. $unknown',
+    ),
+    null => (label: 'Found by scan', line: 'Found by a scan', step: 'Found by a scan', note: unknown, tip: 'Found on the chain by a scan. $unknown'),
+  };
 }
 
 /// A line explaining [whoOf] where it needs one.
 String? whoTip(Tx t) =>
-    t.foundByScan && t.contactName == null ? 'A scan found this payment; the wallet has no record of who sent it. The time is when the scan found it.' : null;
+    t.detail ?? (t.foundByScan && t.contactName == null ? foundTexts(t).tip : (t.fromBackup ? 'Added from a history backup.' : null));
 
 /// Whether the name is an address (shown in mono).
 bool whoIsAddress(Tx t) => t.contactName == null && t.counterparty != null && t.method != TxMethod.file;
@@ -36,25 +64,15 @@ bool whoIsAddress(Tx t) => t.contactName == null && t.counterparty != null && t.
 /// How it travelled, or null when that is not known (mining rewards, scan finds).
 String? methodOf(Tx t) => t.coinbase || t.foundByScan ? null : methodLabel(t.method);
 
-String shortAddress(String a) {
-  if (a.startsWith('http')) {
-    final host = a.replaceFirst(RegExp(r'^https?://'), '');
-    if (host.contains('.onion')) return '${host.substring(0, 8)}….onion';
-    return host;
-  }
-  final at = a.indexOf('@');
-  final core = at > 0 ? a.substring(0, at) : a;
-  if (core.length <= 18) return a;
-  return '${core.substring(0, 8)}…${core.substring(core.length - 6)}${at > 0 ? a.substring(at) : ''}';
-}
-
 IconData iconOf(Tx t) => switch (t.method) {
   TxMethod.file => t.incoming ? EIcons.fileDown : EIcons.fileUp,
   _ => t.incoming ? EIcons.receive : EIcons.send,
 };
 
 /// The state in words, with a tone for its colour.
-(String, ETone) statusOf(Tx t) => t.immature
+(String, ETone) statusOf(Tx t) => t.fromBackup
+    ? ('From backup', ETone.neutral)
+    : t.immature
     ? ('Immature', ETone.warn)
     : switch (t.state) {
         TxState.waitingRecipient => (
@@ -62,7 +80,7 @@ IconData iconOf(Tx t) => switch (t.method) {
           ETone.warn,
         ),
         TxState.posted => ('Waiting for a block', ETone.neutral),
-        TxState.confirming => ('Confirming ${t.confirmations}/$minConfirmations', ETone.gold),
+        TxState.confirming => ('Confirming ${t.confirmations}/${t.confirmationsNeeded}', ETone.gold),
         TxState.confirmed => (t.incoming ? 'Received' : 'Sent', ETone.ok),
         TxState.cancelled => ('Cancelled', ETone.neutral),
       };
@@ -178,7 +196,7 @@ class TxIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     final off = tx.state == TxState.cancelled;
-    final color = off ? c.faint : (tx.incoming ? c.ok : c.accentText);
+    final color = off ? c.faint : (txAsked(tx) ? c.dim : (tx.incoming ? c.ok : c.accentText));
     return Container(
       width: size,
       height: size,
@@ -186,7 +204,7 @@ class TxIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(Rad.sm),
         border: Border.all(color: off ? c.line : c.lineStrong),
       ),
-      child: Icon(iconOf(tx), size: Ctl.icon, color: color),
+      child: Icon(tx.isInvoice ? (tx.incoming ? EIcons.request : EIcons.invoice) : iconOf(tx), size: Ctl.icon, color: color),
     );
   }
 }
@@ -203,11 +221,13 @@ class TxStateMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     if (tx.immature) return Icon(EIcons.sand, size: size * 0.75, color: c.warn);
+    // The chain was not asked about a payment only a backup knows: no count to show.
+    if (tx.fromBackup) return Icon(EIcons.archive, size: size * 0.75, color: c.dim);
     return switch (tx.state) {
       TxState.cancelled => ERing(confirmations: 0, size: size, off: true),
       TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: c.warn),
       TxState.posted => ERing(confirmations: 0, size: size),
-      _ => ERing(confirmations: tx.confirmations, needed: minConfirmations, size: size),
+      _ => ERing(confirmations: tx.confirmations, needed: tx.confirmationsNeeded, size: size),
     };
   }
 }
@@ -226,21 +246,28 @@ class TxAmount extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     final off = tx.state == TxState.cancelled;
-    final color = off ? c.faint : (tx.incoming ? c.ok : c.text);
-    final line = sub ?? (showFee && !tx.incoming && tx.fee > 0 ? 'Fee ${formatEpic(tx.fee)}' : null);
+    // A request not paid yet is not money: neutral, no sign, "Requested" (flow.md §3.3).
+    final asked = txAsked(tx);
+    final color = off ? c.faint : (asked ? c.text : (tx.incoming ? c.ok : c.text));
+    final line = asked && tx.state == TxState.waitingRecipient ? context.l10n.deskInvUnpaid : sub ?? (showFee && !tx.incoming && tx.fee > 0 ? 'Fee ${formatEpic(tx.fee)}' : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
         DefaultTextStyle.merge(
           style: TextStyle(decoration: off ? TextDecoration.lineThrough : null, decorationColor: c.faint),
-          child: EMoney(tx.incoming ? tx.amount : -tx.amount, sign: true, unit: false, color: color, size: Fs.md),
+          child: EMoney(tx.incoming ? tx.amount : -tx.amount, sign: !asked, unit: false, color: color, size: Fs.md),
         ),
         if (line != null) ...[const SizedBox(height: 2), Text(line, style: context.ts.caption)],
       ],
     );
   }
 }
+
+/// Fixed widths of the Time and Amount columns, shared by [TxRow] and the Activity header so
+/// every row lines up whatever its amount says.
+double get txTimeWidth => 52.u;
+double get txAmountWidth => 150.u;
 
 /// Narrower than this, [TxRow] uses its compact form.
 double get txRowFullWidth => 560.u;
@@ -276,7 +303,7 @@ class _TxRowState extends ConsumerState<TxRow> {
     final c = context.dc;
     final ts = context.ts;
     final t = widget.tx;
-    final (word, tone) = statusOf(t);
+    final (word, tone) = invoiceStatusOf(context, ref, t) ?? statusOf(t);
     final toneColor = switch (tone) {
       ETone.ok => c.dim,
       ETone.warn => c.warn,
@@ -284,7 +311,7 @@ class _TxRowState extends ConsumerState<TxRow> {
       _ => c.faint,
     };
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
-    final method = methodOf(t);
+    final method = t.foundByScan ? foundTexts(t).line : (t.fromBackup ? 'From backup' : methodOf(t));
     final extra = t.message ?? (DeskFeatures.paymentProofs && t.hasProof ? 'Payment proof' : null);
     final meta = <InlineSpan>[
       if (method != null) TextSpan(text: method),
@@ -301,13 +328,13 @@ class _TxRowState extends ConsumerState<TxRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.title ?? whoOf(t),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: widget.title == null && whoIsAddress(t) ? ts.mono(size: 12.5, weight: FontWeight.w500) : ts.strong,
+        _Tip(
+          message: widget.title == null && (t.foundByScan || t.fromBackup) ? whoTip(t) : null,
+          child: widget.title == null && whoIsAddress(t) && !t.isInvoice
+              ? EShortAddress(t.counterparty!, style: ts.mono(size: 12.5, weight: FontWeight.w500), tooltip: false)
+              : Text(widget.title ?? invoiceTitleOf(context, t) ?? whoOf(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.strong),
         ),
-        const SizedBox(height: 2),
+        if (compact || meta.isNotEmpty) const SizedBox(height: 2),
         if (compact)
           Row(
             children: [
@@ -323,7 +350,7 @@ class _TxRowState extends ConsumerState<TxRow> {
               ),
             ],
           )
-        else
+        else if (meta.isNotEmpty)
           Text.rich(
             TextSpan(children: meta),
             maxLines: 1,
@@ -364,21 +391,29 @@ class _TxRowState extends ConsumerState<TxRow> {
           ),
           SizedBox(width: Sp.x4),
           SizedBox(
-            width: 52.u,
+            width: txTimeWidth,
             child: Text(
               timeOf(t),
+              textAlign: TextAlign.right,
               style: ts.mono(size: Fs.xs, color: c.faint),
             ),
           ),
         ],
         SizedBox(width: Sp.x4),
-        TxAmount(t, sub: compact ? compactTime(t) : null),
+        compact
+            ? TxAmount(t, sub: compactTime(t))
+            : SizedBox(
+                width: txAmountWidth,
+                child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: TxAmount(t))),
+              ),
       ],
     );
     return Semantics(
       button: true,
       selected: widget.selected,
-      label: '${t.incoming ? 'Received' : 'Sent'} ${hidden ? 'hidden amount' : '${formatEpic(t.amount)} EPIC'}, ${whoOf(t)}, $word',
+      // A request is never read out as money received (flow.md §5, fake invoice dressed as income);
+      // it reads Unpaid only while it is, then its state word says what became of it.
+      label: '${t.isInvoice ? (txAsked(t) ? context.l10n.deskInvUnpaid : context.l10n.deskInvActBlock) : (t.incoming ? 'Received' : 'Sent')} ${hidden ? 'hidden amount' : '${formatEpic(t.amount)} EPIC'}, ${whoOf(t)}, $word',
       excludeSemantics: true,
       child: InkWell(
         onTap: widget.onTap,
@@ -393,3 +428,39 @@ class _TxRowState extends ConsumerState<TxRow> {
     );
   }
 }
+
+/// A tooltip when there is something to say, else the child alone.
+class _Tip extends StatelessWidget {
+  const _Tip({required this.message, required this.child});
+
+  final String? message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => message == null ? child : Tooltip(message: message, child: child);
+}
+
+
+/// An invoice transaction's state in the words of Requests (the request or the invoice behind
+/// it), or null for a plain payment.
+(String, ETone)? invoiceStatusOf(BuildContext context, WidgetRef ref, Tx t) {
+  if (!t.isInvoice) return null;
+  final book = ref.watch(deskInvoicesProvider);
+  if (book == null) return null;
+  if (t.incoming) {
+    final r = book.requestOfTx(t.id);
+    return r == null ? null : requestStateWord(context, r);
+  }
+  final i = book.invoiceOfTx(t.id);
+  return i == null ? null : payStateWord(context, i);
+}
+
+/// "Requested from Piotr", "Paid invoice — Coffee Roasters"; null for a plain payment.
+String? invoiceTitleOf(BuildContext context, Tx t) {
+  if (!t.isInvoice) return null;
+  final l = context.l10n;
+  return t.incoming ? l.deskInvIssuerTo(whoOf(t)) : l.deskInvActFrom(whoOf(t));
+}
+
+/// A request this wallet sent that is not paid, waiting or ended: never shown as money received.
+bool txAsked(Tx t) => t.isInvoice && t.incoming && (t.state == TxState.waitingRecipient || t.state == TxState.cancelled);

@@ -355,6 +355,13 @@ class WalletDispatcher {
       s.mnemonic(password: p.of('password', stringWire)),
       stringWire,
     ),
+    SessionMember.changePassword => _once(
+      s.changePassword(
+        currentPassword: p.of('currentPassword', stringWire),
+        newPassword: p.of('newPassword', stringWire),
+      ),
+      voidWire,
+    ),
     SessionMember.mnemonicWithPin => _once(
       s.mnemonicWithPin(
         pin: p.of('pin', stringWire),
@@ -391,6 +398,7 @@ class WalletDispatcher {
         amount: p.of('amount', bigIntWire),
         minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
         message: p.of('message', optString),
+        options: p.of('options', optSendOptions),
       ),
       slateWire,
     ),
@@ -399,6 +407,7 @@ class WalletDispatcher {
       s.estimateFee(
         amount: p.of('amount', bigIntWire),
         minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+        options: p.of('options', optSendOptions),
       ),
       feeEstimateWire,
     ),
@@ -412,6 +421,7 @@ class WalletDispatcher {
         minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
         address: p.of('address', stringWire),
         message: p.of('message', optString),
+        options: p.of('options', optSendOptions),
       ),
       txEntryWire,
     ),
@@ -422,7 +432,7 @@ class WalletDispatcher {
       receivedSlateWire,
     ),
     SessionMember.scan => _many(
-      s.scan(startHeight: p.of('startHeight', optBigInt)),
+      _stopsOnCancel(s.scan(startHeight: p.of('startHeight', optBigInt)), s.cancelScan),
       scanProgressWire,
     ),
     SessionMember.summary => _once(
@@ -466,7 +476,53 @@ class WalletDispatcher {
       ),
       feeEstimateWire,
     ),
+    SessionMember.outputs => _once(s.outputs(), listOf(walletOutputWire)),
+    SessionMember.estimateSplit => _once(
+      s.estimateSplit(
+        outputs: p.of('outputs', intWire),
+        minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+      ),
+      feeEstimateWire,
+    ),
+    SessionMember.splitOutputs => _once(
+      s.splitOutputs(
+        outputs: p.of('outputs', intWire),
+        minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+      ),
+      selfSentTxWire,
+    ),
+    SessionMember.estimateConsolidate => _once(
+      s.estimateConsolidate(
+        minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+      ),
+      feeEstimateWire,
+    ),
+    SessionMember.consolidateOutputs => _once(
+      s.consolidateOutputs(
+        minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+      ),
+      selfSentTxWire,
+    ),
+    SessionMember.spendOutputsToSelf => _once(
+      s.spendOutputsToSelf(
+        commitments: p.of('commitments', listOf(stringWire)),
+        minimumConfirmations: p.of('minimumConfirmations', bigIntWire),
+      ),
+      selfSentTxWire,
+    ),
+    SessionMember.setServers => _once(
+      s.setServers(config: _config(p)),
+      voidWire,
+    ),
+    SessionMember.nodeTipFor => _once(
+      s.nodeTipFor(config: _config(p)),
+      nodeTipWire,
+    ),
     SessionMember.invoiceAddress => _once(s.invoiceAddress(), stringWire),
+    SessionMember.invoiceAddressIndex => _once(
+      s.invoiceAddressIndex(),
+      intWire,
+    ),
     SessionMember.rotateInvoiceAddress => _once(
       s.rotateInvoiceAddress(),
       stringWire,
@@ -563,4 +619,23 @@ final class _Once extends _Outcome {
 final class _Many extends _Outcome {
   _Many(this.stream);
   final Stream<Object?> stream;
+}
+
+/// [source], whose early cancel (the client's Stop, or the channel ending) also calls [stop]:
+/// the wallet's scan goes on unless asked to stop.
+Stream<T> _stopsOnCancel<T>(Stream<T> source, void Function() stop) {
+  StreamSubscription<T>? sub;
+  var done = false;
+  late final StreamController<T> out;
+  out = StreamController<T>(
+    onListen: () => sub = source.listen(out.add, onError: out.addError, onDone: () {
+      done = true;
+      out.close();
+    }),
+    onCancel: () {
+      if (!done) stop();
+      return sub?.cancel();
+    },
+  );
+  return out.stream;
 }

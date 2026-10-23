@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'history/wallet_history.dart';
 import 'models.dart';
+import 'providers.dart' show defaultMinimumConfirmations;
 
 export 'models.dart';
 
@@ -24,6 +25,10 @@ abstract interface class WalletService {
 
   /// True for `<address>@<relay>[:port]` valid on the chain of the open wallet.
   bool validateEpicboxAddress({required String address});
+
+  /// True for an onion v3 address: 56 characters, with or without `.onion`, an `http://`
+  /// prefix, a port or a path, whose version and checksum hold.
+  bool validateOnionAddress({required String address});
 
   Future<bool> walletExists({required WalletConfig config});
 
@@ -116,6 +121,15 @@ abstract interface class WalletSession {
 
   Future<String> mnemonic({required String password});
 
+  /// Re-encrypts the wallet under [newPassword]; then only it opens the wallet. A wrong
+  /// [currentPassword] throws [WalletErrorKind.wrongPassword], counted and delayed like a wrong
+  /// unlock; a [newPassword] under eight characters [WalletErrorKind.invalidArgument]. A wallet
+  /// from [WalletService.createWithPin] has no password to change: use [changePin].
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   /// The recovery phrase of a wallet from [WalletService.createWithPin], for the backup screen.
   /// The PIN attempt counts as in [WalletService.openWithPin].
   Future<String> mnemonicWithPin({
@@ -147,34 +161,56 @@ abstract interface class WalletSession {
   Future<void> releaseStuckSend({required String key});
 
   /// [message], when set, is signed into the slate for the recipient to see; LEPIC cuts it
-  /// to [slateMessageMaxBytes].
+  /// to [slateMessageMaxBytes]. [options] choose the inputs and change; without them a send
+  /// of the amount [estimateMax] last returned takes every output into one change output,
+  /// any other [SendOptions.standard].
   Future<Slate> createSendSlate({
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    SendOptions? options,
   });
 
   Future<String> epicboxAddress();
 
+  /// What a send of [amount] with [options] would spend, pay and get back now, with nothing
+  /// locked. Pass the [options] the send will get.
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   });
 
   Future<TxEntry> finalizeAndPost({required String slateJson});
 
   /// Posts a send over epicbox. The listener finalizes it when the recipient answers.
-  /// [message] as for [createSendSlate].
+  /// [message] and [options] as for [createSendSlate].
   Future<TxEntry> sendEpicbox({
     required BigInt amount,
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   });
 
   /// Starts the epicbox listener and streams its events. It runs until [stopListener] or
   /// [dispose].
   Stream<ListenerEvent> startListener();
+
+  /// Moves the open wallet to the node and relay of [config], keeping it unlocked. Calls running
+  /// when it starts end first; calls made meanwhile wait for it. A running listener moves to a
+  /// new relay once the payment in hand is answered (at most 30 s) and its stream goes on. A new
+  /// relay changes [epicboxAddress] to `<key>@<new relay>`. [config] must name the wallet's own
+  /// data directory and chain: another chain is another wallet. A node URL or relay that is not
+  /// one throws [WalletErrorKind.invalidArgument] and keeps the servers in use.
+  Future<void> setServers({required WalletConfig config});
+
+  /// The tip of the node [config] names (only its node URL and secret count), asked as the
+  /// open wallet asks its own node: over Tor while the wallet's Tor routes node requests, else
+  /// directly, and a node on this computer always directly. Use it instead of
+  /// [WalletService.nodeTip], which never goes over Tor, while a wallet is open. Throws
+  /// [WalletErrorKind.nodeUnreachable] when the node does not answer.
+  Future<NodeTip> nodeTipFor({required WalletConfig config});
 
   Future<void> stopListener();
 
@@ -183,13 +219,15 @@ abstract interface class WalletSession {
   /// after the user agreed to send unencrypted. Throws [WalletErrorKind.httpUrlInvalid] or
   /// [WalletErrorKind.plainHttpNotAllowed], storing nothing; [WalletErrorKind.transportFailed]
   /// when the other wallet did not answer, with the send stored as waiting and its inputs
-  /// locked: [resendHttp] or [cancelTransaction] it. [message] as for [createSendSlate].
+  /// locked: [resendHttp] or [cancelTransaction] it. [message] and [options] as for
+  /// [createSendSlate].
   Future<HttpSent> sendHttp({
     required BigInt amount,
     required BigInt minimumConfirmations,
     required String url,
     required bool allowPlainHttp,
     String? message,
+    SendOptions? options,
   });
 
   /// Delivers send [txId] again over HTTP, to [url] (the same or another address), then
@@ -214,11 +252,82 @@ abstract interface class WalletSession {
   /// The running HTTP listener, or null.
   Future<HttpListenerInfo?> httpListenerStatus();
 
+  /// This wallet's onion, `<56 characters>.onion`, known before tor runs.
+  Future<String> onionAddress();
+
+  /// Signs a push registration for [token] with the wallet's Epicbox address key. [action] is
+  /// `register` or `unregister`, [timestamp] unix seconds. LEPIC builds the signed text itself
+  /// (`services/push/PROTOCOL.md`), so this can never sign anything else.
+  Future<PushSignature> pushSignature({
+    required String action,
+    required String token,
+    required int timestamp,
+  });
+
+  /// Starts the wallet's own tor from [torBinary] (the bundled Tor Expert Bundle) and streams
+  /// what it does until [stopTor], lock or [dispose]; [libDir] goes on the library path
+  /// (Linux), null elsewhere. The events go `starting`, `bootstrapped`, `publishing`,
+  /// `ready`; the last is `stopped`. A second start gets a stream that ends at once.
+  Stream<TorEvent> startTor({required String torBinary, String? libDir});
+
+  /// Stops tor, then its listener; [startTor]'s stream ends with `stopped`.
+  Future<void> stopTor();
+
+  /// Epicbox over Tor: while on and the wallet's tor runs or starts, the relay connection goes
+  /// through tor and never directly; a listener connection that would now go another way is
+  /// replaced once what is in flight on it is acknowledged. On when the wallet opens.
+  Future<void> setEpicboxOverTor(bool on);
+
+  /// [startTor] follows: until it does, relay connections wait for tor instead of going
+  /// directly. Call it before [startListener] when tor is about to start with the wallet, and
+  /// before [stopTor] when restarting tor, so that stop keeps the connection waiting. A
+  /// [stopTor] without it, or lock, lets the connection go direct again.
+  Future<void> expectTor();
+
+  /// Whether Epicbox over Tor is on ([setEpicboxOverTor]).
+  Future<bool> epicboxOverTor();
+
+  /// The TLS hosts reached at an onion through tor, replacing LEPIC's built-in list from the
+  /// next connection. Throws `invalidArgument`, changing nothing, for an invalid entry.
+  Future<void> setOnionRoutes(List<TorOnionRoute> routes);
+
+  Future<TorStatus> torStatus();
+
+  /// Wakes a running tor after the app was paused, and after a network change
+  /// ([networkChanged]) drops its connections and builds new ones; the onion stays the same.
+  /// Throws [WalletErrorKind.torNotRunning] when no tor runs or tor no longer answers (its
+  /// stream then ends with `failed` and `stopped`).
+  Future<void> refreshTor({required bool networkChanged});
+
+  /// Sends to the wallet at [onion] over Tor, then finalizes its answer and posts, as
+  /// [sendHttp]. Needs tor connected, else [WalletErrorKind.torNotRunning] and nothing is
+  /// stored. Reaching an onion that is not online takes up to about 150 seconds before
+  /// [WalletErrorKind.onionUnreachable]; that, `torNotRunning` after the start and
+  /// `transportFailed` leave the send stored as waiting: [resendTor] or cancel it.
+  Future<HttpSent> sendTor({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String onion,
+    String? message,
+    SendOptions? options,
+  });
+
+  /// Delivers send [txId] again over Tor, to [onion], then finalizes and posts.
+  Future<HttpSent> resendTor({required int txId, required String onion});
+
   /// Signs an incoming send. The same slate again returns the answer given the first time with
   /// [ReceivedSlate.repeated] set; nothing is stored or signed again.
   Future<ReceivedSlate> receiveSlate({required String slateJson});
 
-  Stream<ScanProgress> scan({BigInt? startHeight});
+  /// Scans the chain from [startHeight] (the wallet's birth when null). With
+  /// [deleteUnconfirmed], a scan that completes also cancels unconfirmed transactions,
+  /// deleting their outputs, and unlocks locked outputs found on chain. A stopped scan resumes
+  /// when started again with the same start and flag.
+  Stream<ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false});
+
+  /// Stops a running [scan] at its next page; its stream then ends without a `finished`
+  /// event. Pages stored so far stay. Nothing happens when no scan runs.
+  void cancelScan();
 
   Future<WalletSummary> summary({
     required bool refresh,
@@ -258,8 +367,51 @@ abstract interface class WalletSession {
   /// file from another wallet throws [WalletError] with [WalletErrorKind.invalidArgument].
   Future<ImportReport> importHistory({required Uint8List data});
 
+  /// Brings across the transaction history of the epic-wallet wallet (GUI or CLI) in
+  /// [sourceDir], the folder holding `wallet_data`, that this wallet was made from. Nothing in
+  /// [sourceDir] is written. A history that cannot be imported is a status, not an error.
+  Future<LegacyHistoryImport> importLegacyHistory({required String sourceDir});
+
   /// Largest amount that can be sent now, with its fee.
   Future<FeeEstimate> estimateMax({required BigInt minimumConfirmations});
+
+  // Outputs. A split and a consolidate are normal network transactions to the wallet
+  // itself, never through its Epicbox address; each spends every output with
+  // [minimumConfirmations], so the whole balance is locked until it confirms.
+
+  /// Every output of the wallet, spent ones included, ordered by commitment, from the
+  /// wallet's database alone; refresh [summary] first for the node's view.
+  Future<List<WalletOutput>> outputs();
+
+  /// The fee and inputs of [splitOutputs] into [outputs] outputs now, with nothing locked.
+  Future<FeeEstimate> estimateSplit({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  });
+
+  /// Splits the wallet's funds into [outputs] outputs of nearly equal value,
+  /// [minSplitOutputs] to [maxSplitOutputs]. [WalletErrorKind.invalidArgument] for a count
+  /// outside that, [WalletErrorKind.notEnoughFunds] when the outputs cannot pay the fee.
+  Future<SelfSentTx> splitOutputs({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  });
+
+  /// The fee and inputs of [consolidateOutputs] now, with nothing locked.
+  Future<FeeEstimate> estimateConsolidate({required BigInt minimumConfirmations});
+
+  /// Merges every output with [minimumConfirmations] (up to 500) into one.
+  Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations});
+
+  /// Spends exactly the outputs [commitments] names (`WalletOutput.commitment`) into one output
+  /// of this wallet, as a consolidate does, locking nothing else. It makes a cancelled payment
+  /// final: the other wallet may hold a signed copy that spends them until they are spent here.
+  /// [WalletErrorKind.invalidArgument] for an empty list or an output that is unknown, not
+  /// spendable or named twice; [WalletErrorKind.notEnoughFunds] when the fee takes it all.
+  Future<SelfSentTx> spendOutputsToSelf({
+    required List<String> commitments,
+    required BigInt minimumConfirmations,
+  });
 
   // Invoices over epicbox. Trusted services bill the user at a separate invoice
   // address; each invoice waits for the user. Capabilities, not LEPIC's names: adapts
@@ -275,6 +427,10 @@ abstract interface class WalletSession {
   /// Moves to a new invoice address and abandons the old one for good. Services must be given
   /// the new one. Returns it.
   Future<String> rotateInvoiceAddress();
+
+  /// The derivation index of [invoiceAddress], 1 or higher. A wallet restored from its phrase
+  /// without its history file starts again at 1.
+  Future<int> invoiceAddressIndex();
 
   /// Services allowed to send invoices, with the user's labels.
   Future<List<TrustedService>> trustedServices();
@@ -298,7 +454,7 @@ abstract interface class WalletSession {
   Future<List<PendingInvoice>> pendingInvoices();
 
   /// Pays a pending invoice and sends the reply to the service's address on the list.
-  /// [amount] must equal the invoiced amount ([WalletErrorKind.invalidArgument] otherwise).
+  /// [amount] must equal the invoiced amount ([WalletErrorKind.amountMismatch] otherwise).
   /// Call it only after the user approved behind the PIN or biometric gate.
   ///
   /// A reply that cannot be delivered does not undo the payment: the result has status
@@ -373,6 +529,20 @@ WalletError invoicesUnsupported(String call) => WalletError(
 bool fakeEpicboxAddress(String address) =>
     RegExp(r'^[1-9A-HJ-NP-Za-km-z]{52}@[a-z0-9.]+(:\d+)?$').hasMatch(address);
 
+/// The syntax of an onion v3 address, as LEPIC reads it: optional `http://`, 56 base32
+/// characters ending in the version `d`, optional `.onion`, port and path. The checksum is
+/// LEPIC's to check.
+bool onionAddressFormat(String address) => RegExp(
+  r'^(?:http://)?[a-z2-7]{55}d(?:\.onion)?(?::\d+)?(?:/.*)?$',
+  caseSensitive: false,
+).hasMatch(address.trim());
+
+/// The host part of an onion address, `<56 characters>.onion`, in lower case.
+String onionHost(String address) {
+  final m = RegExp(r'[a-z2-7]{56}', caseSensitive: false).firstMatch(address);
+  return m == null ? address.trim() : '${m[0]!.toLowerCase()}.onion';
+}
+
 /// In-memory wallet for widget tests. Holds at most one wallet per data directory.
 ///
 /// Nothing here touches disk, the network or the native library.
@@ -383,7 +553,9 @@ class FakeWalletService implements WalletService {
     this.password = 'correct horse',
     FakeWalletSession? session,
   }) : existingWallets = existingWallets ?? <String>{},
-       session = session ?? FakeWalletSession();
+       session = session ?? FakeWalletSession() {
+    this.session.node ??= this;
+  }
 
   static const String _defaultPhrase =
       'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima '
@@ -438,12 +610,33 @@ class FakeWalletService implements WalletService {
       fakeEpicboxAddress(address);
 
   @override
+  bool validateOnionAddress({required String address}) =>
+      onionAddressFormat(address);
+
+  @override
   Future<bool> walletExists({required WalletConfig config}) async =>
       existingWallets.contains(config.dataDir);
 
   @override
-  Future<NodeTip> nodeTip({required WalletConfig config}) async =>
-      NodeTip(height: BigInt.from(2500000), nodeVersion: '3.6.0');
+  Future<NodeTip> nodeTip({required WalletConfig config}) async {
+    nodeTipCalls++;
+    final fail = nodeTipFails;
+    if (fail != null) throw fail;
+    return nodeAnswer(config);
+  }
+
+  /// What the fake node answers, asked directly ([nodeTip]) or through an open wallet
+  /// ([WalletSession.nodeTipFor]). Tests override it to delay or fail the node.
+  Future<NodeTip> nodeAnswer(WalletConfig config) async => nodeTipValue;
+
+  /// How often [nodeTip] was asked: the direct call, outside any wallet's Tor.
+  int nodeTipCalls = 0;
+
+  /// When set, [nodeTip] throws it: for tests where a direct node request is a leak.
+  Object? nodeTipFails;
+
+  /// What [nodeTip] answers. Tests and the web preview set it.
+  NodeTip nodeTipValue = NodeTip(height: BigInt.from(2500000), nodeVersion: '3.6.0');
 
   @override
   Future<WalletSession> create({
@@ -462,7 +655,8 @@ class FakeWalletService implements WalletService {
     this.password = password;
     createdConfig = config;
     createdMnemonic = mnemonic;
-    return session;
+    session.openedConfig = config;
+    return session..owner = this;
   }
 
   /// The seed text and its password [importWalletSeed] was given last.
@@ -496,6 +690,7 @@ class FakeWalletService implements WalletService {
     createdConfig = config;
     importedSeedFile = seedFile;
     importedSeedPassword = seedPassword;
+    session.openedConfig = config;
     return session;
   }
 
@@ -516,7 +711,8 @@ class FakeWalletService implements WalletService {
         message: 'wrong password',
       );
     }
-    return session;
+    session.openedConfig = config;
+    return session..owner = this;
   }
 
   @override
@@ -566,6 +762,7 @@ class FakeWalletService implements WalletService {
     createdPin = pin;
     pinFailureCount = 0;
     session.owner = this;
+    session.openedConfig = config;
     return (session: session, sealedPassword: fakeSealedPassword(pin));
   }
 
@@ -583,6 +780,7 @@ class FakeWalletService implements WalletService {
     }
     _checkPin(pin, sealedPassword);
     session.owner = this;
+    session.openedConfig = config;
     return session;
   }
 
@@ -606,7 +804,7 @@ class FakeWalletSession implements WalletSession {
 
   static final WalletSummary emptySummary = WalletSummary(
     lastConfirmedHeight: BigInt.zero,
-    minimumConfirmations: BigInt.from(10),
+    minimumConfirmations: BigInt.from(defaultMinimumConfirmations),
     total: BigInt.zero,
     spendable: BigInt.zero,
     awaitingConfirmation: BigInt.zero,
@@ -660,6 +858,33 @@ class FakeWalletSession implements WalletSession {
 
   @override
   Future<String> mnemonic({required String password}) async => phrase;
+
+  /// The [changePassword] calls, in order.
+  final List<({String current, String next})> passwordChanges = [];
+
+  /// Checks [currentPassword] against the owner's [FakeWalletService.password] when there is
+  /// an owner, and sets the new one there.
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 8) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'password has fewer than 8 characters',
+      );
+    }
+    final o = owner;
+    if (o != null && o.password != currentPassword) {
+      throw const WalletError(
+        kind: WalletErrorKind.wrongPassword,
+        message: 'wrong password',
+      );
+    }
+    passwordChanges.add((current: currentPassword, next: newPassword));
+    o?.password = newPassword;
+  }
 
   /// The service that last handed this session out, which holds the PIN state.
   FakeWalletService? owner;
@@ -790,10 +1015,12 @@ class FakeWalletSession implements WalletSession {
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    SendOptions? options,
   }) async {
     _checkFunds(amount);
     sentAmounts.add(amount);
     sentMessages.add(message);
+    sentOptions.add(options);
     return sendSlate;
   }
 
@@ -804,7 +1031,12 @@ class FakeWalletSession implements WalletSession {
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   }) async {
+    estimateOptions.add(options);
+    if (outputsValue.isNotEmpty) {
+      return _select(amount, options ?? SendOptions.standard);
+    }
     _checkFunds(amount);
     return FeeEstimate(amount: amount, fee: fee);
   }
@@ -849,8 +1081,8 @@ class FakeWalletSession implements WalletSession {
     String? message,
     bool repostable = false,
   }) => fakeTx(
-    id: 100 + epicboxSends.length + httpSends.length,
-    slateId: 'send-${epicboxSends.length + httpSends.length}',
+    id: 100 + epicboxSends.length + httpSends.length + torSends.length,
+    slateId: 'send-${epicboxSends.length + httpSends.length + torSends.length}',
     kind: TxKind.sent,
     status: TxStatus.awaitingRecipient,
     createdAtUnix: 1790000200,
@@ -872,6 +1104,7 @@ class FakeWalletSession implements WalletSession {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   }) async {
     final error = sendError;
     if (error != null && error.kind != WalletErrorKind.transportFailed) {
@@ -880,6 +1113,7 @@ class FakeWalletSession implements WalletSession {
     _checkFunds(amount);
     epicboxSends.add((amount: amount, to: address));
     sentMessages.add(message);
+    sentOptions.add(options);
     final tx = _pendingSend(amount, to: address, message: message);
     if (error != null) {
       // Like LEPIC: the payment is built and stored with its inputs locked before the relay
@@ -895,11 +1129,73 @@ class FakeWalletSession implements WalletSession {
   @override
   Stream<ListenerEvent> startListener() {
     listenerStarts++;
+    routeLog.add('listener');
     return listenerEvents.stream;
   }
 
+  /// The calls that decide how the Epicbox connection goes, in order: `listener`,
+  /// `expectTor`, `startTor`, `stopTor`, `epicboxOverTor:<on>`.
+  final List<String> routeLog = [];
+
   @override
   Future<void> stopListener() async => listenerStops++;
+
+  /// Every [nodeTipFor] call, in order.
+  final List<WalletConfig> nodeTipsFor = [];
+
+  /// The fake node [nodeTipFor] asks ([FakeWalletService.nodeAnswer]): the first service made
+  /// with this session.
+  FakeWalletService? node;
+
+  /// Called at each [nodeTipFor], before it answers.
+  void Function()? onNodeTipFor;
+
+  @override
+  Future<NodeTip> nodeTipFor({required WalletConfig config}) async {
+    nodeTipsFor.add(config);
+    onNodeTipFor?.call();
+    final o = node;
+    if (o != null) return o.nodeAnswer(config);
+    return NodeTip(height: BigInt.from(2500000), nodeVersion: '3.6.0');
+  }
+
+  /// Every [setServers] call, in order.
+  final List<WalletConfig> serverSwitches = [];
+
+  /// The config the wallet was opened with, set by [FakeWalletService]; [setServers] refuses
+  /// another directory or chain, as LEPIC does.
+  WalletConfig? openedConfig;
+
+  /// When set, [setServers] waits for it before switching, as a switch waits for calls running.
+  Completer<void>? serverSwitchGate;
+
+  @override
+  Future<void> setServers({required WalletConfig config}) async {
+    final opened = openedConfig;
+    if (opened != null &&
+        (opened.dataDir != config.dataDir || opened.chain != config.chain)) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'servers are switched for the open wallet only',
+      );
+    }
+    final uri = Uri.tryParse(config.nodeUrl);
+    if (uri == null ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        config.epicboxDomain.isEmpty ||
+        config.epicboxDomain.contains(RegExp(r'[\s/@:]'))) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'not a node url or a relay',
+      );
+    }
+    await serverSwitchGate?.future;
+    serverSwitches.add(config);
+    openedConfig = config;
+    final port = config.epicboxPort == 443 ? '' : ':${config.epicboxPort}';
+    address = '${address.split('@').first}@${config.epicboxDomain}$port';
+  }
 
   /// Every [sendHttp] and [resendHttp] call that passed the URL checks.
   final List<({BigInt? amount, int? txId, String url, bool allowPlainHttp})>
@@ -951,8 +1247,10 @@ class FakeWalletSession implements WalletSession {
     required String url,
     required bool allowPlainHttp,
     String? message,
+    SendOptions? options,
   }) async {
     _checkHttpUrl(url, allowPlainHttp);
+    sentOptions.add(options);
     final error = sendError;
     if (error != null &&
         error.kind != WalletErrorKind.transportFailed &&
@@ -1034,11 +1332,207 @@ class FakeWalletSession implements WalletSession {
   @override
   Future<HttpListenerInfo?> httpListenerStatus() async => httpListenerInfo;
 
+  /// What [onionAddress] answers.
+  String onion =
+      'wfe7q3k2mz5xr4tbv6ld5yhnpjc7sgo2a3ue6iwq4fk7tr3mxzabcdid.onion';
+
+  /// Events tor emits; tests add to them. [stopTor] adds `stopped`.
+  final StreamController<TorEvent> torEvents =
+      StreamController<TorEvent>.broadcast();
+  final List<({String torBinary, String? libDir})> torStarts = [];
+  int torStops = 0;
+
+  /// What [torStatus] answers; tests set it. [stopTor] sets it off.
+  TorStatus torStatusValue = TorStatus.off;
+
+  /// Every [sendTor] and [resendTor] call that passed the address check.
+  final List<({BigInt? amount, int? txId, String onion})> torSends = [];
+
+  /// Holds [sendTor] until completed, as a send that takes a while over Tor.
+  Completer<void>? torSendGate;
+
+  /// Every [pushSignature] call, in order.
+  final List<({String action, String token, int timestamp})> pushSignatures = [];
+
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) {
-    scanCalls++;
-    return Stream.fromIterable(scanEvents);
+  Future<PushSignature> pushSignature({
+    required String action,
+    required String token,
+    required int timestamp,
+  }) async {
+    pushSignatures.add((action: action, token: token, timestamp: timestamp));
+    return PushSignature(
+      address: address,
+      signature: 'sig:$action:$token:$timestamp',
+    );
   }
+
+  @override
+  Future<String> onionAddress() async => onion;
+
+  @override
+  Stream<TorEvent> startTor({required String torBinary, String? libDir}) {
+    torStarts.add((torBinary: torBinary, libDir: libDir));
+    routeLog.add('startTor');
+    return torEvents.stream;
+  }
+
+  /// Holds [stopTor] until completed, as LEPIC taking a while to stop tor.
+  Completer<void>? torStopGate;
+
+  @override
+  Future<void> stopTor() async {
+    routeLog.add('stopTor');
+    await torStopGate?.future;
+    torStops++;
+    torStatusValue = TorStatus.off;
+    torEvents.add(const TorEvent(kind: TorEventKind.stopped));
+  }
+
+  @override
+  Future<TorStatus> torStatus() async => torStatusValue;
+
+  /// The last [setEpicboxOverTor], or null before any.
+  bool? epicboxOverTorValue;
+
+  @override
+  Future<void> setEpicboxOverTor(bool on) async {
+    epicboxOverTorValue = on;
+    routeLog.add('epicboxOverTor:$on');
+  }
+
+  @override
+  Future<void> expectTor() async => routeLog.add('expectTor');
+
+  @override
+  Future<bool> epicboxOverTor() async => epicboxOverTorValue ?? true;
+
+  /// The last [setOnionRoutes], or null before any.
+  List<TorOnionRoute>? onionRoutes;
+
+  @override
+  Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {
+    onionRoutes = routes;
+    routeLog.add('onionRoutes:${routes.length}');
+  }
+
+  /// Every [refreshTor] call, by `networkChanged`.
+  final List<bool> torRefreshes = [];
+
+  /// Holds [refreshTor] until completed; it then answers by [torStatusValue] as it is then.
+  Completer<void>? torRefreshGate;
+
+  @override
+  Future<void> refreshTor({required bool networkChanged}) async {
+    torRefreshes.add(networkChanged);
+    await torRefreshGate?.future;
+    if (torStatusValue.kind == TorStatusKind.off) {
+      throw const WalletError(
+        kind: WalletErrorKind.torNotRunning,
+        message: 'tor is not running',
+      );
+    }
+  }
+
+  void _checkOnion(String onion) {
+    if (!onionAddressFormat(onion)) {
+      throw const WalletError(
+        kind: WalletErrorKind.onionAddressInvalid,
+        message: 'not an onion address',
+      );
+    }
+  }
+
+  bool get _torUp => const {
+    TorStatusKind.bootstrapped,
+    TorStatusKind.publishing,
+    TorStatusKind.ready,
+  }.contains(torStatusValue.kind);
+
+  @override
+  Future<HttpSent> sendTor({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String onion,
+    String? message,
+    SendOptions? options,
+  }) async {
+    _checkOnion(onion);
+    if (!_torUp) {
+      throw const WalletError(
+        kind: WalletErrorKind.torNotRunning,
+        message: 'tor is not running',
+      );
+    }
+    final error = sendError;
+    // Like LEPIC: only a failure at delivery leaves the send stored.
+    const stores = {
+      WalletErrorKind.onionUnreachable,
+      WalletErrorKind.transportFailed,
+      WalletErrorKind.torNotRunning,
+    };
+    if (error != null && !stores.contains(error.kind) && !storeBeforeError) {
+      throw error;
+    }
+    _checkFunds(amount);
+    torSends.add((amount: amount, txId: null, onion: onion));
+    sentMessages.add(message);
+    final pending = _pendingSend(
+      amount,
+      to: 'http://${onionHost(onion)}',
+      message: message,
+      repostable: !httpPosted,
+    );
+    transactionsValue.add(pending);
+    _lock(amount + fee);
+    torEvents.add(const TorEvent(kind: TorEventKind.sending));
+    await torSendGate?.future;
+    if (error != null) {
+      _undelivered.add(pending.id!);
+      throw error;
+    }
+    return HttpSent(
+      txId: pending.id!,
+      slateId: pending.slateId!,
+      posted: httpPosted,
+    );
+  }
+
+  @override
+  Future<HttpSent> resendTor({required int txId, required String onion}) async {
+    _checkOnion(onion);
+    final tx = transactionsValue.where((t) => t.id == txId).firstOrNull;
+    if (tx == null || !_undelivered.contains(txId)) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'not a send waiting for its answer',
+      );
+    }
+    torSends.add((amount: null, txId: txId, onion: onion));
+    final error = sendError;
+    if (error != null) throw error;
+    _undelivered.remove(txId);
+    return HttpSent(txId: txId, slateId: tx.slateId!, posted: httpPosted);
+  }
+
+  /// When set, [scan] answers this stream instead of [scanEvents].
+  Stream<ScanProgress>? scanStream;
+
+  /// How often [cancelScan] was called.
+  int scanCancels = 0;
+
+  /// [scan]'s last deleteUnconfirmed.
+  bool? scanDeleteUnconfirmed;
+
+  @override
+  Stream<ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false}) {
+    scanCalls++;
+    scanDeleteUnconfirmed = deleteUnconfirmed;
+    return scanStream ?? Stream.fromIterable(scanEvents);
+  }
+
+  @override
+  void cancelScan() => scanCancels++;
 
   @override
   Future<WalletSummary> summary({
@@ -1143,6 +1637,7 @@ class FakeWalletSession implements WalletSession {
       note: (contact.note?.trim().isEmpty ?? true)
           ? null
           : contact.note!.trim(),
+      invoiceAddress: contact.invoiceAddress,
     );
     final index = contactsValue.indexWhere((c) => c.id == stored.id);
     if (index >= 0) {
@@ -1205,6 +1700,20 @@ class FakeWalletSession implements WalletSession {
     return '${rows.join('\n')}\n';
   }
 
+  /// The folders [importLegacyHistory] was given, and what it answers.
+  final List<String> legacyImports = [];
+  LegacyHistoryImport legacyImport = const LegacyHistoryImport(
+    status: LegacyHistoryStatus.noHistory,
+  );
+
+  @override
+  Future<LegacyHistoryImport> importLegacyHistory({
+    required String sourceDir,
+  }) async {
+    legacyImports.add(sourceDir);
+    return legacyImport;
+  }
+
   @override
   Future<ImportReport> importHistory({required Uint8List data}) async {
     if (importError != null) throw importError!;
@@ -1259,7 +1768,12 @@ class FakeWalletSession implements WalletSession {
         message: 'not enough funds',
       );
     }
-    return FeeEstimate(amount: summaryValue.spendable - fee, fee: fee);
+    return FeeEstimate(
+      amount: summaryValue.spendable - fee,
+      fee: fee,
+      locked: summaryValue.spendable,
+      inputCount: 1,
+    );
   }
 
   void _checkFunds(BigInt amount) {
@@ -1269,6 +1783,212 @@ class FakeWalletSession implements WalletSession {
         message: 'not enough funds',
       );
     }
+  }
+
+  // Outputs. With [outputsValue] set, estimates choose inputs from its spendable outputs as
+  // LEPIC does: smallest first until amount and fee are covered, or all of them; each change
+  // output past the first adds [changeOutputFee].
+
+  /// The wallet's outputs; empty keeps the estimates as they were (fee only).
+  List<WalletOutput> outputsValue = [];
+
+  /// What one change or split output past the first adds to [fee].
+  BigInt changeOutputFee = BigInt.from(400000);
+
+  /// The options of every [estimateFee] call, and of every send, null when none were given.
+  final List<SendOptions?> estimateOptions = [];
+  final List<SendOptions?> sentOptions = [];
+
+  /// The output count of every [splitOutputs] call, and the number of [consolidateOutputs]
+  /// calls.
+  final List<int> splits = [];
+  int consolidations = 0;
+
+  @override
+  Future<List<WalletOutput>> outputs() async => List.unmodifiable(outputsValue);
+
+  List<WalletOutput> get _spendableOutputs =>
+      outputsValue.where((o) => o.category == OutputCategory.spendable).toList()
+        ..sort((a, b) => a.value.compareTo(b.value));
+
+  static const WalletError _notEnough = WalletError(
+    kind: WalletErrorKind.notEnoughFunds,
+    message: 'not enough funds',
+  );
+
+  FeeEstimate _select(BigInt amount, SendOptions options) {
+    final n = options.changeOutputs;
+    if (n < minChangeOutputs || n > maxChangeOutputs) {
+      throw WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'change outputs $n outside 1..=10',
+      );
+    }
+    final all = _spendableOutputs;
+    final extra = changeOutputFee * BigInt.from(n - 1);
+    final need = amount + fee + extra;
+    var sum = BigInt.zero;
+    var count = 0;
+    for (final o in all) {
+      if (options.strategy == SelectionStrategy.smallest && sum >= need) break;
+      sum += o.value;
+      count++;
+    }
+    // Inputs that pay amount and fee exactly make no change output, and no split fee.
+    if (sum == amount + fee) {
+      return FeeEstimate(
+        amount: amount,
+        fee: fee,
+        inputCount: count,
+        locked: sum,
+      );
+    }
+    if (sum < need) throw _notEnough;
+    final change = sum - need;
+    if (change > BigInt.zero && change < BigInt.from(n)) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: sendUnbuildable,
+      );
+    }
+    return FeeEstimate(
+      amount: amount,
+      fee: fee + extra,
+      inputCount: count,
+      change: change,
+      locked: sum,
+      changeOutputs: change == BigInt.zero ? 0 : n,
+    );
+  }
+
+  FeeEstimate _selfSend(int outputs) {
+    final all = _spendableOutputs;
+    final sum = all.fold(BigInt.zero, (a, o) => a + o.value);
+    final total = fee + changeOutputFee * BigInt.from(outputs - 1);
+    if (all.isEmpty || sum < total + BigInt.from(outputs)) throw _notEnough;
+    return FeeEstimate(
+      amount: (sum - total) ~/ BigInt.from(outputs),
+      fee: total,
+      inputCount: all.length,
+      change: sum - total - (sum - total) ~/ BigInt.from(outputs),
+      locked: sum,
+      changeOutputs: outputs - 1,
+    );
+  }
+
+  void _checkSplit(int outputs) {
+    if (outputs < minSplitOutputs || outputs > maxSplitOutputs) {
+      throw WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'outputs $outputs outside 2..=10',
+      );
+    }
+  }
+
+  /// Locks the spendable outputs and adds [count] unconfirmed ones sharing their value less
+  /// the fee, as a posted self-send leaves the wallet.
+  SelfSentTx _postSelf(FeeEstimate e, int count) {
+    final inputs = _spendableOutputs;
+    final id = 500 + splits.length + consolidations;
+    final made = <WalletOutput>[];
+    final total = e.locked - e.fee;
+    for (var i = 0; i < count; i++) {
+      final part = total ~/ BigInt.from(count);
+      made.add(
+        WalletOutput(
+          commitment: 'self-$id-$i',
+          value: i == count - 1 ? total - part * BigInt.from(count - 1) : part,
+          status: WalletOutputStatus.unconfirmed,
+          category: OutputCategory.awaitingConfirmation,
+          isCoinbase: false,
+          height: summaryValue.lastConfirmedHeight,
+          lockHeight: BigInt.zero,
+          confirmations: BigInt.zero,
+          txId: id,
+        ),
+      );
+    }
+    outputsValue = [
+      for (final o in outputsValue)
+        if (inputs.contains(o))
+          WalletOutput(
+            commitment: o.commitment,
+            value: o.value,
+            status: WalletOutputStatus.locked,
+            category: OutputCategory.locked,
+            isCoinbase: o.isCoinbase,
+            height: o.height,
+            lockHeight: o.lockHeight,
+            mmrIndex: o.mmrIndex,
+            confirmations: o.confirmations,
+            txId: id,
+          )
+        else
+          o,
+      ...made,
+    ];
+    return SelfSentTx(
+      txId: id,
+      receivedTxId: id + 1,
+      amount: e.amount,
+      fee: e.fee,
+      inputCount: e.inputCount,
+      outputCount: count,
+    );
+  }
+
+  @override
+  Future<FeeEstimate> estimateSplit({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) async {
+    _checkSplit(outputs);
+    return _selfSend(outputs);
+  }
+
+  @override
+  Future<SelfSentTx> splitOutputs({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) async {
+    _checkSplit(outputs);
+    final e = _selfSend(outputs);
+    final tx = _postSelf(e, outputs);
+    splits.add(outputs);
+    return tx;
+  }
+
+  @override
+  Future<FeeEstimate> estimateConsolidate({
+    required BigInt minimumConfirmations,
+  }) async => _selfSend(1);
+
+  @override
+  Future<SelfSentTx> consolidateOutputs({
+    required BigInt minimumConfirmations,
+  }) async {
+    final e = _selfSend(1);
+    final tx = _postSelf(e, 1);
+    consolidations++;
+    return tx;
+  }
+
+  /// The commitments of every [spendOutputsToSelf] call.
+  final List<List<String>> spentToSelf = [];
+
+  @override
+  Future<SelfSentTx> spendOutputsToSelf({
+    required List<String> commitments,
+    required BigInt minimumConfirmations,
+  }) async {
+    if (commitments.isEmpty || commitments.toSet().length != commitments.length) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'name each output once',
+      );
+    }
+    spentToSelf.add([...commitments]);
+    return _postSelf(_selfSend(1), 1);
   }
 
   // Invoices. The fake plays the wallet's half as describes it: the allowlist and the
@@ -1287,6 +2007,9 @@ class FakeWalletSession implements WalletSession {
 
   /// The wallet's allowlist: full epicbox addresses.
   final List<String> allowlist = [];
+
+  /// When each allowlisted service was first allowed, by epicbox key.
+  final Map<String, DateTime> allowedSince = {};
 
   /// Waiting at the relay until the next [drainInvoices].
   final List<_Relayed> _relay = [];
@@ -1387,6 +2110,12 @@ class FakeWalletSession implements WalletSession {
   }
 
   @override
+  Future<int> invoiceAddressIndex() async {
+    _requireInvoices('invoiceAddressIndex');
+    return invoiceHistory.invoiceIndex;
+  }
+
+  @override
   Future<String> rotateInvoiceAddress() async {
     _requireInvoices('rotateInvoiceAddress');
     final next = invoiceHistory.invoiceIndex + 1;
@@ -1397,7 +2126,14 @@ class FakeWalletSession implements WalletSession {
   @override
   Future<List<TrustedService>> trustedServices() async {
     _requireInvoices('trustedServices');
-    return invoiceHistory.trustedServices(allowlist);
+    return [
+      for (final t in invoiceHistory.trustedServices(allowlist))
+        TrustedService(
+          address: t.address,
+          label: t.label,
+          since: allowedSince[epicboxKey(t.address)],
+        ),
+    ];
   }
 
   @override
@@ -1430,13 +2166,15 @@ class FakeWalletSession implements WalletSession {
     } else {
       allowlist.add(a);
     }
-    return TrustedService(address: a, label: label.trim());
+    final since = allowedSince.putIfAbsent(epicboxKey(a), DateTime.now);
+    return TrustedService(address: a, label: label.trim(), since: since);
   }
 
   @override
   Future<void> removeTrustedService({required String address}) async {
     _requireInvoices('removeTrustedService');
     final key = epicboxKey(address);
+    allowedSince.remove(key);
     for (final a in allowlist.where((e) => epicboxKey(e) == key).toList()) {
       allowlist.remove(a);
       await invoiceHistory.removeServiceLabel(a);
@@ -1532,13 +2270,13 @@ class FakeWalletSession implements WalletSession {
     final invoice = pendingInvoicesValue[slateId];
     if (invoice == null) {
       throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
+        kind: WalletErrorKind.invoiceNotFound,
         message: 'no pending invoice with that id',
       );
     }
     if (amount != invoice.amount) {
       throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
+        kind: WalletErrorKind.amountMismatch,
         message: 'the amount does not match the invoice',
       );
     }
@@ -1600,7 +2338,7 @@ class FakeWalletSession implements WalletSession {
     _requireInvoices('declineInvoice');
     if (pendingInvoicesValue.remove(slateId) == null) {
       throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
+        kind: WalletErrorKind.invoiceNotFound,
         message: 'no pending invoice with that id',
       );
     }
@@ -1866,6 +2604,7 @@ TxEntry fakeTx({
   String? kernelExcess,
   List<String> outputCommits = const [],
   String? counterparty,
+  String? transport,
   String? note,
   List<SlateMessage> messages = const [],
   BigInt? ttlCutoffHeight,
@@ -1908,6 +2647,7 @@ TxEntry fakeTx({
     kernelExcess: kernelExcess,
     outputCommits: outputCommits,
     counterparty: counterparty,
+    transport: transport,
     note: note,
     messages: messages,
     ttlCutoffHeight: ttlCutoffHeight,
@@ -1942,6 +2682,7 @@ TxEntry copyTx(TxEntry tx, {String? note}) => TxEntry(
   kernelExcess: tx.kernelExcess,
   outputCommits: tx.outputCommits,
   counterparty: tx.counterparty,
+  transport: tx.transport,
   note: note,
   messages: tx.messages,
   ttlCutoffHeight: tx.ttlCutoffHeight,

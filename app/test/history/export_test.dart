@@ -50,11 +50,30 @@ void main() {
       expect(epicDecimal(BigInt.from(5)), '0.00000005');
     });
 
+    test('the CSV of a receipt with one confirmation says Confirming 1/3', () {
+      final receipt = fakeTx(
+        key: 'r:1',
+        id: 2,
+        slateId: '2',
+        kind: TxKind.received,
+        status: TxStatus.confirmed,
+        createdAtUnix: 1790000000,
+        blockHeight: BigInt.from(12),
+        amountCredited: BigInt.from(100000000),
+      );
+      // Tip 12 is the block holding it: one confirmation.
+      final line = historyCsv([receipt], BigInt.from(12)).split('\n')[1];
+      expect(line, contains('Confirming 1/3'));
+      expect(line, isNot(contains('/10')));
+    });
+
     test('status words follow the app status chip', () {
       String words(TxEntry t, int? tip) =>
           statusWords(t, tip == null ? null : BigInt.from(tip));
       final t = _tx('', '');
-      expect(words(t, 15), 'Confirming 4/10');
+      // The sent fixture is in block 12: tip 13 is two confirmations of three.
+      expect(words(t, 13), 'Confirming 2/3');
+      expect(words(t, 14), 'Completed');
       expect(words(t, 21), 'Completed');
       expect(words(t, null), 'Completed');
       TxEntry with_({
@@ -72,7 +91,7 @@ void main() {
         words(with_(status: TxStatus.awaitingRecipient, height: 12), 21),
         'Waiting for recipient',
       );
-      expect(words(with_(), 21), 'Confirming 0/10');
+      expect(words(with_(), 21), 'Confirming 0/3');
       expect(words(with_(kind: TxKind.received), 21), 'Waiting for sender');
       expect(
         words(with_(kind: TxKind.received, id: null), 21),
@@ -232,6 +251,12 @@ void main() {
           const Contact(id: '', name: 'Alice', address: 'a@relay'),
         );
         expect(history.contacts().map((c) => c.name), ['Alice', 'bob']);
+        // The desktop pays http(s) addresses too; the store keeps one as typed.
+        final web = await history.saveContact(
+          const Contact(id: '', name: 'lol', address: 'http://llol'),
+        );
+        expect(web.address, 'http://llol');
+        await history.deleteContact(web.id);
         await history.saveContact(
           Contact(id: bob.id, name: 'Bob', address: 'b@relay', note: 'x'),
         );

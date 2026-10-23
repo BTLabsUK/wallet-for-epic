@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/tour.dart';
 import '../../data/lepic_desk_wallet.dart' show deskErrorText;
 import '../../widgets/kit.dart';
+import '../invoices/overview_card.dart';
+import '../settings/backup.dart' show HistoryReminder, historyBackupProvider;
 import '../settings/prefs.dart' show settingsPrefsProvider;
-import '../settings/settings_frame.dart' show groupDigits;
 import 'tx_display.dart';
 
 /// States the tour can start Overview in.
@@ -18,7 +19,7 @@ const double _usdPerEpic = 0.42;
 const double _syncPart = 0.62;
 const int _walletTip = 2903118;
 
-/// Overview: the balance (the one framed object), recent activity and the status card.
+/// Overview: the balance (the one framed object) and recent activity; the service state lives in the rail.
 class OverviewScreen extends ConsumerStatefulWidget {
   const OverviewScreen({super.key, this.arg});
 
@@ -34,10 +35,16 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   bool _problemHidden = false;
   bool _addressNoteHidden = false;
 
+  /// Asks the node now, as 6.1.6's refresh does; says so when it could not.
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
-    await ref.read(deskProvider.notifier).refresh();
-    if (mounted) setState(() => _refreshing = false);
+    try {
+      await ref.read(deskProvider.notifier).syncNow();
+    } on Object catch (e) {
+      if (mounted) showEToast(context, 'Not updated', text: deskErrorText(e), tone: ETone.risk);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   /// Starts the built-in node again when it stopped; a running one is left as it is.
@@ -51,7 +58,6 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     if (mounted) setState(() => _restarting = false);
   }
 
-  void _closeNewLook(DeskSettings s) => ref.read(deskProvider.notifier).saveSettings(s.copyWith(newLookSeen: true));
 
   @override
   Widget build(BuildContext context) {
@@ -68,37 +74,15 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final balance = empty ? const Balance(spendable: 0, awaitingConfirmation: 0, locked: 0, awaitingFinalization: 0) : s.balance;
     final txs = empty ? const <Tx>[] : (demo == OverviewDemo.loading ? null : s.txs);
     final nav = ref.read(deskNavProvider.notifier);
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 1280.u;
-    final narrow = width < 900.u;
     final nodeUrl = (s.status?.node.url ?? 'https://node.epiccash.com').replaceFirst(RegExp(r'^https?://'), '');
 
     final recent = _Recent(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
-    final status = _StatusCard(nodeDown: nodeDown);
     final pending = empty ? 0 : s.pendingFiles;
     final gap = SizedBox(height: Sp.x4);
 
     final notices = <Widget>[
       if (s.status?.notice != null) ENotice(tone: ETone.warn, icon: EIcons.alert, title: s.status!.notice!),
-      if (DeskFeatures.importWizard && demo == null && !s.settings.newLookSeen && s.balance != null)
-        ENotice(
-          tone: ETone.gold,
-          icon: EIcons.palette,
-          title: 'Wallet now uses the BT Labs Theme',
-          text: 'Same wallet, contacts and settings.',
-          actionsBelow: true,
-          actions: [
-            EButton(
-              label: 'Open settings',
-              size: EBtnSize.inline,
-              onPressed: () {
-                _closeNewLook(s.settings);
-                nav.go(DeskRoute.settingsAppearance);
-              },
-            ),
-            EButton(label: 'Close', kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => _closeNewLook(s.settings)),
-          ],
-        ),
+      if (ref.watch(historyBackupProvider).value case final backup? when backup.reminder != null) HistoryReminder(state: backup),
       if (starting) const _Steps(),
       if (demo == OverviewDemo.nodeProblem && !_addressNoteHidden)
         ENotice(
@@ -116,7 +100,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           actionsBelow: true,
           actions: [
             EButton(label: 'Use public node', icon: EIcons.web, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsNode)),
-            if (DeskFeatures.builtInNode) EButton(label: 'Use built-in node', icon: EIcons.server, size: EBtnSize.inline, busy: _restarting, onPressed: _restartNode),
+            if (DeskFeatures.builtInNode) EButton(label: 'Use local node', icon: EIcons.server, size: EBtnSize.inline, busy: _restarting, onPressed: _restartNode),
             EButton(label: 'Hide', kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => setState(() => _problemHidden = true)),
           ],
         ),
@@ -174,28 +158,9 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
             ),
           ),
           SizedBox(height: Sp.x2),
-          if (narrow) ...[
-            recent,
-            status,
-            if (pending > 0) _PendingFiles(count: pending),
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: recent),
-                SizedBox(width: Sp.x6),
-                SizedBox(
-                  width: wide ? 320.u : 264.u,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      status,
-                      if (pending > 0) _PendingFiles(count: pending),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          recent,
+          if (pending > 0) _PendingFiles(count: pending),
+          const OverviewInvoicesCard(),
         ],
       ),
     );
@@ -229,9 +194,11 @@ class _Steps extends StatelessWidget {
           children: [
             mark,
             SizedBox(width: Sp.x2),
-            Text(
-              text,
-              style: st == _StepState.wait ? ts.small.copyWith(color: c.faint) : ts.small.copyWith(color: c.text),
+            Flexible(
+              child: Text(
+                text,
+                style: st == _StepState.wait ? ts.small.copyWith(color: c.faint) : ts.small.copyWith(color: c.text),
+              ),
             ),
           ],
         ),
@@ -248,7 +215,7 @@ class _Steps extends StatelessWidget {
           step(_StepState.done, 'Wallet unlocked'),
           step(_StepState.done, 'Connected to node'),
           step(_StepState.now, 'Updating balances'),
-          step(_StepState.wait, 'Starting listener'),
+          step(_StepState.wait, 'Starting Epicbox receiving'),
         ],
       ),
     );
@@ -313,7 +280,9 @@ class _BalancePanel extends ConsumerWidget {
     final ts = context.ts;
     final nav = ref.read(deskNavProvider.notifier);
     final b = balance;
-    final amount = b == null ? _Skeleton(width: 260.u, height: 40.u) : _BigAmount(nano: b.spendable, hidden: hidden, dim: updating);
+    final amount = b == null
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_Skeleton(width: 260.u, height: 40.u), SizedBox(height: Sp.x4), _Trace(width: 260.u)])
+        : _BigAmount(nano: b.spendable, hidden: hidden, dim: updating);
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -399,22 +368,15 @@ class _BalancePanel extends ConsumerWidget {
               },
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(Sp.x8, Sp.x5, Sp.x8, 0),
-            child: SizedBox(
-              height: 26.u,
-              child: CustomPaint(painter: _TracePainter(c.accent)),
-            ),
-          ),
           SizedBox(height: Sp.x5),
           Divider(height: 1, color: c.line),
           LayoutBuilder(
             builder: (context, box) {
               final items = <(String, int?, Widget?)>[
-                ('Total', b?.total, null),
-                ('Confirming', b?.awaitingConfirmation, ERing(confirmations: 1, size: 15.u)),
+                ('Total', b?.total, Icon(EIcons.wallet, size: Ctl.iconSm, color: c.dim)),
+                ('Confirming', b?.awaitingConfirmation, ERing(confirmations: 1, size: Ctl.iconSm)),
                 if (b == null || b.immature > 0) ('Immature', b?.immature, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
-                ('Awaiting finalization', b?.awaitingFinalization, null),
+                ('Awaiting finalization', b?.awaitingFinalization, Icon(EIcons.pencil, size: Ctl.iconSm, color: c.dim)),
                 ('Locked in sends', b?.locked, Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim)),
               ];
               // Two columns on a narrow panel, one row otherwise.
@@ -519,43 +481,80 @@ class _BigAmount extends StatelessWidget {
         final unitW = unitPainter.width;
         unitPainter.dispose();
         final size = fitFontSize(context, hidden ? '••••••' : text, base, const [Fs.display, Fs.h1, Fs.h2], box.maxWidth, extra: unitW + 10.u);
-        return Semantics(
-          label: hidden ? 'Hidden amount' : '$text EPIC',
-          excludeSemantics: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: hidden
-                        ? [const TextSpan(text: '••••••')]
-                        : [
-                            TextSpan(text: whole),
-                            TextSpan(
-                              text: frac,
-                              style: TextStyle(color: c.dim),
-                            ),
-                          ],
-                  ),
-                  style: base.copyWith(fontSize: size, color: dim ? c.dim : null),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
+        final spans = hidden
+            ? [const TextSpan(text: '••••••')]
+            : [
+                TextSpan(text: whole),
+                TextSpan(
+                  text: frac,
+                  style: TextStyle(color: c.dim),
                 ),
+              ];
+        final style = base.copyWith(fontSize: size, color: dim ? c.dim : null);
+        // The row's width (amount, gap, unit) for the trace under it.
+        final amountPainter = TextPainter(
+          text: TextSpan(children: spans, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final rowW = (amountPainter.width + 10.u + unitW).clamp(0.0, box.maxWidth);
+        amountPainter.dispose();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              label: hidden ? 'Hidden amount' : '$text EPIC',
+              excludeSemantics: true,
+              child: Row(
+                key: const ValueKey('balance-row'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(children: spans),
+                      style: style,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                    ),
+                  ),
+                  SizedBox(width: 10.u),
+                  Text(
+                    'EPIC',
+                    style: ts.mono(size: Fs.md, color: c.dim, weight: FontWeight.w500),
+                  ),
+                ],
               ),
-              SizedBox(width: 10.u),
-              Text(
-                'EPIC',
-                style: ts.mono(size: Fs.md, color: c.dim, weight: FontWeight.w500),
-              ),
-            ],
-          ),
+            ),
+            SizedBox(height: Sp.x4),
+            _Trace(width: rowW),
+          ],
         );
       },
     );
   }
+}
+
+/// The gold signal trace under the balance (R5): as wide as the balance row, easing to a new
+/// width when the balance changes (at once under reduced motion).
+class _Trace extends StatelessWidget {
+  const _Trace({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    key: const ValueKey('balance-trace'),
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.expand,
+    curve: Motion.easeOut,
+    width: width,
+    height: 26.u,
+    child: CustomPaint(painter: _TracePainter(context.dc.accent)),
+  );
 }
 
 class _Break extends StatelessWidget {
@@ -597,9 +596,9 @@ class _Break extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (lead != null) ...[lead!, SizedBox(width: 6.u)],
+              if (lead != null) ...[SizedBox(width: Ctl.iconSm, height: Ctl.iconSm, child: Center(child: lead!)), SizedBox(width: 6.u)],
               Flexible(
-                child: Text(label, style: ts.small, overflow: TextOverflow.ellipsis),
+                child: Text(label, style: ts.small, maxLines: 2, overflow: TextOverflow.ellipsis),
               ),
             ],
           ),
@@ -711,7 +710,7 @@ class _Recent extends StatelessWidget {
           builder: (context, ref, _) => EEmpty(
             icon: EIcons.receive,
             title: 'No transactions yet',
-            text: 'Received EPIC shows here first as confirming, then as spendable after $minConfirmations blocks.',
+            text: 'Received EPIC shows here first as confirming, then as spendable after ${deskMinConfirmations(ref)} blocks.',
             actions: [
               EButton.primary(label: 'Show address', onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.receive)),
               EButton.ghost(label: 'Receive a file', size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.importTx)),
@@ -746,140 +745,6 @@ class _Recent extends StatelessWidget {
       ],
     );
   }
-}
-
-class _StatusCard extends ConsumerWidget {
-  const _StatusCard({required this.nodeDown});
-
-  final bool nodeDown;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.dc;
-    final ts = context.ts;
-    final st = ref.watch(deskProvider.select((s) => s.status));
-    final httpPort = ref.watch(deskProvider.select((s) => s.settings.httpPort));
-    final nav = ref.read(deskNavProvider.notifier);
-    final rows = st == null
-        ? const <_SRow>[]
-        : [
-            _SRow(
-              EIcons.node,
-              'Node',
-              nodeDown ? ServiceHealth.down : st.nodeHealth,
-              st.node.url.replaceFirst(RegExp(r'^https?://'), ''),
-              sub: nodeDown ? 'Not answering' : 'Height ${groupDigits(st.nodeHeight)}',
-              mono: true,
-            ),
-            _SRow(EIcons.epicbox, 'Epicbox', st.epicboxHealth, st.epicbox.domain, mono: true),
-            if (DeskFeatures.httpDirect)
-              _SRow(
-                EIcons.http,
-                'Direct HTTP',
-                st.httpListener,
-                switch (st.httpListener) {
-                  ServiceHealth.off => '',
-                  ServiceHealth.down => st.httpProblem ?? 'Didn’t start',
-                  _ => 'Port $httpPort',
-                },
-              ),
-            if (DeskFeatures.tor) _SRow(EIcons.tor, 'Tor', st.tor, st.tor == ServiceHealth.off ? '' : 'Onion service ready'),
-          ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ESectionHead('Status', top: Sp.x6),
-        Container(
-          decoration: BoxDecoration(
-            color: c.s1,
-            border: Border.all(color: c.line),
-            borderRadius: BorderRadius.circular(Rad.sm),
-          ),
-          padding: EdgeInsets.symmetric(vertical: Sp.x2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (st == null)
-                Padding(
-                  padding: EdgeInsets.all(Sp.x6),
-                  child: Center(child: ESpinner()),
-                )
-              else
-                for (final r in rows)
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Icon(r.icon, size: Ctl.icon, color: c.dim),
-                              Positioned(
-                                right: -3.u,
-                                bottom: -2,
-                                child: EStatusDot(healthTone(r.health), size: 8.u),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: Sp.x3),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(child: Text(r.label, style: ts.strong)),
-                                  Text(healthWord(r.health), style: ts.caption.copyWith(color: _toneColor(c, healthTone(r.health)))),
-                                ],
-                              ),
-                              if (r.value.isNotEmpty)
-                                Text(
-                                  r.value,
-                                  style: r.mono ? ts.mono(size: Fs.xs, color: c.dim) : ts.small,
-                                ),
-                              if (r.sub != null) Text(r.sub!, style: ts.caption),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(Sp.x5, Sp.x2, Sp.x5, Sp.x3),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: EButton(label: DeskFeatures.httpDirect || DeskFeatures.tor ? 'More options' : 'Open Receive', size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.receive)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-Color _toneColor(DeskColors c, ETone t) => switch (t) {
-  ETone.ok => c.ok,
-  ETone.warn => c.warn,
-  ETone.risk => c.risk,
-  ETone.gold => c.accentText,
-  ETone.neutral => c.faint,
-};
-
-class _SRow {
-  const _SRow(this.icon, this.label, this.health, this.value, {this.sub, this.mono = false});
-
-  final IconData icon;
-  final String label;
-  final ServiceHealth health;
-  final String value;
-  final String? sub;
-  final bool mono;
 }
 
 class _PendingFiles extends ConsumerWidget {

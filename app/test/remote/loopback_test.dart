@@ -42,7 +42,7 @@ class ArgsSession extends FakeWalletSession {
   final Map<String, Object?> args = {};
 
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) {
+  Stream<ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false}) {
     args['scan.startHeight'] = startHeight;
     return super.scan(startHeight: startHeight);
   }
@@ -75,11 +75,13 @@ class ArgsSession extends FakeWalletSession {
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   }) {
     args['estimateFee'] = (amount, minimumConfirmations);
     return super.estimateFee(
       amount: amount,
       minimumConfirmations: minimumConfirmations,
+      options: options,
     );
   }
 
@@ -95,6 +97,7 @@ class ArgsSession extends FakeWalletSession {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   }) {
     args['sendEpicbox'] = minimumConfirmations;
     return super.sendEpicbox(
@@ -102,6 +105,7 @@ class ArgsSession extends FakeWalletSession {
       minimumConfirmations: minimumConfirmations,
       address: address,
       message: message,
+      options: options,
     );
   }
 }
@@ -332,6 +336,15 @@ void main() {
       );
       await s.confirmPinChange(sealedPassword: 'new-sealed');
       expect(fake.confirmedPinChanges, ['new-sealed']);
+      await expectLater(
+        s.changePassword(currentPassword: 'not it', newPassword: 'new password'),
+        throwsKind(WalletErrorKind.wrongPassword),
+      );
+      await s.changePassword(
+        currentPassword: fake.password,
+        newPassword: 'new password',
+      );
+      expect(fake.password, 'new password');
     });
 
     test('cancel, repost, release', () async {
@@ -354,6 +367,107 @@ void main() {
         s.releaseStuckSend(key: 's:r'),
         throwsKind(WalletErrorKind.invalidArgument),
       );
+    });
+
+    test('outputs, send options, split and consolidate', () async {
+      final s = await openSession();
+      WalletOutput out(String c, int value) => WalletOutput(
+        commitment: c,
+        value: BigInt.from(value),
+        status: WalletOutputStatus.unspent,
+        category: OutputCategory.spendable,
+        isCoinbase: false,
+        height: BigInt.from(90),
+        lockHeight: BigInt.zero,
+        mmrIndex: BigInt.from(7),
+        confirmations: BigInt.from(11),
+        txId: 3,
+      );
+      session.outputsValue = [out('c1', 5000000000), out('c2', 300000000)];
+      final ten = BigInt.from(10);
+      expect(await s.outputs(), session.outputsValue);
+
+      const options = SendOptions(
+        strategy: SelectionStrategy.all,
+        changeOutputs: 3,
+      );
+      final e = await s.estimateFee(
+        amount: BigInt.from(100000000),
+        minimumConfirmations: ten,
+        options: options,
+      );
+      expect(session.estimateOptions.last, options);
+      expect(e.inputCount, 2);
+      expect(e.locked, BigInt.from(5300000000));
+      expect(e.changeOutputs, 3);
+      expect(e.change, e.locked - e.amount - e.fee);
+
+      await s.createSendSlate(
+        amount: BigInt.from(100000000),
+        minimumConfirmations: ten,
+        options: options,
+      );
+      await s.sendEpicbox(
+        amount: BigInt.from(100000000),
+        minimumConfirmations: ten,
+        address: session.address,
+      );
+      expect(session.sentOptions, [options, null]);
+
+      final split = await s.estimateSplit(outputs: 4, minimumConfirmations: ten);
+      expect(split.inputCount, 2);
+      await expectLater(
+        s.estimateSplit(outputs: 11, minimumConfirmations: ten),
+        throwsKind(WalletErrorKind.invalidArgument),
+      );
+      final consolidate = await s.estimateConsolidate(minimumConfirmations: ten);
+      expect(consolidate.changeOutputs, 0);
+      final sent = await s.splitOutputs(outputs: 4, minimumConfirmations: ten);
+      expect(sent.outputCount, 4);
+      expect(session.splits, [4]);
+      // The split's own outputs are unconfirmed: nothing is left to consolidate.
+      await expectLater(
+        s.consolidateOutputs(minimumConfirmations: ten),
+        throwsKind(WalletErrorKind.notEnoughFunds),
+      );
+      session.outputsValue = [out('c3', 200000000), out('c4', 300000000)];
+      final merged = await s.consolidateOutputs(minimumConfirmations: ten);
+      expect(merged.inputCount, 2);
+      expect(session.consolidations, 1);
+      // A cancelled payment's coins, spent to the wallet itself by name.
+      session.outputsValue = [out('c5', 200000000)];
+      await s.spendOutputsToSelf(commitments: ['c5'], minimumConfirmations: ten);
+      expect(session.spentToSelf, [
+        ['c5'],
+      ]);
+    });
+
+    test('a server switch reaches the open wallet with the new relay', () async {
+      final s = await openSession();
+      const moved = WalletConfig(
+        dataDir: '/wallets/a',
+        chain: Chain.floonet,
+        nodeUrl: 'https://node.example.org',
+        epicboxDomain: 'relay.example.org',
+        epicboxPort: 443,
+      );
+      await s.setServers(config: moved);
+      expect(session.serverSwitches, [moved]);
+      expect(await s.epicboxAddress(), endsWith('@relay.example.org'));
+    });
+
+    test('a node tip asked through the open wallet', () async {
+      final s = await openSession();
+      const other = WalletConfig(
+        dataDir: '/wallets/a',
+        chain: Chain.floonet,
+        nodeUrl: 'https://node.example.org',
+        epicboxDomain: 'relay.example.org',
+        epicboxPort: 443,
+      );
+      final tip = await s.nodeTipFor(config: other);
+      expect(tip.height, BigInt.from(2500000));
+      expect(session.nodeTipsFor.map((c) => c.nodeUrl), ['https://node.example.org']);
     });
 
     test('slates, fees and sends', () async {
@@ -385,6 +499,8 @@ void main() {
         FeeEstimate(
           amount: session.summaryValue.spendable - session.fee,
           fee: session.fee,
+          locked: session.summaryValue.spendable,
+          inputCount: 1,
         ),
       );
       expect(session.args['estimateMax'], BigInt.one);
@@ -510,11 +626,16 @@ void main() {
         FakeWalletSession.fakeInvoiceAddress(index + 1),
       );
       expect(session.invoiceHistory.invoiceIndex, index + 1);
+      expect(await s.invoiceAddressIndex(), index + 1);
       final added = await s.addTrustedService(
         address: serviceAddress,
         label: 'Shop',
       );
-      expect(added, TrustedService(address: serviceAddress, label: 'Shop'));
+      expect(added.since, isNotNull, reason: 'the date it was trusted crosses too');
+      expect(
+        added,
+        TrustedService(address: serviceAddress, label: 'Shop', since: added.since),
+      );
       expect(await s.trustedServices(), [added]);
       await expectLater(
         s.addTrustedService(address: 'bad', label: 'x'),
@@ -550,7 +671,7 @@ void main() {
       );
       await expectLater(
         s.payInvoice(slateId: 'inv1', amount: BigInt.one),
-        throwsKind(WalletErrorKind.invalidArgument),
+        throwsKind(WalletErrorKind.amountMismatch),
       );
       session.replyError = const WalletError(
         kind: WalletErrorKind.transportFailed,
@@ -639,6 +760,31 @@ void main() {
   });
 
   group('streams', () {
+    test('cancelScan ends the scan stream here and stops the scan on the server', () async {
+      final s = await openSession();
+      final scan = StreamController<ScanProgress>();
+      session.scanStream = scan.stream;
+      final got = <ScanProgress>[];
+      final done = s.scan().listen(got.add).asFuture<void>();
+      scan.add(const ScanProgress(percent: 10, message: 'Scanning', finished: false));
+      await settle();
+      expect(got.map((e) => e.finished), [false]);
+      s.cancelScan();
+      await done;
+      await settle();
+      expect(session.scanCancels, 1);
+      expect(got.map((e) => e.finished), [false]);
+      // No scan running: nothing to stop.
+      s.cancelScan();
+      expect(session.scanCancels, 1);
+      // A scan that ran to its end stops nothing on the server.
+      session.scanStream = null;
+      await s.scan().drain<void>();
+      await settle();
+      expect(session.scanCancels, 1);
+      await scan.close();
+    });
+
     test('deliver and end', () async {
       final s = await openSession();
       expect(

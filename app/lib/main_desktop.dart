@@ -17,16 +17,25 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:path_provider/path_provider.dart';
 
 import 'src/app_log.dart';
+import 'src/btlabs_onions.dart';
 import 'src/builtin_node.dart';
 import 'src/builtin_node_provider.dart';
 import 'src/data_folder.dart';
 import 'src/desktop/app/desk_app.dart';
+import 'src/desktop/app/shell.dart' show deskVersion;
+import 'src/desktop/data/desk_node.dart';
+import 'src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
 import 'src/desktop/data/desk_store.dart';
 import 'src/desktop/data/files.dart';
+import 'src/desktop/data/history_files.dart';
 import 'src/desktop/data/lepic_desk_wallet.dart';
+import 'src/desktop/data/logs.dart';
 import 'src/desktop/widgets/kit.dart';
+import 'src/password_lists.dart';
+import 'src/tor_licence.dart';
 import 'src/providers.dart';
 import 'src/relay_directory.dart';
+import 'src/tor_location.dart';
 import 'src/wallet_backend.dart';
 import 'src/web/splash.dart';
 
@@ -44,6 +53,7 @@ Future<void> main() async {
   }
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    deskPickFolder = () => FilePicker.getDirectoryPath(dialogTitle: 'Choose the data folder');
     // Before the logs and wallets ask for the support folder: Linux's own, never a stray one.
     await settleDataFolder();
     await startLogging();
@@ -57,8 +67,9 @@ Future<void> main() async {
       return false;
     };
     await initWalletBackend();
-    const build = String.fromEnvironment('FLUTTER_BUILD_NAME');
-    logInfo('app', 'desktop start ${build.isEmpty ? 'dev' : build}, $platformLabel');
+    registerPasswordListLicences();
+    registerTorLicence();
+    logInfo('app', 'desktop start $deskVersion, $platformLabel');
     final overrides = await deskOverrides();
     // Wallet errors are final answers (wrong password, node down); do not retry them silently.
     runApp(ProviderScope(retry: (_, _) => null, overrides: overrides, child: const DeskApp()));
@@ -71,21 +82,51 @@ Future<List<Override>> deskOverrides() async {
   final container = ProviderContainer();
   final secrets = container.read(secretStoreProvider);
   final store = DeskStore(secrets);
-  final boot = await DeskBoot.load(store);
+  // Before the wallet core starts: its runtime takes the log level once.
+  await applySavedLogLevel(store);
+  // A store that cannot be read (damaged, held by another program) must not stop the app
+  // before its first frame: start with default settings and let Unlock show the error. The
+  // store itself never writes over what it could not read.
+  DeskBoot boot;
+  try {
+    boot = await DeskBoot.load(store);
+  } on Object catch (e, stack) {
+    logError('desk', 'settings not read: ${e.runtimeType}', stack);
+    boot = const DeskBoot();
+  }
+  // Before anything asks status.btlabs.uk: off, nothing is asked.
+  statusSite.on = boot.settings.useStatusSite;
+  final directory = container.read(relayDirectoryProvider);
+  // Saved on: the app's own requests wait for tor from the first one, also before unlock.
+  bool torSwitch;
+  try {
+    torSwitch = DeskFeatures.tor && (await store.torSwitch() ?? false);
+  } on Object catch (e) {
+    logWarn('desk', 'tor switch not read: ${e.runtimeType}');
+    torSwitch = false;
+  }
   final wallet = LepicDeskWallet(
     service: container.read(walletServiceProvider),
     walletDir: container.read(walletDirProvider),
     secrets: secrets,
     filesDir: () async => await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory(),
     settings: boot.settings,
-    relayDirectory: container.read(relayDirectoryProvider),
+    relayDirectory: directory,
+    nodeDirectory: directory is NodeDirectory ? directory as NodeDirectory : null,
     builtInNode: builtInNodeSupported
         ? (chain) async {
+            // The one node object of the chain, shared with the node providers.
             final where = await container.read(builtInNodeLocationProvider.future);
-            return BuiltInNode(root: where.root, binary: where.binary, chain: chain);
+            return builtInNodeFor(where, chain);
           }
         : null,
     pickDirectory: () => FilePicker.getDirectoryPath(dialogTitle: 'Choose the wallet folder'),
+    // bin/tor-bundle beside the app (tools/fetch-tor.sh); without it Tor cannot be turned on.
+    torBundle: findTorBundle,
+    torSwitch: torSwitch,
+    // The BT Labs contact's website copy; the bundled one is used until it answers.
+    seedFetch: LepicDeskWallet.fetchSeeds,
+    onions: container.read(onionDirectoryProvider),
   );
   // Off by default: this starts a node only when the user turned it on before.
   unawaited(wallet.resumeBuiltInNode());
@@ -100,12 +141,31 @@ Future<List<Override>> deskOverrides() async {
       return AppExitResponse.exit;
     },
   );
-  final hasWallet = (await wallet.wallets()).isNotEmpty;
+  // Unreadable wallet list: open Unlock, which reads it again and shows why; never Welcome,
+  // which would offer to make a new wallet over an existing one.
+  bool hasWallet;
+  try {
+    hasWallet = (await wallet.wallets()).isNotEmpty;
+  } on Object catch (e, stack) {
+    logError('desk', 'wallet list not read: ${e.runtimeType}', stack);
+    hasWallet = true;
+  }
   return [
     deskApiProvider.overrideWithValue(wallet),
+    if (builtInNodeSupported)
+      deskNodeProvider.overrideWith((ref) {
+        final node = LepicDeskNode(
+          ref,
+          chain: wallet.preset.chain,
+          onDecision: (d) => wallet.applyNodeFallback(usePublic: d.action == FallbackAction.usePublic, publicUrl: d.nodeUrl),
+        );
+        wallet.nodeWhileSyncing = node.nodeWhileSyncing;
+        return node;
+      }),
     deskStoreProvider.overrideWithValue(store),
     deskBootProvider.overrideWithValue(boot),
     deskFilesProvider.overrideWithValue(const SystemDeskFiles()),
+    deskHistoryFilesProvider.overrideWithValue(const SystemDeskHistoryFiles()),
     deskQuitProvider.overrideWithValue(() async {
       await wallet.dispose();
       await stopAllBuiltInNodes();

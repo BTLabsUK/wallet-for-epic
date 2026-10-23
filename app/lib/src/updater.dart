@@ -1,9 +1,13 @@
 /// In-app updates for Android builds distributed outside an app store.
 ///
-/// A release publishes `update.json` (written by `tool/release_android.sh`) next to its split
-/// APKs. The app fetches it, picks the APK for this device's ABI, downloads it, checks its size
-/// and SHA-256, and hands it to Android's PackageInstaller (`AppUpdater.kt`), which also insists
-/// on the same package name, a higher version code and the same signing key.
+/// A release publishes `update.json` (written and signed by `tool/release_android.sh`) on BT
+/// Labs' Pages site; the split APKs stay on the GitHub release. `update.json` is a signed
+/// envelope (btlabs-public FORMAT.md §6): the app verifies it with the bundled keys
+/// ([btlabsKeyring]) before it shows or downloads anything, and an unsigned, forged, expired or
+/// older one means "no update information". Then it picks the APK for this device's ABI,
+/// downloads it, checks its size and SHA-256, and hands it to Android's PackageInstaller
+/// (`AppUpdater.kt`), which also insists on the same package name, a higher version code and
+/// the same signing key.
 library;
 
 import 'dart:async';
@@ -17,12 +21,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_log.dart';
+import 'app_version.dart';
+import 'btlabs_keys.dart';
+import 'btlabs_public.dart';
+import 'net/tor_net.dart';
 import 'l10n.dart';
+import 'net/http.dart';
+import 'providers.dart' show secretStoreProvider;
 
-/// Where releases publish `update.json`. Override with `--dart-define=WFE_UPDATE_URL=...`.
+/// Where releases publish the signed `update.json`. Override with
+/// `--dart-define=WFE_UPDATE_URL=...`; an override must still be signed with the bundled keys.
 const String updateManifestUrl = String.fromEnvironment(
   'WFE_UPDATE_URL',
-  defaultValue: 'https://github.com/blacktyger/wallet-for-epic/releases/latest/download/update.json',
+  defaultValue: 'https://btlabs-epic.github.io/update.json',
 );
 
 /// The installed app, as Android reports it.
@@ -85,72 +96,76 @@ class UpdateError implements Exception {
   String toString() => message;
 }
 
-/// Picks the update for [app] from manifest [json], or null when it is up to date.
-///
-/// [manifestUrl] resolves relative APK URLs. APKs must be https unless the manifest itself was
-/// served over http, which only a developer override does.
-AvailableUpdate? parseUpdateManifest(
-  String json,
-  InstalledApp app,
-  Uri manifestUrl,
-) {
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(json);
-  } on FormatException {
-    throw UpdateError((l) => l.updateManifestNotJson);
-  }
-  if (decoded is! Map<String, Object?>) {
-    throw UpdateError((l) => l.updateManifestWrongShape);
-  }
-  if (decoded['packageName'] != app.packageName) {
+/// What [readUpdateManifest] made of a fetched `update.json`.
+class UpdateManifestRead {
+  const UpdateManifestRead.rejected(RejectReason this.rejected)
+    : update = null,
+      state = null;
+  const UpdateManifestRead.accepted(this.update, ManifestState this.state)
+    : rejected = null;
+
+  /// Why the manifest was not used (no update information); null when it verified.
+  final RejectReason? rejected;
+
+  /// The update for this device; null when it verified but offers nothing newer.
+  final AvailableUpdate? update;
+
+  /// What to pass as `state` to the next read in this run (FORMAT.md §5, §6).
+  final ManifestState? state;
+}
+
+/// Verifies [envelope] (FORMAT.md §5 and §6) with [keyring] before reading anything from it,
+/// then picks the update for [app] ([pickUpdate]). [state] is what the last read in this run
+/// accepted, so an older manifest replayed later in the run is refused. [now] is the clock.
+Future<UpdateManifestRead> readUpdateManifest(
+  String envelope,
+  InstalledApp app, {
+  required Keyring keyring,
+  required DateTime now,
+  ManifestState? state,
+}) async {
+  final result = await verifyWalletUpdate(
+    envelope,
+    keyring: keyring,
+    state: state,
+    now: now.toUtc(),
+  );
+  return switch (result) {
+    Rejected(:final reason) => UpdateManifestRead.rejected(reason),
+    Accepted(:final manifest, :final state) => UpdateManifestRead.accepted(
+      pickUpdate(manifest, app),
+      state,
+    ),
+  };
+}
+
+/// Picks the update for [app] from a verified [manifest], or null when it is up to date or
+/// no APK fits this device's ABIs. A manifest for another app is an [UpdateError]. A test
+/// build (`26.10.0-rc1`) is never offered, whatever its version code.
+AvailableUpdate? pickUpdate(WalletUpdate manifest, InstalledApp app) {
+  if (manifest.packageName != app.packageName) {
     throw UpdateError((l) => l.updateManifestOtherApp);
   }
-  final apks = decoded['apks'];
-  if (apks is! List) {
-    throw UpdateError((l) => l.updateManifestNoApks);
-  }
-  final byAbi = <String, ReleaseApk>{};
-  for (final entry in apks) {
-    if (entry is! Map<String, Object?>) continue;
-    final abi = entry['abi'];
-    final code = entry['versionCode'];
-    final url = entry['url'];
-    final hash = entry['sha256'];
-    final size = entry['size'];
-    if (abi is! String ||
-        code is! int ||
-        url is! String ||
-        hash is! String ||
-        size is! int ||
-        !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
-      continue;
-    }
-    final resolved = manifestUrl.resolve(url);
-    final secure =
-        resolved.scheme == 'https' ||
-        (resolved.scheme == 'http' && manifestUrl.scheme == 'http');
-    if (!secure) continue;
-    byAbi[abi] = ReleaseApk(
-      abi: abi,
-      versionCode: code,
-      url: resolved,
-      sha256: hash,
-      size: size,
-    );
-  }
-  ReleaseApk? chosen;
+  if (isTestVersion(manifest.versionName)) return null;
+  // The signed manifest's URLs are https and its hashes 64 lowercase hex (the verifier's
+  // schema); unique ABIs.
+  final byAbi = {for (final a in manifest.apks) a.abi: a};
+  WalletApk? chosen;
   for (final abi in [...app.abis, 'universal']) {
     chosen = byAbi[abi];
     if (chosen != null) break;
   }
   if (chosen == null || chosen.versionCode <= app.versionCode) return null;
-  final name = decoded['versionName'];
-  final notes = decoded['notes'];
   return AvailableUpdate(
-    versionName: name is String ? name : '${chosen.versionCode}',
-    notes: notes is String ? notes : '',
-    apk: chosen,
+    versionName: manifest.versionName,
+    notes: manifest.notes,
+    apk: ReleaseApk(
+      abi: chosen.abi,
+      versionCode: chosen.versionCode,
+      url: chosen.url,
+      sha256: chosen.sha256,
+      size: chosen.size,
+    ),
   );
 }
 
@@ -158,7 +173,8 @@ AvailableUpdate? parseUpdateManifest(
 abstract interface class UpdatePlatform {
   Future<InstalledApp> installedApp();
 
-  /// Installs [apk]. Returns `started`, `needsPermission`, or throws [UpdateError].
+  /// Installs [apk]. Returns `started`, `needsPermission`, `keyMismatch` (signed with another
+  /// key than this app, so Android never installs it over it), or throws [UpdateError].
   Future<String> install(File apk);
 
   /// Results the installer reports later: `pendingUserAction`, `success`, `cancelled` or
@@ -221,6 +237,11 @@ class AndroidUpdatePlatform implements UpdatePlatform {
     return status;
   }
 }
+
+/// Whether Android's installer refused an update because it is signed with another key than
+/// the installed app ([message] is the installer's own, in English).
+bool isKeyMismatch(String? message) =>
+    message != null && message.contains('INSTALL_FAILED_UPDATE_INCOMPATIBLE');
 
 /// Downloads [apk] to [target], checking size and SHA-256. Reports progress from 0 to 1.
 Future<void> downloadApk(
@@ -309,9 +330,57 @@ final updatePlatformProvider = Provider<UpdatePlatform?>((ref) {
   return AndroidUpdatePlatform();
 });
 
+/// Where downloads go: an `updates` folder inside it, emptied before each download.
+final updateTempDirProvider = Provider<Future<Directory> Function()>(
+  (ref) => getTemporaryDirectory,
+);
+
 final updateManifestUrlProvider = Provider<Uri>(
   (ref) => Uri.parse(updateManifestUrl),
 );
+
+/// The keys `update.json` must be signed with; tests use the test keyring.
+final updateKeyringProvider = Provider<Keyring>((ref) => btlabsKeyring);
+
+/// The clock the manifest's expiry is checked against.
+final updateClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Where an APK named by the verified manifest is downloaded from: the manifest's own https
+/// URL. Tests point it at a local server.
+final updateApkUrlProvider = Provider<Uri Function(Uri url)>(
+  (ref) =>
+      (url) => url,
+);
+
+/// Where update.json's verification state (FORMAT.md §5: serial, digest, revoked keys) is kept
+/// between runs, so a restart does not take an older signed manifest again, nor trust a key a
+/// manifest revoked. The phone keeps it in the secret store, the desktop in its desk store.
+const String updateStateKey = 'app.update_state';
+
+/// The stored state from its decoded JSON; null when nothing is stored. A stored value that
+/// does not read as a state is logged and counts as none: the next manifest that verifies
+/// writes a good one.
+ManifestState? storedUpdateState(Object? json) {
+  if (json == null) return null;
+  final state = ManifestState.fromJson(json);
+  if (state == null) logWarn('update', 'stored update.json state is not valid; ignored');
+  return state;
+}
+
+/// Of the stored state and one accepted before it could be read, the one with the higher
+/// serial, keeping every key either revoked.
+ManifestState? laterUpdateState(ManifestState? stored, ManifestState? seen) {
+  if (stored == null || seen == null) return stored ?? seen;
+  final later = seen.serial > stored.serial ? seen : stored;
+  return ManifestState(
+    serial: later.serial,
+    keyid: later.keyid,
+    digest: later.digest,
+    revoked: Set.unmodifiable({...stored.revoked, ...seen.revoked}),
+  );
+}
 
 final updateProvider = NotifierProvider<UpdateNotifier, UpdateState>(
   UpdateNotifier.new,
@@ -319,6 +388,45 @@ final updateProvider = NotifierProvider<UpdateNotifier, UpdateState>(
 
 class UpdateNotifier extends Notifier<UpdateState> {
   StreamSubscription<({String status, String? message})>? _events;
+
+  /// The last manifest accepted, also in an earlier run ([updateStateKey]); an older one is
+  /// refused (FORMAT.md §6).
+  ManifestState? _manifestState;
+
+  /// Whether the stored state was read. Until it is, nothing is stored over it: a store that
+  /// could not be read is asked again at the next check.
+  bool _stateRead = false;
+
+  Future<void> _readState() async {
+    if (_stateRead) return;
+    try {
+      final text = await ref.read(secretStoreProvider).read(updateStateKey);
+      Object? json;
+      if (text != null) {
+        try {
+          json = jsonDecode(text);
+        } on FormatException {
+          json = const <String, Object?>{};
+        }
+      }
+      _manifestState = laterUpdateState(storedUpdateState(json), _manifestState);
+      _stateRead = true;
+    } on Object catch (e) {
+      logWarn('update', 'stored update.json state not read: ${e.runtimeType}');
+    }
+  }
+
+  /// Remembers [next], the state of a manifest that just verified, and stores it.
+  Future<void> _keepState(ManifestState? next) async {
+    if (next == null || next == _manifestState) return;
+    _manifestState = next;
+    if (!_stateRead) return;
+    try {
+      await ref.read(secretStoreProvider).write(updateStateKey, jsonEncode(next.toJson()));
+    } on Object catch (e) {
+      logWarn('update', 'update.json state not stored: ${e.runtimeType}');
+    }
+  }
 
   @override
   UpdateState build() {
@@ -332,6 +440,8 @@ class UpdateNotifier extends Notifier<UpdateState> {
 
   void _onInstallEvent(({String status, String? message}) event) {
     switch (event.status) {
+      case 'failed' when isKeyMismatch(event.message):
+        _needsReinstall(state.update);
       case 'failed':
         // The installer's own message stays English, inside the translated sentence.
         final detail = event.message ?? '';
@@ -371,25 +481,77 @@ class UpdateNotifier extends Notifier<UpdateState> {
     final known = state.update;
     state = UpdateState(UpdatePhase.checking, update: known);
     final url = ref.read(updateManifestUrlProvider);
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
     try {
+      await _readState();
       final app = await platform.installedApp();
-      final request = await client.getUrl(url);
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
-        final code = response.statusCode;
+      // No manifest published at the feed, or one that does not verify: nothing is known
+      // about a newer version, which is no error. A known update stays offered.
+      void noInformation() {
+        state = known != null
+            ? UpdateState(UpdatePhase.available, update: known)
+            : quiet
+            ? const UpdateState(UpdatePhase.idle)
+            : UpdateState(
+                UpdatePhase.upToDate,
+                text: (l) => l.updateNoInformation,
+              );
+      }
+
+      // A plain GET: no User-Agent, no cookies, nothing about this wallet.
+      final HttpReply response;
+      try {
+        response = await httpGet(
+          url,
+          timeout: const Duration(seconds: 30),
+          maxBytes: btlabsMaxEnvelopeBytes,
+        );
+      } on NetTooLarge {
+        logInfo(
+          'update',
+          'update.json not used: ${RejectReason.tooLarge.code}',
+        );
+        if (ref.mounted) noInformation();
+        return;
+      }
+      if (response.status == HttpStatus.notFound) {
+        if (ref.mounted) noInformation();
+        return;
+      }
+      if (response.status != HttpStatus.ok) {
+        final code = response.status;
         throw UpdateError((l) => l.updateServerHttpStatus(code));
       }
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 30));
-      final update = parseUpdateManifest(body, app, url);
+      final read = await readUpdateManifest(
+        response.body,
+        app,
+        keyring: ref.read(updateKeyringProvider),
+        now: ref.read(updateClockProvider)(),
+        state: _manifestState,
+      );
       if (!ref.mounted) return;
+      if (read.rejected case final reason?) {
+        // Never shown as an error: the user cannot act on it (FORMAT.md §5).
+        logInfo('update', 'update.json not used: ${reason.code}');
+        noInformation();
+        return;
+      }
+      await _keepState(read.state);
+      if (!ref.mounted) return;
+      final apkUrl = ref.read(updateApkUrlProvider);
+      final picked = read.update;
+      final update = picked == null
+          ? null
+          : AvailableUpdate(
+              versionName: picked.versionName,
+              notes: picked.notes,
+              apk: ReleaseApk(
+                abi: picked.apk.abi,
+                versionCode: picked.apk.versionCode,
+                url: apkUrl(picked.apk.url),
+                sha256: picked.apk.sha256,
+                size: picked.apk.size,
+              ),
+            );
       state = update == null
           ? UpdateState(quiet ? UpdatePhase.idle : UpdatePhase.upToDate)
           : UpdateState(UpdatePhase.available, update: update);
@@ -406,8 +568,6 @@ class UpdateNotifier extends Notifier<UpdateState> {
               update: known,
               text: _describe(error),
             );
-    } finally {
-      client.close(force: true);
     }
   }
 
@@ -417,11 +577,15 @@ class UpdateNotifier extends Notifier<UpdateState> {
     final update = state.update;
     if (platform == null || update == null) return;
     state = UpdateState(UpdatePhase.downloading, update: update, progress: 0);
+    // No User-Agent: the download says nothing about this app either.
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..userAgent = null;
     try {
+      // Through tor while the Tor switch covers the app's requests.
+      TorNet.configure(client);
       final dir = Directory(
-        '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}updates',
+        '${(await ref.read(updateTempDirProvider)()).path}${Platform.pathSeparator}updates',
       );
       if (await dir.exists()) await dir.delete(recursive: true);
       await dir.create(recursive: true);
@@ -446,7 +610,9 @@ class UpdateNotifier extends Notifier<UpdateState> {
       state = UpdateState(UpdatePhase.installing, update: update);
       final status = await platform.install(apk);
       if (!ref.mounted) return;
-      if (status == 'needsPermission') {
+      if (status == 'keyMismatch') {
+        _needsReinstall(update);
+      } else if (status == 'needsPermission') {
         state = UpdateState(
           UpdatePhase.available,
           update: update,
@@ -467,10 +633,24 @@ class UpdateNotifier extends Notifier<UpdateState> {
     }
   }
 
+  /// The update is signed with another key than this app. Android refuses to install it over
+  /// this one, so the only way to it is a reinstall, which removes this wallet from the device.
+  void _needsReinstall(AvailableUpdate? update) {
+    logWarn(
+      'update',
+      'the update is signed with another key; a reinstall is needed',
+    );
+    state = UpdateState(
+      UpdatePhase.failed,
+      update: update,
+      text: (l) => l.updateNeedsReinstall,
+    );
+  }
+
   static String Function(AppLocalizations l) _describe(Object error) =>
       switch (error) {
         UpdateError(:final text) => text,
-        SocketException() => (l) => l.updateServerUnreachable,
+        SocketException() || NetError() => (l) => l.updateServerUnreachable,
         TimeoutException() => (l) => l.updateServerTimeout,
         HttpException() => (l) => l.updateConnectionFailed,
         _ => (l) => l.updateCheckFailed,

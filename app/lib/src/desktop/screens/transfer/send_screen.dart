@@ -5,12 +5,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../log.dart';
+import '../../data/api.dart' show DeskWalletApi;
 import '../../data/http_address.dart';
 import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/tor_view.dart';
+import '../../../smart_outputs.dart';
+import '../../app/tour.dart';
 import '../../widgets/kit.dart';
+import '../../widgets/tor_chip.dart';
 import 'contact_picker.dart';
 import 'epicbox_notice.dart';
 import 'file_panels.dart';
+import 'send_advanced.dart';
+import 'send_summary_rows.dart';
 
 /// Where the Send page is, so the tour reaches every state without taps.
 enum SendStep { form, errors, review, sending, done, fileReady, failed }
@@ -27,8 +34,13 @@ class SendArgs {
     this.contact,
     this.nodeSync,
     this.epicboxHealth,
+    this.tor,
     this.privacyOpen = false,
     this.suggest = false,
+    this.switched = false,
+    this.strategy,
+    this.smart,
+    this.advancedOpen = false,
   });
 
   final TxMethod method;
@@ -39,10 +51,21 @@ class SendArgs {
   final Contact? contact;
   final double? nodeSync;
   final ServiceHealth? epicboxHealth;
+
+  /// Stands in for the Tor switch's state in the tour.
+  final TorState? tor;
   final bool privacyOpen;
 
   /// Show the contacts matching [recipient] as if it was typed.
   final bool suggest;
+
+  /// [recipient] was just pasted: the method follows it and the switch tag shows.
+  final bool switched;
+
+  /// This send's strategy and Split change (Advanced); null is the Outputs default.
+  final SelectionStrategy? strategy;
+  final bool? smart;
+  final bool advancedOpen;
 }
 
 /// The summary of a send, shown in the review.
@@ -56,6 +79,11 @@ class _Draft {
     required this.message,
     required this.sendAll,
     required this.dandelion,
+    this.summary,
+    this.options,
+    this.strategy = SelectionStrategy.smallest,
+    this.defaultStrategy = SelectionStrategy.smallest,
+    this.extraFee = 0,
   });
 
   final TxMethod method;
@@ -67,44 +95,47 @@ class _Draft {
   final bool sendAll;
   final bool dandelion;
 
+  /// What the send spends, locks and leaves; null without an estimate.
+  final SendSummary? summary;
+
+  /// The strategy and change outputs the estimate was made with; the send uses the same.
+  final SendOptions? options;
+  final SelectionStrategy strategy;
+  final SelectionStrategy defaultStrategy;
+
+  /// What splitting the change adds to the fee.
+  final int extraFee;
+
   int get total => amount + fee;
 }
 
 /// Amount text to nanoepic: null when it is not a number, [_tooLong] for more than 8 decimals.
-const int _tooLong = -1;
-int? _parseAmount(String raw) {
-  final s = raw.trim().replaceAll(',', '.');
-  if (s.isEmpty) return null;
-  final m = RegExp(r'^(\d*)(?:\.(\d*))?$').firstMatch(s);
-  if (m == null || (m.group(1)!.isEmpty && (m.group(2) ?? '').isEmpty)) return null;
-  final frac = m.group(2) ?? '';
-  if (frac.length > 8) return _tooLong;
-  return (int.tryParse(m.group(1)!.isEmpty ? '0' : m.group(1)!) ?? 0) * nanoPerEpic + (int.tryParse(frac.padRight(8, '0')) ?? 0);
-}
+const int _tooLong = epicTooLong;
+int? _parseAmount(String raw) => parseEpic(raw);
 
-String? _recipientError(TxMethod m, String v) {
+/// What is wrong with the recipient for method [m], or null (spec 7: one parser for every kind).
+String? _recipientError(TxMethod m, String v, DeskWalletApi api) {
   final t = v.trim();
+  if (m == TxMethod.file) return null;
+  if (t.isEmpty) return 'Add an address to send to.';
+  final p = parseAddress(t, api);
   switch (m) {
     case TxMethod.file:
       return null;
     case TxMethod.epicbox:
-      if (t.isEmpty) return 'Add an address to send to.';
-      if (RegExp(r'^https?://', caseSensitive: false).hasMatch(t) || t.contains('.onion')) return 'This is not a valid Epicbox address.';
-      if (!(t.contains('@') || t.startsWith('es') || t.startsWith('epicbox'))) return 'This is not a valid Epicbox address.';
-      return null;
-    case TxMethod.http:
-      if (t.isEmpty) return 'Add an address to send to.';
-      final problem = httpAddressProblem(t);
+      return p.kind == AddressKind.epicbox && p.complete ? null : 'This is not a valid Epicbox address.';
+    // Direct: an http(s) address or an onion; the address decides the route.
+    case TxMethod.http || TxMethod.tor:
+      if (p.kind == AddressKind.epicbox) return 'This is not a Direct address.';
+      if (p.kind == AddressKind.tor) return p.complete ? null : 'This is not a valid onion address.';
+      final problem = httpAddressProblem(p.kind == AddressKind.http ? p.canonical : t);
       return problem == null ? null : '$problem.';
-    case TxMethod.tor:
-      if (t.isEmpty) return 'Add an address to send to.';
-      if (!RegExp(r'^(https?://)?[^\s/@]+\.onion(:\d+)?(/\S*)?$', caseSensitive: false).hasMatch(t)) return 'Enter a .onion address.';
-      return null;
   }
 }
 
-String _kindLabel(TxMethod m) => switch (m) { TxMethod.epicbox => 'Epicbox', TxMethod.tor => 'Tor', TxMethod.file => 'File', TxMethod.http => 'HTTP' };
-IconData _kindIcon(TxMethod m) => switch (m) { TxMethod.epicbox => EIcons.antenna, TxMethod.tor => EIcons.shield, TxMethod.file => EIcons.file, TxMethod.http => EIcons.web };
+/// The segment a method shows under: a send to an onion is a Direct send ([TxMethod.http]).
+TxMethod _segmentOf(TxMethod m) => m == TxMethod.tor ? TxMethod.http : m;
+
 
 class SendScreen extends ConsumerStatefulWidget {
   const SendScreen({super.key, this.arg});
@@ -135,6 +166,17 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   bool _suggestOff = false;
   int? _fee;
   int _feeFor = -1;
+  // The estimate with this send's strategy and Split change: [_fee] is its fee.
+  SmartSendPlan? _plan;
+  // Advanced: this send's choices; null takes the Outputs default.
+  late SelectionStrategy? _strategyOverride = _args.strategy;
+  late bool? _smartOverride = _args.smart;
+  // The auto-switch (spec 8.4): the To text before this change, and the tag's method while
+  // it shows (3 s).
+  String _lastTo = '';
+  TxMethod? _switchedTo;
+  bool _tagOn = false;
+  Timer? _tagTimer;
   SendResult? _result;
   String? _failure;
 
@@ -155,6 +197,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final contact = args.contact;
     _method = contact != null ? contactMethod(contact) : args.method;
     _to.text = args.recipient ?? contact?.address ?? '';
+    _autoSwitch(forced: true, tag: args.switched);
     _suggestOff = _to.text.isNotEmpty && !args.suggest;
     _amount.text = args.amount ?? '';
     _message.text = args.message ?? '';
@@ -181,7 +224,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     id: 36,
     slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
     direction: TxDirection.sent,
-    state: m == TxMethod.file ? TxState.waitingRecipient : TxState.posted,
+    state: m == TxMethod.file || m == TxMethod.epicbox ? TxState.waitingRecipient : TxState.posted,
     method: m,
     amount: _parseAmount(_amount.text) ?? 12 * nanoPerEpic,
     fee: 600000,
@@ -191,6 +234,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   @override
   void dispose() {
+    _tagTimer?.cancel();
     _to.dispose();
     _amount.dispose();
     _message.dispose();
@@ -207,6 +251,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     if (_args.nodeSync != null) return _args.nodeSync;
     final s = st.status;
     if (s == null) return -1;
+    // The local node at height 0 is still downloading the chain: no send until it has it.
+    if (s.nodeHealth == ServiceHealth.slow && s.nodeHeight == 0) return -1;
     return s.nodeHealth == ServiceHealth.ok || s.nodeHealth == ServiceHealth.slow ? null : -1;
   }
 
@@ -216,31 +262,145 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     return h == ServiceHealth.off || h == ServiceHealth.checking;
   }
 
-  bool _canSend(DeskState st) => _nodeBlock(st) == null && !_epicboxBlocked(st) && _result is! SendDone;
+  TorState _torState(DeskState st) => _args.tor ?? deskTorState(st);
+
+  /// How this send's connection goes with the Tor switch as it is now; null for File.
+  TorWay? _torWay(DeskState st) {
+    final route = switch (_method) {
+      TxMethod.epicbox => TorRoute.epicbox,
+      TxMethod.tor => TorRoute.onionDirect,
+      TxMethod.http => TorRoute.httpDirect,
+      TxMethod.file => null,
+    };
+    return route == null ? null : torWay(route, _torState(st));
+  }
+
+  /// Tor holds this send: starting, not connected, or off for an onion. Nothing falls back.
+  bool _torHeld(DeskState st) {
+    final way = _torWay(st);
+    return way != null && !torGoes(way);
+  }
+
+  bool _canSend(DeskState st) => _nodeBlock(st) == null && !_epicboxBlocked(st) && !_torHeld(st) && _result is! SendDone;
+
+  OutputPrefs get _prefs => ref.read(deskOutputPrefsProvider).value ?? const OutputPrefs();
+
+  /// Sending everything spends every output.
+  SelectionStrategy get _strategy => _all ? SelectionStrategy.all : (_strategyOverride ?? _prefs.strategy);
+
+  bool get _smart => _smartOverride ?? _prefs.smartOutputs;
+
+  /// The send of [n] as it would go out now: LEPIC's estimate with the strategy, and again
+  /// with the change split when SmartOutputs says so (the app never works out a fee).
+  Future<SmartSendPlan> _planFor(int n) async {
+    final api = ref.read(deskApiProvider);
+    if (_all) {
+      const all = SendOptions(strategy: SelectionStrategy.all);
+      final e = await api.estimateSend(n, options: all);
+      return SmartSendPlan(base: e, decision: const SmartOutputsDecision(1, SmartOutputsReason.noChange, outputsLeft: 0), estimate: e, options: all);
+    }
+    int? spendable;
+    try {
+      spendable = (await ref.read(deskOutputsProvider.future)).where((o) => o.spendable).length;
+    } on Object {
+      // Without the list the change is not split.
+    }
+    return planSend(
+      estimate: (o) => api.estimateSend(n, options: o),
+      strategy: _strategy,
+      smartOutputsOn: _smart && spendable != null,
+      spendableOutputs: spendable ?? 0,
+      splitRefused: deskSplitRefused,
+    );
+  }
+
+  /// Estimates again at once (Advanced changed, the defaults or the balance moved).
+  void _replan() {
+    _feeFor = -1;
+    // Review never reuses a plan made for other choices: it estimates again if this one
+    // has not arrived.
+    _plan = null;
+    unawaited(_loadFee());
+  }
 
   Future<void> _loadFee() async {
     final n = _amountNano;
     if (n <= 0) {
       setState(() {
         _fee = null;
+        _plan = null;
         _feeFor = -1;
       });
       return;
     }
     if (n == _feeFor) return;
     _feeFor = n;
-    int? fee;
+    SmartSendPlan? plan;
     try {
-      fee = await ref.read(deskApiProvider).estimateFee(n);
+      plan = await _planFor(n);
     } on Object {
       // More than can be sent, or the wallet is busy: the amount check says which.
-      fee = null;
+      plan = null;
     }
     if (!mounted || _feeFor != n) return;
-    setState(() => _fee = fee);
+    setState(() {
+      _plan = plan;
+      _fee = plan?.estimate.fee;
+    });
   }
 
-  void _changed({bool to = false, bool amount = false}) {
+  /// The method follows the address (spec 8.4): a complete address of another kind, or any
+  /// address that was pasted ([forced], or one change adding 8 or more characters), moves it to
+  /// that kind. Text still being typed never does, and nothing switches back when the text
+  /// becomes incomplete. The field keeps its text.
+  void _autoSwitch({bool forced = false, bool tag = true}) {
+    final text = _to.text;
+    final added = text.length - _lastTo.length;
+    _lastTo = text;
+    if (_method == TxMethod.file) return;
+    final p = parseAddress(text, ref.read(deskApiProvider));
+    // Under Direct the address decides the route: an onion over Tor, anything else http(s).
+    if (_segmentOf(_method) == TxMethod.http) _method = _directRoute(p.kind);
+    final m = methodForKind(p.kind);
+    if (m == null || _segmentOf(m) == _segmentOf(_method) || !_offered(m)) return;
+    if (!(forced || added >= 8 || p.complete)) return;
+    _method = m;
+    if (tag) _showSwitched(m);
+  }
+
+  TxMethod _directRoute(AddressKind k) => k == AddressKind.tor && DeskFeatures.tor ? TxMethod.tor : TxMethod.http;
+
+  static bool _offered(TxMethod m) => switch (m) {
+    TxMethod.http => DeskFeatures.httpDirect,
+    TxMethod.tor => DeskFeatures.tor,
+    _ => true,
+  };
+
+  /// "Direct" (or the other method) next to To for 3 s, read out once.
+  void _showSwitched(TxMethod m) {
+    _switchedTo = m;
+    _tagOn = true;
+    _tagTimer?.cancel();
+    _tagTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _tagOn = false);
+    });
+  }
+
+  bool _torBusy = false;
+
+  /// Turns the Tor switch on (Turn on Tor, Retry) or off (Turn Tor off).
+  Future<void> _setTor(bool on) async {
+    setState(() => _torBusy = true);
+    try {
+      await ref.read(deskProvider.notifier).setTor(on);
+    } on Object catch (e) {
+      if (mounted) showEToast(context, on ? 'Tor not turned on' : 'Tor not turned off', text: deskErrorText(e), tone: ETone.risk);
+    } finally {
+      if (mounted) setState(() => _torBusy = false);
+    }
+  }
+
+  void _changed({bool to = false, bool amount = false, bool pasted = false}) {
     setState(() {
       if (amount) {
         _all = false;
@@ -250,6 +410,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (to) {
         _toEdited = true;
         _suggestOff = false;
+        _autoSwitch(forced: pasted);
       }
       if (_result is SendDone) _result = null;
       _failure = null;
@@ -266,7 +427,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       _allError = null;
     });
     try {
-      final (n, fee) = spendable > 0 ? await ref.read(deskApiProvider).estimateMax() : (0, 0);
+      final max = spendable > 0 ? await ref.read(deskApiProvider).estimateMax() : null;
+      final (n, fee) = (max?.amount ?? 0, max?.fee ?? 0);
       if (!mounted) return;
       if (n <= 0) {
         setState(() => _allError = 'Nothing spendable to send.');
@@ -277,7 +439,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _amountEdited = true;
         _fee = fee;
         _feeFor = n;
-        _amount.text = formatEpic(n).replaceAll(',', '');
+        _plan = SmartSendPlan(
+          base: max!,
+          decision: const SmartOutputsDecision(1, SmartOutputsReason.noChange, outputsLeft: 0),
+          estimate: max,
+          options: const SendOptions(strategy: SelectionStrategy.all),
+        );
+        _amount.text = formatEpic(n, minDecimals: 0).replaceAll(',', '');
       });
     } catch (_) {
       if (mounted) setState(() => _allError = 'Could not work out how much can be sent. Try again in a moment.');
@@ -300,13 +468,16 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final t = d?.text?.trim();
     if (t == null || t.isEmpty || !mounted) return;
     setState(() => _to.text = t);
-    _changed(to: true);
+    _changed(to: true, pasted: true);
   }
 
   void _use(Contact c) {
     setState(() {
-      _method = contactMethod(c);
+      final m = contactMethod(c);
+      if (_segmentOf(m) != _segmentOf(_method)) _showSwitched(m);
+      _method = m;
       _to.text = c.address;
+      _lastTo = c.address;
     });
     _changed(to: true);
     setState(() => _suggestOff = true);
@@ -335,14 +506,39 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     return contacts.where(contactSendable).where((c) => c.name.toLowerCase().contains(q) || c.address.toLowerCase().contains(q)).take(4).toList();
   }
 
-  Future<void> _startListener() async {
+  Future<void> _startEpicbox() async {
     setState(() => _starting = true);
     try {
-      await ref.read(deskProvider.notifier).setListening(true);
+      await ref.read(deskProvider.notifier).setEpicboxListening(true);
+    } on Object catch (e) {
+      if (mounted) showEToast(context, 'Epicbox not turned on', text: deskErrorText(e), tone: ETone.risk);
     } finally {
       if (mounted) setState(() => _starting = false);
     }
   }
+
+  /// "This is the wallet's own address." when the Epicbox recipient is this wallet: the
+  /// part before @ the same, exactly (it is case-sensitive), and the server this wallet's or
+  /// left out (":443" is the same server).
+  String? _ownAddressError(DeskState st) {
+    final own = st.epicboxAddress;
+    if (_method != TxMethod.epicbox || own == null || own.isEmpty) return null;
+    final (key, host) = _epicboxParts(_to.text);
+    final (ownKey, ownHost) = _epicboxParts(own);
+    return key == ownKey && (host == null || host == ownHost) ? "This is the wallet's own address." : null;
+  }
+
+  /// The key and the server (lower-case, without ":443"; null when missing) of an Epicbox address.
+  static (String, String?) _epicboxParts(String address) {
+    final a = address.trim();
+    final at = a.indexOf('@');
+    if (at < 0) return (a, null);
+    var host = a.substring(at + 1).toLowerCase();
+    if (host.endsWith(':443')) host = host.substring(0, host.length - 4);
+    return (a.substring(0, at), host.isEmpty ? null : host);
+  }
+
+  String? _toError(DeskState st) => _ownAddressError(st) ?? _recipientError(_method, _to.text, ref.read(deskApiProvider));
 
   Future<void> _review() async {
     final st = ref.read(deskProvider);
@@ -359,16 +555,16 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (mounted) setState(() => _reviewing = false);
     }
     if (!mounted) return;
-    if (_recipientError(_method, _to.text) != null || _amountError(st.balance?.spendable) != null) return;
+    if (_toError(st) != null || _amountError(st.balance?.spendable) != null) return;
     await _openReview();
   }
 
   Future<void> _openReview({bool startBusy = false}) async {
     // The summary's estimate may still be on its way: the review always shows the real fee.
-    if (_fee == null) {
-      final int fee;
+    if (_fee == null || _plan?.estimate.amount != _amountNano) {
+      final SmartSendPlan plan;
       try {
-        fee = await ref.read(deskApiProvider).estimateFee(_amountNano);
+        plan = await _planFor(_amountNano);
       } on Object catch (e) {
         if (mounted) {
           setState(() {
@@ -379,10 +575,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         return;
       }
       if (!mounted) return;
-      setState(() => _fee = fee);
+      setState(() {
+        _plan = plan;
+        _fee = plan.estimate.fee;
+      });
     }
     final contacts = ref.read(deskProvider).contacts;
     final n = _amountNano;
+    final plan = _plan;
+    final balance = ref.read(deskProvider).balance;
     final draft = _Draft(
       method: _method,
       to: _method == TxMethod.file ? null : _to.text.trim(),
@@ -392,6 +593,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       message: _message.text.trim(),
       sendAll: _all,
       dandelion: _dandelion,
+      summary: plan == null || balance == null ? null : SendSummary.of(balance: balance.total, spendable: balance.spendable, estimate: plan.estimate),
+      options: plan?.options,
+      strategy: _strategy,
+      defaultStrategy: _prefs.strategy,
+      extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
     );
     // Plain HTTP to another computer: the slate travels unencrypted, so ask first.
     final plain = draft.method == TxMethod.http && plainHttpNeedsConsent(draft.to!);
@@ -400,12 +606,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (!mounted || ok != true) return;
     }
     final notifier = ref.read(deskProvider.notifier);
+    // Every send asks the wallet's password, also when it was opened with the remembered one.
+    final api = ref.read(deskApiProvider);
     final res = await showEDialog<SendResult>(
       context,
       dismissible: false,
       builder: (_) => _ReviewDialog(
         draft: draft,
         startBusy: startBusy,
+        checkPassword: api.checkPassword,
         onConfirm: () => notifier.send(
           SendRequest(
             method: draft.method,
@@ -415,6 +624,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             sendAll: draft.sendAll,
             dandelion: draft.dandelion,
             allowPlainHttp: plain,
+            // As estimated: the strategy, the change outputs; a send-all spends every output.
+            options: draft.options ?? (draft.sendAll ? const SendOptions(strategy: SelectionStrategy.all) : null),
           ),
         ),
       ),
@@ -456,29 +667,49 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final st = ref.watch(deskProvider);
     final nav = ref.read(deskNavProvider.notifier);
     final res = _result;
-    return EPage(
+    // The Outputs defaults and the balance feed the estimate: a change estimates again.
+    ref.watch(deskOutputPrefsProvider);
+    ref.listen(deskOutputPrefsProvider, (_, _) => _replan());
+    ref.listen(deskProvider.select((s) => s.balance), (_, _) => _replan());
+    // A half-filled form holds Back (mouse, Alt+Left).
+    return DeskStepBack(
+      onBack: res is! SendFileReady && (_to.text.isNotEmpty || _amount.text.isNotEmpty || _message.text.isNotEmpty) ? () {} : null,
+      child: EPage(
       title: 'Send',
+      titleTrailing: res is SendFileReady ? null : TorChip(_torWay(st)),
       width: EPageWidth.mid,
       child: res is SendFileReady
           ? _fileReady(res, nav)
           : LayoutBuilder(
               builder: (context, box) {
                 final wide = box.maxWidth >= 720.u;
-                final form = _form(st);
-                final summary = _summary(st, res);
-                if (!wide) {
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [form, SizedBox(height: Sp.x6), summary]);
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: form),
-                    SizedBox(width: Sp.x8),
-                    SizedBox(width: 300.u, child: summary),
-                  ],
+                // Tab: the notices' actions, the form's fields, then Review send; Enter in Amount reviews.
+                final notices = _notices(st);
+                final form = FocusTraversalOrder(order: const NumericFocusOrder(1), child: FocusTraversalGroup(child: _form(st)));
+                final summary = FocusTraversalOrder(order: const NumericFocusOrder(2), child: FocusTraversalGroup(child: _summary(st, res)));
+                return EForm(
+                  onSubmit: _canSend(st) && !_reviewing ? _review : null,
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (notices.isNotEmpty)
+                          FocusTraversalOrder(
+                            order: const NumericFocusOrder(0),
+                            child: FocusTraversalGroup(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: notices),
+                            ),
+                          ),
+                        // Form and Summary are one unit (docs/plans/w7-layout.md R1, R2).
+                        if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
+    ),
     );
   }
 
@@ -511,42 +742,57 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         icon: EIcons.server,
       );
     }
+    final way = _torWay(st);
+    if (way == TorWay.blocked) {
+      return ENotice(
+        key: const ValueKey('send-tor-blocked'),
+        title: 'Tor is not connected',
+        text: 'Nothing is sent until it is, or until Tor is turned off.',
+        tone: ETone.risk,
+        icon: EIcons.tor,
+        actions: [
+          EButton(label: 'Retry', size: EBtnSize.inline, busy: _torBusy, onPressed: _torBusy ? null : () => _setTor(true)),
+          EButton.ghost(label: 'Turn Tor off', size: EBtnSize.inline, onPressed: _torBusy ? null : () => _setTor(false)),
+        ],
+      );
+    }
+    if (way == TorWay.wait) {
+      return ENotice(
+        key: const ValueKey('send-tor-wait'),
+        title: 'Tor is starting',
+        text: 'Sending waits until it is connected. Nothing goes over the clearnet meanwhile.',
+        icon: EIcons.tor,
+      );
+    }
     final eb = _epicboxHealth(st);
     if (_method == TxMethod.epicbox && eb == ServiceHealth.down) return const EpicboxDownNotice();
     if (_epicboxBlocked(st)) {
       return ENotice(
         title: 'Epicbox not connected',
-        text: 'Epicbox sends are possible once the listener runs. Send by file meanwhile.',
+        text: 'Epicbox sends work once Epicbox receiving is on. Send by file meanwhile.',
         tone: ETone.warn,
         icon: EIcons.antenna,
         actions: [
           if (eb == ServiceHealth.off)
-            EButton(label: 'Start listener', icon: EIcons.antenna, size: EBtnSize.inline, busy: _starting, onPressed: _starting ? null : _startListener),
+            EButton(label: 'Turn on Epicbox receiving', icon: EIcons.epicbox, size: EBtnSize.inline, busy: _starting, onPressed: _starting ? null : _startEpicbox),
         ],
       );
     }
     return null;
   }
 
-  Widget _form(DeskState st) {
-    final ts = context.ts;
-    final c = context.dc;
-    final spendable = st.balance?.spendable;
-    final contact = _contactOf(st.contacts);
-    final file = _method == TxMethod.file;
-    final direct = _method == TxMethod.http || _method == TxMethod.tor;
-    final toErr = _submitted && !_toEdited ? _recipientError(_method, _to.text) : null;
-    final amErr = _allError ?? (_submitted && !_amountEdited ? _amountError(spendable) : null);
+  /// What happened and what blocks a send, above both columns (Send done, failed, node, Epicbox).
+  List<Widget> _notices(DeskState st) {
     final res = _result;
     final block = _blockNotice(st);
-    final matches = file ? const <Contact>[] : _matches(st);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return [
         if (res is SendDone) ...[
           ENotice(
             title: 'Sent',
-            text: 'Handed to Epicbox. Completes when the recipient answers.',
+            text: switch (res.tx.method) {
+              TxMethod.tor || TxMethod.http => 'Finalized and posted to the network.',
+              _ => 'Handed to Epicbox. Completes when the recipient answers.',
+            },
             tone: ETone.ok,
             icon: EIcons.okCircle,
             actions: [
@@ -572,75 +818,79 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           SizedBox(height: Sp.x5),
         ],
         if (block != null) ...[block, SizedBox(height: Sp.x5)],
-        Align(
-          alignment: Alignment.centerLeft,
+    ];
+  }
+
+  /// The form's panel: the method selector in its header band (level with the Summary's), the
+  /// method's strip, then the fields.
+  Widget _form(DeskState st) {
+    final ts = context.ts;
+    final c = context.dc;
+    final spendable = st.balance?.spendable;
+    final contact = _contactOf(st.contacts);
+    final file = _method == TxMethod.file;
+    final toErr = _submitted && !_toEdited ? _toError(st) : null;
+    final amErr = _allError ?? (_submitted && !_amountEdited ? _amountError(spendable) : null);
+    final matches = file ? const <Contact>[] : _matches(st);
+    return EPanel(
+      padding: EdgeInsets.zero,
+      head: Padding(
+        padding: EdgeInsetsDirectional.only(end: Sp.x3),
+        child: TourTarget(
+          id: 'send-methods',
           child: ESegmented<TxMethod>(
-            segments: const [
-              ESegment(TxMethod.epicbox, 'Epicbox', icon: EIcons.antenna),
-              if (DeskFeatures.httpDirect || DeskFeatures.tor) ESegment(TxMethod.http, 'Direct', icon: EIcons.web),
-              ESegment(TxMethod.file, 'File', icon: EIcons.file),
-            ],
-            value: direct ? TxMethod.http : _method,
-            onChanged: (m) => setState(() {
-              _method = m;
-              _failure = null;
-            }),
+          stretch: true,
+          segments: const [
+            ESegment(TxMethod.epicbox, 'Epicbox', icon: EIcons.epicbox),
+            // Direct: http(s) or an onion, the address decides ([TxMethod.tor] is its route).
+            if (DeskFeatures.httpDirect || DeskFeatures.tor) ESegment(TxMethod.http, 'Direct', icon: EIcons.http),
+            ESegment(TxMethod.file, 'File', icon: EIcons.file),
+          ],
+          value: _segmentOf(_method),
+          onChanged: (m) => setState(() {
+            _method = m == TxMethod.http ? _directRoute(parseAddress(_to.text, ref.read(deskApiProvider)).kind) : m;
+            _failure = null;
+          }),
           ),
         ),
-        if (direct) ...[
-          SizedBox(height: Sp.x3),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ESegmented<TxMethod>(
-              segments: const [if (DeskFeatures.httpDirect) ESegment(TxMethod.http, 'HTTP'), if (DeskFeatures.tor) ESegment(TxMethod.tor, 'Tor')],
-              value: _method,
-              onChanged: (m) => setState(() => _method = m),
-            ),
-          ),
-        ],
-        SizedBox(height: Sp.x2),
-        Text(
-          switch (_method) {
-            TxMethod.epicbox => 'The recipient can be offline; it arrives when they open their wallet.',
-            TxMethod.http => 'The recipient’s wallet must be online.',
-            TxMethod.tor => 'Through Tor to an .onion address. The recipient’s wallet must be online.',
-            TxMethod.file => 'Creates a transaction file to hand over; no address needed.',
-          },
-          style: ts.small,
-        ),
-        SizedBox(height: Sp.x6),
+      ),
+      child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(padding: EdgeInsets.all(Sp.panel), child: _MethodStrip(_segmentOf(_method))),
+        Divider(height: 1, thickness: 1, color: c.line),
+        Padding(
+          padding: EdgeInsets.all(Sp.panel),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         if (!file) ...[
           EField(
             label: 'To',
+            labelTrailing: _SwitchTag(method: _switchedTo, shown: _tagOn),
             error: toErr,
-            help: toErr == null
-                ? switch (_method) {
-                    TxMethod.epicbox => 'Epic address or contact',
-                    TxMethod.http => 'http(s) address',
-                    _ => '.onion address',
-                  }
-                : null,
+            help: toErr == null ? 'Paste an address, or type a contact’s name.' : null,
             child: EInput(
               controller: _to,
               mono: true,
               invalid: toErr != null,
-              hint: switch (_method) { TxMethod.epicbox => 'es…@epicbox.epiccash.com', TxMethod.http => 'http://host:3415', _ => 'xxxxxxxx.onion' },
+              hint: 'Address or contact',
               semanticLabel: 'Recipient',
               leading: EIcons.user,
               onChanged: (_) => _changed(to: true),
-              onSubmitted: (_) {
-                if (matches.isNotEmpty) _use(matches.first);
-              },
+              // Enter picks the first matching contact, else goes on to Amount.
+              onSubmitted: matches.isEmpty ? null : (_) => _use(matches.first),
+              trailingTabStop: true,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_to.text.isNotEmpty)
-                    EIconButton(icon: EIcons.close, label: 'Clear recipient', size: EBtnSize.inline, onPressed: () {
+                    EIconButton(icon: EIcons.close, label: 'Clear recipient', size: EBtnSize.inline, tabStop: false, onPressed: () {
                       _to.clear();
                       _changed(to: true);
                     })
                   else
-                    EIconButton(icon: EIcons.paste, label: 'Paste', size: EBtnSize.inline, onPressed: _paste),
+                    EIconButton(icon: EIcons.paste, label: 'Paste', size: EBtnSize.inline, tabStop: false, onPressed: _paste),
                   SizedBox(width: Sp.x1),
                   EButton(label: 'Contacts', icon: EIcons.contacts, size: EBtnSize.inline, onPressed: _pick),
                 ],
@@ -651,32 +901,31 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             SizedBox(height: Sp.x2),
             _Suggestions(contacts: matches, onPick: _use),
           ],
-          if (_method == TxMethod.tor && !st.settings.tor) ...[
+          if (_torWay(st) == TorWay.needsTor) ...[
             SizedBox(height: Sp.x3),
             ENotice(
-              title: 'Tor is off',
-              text: 'Turn it on to send to an .onion address.',
+              key: const ValueKey('send-needs-tor'),
+              title: 'Needs Tor',
+              text: st.status?.torIncluded ?? true ? 'An onion address can only be reached over Tor.' : 'Tor is not in this build.',
               tone: ETone.warn,
-              icon: EIcons.shield,
+              icon: EIcons.tor,
               actions: [
-                EButton(
-                  label: 'Turn on Tor',
-                  size: EBtnSize.inline,
-                  onPressed: () => ref.read(deskProvider.notifier).saveSettings(st.settings.copyWith(tor: true)),
-                ),
+                if (st.status?.torIncluded ?? true)
+                  EButton(label: 'Turn on Tor', size: EBtnSize.inline, busy: _torBusy, onPressed: _torBusy ? null : () => _setTor(true)),
               ],
             ),
+          ] else if (_method == TxMethod.http && _torState(st) != TorState.off) ...[
+            SizedBox(height: Sp.x2),
+            Text('Direct to http(s) addresses goes over the clearnet, not Tor.', key: const ValueKey('send-http-clearnet'), style: ts.small),
           ],
           if (contact != null) ...[
             SizedBox(height: Sp.x2),
-            Row(
-              children: [
-                EAvatar(contact.name, size: 20.u),
-                SizedBox(width: Sp.x2),
-                Flexible(child: Text('${contact.name} from contacts', style: ts.small, overflow: TextOverflow.ellipsis)),
-                SizedBox(width: Sp.x2),
-                ETag(_kindLabel(contactMethod(contact)), tone: contactMethod(contact) == TxMethod.epicbox ? ETone.gold : ETone.neutral, icon: _kindIcon(contactMethod(contact))),
-              ],
+            _PickedCard(
+              contact: contact,
+              onClear: () {
+                _to.clear();
+                _changed(to: true);
+              },
             ),
           ],
           SizedBox(height: Sp.x5),
@@ -686,7 +935,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           error: amErr,
           aside: spendable == null
               ? Text('Available —', style: ts.small)
-              : ELink(label: 'Available ${formatEpic(spendable)} EPIC', dim: st.status?.syncProgress != null, onPressed: _allBusy ? null : _sendAll),
+              : ELink(label: 'Available ${st.settings.hideAmounts ? '••••••' : formatEpic(spendable)} EPIC', dim: st.status?.syncProgress != null, tabStop: false, onPressed: _allBusy ? null : _sendAll),
           child: EInput(
             controller: _amount,
             mono: true,
@@ -696,6 +945,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
             onChanged: (_) => _changed(amount: true),
+            trailingTabStop: true,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -708,7 +958,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         ),
         if ((st.balance?.awaitingConfirmation ?? 0) > 0) ...[
           SizedBox(height: Sp.x2),
-          Text('${formatEpic(st.balance!.awaitingConfirmation)} EPIC is still confirming and cannot be sent yet.', style: ts.small),
+          Text('${st.settings.hideAmounts ? 'Part of the balance' : '${formatEpic(st.balance!.awaitingConfirmation)} EPIC'} is still confirming and cannot be sent yet.', style: ts.small),
         ],
         SizedBox(height: Sp.x5),
         EField(
@@ -724,6 +974,23 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             onChanged: (_) => setState(() {}),
           ),
         ),
+        SizedBox(height: Sp.x5),
+        SendAdvanced(
+          strategy: _strategy,
+          defaultStrategy: _prefs.strategy,
+          split: _smart,
+          sendAll: _all,
+          initiallyOpen: _args.advancedOpen,
+          onStrategy: (v) {
+            setState(() => _strategyOverride = v);
+            _replan();
+          },
+          onSplit: (v) {
+            setState(() => _smartOverride = v);
+            _replan();
+          },
+          onOutputs: () => ref.read(deskNavProvider.notifier).go(DeskRoute.outputs),
+        ),
         if (DeskFeatures.dandelion && !file) ...[
           SizedBox(height: Sp.x5),
           EDetails(
@@ -736,63 +1003,245 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ),
           ),
         ],
+            ],
+          ),
+        ),
       ],
+      ),
     );
   }
 
+  /// What the summary shows now: the amounts and the one line under Review send.
   Widget _summary(DeskState st, SendResult? res) {
-    final c = context.dc;
-    final ts = context.ts;
     final spendable = st.balance?.spendable;
     final n = _amountNano;
     final fee = n > 0 ? (_fee ?? 0) : 0;
-    final bad = n > 0 && spendable != null && n + fee > spendable;
+    final nodeBlocked = _nodeBlock(st) != null;
+    final hint = switch (null) {
+      _ when res is SendDone => 'Sent. Enter a new amount and recipient to send again.',
+      _ when nodeBlocked => 'Waiting for the node to sync.',
+      _ when _epicboxBlocked(st) => 'Waiting for Epicbox to connect.',
+      _ when _torWay(st) == TorWay.wait => 'Waiting for Tor to connect.',
+      _ when _torWay(st) == TorWay.blocked => 'Retry Tor, or turn it off.',
+      _ when _torWay(st) == TorWay.needsTor => 'Turn on Tor to send to an onion address.',
+      _ when _submitted && !_toEdited && _toError(st) != null => 'Fix the fields marked in red.',
+      _ when _submitted && !_amountEdited && _amountError(spendable) != null => 'Fix the fields marked in red.',
+      _ when _reviewing => 'Checking the fee for this amount.',
+      _ => 'Nothing is sent until confirmed.',
+    };
+    final plan = _plan?.estimate.amount == n && n > 0 ? _plan : null;
+    final balance = st.balance;
+    return _SendSummary(
+      amount: n,
+      fee: fee,
+      spendable: spendable,
+      summary: plan == null || balance == null ? null : SendSummary.of(balance: balance.total, spendable: balance.spendable, estimate: plan.estimate),
+      extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
+      strategy: _strategy,
+      defaultStrategy: _prefs.strategy,
+      updating: st.status?.syncProgress != null,
+      hint: hint,
+      reviewLabel: switch (_torWay(st)) {
+        TorWay.wait => 'Waiting for Tor',
+        TorWay.blocked => 'Tor not connected',
+        _ => 'Review send',
+      },
+      reviewing: _reviewing,
+      onReview: _canSend(st) && !_reviewing ? _review : null,
+    );
+  }
+}
+
+/// The Send page's summary panel: amount, fee, total, balance after, Review send and the
+/// line under it. One widget so the summary rows can grow (outputs, wave 5) without the form.
+class _SendSummary extends StatelessWidget {
+  const _SendSummary({
+    required this.amount,
+    required this.fee,
+    required this.spendable,
+    required this.updating,
+    required this.hint,
+    required this.reviewing,
+    required this.onReview,
+    this.reviewLabel = 'Review send',
+    this.summary,
+    this.extraFee = 0,
+    this.strategy = SelectionStrategy.smallest,
+    this.defaultStrategy = SelectionStrategy.smallest,
+  });
+
+  /// What the send spends, locks and leaves; null until it is estimated.
+  final SendSummary? summary;
+
+  /// What splitting the change adds to the fee.
+  final int extraFee;
+  final SelectionStrategy strategy;
+  final SelectionStrategy defaultStrategy;
+
+  /// In nano EPIC; 0 when nothing valid is entered.
+  final int amount;
+  final int fee;
+  final int? spendable;
+
+  /// The wallet scans: the balance after is not final.
+  final bool updating;
+  final String hint;
+  final bool reviewing;
+  final VoidCallback? onReview;
+
+  /// "Review send", or what holds it ("Waiting for Tor").
+  final String reviewLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final ts = context.ts;
+    final n = amount;
+    final bad = n > 0 && spendable != null && n + fee > spendable!;
     final ready = n > 0 && !bad;
-    final updating = st.status?.syncProgress != null;
     Widget line(String label, int? v, {bool strong = false, bool risk = false, bool dim = false}) => Padding(
       padding: EdgeInsets.symmetric(vertical: Sp.x2),
       child: Row(
         children: [
           Expanded(child: Text(label, style: strong ? ts.strong : ts.bodyDim)),
-          if (v == null || v == 0 && label != 'Left to spend')
+          if (v == null || v == 0 && label != 'Balance after')
             Text('—', style: ts.mono(size: Fs.md, color: c.faint))
           else
             EMoney(v, size: strong ? Fs.lg : Fs.md, color: risk ? c.risk : (dim ? c.dim : null), weight: strong ? FontWeight.w600 : null),
         ],
       ),
     );
-    final nodeBlocked = _nodeBlock(st) != null;
-    final hint = switch (null) {
-      _ when res is SendDone => 'Sent. Enter a new amount and recipient to send again.',
-      _ when nodeBlocked => 'Waiting for the node to sync.',
-      _ when _epicboxBlocked(st) => 'Waiting for Epicbox to connect.',
-      _ when _submitted && !_toEdited && _recipientError(_method, _to.text) != null => 'Fix the fields marked in red.',
-      _ when _submitted && !_amountEdited && _amountError(spendable) != null => 'Fix the fields marked in red.',
-      _ when _reviewing => 'Checking the fee for this amount.',
-      _ => 'Nothing is sent until confirmed.',
-    };
     return EPanel(
       title: 'Summary',
-      padding: EdgeInsets.all(Sp.x5),
+      padding: EdgeInsets.all(Sp.panel),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           line('Amount', n > 0 ? n : null, risk: bad),
           line('Network fee', fee > 0 ? fee : null),
+          ExpandFade(
+            open: ready && (summary?.changeOutputs ?? 0) > 1,
+            child: summary == null || summary!.changeOutputs < 2
+                ? const SizedBox.shrink()
+                : SendSplitLine(outputs: summary!.changeOutputs, extraFee: extraFee, change: summary!.change),
+          ),
           Divider(height: Sp.x4, color: c.line),
           line('Total', ready ? n + fee : null, strong: true),
-          line('Left to spend', ready && spendable != null ? spendable - n - fee : null, dim: true),
+          SendLockRows(summary: ready ? summary : null, strategy: strategy, defaultStrategy: defaultStrategy),
           if (updating) Text('Balance updating while the wallet scans.', style: ts.caption),
           SizedBox(height: Sp.x4),
-          EButton.primary(
-            label: 'Review send',
-            icon: EIcons.send,
-            expand: true,
-            busy: _reviewing,
-            onPressed: _canSend(st) && !_reviewing ? _review : null,
-          ),
+          EButton.primary(label: reviewLabel, icon: EIcons.send, expand: true, busy: reviewing, onPressed: onReview),
           SizedBox(height: Sp.x3),
           Semantics(liveRegion: true, child: Text(hint, style: ts.small, textAlign: TextAlign.center)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Under the selector: the method's picture, what it does in bold and what it needs (spec 8.2).
+/// The art goes above the text in a narrow column; a method change crossfades.
+class _MethodStrip extends StatelessWidget {
+  const _MethodStrip(this.method);
+
+  final TxMethod method;
+
+  static (String, String) words(TxMethod m) => switch (m) {
+    TxMethod.epicbox => ('The recipient can be offline.', 'The Epicbox server holds the payment until they open their wallet.'),
+    TxMethod.http || TxMethod.tor => ('Straight to their wallet.', 'An http(s) or .onion address; an onion goes over Tor. Their wallet must be open.'),
+    TxMethod.file => ('No connection needed.', 'Hand the file over, get their response file back, then finalize it here.'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final ts = context.ts;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final (title, line) = words(method);
+    // The first section of the form's panel: no frame of its own.
+    return AnimatedSwitcher(
+        duration: reduce ? Duration.zero : Motion.cross,
+        switchInCurve: Motion.easeOut,
+        switchOutCurve: Motion.easeIn,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+        child: LayoutBuilder(
+          key: ValueKey(method),
+          builder: (context, box) {
+            final text = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: ts.strong),
+                SizedBox(height: 2.u),
+                Text(line, style: ts.small),
+              ],
+            );
+            if (box.maxWidth < 440.u) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [HeroArt(method), SizedBox(height: Sp.x2), text]);
+            }
+            return Row(children: [HeroArt(method), SizedBox(width: 20.u), Expanded(child: text)]);
+          },
+        ),
+    );
+  }
+}
+
+/// "Direct" next to To after the method followed the address: fades in, and out after 3 s,
+/// over the same [Motion.cross] both ways; read out once.
+class _SwitchTag extends StatelessWidget {
+  const _SwitchTag({required this.method, required this.shown});
+
+  final TxMethod? method;
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = method;
+    if (m == null) return const SizedBox.shrink();
+    final (word, kind) = switch (m) {
+      TxMethod.tor || TxMethod.http => ('Direct', 'Direct'),
+      TxMethod.file => ('File', 'File'),
+      TxMethod.epicbox => ('Via Epicbox', 'Epicbox'),
+    };
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Padding(
+      padding: EdgeInsets.only(left: Sp.x2),
+      child: Semantics(
+        liveRegion: true,
+        label: shown ? '$kind address. Method set to $kind.' : null,
+        excludeSemantics: true,
+        child: AnimatedOpacity(
+          key: const ValueKey('send-switch-tag'),
+          opacity: shown ? 1 : 0,
+          duration: reduce ? Duration.zero : Motion.cross,
+          curve: shown ? Motion.easeOut : Motion.easeIn,
+          child: SizedBox(height: 22.u, child: ETag(word, tone: ETone.gold, icon: methodIcon(_segmentOf(m)))),
+        ),
+      ),
+    );
+  }
+}
+
+/// The contact the To field holds: name and kind, the short address, Clear (spec 7.1).
+class _PickedCard extends StatelessWidget {
+  const _PickedCard({required this.contact, required this.onClear});
+
+  final Contact contact;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Container(
+      key: const ValueKey('send-picked'),
+      padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
+      decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.line)),
+      child: Row(
+        children: [
+          EAvatar(contact.name, size: 28.u),
+          SizedBox(width: Sp.x3),
+          Expanded(child: EAddressLines(name: contact.name, address: contact.address)),
+          SizedBox(width: Sp.x2),
+          EButton.ghost(label: 'Clear', size: EBtnSize.inline, onPressed: onClear),
         ],
       ),
     );
@@ -813,7 +1262,10 @@ class _Suggestions extends StatelessWidget {
     return Semantics(
       label: 'Matching contacts',
       container: true,
-      child: Container(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+        constraints: BoxConstraints(maxWidth: 560.u),
         decoration: BoxDecoration(
           color: c.s2,
           borderRadius: BorderRadius.circular(Rad.sm),
@@ -826,42 +1278,50 @@ class _Suggestions extends StatelessWidget {
               if (i > 0) Divider(height: 1, color: c.line),
               Semantics(
                 button: true,
-                label: '${x.name}, ${shortAddress(x.address)}',
+                label: '${x.name}, ${x.address}',
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: () => onPick(x),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
+                  child: Container(
+                    height: 44.u,
+                    padding: EdgeInsets.symmetric(horizontal: Sp.x3),
                     child: Row(
                       children: [
-                        EAvatar(x.name, size: 24.u),
+                        EAvatar(x.name, size: 28.u),
                         SizedBox(width: Sp.x3),
-                        Flexible(child: Text(x.name, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(x.name, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
                         SizedBox(width: Sp.x2),
-                        ETag(_kindLabel(contactMethod(x)), tone: contactMethod(x) == TxMethod.epicbox ? ETone.gold : ETone.neutral, icon: _kindIcon(contactMethod(x))),
+                        EKindTag(addressKindOf(x.address)),
                         SizedBox(width: Sp.x3),
-                        Expanded(
-                          child: Text(shortAddress(x.address), style: ts.mono(size: Fs.xs, color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end),
-                        ),
+                        Flexible(child: EShortAddress(x.address, tooltip: false)),
                       ],
                     ),
                   ),
                 ),
               ),
             ],
+            Divider(height: 1, color: c.line),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
+              child: Text(contacts.length == 1 ? '1 contact matches' : '${contacts.length} contacts match', style: ts.caption),
+            ),
           ],
         ),
+      ),
       ),
     );
   }
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false});
+  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword});
 
   final _Draft draft;
   final Future<SendResult> Function() onConfirm;
   final bool startBusy;
+
+  /// Set when this send asks the wallet's password first; true when it is right.
+  final Future<bool> Function(String password)? checkPassword;
 
   @override
   State<_ReviewDialog> createState() => _ReviewDialogState();
@@ -869,10 +1329,43 @@ class _ReviewDialog extends StatefulWidget {
 
 class _ReviewDialogState extends State<_ReviewDialog> {
   late bool _busy = widget.startBusy;
+  final _password = TextEditingController();
+  String? _wrong;
+
+  bool get _asks => widget.checkPassword != null && !widget.startBusy;
+
+  /// Send is ready: no password asked, or one typed.
+  bool get _ready => !_busy && (!_asks || _password.text.isNotEmpty);
+
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
 
   Future<void> _go() async {
-    if (_busy) return;
+    if (!_ready) return;
     setState(() => _busy = true);
+    if (_asks) {
+      bool ok;
+      try {
+        ok = await widget.checkPassword!(_password.text);
+      } on Object catch (e) {
+        logWarn('desk', 'send password check ended with ${e.runtimeType}');
+        ok = false;
+      }
+      if (!mounted) return;
+      if (!ok) {
+        setState(() {
+          _busy = false;
+          _wrong = 'Wrong password.';
+        });
+        _password.selection = TextSelection(baseOffset: 0, extentOffset: _password.text.length);
+        return;
+      }
+      _password.clear();
+    }
     SendResult r;
     try {
       r = await widget.onConfirm();
@@ -884,14 +1377,16 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     if (mounted) Navigator.of(context).pop(r);
   }
 
-  // The same marking as EAddress: the key's first and last six characters, the relay dim.
+  // The same marking as EAddress: the key's first and last six characters, the server dim.
   Widget _address(BuildContext context, String to) {
     final c = context.dc;
     final base = context.ts.mono(size: Fs.sm, color: c.dim);
     final hl = base.copyWith(color: c.accentText, fontWeight: FontWeight.w600);
     final at = to.indexOf('@');
-    final key = at > 0 ? to.substring(0, at) : to;
-    final rest = at > 0 ? to.substring(at) : '';
+    final onion = at < 0 && to.toLowerCase().endsWith('.onion');
+    final cut = at > 0 ? at : (onion ? to.length - 6 : to.length);
+    final key = to.substring(0, cut);
+    final rest = to.substring(cut);
     if (key.length <= 14 || key.startsWith('http')) return SelectableText(to, style: base);
     return SelectableText.rich(
       TextSpan(
@@ -913,10 +1408,12 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final c = context.dc;
     final via = switch (d.method) {
       TxMethod.epicbox => 'Epicbox (the recipient can be offline)',
-      TxMethod.http => 'Direct over HTTP (the recipient’s wallet must be online)',
-      TxMethod.tor => 'Direct over Tor (the recipient’s wallet must be online)',
+      TxMethod.http => 'Direct (their wallet must be open)',
+      TxMethod.tor => 'Direct, over Tor (their wallet must be open)',
       TxMethod.file => 'Transaction file',
     };
+    final sum = d.summary;
+    final lines = sum == null ? null : reviewOutputLines(sum, strategy: d.strategy, defaultStrategy: d.defaultStrategy, extraFee: d.extraFee);
     return EDialog(
       title: 'Check and send',
       description: 'A send cannot be undone once it is posted.',
@@ -950,18 +1447,55 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 ),
               ),
             ('Via', Text(via, style: ts.body)),
-            ('Network fee', EMoney(d.fee)),
+            (
+              'Network fee',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EMoney(d.fee),
+                  if (lines?.feeSecondLine != null) Text(lines!.feeSecondLine!, style: ts.small),
+                ],
+              ),
+            ),
             ('Total', EMoney(d.total, weight: FontWeight.w600)),
+            ...?lines?.facts,
             if (DeskFeatures.dandelion && d.method != TxMethod.file) ('Privacy', Text(d.dandelion ? 'Dandelion++ on' : 'Dandelion++ off', style: ts.body)),
             if (d.message.isNotEmpty) ('Message', Text(d.message, style: ts.body)),
           ], labelWidth: 100.u),
+          if (_asks && !_busy) ...[
+            SizedBox(height: Sp.x4),
+            // Enter in the password sends once it is filled (wave 2 rules).
+            EForm(
+              onSubmit: _ready ? _go : null,
+              child: EField(
+                label: 'Password',
+                help: 'Opened with the remembered password: this send asks it.',
+                error: _wrong,
+                child: EPasswordInput(
+                  controller: _password,
+                  autofocus: true,
+                  invalid: _wrong != null,
+                  onChanged: (_) => setState(() => _wrong = null),
+                ),
+              ),
+            ),
+          ],
           if (_busy) ...[
             SizedBox(height: Sp.x4),
             Row(
               children: [
                 const ESpinner(),
                 SizedBox(width: Sp.x3),
-                Expanded(child: Text(d.method == TxMethod.file ? 'Creating the file.' : 'Sending. This can take a few seconds; keep this window open.', style: ts.small.copyWith(color: c.dim))),
+                Expanded(
+                  child: Text(
+                    switch (d.method) {
+                      TxMethod.file => 'Creating the file.',
+                      TxMethod.tor => 'Reaching their wallet over Tor… This can take a while. Keep the app open.',
+                      _ => 'Sending. This can take a few seconds; keep this window open.',
+                    },
+                    style: ts.small.copyWith(color: c.dim),
+                  ),
+                ),
               ],
             ),
           ],
@@ -969,7 +1503,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       ),
       actions: [
         EButton(label: 'Back', kind: EBtnKind.ghost, size: EBtnSize.sm, onPressed: _busy ? null : () => Navigator.of(context).pop()),
-        EButton.primary(label: _busy ? 'Sending' : 'Send ${formatEpic(d.amount)} EPIC', icon: EIcons.send, busy: _busy, onPressed: _busy ? null : _go),
+        EButton.primary(label: _busy ? 'Sending' : 'Send ${formatEpic(d.amount)} EPIC', icon: EIcons.send, busy: _busy, onPressed: _ready ? _go : null),
       ],
     );
   }

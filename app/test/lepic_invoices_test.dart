@@ -64,6 +64,23 @@ class _InvoiceWallet implements lepic.EpicWallet {
   @override
   Stream<lepic.WalletEvent> events() => eventSink.stream;
 
+  /// The balance's count, which an invoice is paid with.
+  BigInt balanceConfirmations = BigInt.from(3);
+
+  @override
+  Future<lepic.WalletSummary> summary({required bool refresh}) async =>
+      lepic.WalletSummary(
+        lastConfirmedHeight: BigInt.from(100),
+        minimumConfirmations: balanceConfirmations,
+        total: BigInt.zero,
+        spendable: BigInt.zero,
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: false,
+      );
+
   @override
   Future<String> epicboxAddress() async => _payments;
 
@@ -151,6 +168,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    lepic.SendOptions? options,
   }) async {
     payments.add((
       slateId: slateId,
@@ -183,6 +201,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
             lepic.SlateMessage(role: lepic.SlateRole.receiver, text: text),
         ],
         flow: lepic.TxFlow.invoice,
+        origin: lepic.TxOrigin.wallet,
       ),
     );
     if (payError != null) throw _lepicError(payError!);
@@ -292,6 +311,34 @@ void main() {
       }
     });
 
+    test('a slate this install does not know: a notice kind by stage, told once', () async {
+      lepic.WalletEvent unknown(String stage) => lepic.WalletEvent(
+        kind: lepic.WalletEventKind.unknownSlate,
+        slateId: 'other-1',
+        sender: 'esAnyoneKey@epicbox.example',
+        slateStage: stage,
+      );
+      expect(
+        lepicInvoiceEvent(unknown('I2'))?.kind,
+        InvoiceEventKind.unknownInvoicePayment,
+      );
+      expect(
+        lepicInvoiceEvent(unknown('S2'))?.kind,
+        InvoiceEventKind.unknownSendAnswer,
+      );
+      final seen = <InvoiceEvent>[];
+      final sub = session.invoiceEvents().listen(seen.add);
+      // A relay that did not settle the message delivers it again.
+      wallet.eventSink
+        ..add(unknown('I2'))
+        ..add(unknown('I2'));
+      await _settle();
+      await sub.cancel();
+      expect(seen.map((e) => e.kind), [InvoiceEventKind.unknownInvoicePayment]);
+      expect(wallet.payments, isEmpty);
+      expect(wallet.declined, isEmpty);
+    });
+
     test('a receipt is recorded before the app hears of it', () async {
       wallet.park('inv-1', BigInt.from(500));
       await session.payInvoice(slateId: 'inv-1', amount: BigInt.from(500));
@@ -330,6 +377,44 @@ void main() {
           InvoiceStatus.withdrawn,
         );
         expect(wallet.payments, hasLength(1));
+      },
+    );
+
+    test(
+      'a withdrawal of an invoice this wallet never held raises no notice',
+      () async {
+        final events = <InvoiceEvent>[];
+        final sub = session.invoiceEvents().listen(events.add);
+        wallet.eventSink.add(
+          _event(lepic.WalletEventKind.invoiceWithdrawn, slateId: 'other'),
+        );
+        await _settle();
+        await sub.cancel();
+        expect(events, isEmpty);
+      },
+    );
+
+    test(
+      'a withdrawal of a waiting invoice raises one notice, none after a decline',
+      () async {
+        wallet.park('inv-1', BigInt.from(500));
+        wallet.park('inv-2', BigInt.from(500));
+        await session.pendingInvoices();
+        await session.declineInvoice(slateId: 'inv-2');
+        final events = <InvoiceEvent>[];
+        final sub = session.invoiceEvents().listen(events.add);
+        wallet.eventSink.add(_event(lepic.WalletEventKind.invoiceWithdrawn));
+        wallet.eventSink.add(
+          _event(lepic.WalletEventKind.invoiceWithdrawn, slateId: 'inv-2'),
+        );
+        await _settle();
+        await sub.cancel();
+        expect(
+          events
+              .where((e) => e.kind == InvoiceEventKind.withdrawn)
+              .map((e) => e.slateId),
+          ['inv-1'],
+        );
       },
     );
 
@@ -384,8 +469,9 @@ void main() {
 
   group('pay, decline and resend', () {
     test(
-      'a matching amount pays with 10 confirmations and no message',
+      'a matching amount pays with the balance\'s confirmations and no message',
       () async {
+        wallet.balanceConfirmations = BigInt.from(3);
         wallet.park('inv-1', BigInt.from(500), message: 'order 42');
         final paid = await session.payInvoice(
           slateId: 'inv-1',
@@ -402,7 +488,7 @@ void main() {
             txId: 9,
           ),
         );
-        expect(wallet.payments.single.minConf, BigInt.from(10));
+        expect(wallet.payments.single.minConf, BigInt.from(3));
         expect(wallet.payments.single.message, isNull);
         expect(await session.paidInvoice(slateId: 'inv-1'), paid);
       },
@@ -416,7 +502,7 @@ void main() {
           isA<WalletError>().having(
             (e) => e.kind,
             'kind',
-            WalletErrorKind.invalidArgument,
+            WalletErrorKind.amountMismatch,
           ),
         ),
       );
@@ -497,11 +583,12 @@ void main() {
           address: ' $_shop ',
           label: long,
         );
-        expect(added, TrustedService(address: _shop, label: long));
+        final since = DateTime.fromMillisecondsSinceEpoch(1790000000000);
+        expect(added, TrustedService(address: _shop, label: long, since: since));
         expect(wallet.senders.single.address, _shop);
         expect(wallet.senders.single.label.length, 64);
         expect(await session.trustedServices(), [
-          TrustedService(address: _shop, label: long),
+          TrustedService(address: _shop, label: long, since: since),
         ]);
       },
     );
@@ -510,8 +597,12 @@ void main() {
       wallet.senders.add(
         const lepic.InvoiceSender(address: _shop, label: 'Shop', addedAtMs: 0),
       );
-      expect(await session.trustedServices(), const [
-        TrustedService(address: _shop, label: 'Shop'),
+      expect(await session.trustedServices(), [
+        TrustedService(
+          address: _shop,
+          label: 'Shop',
+          since: DateTime.fromMillisecondsSinceEpoch(0),
+        ),
       ]);
     });
 
@@ -521,8 +612,12 @@ void main() {
         address: 'shopKey@other.example',
         label: 'Shop 2',
       );
-      expect(await session.trustedServices(), const [
-        TrustedService(address: 'shopKey@other.example', label: 'Shop 2'),
+      expect(await session.trustedServices(), [
+        TrustedService(
+          address: 'shopKey@other.example',
+          label: 'Shop 2',
+          since: DateTime.fromMillisecondsSinceEpoch(1790000000000),
+        ),
       ]);
     });
 

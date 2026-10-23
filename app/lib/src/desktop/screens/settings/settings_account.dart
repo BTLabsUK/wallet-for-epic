@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/lepic_desk_wallet.dart' show deskErrorText;
 import '../../widgets/kit.dart';
+import '../onboarding/unlock_screen.dart' show rememberWho;
+import 'backup.dart';
 import 'dialogs.dart';
 import 'prefs.dart';
 import 'settings_frame.dart';
@@ -25,6 +28,39 @@ class SettingsAccountScreen extends ConsumerStatefulWidget {
 class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
   final _label = TextEditingController();
   bool _filled = false;
+
+  /// Whether this wallet opens at start without its password (Unlock's Remember).
+  bool _remembered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _readRemembered();
+  }
+
+  /// The open wallet's list id; empty in the mock, which answers for its selected wallet.
+  String get _walletId => ref.read(deskProvider).account?.id ?? '';
+
+  Future<void> _readRemembered() async {
+    try {
+      final r = await ref.read(deskApiProvider).isRemembered(_walletId);
+      if (mounted) setState(() => _remembered = r);
+    } on Object {
+      // Unknown: the row stays hidden.
+    }
+  }
+
+  Future<void> _forget() async {
+    try {
+      await ref.read(deskApiProvider).forgetRemembered(_walletId);
+    } on Object catch (e) {
+      if (mounted) showEToast(context, 'Not forgotten', text: deskErrorText(e), tone: ETone.risk);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _remembered = false);
+    showEToast(context, 'Forgotten on this computer', text: 'The next start asks the password.');
+  }
 
   @override
   void dispose() {
@@ -74,10 +110,10 @@ class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
             rows: [
               ESetRow(
                 title: 'Label',
-                text: 'Only shown in this app.',
-                control: SizedBox(
-                  width: 240.u,
+                hint: 'Only shown in this app.',
+                control: ERowControl(
                   child: EInput(
+                    size: EBtnSize.sm,
                     controller: _label,
                     hint: a.name,
                     semanticLabel: 'Label',
@@ -89,43 +125,50 @@ class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
               ),
               ESetRow(
                 title: 'Recovery phrase',
-                text: 'The words that restore this wallet. Keep them private.',
-                control: EButton(label: 'Show phrase…', icon: EIcons.key, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.settingsPhrase)),
+                hint: 'The words that restore this wallet. Keep them private.',
+                control: ERowControl(child: EButton(label: 'Show phrase…', icon: EIcons.key, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.settingsPhrase))),
               ),
               ESetRow(
                 title: 'Recheck balance',
-                text: 'Scans the chain again when the balance looks wrong.',
-                control: EButton(label: 'Recheck…', icon: EIcons.scan, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.settingsRescan)),
+                hint: 'Reads the chain again when the balance looks wrong.',
+                control: ERowControl(child: EButton(label: 'Recheck…', icon: EIcons.scan, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.settingsRescan))),
               ),
             ],
           ),
+          BackupGroup(demo: widget.arg is BackupDemo ? widget.arg as BackupDemo : null),
           ESetGroup(
             title: 'Files',
             rows: [
               _FolderRow(title: 'Wallet folder', path: a.folder),
-              _FolderRow(title: 'App files', text: 'Settings and the log.', path: a.appFolder ?? appFilesDir),
+              _FolderRow(title: 'App files', hint: 'Settings and the log.', path: a.appFolder ?? appFilesDir),
               if (a.network != 'mainnet')
-                ESetRow(title: 'Network', text: 'Set when the wallet was created.', control: ETag(a.network, tone: ETone.warn)),
+                ESetRow(title: 'Network', hint: 'Set when the wallet was created.', control: ETag(a.network, tone: ETone.warn)),
               ESetRow(
                 title: 'Setup assistant',
-                text: 'Walk through node and receiving again. Nothing is lost.',
-                control: EButton(label: 'Run setup…', size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.setup)),
+                hint: 'Walk through node and receiving again. Nothing is lost.',
+                control: ERowControl(child: EButton(label: 'Run setup…', size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.setup))),
               ),
             ],
           ),
           ESetGroup(
             title: 'Security',
             rows: [
+              if (_remembered)
+                ESetRow(
+                  title: 'Remembered on this computer',
+                  hint: 'Opens at start without the password, for 30 days from when it was set. Sends still ask the password. $rememberWho',
+                  control: ERowControl(child: EButton(label: 'Forget this computer', icon: EIcons.lock, size: EBtnSize.sm, onPressed: _forget)),
+                ),
               if (DeskFeatures.changePassword)
                 ESetRow(
                   title: 'Password',
-                  text: 'Unlocks this wallet.',
-                  control: EButton(label: 'Change password…', size: EBtnSize.sm, icon: EIcons.lock, onPressed: () => showChangePasswordDialog(context)),
+                  hint: 'Unlocks this wallet.',
+                  control: ERowControl(child: EButton(label: 'Change password…', size: EBtnSize.sm, icon: EIcons.lock, onPressed: () => showChangePasswordDialog(context))),
                 ),
               ESetRow(
                   title: 'Delete wallet',
-                  text: 'Deletes its keys and database.',
-                  control: EButton(label: 'Delete…', size: EBtnSize.sm, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => showDeleteWalletDialog(context)),
+                  hint: 'Deletes its keys and database.',
+                  control: ERowControl(child: EButton(label: 'Delete…', size: EBtnSize.sm, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => showDeleteWalletDialog(context))),
                 ),
             ],
           ),
@@ -136,35 +179,30 @@ class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
 }
 
 /// A folder: its path in mono with a copy button, and Open folder.
-class _FolderRow extends StatelessWidget {
-  const _FolderRow({required this.title, required this.path, this.text});
+class _FolderRow extends ConsumerWidget {
+  const _FolderRow({required this.title, required this.path, this.hint});
 
   final String title;
-  final String? text;
+  final String? hint;
   final String path;
 
   /// Opens [path] in the system's file manager; a path that is not on disk (the mock) toasts.
-  Future<void> _open(BuildContext context) async {
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
     if (!Directory(path).existsSync()) {
       showEToast(context, 'Folder not found', text: path);
       return;
     }
-    final (cmd, args) = Platform.isWindows ? ('explorer', [path]) : Platform.isMacOS ? ('open', [path]) : ('xdg-open', [path]);
-    try {
-      await Process.start(cmd, args, mode: ProcessStartMode.detached);
-    } on ProcessException {
-      if (context.mounted) showEToast(context, 'Folder not opened', text: path);
-    }
+    if (!await ref.read(deskOpenFolderProvider)(path) && context.mounted) showEToast(context, 'Folder not opened', text: path);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.dc;
     final ts = context.ts;
     return ESetRow(
       title: title,
-      text: text,
-      control: EButton(label: 'Open folder', icon: EIcons.folderOpen, size: EBtnSize.sm, onPressed: () => _open(context)),
+      hint: hint,
+      control: ERowControl(child: EButton(label: 'Open folder', icon: EIcons.folderOpen, size: EBtnSize.sm, onPressed: () => _open(context, ref))),
       below: Row(
         children: [
           Flexible(

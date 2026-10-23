@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../invoices/tx_invoice_block.dart';
 import 'tx_display.dart';
 
 /// One transaction: amount and counterparty, where it stands, its progress, details, proof,
@@ -19,7 +21,9 @@ class TxDetail extends ConsumerStatefulWidget {
 class _TxDetailState extends ConsumerState<TxDetail> {
   bool _cancelling = false;
 
-  String _now(Tx t) => t.immature
+  String _now(Tx t) => t.fromBackup
+      ? 'From backup; the chain was not asked.'
+      : t.immature
       ? 'Confirmed, but a mining reward is spendable only after $coinbaseMaturity confirmations.'
       : switch (t.state) {
           TxState.waitingRecipient =>
@@ -29,7 +33,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 ? 'Waiting for the response file. Finalize when it arrives.'
                 : 'Waiting for the recipient to sign. Nothing leaves the wallet until it is finalized.',
           TxState.posted => 'Posted to the network, waiting for a block.',
-          TxState.confirming => 'In a block, ${t.confirmations} of $minConfirmations confirmations.',
+          TxState.confirming => 'In a block, ${t.confirmations} of ${t.confirmationsNeeded} confirmations.',
           TxState.confirmed => 'Confirmed, ${t.confirmations} confirmations.',
           TxState.cancelled => 'Cancelled.',
         };
@@ -57,8 +61,16 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     final ts = context.ts;
     final t = widget.tx;
     final total = t.amount + (t.incoming ? 0 : t.fee);
-    final cancelable = !t.incoming && (t.state == TxState.waitingRecipient || t.state == TxState.posted);
-    final finalizable = !t.incoming && t.method == TxMethod.file && t.state == TxState.waitingRecipient;
+    // A send can be cancelled while it waits for the recipient, or when the node refused its
+    // post (its outputs stay locked otherwise). Once posted (a Direct HTTP or Tor send is
+    // finalized and posted in one step) it has gone out and shows as sent, never cancellable.
+    // Invoice-flow transactions take their actions from the Invoice block (flow.md §4.4).
+    final cancelable = !t.fromBackup &&
+        !t.isInvoice &&
+        (t.incoming
+            ? t.cancellable && t.state != TxState.cancelled && t.state != TxState.confirmed
+            : (t.cancellable && t.state == TxState.waitingRecipient) || t.notPosted);
+    final finalizable = !t.fromBackup && !t.incoming && !t.isInvoice && t.method == TxMethod.file && t.state == TxState.waitingRecipient;
     final steps = _steps(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,31 +86,39 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 children: [
                   FitMoney(
                     t.incoming ? t.amount : -t.amount,
-                    sign: true,
+                    sign: !txAsked(t),
                     sizes: const [Fs.h2, Fs.h3, Fs.lg, Fs.md],
                     weight: FontWeight.w500,
-                    color: t.incoming && t.state != TxState.cancelled ? c.ok : c.text,
+                    color: t.incoming && t.state != TxState.cancelled && !txAsked(t) ? c.ok : c.text,
                   ),
+                  // Not money yet: the row's caption, by the big amount too (P-1).
+                  if (txAsked(t) && t.state == TxState.waitingRecipient) Text(context.l10n.deskInvUnpaid, style: ts.caption),
                   const SizedBox(height: 2),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: t.incoming ? 'from ' : 'to '),
-                        TextSpan(
-                          text: whoOf(t),
-                          style: whoIsAddress(t) ? ts.mono(size: Fs.xs, color: c.text) : TextStyle(color: c.text),
-                        ),
-                      ],
+                  if (t.foundByScan && t.contactName == null)
+                    Text(t.foundDuring == FoundDuring.restore ? 'restored' : 'found on the chain', style: ts.small)
+                  else if (t.fromBackup && t.counterparty == null)
+                    Text('added from a history backup', style: ts.small)
+                  else
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: t.incoming ? 'from ' : 'to '),
+                          TextSpan(
+                            text: whoOf(t),
+                            style: whoIsAddress(t) ? ts.mono(size: Fs.xs, color: c.text) : TextStyle(color: c.text),
+                          ),
+                        ],
+                      ),
+                      style: ts.small,
                     ),
-                    style: ts.small,
-                  ),
-                  if (whoTip(t) != null) ...[const SizedBox(height: 2), Text(whoTip(t)!, style: ts.small.copyWith(color: c.faint))],
+                  if (whoTip(t) != null && !(t.fromBackup && t.counterparty == null)) ...[const SizedBox(height: 2), Text(whoTip(t)!, style: ts.small.copyWith(color: c.faint))],
                 ],
               ),
             ),
           ],
         ),
         SizedBox(height: Sp.x4),
+        if (!t.isInvoice)
         Container(
           padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: 10.u),
           decoration: BoxDecoration(
@@ -114,7 +134,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ],
           ),
         ),
-        if (t.state != TxState.cancelled) ...[_Sub('Progress'), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
+        // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
+        if (t.isInvoice) TxInvoiceBlock(tx: t),
+        if (t.state != TxState.cancelled && !t.fromBackup && !t.isInvoice) ...[_Sub('Progress'), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
         _Sub('Details'),
         EFacts(labelWidth: 96.u, [
           ('Date', Text(dateTimeOf(t))),
@@ -135,7 +157,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 ],
               ),
             ),
-          ('Method', Text(methodLabel(t.method))),
+          ('Method', Text(t.foundByScan ? '–' : methodLabel(t.method))),
           ('Amount', EMoney(t.amount)),
           if (!t.incoming) ...[('Fee', EMoney(t.fee)), ('Total', EMoney(total, weight: FontWeight.w600))],
           if (t.message != null) ('Message', Text(t.message!)),
@@ -212,7 +234,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     if (t.coinbase || t.foundByScan) {
       final left = coinbaseMaturity - t.confirmations;
       return [
-        _Step(t.coinbase ? 'Mined in a block' : 'Found by a scan', _S.done, hm(Duration.zero)),
+        _Step(t.coinbase ? 'Mined in a block' : foundTexts(t).step, _S.done, hm(Duration.zero), sub: t.coinbase ? null : foundTexts(t).note),
         if (t.coinbase)
           _Step('Spendable', t.immature ? _S.now : _S.done, '', sub: t.immature ? '$left blocks to go' : null)
         else
@@ -236,9 +258,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         'Confirming',
         done ? _S.done : (inBlock ? _S.now : _S.todo),
         inBlock ? hm(const Duration(minutes: 2)) : '',
-        sub: t.state == TxState.confirming ? '${t.confirmations} of $minConfirmations' : null,
+        sub: t.state == TxState.confirming ? '${t.confirmations} of ${t.confirmationsNeeded}' : null,
       ),
-      _Step('Spendable', done ? _S.done : _S.todo, done ? hm(const Duration(minutes: 12)) : ''),
+      _Step('Spendable', done ? _S.done : _S.todo, done ? hm(Duration(minutes: 2 + t.confirmationsNeeded)) : ''),
     ];
   }
 }
@@ -345,19 +367,21 @@ class _Sub extends StatelessWidget {
   );
 }
 
-/// Asks before cancelling an unfinished send.
+/// Asks before cancelling an unfinished send, or an incoming payment the node has not seen.
 Future<bool?> showCancelTxDialog(BuildContext context, Tx t) => showEDialog<bool>(
   context,
   builder: (context) => EDialog(
-    title: 'Cancel this send?',
+    title: t.incoming ? 'Cancel this payment?' : 'Cancel this send?',
     icon: EIcons.cancel,
     tone: ETone.risk,
-    description:
-        '${formatEpic(t.amount)} EPIC to ${whoOf(t)}. The locked amount returns to the balance. '
-        'If the recipient already finalized it, it may still confirm.',
+    description: t.incoming
+        ? '${formatEpic(t.amount)} EPIC from ${whoOf(t)} leaves your balance. The wallet asks the node first and '
+              'refuses if the payment is already in the node’s pool or a block. If the sender posts it later, it may still arrive.'
+        : '${formatEpic(t.amount)} EPIC to ${whoOf(t)}. The locked amount returns to the balance. '
+              'If the recipient already finalized it, it may still confirm.',
     actions: [
       EButton(label: 'Keep', size: EBtnSize.sm, onPressed: () => Navigator.pop(context, false)),
-      EButton(label: 'Cancel send', kind: EBtnKind.danger, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, true)),
+      EButton(label: t.incoming ? 'Cancel payment' : 'Cancel send', kind: EBtnKind.danger, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, true)),
     ],
   ),
 );

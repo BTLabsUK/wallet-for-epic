@@ -9,6 +9,8 @@ import 'api.dart';
 import 'desk_store.dart';
 import 'mock_wallet.dart';
 import 'models.dart';
+import '../../providers.dart' show defaultMinimumConfirmations;
+import '../../relay_directory.dart' show statusSite;
 import '../widgets/kit.dart' show DeskFeatures;
 
 /// The wallet behind the desktop UI. Override with a LEPIC adapter to go live.
@@ -69,6 +71,9 @@ class DeskState {
   );
 }
 
+/// Every write awaits what it reads first and then copies the current [state]: a copy taken
+/// before an await would undo whatever changed meanwhile (a settings save, such as the tour's
+/// seen flag, which the next save of any setting would then write back to the store).
 class DeskController extends Notifier<DeskState> {
   DeskWalletApi get api => ref.read(deskApiProvider);
 
@@ -79,13 +84,18 @@ class DeskController extends Notifier<DeskState> {
   @override
   DeskState build() {
     ref.onDispose(_stopLive);
-    return DeskState(settings: ref.read(deskBootProvider).settings);
+    final settings = ref.read(deskBootProvider).settings;
+    statusSite.on = settings.useStatusSite;
+    return DeskState(settings: settings);
   }
 
-  /// After unlock: starts the listener when [listen] (Settings › Start Epicbox with the wallet),
-  /// the HTTP listener when the opened wallet's Start with the wallet is on, and keeps the status rows and
-  /// lists live until [lock]. The HTTP switch starts as that says on every unlock.
-  Future<void> startLive({required bool listen}) async {
+  /// After unlock: starts every receiving method whose Start with the wallet is on (the opened
+  /// wallet's own [DeskSettings.epicboxAutostart], [DeskSettings.httpAutostart] and
+  /// [DeskSettings.torAutostart], through [DeskApi.startAutostart]) and keeps the status rows
+  /// and lists live until [lock]. The HTTP switch starts as that says on every unlock. [listen]
+  /// is the old app-wide Start Epicbox choice; it is ignored now (the wallet's own setting took
+  /// it over on first read) and goes when the screens stop passing it.
+  Future<void> startLive({bool? listen}) async {
     _stopLive();
     _changes = api.changes().listen((_) {
       // Bursts of events (sync progress) reload the lists once, the status at once.
@@ -94,21 +104,28 @@ class DeskController extends Notifier<DeskState> {
       _reload = Timer(const Duration(milliseconds: 400), () => unawaited(_refreshQuietly()));
     });
     _statusPoll = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_loadStatus()));
-    // The reach, port and autostart are the opened wallet's own: read them from it.
+    // The reach, port, autostart and Tor are the opened wallet's own: read them from it.
     final own = await api.settings();
     final http = DeskFeatures.httpDirect && own.httpAutostart;
-    final s = state.settings.copyWith(publicMode: own.publicMode, httpPort: own.httpPort, httpAutostart: own.httpAutostart, directHttp: http);
+    final s = state.settings.copyWith(
+      publicMode: own.publicMode,
+      httpPort: own.httpPort,
+      httpAutostart: own.httpAutostart,
+      epicboxAutostart: own.epicboxAutostart,
+      torAutostart: own.torAutostart,
+      directHttp: http,
+      tor: own.tor,
+    );
     state = state.copyWith(settings: s);
     await api.saveSettings(s);
     try {
-      if (listen) {
-        await setListening(true);
-      } else if (http) {
-        await setHttp(true);
-      }
+      await api.startAutostart();
     } on Object {
-      // The status row shows the listener down; Receive offers to start it again.
+      // The status rows show what did not start; Receive offers to start it again.
     }
+    // Tor's now-state may have changed with its autostart.
+    final tor = (await api.settings()).tor;
+    state = state.copyWith(settings: state.settings.copyWith(tor: tor));
   }
 
   void _stopLive() {
@@ -137,7 +154,9 @@ class DeskController extends Notifier<DeskState> {
   Future<void> renameWallet(String id, String label) async {
     await api.renameWallet(id, label);
     final open = state.account?.id == id;
-    state = state.copyWith(account: open ? await api.account() : null, wallets: await api.wallets());
+    final account = open ? await api.account() : null;
+    final wallets = await api.wallets();
+    state = state.copyWith(account: account, wallets: wallets);
   }
 
   /// Removes a wallet ([WalletRemoval]); the open one is locked first, and the app shows
@@ -172,7 +191,8 @@ class DeskController extends Notifier<DeskState> {
       final contacts = await a.contacts();
       final nodes = await a.nodes();
       final boxes = await a.epicboxes();
-      if (_changes != null) state = state.copyWith(balance: balance, txs: txs, contacts: contacts, nodes: nodes, epicboxes: boxes, status: await a.status());
+      final status = await a.status();
+      if (_changes != null) state = state.copyWith(balance: balance, txs: txs, contacts: contacts, nodes: nodes, epicboxes: boxes, status: status);
     } on Object {
       // Locked meanwhile.
     }
@@ -189,10 +209,11 @@ class DeskController extends Notifier<DeskState> {
       a.status(),
       a.nodes(),
       a.epicboxes(),
-      a.settings(),
       a.epicboxAddress(),
       a.wallets(),
     ]);
+    // Read last: a save made while the lists loaded (the tour's seen flag) is in it.
+    final settings = await a.settings();
     state = DeskState(
       account: results[0] as WalletAccount,
       balance: results[1] as Balance,
@@ -201,10 +222,20 @@ class DeskController extends Notifier<DeskState> {
       status: results[4] as ServiceStatus,
       nodes: results[5] as List<NodeServer>,
       epicboxes: results[6] as List<EpicboxServer>,
-      settings: results[7] as DeskSettings,
-      epicboxAddress: results[8] as String,
-      wallets: results[9] as List<WalletEntry>,
+      settings: _keepTourSeen(settings),
+      epicboxAddress: results[7] as String,
+      wallets: results[8] as List<WalletEntry>,
     );
+  }
+
+  /// Refresh (Overview, Activity): asks the node now, then reloads everything. Rethrows why the
+  /// node could not be asked; the lists are reloaded either way.
+  Future<void> syncNow() async {
+    try {
+      await api.syncNow();
+    } finally {
+      await refresh();
+    }
   }
 
   /// The app-wide settings (theme, interface scale) before any wallet is open: they apply
@@ -212,7 +243,9 @@ class DeskController extends Notifier<DeskState> {
   Future<void> loadSettings() async {
     if (ref.read(deskStoreProvider) != null) {
       // Read before the first frame (DeskBoot); the API was given them.
-      state = state.copyWith(nodes: await api.nodes(), epicboxes: await api.epicboxes());
+      final nodes = await api.nodes();
+      final epicboxes = await api.epicboxes();
+      state = state.copyWith(nodes: nodes, epicboxes: epicboxes);
       return;
     }
     final s = await api.settings();
@@ -220,11 +253,23 @@ class DeskController extends Notifier<DeskState> {
   }
 
   Future<void> saveSettings(DeskSettings s) async {
+    s = _keepTourSeen(s);
     state = state.copyWith(settings: s);
+    statusSite.on = s.useStatusSite;
     await api.saveSettings(s);
     await ref.read(deskStoreProvider)?.saveSettings(s);
-    if (state.account != null) state = state.copyWith(status: await api.status());
+    if (state.account != null) {
+      final status = await api.status();
+      state = state.copyWith(status: status);
+    }
   }
+
+  /// The tour was seen ([DeskTourController.markSeen], which saves it): the settings held here
+  /// say so, and the next save of any setting carries it.
+  void holdTourSeen() => state = state.copyWith(settings: state.settings.copyWith(tourSeen: true));
+
+  /// [DeskSettings.tourSeen] once true stays true: a copy without it is older than the tour.
+  DeskSettings _keepTourSeen(DeskSettings s) => state.settings.tourSeen && !s.tourSeen ? s.copyWith(tourSeen: true) : s;
 
   Future<void> useNode(String url) => _reopening(() => api.useNode(url));
 
@@ -245,13 +290,24 @@ class DeskController extends Notifier<DeskState> {
       }
       rethrow;
     }
-    state = state.copyWith(status: await api.status());
+    final status = await api.status();
+    state = state.copyWith(status: status);
   }
 
-  /// Starts or stops receiving (Receive › Start listener / Stop receiving).
+  /// Starts or stops receiving (Receive › Start listener / Stop receiving). Transitional: the
+  /// screens move to [setEpicboxListening].
   Future<void> setListening(bool on) async {
     await api.setListening(on);
-    state = state.copyWith(status: await api.status());
+    final status = await api.status();
+    state = state.copyWith(status: status);
+  }
+
+  /// The Epicbox switch (Receive, Settings › Receiving): Epicbox receiving alone, HTTP and Tor
+  /// untouched.
+  Future<void> setEpicboxListening(bool on) async {
+    await api.setEpicboxListening(on);
+    final status = await api.status();
+    state = state.copyWith(status: status);
   }
 
   /// The HTTP listener switch (Settings › Receiving, Receive's Turn on / Turn off / Try again):
@@ -261,12 +317,27 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(settings: s);
     await api.saveSettings(s);
     await api.setHttpListening(on);
-    state = state.copyWith(status: await api.status());
+    final status = await api.status();
+    state = state.copyWith(status: status);
+  }
+
+  /// The one Tor switch (Settings › Privacy, Send's Turn on Tor, Retry, Turn Tor off): saved
+  /// for the open wallet as on now ([DeskSettings.tor]) and at every unlock
+  /// ([DeskSettings.torAutostart]), tor started or stopped with it. What it covers is
+  /// `tor_routes.dart`'s.
+  Future<void> setTor(bool on) async {
+    final s = state.settings.copyWith(tor: on, torAutostart: on);
+    state = state.copyWith(settings: s);
+    if (s.torAutostart != (await api.settings()).torAutostart) await api.saveSettings(s);
+    await api.setTor(on);
+    final status = await api.status();
+    state = state.copyWith(status: status);
   }
 
   Future<void> addNode(NodeServer node) async {
     await api.addNode(node);
-    state = state.copyWith(nodes: await api.nodes());
+    final nodes = await api.nodes();
+    state = state.copyWith(nodes: nodes);
   }
 
   /// Sends in flight: Quit waits for them.
@@ -283,7 +354,9 @@ class DeskController extends Notifier<DeskState> {
     }
     // The lists catch up; a failure here does not change what happened to the payment.
     try {
-      state = state.copyWith(txs: await api.transactions(), balance: await api.balance());
+      final txs = await api.transactions();
+      final balance = await api.balance();
+      state = state.copyWith(txs: txs, balance: balance);
     } on Object {
       // Locked meanwhile; the next refresh shows it.
     }
@@ -292,24 +365,55 @@ class DeskController extends Notifier<DeskState> {
 
   Future<void> cancelTx(int id) async {
     await api.cancelTx(id);
-    state = state.copyWith(txs: await api.transactions());
+    final txs = await api.transactions();
+    state = state.copyWith(txs: txs);
   }
 
-  Future<void> saveContact(Contact c) async {
-    await api.saveContact(c);
-    state = state.copyWith(contacts: await api.contacts());
+  /// The contact's id as stored.
+  Future<String> saveContact(Contact c) async {
+    final id = await api.saveContact(c);
+    final contacts = await api.contacts();
+    state = state.copyWith(contacts: contacts);
+    return id;
   }
 
   Future<void> deleteContact(String id) async {
     await api.deleteContact(id);
-    state = state.copyWith(contacts: await api.contacts());
+    final contacts = await api.contacts();
+    state = state.copyWith(contacts: contacts);
   }
 }
 
 final deskProvider = NotifierProvider<DeskController, DeskState>(DeskController.new);
 
-/// The wallet's outputs (Activity › Outputs). Invalidate to reload.
-final deskOutputsProvider = FutureProvider<List<Output>>((ref) => ref.read(deskApiProvider).outputs());
+/// The confirmations the open wallet's balance counts a coin spendable with (LEPIC's), or the
+/// app's default before there is a balance.
+int deskMinConfirmations(WidgetRef ref) =>
+    ref.watch(deskProvider.select((s) => s.balance?.minConfirmations)) ?? defaultMinimumConfirmations;
+
+/// The open wallet's outputs (the Outputs page, SmartOutputs on Send). Reloads when another
+/// wallet opens or the balance moves; invalidate to reload otherwise.
+final deskOutputsProvider = FutureProvider<List<Output>>((ref) {
+  ref.watch(deskProvider.select((s) => (s.account?.id, s.balance)));
+  return ref.read(deskApiProvider).outputs();
+});
+
+/// The open wallet's Outputs choices (strategy, Split change): the Outputs page sets them,
+/// Send reads them. Reloads when another wallet opens.
+class DeskOutputPrefs extends AsyncNotifier<OutputPrefs> {
+  @override
+  Future<OutputPrefs> build() {
+    ref.watch(deskProvider.select((s) => s.account?.id));
+    return ref.read(deskApiProvider).outputPrefs();
+  }
+
+  Future<void> save(OutputPrefs prefs) async {
+    state = AsyncData(prefs);
+    await ref.read(deskApiProvider).saveOutputPrefs(prefs);
+  }
+}
+
+final deskOutputPrefsProvider = AsyncNotifierProvider<DeskOutputPrefs, OutputPrefs>(DeskOutputPrefs.new);
 
 /// Why the wallet closed by itself (a server change could not reopen it); the app returns to
 /// Unlock and shows it.

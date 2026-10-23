@@ -39,6 +39,73 @@ class DeskStore {
   static const httpKey = 'desk.http';
   static String httpKeyOf(String? walletId) => '$httpKey.$walletId';
 
+  /// Whether Tor is on for the wallet with registry [walletId]; off unless set. The first
+  /// wallet (null) has [torKey], an added one its own key.
+  static const torKey = 'desk.tor';
+  static String torKeyOf(String? walletId) => walletId == null ? torKey : '$torKey.$walletId';
+
+  Future<bool> torOn(String? walletId) async {
+    final j = await readJson(torKeyOf(walletId));
+    return j is Map<String, dynamic> && j['on'] == true;
+  }
+
+  Future<void> saveTorOn(String? walletId, bool on) => writeJson(torKeyOf(walletId), {'on': on});
+
+  /// The one Tor switch (Settings › Privacy), app-wide: every wallet opens with it. Null until
+  /// first set; a wallet then keeps its own older choice ([autostart]'s `tor`).
+  static const torSwitchKey = 'desk.tor_switch';
+
+  Future<bool?> torSwitch() async {
+    final j = await readJson(torSwitchKey);
+    return j is Map<String, dynamic> && j['on'] is bool ? j['on'] as bool : null;
+  }
+
+  Future<void> saveTorSwitch(bool on) => writeJson(torSwitchKey, {'on': on});
+
+  /// The Outputs choices of the wallet with registry [walletId] (strategy, SmartOutputs);
+  /// [OutputPrefs]' defaults unless set. The first wallet (null) has [outputsKey].
+  static const outputsKey = 'desk.outputs';
+  static String outputsKeyOf(String? walletId) => walletId == null ? outputsKey : '$outputsKey.$walletId';
+
+  Future<OutputPrefs> outputPrefs(String? walletId) async {
+    const d = OutputPrefs();
+    final j = await readJson(outputsKeyOf(walletId));
+    if (j is! Map<String, dynamic>) return d;
+    final strategy = SelectionStrategy.values.asNameMap()[j['strategy']];
+    final smart = j['smartOutputs'];
+    return OutputPrefs(strategy: strategy ?? d.strategy, smartOutputs: smart is bool ? smart : d.smartOutputs);
+  }
+
+  Future<void> saveOutputPrefs(String? walletId, OutputPrefs p) =>
+      writeJson(outputsKeyOf(walletId), {'strategy': p.strategy.name, 'smartOutputs': p.smartOutputs});
+
+  /// Start with the wallet for Epicbox and Tor, per wallet. The first wallet (null)
+  /// has [autostartKey], an added one its own key.
+  static const autostartKey = 'desk.autostart';
+  static String autostartKeyOf(String? walletId) => walletId == null ? autostartKey : '$autostartKey.$walletId';
+
+  /// The wallet's Epicbox and Tor autostart. Never saved yet: Epicbox takes the 0.1.0 app-wide
+  /// `epicboxOnStart` choice (on unless turned off) and Tor the wallet's [torOn] (a wallet
+  /// that had Tor on keeps starting it), and that is saved so the choice is the wallet's own
+  /// from then on.
+  Future<AutostartPrefs> autostart(String? walletId) async {
+    final j = await readJson(autostartKeyOf(walletId));
+    if (j is Map<String, dynamic>) {
+      return AutostartPrefs(
+        epicbox: j['epicbox'] is bool ? j['epicbox'] as bool : true,
+        tor: j['tor'] is bool ? j['tor'] as bool : false,
+      );
+    }
+    final prefs = await readJson(prefsKey);
+    final onStart = prefs is Map<String, dynamic> ? prefs['epicboxOnStart'] : null;
+    final migrated = AutostartPrefs(epicbox: onStart is bool ? onStart : true, tor: await torOn(walletId));
+    await saveAutostart(walletId, migrated);
+    return migrated;
+  }
+
+  Future<void> saveAutostart(String? walletId, AutostartPrefs p) =>
+      writeJson(autostartKeyOf(walletId), {'epicbox': p.epicbox, 'tor': p.tor});
+
   Future<HttpPrefs> httpPrefs(String? walletId) async {
     const d = HttpPrefs();
     if (walletId != null) {
@@ -102,10 +169,21 @@ class DeskStore {
   }
 
   /// The app-wide settings. The HTTP reach and port belong to the open wallet ([saveHttpPrefs]),
-  /// so what is saved for the first wallet stays as it is.
+  /// so what is saved for the first wallet stays as it is. [DeskSettings.tourSeen], once saved,
+  /// stays: Show the tour opens it without clearing the flag, so a false here is a stale copy.
   Future<void> saveSettings(DeskSettings s) async {
     final saved = await settings();
-    await writeJson(settingsKey, deskSettingsToJson(s.copyWith(publicMode: saved.publicMode, httpPort: saved.httpPort)));
+    if (saved.tourSeen && !s.tourSeen) logDebug('desk', 'settings save kept tourSeen=true over a stale false');
+    await writeJson(
+      settingsKey,
+      deskSettingsToJson(s.copyWith(publicMode: saved.publicMode, httpPort: saved.httpPort, tourSeen: s.tourSeen || saved.tourSeen)),
+    );
+  }
+
+  /// Saves [DeskSettings.tourSeen] alone, over what is stored now.
+  Future<void> saveTourSeen() async {
+    final json = await readJson(settingsKey);
+    await writeJson(settingsKey, {...?(json is Map<String, dynamic> ? json : null), 'tourSeen': true});
   }
 
   /// The settings screens' choices ([SettingsPrefs.toJson]); Start HTTP with the wallet is the
@@ -115,6 +193,21 @@ class DeskStore {
     final autostart = saved is Map<String, dynamic> ? saved['httpAutostart'] : null;
     await writeJson(prefsKey, {...json, 'httpAutostart': ?autostart});
   }
+}
+
+/// A wallet's Start with the wallet for Epicbox and Tor (HTTP's is in [HttpPrefs]).
+@immutable
+class AutostartPrefs {
+  const AutostartPrefs({this.epicbox = true, this.tor = false});
+
+  final bool epicbox;
+  final bool tor;
+
+  @override
+  bool operator ==(Object other) => other is AutostartPrefs && other.epicbox == epicbox && other.tor == tor;
+
+  @override
+  int get hashCode => Object.hash(epicbox, tor);
 }
 
 /// A wallet's HTTP listener settings.
@@ -149,6 +242,9 @@ Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
   'scale': s.scale,
   'hideAmounts': s.hideAmounts,
   'newLookSeen': s.newLookSeen,
+  'internetGuideSeen': s.internetGuideSeen,
+  'tourSeen': s.tourSeen,
+  'useStatusSite': s.useStatusSite,
   'autoLockMinutes': s.autoLockMinutes,
   'publicMode': s.publicMode,
   'httpPort': s.httpPort,
@@ -161,6 +257,9 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
   final scale = j['scale'];
   final hide = j['hideAmounts'];
   final seen = j['newLookSeen'];
+  final guide = j['internetGuideSeen'];
+  final tour = j['tourSeen'];
+  final site = j['useStatusSite'];
   final lock = j['autoLockMinutes'];
   final public = j['publicMode'];
   final port = j['httpPort'];
@@ -169,6 +268,9 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
     scale: scale is int && deskScales.contains(scale) ? scale : d.scale,
     hideAmounts: hide is bool ? hide : d.hideAmounts,
     newLookSeen: seen is bool ? seen : d.newLookSeen,
+    internetGuideSeen: guide is bool ? guide : d.internetGuideSeen,
+    tourSeen: tour is bool ? tour : d.tourSeen,
+    useStatusSite: site is bool ? site : d.useStatusSite,
     publicMode: public is bool ? public : d.publicMode,
     httpPort: port is int && port > 0 && port < 65536 ? port : d.httpPort,
     // A saved null stays null.
@@ -188,7 +290,9 @@ class DeskBoot {
 
   static Future<DeskBoot> load(DeskStore store) async {
     final prefs = await store.readJson(DeskStore.prefsKey);
-    return DeskBoot(settings: await store.settings(), prefs: prefs is Map<String, dynamic> ? prefs : null);
+    final settings = await store.settings();
+    logDebug('desk', 'settings read at start: tourSeen=${settings.tourSeen}');
+    return DeskBoot(settings: settings, prefs: prefs is Map<String, dynamic> ? prefs : null);
   }
 }
 

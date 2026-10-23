@@ -1,4 +1,4 @@
-# Builds the Windows installer, epic-wallet-<version>-windows-x64-setup.exe, in one go. Run in
+# Builds the Windows installer, epic-cash-desktop-<version>-windows-x64-setup.exe, in one go. Run in
 # PowerShell 7 (pwsh -NoProfile -File) on Windows, in a session without a window: nothing is started.
 #
 # Needs what build_windows.ps1 needs (Flutter, rustup, VS 2022 Build Tools, CMake, Git) plus
@@ -18,7 +18,12 @@ param(
     [string]$Flutter = "$env:USERPROFILE\flutter\bin",
     [string]$Iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     # The built-in node's epic.exe (optional), bundled as bin\epic.exe next to epic_wallet.exe.
-    [string]$NodeBin
+    [string]$NodeBin,
+    # The Tor bundle from tools/fetch-tor.sh win (tor.exe, LICENSE.tor.txt, VERSION), bundled as
+    # bin\tor-bundle next to epic_wallet.exe. Without it the app shows Tor as not included.
+    [string]$TorBundle,
+    # The commit shown beside the version in the app (WFE_BUILD_ID); default: -Source's HEAD.
+    [string]$BuildId
 )
 $ErrorActionPreference = 'Stop'
 $Source = (Resolve-Path $Source).Path
@@ -75,12 +80,18 @@ if ($dumpbin -and $ffi) {
 
 # --- Flutter
 Step 'flutter build windows'
-$ver = (Select-String -Path (Join-Path $app 'pubspec.yaml') -Pattern '^version:\s*(\d+\.\d+\.\d+)\+(\d+)').Matches[0].Groups
-$name = $ver[1].Value; $number = $ver[2].Value
+# pubspec.yaml's YY.MM.patch (a test build adds -rcN) and its build number (https://docs.btlabs.uk/developers/releases/).
+# The exe and the installer carry YY.MM.patch.0: the build number is Android's versionCode and
+# does not fit a VERSIONINFO field (windows\runner\CMakeLists.txt leaves it out).
+$ver = (Select-String -Path (Join-Path $app 'pubspec.yaml') -Pattern '^version:\s*((\d+)\.(\d+)\.(\d+)(?:-rc\d+)?)\+(\d+)').Matches[0].Groups
+$name = $ver[1].Value; $number = $ver[5].Value
+$fileVersion = "$($ver[2].Value).$($ver[3].Value).$($ver[4].Value).0"
 Set-Location $app
 flutter pub get
 if ($LASTEXITCODE) { throw 'pub get failed' }
-flutter build windows --release --target lib/main_desktop.dart --build-name $name --build-number $number
+if (-not $BuildId) { $BuildId = (git -C $Source rev-parse --short=7 HEAD) }
+Write-Output "build id: $BuildId"
+flutter build windows --release --target lib/main_desktop.dart --build-name $name --build-number $number --dart-define=WFE_BUILD_ID=$BuildId
 if ($LASTEXITCODE) { throw 'flutter build windows failed' }
 $rel = Join-Path $app 'build\windows\x64\runner\Release'
 # A failed configure leaves only the exe here (install prefix pointed elsewhere): refuse that.
@@ -91,9 +102,11 @@ foreach ($f in 'epic_wallet.exe', 'flutter_windows.dll', 'lepic_ffi.dll', 'data\
 Step 'checks'
 $info = (Get-Item "$rel\epic_wallet.exe").VersionInfo
 Write-Output "ProductName=$($info.ProductName) CompanyName=$($info.CompanyName) ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
-if ($info.ProductName -ne 'EpicWallet' -or $info.CompanyName -ne 'com.blacktyger' -or $info.ProductVersion -notlike "$name*") {
+if ($info.ProductName -ne 'EpicWallet' -or $info.CompanyName -ne 'com.blacktyger' -or $info.ProductVersion -ne $name) {
     throw 'epic_wallet.exe VersionInfo is not EpicWallet / com.blacktyger / version'
 }
+$numbers = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+if ($numbers -ne $fileVersion) { throw "epic_wallet.exe file version is $numbers, not $fileVersion" }
 $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$rel\flutter_secure_storage_windows_plugin.dll"))
 if (-not $text.Contains('EpicWallet_VGhp')) { throw 'secure-storage prefix EpicWallet_ missing' }
 if ($text.Contains('epic_wallet_VGhp') -or $text.Contains('epic_wallet_lepic_VGhp') -or $text.Contains('epic_wallet_desktop_ui_VGhp')) {
@@ -114,12 +127,24 @@ if ($NodeBin) {
     Write-Output "bundled bin\epic.exe $((Get-FileHash "$rel\bin\epic.exe" -Algorithm SHA256).Hash.ToLower())"
 }
 
+if ($TorBundle) {
+    if (-not (Test-Path "$TorBundle\tor.exe")) { throw "$TorBundle\tor.exe is missing" }
+    if (Test-Path "$rel\bin\tor-bundle") { Remove-Item -Recurse -Force "$rel\bin\tor-bundle" }
+    New-Item -ItemType Directory -Force "$rel\bin\tor-bundle" | Out-Null
+    Copy-Item "$TorBundle\*" "$rel\bin\tor-bundle" -Force
+    Write-Output "bundled bin\tor-bundle: $((Get-Content "$rel\bin\tor-bundle\VERSION" -Raw).Trim()), tor.exe $((Get-FileHash "$rel\bin\tor-bundle\tor.exe" -Algorithm SHA256).Hash.ToLower())"
+} else {
+    Write-Output 'no -TorBundle: Tor shows as not included in this build'
+}
+
 # --- installer
 Step 'Inno Setup'
 $iss = Join-Path $app 'windows\installer\epic_wallet.iss'
 & $Iscc /Qp "/DSourceDir=$rel" "/DOutputDir=$OutDir" "/DAppVersion=$name" $iss
 if ($LASTEXITCODE) { throw 'ISCC failed' }
-$setup = Join-Path $OutDir "epic-wallet-$name-windows-x64-setup.exe"
+$setup = Join-Path $OutDir "epic-cash-desktop-$name-windows-x64-setup.exe"
+$setupVersion = (Get-Item $setup).VersionInfo.FileVersion
+if ($setupVersion -ne $fileVersion) { throw "the installer's file version is $setupVersion, not $fileVersion" }
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 "$hash  $(Split-Path $setup -Leaf)" | Set-Content -Encoding ascii "$setup.sha256"
 Write-Output "Wrote $setup ($((Get-Item $setup).Length) bytes) sha256 $hash"

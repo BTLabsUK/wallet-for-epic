@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/icons.dart';
 import 'package:flutter/widgets.dart' show IconData;
 
-enum DeskSection { overview, activity, send, receive, contacts, settings }
+enum DeskSection { overview, activity, send, receive, invoices, outputs, contacts, settings }
 
 enum DeskRoute {
   // Bare: the screens that open the app.
@@ -25,9 +25,23 @@ enum DeskRoute {
   receive(section: DeskSection.receive),
   importTx(section: DeskSection.receive),
   finalize(section: DeskSection.receive),
+
+  /// Invoices (docs/invoices/flow.md): the To pay and Sent tabs ([InvoicesTab] or a slate id
+  /// to select), the request form (a [Contact] or an invoice address to start from) and the
+  /// review of one invoice (its slate id).
+  invoices(section: DeskSection.invoices),
+  invoiceIssue(section: DeskSection.invoices),
+  invoiceReview(section: DeskSection.invoices),
+  outputs(section: DeskSection.outputs),
   contacts(section: DeskSection.contacts),
   settingsNode(section: DeskSection.settings),
   settingsReceiving(section: DeskSection.settings),
+
+  /// The one Tor switch and the status site (`settings_privacy.dart`).
+  settingsPrivacy(section: DeskSection.settings),
+
+  /// Invoices (docs/invoices/flow.md §1, §2): the invoice address, trusted senders, a new address, time to pay.
+  settingsInvoices(section: DeskSection.settings),
   settingsAppearance(section: DeskSection.settings),
   settingsAccount(section: DeskSection.settings),
   settingsWallets(section: DeskSection.settings),
@@ -56,8 +70,14 @@ const List<(DeskSection, DeskRoute, String, IconData)> deskNav = [
   (DeskSection.activity, DeskRoute.activity, 'Activity', EIcons.activity),
   (DeskSection.send, DeskRoute.send, 'Send', EIcons.send),
   (DeskSection.receive, DeskRoute.receive, 'Receive', EIcons.receive),
+  // Shown only when the wallet supports invoices; the label comes from l10n (deskInvNav).
+  (DeskSection.invoices, DeskRoute.invoices, 'Invoices', EIcons.invoice),
+  (DeskSection.outputs, DeskRoute.outputs, 'Outputs', EIcons.coins),
   (DeskSection.contacts, DeskRoute.contacts, 'Contacts', EIcons.contacts),
 ];
+
+/// The tabs of Invoices: Pay (invoices to pay) and Issue (invoices this wallet issued).
+enum InvoicesTab { pay, issue }
 
 /// Start place: `--dart-define=WFE_DESK_START=<route name>`, unlock by default.
 const String _start = String.fromEnvironment('WFE_DESK_START', defaultValue: 'unlock');
@@ -72,28 +92,54 @@ final deskStartProvider = Provider<DeskRoute>((ref) => deskRouteNamed(_start));
 DeskRoute deskRouteNamed(String name) =>
     DeskRoute.values.firstWhere((r) => r.name == name, orElse: () => DeskRoute.unlock);
 
+/// The place and its history: Back and Forward like a browser. Going to the place already
+/// shown adds nothing; going somewhere new drops the forward places.
 class DeskNav extends Notifier<DeskLocation> {
   final List<DeskLocation> _history = [];
+  final List<DeskLocation> _forward = [];
+
+  /// Older places beyond this are forgotten.
+  static const _keep = 50;
 
   @override
   DeskLocation build() => DeskLocation(ref.read(deskStartProvider));
 
   void go(DeskRoute route, [Object? arg]) {
+    if (route == state.route && arg == state.arg) return;
     _history.add(state);
+    if (_history.length > _keep) _history.removeAt(0);
+    _forward.clear();
     state = DeskLocation(route, arg);
   }
 
   /// Replaces the place without history (after unlock, lock, finishing a flow).
   void reset(DeskRoute route, [Object? arg]) {
     _history.clear();
+    _forward.clear();
     state = DeskLocation(route, arg);
   }
 
   bool get canBack => _history.isNotEmpty;
 
+  bool get canForward => _forward.isNotEmpty;
+
+  /// The previous place; an in-app page with no history goes to Overview.
   void back() {
-    if (_history.isEmpty) return;
+    if (_history.isEmpty) {
+      if (!state.route.bare && state.route != DeskRoute.overview) {
+        _forward.add(state);
+        state = const DeskLocation(DeskRoute.overview);
+      }
+      return;
+    }
+    _forward.add(state);
     state = _history.removeLast();
+  }
+
+  void forward() {
+    if (_forward.isEmpty) return;
+    _history.add(state);
+    state = _forward.removeLast();
   }
 }
 

@@ -7,10 +7,13 @@ import 'dart:io';
 import 'package:epic_wallet/src/desktop/app/screens.dart';
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
+import 'package:epic_wallet/src/desktop/data/phrase_check.dart' show phraseFingerprint;
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
+import 'package:epic_wallet/src/network.dart' show defaultEpicboxHost;
+import 'package:epic_wallet/src/wallet_registry.dart' as reg;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +47,17 @@ class _StrictSession extends core.FakeWalletSession {
   }
 }
 
+/// Holds every split at [gate] until it is completed: a payment under way.
+class _SlowSplit extends _StrictSession {
+  Completer<void>? gate;
+
+  @override
+  Future<core.SelfSentTx> splitOutputs({required int outputs, required BigInt minimumConfirmations}) async {
+    await gate?.future;
+    return super.splitOutputs(outputs: outputs, minimumConfirmations: minimumConfirmations);
+  }
+}
+
 /// Opens like LEPIC, except: a config [refuse] picks fails, and [gate] holds every open.
 class _Opens extends core.FakeWalletService {
   _Opens() : super(password: _password, session: _StrictSession());
@@ -59,9 +73,27 @@ class _Opens extends core.FakeWalletService {
   }
 }
 
+/// Accepts a second phrase besides [phrase], as LEPIC accepts any valid one.
+class _TwoPhrases extends core.FakeWalletService {
+  _TwoPhrases({core.FakeWalletSession? session}) : super(password: _password, session: session ?? _StrictSession());
+
+  static const other = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+
+  int creates = 0;
+
+  @override
+  bool validateMnemonic({required String phrase}) => phrase == this.phrase || phrase == other;
+
+  @override
+  Future<core.WalletSession> create({required core.WalletConfig config, String? mnemonic, required String password}) {
+    creates++;
+    return super.create(config: config, mnemonic: mnemonic, password: password);
+  }
+}
+
 /// Records every config [open] was given.
-class _Recording extends core.FakeWalletService {
-  _Recording() : super(password: _password, session: _StrictSession());
+class _Recording extends _TwoPhrases {
+  _Recording();
 
   final List<core.WalletConfig> opened = [];
 
@@ -86,9 +118,9 @@ class _GatedScan extends _StrictSession {
   final Completer<void> gate = Completer<void>();
 
   @override
-  Stream<core.ScanProgress> scan({BigInt? startHeight}) async* {
+  Stream<core.ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false}) async* {
     await gate.future;
-    yield* super.scan(startHeight: startHeight);
+    yield* super.scan(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed);
   }
 }
 
@@ -181,9 +213,79 @@ void main() {
       expect(service.session.scanCalls, 1);
     });
 
-    test('words are checked against the BIP-39 list', () async {
-      expect(await wallet.checkPhraseWord('abandon'), isTrue);
-      expect(await wallet.checkPhraseWord('h4rbor'), isFalse);
+    test('the phrase check asks the wallet core, lower-cased and trimmed', () {
+      expect(wallet.checkPhrase(service.phrase.toUpperCase().split(' ')), isTrue);
+      expect(wallet.checkPhrase(['abandon', 'h4rbor']), isFalse);
+    });
+
+    group('a phrase that is already here', () {
+      late _TwoPhrases two;
+      final words = core.FakeWalletService().phrase.split(' ');
+      final fp = phraseFingerprint(words.join(' '));
+
+      setUp(() async {
+        await wallet.dispose();
+        two = _TwoPhrases();
+        wallet = make(two);
+      });
+
+      Future<List<reg.WalletEntry>> listed() async => (await wallet.registry()).list();
+
+      test('create keeps the fingerprint in the list; restoring that phrase finds the wallet and makes nothing', () async {
+        await wallet.createWallet(name: 'Main', password: _password);
+        expect((await listed()).single.phraseFingerprint, fp);
+        expect(two.creates, 1);
+        final same = await wallet.walletWithPhrase([for (final w in words) ' ${w.toUpperCase()}']);
+        expect(same?.name, 'Main');
+        expect(same?.id, (await listed()).single.id);
+        final error = await wallet.restoreWallet(password: _password, phrase: words).then<Object?>((_) => null, onError: (Object e) => e);
+        expect(error, isA<DeskError>());
+        expect((error as DeskError).sameWallet?.name, 'Main');
+        expect(error.message, isNot(contains(fp)), reason: 'the fingerprint is never shown');
+        expect(two.creates, 1, reason: 'nothing was made');
+        expect(await listed(), hasLength(1));
+        expect(await wallet.wallets(), hasLength(1));
+      });
+
+      test('restore keeps the fingerprint; the same phrase again is refused, a different one restores', () async {
+        await wallet.restoreWallet(name: 'Old', password: _password, phrase: words);
+        expect((await listed()).single.phraseFingerprint, fp);
+        await expectLater(
+          wallet.restoreWallet(password: _password, phrase: words),
+          throwsA(isA<DeskError>().having((e) => e.sameWallet?.name, 'sameWallet', 'Old')),
+        );
+        expect(await wallet.walletWithPhrase(_TwoPhrases.other.split(' ')), isNull);
+        await wallet.restoreWallet(name: 'Other', password: _password, phrase: _TwoPhrases.other.split(' '));
+        expect(two.creates, 2);
+        final all = await listed();
+        expect(all.map((e) => e.label), ['Old', 'Other']);
+        expect(all.map((e) => e.phraseFingerprint).toSet(), hasLength(2));
+        expect(all.last.phraseFingerprint, phraseFingerprint(_TwoPhrases.other));
+        expect((await wallet.wallets()).last.current, isTrue, reason: 'the new wallet is the selected one');
+      });
+
+      test('a phrase that is not valid is never looked up', () async {
+        await wallet.createWallet(name: 'Main', password: _password);
+        expect(await wallet.walletWithPhrase(['abandon', 'h4rbor']), isNull);
+      });
+
+      test('a wallet listed before fingerprints were kept is not matched: the known gap', () async {
+        await wallet.createWallet(name: 'Main', password: _password);
+        await wallet.dispose();
+        // As the list of a build before this fix: the entry without the field.
+        final file = File('${support.path}${Platform.pathSeparator}${reg.WalletRegistry.fileName}');
+        final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        for (final w in (json['wallets'] as List).cast<Map<String, dynamic>>()) {
+          expect(w.remove('phraseFingerprint'), fp);
+        }
+        await file.writeAsString(jsonEncode(json));
+        wallet = make(two);
+        expect((await listed()).single.phraseFingerprint, isNull);
+        expect(await wallet.walletWithPhrase(words), isNull, reason: 'no fingerprint, no address helper in the core: not caught');
+        await wallet.restoreWallet(name: 'Again', password: _password, phrase: words);
+        expect(two.creates, 2, reason: 'the duplicate is made, as before the fix');
+        expect((await listed()).last.phraseFingerprint, fp, reason: 'the restored copy carries one from now on');
+      });
     });
   });
 
@@ -219,14 +321,78 @@ void main() {
     });
   });
 
+  group('the Epicbox server of an install that never saved one', () {
+    test('a wallet in the first folder keeps the server 0.1.0 used, and it is saved', () async {
+      service.existingWallets.add(await walletDir(core.Chain.mainnet));
+      expect((await wallet.status()).epicbox.domain, 'epicbox.stackwallet.com');
+      expect(secrets.values['app.relay.mainnet'], 'epicbox.stackwallet.com');
+    });
+
+    test('a wallet in wallets.json keeps it too', () async {
+      await wallet.createWallet(name: 'Main', password: _password);
+      await wallet.createWallet(name: 'Second', password: _password);
+      secrets.values.remove('app.relay.mainnet');
+      service.existingWallets.remove(await walletDir(core.Chain.mainnet));
+      final again = make(service);
+      addTearDown(again.dispose);
+      expect((await again.status()).epicbox.domain, 'epicbox.stackwallet.com');
+    });
+
+    test('a fresh install starts on the new default and keeps it once a wallet exists', () async {
+      expect((await wallet.status()).epicbox.domain, 'epicbox.epiccash.com');
+      await wallet.createWallet(name: 'Main', password: _password);
+      final again = make(service);
+      addTearDown(again.dispose);
+      expect((await again.status()).epicbox.domain, 'epicbox.epiccash.com');
+    });
+
+    test('a saved server is left alone', () async {
+      secrets.values['app.relay.mainnet'] = 'epicbox.epicnet.us';
+      service.existingWallets.add(await walletDir(core.Chain.mainnet));
+      expect((await wallet.status()).epicbox.domain, 'epicbox.epicnet.us');
+    });
+  });
+
   group('reading', () {
     setUp(created);
+
+    test('Total is the core\'s: one 100 EPIC output sending 1 is 100, then 98.99, never 199', () async {
+      const epic = 100000000;
+      final s = service.session;
+      core.WalletSummary summary({required int total, int spendable = 0, int confirming = 0, int finalizing = 0, int locked = 0}) => core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500000),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.from(total),
+        spendable: BigInt.from(spendable),
+        awaitingConfirmation: BigInt.from(confirming),
+        awaitingFinalization: BigInt.from(finalizing),
+        immature: BigInt.zero,
+        locked: BigInt.from(locked),
+        validatedWithNode: true,
+      );
+      // As LEPIC reports a pending send: the input locked, the change awaiting finalization
+      // (not in the total) until the refresh that finds it on chain marks the input spent.
+      s.summaryValue = summary(total: 100 * epic, locked: 100 * epic, finalizing: 99 * epic - 800000);
+      await wallet.syncNow();
+      final pending = await wallet.balance();
+      expect(pending.total, 100 * epic);
+      expect(pending.total, lessThan(199 * epic));
+      // Mined: the input spent, the change confirming.
+      s.summaryValue = summary(total: 99 * epic - 800000, confirming: 99 * epic - 800000);
+      await wallet.syncNow();
+      expect((await wallet.balance()).total, 99 * epic - 800000);
+      // The core's figure wins over the parts.
+      s.summaryValue = summary(total: 7, spendable: 5);
+      await wallet.syncNow();
+      expect((await wallet.balance()).total, 7);
+      expect(const Balance(spendable: 5, awaitingConfirmation: 1, locked: 2, awaitingFinalization: 9, immature: 3).total, 11);
+    });
 
     test('balance and history map onto the UI types', () async {
       final s = service.session;
       s.summaryValue = core.WalletSummary(
         lastConfirmedHeight: BigInt.from(2500000),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
         total: BigInt.from(700),
         spendable: BigInt.from(500),
         awaitingConfirmation: BigInt.from(100),
@@ -264,7 +430,8 @@ void main() {
       expect(st.node.url, 'https://node.btlabs.uk');
       expect(st.nodeHeight, 2500000);
       expect(st.nodeHealth, ServiceHealth.ok);
-      expect(st.epicbox.domain, 'epicbox.stackwallet.com');
+      // Made on a fresh install: the new default.
+      expect(st.epicbox.domain, defaultEpicboxHost);
       expect(st.epicboxHealth, ServiceHealth.off);
       expect(st.syncProgress, isNull);
       expect(await wallet.outputs(), isEmpty);
@@ -295,18 +462,44 @@ void main() {
 
     test('contacts round trip, favourites kept by the app', () async {
       await wallet.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
-      final cs = await wallet.contacts();
+      final cs = (await wallet.contacts()).where((c) => c.name != 'BT Labs');
       expect(cs.single.name, 'Ann');
       expect(cs.single.favourite, isTrue);
       await wallet.deleteContact(cs.single.id);
-      expect(await wallet.contacts(), isEmpty);
+      expect((await wallet.contacts()).map((c) => c.name), ['BT Labs']);
     });
 
+    test('Refresh asks the node now and says when it did not answer', () async {
+      final s = service.session;
+      final before = s.refreshCalls;
+      s.summaryValue = core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500001),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.from(900),
+        spendable: BigInt.from(900),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+      );
+      await wallet.syncNow();
+      expect(s.refreshCalls, before + 1);
+      expect((await wallet.balance()).spendable, 900);
+
+      s.refreshError = const core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'down');
+      await expectLater(wallet.syncNow(), throwsA(isA<DeskError>()));
+      expect((await wallet.status()).nodeHealth, ServiceHealth.down);
+
+      s.refreshError = null;
+      await wallet.syncNow();
+      await wallet.lock();
+      await expectLater(wallet.syncNow(), throwsA(isA<DeskError>()));
+    });
+
+    // Tor is real now (tor_direct_test.dart), and the password change (change_password_test.dart).
     test('hidden features throw instead of faking', () async {
-      expect(() => wallet.torAddress(), throwsUnsupportedError);
       expect(() => wallet.exportProof(1), throwsUnsupportedError);
-      expect(() => wallet.changePassword(_password, 'another-pass'), throwsUnsupportedError);
-      expect(() => wallet.send(const SendRequest(method: TxMethod.tor, amount: 1, to: 'http://x.onion')), throwsUnsupportedError);
     });
   });
 
@@ -315,7 +508,7 @@ void main() {
       await created();
       service.session.summaryValue = core.WalletSummary(
         lastConfirmedHeight: BigInt.from(2500000),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
         total: BigInt.from(100000000),
         spendable: BigInt.from(100000000),
         awaitingConfirmation: BigInt.zero,
@@ -328,8 +521,9 @@ void main() {
 
     test('fee, max and an Epicbox send', () async {
       expect(await wallet.estimateFee(1000), service.session.fee.toInt());
-      final (max, fee) = await wallet.estimateMax();
-      expect(max + fee, 100000000);
+      final max = await wallet.estimateMax();
+      expect(max.amount + max.fee, 100000000);
+      expect(max.locked, greaterThan(0));
       final to = '${'1' * 52}@epicbox.epiccash.com';
       expect(await wallet.send(const SendRequest(method: TxMethod.epicbox, amount: 1000, to: 'nope')), isA<SendFailed>());
       final r = await wallet.send(SendRequest(method: TxMethod.epicbox, amount: 1000, to: to, message: ' lunch '));
@@ -622,6 +816,38 @@ void main() {
       await expectLater(w.renameWallet(id, 'x' * 33), throwsA(isA<DeskError>()));
     });
 
+    test('wallets made without a name are Wallet 1, 2, 3, the next free number after a rename or removal', () async {
+      await w.createWallet(password: _password);
+      await w.createWallet(password: _password);
+      await w.restoreWallet(password: _password, phrase: _TwoPhrases.other.split(' '));
+      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Wallet 2', 'Wallet 3']);
+      final second = (await w.wallets())[1].id;
+      await w.renameWallet(second, 'Savings');
+      await w.createWallet(password: _password);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Savings', 'Wallet 3', 'Wallet 2']);
+      await w.removeWallet((await w.wallets())[2].id, WalletRemoval.list);
+      await w.createWallet(password: _password);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Savings', 'Wallet 2', 'Wallet 3']);
+    });
+
+    test('a wallet added while another is open is the one Unlock offers and the one opened next start', () async {
+      await w.createWallet(password: _password);
+      await w.unlock(_password);
+      await w.createWallet(password: _password);
+      final added = rec.createdConfig!.walletId!;
+      final fresh = make(rec);
+      addTearDown(fresh.dispose);
+      expect((await fresh.wallets()).where((e) => e.current).single.id, added, reason: 'the registry lastUsedId is the new wallet');
+      await w.lock();
+      final current = (await w.wallets()).where((e) => e.current).single;
+      expect((current.id, current.name), (added, 'Wallet 2'));
+      expect(await w.unlock(_password), isTrue);
+      expect(rec.opened.last.walletId, added);
+      final again = make(rec);
+      addTearDown(again.dispose);
+      expect((await again.wallets()).where((e) => e.current).single.id, added);
+    });
+
     test('remove from list keeps every file; Add back returns it under its name', () async {
       await w.createWallet(name: 'Main', password: _password);
       await w.createWallet(name: 'Savings', password: _password);
@@ -742,7 +968,7 @@ void main() {
       final ws = await w.wallets();
       expect(ws.map((e) => e.name), ['Main', 'Savings']);
       expect(ws.where((e) => e.current).single.id, 'legacy-mainnet');
-      await w.restoreWallet(name: 'Third', password: _password, phrase: rec.phrase.split(' '));
+      await w.restoreWallet(name: 'Third', password: _password, phrase: _TwoPhrases.other.split(' '));
       expect((await w.wallets()).where((e) => e.current).single.id, 'legacy-mainnet');
     });
 
@@ -765,25 +991,25 @@ void main() {
       await w.selectWallet('legacy-mainnet');
       expect(await w.unlock(_password), isTrue);
       await w.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
-      expect((await w.contacts()).single.favourite, isTrue);
+      Future<Contact> ann() async => (await w.contacts()).singleWhere((c) => c.name == 'Ann');
+      expect((await ann()).favourite, isTrue);
       expect(await secrets.read('desk.favourites'), isNotNull);
       await w.selectWallet(id);
       expect(await w.unlock(_password), isTrue);
-      expect((await w.contacts()).single.favourite, isFalse, reason: 'wallet 2 has not marked it');
+      expect((await w.contacts()).where((c) => c.name == 'Ann').single.favourite, isFalse, reason: 'wallet 2 has not marked it');
       expect(await secrets.read('desk.favourites.$id'), isNull);
       final firstFavourites = await secrets.read('desk.favourites');
-      await w.saveContact(Contact(id: (await w.contacts()).single.id, name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      await w.saveContact(Contact(id: (await ann()).id, name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
       expect(await secrets.read('desk.favourites.$id'), isNotNull);
       expect(await secrets.read('desk.favourites'), firstFavourites);
     });
 
     test('a scan that ends after a switch clears the flag of the wallet it ran for', () async {
       final session = _GatedScan();
-      final g = _Recording();
-      final gw = make(core.FakeWalletService(password: _password, session: session));
+      final gw = make(_TwoPhrases(session: session));
       addTearDown(gw.dispose);
       await gw.createWallet(name: 'Main', password: _password);
-      await gw.restoreWallet(name: 'Savings', password: _password, phrase: g.phrase.split(' '));
+      await gw.restoreWallet(name: 'Savings', password: _password, phrase: _TwoPhrases.other.split(' '));
       final id = (await gw.wallets()).last.id;
       expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('scanPending', true));
       expect(await gw.unlock(_password), isTrue); // Savings: the scan starts and waits
@@ -865,6 +1091,59 @@ void main() {
     });
   });
 
+  group('payments under way', () {
+    late _SlowSplit session;
+
+    setUp(() async {
+      session = _SlowSplit()..gate = Completer<void>();
+      service = core.FakeWalletService(password: _password, session: session);
+      await wallet.dispose();
+      wallet = make(service);
+      await created();
+    });
+
+    test('a lock waits for a split under way, and no payment starts while it waits', () async {
+      final disposed = session.disposeCalls;
+      final split = wallet.splitOutputs(2).then<Object?>((v) => v, onError: (Object e) => e);
+      await Future<void>.delayed(Duration.zero);
+      expect(wallet.busy, isTrue);
+      var locked = false;
+      final lock = wallet.lock().then((_) => locked = true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(locked, isFalse, reason: 'the split still runs');
+      expect(session.disposeCalls, disposed);
+      await expectLater(
+        wallet.send(const SendRequest(method: TxMethod.file, amount: 100000000)),
+        throwsA(isA<DeskError>().having((e) => e.locked, 'locked', isTrue)),
+      );
+      session.gate!.complete();
+      await split;
+      await lock;
+      expect(locked, isTrue);
+      expect(wallet.busy, isFalse);
+      expect(session.disposeCalls, disposed + 1);
+    });
+
+    test('closing the app waits for a payment only up to closeWait', () async {
+      final quick = LepicDeskWallet(
+        service: service,
+        walletDir: walletDir,
+        secrets: secrets,
+        filesDir: () async => files,
+        nodePoll: const Duration(hours: 1),
+        closeWait: const Duration(milliseconds: 50),
+      );
+      expect(await quick.unlock(_password), isTrue);
+      final disposed = session.disposeCalls;
+      unawaited(quick.splitOutputs(2).then<Object?>((v) => v, onError: (Object e) => e));
+      await Future<void>.delayed(Duration.zero);
+      expect(quick.busy, isTrue);
+      await quick.dispose().timeout(const Duration(seconds: 5));
+      expect(session.disposeCalls, disposed + 1, reason: 'locked though the split never finished');
+      session.gate!.complete();
+    });
+  });
+
   group('hidden features', () {
     Future<void> pump(WidgetTester tester, DeskRoute route) async {
       tester.view.physicalSize = const Size(1280, 900);
@@ -896,37 +1175,42 @@ void main() {
       await pump(tester, DeskRoute.settingsNode);
       expect(find.text('All wallets'), findsOneWidget);
       expect(find.text('Sync in background'), findsNothing);
-      expect(find.textContaining('last block'), findsNothing);
+      // "last block" is no longer hidden: the node card prints it only from a real
+      // answer (the status directory's tip age, or a node's header time).
       await done(tester);
     });
 
-    testWidgets('receiving has the HTTP listener, no Tor', (tester) async {
+    testWidgets('receiving has HTTP receiving; the Tor switch is in Privacy as DeskFeatures.tor says', (tester) async {
       await pump(tester, DeskRoute.settingsReceiving);
-      expect(find.text('HTTP listener'), findsOneWidget);
-      expect(find.text('Tor'), findsNothing);
+      expect(find.text('HTTP receiving'), findsOneWidget);
+      expect(find.text('Tor receiving'), findsNothing);
+      await done(tester);
+      await pump(tester, DeskRoute.settingsPrivacy);
+      expect(find.byKey(const ValueKey('privacy-tor-switch')), DeskFeatures.tor ? findsOneWidget : findsNothing);
       await done(tester);
     });
 
-    testWidgets('send has Direct (HTTP only), no Dandelion++', (tester) async {
+    testWidgets('send has Epicbox, Direct and File (an onion is a Direct send), no Dandelion++', (tester) async {
       await pump(tester, DeskRoute.send);
       expect(find.text('Direct'), findsOneWidget);
+      expect(find.text('Tor'), findsNothing, reason: 'no Tor method of its own');
       expect(find.textContaining('Dandelion'), findsNothing);
       await done(tester);
     });
 
-    testWidgets('receive has the HTTP address, no Tor address', (tester) async {
+    testWidgets('receive has the HTTP address with Tor off (Direct over Tor shows only with it on)', (tester) async {
       await pump(tester, DeskRoute.receive);
       expect(find.text('HTTP address'), findsOneWidget);
-      expect(find.text('Tor address'), findsNothing);
+      expect(find.text('Direct, Tor address'), findsNothing);
       await done(tester);
     });
 
-    testWidgets('activity has no Outputs tab; account no password change', (tester) async {
+    testWidgets('activity has one tab (Outputs is a page); account changes the password as DeskFeatures says', (tester) async {
       await pump(tester, DeskRoute.activity);
-      expect(find.text('Outputs'), findsNothing);
+      expect(find.text('Transactions'), findsNothing);
       await done(tester);
       await pump(tester, DeskRoute.settingsAccount);
-      expect(find.text('Change password…'), findsNothing);
+      expect(find.text('Change password…'), DeskFeatures.changePassword ? findsOneWidget : findsNothing);
       expect(find.text('Delete…'), findsOneWidget);
       await done(tester);
     });

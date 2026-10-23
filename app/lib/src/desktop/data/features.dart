@@ -18,28 +18,34 @@
 /// history a scan rebuilds. Mainnet only; no settings carried over, no old-folder
 /// delete (–) and no blockchain data copy.
 ///   - Welcome: "Import wallets". Route importWallets.
-///   - All wallets: "Import" and "Import wallets…".
+///   - All wallets: the "Import" card.
 /// dataFolder (A15): Welcome › Advanced › App data folder.
 /// testNetworks (A06 "any network each"): Welcome › Advanced › Network. Mainnet only.
-/// httpDirect (G01–G06, J04, on): Send › Direct (HTTP), with a question before plain HTTP
-///   to another computer; Receive's HTTP address; Settings › Receiving › HTTP listener (off by
+/// httpDirect (G01–G06, J04, on): Send › HTTP, with a question before plain HTTP
+///   to another computer; Receive's HTTP address; Settings › Receiving › HTTP receiving (off by
 ///   default), Reachable (Local only / From the internet, through its guide), Port and Start with
 ///   the wallet; the status card's HTTP line; HTTP addresses in contacts. No resend over HTTP
 ///   yet: a send nobody answered waits in Activity to be cancelled.
-/// tor (G07–G12): Send › Direct › Tor, Receive's onion address, Settings › Receiving ›
-///   Advanced › Tor, the status card's Tor line.
+/// tor (G07–G12): Send › Tor (an onion pasted anywhere switches there; Turn on Tor receiving
+///   while off), Receive's Tor address with Copy and QR,
+///   Settings › Receiving › Tor receiving (per wallet, off by default, its state and Retry),
+///   the status card's and Overview's Tor line, .onion addresses in contacts, the Help topic.
+///   Needs the bundled tor (bin/tor-bundle beside the app, tools/fetch-tor.sh); without it
+///   the row says "Not in this build" and its switch is disabled.
 /// builtInNode (–, on): Setup › Node's "Built-in node" card (off by default),
 ///   Settings › Node's "This computer" option, Overview's "Start node". Needs the bundled `epic`
 ///   (bin/epic beside the app); without it turning the node on says so. The blockchain data
 /// offer and the head start are not built.
 /// nodeBackground: Settings › Node's "Sync in background" for the built-in node.
-/// coins (I05): Activity › Outputs tab.
+/// coins (I05, on): the Outputs page (sidebar), Split and Consolidate.
 /// dandelion (H04): Send's Dandelion++ switch and the review's Privacy line.
-/// rescanRepair (A16): Rescan's "Delete unconfirmed transactions".
-/// stopScan: Rescan's Stop (a LEPIC scan runs to its end).
+/// rescanRepair (A16, on): Rescan's "Delete unconfirmed" (LEPIC's scan delete_unconfirmed)
+///   and the result's counts.
+/// stopScan (on): Rescan's Stop, which ends the LEPIC scan at its next page (cancel_scan).
 /// nodeBlockTime (C04): "last block … ago" on the node status line.
 /// paymentProofs (I08): Transaction details › Export proof.
-/// changePassword: Settings › This wallet › Change password (LEPIC has no password change).
+/// changePassword (on): Settings › This wallet › Change password (LEPIC's change_password);
+///   forgets the wallet's remembered password.
 /// walletProcesses (A20, dropped): Unlock's "Looking for wallet processes" stage and the
 ///   kill-process dialog (LEPIC runs in-process).
 ///
@@ -55,16 +61,16 @@ abstract final class DeskFeatures {
   static const bool dataFolder = false;
   static const bool testNetworks = false;
   static const bool httpDirect = true;
-  static const bool tor = false;
+  static const bool tor = true;
   static const bool builtInNode = true;
   static const bool nodeBackground = false;
-  static const bool coins = false;
+  static const bool coins = true;
   static const bool dandelion = false;
-  static const bool rescanRepair = false;
-  static const bool stopScan = false;
+  static const bool rescanRepair = true;
+  static const bool stopScan = true;
   static const bool nodeBlockTime = false;
   static const bool paymentProofs = false;
-  static const bool changePassword = false;
+  static const bool changePassword = true;
   static const bool walletProcesses = false;
   static const bool languages = false;
   static const bool fiatPrice = false;

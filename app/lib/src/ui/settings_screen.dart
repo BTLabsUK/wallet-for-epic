@@ -1,3 +1,6 @@
+import '../app_info.dart';
+import '../app_version.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,19 +11,30 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../network.dart';
 import '../price.dart';
+import '../phone_tor.dart';
 import '../providers.dart';
 import '../push.dart';
+import '../push_controller.dart';
+import '../push_registration.dart';
+import '../server_switch.dart';
 import '../settings.dart';
 import '../slate_files.dart';
+import '../smart_outputs.dart' show OutputLabel, outputWord;
+import '../tor_phone.dart';
+import '../tor_routes.dart';
 import '../updater.dart';
 import '../wallet_service.dart';
 import 'backup_screen.dart';
 import 'common.dart';
 import 'contacts_screen.dart';
+import 'outputs_screen.dart';
 import 'demo_screens.dart' show endDemo;
 import 'feedback_screen.dart';
 import 'help_screen.dart';
+import 'info_hint.dart';
 import 'launch_screen.dart';
+import 'licences_screen.dart';
+
 import 'pin.dart';
 import 'restore_screen.dart'
     show ScanSlotLine, mainnetFirstDay, mainnetHeightForDate;
@@ -28,8 +42,10 @@ import 'settings_history.dart';
 import 'settings_invoices.dart';
 import 'settings_pin.dart';
 import 'theme/advanced.dart';
+import 'theme/brand.dart' show BrandLockup, BrandVariant;
 import 'theme/tokens.dart';
 import 'setup_screen.dart';
+import 'tor_ui.dart';
 
 /// The project's source code.
 const String projectRepoUrl = 'https://github.com/blacktyger/wallet-for-epic';
@@ -51,28 +67,48 @@ final _biometricsProvider =
       return (available: available, enabled: enabled);
     });
 
-/// The app version: the installed package's on Android, else the one this build was made
-/// from (`pubspec.yaml`, passed in by `flutter build`). Null when neither is known.
+/// The app version and the core's: the installed package's on Android, else the one this
+/// build was made from (`pubspec.yaml`, passed in by `flutter build`), with the build's commit
+/// when the release script passed one: `26.10.0 · core 0.1.0 (ba10dec)`. Null when neither is
+/// known.
 final appVersionProvider = FutureProvider<String?>((ref) async {
   final platform = ref.watch(updatePlatformProvider);
   if (platform != null) {
     try {
       final app = await platform.installedApp();
-      return '${app.versionName} (${app.versionCode})';
+      return _withCore(app.versionName);
     } catch (error) {
       // Fall back to the build's own version.
       logInfo('app', 'installed version unknown: $error');
     }
   }
   const name = String.fromEnvironment('FLUTTER_BUILD_NAME');
-  const number = String.fromEnvironment('FLUTTER_BUILD_NUMBER');
   if (name.isEmpty) return null;
-  return number.isEmpty ? name : '$name ($number)';
+  return _withCore(name);
 });
 
+String _withCore(String name) => withBuildId(withCoreVersion(name));
+
 /// App settings: network, display, security, history backup, wallet and about.
+/// Opens Settings at its Privacy section, where the Tor switch is.
+Future<void> openPrivacySettings(BuildContext context) => Navigator.of(context)
+    .push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SettingsScreen(privacy: true),
+      ),
+    );
+
+/// The key of Settings' Privacy header, for tests.
+const Key settingsPrivacyKey = ValueKey('settings-privacy');
+
+/// The key of the push notifications switch, for tests.
+const Key settingsPushKey = ValueKey('settings-push');
+
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.privacy = false});
+
+  /// Opens scrolled to the Privacy section.
+  final bool privacy;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -80,6 +116,43 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
+
+  final GlobalKey _privacy = GlobalKey();
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.privacy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showPrivacy());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the Privacy section to the top. The list builds rows as they come near, so it
+  /// steps down a screen at a time until the section exists.
+  Future<void> _showPrivacy() async {
+    for (var i = 0; i < 20; i++) {
+      if (!mounted) return;
+      final target = _privacy.currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(target);
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position;
+      if (p.pixels >= p.maxScrollExtent) return;
+      _scroll.jumpTo(
+        (p.pixels + p.viewportDimension).clamp(0, p.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
 
   void _say(String message, {required NoticeLevel level}) {
     ref.read(noticeProvider.notifier).show(message, level: level);
@@ -199,14 +272,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// On: one confirm, then the registration. Only the BT Labs relay can push, so a wallet on
+  /// another relay is told so, and that its Epicbox address changes, and is moved there live
+  /// first. Off never moves the relay back.
   Future<void> _setPushNotifications(bool on) async {
-    await _settings.setPushNotifications(on);
-    if (!mounted) return;
+    final push = ref.read(pushControllerProvider.notifier);
+    if (!on) return push.turnOff();
     final l = context.l10n;
-    _say(
-      on ? l.settingsPushOnNotice : l.settingsPushOffNotice,
-      level: NoticeLevel.info,
+    final config = ref.read(walletConfigProvider);
+    final moveRelay =
+        config != null && config.epicboxDomain != PushRegistration.relayHost;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.pushConfirmTitle),
+        content: moveRelay
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.pushConfirmRelayBody),
+                  const SizedBox(height: 12),
+                  Text(l.pushConfirmRelayAddress),
+                ],
+              )
+            : Text(l.pushConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.pushConfirmAction),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !mounted) return;
+    if (moveRelay) {
+      try {
+        await switchServersLive(
+          ref,
+          nodeUrl: config.nodeUrl,
+          nodeApiSecret: config.nodeApiSecret,
+          relay: const EpicboxRelay(host: PushRegistration.relayHost),
+        );
+      } on WalletError catch (e) {
+        logWarn('push', 'relay switch refused: ${e.kind.name}');
+        if (mounted) _say(l.pushRelaySwitchFailed, level: NoticeLevel.error);
+        return;
+      }
+      if (!mounted) return;
+    }
+    await push.turnOn();
   }
 
   Future<void> _setBiometrics(bool on) async {
@@ -333,13 +452,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final biometrics = ref.watch(_biometricsProvider).value;
     final version = ref.watch(appVersionProvider);
     final walletOpen = ref.watch(sessionProvider) != null;
+    final torAvailable = ref.watch(phoneTorProvider.select(torShown));
+    final torState = phoneTorState(ref.watch(phoneTorProvider));
     // Invoices only on a core that has them; until then no entry at all.
     final invoices = ref.watch(sessionProvider)?.supportsInvoices ?? false;
+    final outputs = walletOpen ? ref.watch(walletOutputsProvider).value : null;
+    final outputsSubtitle = outputs == null
+        ? null
+        : Text(
+            l.outputsSettingsSubtitle(
+              outputs.where((o) => outputWord(o) != OutputLabel.spent).length,
+              s.sendStrategy == SelectionStrategy.smallest
+                  ? l.outputsSmallest
+                  : l.outputsAll,
+            ),
+          );
     // The web demo hides what makes no sense in a browser or on a temporary wallet: network
     // settings, rescan, biometrics, push, updates, the phrase, history files and feedback.
     final demo = ref.watch(demoModeProvider);
     final updates = !demo && ref.read(updateProvider.notifier).supported;
     final chain = config == null ? l.commonUnknown : chainName(l, config.chain);
+    final devNetworks = ref.watch(devNetworksProvider);
     // Network, node, relay and rescan are technical; the Display switch shows them.
     final advanced = AdvancedOptions.of(context);
 
@@ -353,6 +486,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
+              controller: _scroll,
               children: [
                 if (updates) const _UpdateRow(),
                 if (!scan.running && scan.error != null)
@@ -360,23 +494,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     padding: const EdgeInsets.all(16),
                     child: ErrorText(describeError(l, scan.error!)),
                   ),
-                if (advanced && !demo) ...[
-                  _Header(l.settingsSectionNetwork),
-                  ListTile(
-                    leading: const Icon(Icons.settings_ethernet),
-                    title: Text(l.settingsNetworkAndNode),
-                    subtitle: Text(
-                      network == null
-                          ? chain
-                          : l.settingsNetworkSubtitle(
-                              chain,
-                              Uri.tryParse(network.nodeUrl)?.host ??
-                                  network.nodeUrl,
-                            ),
-                    ),
-                    onTap: () => _push(const SetupScreen()),
-                  ),
-                ],
                 _Header(l.settingsSectionDisplay),
                 ListTile(
                   leading: const Icon(Icons.attach_money),
@@ -409,22 +526,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: Text(_languageLabel(l, s.language)),
                   onTap: () => _pickLanguage(s),
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.terminal),
-                  title: Text(l.settingsAdvancedOptions),
-                  subtitle: Text(l.settingsAdvancedOptionsSubtitle),
+                HintSwitchTile(
+                  icon: Icons.terminal,
+                  title: l.settingsAdvancedOptions,
+                  hint: l.settingsAdvancedOptionsSubtitle,
                   value: s.advancedOptions,
                   onChanged: _settings.setAdvancedOptions,
+                ),
+                // The one Tor switch (phoneTorProvider): Send, Receive and the status card
+                // read its state; it moves nothing the user chose.
+                KeyedSubtree(
+                  key: _privacy,
+                  child: _Header(
+                    l.settingsSectionPrivacy,
+                    key: settingsPrivacyKey,
+                  ),
+                ),
+                if (walletOpen && torAvailable) const TorSwitchTile(),
+                HintSwitchTile(
+                  icon: Icons.travel_explore,
+                  title: l.settingsUseStatusSite,
+                  hint: l.settingsUseStatusSiteSubtitle,
+                  value: s.useStatusSite,
+                  onChanged: _settings.setUseStatusSite,
                 ),
                 if (!demo &&
                     (ref.watch(pushConfiguredProvider).value ?? false)) ...[
                   _Header(l.settingsSectionNotifications),
+                  // Tor on pauses them (a registration would show this phone's address): turning
+                  // them off still works, turning them on is not offered.
                   SwitchListTile(
+                    key: settingsPushKey,
                     secondary: const Icon(Icons.notifications_outlined),
-                    title: Text(l.settingsPaymentNotifications),
-                    subtitle: _PushSubtitle(ref.watch(pushProvider)),
+                    title: TitleWithHint(
+                      l.settingsNotifications,
+                      hint: l.settingsNotificationsHint,
+                    ),
+                    subtitle: _pushStateLine(l, ref.watch(pushProvider), s, torState),
                     value: s.pushNotifications,
-                    onChanged: _setPushNotifications,
+                    onChanged:
+                        torWay(TorRoute.push, torState) == TorWay.off &&
+                            !s.pushNotifications
+                        ? null
+                        : _setPushNotifications,
                   ),
                 ],
                 if (walletOpen) ...[
@@ -489,8 +633,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _Header(l.settingsSectionInvoices),
                     ListTile(
                       leading: const Icon(Icons.request_quote_outlined),
-                      title: Text(l.settingsInvoices),
-                      subtitle: Text(l.settingsInvoicesSubtitle),
+                      title: TitleWithHint(
+                        l.settingsInvoices,
+                        hint: l.settingsInvoicesSubtitle,
+                      ),
                       onTap: () => _push(const InvoiceSettingsScreen()),
                     ),
                   ],
@@ -499,6 +645,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     leading: const Icon(Icons.contacts_outlined),
                     title: Text(l.settingsContacts),
                     onTap: () => _push(const ContactsScreen()),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.grain),
+                    title: Text(l.outputsTitle),
+                    subtitle: outputsSubtitle,
+                    onTap: () => _push(const OutputsScreen()),
                   ),
                   if (advanced && !demo)
                     ListTile(
@@ -524,7 +676,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         : _deleteWallet,
                   ),
                 ],
+                // Everyday items first: the node and the Epicbox server come after them, before
+                // About (the status card on Home opens the same pickers).
+                if (!demo) ...[
+                  _Header(l.settingsSectionNetwork),
+                  ListTile(
+                    leading: const Icon(Icons.settings_ethernet),
+                    title: Text(l.settingsNetworkAndNode),
+                    // The node's host; the network's name only where networks are offered.
+                    subtitle: network == null
+                        ? (devNetworks ? Text(chain) : null)
+                        : Text(
+                            devNetworks
+                                ? l.settingsNetworkSubtitle(
+                                    chain,
+                                    Uri.tryParse(network.nodeUrl)?.host ??
+                                        network.nodeUrl,
+                                  )
+                                : Uri.tryParse(network.nodeUrl)?.host ??
+                                      network.nodeUrl,
+                          ),
+                    onTap: () => _push(const SetupScreen()),
+                  ),
+                ],
                 _Header(l.settingsSectionAbout),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: BrandLockup(variant: BrandVariant.mobile, size: 40),
+                ),
                 ListTile(
                   leading: const Icon(Icons.info_outline),
                   title: Text(l.settingsVersion),
@@ -533,11 +712,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 if (advanced) ...[
-                  ListTile(
-                    leading: const Icon(Icons.hub),
-                    title: Text(l.settingsAboutNetwork),
-                    subtitle: Text(chain),
-                  ),
+                  if (devNetworks)
+                    ListTile(
+                      leading: const Icon(Icons.hub),
+                      title: Text(l.settingsAboutNetwork),
+                      subtitle: Text(chain),
+                    ),
                   ListTile(
                     leading: const Icon(Icons.dns_outlined),
                     title: Text(l.settingsEpicboxServer),
@@ -571,10 +751,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 if (!demo)
                   ListTile(
                     leading: const Icon(Icons.feedback_outlined),
-                    title: Text(l.settingsSendFeedback),
-                    subtitle: Text(l.settingsSendFeedbackHint),
+                    title: TitleWithHint(
+                      l.settingsSendFeedback,
+                      hint: l.settingsSendFeedbackHint,
+                    ),
                     onTap: () => openFeedback(context),
                   ),
+                // The short Licences screen; the full texts (the packages', the fonts', the
+                // word lists' and the bundled tor's) are one tap further.
+                ListTile(
+                  key: settingsLicencesKey,
+                  leading: const Icon(Icons.article_outlined),
+                  title: Text(l.settingsLicences),
+                  onTap: () => _push(LicencesScreen(version: version.value)),
+                ),
                 // A proper name, the same in every language.
                 const _LinkTile(title: 'Epic Cash', url: epicCashUrl),
                 _LinkTile(title: l.settingsSourceCode, url: projectRepoUrl),
@@ -648,7 +838,7 @@ String _languageLabel(AppLocalizations l, String? code) {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.title);
+  const _Header(this.title, {super.key});
 
   final String title;
 
@@ -668,6 +858,31 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The key of the Licences row in About, for tests.
+const Key settingsLicencesKey = ValueKey('settings-licences');
+
+/// Flutter's licence page under the app's name and [version]. The app writes British English
+/// ("Licences", "Cancelled"), and Flutter's own strings for `en` are American ("Licenses"):
+/// in English the page takes the `en_GB` Material strings so its title matches the row.
+void openFlutterLicences(BuildContext context, String? version) {
+  final locale = Localizations.localeOf(context);
+  final page = LicensePage(
+    applicationName: context.l10n.appTitle,
+    applicationVersion: version,
+  );
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => locale.languageCode == 'en'
+          ? Localizations.override(
+              context: context,
+              locale: const Locale('en', 'GB'),
+              child: page,
+            )
+          : page,
+    ),
+  );
 }
 
 /// A web link. The app has no browser launcher, so tapping copies the address.
@@ -901,31 +1116,21 @@ class _DeleteWalletDialogState extends State<DeleteWalletDialog> {
   }
 }
 
-/// The payment notifications hint, plus why the switch went back off when it did.
-class _PushSubtitle extends StatelessWidget {
-  const _PushSubtitle(this.push);
-
-  final PushState push;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final problem = push.blocked
-        ? l.settingsPushBlocked
-        : push.unavailable
-        ? l.settingsPushUnavailable
-        : null;
-    if (problem == null) return Text(l.settingsPushHint);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l.settingsPushHint),
-        const SizedBox(height: 4),
-        Text(
-          problem,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      ],
-    );
+/// The Notifications row's state line, only when there is a state to say: paused by Tor, or
+/// why the switch went back off.
+Widget? _pushStateLine(
+  AppLocalizations l,
+  PushState push,
+  AppSettings settings,
+  TorState tor,
+) {
+  if (torWay(TorRoute.push, tor) == TorWay.off) {
+    return settings.pushNotifications ? Text(l.settingsPushPaused) : null;
   }
+  final problem = push.blocked
+      ? l.settingsPushBlocked
+      : push.unavailable
+      ? l.settingsPushUnavailable
+      : null;
+  return problem == null ? null : Text(problem);
 }

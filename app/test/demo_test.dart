@@ -50,6 +50,9 @@ class _Push implements PushPlatform {
   Future<String?> token() async => 'token';
 
   @override
+  Future<void> deleteToken() async {}
+
+  @override
   Stream<String> get tokenRefresh => const Stream.empty();
 
   @override
@@ -185,7 +188,7 @@ class _Harness {
   /// Pumps the app; with [settle] off, only its first frame.
   Future<void> pump(
     WidgetTester tester, {
-    double height = 780,
+    double height = 2200,
     bool settle = true,
   }) async {
     tester.view.physicalSize = Size(412 * 3, height * 3);
@@ -624,7 +627,7 @@ void main() {
         (await phone.read(networkChoiceProvider.future)).preset,
         mainnetPreset,
       );
-      expect(phone.read(minimumConfirmationsProvider), BigInt.from(10));
+      expect(phone.read(minimumConfirmationsProvider), BigInt.from(3));
     });
 
     for (final demo in [true, false]) {
@@ -644,13 +647,14 @@ void main() {
           await h.pump(tester);
           await h.unlock(tester);
           expect(h.session.confirmations, isNotEmpty);
+          // Balance calls ask with the fallback, which LEPIC ignores.
           expect(h.session.confirmations.toSet(), {
-            demo ? BigInt.one : BigInt.from(10),
+            demo ? BigInt.one : BigInt.from(3),
           });
-          // Rows count with what the balance counted (10 here, as LEPIC always does), so a
-          // row never says Completed under coins the balance still has as confirming.
-          expect(find.text(l.txStatusConfirming(1, 10)), findsWidgets);
-          expect(find.text(l.txStatusCompleted), findsNothing);
+          // Rows count with what the balance counted (3 here, as the fake LEPIC reports),
+          // so a row never says Received under coins the balance still has as confirming.
+          expect(find.textContaining(l.txStatusConfirming(1, 3)), findsWidgets);
+          expect(find.textContaining(l.txStatusReceived), findsNothing);
         },
       );
     }
@@ -728,9 +732,21 @@ void main() {
 
       testWidgets('home: history backup reminder ($mode)', (tester) async {
         final h = _Harness(demo: demo);
-        h.session.transactionsValue.add(
-          fakeTx(id: 1, amountCredited: BigInt.from(100000000)),
-        );
+        // The reminder waits for 10 older payments and 30 days.
+        final chain = demo ? Chain.floonet : Chain.mainnet;
+        int secondsAgo(Duration d) =>
+            h.now.subtract(d).millisecondsSinceEpoch ~/ 1000;
+        h.store.values['app.history_reminder_first_seen.${chain.name}'] =
+            '${secondsAgo(const Duration(days: 40))}';
+        for (var i = 0; i < 10; i++) {
+          h.session.transactionsValue.add(
+            fakeTx(
+              id: i + 1,
+              createdAtUnix: secondsAgo(const Duration(days: 5)),
+              amountCredited: BigInt.from(100000000),
+            ),
+          );
+        }
         await h.pump(tester);
         await h.unlock(tester);
         expect(find.text(l.homeHistoryExportButton), present);
@@ -741,7 +757,7 @@ void main() {
         // Coins to send, or Send shows its empty state instead of the form.
         h.session.summaryValue = WalletSummary(
           lastConfirmedHeight: BigInt.from(100),
-          minimumConfirmations: BigInt.from(10),
+          minimumConfirmations: BigInt.from(3),
           total: BigInt.from(1000000000),
           spendable: BigInt.from(1000000000),
           awaitingConfirmation: BigInt.zero,
@@ -755,7 +771,7 @@ void main() {
         await h.tab(tester, l.homeSendButton);
         expect(find.text(l.sendScanButton), present);
         await h.open(tester, const ContactsScreen());
-        await _tap(tester, find.byType(FloatingActionButton));
+        await _tap(tester, find.byTooltip(l.contactsAdd));
         expect(find.byTooltip(l.scanQrTooltip), present);
       });
 
@@ -776,7 +792,6 @@ void main() {
           l.settingsNetworkAndNode,
           l.settingsRescan,
           l.settingsBiometrics,
-          l.settingsPaymentNotifications,
           l.settingsCheckUpdates,
           l.settingsBackupPhrase,
           l.settingsExportHistory,
@@ -789,6 +804,8 @@ void main() {
         ]) {
           expect(find.text(text), present, reason: text);
         }
+        // The row and its section header share the word.
+        expect(find.byKey(settingsPushKey), present);
         // What stays: display, contacts, help, and the other way out.
         for (final text in [
           l.settingsTheme,

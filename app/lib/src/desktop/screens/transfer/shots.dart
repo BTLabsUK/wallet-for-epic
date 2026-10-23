@@ -1,3 +1,4 @@
+import '../../../tor_routes.dart';
 import '../../app/shots.dart';
 import '../../widgets/kit.dart';
 import 'contact_picker.dart';
@@ -6,6 +7,7 @@ import 'import_tx_screen.dart';
 import 'receive_screen.dart';
 import 'send_screen.dart';
 
+const _onion = 'http://wfe7q3k2mz5xr4tbv6ld5yhnpjc7sgo2a3ue6iwq4fk7tr3mxzabcdid.onion';
 const _anna = 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com';
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
@@ -18,30 +20,60 @@ final List<DeskShot> transferShots = [
   const DeskShot(id: '13d-send-epicbox-down', title: 'Send, Epicbox down', route: DeskRoute.send, arg: SendArgs(epicboxHealth: ServiceHealth.down)),
   const DeskShot(id: '13e-send-privacy', title: 'Send, privacy open', route: DeskRoute.send, arg: SendArgs(privacyOpen: true, recipient: _anna, amount: '12.5')),
   const DeskShot(id: '13f-send-suggestions', title: 'Send, matching contacts', route: DeskRoute.send, arg: SendArgs(recipient: 'an', suggest: true)),
-  const DeskShot(id: '14-send-direct', title: 'Send, direct HTTP', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: 'http://192.168.1.24:3415', amount: '5')),
-  const DeskShot(id: '14b-send-direct-tor', title: 'Send, direct Tor', route: DeskRoute.send, arg: SendArgs(method: TxMethod.tor)),
+  const DeskShot(id: '13g-send-http', title: 'Send, HTTP', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: 'http://192.168.1.24:3415', amount: '5')),
+  const DeskShot(id: '13j-send-summary', title: 'Send, summary with what stays spendable', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '25'), height: 900),
+  const DeskShot(id: '13k-send-advanced', title: 'Send, Advanced open', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '25', advancedOpen: true), height: 1000),
+  const DeskShot(
+    id: '13l-send-all-strategy',
+    title: 'Send, strategy All for this send',
+    route: DeskRoute.send,
+    arg: SendArgs(recipient: _anna, amount: '25', strategy: SelectionStrategy.all, advancedOpen: true),
+    height: 1000,
+  ),
+  const DeskShot(id: '13n-review-lock', title: 'Send, review with the lock', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '25', step: SendStep.review)),
+  const DeskShot(id: '13h-send-tor-off', title: 'Send, onion with Tor off', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5')),
+  const DeskShot(id: '13o-send-tor-starting', title: 'Send, Tor starting', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5', tor: TorState.starting)),
+  const DeskShot(id: '13p-send-tor-failed', title: 'Send, Tor not connected', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5', tor: TorState.failed)),
+  const DeskShot(id: '13q-send-http-tor-on', title: 'Send, Direct http with Tor on', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: 'https://pay.example.org:3415', amount: '5', tor: TorState.on)),
+  const DeskShot(id: '13r-send-onion-tor-on', title: 'Send, Direct onion over Tor', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5', tor: TorState.on)),
+  const DeskShot(
+    id: '13i-send-switched',
+    title: 'Send, Direct set by a pasted onion',
+    route: DeskRoute.send,
+    arg: SendArgs(recipient: 'http://WFE7Q3K2MZ5XR4TBV6LD5YHNPJC7SGO2A3UE6IWQ4FK7TR3MXZABCDID.ONION/', switched: true),
+  ),
   const DeskShot(id: '15-send-file', title: 'Send, file', route: DeskRoute.send, arg: SendArgs(method: TxMethod.file, amount: '12.5')),
   const DeskShot(id: '15b-send-errors', title: 'Send, validation errors', route: DeskRoute.send, arg: SendArgs(step: SendStep.errors, recipient: 'not an address', amount: '0.123456789')),
   const DeskShot(id: '16-send-review', title: 'Send, review', route: DeskRoute.send, arg: SendArgs(step: SendStep.review, recipient: _anna, amount: '12.5', message: 'Invoice 0042')),
   const DeskShot(id: '16b-send-sending', title: 'Send, sending', route: DeskRoute.send, arg: SendArgs(step: SendStep.sending, recipient: _anna, amount: '12.5', message: 'Invoice 0042')),
   const DeskShot(id: '16c-send-done', title: 'Send, done', route: DeskRoute.send, arg: SendArgs(step: SendStep.done, recipient: _anna, amount: '12.5')),
   const DeskShot(id: '16d-send-file-ready', title: 'Send, file ready', route: DeskRoute.send, arg: SendArgs(step: SendStep.fileReady, amount: '12.5')),
-  const DeskShot(id: '16e-send-failed', title: 'Send, failed', route: DeskRoute.send, arg: SendArgs(step: SendStep.failed, recipient: 'esOffline9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9r@epicbox.offline.example', amount: '3')),
-  const DeskShot(id: '17-receive', title: 'Receive', route: DeskRoute.receive),
-  const DeskShot(id: '17b-receive-stopped', title: 'Receive, listener stopped', route: DeskRoute.receive, arg: ReceiveArgs(stopped: true)),
-  const DeskShot(id: '17c-receive-http-failed', title: 'Receive, HTTP failed', route: DeskRoute.receive, arg: ReceiveArgs(httpFailed: true)),
-  const DeskShot(id: '17d-receive-qr-http', title: 'Receive, HTTP QR code', route: DeskRoute.receive, arg: ReceiveArgs(qrHttp: true)),
-  DeskShot(
-    id: '17e-receive-epicbox-down',
-    title: 'Receive, Epicbox down',
+  const DeskShot(id: '16e-send-failed', title: 'Send, failed', route: DeskRoute.send, arg: SendArgs(step: SendStep.failed, recipient: 'esNffxine9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9r@epicbox.offline.example', amount: '3')),
+  const DeskShot(id: '17-receive', title: 'Receive', route: DeskRoute.receive, arg: ReceiveArgs()),
+  const DeskShot(id: '17b-receive-all-off', title: 'Receive, all off', route: DeskRoute.receive, arg: ReceiveArgs(epicbox: RxEpicbox.off)),
+  const DeskShot(id: '17c-receive-http-tor-on', title: 'Receive, HTTP and Tor on', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, tor: RxTor.on)),
+  const DeskShot(id: '17d-receive-connecting', title: 'Receive, connecting', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.starting, tor: RxTor.connecting)),
+  const DeskShot(
+    id: '17e-receive-errors',
+    title: 'Receive, errors',
     route: DeskRoute.receive,
-    arg: const ReceiveArgs(epicboxDown: true),
-    // 17d turned HTTP on: put it back for the shots after.
+    arg: ReceiveArgs(epicbox: RxEpicbox.down, http: RxHttp.failed, tor: RxTor.failed),
+  ),
+  const DeskShot(id: '17f-receive-wide', title: 'Receive at 1440x900', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, tor: RxTor.on), width: 1440, height: 900),
+  const DeskShot(id: '17g-receive-qr-epicbox', title: 'Receive, Epicbox QR shown', route: DeskRoute.receive, arg: ReceiveArgs(qr: RxQr.epicbox), width: 1440, height: 900),
+  const DeskShot(id: '17h-receive-qr-http', title: 'Receive, HTTP QR shown', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, qr: RxQr.http), width: 1280, height: 900),
+  DeskShot(
+    id: '19-import',
+    title: 'Sign a transaction file',
+    route: DeskRoute.importTx,
+    // The Receive shots turned HTTP on: put the methods back as the wallet opens.
     prepare: (c, _) async {
-      await c.read(deskProvider.notifier).setHttp(false);
+      final n = c.read(deskProvider.notifier);
+      await n.setHttp(false);
+      await n.setTor(false);
+      await n.setEpicboxListening(true);
     },
   ),
-  const DeskShot(id: '19-import', title: 'Sign a transaction file', route: DeskRoute.importTx),
   const DeskShot(id: '19b-import-done', title: 'Response saved', route: DeskRoute.importTx, arg: ImportArgs(done: true)),
   const DeskShot(id: '19c-import-error', title: 'Sign, wrong file', route: DeskRoute.importTx, arg: ImportArgs(error: ImportError.wrongType)),
   const DeskShot(id: '20-finalize', title: 'Finalize a response file', route: DeskRoute.finalize),

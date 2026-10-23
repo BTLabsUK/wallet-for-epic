@@ -7,6 +7,10 @@ import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../demo.dart';
 import '../errors.dart';
 import '../l10n.dart';
+import '../btlabs_onions.dart';
+import '../net/tor_net.dart';
+import '../phone_tor.dart';
+import '../tor_phone.dart';
 import '../providers.dart';
 import '../push.dart';
 import '../settings.dart';
@@ -15,11 +19,15 @@ import '../updater.dart';
 import '../wallet_service.dart';
 import 'backup_screen.dart';
 import 'common.dart';
+import 'contacts_screen.dart';
 import 'demo_guide.dart';
 import 'demo_screens.dart' show DemoCountdown, TestCoinsButton;
 import 'help_screen.dart';
 import 'history_screen.dart';
-import 'invoices_screen.dart' show InvoicesEntry;
+import 'home_parts.dart';
+import 'invoices_screen.dart' show InvoicesEntry, InvoicesScreen;
+import 'network_status.dart';
+import 'outputs_screen.dart';
 import 'receive_screen.dart' show ReceiveView;
 import 'restore_screen.dart' show ScanProgressView;
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
@@ -40,28 +48,30 @@ const Duration autoRefreshInterval = Duration(seconds: 60);
 /// Transactions shown under "Recent activity".
 const int recentActivityCount = 5;
 
-/// How long a dismissed history backup reminder stays away.
-const Duration historyReminderPause = Duration(days: 7);
+/// The space between the cards of the Wallet tab (tiles, status, destinations, reminders).
+const double homeCardGap = 12;
 
-/// How many payments a history backup would keep that the last export does not have, or null
-/// when the reminder should stay hidden: nothing to keep, or it was dismissed less than
-/// [historyReminderPause] ago.
-///
-/// A payment counts once, when it is newer than the export ([exportedAt], Unix seconds), was
-/// pending in the export and has settled since, or has a different note than in the export
-/// ([snapshot]). Restored and imported rows are left out: a restore or an import brings them
-/// back anyway.
-int? paymentsNotInBackup(
+/// The history backup reminder shows only with at least this many payments not in a backup.
+const int historyReminderMinPayments = 10;
+
+/// How long the history backup reminder stays away after the last export, the last "Not now",
+/// or (for a wallet never exported nor dismissed) the first time it had something to remind of.
+const Duration historyReminderPause = Duration(days: 30);
+
+/// The reminder never shows while a payment this recent is in the list, so it does not pop up
+/// right after a send or a receive.
+const Duration historyReminderQuiet = Duration(minutes: 10);
+
+/// How many payments a history backup would keep that the last export does not have, ignoring
+/// when to remind. A payment counts once, when it is newer than the export ([exportedAt], Unix
+/// seconds), was pending in the export and has settled since, or has a different note than in
+/// the export ([snapshot]). Restored and imported rows are left out: a restore or an import
+/// brings them back anyway.
+int unbackedPayments(
   Iterable<TxEntry> txs, {
-  required DateTime now,
   int? exportedAt,
-  int? dismissedAt,
   HistoryExportSnapshot? snapshot,
 }) {
-  if (dismissedAt != null &&
-      now.difference(localTime(dismissedAt)) < historyReminderPause) {
-    return null;
-  }
   bool changed(TxEntry t) {
     if (exportedAt == null || t.timeUnix > exportedAt) return true;
     if (snapshot == null) return false;
@@ -72,8 +82,35 @@ int? paymentsNotInBackup(
         snapshot.noteHashes[t.key] != HistoryExportSnapshot.noteHash(t.note);
   }
 
-  final n = txs.where((t) => t.source == TxSource.wallet && changed(t)).length;
-  return n == 0 ? null : n;
+  return txs.where((t) => t.source == TxSource.wallet && changed(t)).length;
+}
+
+/// How many payments the history backup reminder should name, or null when it stays hidden:
+/// fewer than [historyReminderMinPayments] not in a backup; a wallet payment from the last
+/// [historyReminderQuiet]; or less than [historyReminderPause] since the latest of the last
+/// export ([exportedAt]), the last dismissal ([dismissedAt]) and, as a start for a wallet with
+/// neither, [firstSeenAt] (when the reminder first had something to remind of). All Unix
+/// seconds. With none of the three known the reminder waits for [firstSeenAt] to be stored.
+int? paymentsNotInBackup(
+  Iterable<TxEntry> txs, {
+  required DateTime now,
+  int? exportedAt,
+  int? dismissedAt,
+  int? firstSeenAt,
+  HistoryExportSnapshot? snapshot,
+}) {
+  final n = unbackedPayments(txs, exportedAt: exportedAt, snapshot: snapshot);
+  if (n < historyReminderMinPayments) return null;
+  final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
+  final quietFrom = nowSeconds - historyReminderQuiet.inSeconds;
+  if (txs.any((t) => t.source == TxSource.wallet && t.timeUnix > quietFrom)) {
+    return null;
+  }
+  final marks = [exportedAt, dismissedAt, firstSeenAt].nonNulls;
+  if (marks.isEmpty) return null;
+  final since = marks.reduce((a, b) => a > b ? a : b);
+  if (now.difference(localTime(since)) < historyReminderPause) return null;
+  return n;
 }
 
 /// The notice for a listener event: what happened to which payment, never the raw message.
@@ -109,7 +146,7 @@ String paymentNotice(
           ? l.homeNoticeRepeated
           : l.homeNoticeRepeatedFrom(contactName);
     case ListenerEventKind.finalized:
-      // Finished and posted, not yet confirmed: "Completed" is kept for 10 confirmations.
+      // Finished and posted, not yet confirmed: "Completed" is kept for the balance's confirmations.
       return who == null ? l.homeNoticeFinished : l.homeNoticeFinishedTo(who);
     case ListenerEventKind.expired:
       // The core says whether the funds are unlocked yet or unlock at the next refresh, in
@@ -389,6 +426,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(listenerProvider.select((s) => s.last), (_, event) {
       if (event != null) _notify(event);
     });
+    // The phone's Tor controller lives as long as the shell: it starts tor on unlock when Tor
+    // receiving is on, and keeps it for a send. A listen, not a watch: progress ticks must
+    // not rebuild the shell. The app's own requests (status, price, updates, support) follow
+    // the switch's state through phoneTorFollow, with BT Labs' onions from the signed list.
+    void follow(PhoneTorState s) {
+      TorNet.onions = onionLookupOf(ref.read(onionDirectoryProvider));
+      phoneTorFollow(s);
+    }
+
+    ref.listen(phoneTorProvider, (_, s) => follow(s));
+    follow(ref.read(phoneTorProvider));
     ref.listen(shellTabProvider, (_, tab) => _showTab(tab));
     // Once per phase, and per whole percent while downloading.
     ref.listen(
@@ -428,7 +476,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           actions: [
-            const InvoicesEntry(),
+            // Invoices moved to the destinations row; the entry keeps its event wiring.
+            const InvoicesEntry(visible: false),
             if (scan)
               IconButton(
                 tooltip: l.homeScanTooltip,
@@ -485,7 +534,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// The middle tab: reminders, pending sends and recent activity, with pull to refresh.
+  /// A balance tile opens Outputs, filtered to that balance (Total: every output).
+  void _openOutputs(BalanceKind kind) => _open(
+    OutputsScreen(
+      filter: switch (kind) {
+        BalanceKind.confirming => OutputsFilter.confirming,
+        BalanceKind.waitingSender => OutputsFilter.confirming,
+        BalanceKind.locked => OutputsFilter.locked,
+        BalanceKind.total || BalanceKind.calm => null,
+      },
+    ),
+  );
+
+  /// A destination tile opens its screen.
+  void _openDestination(HomeDestination destination) => _open(switch (destination) {
+    HomeDestination.activity => const HistoryScreen(),
+    HomeDestination.outputs => const OutputsScreen(),
+    HomeDestination.contacts => const ContactsScreen(),
+    HomeDestination.invoices => const InvoicesScreen(),
+  });
+
+  /// The middle tab: the balance tiles, the status card, the destinations, reminders,
+  /// pending sends and recent activity, with pull to refresh.
   Widget _walletTab(BuildContext context) {
     final config = ref.watch(walletConfigProvider);
     final home = ref.watch(homeProvider);
@@ -530,30 +600,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ListView(
                   // Pull to refresh works on a short list too.
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: [
+                    // The desktop Overview's tiles, then its sidebar's destinations, then the status rows.
+                    // The tiles row runs edge to edge; the list's gutter is taken back.
+                    // One gap between every card on the tab, the tiles' own.
+                    // Everyday destinations before the node and Epicbox status.
+                    BalanceTiles(onTap: _openOutputs),
+                    const SizedBox(height: homeCardGap),
+                    HomeDestinations(onOpen: _openDestination),
+                    const SizedBox(height: homeCardGap),
+                    const NetworkStatusCard(),
                     if (scan.running || scan.error != null)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: ScanProgressView(scan: scan),
+                      Padding(
+                        padding: const EdgeInsets.only(top: homeCardGap),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: ScanProgressView(scan: scan),
+                          ),
                         ),
                       ),
                     // The recovery phrase guards the funds, so its card stays on top.
                     if (!backedUp && !backupDismissed && config != null)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.only(top: homeCardGap),
                         child: _BackupCard(
                           onBackup: _backup,
                           onDismiss: () => dismissBackupCard(ref, config.chain),
                         ),
                       ),
                     if (home.hasError && !home.isLoading)
-                      ErrorText(describeError(l, home.error!)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: homeCardGap),
+                        child: ErrorText(describeError(l, home.error!)),
+                      ),
                     _PendingSendsCard(transactions: transactions, open: _open),
                     if (guide)
                       const Padding(
-                        padding: EdgeInsets.only(top: 16),
+                        padding: EdgeInsets.only(top: homeCardGap),
                         child: DemoGuide(),
                       ),
                     // It waits until the phrase card is gone, so the two backup cards never stack.
@@ -565,21 +651,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         transactions: transactions,
                       ),
                     const SizedBox(height: 16),
+
                     ProtocolSectionHead(
                       l.homeRecentActivity,
                       trailing: transactions.isEmpty
                           ? null
                           : TextButton(
                               onPressed: () => _open(const HistoryScreen()),
-                              child: Text(l.homeSeeAll),
+                              child: Text(l.homeViewAll(transactions.length)),
                             ),
                     ),
                     if (data != null && transactions.isEmpty)
                       EmptyState(
                         icon: const Icon(Icons.south_west),
                         message: l.homeNoPayments,
-                        // The checklist carries Get test coins while it shows.
-                        action: demo && !guide ? const TestCoinsButton() : null,
+                        // The checklist carries Get test coins while it shows; otherwise
+                        // the next step is the Receive tab.
+                        action: demo && !guide
+                            ? const TestCoinsButton()
+                            : demo
+                            ? null
+                            : TextButton(
+                                onPressed: () => _goTab(ShellTab.receive),
+                                child: Text(l.homeReceiveButton),
+                              ),
                       ),
                     for (final tx in pendingFirst(
                       transactions,
@@ -702,7 +797,10 @@ void showUpdateNotice(
     case UpdatePhase.checking:
       break;
     case UpdatePhase.upToDate:
-      show(l.updateUpToDate, NoticeLevel.success);
+      final text = state.text;
+      text == null
+          ? show(l.updateUpToDate, NoticeLevel.success)
+          : show(text(l), NoticeLevel.info);
     case UpdatePhase.available:
       show(
         state.text?.call(l) ?? l.updateAvailable(version),
@@ -745,11 +843,24 @@ class _HistoryBackupCard extends ConsumerWidget {
     if (settings == null) return const SizedBox.shrink();
     final now = ref.watch(clockProvider)();
     final exportedAt = settings.historyExportedAt[chain.name];
+    final firstSeenAt = settings.historyReminderFirstSeenAt[chain.name];
+    if (firstSeenAt == null &&
+        unbackedPayments(
+              transactions,
+              exportedAt: exportedAt,
+              snapshot: settings.historyExportSnapshots[chain.name],
+            ) >
+            0) {
+      // The 30 days of a wallet with no export and no dismissal start here.
+      final notifier = ref.read(appSettingsProvider.notifier);
+      Future.microtask(() => notifier.markHistoryReminderSeen(chain, now));
+    }
     final count = paymentsNotInBackup(
       transactions,
       now: now,
       exportedAt: exportedAt,
       dismissedAt: settings.historyReminderDismissedAt[chain.name],
+      firstSeenAt: firstSeenAt,
       snapshot: settings.historyExportSnapshots[chain.name],
     );
     if (count == null) return const SizedBox.shrink();
@@ -759,7 +870,7 @@ class _HistoryBackupCard extends ConsumerWidget {
         ? l.homeHistoryNotBackedUp(count)
         : l.homeHistoryChangedSinceBackup(count);
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: homeCardGap),
       child: EdgeCard(
         edge: context.tokens.warn,
         child: Padding(
@@ -877,7 +988,7 @@ class _PendingSendsCard extends ConsumerWidget {
     final l = context.l10n;
     final count = waiting.length;
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: homeCardGap),
       child: EdgeCard(
         edge: context.tokens.accent,
         child: Padding(
@@ -890,9 +1001,8 @@ class _PendingSendsCard extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
-              Text(
-                l.homePendingBody(count, shownEpic(l, total, hidden: hidden)),
-              ),
+              // One line; "Why is it waiting?" has the rest.
+              Text(l.homePendingShort(shownEpic(l, total, hidden: hidden))),
               // One row on a phone; wraps only at large text.
               Wrap(
                 alignment: WrapAlignment.end,
@@ -900,7 +1010,7 @@ class _PendingSendsCard extends ConsumerWidget {
                   TextButton(
                     style: _compact,
                     onPressed: () =>
-                        openHelp(context, HelpTopic.waitingForRecipient),
+                        openHelp(context, HelpId.send),
                     child: Text(l.homePendingWhy),
                   ),
                   TextButton(

@@ -104,11 +104,17 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
-  /// The app's name in the task switcher and window title.
+  /// The phone app's product name, in the task switcher and window title. A brand name; do not translate.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash Wallet'**
+  /// **'Epic Cash Mobile'**
   String get appTitle;
+
+  /// The desktop app's product name (Windows, Linux). A brand name; do not translate.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash Desktop'**
+  String get appTitleDesktop;
 
   /// No description provided for @commonCancel.
   ///
@@ -523,6 +529,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reach the recipient.'**
   String get errorTransportFailed;
+
+  /// A payment over Tor could not start because tor is not running or did not connect. Shown alone, without the core's detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor is not connected.'**
+  String get errorTorNotRunning;
+
+  /// A payment over Tor did not reach the recipient's wallet at its Tor address. Same words as the start of sendTorNotReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet was not reached over Tor.'**
+  String get errorOnionUnreachable;
 
   /// No description provided for @errorChainBusy.
   ///
@@ -1628,10 +1646,10 @@ abstract class AppLocalizations {
   /// **'Lock wallet'**
   String get homeLockTooltip;
 
-  /// App-bar title of the wallet's main page. The coin's name; do not translate.
+  /// App-bar title of the wallet's main page: the app's name. A product name; do not translate.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash'**
+  /// **'Epic Cash Mobile'**
   String get shellTitle;
 
   /// Heading of the web demo's welcome screen, under the mark.
@@ -2717,7 +2735,7 @@ abstract class AppLocalizations {
   /// Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address.
   ///
   /// In en, this message translates to:
-  /// **'Your address'**
+  /// **'Epicbox address'**
   String get receiveAddressLabel;
 
   /// Shown under 'Epicbox offline' on the Receive tab, above a Retry button. epicbox is the relay service that carries payments (a proper name).
@@ -2779,6 +2797,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is the latest version.'**
   String get updateUpToDate;
+
+  /// Notice at the top of the screen after a check: the update server has no information about releases for this app (none published there), so the app cannot say whether a newer version exists.
+  ///
+  /// In en, this message translates to:
+  /// **'No update information available.'**
+  String get updateNoInformation;
 
   /// Notice under the app bar; beside it is the Update button.
   ///
@@ -2845,6 +2869,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot install the update: unknown error.'**
   String get updateCannotInstallUnknown;
+
+  /// The update is signed with another key than the installed app, so Android cannot install it over it. The user must write down the recovery phrase, uninstall and install the new version; uninstalling deletes the wallet from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'This update is signed with a new key, so it cannot install over this version. A reinstall is needed, and uninstalling removes this wallet from the device: write down your recovery phrase first, then uninstall this app and install the new version.'**
+  String get updateNeedsReinstall;
 
   /// The file that describes the new version could not be read.
   ///
@@ -2930,16 +2960,16 @@ abstract class AppLocalizations {
   /// **'Checking for updates failed.'**
   String get updateCheckFailed;
 
-  /// Title of the screen that picks the network, the node and the epicbox server.
+  /// Title of the node and Epicbox server screen. Never names a network: a release runs on one.
   ///
   /// In en, this message translates to:
-  /// **'Network settings'**
+  /// **'Node and Epicbox'**
   String get setupTitle;
 
-  /// Tooltip of the icon button on the welcome and unlock screens that opens the network settings.
+  /// Tooltip of the app bar button on first run and unlock that opens the node and Epicbox screen.
   ///
   /// In en, this message translates to:
-  /// **'Network settings'**
+  /// **'Node and Epicbox'**
   String get setupNetworkSettingsTooltip;
 
   /// Heading above the choice of Mainnet, Floonet or Usernet.
@@ -3095,7 +3125,7 @@ abstract class AppLocalizations {
   /// Help under the recovery phrase field. The words themselves are always English.
   ///
   /// In en, this message translates to:
-  /// **'The 12 or 24 words, separated by spaces.'**
+  /// **'All the words (12 to 24), separated by spaces.'**
   String get restorePhraseHelper;
 
   /// Heading above the choice of a start date or a start block for the scan of the blockchain for the wallet's funds.
@@ -3947,7 +3977,7 @@ abstract class AppLocalizations {
   /// Label of the contact's address field, which holds an epicbox address. epicbox is a proper name.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox address'**
+  /// **'Address'**
   String get contactsAddressLabel;
 
   /// No description provided for @contactsDuplicate.
@@ -3971,7 +4001,7 @@ abstract class AppLocalizations {
   /// Error under a recipient or contact address field left empty.
   ///
   /// In en, this message translates to:
-  /// **'Enter their epicbox address.'**
+  /// **'Enter their address.'**
   String get contactsAddressMissing;
 
   /// Error under an address field holding an incomplete web address.
@@ -3992,16 +4022,16 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
-  /// Section heading in settings.
+  /// Settings section header above the Node and Epicbox row.
   ///
   /// In en, this message translates to:
-  /// **'Network'**
+  /// **'Servers'**
   String get settingsSectionNetwork;
 
-  /// Settings row that opens the network setup. The node is the Epic Cash server the wallet reads the chain from.
+  /// Settings row that opens the node and Epicbox screen; its subtitle is the node host.
   ///
   /// In en, this message translates to:
-  /// **'Network and node'**
+  /// **'Node and Epicbox'**
   String get settingsNetworkAndNode;
 
   /// Under the Network and node row: the network's name and the node's host name.
@@ -4075,30 +4105,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications'**
   String get settingsSectionNotifications;
-
-  /// Settings switch for push notifications about incoming payments.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment notifications'**
-  String get settingsPaymentNotifications;
-
-  /// Under the payment notifications switch. Google Firebase is a proper name.
-  ///
-  /// In en, this message translates to:
-  /// **'Delivered by Google Firebase.'**
-  String get settingsPushHint;
-
-  /// Notice after payment notifications are turned on. epicbox is the relay service that carries payments (a proper name).
-  ///
-  /// In en, this message translates to:
-  /// **'No epicbox server sends them yet. Open the app to receive a payment.'**
-  String get settingsPushOnNotice;
-
-  /// Notice after payment notifications are turned off.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications stop the next time the app starts.'**
-  String get settingsPushOffNotice;
 
   /// Under the payment notifications switch, in red, after the phone denied notification permission. No full stop, like the original.
   ///
@@ -4226,7 +4232,7 @@ abstract class AppLocalizations {
   /// **'Invoice address and trusted services'**
   String get settingsInvoices;
 
-  /// Hint under the invoice settings row.
+  /// Tooltip of the Invoice address and trusted services row (its info icon).
   ///
   /// In en, this message translates to:
   /// **'Let services you trust bill you. You approve every invoice.'**
@@ -4598,7 +4604,7 @@ abstract class AppLocalizations {
   /// **'Send feedback'**
   String get settingsSendFeedback;
 
-  /// Under the Send feedback row.
+  /// Tooltip of the Send feedback row (its info icon).
   ///
   /// In en, this message translates to:
   /// **'Report a problem or suggest an idea'**
@@ -4609,6 +4615,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source code'**
   String get settingsSourceCode;
+
+  /// Settings › About row that opens the short Licences screen: the app, Flutter, LEPIC, Tor and the fonts in one line each, with a link to every full text.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get settingsLicences;
+
+  /// Licences screen: the first paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source software in this wallet. Each component keeps its own licence; the full texts are one tap away.'**
+  String get licencesLead;
+
+  /// Licences screen: the wallet itself. Not "app" on its own: the web demo shows this screen too.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash Mobile by BT Labs: Apache-2.0. The code is on GitHub.'**
+  String get licencesApp;
+
+  /// Licences screen: one line for Flutter and the Dart packages.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter and its Dart packages: BSD 3-Clause and similar permissive licences.'**
+  String get licencesFlutter;
+
+  /// Licences screen: one line for LEPIC and its key Rust crates. Keep the crate names as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'LEPIC, the Epic Cash wallet library: Apache 2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache 2.0, among them tokio, rustls, rusqlite and blake2.'**
+  String get licencesLepic;
+
+  /// Licences screen: one line for Tor; the English source note with the version and URLs follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor: GNU General Public License, version 3. Its source is named below.'**
+  String get licencesTor;
+
+  /// Licences screen: one line for the bundled fonts. Keep the font names as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts Montserrat and JetBrains Mono: SIL Open Font License 1.1.'**
+  String get licencesFonts;
+
+  /// Licences screen button that opens the full texts of every licence (Flutter’s licence page).
+  ///
+  /// In en, this message translates to:
+  /// **'All licence texts'**
+  String get licencesFull;
 
   /// Screen-reader label of the copy icon on a link row.
   ///
@@ -4664,126 +4718,6 @@ abstract class AppLocalizations {
   /// **'Help'**
   String get helpTitle;
 
-  /// A question on the help page. Quote the status chip's text exactly as txStatusWaitingRecipient translates it.
-  ///
-  /// In en, this message translates to:
-  /// **'Why does my payment say \"Waiting for recipient\"?'**
-  String get helpWaitingQuestion;
-
-  /// Answer on the help page. epicbox is the relay service that carries payments (a proper name).
-  ///
-  /// In en, this message translates to:
-  /// **'An Epic Cash payment is built by both wallets together: yours starts it, the recipient\'s wallet accepts it, then yours finishes it. Epic\'s epicbox service holds your payment for about a week, until the recipient\'s wallet comes online and answers. Until then the amount stays locked in your wallet, so you cannot spend it twice. If the payment is not completed, your wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount.'**
-  String helpWaitingAnswer(int days);
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'Should I cancel a payment?'**
-  String get helpCancellingQuestion;
-
-  /// Answer on the help page. "Waiting for recipient" is the status chip (txStatusWaitingRecipient) and Cancel payment the button on the payment's details screen: use the same words as those.
-  ///
-  /// In en, this message translates to:
-  /// **'Usually you do not need to: a payment that is not completed cancels itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount. To stop one sooner, for example when the recipient says they will never answer, open it while it still says \"Waiting for recipient\" and tap Cancel payment; you would then have to send it again. A payment that is already confirming cannot be cancelled. Payments made with older versions of this app do not cancel themselves: if one has waited more than two weeks, cancel it and send again.'**
-  String helpCancellingAnswer(int days);
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'Why must I keep the app open to receive?'**
-  String get helpReceivingQuestion;
-
-  /// Answer on the help page. epicbox is the relay service that carries payments (a proper name). Waiting for sender is the status chip (txStatusWaitingSender): use the same words.
-  ///
-  /// In en, this message translates to:
-  /// **'Your wallet has to accept every incoming payment, and it can only do that while the app is open and connected to epicbox. A payment sent while the app is closed waits in epicbox for about a week and arrives the next time you unlock. After that epicbox deletes it; if the sender uses this app, their wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}}, and they can send it again. Once your wallet accepts a payment, the sender\'s wallet must finish it; until then it shows as Waiting for sender.'**
-  String helpReceivingAnswer(int days);
-
-  /// A question on the help page: why the wallet waits for this many blocks.
-  ///
-  /// In en, this message translates to:
-  /// **'What are confirmations and why {count}?'**
-  String helpConfirmationsQuestion(int count);
-
-  /// Answer on the help page. Completed is the status chip (txStatusCompleted): use the same word.
-  ///
-  /// In en, this message translates to:
-  /// **'A confirmation is a new block added to the Epic Cash blockchain after the one that holds your payment; a block arrives about once a minute. Each block makes it harder to undo the payment. After {count, plural, =1{1 confirmation, about 1 minute} other{{count} confirmations, about {count} minutes}}, a payment shows as Completed and received coins can be spent; that is the Epic wallet\'s standard.'**
-  String helpConfirmationsAnswer(int count);
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'Why is my history missing after a restore?'**
-  String get helpHistoryQuestion;
-
-  /// Answer on the help page. Settings, Payment history and Import history backup are the names on the settings screen (settingsTitle, settingsSectionHistory, settingsImportHistory): use the same words.
-  ///
-  /// In en, this message translates to:
-  /// **'The recovery phrase brings back your balance: the wallet scans the blockchain for coins that belong to it. Who you paid, your notes and most dates are never stored on the blockchain, so a restore cannot find them. If you saved a history backup, import it in Settings, under Payment history, Import history backup, to get them back. The backup must be a copy you kept outside the lost phone, for example in email or cloud storage.'**
-  String get helpHistoryAnswer;
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'Does my address ever change?'**
-  String get helpAddressQuestion;
-
-  /// Answer on the help page. epicbox is the relay service that carries payments (a proper name).
-  ///
-  /// In en, this message translates to:
-  /// **'Your address is made from your recovery phrase and the epicbox server you use, and it ends in @ and that server\'s name. It stays the same as long as you keep the same epicbox server. If you pick another one in network settings, your address changes, so give the new one to people who pay you.'**
-  String get helpAddressAnswer;
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'What is the recovery phrase and who can see it?'**
-  String get helpPhraseQuestion;
-
-  /// Answer on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'The recovery phrase is a list of words that is the key to your money: anyone who has it can take your coins, and with it you can restore your wallet on a new phone. The app shows it only after you enter your PIN, and it never sends it anywhere. Write it on paper, keep it somewhere safe, and never share it or type it into a website.'**
-  String get helpPhraseAnswer;
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'What does the fee pay for?'**
-  String get helpFeesQuestion;
-
-  /// Answer on the help page. EPIC is the coin's ticker: keep it.
-  ///
-  /// In en, this message translates to:
-  /// **'The fee goes to the miners who add your payment to the blockchain. It is usually a small fraction of an EPIC and depends on how many coins your wallet combines to make the payment. You see the exact fee before you send.'**
-  String get helpFeesAnswer;
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'What is a node?'**
-  String get helpNodeQuestion;
-
-  /// Answer on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'A node is a computer that keeps a copy of the Epic Cash blockchain. The wallet asks a node for your balance and sends your payments to the network through it. The node sees your IP address and which coins the wallet asks about, so pick one you trust in network settings. Network settings are in Settings once Advanced options is on, and on the unlock screen.'**
-  String get helpNodeAnswer;
-
-  /// A question on the help page.
-  ///
-  /// In en, this message translates to:
-  /// **'Are there other ways to send?'**
-  String get helpOtherWaysQuestion;
-
-  /// Answer on the help page. "Send by transaction file" and "Other ways to send" are names on the send screen: use the same words. Keep .response as it is.
-  ///
-  /// In en, this message translates to:
-  /// **'For advanced users. Without epicbox, use \"Send by transaction file\" under \"Other ways to send\": you share a file, the recipient accepts it and returns a .response file, and you open that file to finish. \"Other ways to send\" appears once Advanced options is on in Settings.'**
-  String get helpOtherWaysAnswer;
-
   /// Heading at the end of the help page.
   ///
   /// In en, this message translates to:
@@ -4793,7 +4727,7 @@ abstract class AppLocalizations {
   /// Under the Still stuck? heading.
   ///
   /// In en, this message translates to:
-  /// **'Tell us what happened or what is unclear.'**
+  /// **'Describe what happened or what is unclear.'**
   String get helpTellUs;
 
   /// Button at the end of the help page that opens the feedback form.
@@ -4811,7 +4745,7 @@ abstract class AppLocalizations {
   /// First line of the feedback form.
   ///
   /// In en, this message translates to:
-  /// **'Tell us what went wrong or what could be better.'**
+  /// **'Describe what went wrong or what could be better.'**
   String get feedbackIntro;
 
   /// Label of the message field.
@@ -4847,7 +4781,7 @@ abstract class AppLocalizations {
   /// Under the Attach diagnostic logs switch.
   ///
   /// In en, this message translates to:
-  /// **'Helps us find the problem. Your recovery phrase, PIN and other secrets are removed first.'**
+  /// **'Logs help find the problem. The recovery phrase, PIN and other secrets are removed first.'**
   String get feedbackAttachLogsHint;
 
   /// Button that shows the report's full text. The report itself stays in English.
@@ -4946,11 +4880,29 @@ abstract class AppLocalizations {
   /// **'Advanced options'**
   String get settingsAdvancedOptions;
 
-  /// Under the Advanced options switch: what it shows. epicbox is a proper name.
+  /// Tooltip of the Advanced options switch (its info icon).
   ///
   /// In en, this message translates to:
-  /// **'Network, node, epicbox server, files and logs'**
+  /// **'Technical details, files and logs'**
   String get settingsAdvancedOptionsSubtitle;
+
+  /// Settings section header above the status.btlabs.uk switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsSectionPrivacy;
+
+  /// Settings switch: read server health and node lists from the status.btlabs.uk monitor. Keep status.btlabs.uk as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Use status.btlabs.uk'**
+  String get settingsUseStatusSite;
+
+  /// Tooltip of the Use status.btlabs.uk switch (its info icon). Keep status.btlabs.uk as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Network status and information provided by status.btlabs.uk'**
+  String get settingsUseStatusSiteSubtitle;
 
   /// Payment details timeline, first step of a send: we created it and set the funds aside.
   ///
@@ -5159,7 +5111,7 @@ abstract class AppLocalizations {
   /// Send, step 1: the text is not a valid Epic address for this network.
   ///
   /// In en, this message translates to:
-  /// **'This is not an Epic address.'**
+  /// **'This is not an Epicbox address.'**
   String get sendAddressNotEpic;
 
   /// Send: shown on the recipient card instead of a name when the address is not in the user's contacts.
@@ -5659,6 +5611,3617 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{step}, not done yet'**
   String demoGuideStepToDo(String step);
+
+  /// Receive, first tab: this wallet's epicbox address. epicbox is a proper name. Short: three tabs share one row on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get receiveTabEpicbox;
+
+  /// Receive, second tab (only when the app has Tor): this wallet's Tor address, an onion address. Tor is a proper name.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor'**
+  String get receiveTabTor;
+
+  /// Receive, last tab: accepting a payment file. Short: three tabs share one row on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get receiveTabFile;
+
+  /// Caption above the wallet's full Tor address (the onion address) on the Receive tab; a tap on the card copies it.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor address'**
+  String get receiveTorAddressLabel;
+
+  /// Screen reader label of the QR code of the wallet's Tor address.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code of your Tor address'**
+  String get receiveTorQrLabel;
+
+  /// Title of the on/off switch for receiving payments over Tor, on the Receive tab and in Settings. Same words in both places.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor receiving'**
+  String get torReceivingTitle;
+
+  /// The lines that describe Tor receiving, under the switch: only what is true. No time promises. The last sentence: the phone cuts the app's network when it leaves the screen, so a payment over Tor reaches the wallet only while the app is open; nothing waits for it elsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor receiving works while the app is open or briefly in the background.'**
+  String get torHonestLine;
+
+  /// Tor status line on Receive: the switch is off, so other wallets cannot reach this one over Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor receiving is off'**
+  String get torStateOff;
+
+  /// Tor status line while tor connects, with the percentage done. Also Send's status while it connects for a payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to Tor… {percent}%'**
+  String torStateStarting(int percent);
+
+  /// Tor status line: connected, the wallet's onion address is being made reachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Publishing your Tor address…'**
+  String get torStatePublishing;
+
+  /// Tor status line: other wallets can reach this one at its Tor address.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor receiving is on'**
+  String get torStateReady;
+
+  /// Tor status line: tor is connected but the wallet's own address cannot be reached; {reason} is one of the torFailure sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Tor address is not reachable yet. {reason}'**
+  String torStateNotReachable(String reason);
+
+  /// Why Tor is not working: this build has no tor binary.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor is not included in this app.'**
+  String get torFailureMissing;
+
+  /// Why Tor is not working: the tor program did not start.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor did not start.'**
+  String get torFailureStart;
+
+  /// Why Tor is not working: no progress connecting (offline, or Tor blocked). The line under the switch already says Tor is blocked in some countries, so this does not repeat it.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the Tor network. Check the connection.'**
+  String get torFailureNetwork;
+
+  /// Why Tor is not working: the device's clock is off, which Tor refuses.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s clock is wrong. Tor needs the right time.'**
+  String get torFailureClock;
+
+  /// Why Tor is not working for receiving: the wallet's own Tor service did not start.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet could not open its Tor address.'**
+  String get torFailureListener;
+
+  /// Why Tor is not working: the tor program exited.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor stopped.'**
+  String get torFailureStopped;
+
+  /// Why Tor is not working for receiving: the onion address was not published in time.
+  ///
+  /// In en, this message translates to:
+  /// **'The Tor address could not be published.'**
+  String get torFailurePublish;
+
+  /// Why Tor is not working for receiving: tor refused the wallet's onion key.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor did not accept the wallet\'s address key.'**
+  String get torFailureKeys;
+
+  /// Send, step 1, and a contact's address: the text looks like a Tor (onion) address but its checksum fails: a typo or a cut.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a complete Tor address. Copy it again from the recipient.'**
+  String get sendOnionIncomplete;
+
+  /// Send, step 1: the recipient is a Tor address but this build or platform has no Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'This app cannot send over Tor, so a Tor address cannot be paid here.'**
+  String get sendTorUnavailable;
+
+  /// Small label on the recipient card and the review when the payment goes over Tor (the address is an onion address).
+  ///
+  /// In en, this message translates to:
+  /// **'Over Tor'**
+  String get sendOverTor;
+
+  /// Send, review: the recipient is a Tor address and tor is not running yet; it starts when Send is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor connects when you send.'**
+  String get sendTorConnectsOnSend;
+
+  /// Send, review: tor is connected; the payment can go.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to send over Tor'**
+  String get sendTorReady;
+
+  /// Send, review, while sending over Tor: the recipient's wallet is being contacted. No time promise.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaching their wallet over Tor… This can take a while. Keep the app open.'**
+  String get sendTorReaching;
+
+  /// Send, review: the recipient's wallet was not reached over Tor; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. Try again and Cancel payment follow.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most 1 day.} other{Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most {days} days.}}'**
+  String sendTorNotReached(int days);
+
+  /// Send, review: tor did not connect before anything was sent; {reason} is one of the torFailure sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'{reason} Nothing was sent.'**
+  String sendTorNothingSent(String reason);
+
+  /// Button: deliver the waiting payment again over Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get sendTryAgain;
+
+  /// Button: cancel the waiting payment, freeing its coins.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel payment'**
+  String get sendCancelPayment;
+
+  /// Settings section header: how payments reach this wallet (Tor receiving).
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get settingsSectionReceiving;
+
+  /// Caption above Wallet's big figure: the spendable balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to spend'**
+  String get homeAvailableToSpend;
+
+  /// Balance tile label: payments offered to this wallet that are not in a block yet (awaiting finalization). 1 to 3 words.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for sender'**
+  String get homeTileWaitingSender;
+
+  /// Balance tile label: coins a send in progress holds until it confirms. 1 to 3 words.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked in sends'**
+  String get homeTileLocked;
+
+  /// Balance tile label: mining rewards not spendable yet. 1 to 3 words.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewards maturing'**
+  String get homeTileMaturing;
+
+  /// Balance tile label: the whole balance, spendable and pending together.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get homeTileTotal;
+
+  /// Button beside Recent activity: opens History. {count} is the number of payments.
+  ///
+  /// In en, this message translates to:
+  /// **'View all {count}'**
+  String homeViewAll(int count);
+
+  /// Home destination tile: the payment history.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get homeDestActivity;
+
+  /// Home destination tile: the Outputs screen (the pieces the balance is made of).
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs'**
+  String get homeDestOutputs;
+
+  /// Status word of a completed incoming payment or mining reward in lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get txStatusReceived;
+
+  /// Status word of a completed outgoing payment in lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get txStatusSent;
+
+  /// The PIN prompt's reason right before a send is posted. {amount} is the exact amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the PIN to send {amount}.'**
+  String sendPinReason(String amount);
+
+  /// The PIN prompt's reason right before a payment file is made, which locks the coins. {amount} is the exact amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the PIN to make a payment file for {amount}.'**
+  String sendFilePinReason(String amount);
+
+  /// Outputs screen title and Settings row title.
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs'**
+  String get outputsTitle;
+
+  /// Outputs tile and filter: outputs that can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'Spendable'**
+  String get outputsSpendable;
+
+  /// Outputs tile and filter: outputs waiting for confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming'**
+  String get outputsConfirming;
+
+  /// Outputs tile: outputs a send in progress spends.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked in sends'**
+  String get outputsLockedTile;
+
+  /// Outputs tile: mining rewards not yet spendable.
+  ///
+  /// In en, this message translates to:
+  /// **'Immature'**
+  String get outputsImmature;
+
+  /// Under a tile value: how many outputs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 output} other{{count} outputs}}'**
+  String outputsCount(int count);
+
+  /// Button: open the Split sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Split…'**
+  String get outputsSplitButton;
+
+  /// Button: open the Consolidate sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate…'**
+  String get outputsConsolidateButton;
+
+  /// Caption under the buttons: why Split is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Split needs at least 1 EPIC spendable.'**
+  String get outputsSplitNeeds;
+
+  /// Caption under the buttons: why Consolidate is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate needs at least 2 spendable outputs.'**
+  String get outputsConsolidateNeeds;
+
+  /// Caption under the buttons: a send is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the send in progress confirms (about 3 blocks).'**
+  String get outputsWaitLocked;
+
+  /// Row: which outputs a send spends.
+  ///
+  /// In en, this message translates to:
+  /// **'Strategy for sends'**
+  String get outputsStrategy;
+
+  /// Strategy name.
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest'**
+  String get outputsSmallest;
+
+  /// Strategy name and filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get outputsAll;
+
+  /// Strategy explanation, one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Spends the fewest small outputs; the rest of the balance stays spendable while the change confirms.'**
+  String get outputsSmallestText;
+
+  /// Strategy explanation, one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Spends every spendable output and returns one change output. Everything is locked until it confirms; fewer, larger outputs afterwards.'**
+  String get outputsAllText;
+
+  /// Row with a switch: split the change of a send.
+  ///
+  /// In en, this message translates to:
+  /// **'Split change'**
+  String get outputsSplitChange;
+
+  /// Caption under the Split change switch.
+  ///
+  /// In en, this message translates to:
+  /// **'When few outputs would be left'**
+  String get outputsSplitChangeText;
+
+  /// Filter segment with a count.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String outputsFilterAll(int count);
+
+  /// Filter segment with a count.
+  ///
+  /// In en, this message translates to:
+  /// **'Spendable {count}'**
+  String outputsFilterSpendable(int count);
+
+  /// Filter segment with a count.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming {count}'**
+  String outputsFilterConfirming(int count);
+
+  /// Filter segment with a count, shown only when any output is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked {count}'**
+  String outputsFilterLocked(int count);
+
+  /// Toggle: list outputs already spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Show spent'**
+  String get outputsShowSpent;
+
+  /// Toggle: hide outputs already spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide spent'**
+  String get outputsHideSpent;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Spendable'**
+  String get outputsWordSpendable;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming'**
+  String get outputsWordConfirming;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting finalization'**
+  String get outputsWordFinalizing;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Immature'**
+  String get outputsWordImmature;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Mining'**
+  String get outputsWordMining;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get outputsWordLocked;
+
+  /// Status word of an output.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent'**
+  String get outputsWordSpent;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be spent now.'**
+  String get outputsMeanSpendable;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs {need} confirmations before it can be spent.'**
+  String outputsMeanConfirming(int need);
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the sender to finish the payment.'**
+  String get outputsMeanFinalizing;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A mining reward. It can be spent after a delay.'**
+  String get outputsMeanImmature;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A mining reward not confirmed yet.'**
+  String get outputsMeanMining;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Being spent by a send in progress.'**
+  String get outputsMeanLocked;
+
+  /// One line in the output sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Already spent.'**
+  String get outputsMeanSpent;
+
+  /// Row note: when the output was received.
+  ///
+  /// In en, this message translates to:
+  /// **'Received {date}'**
+  String outputsNoteReceived(String date);
+
+  /// Row note on a locked output: the send that holds it.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to {who}'**
+  String outputsNoteSend(String who);
+
+  /// Row note on a locked output when the send is not known.
+  ///
+  /// In en, this message translates to:
+  /// **'Send in progress'**
+  String get outputsNoteSendPlain;
+
+  /// Output sheet fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get outputsFactHeight;
+
+  /// Output sheet fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmations'**
+  String get outputsFactConfirmations;
+
+  /// Output sheet fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction'**
+  String get outputsFactTransaction;
+
+  /// Output sheet label above the full commitment.
+  ///
+  /// In en, this message translates to:
+  /// **'Commitment'**
+  String get outputsFactCommitment;
+
+  /// Button: copy the commitment.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get outputsCopy;
+
+  /// Notice: the commitment was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Commitment copied'**
+  String get outputsCopied;
+
+  /// Empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No outputs yet'**
+  String get outputsEmpty;
+
+  /// Empty state hint.
+  ///
+  /// In en, this message translates to:
+  /// **'The first payment received makes one. Receive shows the address.'**
+  String get outputsEmptyHint;
+
+  /// Empty list under a filter.
+  ///
+  /// In en, this message translates to:
+  /// **'No outputs in this view'**
+  String get outputsNoMatch;
+
+  /// Button: load the outputs again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get outputsRetry;
+
+  /// Settings row subtitle: output count and strategy name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 output · {strategy}} other{{count} outputs · {strategy}}}'**
+  String outputsSettingsSubtitle(int count, String strategy);
+
+  /// Button: close a sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get outputsCancel;
+
+  /// Sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Split outputs'**
+  String get outputsSplitTitle;
+
+  /// Split sheet paragraph. {spent} and {made} are counts such as "3 outputs".
+  ///
+  /// In en, this message translates to:
+  /// **'Spends {spent} ({amount}) and makes {made} of about {each} each. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then.'**
+  String outputsSplitText(
+    String amount,
+    String each,
+    String made,
+    String spent,
+  );
+
+  /// Stepper label in the Split sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs to make'**
+  String get outputsToMake;
+
+  /// Stepper range hint.
+  ///
+  /// In en, this message translates to:
+  /// **'2 to 10'**
+  String get outputsStepperHint;
+
+  /// Sheet fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Network fee'**
+  String get outputsFactFee;
+
+  /// Sheet fact: value of each new output.
+  ///
+  /// In en, this message translates to:
+  /// **'Each output'**
+  String get outputsFactEach;
+
+  /// A value with "about" in front.
+  ///
+  /// In en, this message translates to:
+  /// **'about {amount}'**
+  String outputsFactAbout(String amount);
+
+  /// Sheet fact: what gets locked and for how long.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get outputsFactLocked;
+
+  /// Sheet fact value.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}, about 3 blocks'**
+  String outputsFactLockedValue(String amount);
+
+  /// Warning line in the sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing stays spendable meanwhile.'**
+  String get outputsNothingSpendable;
+
+  /// Warning line: Split needs bigger outputs.
+  ///
+  /// In en, this message translates to:
+  /// **'Each output must be at least 0.5 EPIC.'**
+  String get outputsMinEach;
+
+  /// Button in the Split sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into {count}'**
+  String outputsSplitInto(int count);
+
+  /// Sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate outputs'**
+  String get outputsConsolidateTitle;
+
+  /// Consolidate sheet paragraph. {spent} is a count such as "3 outputs".
+  ///
+  /// In en, this message translates to:
+  /// **'Spends {spent} ({amount}) and makes one output of {result}. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then. The next send spends one output, so its fee is the smallest.'**
+  String outputsConsolidateText(String amount, String result, String spent);
+
+  /// Button in the Consolidate sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate'**
+  String get outputsConsolidateAction;
+
+  /// Reason shown in the PIN prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with your PIN to split outputs'**
+  String get outputsSplitPin;
+
+  /// Reason shown in the PIN prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with your PIN to consolidate outputs'**
+  String get outputsConsolidatePin;
+
+  /// Notice after a split was posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Split started: {count} outputs, confirming in about 3 blocks'**
+  String outputsSplitStarted(int count);
+
+  /// Notice after a consolidation was posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate started: one output, confirming in about 3 blocks'**
+  String get outputsConsolidateStarted;
+
+  /// Outputs screen: head of the section under the table that holds Split, Consolidate, the strategy and Split change.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get outputsAdvanced;
+
+  /// Output table header: the column with each output's state mark, word and note. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get outputsColState;
+
+  /// Output table header: the column with each output's amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get outputsColValue;
+
+  /// Output table header: the column with an output's confirmations out of the needed, e.g. 1 / 3. The column is narrow: keep it to one short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmations'**
+  String get outputsColConfirmations;
+
+  /// One line under the pending-sends card's title: the locked amount and what it waits for. {amount} is the total of the waiting sends.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} stays locked until the recipient\'s wallet answers.'**
+  String homePendingShort(String amount);
+
+  /// Contacts: the search field's hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or address'**
+  String get contactsSearchHint;
+
+  /// Contacts: the empty list's heading.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts yet'**
+  String get contactsEmptyTitle;
+
+  /// Contacts: one line under the empty list's heading.
+  ///
+  /// In en, this message translates to:
+  /// **'A contact is a name for an address.'**
+  String get contactsEmptyCaption;
+
+  /// Contacts: no contact matches the search text.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact matches \"{query}\"'**
+  String contactsNoMatchQuery(String query);
+
+  /// Contact sheet: opens Send with this contact as the recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get contactsSendAction;
+
+  /// Contact sheet: opens the contact's edit screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get contactsEditAction;
+
+  /// Contact sheet: label over the full address.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get contactsAddressHeading;
+
+  /// Contact sheet: label over the contact's note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get contactsNoteHeading;
+
+  /// Contact sheet: shows the address as a QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show code'**
+  String get contactsShowCode;
+
+  /// Contact sheet: hides the QR code again.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide code'**
+  String get contactsHideCode;
+
+  /// Contact sheet: screen reader label of the QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code of {name}\'s address'**
+  String contactsQrLabel(String name);
+
+  /// Contact delete confirm: what changes after deleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments to this address show the address instead of the name after this.'**
+  String get contactsDeleteConfirmBody;
+
+  /// Notice after a contact was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted.'**
+  String contactsDeleted(String name);
+
+  /// Notice after the contact's address was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied.'**
+  String get contactsCopied;
+
+  /// Invoices: app bar action that opens the request form.
+  ///
+  /// In en, this message translates to:
+  /// **'New request'**
+  String get invoicesNewRequest;
+
+  /// Invoices: segment with the requests this wallet sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get invoicesSegmentSent;
+
+  /// Invoices: screen reader text of a segment with its count.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {count, plural, =0{none} =1{1 item} other{{count} items}}'**
+  String invoicesSegmentCount(String label, int count);
+
+  /// Invoices: empty To pay segment, heading.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoices to pay'**
+  String get invoicesToPayEmpty;
+
+  /// Invoices: empty To pay segment, caption.
+  ///
+  /// In en, this message translates to:
+  /// **'Services on your trusted list can bill this wallet. Each invoice waits here for your approval.'**
+  String get invoicesToPayEmptyCaption;
+
+  /// Invoices: empty Sent segment, heading.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests sent'**
+  String get invoicesSentEmpty;
+
+  /// Invoices: empty Sent segment, caption.
+  ///
+  /// In en, this message translates to:
+  /// **'A request asks someone to pay you an amount.'**
+  String get invoicesSentEmptyCaption;
+
+  /// Invoices, Sent row: a request still waiting, before its time left.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for payment'**
+  String get invoicesWaitingPayment;
+
+  /// Invoice review: label of the expiry row.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get invoicesExpires;
+
+  /// Invoice review: the clock time an invoice expires.
+  ///
+  /// In en, this message translates to:
+  /// **'until {time}'**
+  String invoicesUntil(String time);
+
+  /// Invoice review: label of the service's message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get invoicesMessage;
+
+  /// Invoice review: label of the service's full address.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get invoicesFrom;
+
+  /// Invoice review: label of the balance the payment comes from.
+  ///
+  /// In en, this message translates to:
+  /// **'Pays from'**
+  String get invoicesPaysFrom;
+
+  /// Invoice review: the spendable balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to spend {amount}'**
+  String invoicesAvailable(String amount);
+
+  /// Invoice review: the invoice is more than the spendable balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough to pay. {amount} short.'**
+  String invoicesShort(String amount);
+
+  /// Invoice review: the node check's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get invoicesCheckNode;
+
+  /// Invoice review: the epicbox check's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get invoicesCheckEpicbox;
+
+  /// Invoice review: the node answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Responding'**
+  String get invoicesNodeOk;
+
+  /// Invoice review: the node did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Not responding'**
+  String get invoicesNodeDown;
+
+  /// Invoice review: the epicbox listener is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get invoicesEpicboxOk;
+
+  /// Invoice review: the epicbox listener is not connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get invoicesEpicboxDown;
+
+  /// Request form: the button that sends the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get invoicesSendRequest;
+
+  /// Request form: summary above Send request.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} is asked to pay {amount}. The request expires in 24 h.'**
+  String invoicesRequestSummary(String payer, String amount);
+
+  /// Request form: heading of what the payer must do first.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you request'**
+  String get invoicesRequestHowTitle;
+
+  /// Status card row title: the node the wallet uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get netStatusNode;
+
+  /// Status card row title: the Epicbox relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get netStatusEpicbox;
+
+  /// Status card row title: Tor on the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor'**
+  String get netStatusTor;
+
+  /// Status card: the node is at the chain tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get netStatusSynced;
+
+  /// Status card: the wallet is syncing with the node, no percent known.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get netStatusSyncing;
+
+  /// Status card: syncing with a percent.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing {percent} %'**
+  String netStatusSyncingPercent(int percent);
+
+  /// Status card: no answer yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get netStatusConnecting;
+
+  /// Status card: the node is {count} blocks behind the network.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Behind {count}} other{Behind {count}}}'**
+  String netStatusBehind(int count);
+
+  /// Status card: the service does not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get netStatusOffline;
+
+  /// Status card: the Epicbox relay is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get netStatusOnline;
+
+  /// Status card: the service is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get netStatusOff;
+
+  /// Status card: Tor is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get netStatusOn;
+
+  /// Status card: Tor stopped with an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get netStatusFailed;
+
+  /// Status card: Tor is starting, percent done.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting {percent} %'**
+  String netStatusStarting(int percent);
+
+  /// Status card host line on a test network: the network name, then the host.
+  ///
+  /// In en, this message translates to:
+  /// **'{network} · {host}'**
+  String netStatusTestHost(String network, String host);
+
+  /// Screen reader name of the status card.
+  ///
+  /// In en, this message translates to:
+  /// **'Network status'**
+  String get netStatusTitle;
+
+  /// Screen reader hint on a status card row.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the servers'**
+  String get netStatusOpenHint;
+
+  /// Node picker sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get serverNodeTitle;
+
+  /// Epicbox picker sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get serverEpicboxTitle;
+
+  /// Node picker search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Find or type a node address'**
+  String get serverSearchHint;
+
+  /// Row offering a typed node address that matches no list row.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {address}'**
+  String serverUseAddress(String address);
+
+  /// While a typed node address is being tested.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing…'**
+  String get serverTesting;
+
+  /// The typed node answered: its block and version.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {height} · v{version}'**
+  String serverTestAnswer(String height, String version);
+
+  /// The typed node did not answer; {error} says why.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer. {error}'**
+  String serverTestFailed(String error);
+
+  /// Node picker section head: starred and typed nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'My nodes'**
+  String get serverMyNodes;
+
+  /// Node picker section head: public nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Public nodes'**
+  String get serverPublicNodes;
+
+  /// Epicbox picker section head: public relays.
+  ///
+  /// In en, this message translates to:
+  /// **'Public servers'**
+  String get serverPublicRelays;
+
+  /// Caption under the lists when the monitor did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'status.btlabs.uk not reachable; health unknown'**
+  String get serverHealthUnknown;
+
+  /// Node row: the node is at the network tip.
+  ///
+  /// In en, this message translates to:
+  /// **'at tip'**
+  String get serverAtTip;
+
+  /// Node row: blocks behind the tip, as a short number with a minus sign.
+  ///
+  /// In en, this message translates to:
+  /// **'−{count}'**
+  String serverBehindShort(String count);
+
+  /// Screen reader: the node is behind the tip.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} block behind} other{{count} blocks behind}}'**
+  String serverBehindLabel(int count);
+
+  /// Star button: add the node to My nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to my nodes'**
+  String get serverAddMine;
+
+  /// Star button: remove the node from My nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from my nodes'**
+  String get serverRemoveMine;
+
+  /// Row: the server does not answer the monitor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not responding'**
+  String get serverNotResponding;
+
+  /// Screen reader: the monitor saw the server healthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get serverHealthy;
+
+  /// Screen reader: the monitor saw the server answer but lag or misbehave.
+  ///
+  /// In en, this message translates to:
+  /// **'Degraded'**
+  String get serverDegraded;
+
+  /// Screen reader: no health known for the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Health unknown'**
+  String get serverHealthNone;
+
+  /// Row trailing word: the server in use.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get serverCurrent;
+
+  /// Tag on the default Epicbox relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get serverDefault;
+
+  /// Latency in milliseconds, measured by the monitor.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String serverLatency(String ms);
+
+  /// Relay uptime over the last day.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} % up'**
+  String serverUptime(String percent);
+
+  /// Confirm strip button: switch to the chosen server.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {host}'**
+  String serverSwitchTo(String host);
+
+  /// Confirm strip caption: what switching the node does.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet reconnects. Balances are checked again against the new node.'**
+  String get serverNodeSwitchNote;
+
+  /// Epicbox picker warning above the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address includes this server. Switching changes your address; senders need the new one.'**
+  String get serverRelayWarning;
+
+  /// Epicbox confirm strip caption.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address changes; senders need the new one.'**
+  String get serverRelaySwitchNote;
+
+  /// Epicbox picker field for a relay not in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Other server, host or host:port'**
+  String get serverOtherRelay;
+
+  /// Current node card label: the node's block height.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get serverFactHeight;
+
+  /// Current node card label: the node's version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get serverFactVersion;
+
+  /// Current node card label: peers the node is connected to.
+  ///
+  /// In en, this message translates to:
+  /// **'Peers'**
+  String get serverFactPeers;
+
+  /// Current node card label: uptime over the last 24 hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Uptime 24 h'**
+  String get serverFactUptime;
+
+  /// Current node card: height and at tip.
+  ///
+  /// In en, this message translates to:
+  /// **'{height} · at tip'**
+  String serverHeightAtTip(String height);
+
+  /// Directory line: the height the nodes agree on.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes agree on {height}'**
+  String serverNodesAgree(String height);
+
+  /// Directory line: healthy nodes of all nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, one{{up} of {total} node up} other{{up} of {total} nodes up}}'**
+  String serverNodesUp(int up, int total);
+
+  /// Directory line: age of the last block in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds, plural, one{last block {seconds} s ago} other{last block {seconds} s ago}}'**
+  String serverLastBlockSeconds(int seconds);
+
+  /// Directory line: age of the last block in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, one{last block {minutes} min ago} other{last block {minutes} min ago}}'**
+  String serverLastBlockMinutes(int minutes);
+
+  /// Directory source line with the time of the monitor's last check.
+  ///
+  /// In en, this message translates to:
+  /// **'status.btlabs.uk, checked {time}'**
+  String serverCheckedAt(String time);
+
+  /// Screen reader label of a server row: host, then its facts.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}, {facts}'**
+  String serverRowLabel(String host, String facts);
+
+  /// Method name on Send and Receive segments.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get methodEpicbox;
+
+  /// Method name: straight to the other wallet over HTTP.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP'**
+  String get methodHttp;
+
+  /// Method name: straight to the other wallet over Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor'**
+  String get methodTor;
+
+  /// Method name: a transaction file handed over by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get methodFile;
+
+  /// Caption under the Epicbox picture, a few words, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox server holds it'**
+  String get methodArtCaptionEpicbox;
+
+  /// Caption under the HTTP picture, a few words, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight to their wallet'**
+  String get methodArtCaptionHttp;
+
+  /// Caption under the Tor picture, a few words, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight, through Tor'**
+  String get methodArtCaptionTor;
+
+  /// Caption under the File picture, a few words, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'File out, response back'**
+  String get methodArtCaptionFile;
+
+  /// Screen reader label of the Epicbox picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox: the payment goes to the Epicbox server, which holds it until the recipient\'s wallet is back'**
+  String get methodArtLabelEpicbox;
+
+  /// Screen reader label of the HTTP picture.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP: the payment goes straight to the recipient\'s wallet, which must be open'**
+  String get methodArtLabelHttp;
+
+  /// Screen reader label of the Tor picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor: the payment goes straight to the recipient\'s wallet, routed through the Tor network'**
+  String get methodArtLabelTor;
+
+  /// Screen reader label of the File picture.
+  ///
+  /// In en, this message translates to:
+  /// **'File: a transaction file is handed over, a response file comes back, then the sender finalizes'**
+  String get methodArtLabelFile;
+
+  /// Send strip title for Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient can be offline.'**
+  String get methodSendEpicboxTitle;
+
+  /// Send strip line for Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server holds the payment until they open their wallet.'**
+  String get methodSendEpicboxLine;
+
+  /// Send strip title for HTTP.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight to their wallet.'**
+  String get methodSendHttpTitle;
+
+  /// Send strip line for HTTP.
+  ///
+  /// In en, this message translates to:
+  /// **'It must be open and reachable at its HTTP address.'**
+  String get methodSendHttpLine;
+
+  /// Send strip title for Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight to their wallet, over Tor.'**
+  String get methodSendTorTitle;
+
+  /// Send strip line for Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Slower and more private. Their wallet must be open.'**
+  String get methodSendTorLine;
+
+  /// Send strip title for File.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection needed.'**
+  String get methodSendFileTitle;
+
+  /// Send strip line for File.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand the file over, get their response file back, then finalize it here.'**
+  String get methodSendFileLine;
+
+  /// Receive strip title for Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Share it to get paid.'**
+  String get methodReceiveEpicboxTitle;
+
+  /// Receive strip line for Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Works while the wallet is closed: the Epicbox server holds payments until it is back.'**
+  String get methodReceiveEpicboxLine;
+
+  /// Receive strip title for Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Slower and more private.'**
+  String get methodReceiveTorTitle;
+
+  /// Receive strip line for Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Works only while the app is open or briefly in the background.'**
+  String get methodReceiveTorLine;
+
+  /// Receive strip title for File.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand a file back and forth.'**
+  String get methodReceiveFileTitle;
+
+  /// Receive strip line for File.
+  ///
+  /// In en, this message translates to:
+  /// **'Works with no connection between the wallets.'**
+  String get methodReceiveFileLine;
+
+  /// Tooltip of the ? beside the address shape under Send's To field; opens help on address kinds.
+  ///
+  /// In en, this message translates to:
+  /// **'Address kinds'**
+  String get methodAddressKindsTooltip;
+
+  /// Screen reader name of Send's method selector, and the review row naming the method.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get sendMethodLabel;
+
+  /// Label of Send's recipient field.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get sendToLabel;
+
+  /// Placeholder of Send's recipient field.
+  ///
+  /// In en, this message translates to:
+  /// **'Address or contact'**
+  String get sendToHint;
+
+  /// Tag beside the To label for 3 s after the method moved to HTTP because of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Over HTTP'**
+  String get sendSwitchedHttp;
+
+  /// Tag beside the To label for 3 s after the method moved to Epicbox because of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Via Epicbox'**
+  String get sendSwitchedEpicbox;
+
+  /// Read out when a Tor address moved the method to Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor address. Method set to Tor.'**
+  String get sendSwitchedTorAnnounce;
+
+  /// Read out when an HTTP address moved the method to HTTP.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP address. Method set to HTTP.'**
+  String get sendSwitchedHttpAnnounce;
+
+  /// Read out when an Epicbox address moved the method to Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox address. Method set to Epicbox.'**
+  String get sendSwitchedEpicboxAnnounce;
+
+  /// Review, Method row for an HTTP send.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP, straight to their wallet'**
+  String get sendReviewMethodHttp;
+
+  /// Review caption: when an Epicbox send can be cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be cancelled while it waits for the recipient.'**
+  String get sendCancelRuleEpicbox;
+
+  /// Review caption: an HTTP or Tor send cannot be cancelled once the other wallet accepted it.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be cancelled once their wallet accepts it.'**
+  String get sendCancelRuleDirect;
+
+  /// Caption on the payment file step: when a file payment can be cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be cancelled until the response file is finalized.'**
+  String get sendCancelRuleFile;
+
+  /// Send, review: an HTTP send is under way.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaching their wallet… Keep the app open.'**
+  String get sendHttpReaching;
+
+  /// Send tracker and payment details: an HTTP or Tor send the other wallet accepted, not in a block yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered · Waiting for a block'**
+  String get sendDeliveredWaitingBlock;
+
+  /// Send: the text under the HTTP method is not a web address.
+  ///
+  /// In en, this message translates to:
+  /// **'An HTTP address starts with http:// or https://.'**
+  String get sendHttpAddressShape;
+
+  /// Dialog title before a send over plain http to another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted. Send anyway?'**
+  String get sendPlainHttpTitle;
+
+  /// Dialog text before a send over plain http to another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain HTTP to another device. Anyone on the way can read the transaction. An https:// address is encrypted.'**
+  String get sendPlainHttpBody;
+
+  /// Payment details: caption under Cancel payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible while the payment waits for the recipient.'**
+  String get sendCancelPossibleWhileWaiting;
+
+  /// Receive, Epicbox tab: caption under the address.
+  ///
+  /// In en, this message translates to:
+  /// **'When reading it out, check the first six and last six characters.'**
+  String get receiveEpicboxCaption;
+
+  /// Receive, Tor tab: caption under the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Some wallets show the address without .onion; both are the same address.'**
+  String get receiveTorCaption;
+
+  /// Send, review: the recipient's wallet was not reached over HTTP; the payment is kept with its coins on hold until it is cancelled, and cancels itself after {days} days. Try again and Cancel payment follow.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Their wallet was not reached. The amount is on hold until you cancel it, or for at most 1 day.} other{Their wallet was not reached. The amount is on hold until you cancel it, or for at most {days} days.}}'**
+  String sendHttpNotReached(int days);
+
+  /// Activity row title of an invoice you paid; label is your name for the service.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice from {label}'**
+  String deskInvActFrom(String label);
+
+  /// Activity filter: requests you sent and invoices you paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvActFilter;
+
+  /// Section title in a transaction's details: the request or invoice behind it.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice'**
+  String get deskInvActBlock;
+
+  /// Link from a transaction to its invoice on the Invoices page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Invoices'**
+  String get deskInvActOpen;
+
+  /// Detail label: the service that sent the invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed by'**
+  String get deskInvActBilledBy;
+
+  /// Overview card title: invoices to pay and requests waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvActOverviewTitle;
+
+  /// Overview card line: invoices waiting for your answer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing to pay} =1{1 invoice to pay} other{{count} invoices to pay}}'**
+  String deskInvActOverviewToPay(int count);
+
+  /// Overview card line: requests you sent, not answered yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No issued invoices waiting} =1{1 issued invoice waiting for its payer} other{{count} issued invoices waiting for their payers}}'**
+  String deskInvActOverviewWaiting(int count);
+
+  /// Overview card warning: paid invoices whose payment needs Retry or Cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment needs you: retry or cancel it} other{{count} payments need you: retry or cancel them}}'**
+  String deskInvActOverviewAttention(int count);
+
+  /// Overview card button: open the invoices to pay.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get deskInvActReview;
+
+  /// Overview card button: open the Invoices page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Invoices'**
+  String get deskInvActOpenInvoices;
+
+  /// Sidebar entry for invoices: to pay and issued. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvNav;
+
+  /// Title of the Invoices page: invoices to pay (tab Pay) and invoices this wallet issued (tab Issue).
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvTitle;
+
+  /// Tab on the Invoices page: invoices sent to this wallet, waiting for an answer. A short verb.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay'**
+  String get deskInvTabPay;
+
+  /// Tab on the Invoices page: invoices this wallet issued to others. A short verb.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue'**
+  String get deskInvTabIssue;
+
+  /// A tab label with how many items in it need you, e.g. 'To pay (2)'.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String deskInvTabCount(String label, int count);
+
+  /// Button: start a new invoice to someone who should pay this wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue an invoice'**
+  String get deskInvIssueAction;
+
+  /// Status while the wallet asks the relay for invoices and payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get deskInvChecking;
+
+  /// When the wallet last asked the relay for invoices, e.g. 'Checked at 14:32'.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked at {time}'**
+  String deskInvCheckedAt(String time);
+
+  /// Notice title when checking for invoices failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server is not answering'**
+  String get deskInvCheckFailedTitle;
+
+  /// Notice text when checking for invoices failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The lists show what arrived before. Nothing was lost; the wallet tries again every 2 minutes.'**
+  String get deskInvCheckFailedBody;
+
+  /// State of a request you sent: delivered, no answer yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for payer'**
+  String get deskInvReqWaiting;
+
+  /// State of a request you sent: the payer paid, your wallet finishes and posts the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid, finalizing'**
+  String get deskInvReqPaid;
+
+  /// State of a request you sent: the payment is posted to the network, not yet in a block.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get deskInvReqPosted;
+
+  /// State: the payment is in blocks, e.g. 'Confirming 2 of 3'.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming {count} of {total}'**
+  String deskInvConfirming(int count, int total);
+
+  /// State: the payment has enough confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get deskInvCompleted;
+
+  /// State of a request you sent: paid and finished, but the node refused it or could not be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Not posted'**
+  String get deskInvReqNotPosted;
+
+  /// State: the invoice or request was declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get deskInvDeclined;
+
+  /// State: time ran out before an answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get deskInvExpired;
+
+  /// State: the request was withdrawn by the one who sent it.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get deskInvWithdrawn;
+
+  /// State of a request you sent: the payer's wallet cannot pay requests and returned it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent back'**
+  String get deskInvReqBounced;
+
+  /// State of an invoice you received: waiting for your answer.
+  ///
+  /// In en, this message translates to:
+  /// **'To pay'**
+  String get deskInvPayWaiting;
+
+  /// State of an invoice you approved: signing and sending the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Paying'**
+  String get deskInvPayPaying;
+
+  /// State of an invoice you paid: the signed payment did not reach the relay; funds stay locked until Retry or Cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get deskInvPayNotDelivered;
+
+  /// State of an invoice you paid: the service has your payment and must post it.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to post'**
+  String get deskInvPayDelivered;
+
+  /// State of an invoice you paid: the service reports it posted the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by service'**
+  String get deskInvPayPosted;
+
+  /// State of an invoice you paid: the service withdrew it afterwards; you may cancel the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn after paying'**
+  String get deskInvPayWithdrawnAfterPay;
+
+  /// State of an invoice you paid: its time passed and the payment is not in the pool or on the chain; you may cancel it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on chain'**
+  String get deskInvPayPastTtl;
+
+  /// State of an invoice you paid: you cancelled the payment; the funds are back.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get deskInvPayCancelled;
+
+  /// Word beside the amount of an invoice this wallet issued that is not paid: it is not money received.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid'**
+  String get deskInvUnpaid;
+
+  /// Word beside the amount of an invoice you received: money that would leave your wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay'**
+  String get deskInvYouPay;
+
+  /// Absolute expiry time, e.g. 'Expires 22 Oct, 14:30'. Shown on hover of a countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {time}'**
+  String deskInvExpiresAt(String time);
+
+  /// Label: the transaction's technical identifier (Advanced).
+  ///
+  /// In en, this message translates to:
+  /// **'Slate ID'**
+  String get deskInvSlateId;
+
+  /// Title of a fold that holds technical controls (slate ID, rotation, expiry). Desktop has no Advanced switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get deskInvAdvanced;
+
+  /// Standing warning on the request form, Review and Settings › Invoices: the same wallet on two devices can intercept invoice payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Use invoices on one device only. Another device with this wallet can take a payment meant for this one.'**
+  String get deskInvOneDevice;
+
+  /// Error notice when an invoice action failed for a reason without its own words.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Nothing changed; try again.'**
+  String get deskInvFailed;
+
+  /// Link on the Invoices page to Help › Invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'How invoices work'**
+  String get deskInvHowItWorks;
+
+  /// Hint in an Epicbox address field: the shape of an address. Keep as is.
+  ///
+  /// In en, this message translates to:
+  /// **'es…@epicbox.epiccash.com'**
+  String get deskInvAddressHint;
+
+  /// Title of the QR of this wallet's Epicbox address (its payments address).
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox address'**
+  String get deskInvEpicboxAddress;
+
+  /// Help section title: invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvHelpTitle;
+
+  /// Help section lede under 'Invoices'.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills from trusted senders, paid only after approval.'**
+  String get deskInvHelpLede;
+
+  /// Help topic title.
+  ///
+  /// In en, this message translates to:
+  /// **'How an invoice works'**
+  String get deskInvHelpFlowTitle;
+
+  /// One-line answer of the topic.
+  ///
+  /// In en, this message translates to:
+  /// **'The issuer sends an invoice to the payer\'s invoice address. Nothing is paid until the payer approves it.'**
+  String get deskInvHelpFlowShort;
+
+  /// Paragraph. **x** marks a term.
+  ///
+  /// In en, this message translates to:
+  /// **'An invoice asks for a payment. The **issuer** is paid; the **payer** decides.'**
+  String get deskInvHelpFlowIntro;
+
+  /// Step 1 of the invoice flow.
+  ///
+  /// In en, this message translates to:
+  /// **'The issuer\'s wallet sends the invoice to the payer\'s **invoice address** over the Epicbox server.'**
+  String get deskInvHelpFlowStep1;
+
+  /// Step 2. [[x]] marks a place in the app; keep the place name as the UI shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'The payer opens it under [[Invoices › Pay]], checks the sender, the amount and the message, and chooses **Approve and pay** with the wallet password.'**
+  String get deskInvHelpFlowStep2;
+
+  /// Step 3.
+  ///
+  /// In en, this message translates to:
+  /// **'The payer\'s wallet sends the payment to the issuer\'s **payments address**.'**
+  String get deskInvHelpFlowStep3;
+
+  /// Step 4.
+  ///
+  /// In en, this message translates to:
+  /// **'The issuer\'s wallet finalizes the payment and posts it to the network. After {confirmations} confirmations it is final.'**
+  String deskInvHelpFlowStep4(int confirmations);
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is paid without approval, and an invoice never adds money to the payer\'s wallet. Each invoice has a time to pay, at most 48 hours; after it, the invoice can no longer be paid.'**
+  String get deskInvHelpFlowNever;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices this wallet issued are under [[Invoices › Issue]].'**
+  String get deskInvHelpFlowIssued;
+
+  /// Help topic title.
+  ///
+  /// In en, this message translates to:
+  /// **'Why only trusted senders'**
+  String get deskInvHelpTrustTitle;
+
+  /// One-line answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Only senders on the trusted list can put an invoice in the inbox. That keeps out spam and fake bills.'**
+  String get deskInvHelpTrustShort;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet accepts an invoice only at its invoice address and only from a sender on the trusted list, matched on the sender\'s address. Anything else is dropped unread, before it is opened, and never shows under [[Invoices › Pay]].'**
+  String get deskInvHelpTrustP1;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the list, anyone who learned the invoice address could fill the inbox with spam or with bills that look real.'**
+  String get deskInvHelpTrustP2;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust only lets a sender ask. A trusted sender cannot take anything: each invoice still waits for **Approve and pay**.'**
+  String get deskInvHelpTrustP3;
+
+  /// List item.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust a sender under [[Settings › Invoices]].'**
+  String get deskInvHelpTrustWhere1;
+
+  /// List item.
+  ///
+  /// In en, this message translates to:
+  /// **'Or switch on **Trusted for invoices** on a contact under [[Contacts]].'**
+  String get deskInvHelpTrustWhere2;
+
+  /// List item.
+  ///
+  /// In en, this message translates to:
+  /// **'A sender can be removed from the list at any time. Its new invoices are then dropped.'**
+  String get deskInvHelpTrustWhere3;
+
+  /// Help topic title.
+  ///
+  /// In en, this message translates to:
+  /// **'Why a separate invoice address'**
+  String get deskInvHelpAddrTitle;
+
+  /// One-line answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices arrive at their own address, apart from the payments address that people pay to.'**
+  String get deskInvHelpAddrShort;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet has two Epicbox addresses. The **payments address**, under [[Receive]], receives payments. The **invoice address** receives only invoices.'**
+  String get deskInvHelpAddrP1;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping them apart means the invoice address can be given to services, or replaced, without exposing or changing the address people pay to.'**
+  String get deskInvHelpAddrP2;
+
+  /// Paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'The invoice address does not receive payments: a payment sent to it is dropped. To be paid, give the payments address.'**
+  String get deskInvHelpAddrP3;
+
+  /// List item.
+  ///
+  /// In en, this message translates to:
+  /// **'Find, copy or show the invoice address as a QR code under [[Settings › Invoices]].'**
+  String get deskInvHelpAddrWhere1;
+
+  /// List item; 'New address' is the button's label.
+  ///
+  /// In en, this message translates to:
+  /// **'**New invoice address** replaces it. Services with the old one can no longer send invoices until they get the new one.'**
+  String get deskInvHelpAddrWhere2;
+
+  /// Caption over the invoice flow diagram.
+  ///
+  /// In en, this message translates to:
+  /// **'How an invoice travels'**
+  String get deskInvHelpDiagramTitle;
+
+  /// Diagram lane: the side that issues the invoice and is paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer'**
+  String get deskInvHelpDiagramIssuer;
+
+  /// Diagram lane: the side that pays.
+  ///
+  /// In en, this message translates to:
+  /// **'Payer'**
+  String get deskInvHelpDiagramPayer;
+
+  /// Diagram box, issuer side. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues the invoice'**
+  String get deskInvHelpDiagramIssues;
+
+  /// Diagram arrow label. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice'**
+  String get deskInvHelpDiagramInvoice;
+
+  /// Diagram box: the payer's invoice address, a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice address'**
+  String get deskInvHelpDiagramGate;
+
+  /// Under the gate. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted senders only'**
+  String get deskInvHelpDiagramGateSub;
+
+  /// Diagram: a sender not on the trusted list.
+  ///
+  /// In en, this message translates to:
+  /// **'Other senders'**
+  String get deskInvHelpDiagramDropped;
+
+  /// Under 'Other senders'. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped unread'**
+  String get deskInvHelpDiagramDroppedSub;
+
+  /// Diagram box, payer side. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews and approves'**
+  String get deskInvHelpDiagramReview;
+
+  /// Under it: the button's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and pay'**
+  String get deskInvHelpDiagramReviewSub;
+
+  /// Diagram arrow label. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get deskInvHelpDiagramPayment;
+
+  /// Diagram box, issuer side: the normal receive address.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments address'**
+  String get deskInvHelpDiagramPayAddr;
+
+  /// Under 'Payments address'. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the invoice address'**
+  String get deskInvHelpDiagramPayAddrSub;
+
+  /// Diagram box, issuer side: finalizes the payment and posts it to the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalizes and posts'**
+  String get deskInvHelpDiagramFinal;
+
+  /// Under it. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Final after {confirmations} confirmations'**
+  String deskInvHelpDiagramFinalSub(int confirmations);
+
+  /// Screen reader text for the whole diagram.
+  ///
+  /// In en, this message translates to:
+  /// **'The issuer sends an invoice to the payer\'s invoice address, which accepts trusted senders only and drops the rest; the payer reviews and approves it; the payment goes to the issuer\'s payments address; the issuer\'s wallet finalizes it and posts it to the network.'**
+  String get deskInvHelpDiagramSemantics;
+
+  /// Title of the form that asks someone to pay you.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue an invoice'**
+  String get deskInvIssuerFormTitle;
+
+  /// Panel title: the one-off steps the payer takes before they can be billed.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the first invoice'**
+  String get deskInvIssuerFirstTitle;
+
+  /// Label: this wallet's normal Epicbox address, which the payer must trust.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payments address'**
+  String get deskInvIssuerYourAddress;
+
+  /// Label of the choice how the request travels: Epicbox, File, Direct.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get deskInvIssuerMethod;
+
+  /// Method: the request goes over the Epicbox relay. Product name, usually not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox'**
+  String get deskInvIssuerEpicbox;
+
+  /// Method: the request is saved as a file to hand over.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get deskInvIssuerFile;
+
+  /// Method: the payment comes straight to this wallet over HTTP or Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get deskInvIssuerDirect;
+
+  /// Why a method or button is disabled: not built yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get deskInvIssuerSoon;
+
+  /// Field label: the payer's invoice address, where the request goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Their invoice address'**
+  String get deskInvIssuerPayer;
+
+  /// Help under the payer field: where the payer finds their invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet shows it under Settings › Invoices.'**
+  String get deskInvIssuerPayerHelp;
+
+  /// Error: the payer field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste their invoice address.'**
+  String get deskInvIssuerPayerMissing;
+
+  /// Error: the payer field holds something that is not an Epicbox address.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a valid Epicbox address.'**
+  String get deskInvIssuerPayerInvalid;
+
+  /// Error: the payer field holds this wallet's payments or invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'This is one of your own addresses. Use the invoice address the payer gives you.'**
+  String get deskInvIssuerPayerOwn;
+
+  /// Error: an http(s) or onion address was given while the method is Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices over Epicbox need an Epicbox address, not an HTTP or Tor one.'**
+  String get deskInvIssuerPayerHttp;
+
+  /// Button: pick the payer from contacts that have an invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get deskInvIssuerContacts;
+
+  /// Shown in the contact picker when no contact has an invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact has an invoice address yet. Add it under Contacts.'**
+  String get deskInvIssuerNoContacts;
+
+  /// Warning on the request form: the payer's wallet is known not to pay requests.
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet sent an invoice back before: it cannot pay invoices over Epicbox. Send them an invoice file instead, or ask them to send you the payment.'**
+  String get deskInvIssuerNoInvoices;
+
+  /// Button: switch the request to the File method.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a file'**
+  String get deskInvIssuerUseFile;
+
+  /// Quiet line on the request form when nothing is known about the payer's wallet. Product names stay as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'Only wallet-for-epic and other LEPIC wallets can pay an invoice over Epicbox. The Epic GUI wallet and Stack Wallet cannot pay invoices at all; the epic-wallet command line can pay an invoice file.'**
+  String get deskInvIssuerUnknown;
+
+  /// Field label: how much the payer is asked to pay, in EPIC.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get deskInvIssuerAmount;
+
+  /// Error: the amount field is empty or not a number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount.'**
+  String get deskInvIssuerAmountMissing;
+
+  /// Error: the amount is zero or negative.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount must be more than 0.'**
+  String get deskInvIssuerAmountZero;
+
+  /// Error: the amount has more than 8 decimal places.
+  ///
+  /// In en, this message translates to:
+  /// **'EPIC has at most 8 decimals.'**
+  String get deskInvIssuerAmountDecimals;
+
+  /// Error: the amount is above the coin's supply cap.
+  ///
+  /// In en, this message translates to:
+  /// **'More than all the EPIC there will ever be.'**
+  String get deskInvIssuerAmountCap;
+
+  /// Help under the amount: a request spends nothing from this wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing leaves your wallet: the payer pays this amount plus their own fee.'**
+  String get deskInvIssuerAmountHelp;
+
+  /// Field label: optional text the payer sees with the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Message to the payer'**
+  String get deskInvIssuerMessage;
+
+  /// Counter under the message field.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {max} bytes'**
+  String deskInvIssuerMessageCount(int used, int max);
+
+  /// Error: the message is over 256 bytes.
+  ///
+  /// In en, this message translates to:
+  /// **'The message is too long.'**
+  String get deskInvIssuerMessageLong;
+
+  /// Line on the request form: how long the request stays payable (from Settings).
+  ///
+  /// In en, this message translates to:
+  /// **'The payer has {hours} hours to pay.'**
+  String deskInvIssuerExpiry(int hours);
+
+  /// Main button: send the payment request. No password is needed.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue'**
+  String get deskInvIssuerIssue;
+
+  /// Why Request is disabled: the relay is down.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server is not answering, so an invoice cannot go out now.'**
+  String get deskInvIssuerRelayDown;
+
+  /// Why Request did nothing: some fields have errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix the fields marked in red.'**
+  String get deskInvIssuerFixFields;
+
+  /// Error after Request: the relay did not take it; it was cancelled at once.
+  ///
+  /// In en, this message translates to:
+  /// **'The invoice did not reach the Epicbox server. Nothing was sent. Try again.'**
+  String get deskInvIssuerNotDelivered;
+
+  /// Notice after Request: delivered to the payer's invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice sent to {payer}.'**
+  String deskInvIssuerSent(String payer);
+
+  /// Empty Sent tab.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoices issued yet. An invoice asks a contact or a service to pay you; it spends nothing.'**
+  String get deskInvIssuerEmpty;
+
+  /// Row title of a request you sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice to {payer}'**
+  String deskInvIssuerTo(String payer);
+
+  /// When the request was sent, e.g. 'Sent 21 Oct, 12:40'.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued {time}'**
+  String deskInvIssuerIssued(String time);
+
+  /// Detail label: who was asked to pay.
+  ///
+  /// In en, this message translates to:
+  /// **'Payer'**
+  String get deskInvIssuerPayerFact;
+
+  /// Detail label: the amount asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get deskInvIssuerAmountFact;
+
+  /// Detail label: the message sent with the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get deskInvIssuerMessageFact;
+
+  /// Detail label: when the request was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get deskInvIssuerSentFact;
+
+  /// Detail label: when the request stops being payable.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get deskInvIssuerExpiresFact;
+
+  /// Detail label: when the request left waiting (paid, declined, expired, withdrawn).
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get deskInvIssuerAnsweredFact;
+
+  /// Progress step: the payer paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get deskInvIssuerStepPaid;
+
+  /// Progress step: the payment is in blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming'**
+  String get deskInvIssuerStepConfirming;
+
+  /// Detail text of a request that was declined, expired, withdrawn or sent back.
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice ended unpaid. Nothing arrived.'**
+  String get deskInvIssuerEnded;
+
+  /// Button: take back a waiting request.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get deskInvIssuerWithdraw;
+
+  /// Confirm dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw this invoice?'**
+  String get deskInvIssuerWithdrawTitle;
+
+  /// Confirm dialog text.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} can no longer pay it.'**
+  String deskInvIssuerWithdrawBody(String payer);
+
+  /// Dialog button: do not withdraw or cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get deskInvIssuerKeep;
+
+  /// Notice after Withdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice withdrawn.'**
+  String get deskInvIssuerWithdrawn;
+
+  /// Button: send the finished payment to the node again.
+  ///
+  /// In en, this message translates to:
+  /// **'Repost'**
+  String get deskInvIssuerRepost;
+
+  /// Notice after Repost worked.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment posted again.'**
+  String get deskInvIssuerReposted;
+
+  /// Error: Repost or Cancel needs the node.
+  ///
+  /// In en, this message translates to:
+  /// **'The node is not answering. Try again when it is reachable.'**
+  String get deskInvIssuerNodeDown;
+
+  /// Detail text of a request in Not posted.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment is finished but not on the network: the node refused it or could not be reached.'**
+  String get deskInvIssuerNotPostedText;
+
+  /// Button (Advanced): cancel a paid request that was never posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel payment'**
+  String get deskInvIssuerCancel;
+
+  /// Confirm dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this payment?'**
+  String get deskInvIssuerCancelTitle;
+
+  /// Confirm dialog text for cancelling a paid request on the receiving side.
+  ///
+  /// In en, this message translates to:
+  /// **'It will not arrive. {payer}\'s funds stay locked in their wallet until they cancel on their side.'**
+  String deskInvIssuerCancelBody(String payer);
+
+  /// Detail text and warning notice of a request the payer's wallet returned.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer}\'s wallet sent the invoice back: it cannot pay invoices. Ask them to send you a payment instead.'**
+  String deskInvIssuerBounced(String payer);
+
+  /// Button: make a request file for a payer whose wallet cannot pay over Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a file'**
+  String get deskInvIssuerSendFile;
+
+  /// Quiet note on an ended request that got a late payment.
+  ///
+  /// In en, this message translates to:
+  /// **'A payment arrived after this invoice ended. It was refused; nothing changed.'**
+  String get deskInvIssuerLate;
+
+  /// Detail text of a paid request.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} paid. Your wallet finished the payment and posted it.'**
+  String deskInvIssuerPaidText(String payer);
+
+  /// Detail text of a waiting request.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered to {payer}\'s invoice address. Nothing is paid until they approve it.'**
+  String deskInvIssuerWaitingText(String payer);
+
+  /// Button tooltip: copy the request's technical identifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy slate ID'**
+  String get deskInvIssuerCopySlate;
+
+  /// Before the steps on the issue form: the payer must have done these once.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet must take invoices. Before the first invoice:'**
+  String get deskInvIssuerStepsIntro;
+
+  /// Step 1 on the issue form.
+  ///
+  /// In en, this message translates to:
+  /// **'1. They add your payments address below to their trusted senders.'**
+  String get deskInvIssuerStepTrust;
+
+  /// Step 2 on the issue form.
+  ///
+  /// In en, this message translates to:
+  /// **'2. They give you their invoice address.'**
+  String get deskInvIssuerStepAddress;
+
+  /// Progress step: the invoice was issued and delivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get deskInvIssuerStepIssued;
+
+  /// Notice: a payer paid an invoice this wallet issued; the wallet finalized it. payer is the contact name or a short address; amount is the number only; EPIC follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} paid {amount} EPIC.'**
+  String deskInvNoticePaid(String payer, String amount);
+
+  /// Warning notice: the payer declined an invoice this wallet issued; the wallet withdrew it.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} declined your invoice.'**
+  String deskInvNoticeDeclined(String payer);
+
+  /// Notice: an invoice this wallet issued ran out of time unpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'An invoice you issued expired unpaid.'**
+  String get deskInvNoticeIssuedExpired;
+
+  /// Notice: a service withdrew an invoice that was waiting for the user. service is the user's label for it.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} withdrew an invoice before you answered it.'**
+  String deskInvNoticeWithdrawn(String service);
+
+  /// Notice: an invoice waiting for the user ran out of time.
+  ///
+  /// In en, this message translates to:
+  /// **'An invoice expired before you answered it.'**
+  String get deskInvNoticeExpired;
+
+  /// Warning notice (desktop and phone): LEPIC refused the payment of an invoice it does not know; another install on the same recovery phrase may have issued it. Unverified: names no sender.
+  ///
+  /// In en, this message translates to:
+  /// **'A payment for an invoice this device did not issue arrived and was refused. If another device with this wallet issued it, ask the payer to cancel and pay again.'**
+  String get deskInvNoticeUnknownPayment;
+
+  /// Warning notice (desktop and phone): LEPIC refused the answer to a send it does not know; another install on the same recovery phrase may have made it. Unverified: names no sender.
+  ///
+  /// In en, this message translates to:
+  /// **'An answer to a payment this device did not send arrived and was refused. If another device with this wallet sent it, cancel it there and send again.'**
+  String get deskInvNoticeUnknownAnswer;
+
+  /// Section heading on the Invoices page › To pay: invoices from trusted services that wait for the user's answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get deskInvPayerWaitingHead;
+
+  /// Section heading on the Invoices page › To pay: invoice payments that need the user (Retry or Cancel payment).
+  ///
+  /// In en, this message translates to:
+  /// **'Payments to settle'**
+  String get deskInvPayerNeedsHead;
+
+  /// Button on an invoice row: open the invoice to pay or decline it.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get deskInvPayerReview;
+
+  /// Section head on Invoices › To pay: a paid invoice opened from Activity, which To pay no longer lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get deskInvPayerPaidHead;
+
+  /// Link on an answered invoice: open its payment in Activity.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get deskInvPayerView;
+
+  /// Shown in place of the service's message when the invoice has none.
+  ///
+  /// In en, this message translates to:
+  /// **'No message'**
+  String get deskInvPayerNoMessage;
+
+  /// Quiet line on the Invoices page › To pay: invoices from senders not on the trusted list were dropped unread. Never more detail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message from a sender you do not trust was ignored.} other{{count} messages from senders you do not trust were ignored.}}'**
+  String deskInvPayerDropped(int count);
+
+  /// Link: open Settings › Receiving to add a service allowed to send invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust a service…'**
+  String get deskInvPayerTrustService;
+
+  /// Link: open Settings › Receiving where the invoice address is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invoice address'**
+  String get deskInvPayerYourInvoiceAddress;
+
+  /// Empty state title of Requests › To pay.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoices are waiting'**
+  String get deskInvPayerEmptyTitle;
+
+  /// Empty state text of Requests › To pay.
+  ///
+  /// In en, this message translates to:
+  /// **'When a service you trust bills you, the invoice appears here. Nothing is paid until you approve it.'**
+  String get deskInvPayerEmptyText;
+
+  /// Notice on To pay: an approved invoice payment did not reach the relay. service is the user's label for the service.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment to {service} was not delivered'**
+  String deskInvPayerNotDeliveredTitle(String service);
+
+  /// Notice text for a payment that was not delivered.
+  ///
+  /// In en, this message translates to:
+  /// **'It is signed and kept on this device; the funds stay locked. Retry sends it again without a second approval.'**
+  String get deskInvPayerNotDeliveredText;
+
+  /// Notice on To pay: the service withdrew the invoice after the user paid. service is the user's label.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} withdrew an invoice you paid'**
+  String deskInvPayerWithdrawnTitle(String service);
+
+  /// Notice text: a paid invoice was withdrawn; the user may cancel the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment may never reach the chain. Cancel it to unlock your funds.'**
+  String get deskInvPayerWithdrawnText;
+
+  /// Notice on To pay: the invoice's time passed and the payment is neither in the pool nor on the chain. service is the user's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment to {service} is not on chain'**
+  String deskInvPayerPastTtlTitle(String service);
+
+  /// Notice text for a paid invoice past its time and not on chain.
+  ///
+  /// In en, this message translates to:
+  /// **'Its time passed and the network has not seen it. Cancel it to unlock your funds.'**
+  String get deskInvPayerPastTtlText;
+
+  /// Button: cancel an invoice payment that did not complete, unlocking the funds.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel payment'**
+  String get deskInvPayerCancelPayment;
+
+  /// Warning panel title on Review invoice: a fake invoice must not be paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay only bills you expect'**
+  String get deskInvPayerSafetyTitle;
+
+  /// Warning panel text on Review invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'An invoice never adds money to your wallet. Approving it sends money out.'**
+  String get deskInvPayerSafetyText;
+
+  /// Warning on Review invoice: a paid invoice from the same service for the same amount is recent. ago is a duration like '3 h 10 min' or '25 min'.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid {service} the same amount {ago} ago'**
+  String deskInvPayerSameBillTitle(String service, String ago);
+
+  /// Text under the same-bill warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that this is a new bill before you pay it.'**
+  String get deskInvPayerSameBillText;
+
+  /// A past duration in hours and minutes, used inside another sentence, e.g. '3 h 10 min'.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String deskInvPayerAgoHours(int hours, int minutes);
+
+  /// A past duration in minutes, used inside another sentence, e.g. '25 min'.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String deskInvPayerAgoMinutes(int minutes);
+
+  /// Label: the network fee the user pays on top of the invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Fee'**
+  String get deskInvPayerFee;
+
+  /// Label: invoice amount plus fee.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get deskInvPayerTotal;
+
+  /// Label: spendable balance left after paying.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance after'**
+  String get deskInvPayerBalanceAfter;
+
+  /// Caption under the service's message on Review invoice: the text is untrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Written by the service. Your wallet does not check it.'**
+  String get deskInvPayerMessageCaption;
+
+  /// Label: the address the payment goes to (stored in the trusted list).
+  ///
+  /// In en, this message translates to:
+  /// **'Pays to'**
+  String get deskInvPayerPaysTo;
+
+  /// The service's label and when the user added it to trusted services, e.g. 'Coffee Roasters, trusted since 2 Sep 2026'.
+  ///
+  /// In en, this message translates to:
+  /// **'{service}, trusted since {date}'**
+  String deskInvPayerTrustedSince(String service, String date);
+
+  /// Label: time left before the invoice expires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get deskInvPayerExpires;
+
+  /// Label: the block before which the payment cannot be included. Always None for a valid invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock height'**
+  String get deskInvPayerLockHeight;
+
+  /// Value of Lock height: the payment is not locked to a later block.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get deskInvPayerLockNone;
+
+  /// Label (Advanced): when the invoice arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get deskInvPayerReceived;
+
+  /// Reason Approve is disabled: the spendable balance is below amount plus fee.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough spendable funds'**
+  String get deskInvPayerShort;
+
+  /// Text under the not-enough-funds reason. total and spendable are formatted amounts.
+  ///
+  /// In en, this message translates to:
+  /// **'You need {total} EPIC spendable; you have {spendable} EPIC. Funds still confirming count once they have 3 confirmations.'**
+  String deskInvPayerShortText(String total, String spendable);
+
+  /// Reason Approve is disabled: the wallet's node cannot be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'The node is not answering'**
+  String get deskInvPayerNodeDownTitle;
+
+  /// Text under the node-down reason. The wallet never switches node by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet cannot check your funds, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.'**
+  String get deskInvPayerNodeDownText;
+
+  /// Read-only Review invoice: the invoice was already approved and paid.
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice is paid. Nothing more can be paid on it.'**
+  String get deskInvPayerPaid;
+
+  /// Read-only Review invoice: the user declined it.
+  ///
+  /// In en, this message translates to:
+  /// **'You declined this invoice. Nothing was paid.'**
+  String get deskInvPayerDeclinedText;
+
+  /// Button on a read-only Review invoice page: go back to Requests › To pay.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Invoices'**
+  String get deskInvPayerBack;
+
+  /// Title of the approve dialog. amount and fee are formatted numbers; service is the user's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay {amount} EPIC + {fee} fee to {service}?'**
+  String deskInvPayerApproveTitle(String amount, String fee, String service);
+
+  /// Text of the approve dialog. total is the formatted amount plus fee.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} EPIC leaves your wallet. Enter the wallet password to approve.'**
+  String deskInvPayerApproveText(String total);
+
+  /// Label of the password field in the approve dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password'**
+  String get deskInvPayerPassword;
+
+  /// Field error in the approve dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Nothing was paid.'**
+  String get deskInvPayerWrongPassword;
+
+  /// Field error in the approve dialog when the password is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the wallet password.'**
+  String get deskInvPayerEnterPassword;
+
+  /// Main button of the approve dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay'**
+  String get deskInvPayerPay;
+
+  /// Button: close a dialog without doing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get deskInvPayerCancel;
+
+  /// Button: close a dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get deskInvPayerClose;
+
+  /// Error in the approve dialog: the pay call failed because the node is down.
+  ///
+  /// In en, this message translates to:
+  /// **'The node is not answering. Nothing was paid.'**
+  String get deskInvPayerNodeDownPay;
+
+  /// Error in the approve dialog: the invoice was paid or declined elsewhere (double pay prevented).
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice was already answered. Nothing more was paid.'**
+  String get deskInvPayerAlreadyAnswered;
+
+  /// Error in the approve dialog for any other refusal (amount mismatch, invalid).
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice cannot be paid. Nothing was paid.'**
+  String get deskInvPayerCannotPay;
+
+  /// Toast after Approve when the relay did not take the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed, not delivered'**
+  String get deskInvPayerNotDeliveredToast;
+
+  /// Toast text after Approve when the relay did not take the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.'**
+  String get deskInvPayerNotDeliveredToastText;
+
+  /// Toast when Retry failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Still not delivered'**
+  String get deskInvPayerRetryFailed;
+
+  /// Toast text when Retry failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server is not answering. The payment stays signed on this device.'**
+  String get deskInvPayerRetryFailedText;
+
+  /// Title of the cancel payment dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this payment?'**
+  String get deskInvPayerCancelTitle;
+
+  /// Cancel payment dialog text (decision): cancelling is local; the signed payment can still complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling unlocks your funds here. The service still holds your signed payment, so it could still complete until these funds are spent again.'**
+  String get deskInvPayerCancelText;
+
+  /// Which payment the cancel dialog is about. amount is formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} EPIC to {service}'**
+  String deskInvPayerCancelWho(String amount, String service);
+
+  /// Button: close the cancel dialog and keep the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get deskInvPayerKeepPayment;
+
+  /// Error: the payment is in the pool or on chain.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on its way: it cannot be cancelled.'**
+  String get deskInvPayerOnItsWay;
+
+  /// Error: cancelling needs the node, which is not answering.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot check the network now; try again when the node is reachable.'**
+  String get deskInvPayerCannotCheck;
+
+  /// Toast after a payment was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment cancelled'**
+  String get deskInvPayerCancelled;
+
+  /// Toast text after a payment was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Your funds are unlocked.'**
+  String get deskInvPayerCancelledText;
+
+  /// Toast after the user declined an invoice; it leaves To pay at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice declined. Nothing was paid.'**
+  String get deskInvPayerDeclined;
+
+  /// Checkbox on the Cancel payment confirm (decision): after the cancel, move the unlocked coins to this wallet itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend them to myself now'**
+  String get deskInvPayerSpendToSelf;
+
+  /// Help under the Spend them to myself now checkbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes the cancel final: the service\'s signed copy can no longer complete. Costs a network fee.'**
+  String get deskInvPayerSpendToSelfHelp;
+
+  /// Toast text after a cancel whose coins were spent to the wallet itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Your funds are unlocked and moved within this wallet. The cancel is final.'**
+  String get deskInvPayerSpentText;
+
+  /// Toast text after a cancel whose spend to the wallet itself failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your funds are unlocked, but moving them did not work. The cancel is not final yet.'**
+  String get deskInvPayerSpendFailedText;
+
+  /// Review: the invoice's kernel is locked above the chain's tip (LEPIC refuses it and stores nothing).
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice cannot be paid: it is locked until a later block. Nothing was paid.'**
+  String get deskInvPayerLocked;
+
+  /// Approve dialog: the Epicbox server could not be reached before anything was signed or stored.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server is not answering. Nothing was paid.'**
+  String get deskInvPayerRelayDownPay;
+
+  /// Settings › Receiving section title: the invoice address and who may bill you.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvSetTitle;
+
+  /// Intro of the Invoices settings section.
+  ///
+  /// In en, this message translates to:
+  /// **'Services you trust bill this wallet at its invoice address. Nothing is paid until you approve each invoice.'**
+  String get deskInvSetIntro;
+
+  /// Label of this wallet's separate address for receiving invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice address'**
+  String get deskInvSetAddressLabel;
+
+  /// Warning beside the invoice address and its QR code: never use it to receive money.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it only to services you trust. It does not receive payments.'**
+  String get deskInvSetAddressWarning;
+
+  /// Button: copy the invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get deskInvSetCopy;
+
+  /// Notice after copying the invoice address, repeating the warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice address copied. Give it only to services you trust; it does not receive payments.'**
+  String get deskInvSetCopied;
+
+  /// Button: show the invoice address as a QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR'**
+  String get deskInvSetQrShow;
+
+  /// Button: hide the QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide QR'**
+  String get deskInvSetQrHide;
+
+  /// Screen-reader label of the invoice address QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code of your invoice address'**
+  String get deskInvSetQrLabel;
+
+  /// Which invoice address this is (it changes when rotated), e.g. 'Invoice address 2'.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice address {index}'**
+  String deskInvSetIndex(int index);
+
+  /// List title: services and contacts allowed to send you invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted senders'**
+  String get deskInvSetTrusted;
+
+  /// Empty trusted list.
+  ///
+  /// In en, this message translates to:
+  /// **'No trusted senders. Invoices from anyone else are ignored unread.'**
+  String get deskInvSetTrustedNone;
+
+  /// When a sender was trusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted since {date}'**
+  String deskInvSetSince(String date);
+
+  /// Tag on a trusted sender that is one of your contacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get deskInvSetContactTag;
+
+  /// Button: stop trusting a sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get deskInvSetRemove;
+
+  /// Confirm dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop trusting {name}?'**
+  String deskInvSetRemoveTitle(String name);
+
+  /// Confirm dialog text.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can no longer send you invoices. Invoices already waiting stay until you answer them or they expire.'**
+  String deskInvSetRemoveBody(String name);
+
+  /// Notice after removing a trusted sender.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can no longer send you invoices.'**
+  String deskInvSetRemoved(String name);
+
+  /// Dialog button: keep as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get deskInvSetKeep;
+
+  /// Button: add a service allowed to send you invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust a sender'**
+  String get deskInvSetAdd;
+
+  /// Text of the Trust a sender dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'A trusted sender can bill this wallet at its invoice address. Nothing is paid until you approve each invoice with your wallet password.'**
+  String get deskInvSetAddBody;
+
+  /// Field label: your name for the sender, shown on its invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get deskInvSetName;
+
+  /// Error: name is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the sender a name.'**
+  String get deskInvSetNameMissing;
+
+  /// Field label: the Epicbox address the service shows on its site.
+  ///
+  /// In en, this message translates to:
+  /// **'Their payments address'**
+  String get deskInvSetSenderAddress;
+
+  /// Error: address is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the address the service shows.'**
+  String get deskInvSetSenderMissing;
+
+  /// Error: not an Epicbox address.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a valid Epicbox address.'**
+  String get deskInvSetSenderInvalid;
+
+  /// Dialog button: add the sender to the trusted list.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust'**
+  String get deskInvSetTrust;
+
+  /// Notice after trusting a sender.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can now send you invoices.'**
+  String deskInvSetAdded(String name);
+
+  /// Quiet line: messages to the invoice address from untrusted senders, dropped without opening.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message from a sender you do not trust was ignored unread.} other{{count} messages from senders you do not trust were ignored unread.}}'**
+  String deskInvSetDropped(int count);
+
+  /// Button (Advanced): move to a fresh invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'New invoice address'**
+  String get deskInvSetRotate;
+
+  /// Text beside the rotate button.
+  ///
+  /// In en, this message translates to:
+  /// **'Services that have the old one can no longer send you invoices.'**
+  String get deskInvSetRotateHint;
+
+  /// Confirm dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new invoice address?'**
+  String get deskInvSetRotateTitle;
+
+  /// Confirm dialog text.
+  ///
+  /// In en, this message translates to:
+  /// **'Services that have the old one can no longer send you invoices. Give the new one to every service that bills you.'**
+  String get deskInvSetRotateBody;
+
+  /// Dialog button: rotate the invoice address.
+  ///
+  /// In en, this message translates to:
+  /// **'Make new address'**
+  String get deskInvSetRotateConfirm;
+
+  /// Notice after rotating.
+  ///
+  /// In en, this message translates to:
+  /// **'New invoice address ready. Give it to your services.'**
+  String get deskInvSetRotated;
+
+  /// Setting (Advanced): how long requests and invoices stay payable.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to pay'**
+  String get deskInvSetExpiry;
+
+  /// Text of the Time to pay setting.
+  ///
+  /// In en, this message translates to:
+  /// **'How long an invoice you issue stays payable, and how long one you receive waits for you. At most 48 hours.'**
+  String get deskInvSetExpiryHint;
+
+  /// A duration in hours, e.g. '24 hours'.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hours'**
+  String deskInvSetHours(int hours);
+
+  /// Dialog button: close without changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get deskInvSetCancel;
+
+  /// Section title in a contact's detail: their invoice address and trust.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get deskInvSetContactSection;
+
+  /// Contact field: where requests to this contact go.
+  ///
+  /// In en, this message translates to:
+  /// **'Their invoice address'**
+  String get deskInvSetTheirInvoice;
+
+  /// Contact detail when no invoice address is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoice address saved. Ask them for it to issue invoices to them.'**
+  String get deskInvSetTheirInvoiceNone;
+
+  /// Contact switch: this contact may send you invoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted for invoices'**
+  String get deskInvSetTrustedSwitch;
+
+  /// Text of the trusted switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets this contact bill you. Nothing is paid until you approve an invoice.'**
+  String get deskInvSetTrustedSwitchHelp;
+
+  /// Why Request payment is disabled for a contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs their invoice address.'**
+  String get deskInvSetIssueNeeds;
+
+  /// Contact action: copy your invoice address to give to this contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Share invoice address'**
+  String get deskInvSetShare;
+
+  /// Text beside Request a payment on Receive.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a contact or a service to pay you. Their wallet must take invoices.'**
+  String get deskInvSetReceiveHint;
+
+  /// Line under the invoice address while its index is 1: a wallet restored without its history file starts again at the first invoice address, so services hold an old one (flow.md §2, P-16).
+  ///
+  /// In en, this message translates to:
+  /// **'Restored this wallet from its recovery phrase? Give services this invoice address again.'**
+  String get deskInvSetRestoredHint;
+
+  /// Title of the confirm before the epicbox server of the open wallet changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch epicbox server?'**
+  String get serverSwitchRelayTitle;
+
+  /// Body of that confirm: the address keeps its key and takes the new server.
+  ///
+  /// In en, this message translates to:
+  /// **'The epicbox address changes to …@{relay}. Senders need the new address. Payments sent to the old address stay on the old server.'**
+  String serverSwitchRelayBody(String relay);
+
+  /// Button of that confirm that switches the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get serverSwitchRelayConfirm;
+
+  /// Tooltip of the small ? button that opens one help topic.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get helpButton;
+
+  /// Hint of the search field at the top of Help.
+  ///
+  /// In en, this message translates to:
+  /// **'Search help'**
+  String get helpSearchHint;
+
+  /// Caption at the top of Help in every language but English: the topics are not translated yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Help is in English for now.'**
+  String get helpEnglishOnly;
+
+  /// Help search with no result. {query} is what was typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No help matches \"{query}\"'**
+  String helpNoMatch(String query);
+
+  /// Help search result count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 topic} other{{count} topics}}'**
+  String helpMatchCount(int count);
+
+  /// Button under the handshake help topic: opens the animated handshake sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Show how it works'**
+  String get helpShowHandshake;
+
+  /// Heading over the other topics of the same section at the end of a help topic.
+  ///
+  /// In en, this message translates to:
+  /// **'More in this section'**
+  String get helpMoreInSection;
+
+  /// Send review row: the spendable balance once this send and its fee are out.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance after'**
+  String get sendBalanceAfter;
+
+  /// Send review row: what stays spendable while the send's change confirms (spendable minus the outputs the send locks).
+  ///
+  /// In en, this message translates to:
+  /// **'Spendable until change confirms'**
+  String get sendSpendableUntilChange;
+
+  /// Caption under the Spendable until change confirms row.
+  ///
+  /// In en, this message translates to:
+  /// **'The change comes back once the send confirms.'**
+  String get sendSpendableUntilChangeHint;
+
+  /// Notice after the node or Epicbox server changed live, without locking the wallet. {host} is the new host.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to {host}'**
+  String serverSwitched(String host);
+
+  /// Send and Receive method: straight to the other wallet, at an http(s) or onion address.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get methodDirect;
+
+  /// Under Send's empty To field on Direct: the two shapes a Direct address takes. Keep the addresses as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'http://host:3415 or xxxx….onion'**
+  String get methodDirectShape;
+
+  /// Send's strip line for Direct.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet must be open. An onion address goes over Tor.'**
+  String get methodSendDirectLine;
+
+  /// Screen reader label of the Direct picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct: the payment goes straight to the recipient\'s wallet, which must be open'**
+  String get methodArtLabelDirect;
+
+  /// Receive's Epicbox strip line: payments arrive even while the wallet is closed (the Epicbox server holds them). No "app": the web demo shows it too.
+  ///
+  /// In en, this message translates to:
+  /// **'Works with the wallet closed.'**
+  String get methodReceiveEpicboxShort;
+
+  /// Receive's Direct strip title.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight to this wallet.'**
+  String get methodReceiveDirectTitle;
+
+  /// Receive's Direct strip line: the onion address answers only while the app runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Works while the app is open.'**
+  String get methodReceiveDirectLine;
+
+  /// A strip line followed by 'Over Tor.' when its connection goes through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} Over Tor.'**
+  String methodLineOverTor(String line);
+
+  /// Tag beside Send's To label for 3 s after the address moved the method to Direct.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct address'**
+  String get sendSwitchedDirect;
+
+  /// Read out once when the address moved Send's method to Direct.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct address. Method set to Direct.'**
+  String get sendSwitchedDirectAnnounce;
+
+  /// Error under To when Direct is chosen and the text is not an http(s) or onion address.
+  ///
+  /// In en, this message translates to:
+  /// **'A Direct address starts with http:// or https://, or ends in .onion.'**
+  String get sendDirectAddressShape;
+
+  /// Tag on Send and Review: this connection stays on the clearnet although Tor is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Not over Tor'**
+  String get torNotOverTor;
+
+  /// Notice under Send's To: an onion address needs Tor, which is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Tor.'**
+  String get torNeeds;
+
+  /// Button that turns the Tor switch on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Tor'**
+  String get torTurnOn;
+
+  /// Button that turns the Tor switch off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Tor off'**
+  String get torTurnOff;
+
+  /// Notice on Send while Tor is on but not connected: nothing that needs it goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor is not connected.'**
+  String get torNotConnectedNotice;
+
+  /// Send's Review button while Tor starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Tor'**
+  String get torWaiting;
+
+  /// Tor state word: the switch is on and Tor is connecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get torWordStarting;
+
+  /// Tor state word: Tor is on but could not connect.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get torWordNotConnected;
+
+  /// Text link on Receive's Direct tab to Settings › Privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor settings'**
+  String get torSettingsLink;
+
+  /// The one Tor switch (Settings › Privacy) and the status card’s Tor row: the label, with no description in the row.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor Network'**
+  String get torNetworkLabel;
+
+  /// Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Network activity goes through the Tor network. Tor hides the wallet’s internet address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. Notifications are off while Tor is on.'**
+  String get torNetworkHint;
+
+  /// Receive tab: receiving straight to this wallet at its onion address.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get receiveTabDirect;
+
+  /// Receive's Direct tab while Tor is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct receiving needs Tor.'**
+  String get receiveDirectNeedsTor;
+
+  /// Caption under 'Direct receiving needs Tor.'
+  ///
+  /// In en, this message translates to:
+  /// **'Senders use the Epicbox address meanwhile.'**
+  String get receiveDirectMeanwhile;
+
+  /// Status card: read out after a service whose connection goes through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'over Tor'**
+  String get netStatusOverTor;
+
+  /// The Notifications switch in Settings: the label only, its explanation is the info tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// Tooltip (info icon) of the Notifications switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses Google’s notification service. No sensitive data is shared.'**
+  String get settingsNotificationsHint;
+
+  /// State line under the Notifications switch while it is on and Tor is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused while Tor is on'**
+  String get settingsPushPaused;
+
+  /// Confirm when notifications are turned on while the wallet is on another Epicbox relay: only the BT Labs relay can push, and Google carries the notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications use the BT Labs Epicbox and Google’s notification service. No sensitive data is shared.'**
+  String get pushConfirmRelayBody;
+
+  /// Second line of that confirm: the wallet is moved to the BT Labs relay, so its Epicbox address ends in @flooepicbox.btlabs.uk from now on.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Epicbox address will change. Share the new one.'**
+  String get pushConfirmRelayAddress;
+
+  /// Notice when moving to the BT Labs relay for notifications was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay could not be switched. Notifications stay off.'**
+  String get pushRelaySwitchFailed;
+
+  /// Title of the confirmation before notifications are turned on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications?'**
+  String get pushConfirmTitle;
+
+  /// Body of the confirmation before notifications are turned on.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications use Google’s notification service. No sensitive data is shared.'**
+  String get pushConfirmBody;
+
+  /// The confirm button of the notifications dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get pushConfirmAction;
+
+  /// Quiet notice once notifications work again after Tor was turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications on'**
+  String get pushNoticeOn;
+
+  /// Notice after the user turned notifications off.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications off'**
+  String get pushNoticeOff;
+
+  /// One-time reminder, about a minute after the first unlock, that notifications exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are available in Settings.'**
+  String get pushNoticeAvailable;
 }
 
 class _AppLocalizationsDelegate

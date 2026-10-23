@@ -1,13 +1,16 @@
-/// Epicbox relays and their health, from the public monitor at `status.btlabs.uk`.
+/// Epicbox relays and public nodes with their health, from the public monitor at
+/// `status.btlabs.uk`.
 ///
-/// The monitor probes every known relay every few seconds (endpoint `/api/v1/status.json`,
-/// open CORS, `no-store`). The list is advice for the network settings screen. Nothing
-/// switches relay on its own, because the relay is part of the wallet's address.
+/// The monitor probes every known relay and node every few seconds (endpoint
+/// `/api/v1/status.json`, open CORS, `no-store`). The lists are advice for the network
+/// settings screens. Nothing switches relay or node on its own: the relay is part of the
+/// wallet's address, and the node is the user's pick.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'net/http.dart';
@@ -18,6 +21,61 @@ const String relayStatusUrl = String.fromEnvironment(
   'WFE_STATUS_URL',
   defaultValue: 'https://status.btlabs.uk/api/v1/status.json',
 );
+
+/// Settings › Privacy › Use status.btlabs.uk, on by default. Off, [HttpRelayDirectory] fails
+/// at once without a request, so every screen takes its site-down path: built-in lists, the
+/// servers' own answers ("limited info"), no error. Read on every request, so a change applies
+/// at once. The desktop and phone settings set it; the saved value is applied before the app
+/// asks anything ([loadFrom]).
+class StatusSiteSwitch extends ChangeNotifier {
+  bool _on = true;
+  int _changes = 0;
+  Future<bool>? _loading;
+
+  /// The site may be asked.
+  bool get on => _on;
+  set on(bool value) {
+    _loading = null;
+    if (value == _on) return;
+    _on = value;
+    _changes++;
+    notifyListeners();
+  }
+
+  /// Counts the changes, so a cache can tell it is from before one.
+  int get changes => _changes;
+
+  /// Takes the saved choice; until it is read, [allowed] waits for it. A failed read keeps the
+  /// default (on).
+  void loadFrom(Future<bool> saved) {
+    final loading = saved.catchError((Object _) => true);
+    _loading = loading;
+    unawaited(
+      loading.then((value) {
+        if (identical(_loading, loading)) on = value;
+      }),
+    );
+  }
+
+  /// Whether a request to the site may go out now.
+  Future<bool> allowed() async {
+    final loading = _loading;
+    if (loading != null) await loading;
+    return _on;
+  }
+}
+
+/// The app's one [StatusSiteSwitch].
+final StatusSiteSwitch statusSite = StatusSiteSwitch();
+
+/// [statusSite] for providers: those that watch it fetch again when it changes.
+final useStatusSiteProvider = Provider<bool>((ref) {
+  final s = statusSite;
+  void changed() => ref.invalidateSelf();
+  s.addListener(changed);
+  ref.onDispose(() => s.removeListener(changed));
+  return s.on;
+});
 
 /// One relay as the monitor last saw it.
 class RelayStatus {
@@ -73,7 +131,7 @@ List<RelayStatus> parseRelayStatus(String json) {
         healthy: item['state'] == 'healthy',
         verified: item['verified'] == true,
         label: item['label'] as String?,
-        operator: item['operator'] as String?,
+        operator: cleanOperator(item['operator'] as String?),
         latencyMs: (item['latency_ms'] as num?)?.toInt(),
         uptime24h: uptime is Map ? (uptime['24h'] as num?)?.toDouble() : null,
         protocolVersion: item['protocol_version'] as String?,
@@ -89,26 +147,307 @@ List<RelayStatus> parseRelayStatus(String json) {
   return relays;
 }
 
+/// One public node as the monitor last saw it.
+class NodeStatus {
+  const NodeStatus({
+    required this.url,
+    required this.healthy,
+    required this.verified,
+    this.operator,
+    this.height,
+    this.latencyMs,
+    this.state = NodeHealthState.unknown,
+    this.reason,
+    this.nodeVersion,
+    this.tipLag,
+    this.peers,
+    this.uptime1h,
+    this.uptime24h,
+    this.uptime30d,
+    this.listing,
+    this.country,
+    this.syncStatus,
+    this.tipAgrees,
+    this.lastCheckedAt,
+  });
+
+  /// `scheme://host[:port]`, as the wallet stores a node address.
+  final String url;
+
+  /// The last probe got an answer at or near the tip.
+  final bool healthy;
+
+  /// Listed as official by the monitor.
+  final bool verified;
+  final String? operator;
+  final int? height;
+
+  /// Measured from the monitor, not from this device.
+  final int? latencyMs;
+
+  /// The monitor's verdict; [healthy] is `state == healthy`.
+  final NodeHealthState state;
+
+  /// Why the monitor gave that state ("ok", ...).
+  final String? reason;
+  final String? nodeVersion;
+
+  /// Blocks behind the highest tip the monitor has seen.
+  final int? tipLag;
+  final int? peers;
+
+  /// Fractions 0..1, null where the monitor has no history.
+  final double? uptime1h;
+  final double? uptime24h;
+  final double? uptime30d;
+
+  /// "official" or "community".
+  final String? listing;
+
+  /// ISO country code; a registry guess.
+  final String? country;
+
+  /// The node's own `sync_status`, when the monitor could read it.
+  final String? syncStatus;
+
+  /// The node's tip matches the network's.
+  final bool? tipAgrees;
+  final DateTime? lastCheckedAt;
+}
+
+/// The monitor's state of a node.
+enum NodeHealthState { healthy, degraded, down, unknown }
+
+NodeHealthState _healthState(Object? v) => switch (v) {
+  'healthy' => NodeHealthState.healthy,
+  'degraded' => NodeHealthState.degraded,
+  'down' => NodeHealthState.down,
+  _ => NodeHealthState.unknown,
+};
+
+/// The monitor's view of the chain as a whole.
+class NetworkStatus {
+  const NetworkStatus({
+    this.tipHeight,
+    this.tipHash,
+    this.tipMinedAt,
+    this.tipAgeSeconds,
+    this.releasedNodeVersion,
+    this.releasedWalletVersion,
+    this.nodesHealthy,
+    this.nodesTotal,
+    this.epicboxHealthy,
+    this.epicboxTotal,
+    this.medianNodeLatencyMs,
+    this.forked,
+    this.healthScore,
+  });
+
+  final int? tipHeight;
+  final String? tipHash;
+  final DateTime? tipMinedAt;
+  final int? tipAgeSeconds;
+  final String? releasedNodeVersion;
+  final String? releasedWalletVersion;
+  final int? nodesHealthy;
+  final int? nodesTotal;
+  final int? epicboxHealthy;
+  final int? epicboxTotal;
+  final int? medianNodeLatencyMs;
+  final bool? forked;
+
+  /// 0..100.
+  final int? healthScore;
+}
+
+/// Parses the monitor's `network` object; throws [FormatException] when there is none.
+NetworkStatus parseNetworkStatus(String json) {
+  final Object? decoded = jsonDecode(json);
+  if (decoded is! Map<String, Object?>) {
+    throw const FormatException('status: not an object');
+  }
+  final n = decoded['network'];
+  if (n is! Map<String, Object?>) {
+    throw const FormatException('status: no network object');
+  }
+  int? i(String k) => (n[k] as num?)?.toInt();
+  return NetworkStatus(
+    tipHeight: i('tip_height'),
+    tipHash: n['tip_hash'] as String?,
+    tipMinedAt: _time(n['tip_mined_at']),
+    tipAgeSeconds: i('tip_age_s'),
+    releasedNodeVersion: n['released_node_version'] as String?,
+    releasedWalletVersion: n['released_wallet_version'] as String?,
+    nodesHealthy: i('nodes_healthy'),
+    nodesTotal: i('nodes_total'),
+    epicboxHealthy: i('epicbox_healthy'),
+    epicboxTotal: i('epicbox_total'),
+    medianNodeLatencyMs: i('median_node_latency_ms'),
+    forked: n['forked'] as bool?,
+    healthScore: i('health_score'),
+  );
+}
+
+DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v)?.toUtc() : null;
+
+/// The entry of [nodes] for a stored node address [url]: same scheme, host and port, where a
+/// missing port means the scheme's default (https 443, http 80). Null when none matches.
+NodeStatus? nodeStatusFor(List<NodeStatus> nodes, String url) {
+  final key = _originKey(url);
+  if (key == null) return null;
+  for (final n in nodes) {
+    if (_originKey(n.url) == key) return n;
+  }
+  return null;
+}
+
+String? _originKey(String url) {
+  final u = Uri.tryParse(url.trim());
+  if (u == null || u.host.isEmpty || (u.scheme != 'https' && u.scheme != 'http')) {
+    return null;
+  }
+  final port = u.hasPort ? u.port : (u.scheme == 'https' ? 443 : 80);
+  return '${u.scheme}://${u.host.toLowerCase()}:$port';
+}
+
+/// Parses the monitor's `nodes` list, in its order. Entries without a plain http(s) endpoint
+/// are dropped.
+/// An operator name from the monitor, safe to show: control and bidi-override characters
+/// removed, at most 64 characters; null when nothing is left.
+String? cleanOperator(String? name) {
+  final t = name?.replaceAll(RegExp(r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]'), '').trim();
+  return t == null || t.isEmpty || t.length > 64 ? null : t;
+}
+
+List<NodeStatus> parseNodeStatus(String json) {
+  final Object? decoded = jsonDecode(json);
+  if (decoded is! Map<String, Object?>) {
+    throw const FormatException('status: not an object');
+  }
+  final list = decoded['nodes'];
+  if (list is! List) throw const FormatException('status: no nodes list');
+  final nodes = <NodeStatus>[];
+  for (final item in list) {
+    if (item is! Map<String, Object?>) continue;
+    if (item['kind'] != null && item['kind'] != 'node') continue;
+    final endpoint = Uri.tryParse(item['endpoint'] as String? ?? '');
+    if (endpoint == null ||
+        // https only: every public node answers on it, and plain http would carry the
+        // wallet's requests unencrypted.
+        endpoint.scheme != 'https' ||
+        endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty ||
+        endpoint.hasQuery ||
+        (endpoint.path.isNotEmpty && endpoint.path != '/')) {
+      continue;
+    }
+    final operator = cleanOperator(item['operator'] as String?);
+    final uptime = item['uptime'];
+    final location = item['location'];
+    final nodeStatus = item['node_status'];
+    nodes.add(
+      NodeStatus(
+        url: endpoint.hasPort
+            ? '${endpoint.scheme}://${endpoint.host}:${endpoint.port}'
+            : '${endpoint.scheme}://${endpoint.host}',
+        healthy: item['state'] == 'healthy',
+        verified: item['verified'] == true,
+        operator: operator,
+        height: (item['height'] as num?)?.toInt(),
+        latencyMs: (item['latency_ms'] as num?)?.toInt(),
+        state: _healthState(item['state']),
+        reason: item['reason'] as String?,
+        nodeVersion: item['node_version'] as String?,
+        tipLag: (item['tip_lag'] as num?)?.toInt(),
+        peers: (item['peers'] as num?)?.toInt(),
+        uptime1h: uptime is Map ? (uptime['1h'] as num?)?.toDouble() : null,
+        uptime24h: uptime is Map ? (uptime['24h'] as num?)?.toDouble() : null,
+        uptime30d: uptime is Map ? (uptime['30d'] as num?)?.toDouble() : null,
+        listing: item['listing'] as String?,
+        country: location is Map ? location['country'] as String? : null,
+        syncStatus: nodeStatus is Map ? nodeStatus['sync_status'] as String? : null,
+        tipAgrees: nodeStatus is Map ? nodeStatus['tip_agrees'] as bool? : null,
+        lastCheckedAt: _time(item['last_checked_at']),
+      ),
+    );
+  }
+  return nodes;
+}
+
 /// Fetches relay health for one chain.
 abstract interface class RelayDirectory {
   Future<List<RelayStatus>> relays(String chain);
 }
 
-class HttpRelayDirectory implements RelayDirectory {
-  const HttpRelayDirectory();
+/// Fetches the public nodes of one chain.
+abstract interface class NodeDirectory {
+  Future<List<NodeStatus>> nodes(String chain);
+}
 
-  @override
-  Future<List<RelayStatus>> relays(String chain) async {
+/// Fetches the monitor's view of the chain as a whole.
+abstract interface class NetworkDirectory {
+  Future<NetworkStatus> network(String chain);
+}
+
+/// Reads the monitor with a short [timeout] and keeps each answer, or failure, for [fresh], so
+/// the lists do not ask again on every screen. The only way to the site: with [site] off it
+/// throws [NetError] without a request.
+class HttpRelayDirectory implements RelayDirectory, NodeDirectory, NetworkDirectory {
+  HttpRelayDirectory({
+    this.timeout = const Duration(seconds: 4),
+    this.fresh = const Duration(minutes: 1),
+    Future<HttpReply> Function(Uri url, {Duration timeout})? get,
+    DateTime Function()? now,
+    StatusSiteSwitch? site,
+  }) : _get = get ?? httpGet,
+       _now = now ?? DateTime.now,
+       _site = site ?? statusSite;
+
+  final Duration timeout;
+  final Duration fresh;
+  final Future<HttpReply> Function(Uri url, {Duration timeout}) _get;
+  final DateTime Function() _now;
+  final StatusSiteSwitch _site;
+  final Map<String, ({DateTime at, Future<String> body})> _cache = {};
+  int _cachedAt = 0;
+
+  Future<String> _status(String chain) {
+    // A change of the switch drops the cache: neither state is answered from the other's.
+    if (_cachedAt != _site.changes) {
+      _cache.clear();
+      _cachedAt = _site.changes;
+    }
+    final hit = _cache[chain];
+    if (hit != null && _now().difference(hit.at) < fresh) return hit.body;
+    final body = _fetch(chain);
+    _cache[chain] = (at: _now(), body: body);
+    return body;
+  }
+
+  Future<String> _fetch(String chain) async {
+    if (!await _site.allowed()) throw const NetError('status site off');
     final url = Uri.parse(relayStatusUrl)
         .replace(queryParameters: chain == 'mainnet' ? null : {'chain': chain});
-    final reply = await httpGet(url);
+    final reply = await _get(url, timeout: timeout).timeout(timeout);
     if (reply.status != 200) throw NetError('status ${reply.status}');
-    return parseRelayStatus(reply.body);
+    return reply.body;
   }
+
+  @override
+  Future<List<RelayStatus>> relays(String chain) async =>
+      parseRelayStatus(await _status(chain));
+
+  @override
+  Future<List<NodeStatus>> nodes(String chain) async =>
+      parseNodeStatus(await _status(chain));
+
+  @override
+  Future<NetworkStatus> network(String chain) async =>
+      parseNetworkStatus(await _status(chain));
 }
 
 final relayDirectoryProvider = Provider<RelayDirectory>(
-  (ref) => const HttpRelayDirectory(),
+  (ref) => HttpRelayDirectory(),
 );
 
 /// Relay health for [NetworkPreset.statusChain]. Empty for usernet.
@@ -116,5 +455,6 @@ final relayStatusProvider = FutureProvider.autoDispose
     .family<List<RelayStatus>, NetworkPreset>((ref, preset) async {
       final chain = preset.statusChain;
       if (chain == null) return const [];
+      ref.watch(useStatusSiteProvider);
       return ref.watch(relayDirectoryProvider).relays(chain);
     });

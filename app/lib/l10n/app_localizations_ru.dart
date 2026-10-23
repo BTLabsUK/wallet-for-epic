@@ -10,7 +10,10 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get appTitle => 'Кошелёк Epic Cash';
+  String get appTitle => 'Epic Cash Mobile';
+
+  @override
+  String get appTitleDesktop => 'Epic Cash Desktop';
 
   @override
   String get commonCancel => 'Отмена';
@@ -268,6 +271,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorTransportFailed => 'Не удалось связаться с получателем.';
+
+  @override
+  String get errorTorNotRunning => 'Tor не подключён.';
+
+  @override
+  String get errorOnionUnreachable =>
+      'Не удалось связаться с кошельком получателя через Tor.';
 
   @override
   String get errorChainBusy =>
@@ -1294,7 +1304,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeLockTooltip => 'Заблокировать кошелёк';
 
   @override
-  String get shellTitle => 'Epic Cash';
+  String get shellTitle => 'Epic Cash Mobile';
 
   @override
   String get demoWelcomeTitle => 'Попробуйте Epic Cash';
@@ -2010,7 +2020,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get receiveQrLabel => 'QR-код вашего адреса';
 
   @override
-  String get receiveAddressLabel => 'Ваш адрес';
+  String get receiveAddressLabel => 'Адрес Epicbox';
 
   @override
   String get receiveEpicboxOfflineBody =>
@@ -2044,6 +2054,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get updateUpToDate => 'Установлена последняя версия.';
+
+  @override
+  String get updateNoInformation => 'Нет сведений об обновлениях.';
 
   @override
   String updateAvailable(String version) {
@@ -2089,6 +2102,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get updateCannotInstallUnknown =>
       'Не удаётся установить обновление: неизвестная ошибка.';
+
+  @override
+  String get updateNeedsReinstall =>
+      'Это обновление подписано новым ключом, поэтому не может установиться поверх этой версии. Нужна переустановка, а удаление приложения удалит этот кошелёк с устройства: сначала запишите фразу восстановления, затем удалите это приложение и установите новую версию.';
 
   @override
   String get updateManifestNotJson =>
@@ -2145,10 +2162,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get updateCheckFailed => 'Не удалось проверить обновления.';
 
   @override
-  String get setupTitle => 'Настройки сети';
+  String get setupTitle => 'Узел и Epicbox';
 
   @override
-  String get setupNetworkSettingsTooltip => 'Настройки сети';
+  String get setupNetworkSettingsTooltip => 'Узел и Epicbox';
 
   @override
   String get setupNetworkHeading => 'Сеть';
@@ -2239,7 +2256,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restorePhraseLabel => 'Фраза восстановления';
 
   @override
-  String get restorePhraseHelper => '12 или 24 слова через пробел.';
+  String get restorePhraseHelper => 'Все слова (от 12 до 24) через пробел.';
 
   @override
   String get restoreStartHeading => 'Начало сканирования';
@@ -2823,7 +2840,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get contactsNameLabel => 'Имя';
 
   @override
-  String get contactsAddressLabel => 'Адрес epicbox';
+  String get contactsAddressLabel => 'Адрес';
 
   @override
   String contactsDuplicate(String name) {
@@ -2837,7 +2854,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get contactsSave => 'Сохранить контакт';
 
   @override
-  String get contactsAddressMissing => 'Введите адрес epicbox.';
+  String get contactsAddressMissing => 'Введите адрес.';
 
   @override
   String contactsUrlIncomplete(String example) {
@@ -2853,10 +2870,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsTitle => 'Настройки';
 
   @override
-  String get settingsSectionNetwork => 'Сеть';
+  String get settingsSectionNetwork => 'Серверы';
 
   @override
-  String get settingsNetworkAndNode => 'Сеть и узел';
+  String get settingsNetworkAndNode => 'Узел и Epicbox';
 
   @override
   String settingsNetworkSubtitle(String network, String node) {
@@ -2898,20 +2915,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsSectionNotifications => 'Уведомления';
-
-  @override
-  String get settingsPaymentNotifications => 'Уведомления о платежах';
-
-  @override
-  String get settingsPushHint => 'Доставляются через Google Firebase.';
-
-  @override
-  String get settingsPushOnNotice =>
-      'Пока ни один сервер epicbox их не отправляет. Чтобы получить платёж, откройте приложение.';
-
-  @override
-  String get settingsPushOffNotice =>
-      'Уведомления прекратятся при следующем запуске приложения.';
 
   @override
   String get settingsPushBlocked =>
@@ -3199,6 +3202,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSourceCode => 'Исходный код';
 
   @override
+  String get settingsLicences => 'Лицензии';
+
+  @override
+  String get licencesLead =>
+      'Открытое ПО в этом кошельке. Каждый компонент сохраняет свою лицензию; полные тексты в одном касании.';
+
+  @override
+  String get licencesApp =>
+      'Epic Cash Mobile от BT Labs: Apache-2.0. Код на GitHub.';
+
+  @override
+  String get licencesFlutter =>
+      'Flutter и его пакеты Dart: BSD 3-Clause и похожие разрешительные лицензии.';
+
+  @override
+  String get licencesLepic =>
+      'LEPIC, библиотека кошелька Epic Cash: Apache 2.0, с форком secp256k1-zkp от Epic Cash (CC0) и крейтами Rust под MIT или Apache 2.0, среди них tokio, rustls, rusqlite и blake2.';
+
+  @override
+  String get licencesTor =>
+      'Tor: GNU General Public License, версия 3. Исходный код указан ниже.';
+
+  @override
+  String get licencesFonts =>
+      'Шрифты Montserrat и JetBrains Mono: SIL Open Font License 1.1.';
+
+  @override
+  String get licencesFull => 'Все тексты лицензий';
+
+  @override
   String get settingsCopyLink => 'Копировать ссылку';
 
   @override
@@ -3234,118 +3267,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpTitle => 'Справка';
-
-  @override
-  String get helpWaitingQuestion =>
-      'Почему у платежа статус «Ждёт получателя»?';
-
-  @override
-  String helpWaitingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days дня',
-      many: '$days дней',
-      few: '$days дня',
-      one: '$days день',
-    );
-    return 'Платёж Epic Cash создают оба кошелька вместе: ваш начинает его, кошелёк получателя принимает, затем ваш завершает. Сервис epicbox хранит ваш платёж около недели, пока кошелёк получателя не появится в сети и не ответит. До тех пор сумма заблокирована в вашем кошельке, чтобы её нельзя было потратить дважды. Если платёж не будет завершён, кошелёк сам отменит его через $_temp0 и разблокирует сумму.';
-  }
-
-  @override
-  String get helpCancellingQuestion => 'Нужно ли отменять платёж?';
-
-  @override
-  String helpCancellingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days дня',
-      many: '$days дней',
-      few: '$days дня',
-      one: '$days день',
-    );
-    return 'Обычно не нужно: незавершённый платёж сам отменяется через $_temp0, и сумма разблокируется. Чтобы остановить его раньше, например если получатель говорит, что никогда не ответит, откройте платёж, пока у него статус «Ждёт получателя», и нажмите «Отменить платёж»; тогда его придётся отправить заново. Платёж, который уже подтверждается, отменить нельзя. Платежи, созданные в старых версиях этого приложения, сами не отменяются: если такой платёж ждёт больше двух недель, отмените его и отправьте снова.';
-  }
-
-  @override
-  String get helpReceivingQuestion =>
-      'Почему для получения приложение должно быть открыто?';
-
-  @override
-  String helpReceivingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days дня',
-      many: '$days дней',
-      few: '$days дня',
-      one: '$days день',
-    );
-    return 'Ваш кошелёк должен принять каждый входящий платёж, а сделать это он может, только пока приложение открыто и подключено к epicbox. Платёж, отправленный, когда приложение закрыто, ждёт в epicbox около недели и поступит при следующей разблокировке. После этого epicbox удаляет его; если отправитель пользуется этим приложением, его кошелёк сам отменит платёж через $_temp0, и отправитель сможет отправить его снова. Когда ваш кошелёк примет платёж, его должен завершить кошелёк отправителя; до тех пор у платежа статус «Ждёт отправителя».';
-  }
-
-  @override
-  String helpConfirmationsQuestion(int count) {
-    return 'Что такое подтверждения и почему их $count?';
-  }
-
-  @override
-  String helpConfirmationsAnswer(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count подтверждения (примерно $count минуты)',
-      many: '$count подтверждений (примерно $count минут)',
-      few: '$count подтверждений (примерно $count минуты)',
-      one: '$count подтверждения (примерно $count минута)',
-    );
-    return 'Подтверждением называется новый блок, добавленный в блокчейн Epic Cash после блока с вашим платежом; блоки появляются примерно раз в минуту. С каждым блоком отменить платёж всё труднее. После $_temp0 платёж получает статус «Завершён», а полученные монеты можно тратить; таков стандарт кошелька Epic.';
-  }
-
-  @override
-  String get helpHistoryQuestion =>
-      'Почему после восстановления пропала история?';
-
-  @override
-  String get helpHistoryAnswer =>
-      'Фраза восстановления возвращает баланс: кошелёк ищет в блокчейне принадлежащие ему монеты. Сведения о том, кому вы платили, ваши заметки и большинство дат в блокчейне не хранятся, поэтому при восстановлении их не найти. Если вы сохранили резервную копию истории, импортируйте её, чтобы вернуть их: «Настройки», раздел «История платежей», пункт «Импорт резервной копии истории». Резервная копия должна храниться вне потерянного телефона, например в почте или облаке.';
-
-  @override
-  String get helpAddressQuestion => 'Меняется ли мой адрес?';
-
-  @override
-  String get helpAddressAnswer =>
-      'Ваш адрес создаётся из фразы восстановления и используемого сервера epicbox и заканчивается символом @ и именем этого сервера. Он не меняется, пока вы пользуетесь тем же сервером epicbox. Если выбрать другой сервер в настройках сети, адрес изменится, поэтому сообщите новый адрес тем, кто вам платит.';
-
-  @override
-  String get helpPhraseQuestion =>
-      'Что такое фраза восстановления и кто её видит?';
-
-  @override
-  String get helpPhraseAnswer =>
-      'Фраза восстановления представляет собой список слов, который служит ключом к вашим деньгам: любой, у кого она есть, может забрать ваши монеты, а с её помощью вы можете восстановить кошелёк на новом телефоне. Приложение показывает её только после ввода PIN-кода и никуда её не отправляет. Запишите её на бумаге, храните в надёжном месте, никому не сообщайте и не вводите на сайтах.';
-
-  @override
-  String get helpFeesQuestion => 'За что взимается комиссия?';
-
-  @override
-  String get helpFeesAnswer =>
-      'Комиссия достаётся майнерам, которые добавляют ваш платёж в блокчейн. Обычно это малая доля EPIC; она зависит от того, сколько монет кошелёк объединяет для платежа. Точную комиссию вы увидите перед отправкой.';
-
-  @override
-  String get helpNodeQuestion => 'Что такое узел?';
-
-  @override
-  String get helpNodeAnswer =>
-      'Узлом называется компьютер, который хранит копию блокчейна Epic Cash. Кошелёк запрашивает у узла ваш баланс и через него отправляет платежи в сеть. Узел видит ваш IP-адрес и то, о каких монетах спрашивает кошелёк, поэтому выберите в настройках сети узел, которому доверяете. Настройки сети доступны после включения «Расширенных настроек», а также на экране разблокировки.';
-
-  @override
-  String get helpOtherWaysQuestion => 'Есть ли другие способы отправки?';
-
-  @override
-  String get helpOtherWaysAnswer =>
-      'Для опытных пользователей. Без epicbox используйте «Отправить файлом транзакции» в разделе «Другие способы отправки»: вы передаёте файл, получатель принимает его и возвращает файл .response, а вы открываете этот файл, чтобы завершить платёж. Раздел «Другие способы отправки» появляется после включения «Расширенных настроек».';
 
   @override
   String get helpStillStuck => 'Остались вопросы?';
@@ -3440,7 +3361,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAdvancedOptionsSubtitle =>
-      'Сеть, узел, сервер epicbox, файлы и журналы';
+      'Технические детали, файлы и журналы';
+
+  @override
+  String get settingsSectionPrivacy => 'Конфиденциальность';
+
+  @override
+  String get settingsUseStatusSite => 'Использовать status.btlabs.uk';
+
+  @override
+  String get settingsUseStatusSiteSubtitle =>
+      'Состояние сети и информация предоставляются status.btlabs.uk';
 
   @override
   String get txStepStarted => 'Платёж начат';
@@ -3554,7 +3485,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sendAddressIncomplete => 'Адрес выглядит неполным.';
 
   @override
-  String get sendAddressNotEpic => 'Это не адрес Epic.';
+  String get sendAddressNotEpic => 'Это не адрес Epicbox.';
 
   @override
   String get sendNewRecipient => 'Новый получатель';
@@ -3866,4 +3797,2298 @@ class AppLocalizationsRu extends AppLocalizations {
   String demoGuideStepToDo(String step) {
     return '$step, ещё не сделано';
   }
+
+  @override
+  String get receiveTabEpicbox => 'Epicbox';
+
+  @override
+  String get receiveTabTor => 'Tor';
+
+  @override
+  String get receiveTabFile => 'Файл';
+
+  @override
+  String get receiveTorAddressLabel => 'Адрес Tor';
+
+  @override
+  String get receiveTorQrLabel => 'QR-код вашего адреса Tor';
+
+  @override
+  String get torReceivingTitle => 'Приём через Tor';
+
+  @override
+  String get torHonestLine =>
+      'Приём через Tor работает, пока приложение открыто или ненадолго в фоне.';
+
+  @override
+  String get torStateOff => 'Приём через Tor выключен';
+
+  @override
+  String torStateStarting(int percent) {
+    return 'Подключение к Tor… $percent%';
+  }
+
+  @override
+  String get torStatePublishing => 'Публикация вашего адреса Tor…';
+
+  @override
+  String get torStateReady => 'Приём через Tor включён';
+
+  @override
+  String torStateNotReachable(String reason) {
+    return 'Ваш адрес Tor пока недоступен. $reason';
+  }
+
+  @override
+  String get torFailureMissing => 'Tor не входит в это приложение.';
+
+  @override
+  String get torFailureStart => 'Tor не запустился.';
+
+  @override
+  String get torFailureNetwork =>
+      'Не удалось подключиться к сети Tor. Проверьте соединение.';
+
+  @override
+  String get torFailureClock =>
+      'Часы телефона идут неверно. Tor нужно правильное время.';
+
+  @override
+  String get torFailureListener => 'Кошелёк не смог открыть свой адрес Tor.';
+
+  @override
+  String get torFailureStopped => 'Tor остановился.';
+
+  @override
+  String get torFailurePublish => 'Не удалось опубликовать адрес Tor.';
+
+  @override
+  String get torFailureKeys => 'Tor не принял ключ адреса кошелька.';
+
+  @override
+  String get sendOnionIncomplete =>
+      'Это неполный адрес Tor. Скопируйте его у получателя ещё раз.';
+
+  @override
+  String get sendTorUnavailable =>
+      'Это приложение не отправляет через Tor, поэтому заплатить на адрес Tor здесь нельзя.';
+
+  @override
+  String get sendOverTor => 'Через Tor';
+
+  @override
+  String get sendTorConnectsOnSend => 'Tor подключается при отправке.';
+
+  @override
+  String get sendTorReady => 'Готово к отправке через Tor';
+
+  @override
+  String get sendTorReaching =>
+      'Связываемся с кошельком получателя через Tor… Это может занять время. Не закрывайте приложение.';
+
+  @override
+  String sendTorNotReached(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Не удалось связаться с кошельком получателя через Tor. Сумма заблокирована, пока вы её не отмените, но не дольше $days дня.',
+      many:
+          'Не удалось связаться с кошельком получателя через Tor. Сумма заблокирована, пока вы её не отмените, но не дольше $days дней.',
+      few:
+          'Не удалось связаться с кошельком получателя через Tor. Сумма заблокирована, пока вы её не отмените, но не дольше $days дней.',
+      one:
+          'Не удалось связаться с кошельком получателя через Tor. Сумма заблокирована, пока вы её не отмените, но не дольше $days дня.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sendTorNothingSent(String reason) {
+    return '$reason Ничего не отправлено.';
+  }
+
+  @override
+  String get sendTryAgain => 'Повторить';
+
+  @override
+  String get sendCancelPayment => 'Отменить платёж';
+
+  @override
+  String get settingsSectionReceiving => 'Приём';
+
+  @override
+  String get homeAvailableToSpend => 'Доступно';
+
+  @override
+  String get homeTileWaitingSender => 'Ожидает отправителя';
+
+  @override
+  String get homeTileLocked => 'Заблокировано в отправках';
+
+  @override
+  String get homeTileMaturing => 'Награды созревают';
+
+  @override
+  String get homeTileTotal => 'Всего';
+
+  @override
+  String homeViewAll(int count) {
+    return 'Все $count';
+  }
+
+  @override
+  String get homeDestActivity => 'Активность';
+
+  @override
+  String get homeDestOutputs => 'Выходы';
+
+  @override
+  String get txStatusReceived => 'Получено';
+
+  @override
+  String get txStatusSent => 'Отправлено';
+
+  @override
+  String sendPinReason(String amount) {
+    return 'Введите PIN, чтобы отправить $amount.';
+  }
+
+  @override
+  String sendFilePinReason(String amount) {
+    return 'Введите PIN, чтобы создать файл платежа на $amount.';
+  }
+
+  @override
+  String get outputsTitle => 'Выходы';
+
+  @override
+  String get outputsSpendable => 'Доступно';
+
+  @override
+  String get outputsConfirming => 'Подтверждается';
+
+  @override
+  String get outputsLockedTile => 'Заблокировано отправками';
+
+  @override
+  String get outputsImmature => 'Не созрели';
+
+  @override
+  String outputsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выхода',
+      many: '$count выходов',
+      few: '$count выхода',
+      one: '$count выход',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outputsSplitButton => 'Разделить…';
+
+  @override
+  String get outputsConsolidateButton => 'Объединить…';
+
+  @override
+  String get outputsSplitNeeds =>
+      'Для разделения нужен минимум 1 EPIC доступных.';
+
+  @override
+  String get outputsConsolidateNeeds =>
+      'Для объединения нужно минимум 2 доступных выхода.';
+
+  @override
+  String get outputsWaitLocked =>
+      'Дождитесь подтверждения текущей отправки (около 3 блоков).';
+
+  @override
+  String get outputsStrategy => 'Стратегия отправок';
+
+  @override
+  String get outputsSmallest => 'Наименьшие';
+
+  @override
+  String get outputsAll => 'Все';
+
+  @override
+  String get outputsSmallestText =>
+      'Тратит как можно меньше мелких выходов; остальное остаётся доступным, пока сдача подтверждается.';
+
+  @override
+  String get outputsAllText =>
+      'Тратит все доступные выходы и возвращает один выход сдачи. Всё заблокировано до подтверждения; потом выходов меньше и они крупнее.';
+
+  @override
+  String get outputsSplitChange => 'Делить сдачу';
+
+  @override
+  String get outputsSplitChangeText => 'Когда осталось бы мало выходов';
+
+  @override
+  String outputsFilterAll(int count) {
+    return 'Все $count';
+  }
+
+  @override
+  String outputsFilterSpendable(int count) {
+    return 'Доступно $count';
+  }
+
+  @override
+  String outputsFilterConfirming(int count) {
+    return 'Подтв. $count';
+  }
+
+  @override
+  String outputsFilterLocked(int count) {
+    return 'Заблок. $count';
+  }
+
+  @override
+  String get outputsShowSpent => 'Показать потраченные';
+
+  @override
+  String get outputsHideSpent => 'Скрыть потраченные';
+
+  @override
+  String get outputsWordSpendable => 'Доступно';
+
+  @override
+  String get outputsWordConfirming => 'Подтверждается';
+
+  @override
+  String get outputsWordFinalizing => 'Ждёт завершения';
+
+  @override
+  String get outputsWordImmature => 'Не созрел';
+
+  @override
+  String get outputsWordMining => 'Майнинг';
+
+  @override
+  String get outputsWordLocked => 'Заблокирован';
+
+  @override
+  String get outputsWordSpent => 'Потрачен';
+
+  @override
+  String get outputsMeanSpendable => 'Можно потратить сейчас.';
+
+  @override
+  String outputsMeanConfirming(int need) {
+    return 'Нужно $need подтверждений, прежде чем его можно потратить.';
+  }
+
+  @override
+  String get outputsMeanFinalizing => 'Ждёт, пока отправитель завершит платёж.';
+
+  @override
+  String get outputsMeanImmature =>
+      'Награда за майнинг. Её можно потратить после задержки.';
+
+  @override
+  String get outputsMeanMining => 'Награда за майнинг, ещё не подтверждена.';
+
+  @override
+  String get outputsMeanLocked => 'Тратится отправкой в процессе.';
+
+  @override
+  String get outputsMeanSpent => 'Уже потрачен.';
+
+  @override
+  String outputsNoteReceived(String date) {
+    return 'Получено $date';
+  }
+
+  @override
+  String outputsNoteSend(String who) {
+    return 'Отправка: $who';
+  }
+
+  @override
+  String get outputsNoteSendPlain => 'Отправка в процессе';
+
+  @override
+  String get outputsFactHeight => 'Высота';
+
+  @override
+  String get outputsFactConfirmations => 'Подтверждения';
+
+  @override
+  String get outputsFactTransaction => 'Транзакция';
+
+  @override
+  String get outputsFactCommitment => 'Обязательство';
+
+  @override
+  String get outputsCopy => 'Копировать';
+
+  @override
+  String get outputsCopied => 'Обязательство скопировано';
+
+  @override
+  String get outputsEmpty => 'Выходов пока нет';
+
+  @override
+  String get outputsEmptyHint =>
+      'Первый полученный платёж создаст его. Адрес — на вкладке «Получить».';
+
+  @override
+  String get outputsNoMatch => 'В этом виде выходов нет';
+
+  @override
+  String get outputsRetry => 'Повторить';
+
+  @override
+  String outputsSettingsSubtitle(int count, String strategy) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выхода · $strategy',
+      many: '$count выходов · $strategy',
+      few: '$count выхода · $strategy',
+      one: '$count выход · $strategy',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outputsCancel => 'Отмена';
+
+  @override
+  String get outputsSplitTitle => 'Разделение выходов';
+
+  @override
+  String outputsSplitText(
+    String amount,
+    String each,
+    String made,
+    String spent,
+  ) {
+    return 'Тратит $spent ($amount) и создаёт $made по $each. Обычная сетевая транзакция на этот кошелёк, подтверждается через 3 блока, как любая отправка; всё доступное блокируется до этого момента.';
+  }
+
+  @override
+  String get outputsToMake => 'Сколько выходов';
+
+  @override
+  String get outputsStepperHint => 'от 2 до 10';
+
+  @override
+  String get outputsFactFee => 'Комиссия сети';
+
+  @override
+  String get outputsFactEach => 'Каждый выход';
+
+  @override
+  String outputsFactAbout(String amount) {
+    return 'около $amount';
+  }
+
+  @override
+  String get outputsFactLocked => 'Заблокировано';
+
+  @override
+  String outputsFactLockedValue(String amount) {
+    return '$amount, около 3 блоков';
+  }
+
+  @override
+  String get outputsNothingSpendable =>
+      'Тем временем ничего не останется доступным.';
+
+  @override
+  String get outputsMinEach => 'Каждый выход должен быть не меньше 0,5 EPIC.';
+
+  @override
+  String outputsSplitInto(int count) {
+    return 'Разделить на $count';
+  }
+
+  @override
+  String get outputsConsolidateTitle => 'Объединение выходов';
+
+  @override
+  String outputsConsolidateText(String amount, String result, String spent) {
+    return 'Тратит $spent ($amount) и создаёт один выход на $result. Обычная сетевая транзакция на этот кошелёк, подтверждается через 3 блока, как любая отправка; всё доступное блокируется до этого момента. Следующая отправка потратит один выход, поэтому её комиссия будет наименьшей.';
+  }
+
+  @override
+  String get outputsConsolidateAction => 'Объединить';
+
+  @override
+  String get outputsSplitPin => 'Подтвердите PIN-кодом, чтобы разделить выходы';
+
+  @override
+  String get outputsConsolidatePin =>
+      'Подтвердите PIN-кодом, чтобы объединить выходы';
+
+  @override
+  String outputsSplitStarted(int count) {
+    return 'Разделение начато: $count выходов, подтверждение примерно через 3 блока';
+  }
+
+  @override
+  String get outputsConsolidateStarted =>
+      'Объединение начато: один выход, подтверждение примерно через 3 блока';
+
+  @override
+  String get outputsAdvanced => 'Дополнительно';
+
+  @override
+  String get outputsColState => 'Статус';
+
+  @override
+  String get outputsColValue => 'Сумма';
+
+  @override
+  String get outputsColConfirmations => 'Подтверждения';
+
+  @override
+  String homePendingShort(String amount) {
+    return '$amount остаются заблокированными, пока кошелёк получателя не ответит.';
+  }
+
+  @override
+  String get contactsSearchHint => 'Имя или адрес';
+
+  @override
+  String get contactsEmptyTitle => 'Контактов пока нет';
+
+  @override
+  String get contactsEmptyCaption => 'Контакт — это имя для адреса.';
+
+  @override
+  String contactsNoMatchQuery(String query) {
+    return 'Нет контактов по запросу «$query»';
+  }
+
+  @override
+  String get contactsSendAction => 'Отправить';
+
+  @override
+  String get contactsEditAction => 'Изменить';
+
+  @override
+  String get contactsAddressHeading => 'Адрес';
+
+  @override
+  String get contactsNoteHeading => 'Заметка';
+
+  @override
+  String get contactsShowCode => 'Показать код';
+
+  @override
+  String get contactsHideCode => 'Скрыть код';
+
+  @override
+  String contactsQrLabel(String name) {
+    return 'QR-код адреса: $name';
+  }
+
+  @override
+  String get contactsDeleteConfirmBody =>
+      'После этого платежи на этот адрес показывают адрес вместо имени.';
+
+  @override
+  String contactsDeleted(String name) {
+    return '$name: удалено.';
+  }
+
+  @override
+  String get contactsCopied => 'Адрес скопирован.';
+
+  @override
+  String get invoicesNewRequest => 'Новый запрос';
+
+  @override
+  String get invoicesSegmentSent => 'Отправленные';
+
+  @override
+  String invoicesSegmentCount(String label, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+      zero: 'нет',
+    );
+    return '$label, $_temp0';
+  }
+
+  @override
+  String get invoicesToPayEmpty => 'Нет счетов к оплате';
+
+  @override
+  String get invoicesToPayEmptyCaption =>
+      'Сервисы из вашего доверенного списка могут выставлять счета этому кошельку. Каждый счёт ждёт здесь вашего одобрения.';
+
+  @override
+  String get invoicesSentEmpty => 'Запросов не отправлено';
+
+  @override
+  String get invoicesSentEmptyCaption =>
+      'Запрос просит кого-то заплатить вам сумму.';
+
+  @override
+  String get invoicesWaitingPayment => 'Ожидает оплаты';
+
+  @override
+  String get invoicesExpires => 'Истекает';
+
+  @override
+  String invoicesUntil(String time) {
+    return 'до $time';
+  }
+
+  @override
+  String get invoicesMessage => 'Сообщение';
+
+  @override
+  String get invoicesFrom => 'От';
+
+  @override
+  String get invoicesPaysFrom => 'Оплата из';
+
+  @override
+  String invoicesAvailable(String amount) {
+    return 'Доступно $amount';
+  }
+
+  @override
+  String invoicesShort(String amount) {
+    return 'Недостаточно для оплаты. Не хватает $amount.';
+  }
+
+  @override
+  String get invoicesCheckNode => 'Узел';
+
+  @override
+  String get invoicesCheckEpicbox => 'Epicbox';
+
+  @override
+  String get invoicesNodeOk => 'Отвечает';
+
+  @override
+  String get invoicesNodeDown => 'Не отвечает';
+
+  @override
+  String get invoicesEpicboxOk => 'Подключено';
+
+  @override
+  String get invoicesEpicboxDown => 'Не подключено';
+
+  @override
+  String get invoicesSendRequest => 'Отправить запрос';
+
+  @override
+  String invoicesRequestSummary(String payer, String amount) {
+    return '$payer получит запрос на оплату $amount. Запрос истекает через 24 ч.';
+  }
+
+  @override
+  String get invoicesRequestHowTitle => 'Перед запросом';
+
+  @override
+  String get netStatusNode => 'Узел';
+
+  @override
+  String get netStatusEpicbox => 'Epicbox';
+
+  @override
+  String get netStatusTor => 'Tor';
+
+  @override
+  String get netStatusSynced => 'Синхронизирован';
+
+  @override
+  String get netStatusSyncing => 'Синхронизация';
+
+  @override
+  String netStatusSyncingPercent(int percent) {
+    return 'Синхронизация $percent %';
+  }
+
+  @override
+  String get netStatusConnecting => 'Подключение';
+
+  @override
+  String netStatusBehind(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Отстаёт на $countString',
+      many: 'Отстаёт на $countString',
+      few: 'Отстаёт на $countString',
+      one: 'Отстаёт на $countString',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get netStatusOffline => 'Не в сети';
+
+  @override
+  String get netStatusOnline => 'В сети';
+
+  @override
+  String get netStatusOff => 'Выключен';
+
+  @override
+  String get netStatusOn => 'Включён';
+
+  @override
+  String get netStatusFailed => 'Ошибка';
+
+  @override
+  String netStatusStarting(int percent) {
+    return 'Запуск $percent %';
+  }
+
+  @override
+  String netStatusTestHost(String network, String host) {
+    return '$network · $host';
+  }
+
+  @override
+  String get netStatusTitle => 'Состояние сети';
+
+  @override
+  String get netStatusOpenHint => 'Показывает серверы';
+
+  @override
+  String get serverNodeTitle => 'Узел';
+
+  @override
+  String get serverEpicboxTitle => 'Epicbox';
+
+  @override
+  String get serverSearchHint => 'Найдите или введите адрес узла';
+
+  @override
+  String serverUseAddress(String address) {
+    return 'Использовать $address';
+  }
+
+  @override
+  String get serverTesting => 'Проверка…';
+
+  @override
+  String serverTestAnswer(String height, String version) {
+    return 'Блок $height · v$version';
+  }
+
+  @override
+  String serverTestFailed(String error) {
+    return 'Нет ответа. $error';
+  }
+
+  @override
+  String get serverMyNodes => 'Мои узлы';
+
+  @override
+  String get serverPublicNodes => 'Публичные узлы';
+
+  @override
+  String get serverPublicRelays => 'Публичные серверы';
+
+  @override
+  String get serverHealthUnknown =>
+      'status.btlabs.uk недоступен; состояние неизвестно';
+
+  @override
+  String get serverAtTip => 'актуален';
+
+  @override
+  String serverBehindShort(String count) {
+    return '−$count';
+  }
+
+  @override
+  String serverBehindLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'отстаёт на $count блока',
+      many: 'отстаёт на $count блоков',
+      few: 'отстаёт на $count блока',
+      one: 'отстаёт на $count блок',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serverAddMine => 'Добавить в мои узлы';
+
+  @override
+  String get serverRemoveMine => 'Удалить из моих узлов';
+
+  @override
+  String get serverNotResponding => 'Не отвечает';
+
+  @override
+  String get serverHealthy => 'Исправен';
+
+  @override
+  String get serverDegraded => 'Работает с перебоями';
+
+  @override
+  String get serverHealthNone => 'Состояние неизвестно';
+
+  @override
+  String get serverCurrent => 'Текущий';
+
+  @override
+  String get serverDefault => 'По умолчанию';
+
+  @override
+  String serverLatency(String ms) {
+    return '$ms мс';
+  }
+
+  @override
+  String serverUptime(String percent) {
+    return '$percent % в сети';
+  }
+
+  @override
+  String serverSwitchTo(String host) {
+    return 'Переключиться на $host';
+  }
+
+  @override
+  String get serverNodeSwitchNote =>
+      'Кошелёк переподключится. Балансы будут заново проверены по новому узлу.';
+
+  @override
+  String get serverRelayWarning =>
+      'Ваш адрес содержит этот сервер. Смена меняет адрес; отправителям нужен новый.';
+
+  @override
+  String get serverRelaySwitchNote =>
+      'Ваш адрес изменится; отправителям нужен новый.';
+
+  @override
+  String get serverOtherRelay => 'Другой сервер, host или host:port';
+
+  @override
+  String get serverFactHeight => 'Высота';
+
+  @override
+  String get serverFactVersion => 'Версия';
+
+  @override
+  String get serverFactPeers => 'Пиры';
+
+  @override
+  String get serverFactUptime => 'Доступность 24 ч';
+
+  @override
+  String serverHeightAtTip(String height) {
+    return '$height · актуален';
+  }
+
+  @override
+  String serverNodesAgree(String height) {
+    return 'Узлы согласны на $height';
+  }
+
+  @override
+  String serverNodesUp(int up, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$up из $total узла в сети',
+      many: '$up из $total узлов в сети',
+      few: '$up из $total узлов в сети',
+      one: '$up из $total узла в сети',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverLastBlockSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'последний блок $seconds с назад',
+      many: 'последний блок $seconds с назад',
+      few: 'последний блок $seconds с назад',
+      one: 'последний блок $seconds с назад',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverLastBlockMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'последний блок $minutes мин назад',
+      many: 'последний блок $minutes мин назад',
+      few: 'последний блок $minutes мин назад',
+      one: 'последний блок $minutes мин назад',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverCheckedAt(String time) {
+    return 'status.btlabs.uk, проверено $time';
+  }
+
+  @override
+  String serverRowLabel(String host, String facts) {
+    return '$host, $facts';
+  }
+
+  @override
+  String get methodEpicbox => 'Epicbox';
+
+  @override
+  String get methodHttp => 'HTTP';
+
+  @override
+  String get methodTor => 'Tor';
+
+  @override
+  String get methodFile => 'Файл';
+
+  @override
+  String get methodArtCaptionEpicbox => 'Её хранит сервер Epicbox';
+
+  @override
+  String get methodArtCaptionHttp => 'Прямо в кошелёк';
+
+  @override
+  String get methodArtCaptionTor => 'Напрямую, через Tor';
+
+  @override
+  String get methodArtCaptionFile => 'Файл туда, ответ обратно';
+
+  @override
+  String get methodArtLabelEpicbox =>
+      'Epicbox: платёж уходит на сервер Epicbox, который хранит его, пока кошелёк получателя не вернётся';
+
+  @override
+  String get methodArtLabelHttp =>
+      'HTTP: платёж идёт прямо в кошелёк получателя, который должен быть открыт';
+
+  @override
+  String get methodArtLabelTor =>
+      'Tor: платёж идёт прямо в кошелёк получателя через сеть Tor';
+
+  @override
+  String get methodArtLabelFile =>
+      'Файл: файл транзакции передаётся, возвращается файл ответа, затем отправитель завершает платёж';
+
+  @override
+  String get methodSendEpicboxTitle => 'Получатель может быть офлайн.';
+
+  @override
+  String get methodSendEpicboxLine =>
+      'Сервер Epicbox хранит платёж, пока получатель не откроет кошелёк.';
+
+  @override
+  String get methodSendHttpTitle => 'Прямо в кошелёк получателя.';
+
+  @override
+  String get methodSendHttpLine =>
+      'Он должен быть открыт и доступен по своему HTTP-адресу.';
+
+  @override
+  String get methodSendTorTitle => 'Прямо в кошелёк получателя, через Tor.';
+
+  @override
+  String get methodSendTorLine =>
+      'Медленнее и приватнее. Кошелёк получателя должен быть открыт.';
+
+  @override
+  String get methodSendFileTitle => 'Соединение не нужно.';
+
+  @override
+  String get methodSendFileLine =>
+      'Передайте файл, получите файл ответа и завершите платёж здесь.';
+
+  @override
+  String get methodReceiveEpicboxTitle =>
+      'Поделитесь им, чтобы получить оплату.';
+
+  @override
+  String get methodReceiveEpicboxLine =>
+      'Работает, пока кошелёк закрыт: сервер Epicbox хранит платежи, пока он не вернётся.';
+
+  @override
+  String get methodReceiveTorTitle => 'Медленнее и приватнее.';
+
+  @override
+  String get methodReceiveTorLine =>
+      'Работает, только пока приложение открыто или ненадолго в фоне.';
+
+  @override
+  String get methodReceiveFileTitle => 'Передавайте файл туда и обратно.';
+
+  @override
+  String get methodReceiveFileLine =>
+      'Работает без соединения между кошельками.';
+
+  @override
+  String get methodAddressKindsTooltip => 'Виды адресов';
+
+  @override
+  String get sendMethodLabel => 'Способ';
+
+  @override
+  String get sendToLabel => 'Кому';
+
+  @override
+  String get sendToHint => 'Адрес или контакт';
+
+  @override
+  String get sendSwitchedHttp => 'Через HTTP';
+
+  @override
+  String get sendSwitchedEpicbox => 'Через Epicbox';
+
+  @override
+  String get sendSwitchedTorAnnounce => 'Адрес Tor. Выбран способ Tor.';
+
+  @override
+  String get sendSwitchedHttpAnnounce => 'Адрес HTTP. Выбран способ HTTP.';
+
+  @override
+  String get sendSwitchedEpicboxAnnounce =>
+      'Адрес Epicbox. Выбран способ Epicbox.';
+
+  @override
+  String get sendReviewMethodHttp => 'HTTP, прямо в кошелёк';
+
+  @override
+  String get sendCancelRuleEpicbox =>
+      'Можно отменить, пока платёж ждёт получателя.';
+
+  @override
+  String get sendCancelRuleDirect =>
+      'Нельзя отменить после того, как кошелёк получателя его примет.';
+
+  @override
+  String get sendCancelRuleFile =>
+      'Можно отменить, пока файл ответа не завершён.';
+
+  @override
+  String get sendHttpReaching =>
+      'Связь с кошельком получателя… Не закрывайте приложение.';
+
+  @override
+  String get sendDeliveredWaitingBlock => 'Доставлено · Ждёт блок';
+
+  @override
+  String get sendHttpAddressShape =>
+      'HTTP-адрес начинается с http:// или https://.';
+
+  @override
+  String get sendPlainHttpTitle => 'Без шифрования. Всё равно отправить?';
+
+  @override
+  String get sendPlainHttpBody =>
+      'Обычный HTTP к другому устройству. Любой на пути может прочитать транзакцию. Адрес https:// зашифрован.';
+
+  @override
+  String get sendCancelPossibleWhileWaiting =>
+      'Возможно, пока платёж ждёт получателя.';
+
+  @override
+  String get receiveEpicboxCaption =>
+      'Читая его вслух, сверьте первые шесть и последние шесть символов.';
+
+  @override
+  String get receiveTorCaption =>
+      'Некоторые кошельки показывают адрес без .onion; это один и тот же адрес.';
+
+  @override
+  String sendHttpNotReached(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Не удалось связаться с кошельком получателя. Сумма заблокирована, пока вы её не отмените, но не дольше $days дня.',
+      many:
+          'Не удалось связаться с кошельком получателя. Сумма заблокирована, пока вы её не отмените, но не дольше $days дней.',
+      few:
+          'Не удалось связаться с кошельком получателя. Сумма заблокирована, пока вы её не отмените, но не дольше $days дней.',
+      one:
+          'Не удалось связаться с кошельком получателя. Сумма заблокирована, пока вы её не отмените, но не дольше $days дня.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActFrom(String label) {
+    return 'Счёт от $label';
+  }
+
+  @override
+  String get deskInvActFilter => 'Счета';
+
+  @override
+  String get deskInvActBlock => 'Счёт';
+
+  @override
+  String get deskInvActOpen => 'Открыть в счетах';
+
+  @override
+  String get deskInvActBilledBy => 'Выставил';
+
+  @override
+  String get deskInvActOverviewTitle => 'Счета';
+
+  @override
+  String deskInvActOverviewToPay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count счёта к оплате',
+      many: '$count счетов к оплате',
+      few: '$count счёта к оплате',
+      one: '$count счёт к оплате',
+      zero: 'Нечего оплачивать',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActOverviewWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выставленных счёта ждут плательщиков',
+      many: '$count выставленных счетов ждут плательщиков',
+      few: '$count выставленных счёта ждут плательщиков',
+      one: '$count выставленный счёт ждёт плательщика',
+      zero: 'Нет ожидающих выставленных счетов',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActOverviewAttention(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа требуют действия: повторите или отмените',
+      many: '$count платежей требуют действия: повторите или отмените',
+      few: '$count платежа требуют действия: повторите или отмените',
+      one: '$count платёж требует действия: повторите или отмените',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvActReview => 'Проверить';
+
+  @override
+  String get deskInvActOpenInvoices => 'Открыть счета';
+
+  @override
+  String get deskInvNav => 'Счета';
+
+  @override
+  String get deskInvTitle => 'Счета';
+
+  @override
+  String get deskInvTabPay => 'Оплатить';
+
+  @override
+  String get deskInvTabIssue => 'Выставить';
+
+  @override
+  String deskInvTabCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get deskInvIssueAction => 'Выставить счёт';
+
+  @override
+  String get deskInvChecking => 'Проверка';
+
+  @override
+  String deskInvCheckedAt(String time) {
+    return 'Проверено в $time';
+  }
+
+  @override
+  String get deskInvCheckFailedTitle => 'Сервер Epicbox не отвечает';
+
+  @override
+  String get deskInvCheckFailedBody =>
+      'Списки показывают то, что пришло раньше. Ничего не потеряно; кошелёк повторяет попытку каждые 2 минуты.';
+
+  @override
+  String get deskInvReqWaiting => 'Ждёт плательщика';
+
+  @override
+  String get deskInvReqPaid => 'Оплачено, завершается';
+
+  @override
+  String get deskInvReqPosted => 'Отправлено в сеть';
+
+  @override
+  String deskInvConfirming(int count, int total) {
+    return 'Подтверждение $count из $total';
+  }
+
+  @override
+  String get deskInvCompleted => 'Завершено';
+
+  @override
+  String get deskInvReqNotPosted => 'Не отправлено';
+
+  @override
+  String get deskInvDeclined => 'Отклонено';
+
+  @override
+  String get deskInvExpired => 'Истёк';
+
+  @override
+  String get deskInvWithdrawn => 'Отозван';
+
+  @override
+  String get deskInvReqBounced => 'Возвращён';
+
+  @override
+  String get deskInvPayWaiting => 'К оплате';
+
+  @override
+  String get deskInvPayPaying => 'Оплата';
+
+  @override
+  String get deskInvPayNotDelivered => 'Не доставлено';
+
+  @override
+  String get deskInvPayDelivered => 'Ждёт отправки';
+
+  @override
+  String get deskInvPayPosted => 'Отправлено сервисом';
+
+  @override
+  String get deskInvPayWithdrawnAfterPay => 'Отозван после оплаты';
+
+  @override
+  String get deskInvPayPastTtl => 'Нет в блокчейне';
+
+  @override
+  String get deskInvPayCancelled => 'Отменено';
+
+  @override
+  String get deskInvUnpaid => 'Не оплачен';
+
+  @override
+  String get deskInvYouPay => 'Вы платите';
+
+  @override
+  String deskInvExpiresAt(String time) {
+    return 'Истекает $time';
+  }
+
+  @override
+  String get deskInvSlateId => 'ID слейта';
+
+  @override
+  String get deskInvAdvanced => 'Дополнительно';
+
+  @override
+  String get deskInvOneDevice =>
+      'Используйте счета только на одном устройстве. Другое устройство с этим кошельком может принять платёж, предназначенный для этого.';
+
+  @override
+  String get deskInvFailed =>
+      'Не получилось. Ничего не изменилось; попробуйте ещё раз.';
+
+  @override
+  String get deskInvHowItWorks => 'Как работают счета';
+
+  @override
+  String get deskInvAddressHint => 'es…@epicbox.epiccash.com';
+
+  @override
+  String get deskInvEpicboxAddress => 'Адрес Epicbox';
+
+  @override
+  String get deskInvHelpTitle => 'Счета';
+
+  @override
+  String get deskInvHelpLede =>
+      'Счета от доверенных отправителей, оплата только после одобрения.';
+
+  @override
+  String get deskInvHelpFlowTitle => 'Как работает счёт';
+
+  @override
+  String get deskInvHelpFlowShort =>
+      'Выставитель отправляет счёт на адрес для счетов плательщика. Ничего не оплачивается, пока плательщик не одобрит.';
+
+  @override
+  String get deskInvHelpFlowIntro =>
+      'Счёт — это просьба об оплате. **Выставитель** получает деньги; **плательщик** решает.';
+
+  @override
+  String get deskInvHelpFlowStep1 =>
+      'Кошелёк выставителя отправляет счёт через сервер Epicbox на **адрес для счетов** плательщика.';
+
+  @override
+  String get deskInvHelpFlowStep2 =>
+      'Плательщик открывает его в [[Счета › Оплатить]], проверяет отправителя, сумму и сообщение и выбирает **Одобрить и оплатить**, вводя пароль кошелька.';
+
+  @override
+  String get deskInvHelpFlowStep3 =>
+      'Кошелёк плательщика отправляет платёж на **адрес для платежей** выставителя.';
+
+  @override
+  String deskInvHelpFlowStep4(int confirmations) {
+    return 'Кошелёк выставителя завершает платёж и публикует его в сети. Подтверждений до окончательности: $confirmations.';
+  }
+
+  @override
+  String get deskInvHelpFlowNever =>
+      'Без одобрения ничего не оплачивается, а счёт никогда не добавляет деньги в кошелёк плательщика. У каждого счёта есть срок оплаты, не больше 48 часов; после него счёт оплатить нельзя.';
+
+  @override
+  String get deskInvHelpFlowIssued =>
+      'Счета, выставленные этим кошельком, — в [[Счета › Выставить]].';
+
+  @override
+  String get deskInvHelpTrustTitle => 'Почему только доверенные отправители';
+
+  @override
+  String get deskInvHelpTrustShort =>
+      'Только отправители из списка доверенных могут положить счёт во входящие. Это защищает от спама и поддельных счетов.';
+
+  @override
+  String get deskInvHelpTrustP1 =>
+      'Кошелёк принимает счёт только на свой адрес для счетов и только от отправителя из списка доверенных, которого узнаёт по адресу. Всё остальное отбрасывается непрочитанным, до открытия, и никогда не появляется в [[Счета › Оплатить]].';
+
+  @override
+  String get deskInvHelpTrustP2 =>
+      'Без списка любой, кто узнал адрес для счетов, мог бы заполнить входящие спамом или счетами, похожими на настоящие.';
+
+  @override
+  String get deskInvHelpTrustP3 =>
+      'Доверие позволяет отправителю только просить. Доверенный отправитель ничего не может взять: каждый счёт по-прежнему ждёт **Одобрить и оплатить**.';
+
+  @override
+  String get deskInvHelpTrustWhere1 =>
+      'Доверить отправителю можно в [[Настройки › Счета]].';
+
+  @override
+  String get deskInvHelpTrustWhere2 =>
+      'Или включить **Доверять счета** у контакта в [[Контакты]].';
+
+  @override
+  String get deskInvHelpTrustWhere3 =>
+      'Отправителя можно убрать из списка в любой момент. Его новые счета тогда отбрасываются.';
+
+  @override
+  String get deskInvHelpAddrTitle => 'Почему отдельный адрес для счетов';
+
+  @override
+  String get deskInvHelpAddrShort =>
+      'Счета приходят на свой адрес, отдельно от адреса для платежей, на который платят.';
+
+  @override
+  String get deskInvHelpAddrP1 =>
+      'У кошелька два адреса Epicbox. **Адрес для платежей** в [[Получить]] принимает платежи. **Адрес для счетов** принимает только счета.';
+
+  @override
+  String get deskInvHelpAddrP2 =>
+      'Раздельные адреса позволяют давать адрес для счетов сервисам или заменять его, не раскрывая и не меняя адрес, на который платят.';
+
+  @override
+  String get deskInvHelpAddrP3 =>
+      'Адрес для счетов не принимает платежи: платёж, отправленный на него, отбрасывается. Чтобы получить оплату, дайте адрес для платежей.';
+
+  @override
+  String get deskInvHelpAddrWhere1 =>
+      'Найти, скопировать или показать адрес для счетов QR-кодом можно в [[Настройки › Счета]].';
+
+  @override
+  String get deskInvHelpAddrWhere2 =>
+      '**Новый адрес для счетов** заменяет его. Сервисы со старым адресом не смогут присылать счета, пока не получат новый.';
+
+  @override
+  String get deskInvHelpDiagramTitle => 'Путь счёта';
+
+  @override
+  String get deskInvHelpDiagramIssuer => 'Выставитель';
+
+  @override
+  String get deskInvHelpDiagramPayer => 'Плательщик';
+
+  @override
+  String get deskInvHelpDiagramIssues => 'Выставляет счёт';
+
+  @override
+  String get deskInvHelpDiagramInvoice => 'Счёт';
+
+  @override
+  String get deskInvHelpDiagramGate => 'Адрес для счетов';
+
+  @override
+  String get deskInvHelpDiagramGateSub => 'Только доверенные';
+
+  @override
+  String get deskInvHelpDiagramDropped => 'Другие отправители';
+
+  @override
+  String get deskInvHelpDiagramDroppedSub => 'Отброшено непрочитанным';
+
+  @override
+  String get deskInvHelpDiagramReview => 'Проверяет и одобряет';
+
+  @override
+  String get deskInvHelpDiagramReviewSub => 'Одобрить и оплатить';
+
+  @override
+  String get deskInvHelpDiagramPayment => 'Платёж';
+
+  @override
+  String get deskInvHelpDiagramPayAddr => 'Адрес для платежей';
+
+  @override
+  String get deskInvHelpDiagramPayAddrSub => 'Не адрес для счетов';
+
+  @override
+  String get deskInvHelpDiagramFinal => 'Завершает и публикует';
+
+  @override
+  String deskInvHelpDiagramFinalSub(int confirmations) {
+    return 'Окончательно после подтверждений: $confirmations';
+  }
+
+  @override
+  String get deskInvHelpDiagramSemantics =>
+      'Выставитель отправляет счёт на адрес для счетов плательщика, который принимает только доверенных отправителей и отбрасывает остальных; плательщик проверяет и одобряет его; платёж идёт на адрес для платежей выставителя; кошелёк выставителя завершает его и публикует в сети.';
+
+  @override
+  String get deskInvIssuerFormTitle => 'Выставить счёт';
+
+  @override
+  String get deskInvIssuerFirstTitle => 'Перед первым счётом';
+
+  @override
+  String get deskInvIssuerYourAddress => 'Ваш адрес для платежей';
+
+  @override
+  String get deskInvIssuerMethod => 'Способ';
+
+  @override
+  String get deskInvIssuerEpicbox => 'Epicbox';
+
+  @override
+  String get deskInvIssuerFile => 'Файл';
+
+  @override
+  String get deskInvIssuerDirect => 'Напрямую';
+
+  @override
+  String get deskInvIssuerSoon => 'Скоро';
+
+  @override
+  String get deskInvIssuerPayer => 'Адрес для счетов плательщика';
+
+  @override
+  String get deskInvIssuerPayerHelp =>
+      'Кошелёк плательщика показывает его в разделе Настройки › Счета.';
+
+  @override
+  String get deskInvIssuerPayerMissing =>
+      'Вставьте адрес для счетов плательщика.';
+
+  @override
+  String get deskInvIssuerPayerInvalid =>
+      'Это не действительный адрес Epicbox.';
+
+  @override
+  String get deskInvIssuerPayerOwn =>
+      'Это один из ваших собственных адресов. Используйте адрес для счетов, который даст плательщик.';
+
+  @override
+  String get deskInvIssuerPayerHttp =>
+      'Счетам через Epicbox нужен адрес Epicbox, а не HTTP или Tor.';
+
+  @override
+  String get deskInvIssuerContacts => 'Контакты';
+
+  @override
+  String get deskInvIssuerNoContacts =>
+      'Пока ни у одного контакта нет адреса для счетов. Добавьте его в Контактах.';
+
+  @override
+  String get deskInvIssuerNoInvoices =>
+      'Этот кошелёк уже возвращал счёт: он не может оплачивать счета через Epicbox. Отправьте вместо этого файл счёта или попросите прислать платёж.';
+
+  @override
+  String get deskInvIssuerUseFile => 'Использовать файл';
+
+  @override
+  String get deskInvIssuerUnknown =>
+      'Только wallet-for-epic и другие кошельки LEPIC могут оплатить счёт через Epicbox. Epic GUI wallet и Stack Wallet вообще не оплачивают счета; командная строка epic-wallet может оплатить файл счёта.';
+
+  @override
+  String get deskInvIssuerAmount => 'Сумма';
+
+  @override
+  String get deskInvIssuerAmountMissing => 'Введите сумму.';
+
+  @override
+  String get deskInvIssuerAmountZero => 'Сумма должна быть больше 0.';
+
+  @override
+  String get deskInvIssuerAmountDecimals =>
+      'У EPIC не больше 8 знаков после запятой.';
+
+  @override
+  String get deskInvIssuerAmountCap =>
+      'Больше, чем всех EPIC, которые когда-либо будут.';
+
+  @override
+  String get deskInvIssuerAmountHelp =>
+      'Из вашего кошелька ничего не уходит: плательщик платит эту сумму плюс свою комиссию.';
+
+  @override
+  String get deskInvIssuerMessage => 'Сообщение плательщику';
+
+  @override
+  String deskInvIssuerMessageCount(int used, int max) {
+    return '$used из $max байт';
+  }
+
+  @override
+  String get deskInvIssuerMessageLong => 'Сообщение слишком длинное.';
+
+  @override
+  String deskInvIssuerExpiry(int hours) {
+    return 'У плательщика есть $hours ч на оплату.';
+  }
+
+  @override
+  String get deskInvIssuerIssue => 'Выставить';
+
+  @override
+  String get deskInvIssuerRelayDown =>
+      'Сервер Epicbox не отвечает, поэтому счёт сейчас не отправить.';
+
+  @override
+  String get deskInvIssuerFixFields => 'Исправьте поля, отмеченные красным.';
+
+  @override
+  String get deskInvIssuerNotDelivered =>
+      'Счёт не дошёл до сервера Epicbox. Ничего не отправлено. Попробуйте ещё раз.';
+
+  @override
+  String deskInvIssuerSent(String payer) {
+    return 'Счёт отправлен: $payer.';
+  }
+
+  @override
+  String get deskInvIssuerEmpty =>
+      'Счетов пока не выставлено. Счёт просит контакт или сервис заплатить вам; он ничего не тратит.';
+
+  @override
+  String deskInvIssuerTo(String payer) {
+    return 'Счёт для $payer';
+  }
+
+  @override
+  String deskInvIssuerIssued(String time) {
+    return 'Выставлен $time';
+  }
+
+  @override
+  String get deskInvIssuerPayerFact => 'Плательщик';
+
+  @override
+  String get deskInvIssuerAmountFact => 'Сумма';
+
+  @override
+  String get deskInvIssuerMessageFact => 'Сообщение';
+
+  @override
+  String get deskInvIssuerSentFact => 'Выставлен';
+
+  @override
+  String get deskInvIssuerExpiresFact => 'Истекает';
+
+  @override
+  String get deskInvIssuerAnsweredFact => 'Завершено';
+
+  @override
+  String get deskInvIssuerStepPaid => 'Оплачено';
+
+  @override
+  String get deskInvIssuerStepConfirming => 'Подтверждение';
+
+  @override
+  String get deskInvIssuerEnded =>
+      'Этот счёт завершился без оплаты. Ничего не поступило.';
+
+  @override
+  String get deskInvIssuerWithdraw => 'Отозвать';
+
+  @override
+  String get deskInvIssuerWithdrawTitle => 'Отозвать этот счёт?';
+
+  @override
+  String deskInvIssuerWithdrawBody(String payer) {
+    return '$payer больше не сможет его оплатить.';
+  }
+
+  @override
+  String get deskInvIssuerKeep => 'Оставить';
+
+  @override
+  String get deskInvIssuerWithdrawn => 'Счёт отозван.';
+
+  @override
+  String get deskInvIssuerRepost => 'Отправить снова';
+
+  @override
+  String get deskInvIssuerReposted => 'Платёж отправлен снова.';
+
+  @override
+  String get deskInvIssuerNodeDown =>
+      'Узел не отвечает. Попробуйте снова, когда он будет доступен.';
+
+  @override
+  String get deskInvIssuerNotPostedText =>
+      'Платёж готов, но его нет в сети: узел отклонил его или был недоступен.';
+
+  @override
+  String get deskInvIssuerCancel => 'Отменить платёж';
+
+  @override
+  String get deskInvIssuerCancelTitle => 'Отменить этот платёж?';
+
+  @override
+  String deskInvIssuerCancelBody(String payer) {
+    return 'Он не поступит. Средства $payer останутся заблокированными в его кошельке, пока он не отменит платёж у себя.';
+  }
+
+  @override
+  String deskInvIssuerBounced(String payer) {
+    return 'Кошелёк $payer вернул счёт: он не может оплачивать счета. Попросите вместо этого прислать платёж.';
+  }
+
+  @override
+  String get deskInvIssuerSendFile => 'Через файл';
+
+  @override
+  String get deskInvIssuerLate =>
+      'После завершения этого счёта пришёл платёж. Он отклонён; ничего не изменилось.';
+
+  @override
+  String deskInvIssuerPaidText(String payer) {
+    return '$payer оплатил. Ваш кошелёк завершил платёж и отправил его в сеть.';
+  }
+
+  @override
+  String deskInvIssuerWaitingText(String payer) {
+    return 'Доставлено на адрес для счетов $payer. Ничего не оплачено, пока плательщик не одобрит.';
+  }
+
+  @override
+  String get deskInvIssuerCopySlate => 'Копировать ID слейта';
+
+  @override
+  String get deskInvIssuerStepsIntro =>
+      'Кошелёк плательщика должен принимать счета. Перед первым счётом:';
+
+  @override
+  String get deskInvIssuerStepTrust =>
+      '1. Плательщик добавляет ваш адрес для платежей ниже в доверенные отправители.';
+
+  @override
+  String get deskInvIssuerStepAddress =>
+      '2. Плательщик даёт вам свой адрес для счетов.';
+
+  @override
+  String get deskInvIssuerStepIssued => 'Выставлен';
+
+  @override
+  String deskInvNoticePaid(String payer, String amount) {
+    return '$payer оплатил(а) $amount EPIC.';
+  }
+
+  @override
+  String deskInvNoticeDeclined(String payer) {
+    return '$payer отклонил(а) ваш счёт.';
+  }
+
+  @override
+  String get deskInvNoticeIssuedExpired =>
+      'Выставленный вами счёт истёк неоплаченным.';
+
+  @override
+  String deskInvNoticeWithdrawn(String service) {
+    return '$service отозвал(а) счёт до вашего ответа.';
+  }
+
+  @override
+  String get deskInvNoticeExpired => 'Счёт истёк до вашего ответа.';
+
+  @override
+  String get deskInvNoticeUnknownPayment =>
+      'Пришла оплата счёта, который это устройство не выставляло, и была отклонена. Если его выставило другое устройство с этим кошельком, попросите плательщика отменить и оплатить снова.';
+
+  @override
+  String get deskInvNoticeUnknownAnswer =>
+      'Пришёл ответ на платёж, который это устройство не отправляло, и был отклонён. Если его отправило другое устройство с этим кошельком, отмените его там и отправьте снова.';
+
+  @override
+  String get deskInvPayerWaitingHead => 'Ждёт вас';
+
+  @override
+  String get deskInvPayerNeedsHead => 'Платежи, требующие действия';
+
+  @override
+  String get deskInvPayerReview => 'Проверить';
+
+  @override
+  String get deskInvPayerPaidHead => 'Оплаченные';
+
+  @override
+  String get deskInvPayerView => 'Открыть';
+
+  @override
+  String get deskInvPayerNoMessage => 'Нет сообщения';
+
+  @override
+  String deskInvPayerDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сообщения от недоверенных отправителей проигнорированы.',
+      many: '$count сообщений от недоверенных отправителей проигнорированы.',
+      few: '$count сообщения от недоверенных отправителей проигнорированы.',
+      one: '$count сообщение от недоверенного отправителя проигнорировано.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvPayerTrustService => 'Доверять сервису…';
+
+  @override
+  String get deskInvPayerYourInvoiceAddress => 'Ваш адрес для счетов';
+
+  @override
+  String get deskInvPayerEmptyTitle => 'Нет ожидающих счетов';
+
+  @override
+  String get deskInvPayerEmptyText =>
+      'Когда доверенный сервис выставит вам счёт, он появится здесь. Ничего не оплачивается, пока вы не одобрите.';
+
+  @override
+  String deskInvPayerNotDeliveredTitle(String service) {
+    return 'Ваш платёж $service не доставлен';
+  }
+
+  @override
+  String get deskInvPayerNotDeliveredText =>
+      'Он подписан и хранится на этом устройстве; средства заблокированы. «Повторить» отправит его снова без повторного одобрения.';
+
+  @override
+  String deskInvPayerWithdrawnTitle(String service) {
+    return '$service отозвал оплаченный счёт';
+  }
+
+  @override
+  String get deskInvPayerWithdrawnText =>
+      'Платёж может так и не попасть в блокчейн. Отмените его, чтобы разблокировать средства.';
+
+  @override
+  String deskInvPayerPastTtlTitle(String service) {
+    return 'Вашего платежа $service нет в блокчейне';
+  }
+
+  @override
+  String get deskInvPayerPastTtlText =>
+      'Его срок истёк, и сеть его не видела. Отмените его, чтобы разблокировать средства.';
+
+  @override
+  String get deskInvPayerCancelPayment => 'Отменить платёж';
+
+  @override
+  String get deskInvPayerSafetyTitle => 'Оплачивайте только ожидаемые счета';
+
+  @override
+  String get deskInvPayerSafetyText =>
+      'Счёт никогда не добавляет деньги в кошелёк. Одобрив его, вы отправляете деньги.';
+
+  @override
+  String deskInvPayerSameBillTitle(String service, String ago) {
+    return 'Вы заплатили $service ту же сумму $ago назад';
+  }
+
+  @override
+  String get deskInvPayerSameBillText =>
+      'Убедитесь, что это новый счёт, прежде чем платить.';
+
+  @override
+  String deskInvPayerAgoHours(int hours, int minutes) {
+    return '$hours ч $minutes мин';
+  }
+
+  @override
+  String deskInvPayerAgoMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String get deskInvPayerFee => 'Комиссия';
+
+  @override
+  String get deskInvPayerTotal => 'Итого';
+
+  @override
+  String get deskInvPayerBalanceAfter => 'Баланс после';
+
+  @override
+  String get deskInvPayerMessageCaption =>
+      'Написано сервисом. Кошелёк это не проверяет.';
+
+  @override
+  String get deskInvPayerPaysTo => 'Платёж для';
+
+  @override
+  String deskInvPayerTrustedSince(String service, String date) {
+    return '$service, в доверенных с $date';
+  }
+
+  @override
+  String get deskInvPayerExpires => 'Истекает';
+
+  @override
+  String get deskInvPayerLockHeight => 'Высота блокировки';
+
+  @override
+  String get deskInvPayerLockNone => 'Нет';
+
+  @override
+  String get deskInvPayerReceived => 'Получено';
+
+  @override
+  String get deskInvPayerShort => 'Недостаточно доступных средств';
+
+  @override
+  String deskInvPayerShortText(String total, String spendable) {
+    return 'Нужно $total EPIC доступных; у вас $spendable EPIC. Средства на подтверждении учитываются после 3 подтверждений.';
+  }
+
+  @override
+  String get deskInvPayerNodeDownTitle => 'Узел не отвечает';
+
+  @override
+  String get deskInvPayerNodeDownText =>
+      'Кошелёк не может проверить средства, поэтому не может заплатить. Одобрение снова заработает, когда узел ответит; другой узел можно выбрать в Настройки › Узел.';
+
+  @override
+  String get deskInvPayerPaid =>
+      'Этот счёт оплачен. По нему больше ничего нельзя заплатить.';
+
+  @override
+  String get deskInvPayerDeclinedText =>
+      'Вы отклонили этот счёт. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerBack => 'Назад к счетам';
+
+  @override
+  String deskInvPayerApproveTitle(String amount, String fee, String service) {
+    return 'Заплатить $amount EPIC + $fee комиссии $service?';
+  }
+
+  @override
+  String deskInvPayerApproveText(String total) {
+    return '$total EPIC уйдут из кошелька. Введите пароль кошелька для одобрения.';
+  }
+
+  @override
+  String get deskInvPayerPassword => 'Пароль кошелька';
+
+  @override
+  String get deskInvPayerWrongPassword =>
+      'Неверный пароль. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerEnterPassword => 'Введите пароль кошелька.';
+
+  @override
+  String get deskInvPayerPay => 'Оплатить';
+
+  @override
+  String get deskInvPayerCancel => 'Отмена';
+
+  @override
+  String get deskInvPayerClose => 'Закрыть';
+
+  @override
+  String get deskInvPayerNodeDownPay => 'Узел не отвечает. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerAlreadyAnswered =>
+      'На этот счёт уже ответили. Больше ничего не оплачено.';
+
+  @override
+  String get deskInvPayerCannotPay =>
+      'Этот счёт нельзя оплатить. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerNotDeliveredToast => 'Подписано, не доставлено';
+
+  @override
+  String get deskInvPayerNotDeliveredToastText =>
+      'Сервер Epicbox не отвечает. Повторите в разделе Счета › Оплатить; без повторного одобрения.';
+
+  @override
+  String get deskInvPayerRetryFailed => 'Всё ещё не доставлено';
+
+  @override
+  String get deskInvPayerRetryFailedText =>
+      'Сервер Epicbox не отвечает. Платёж остаётся подписанным на этом устройстве.';
+
+  @override
+  String get deskInvPayerCancelTitle => 'Отменить этот платёж?';
+
+  @override
+  String get deskInvPayerCancelText =>
+      'Отмена разблокирует средства здесь. У сервиса остаётся ваш подписанный платёж, и он может завершить его, пока эти средства не будут потрачены снова.';
+
+  @override
+  String deskInvPayerCancelWho(String amount, String service) {
+    return '$amount EPIC для $service';
+  }
+
+  @override
+  String get deskInvPayerKeepPayment => 'Оставить';
+
+  @override
+  String get deskInvPayerOnItsWay => 'Уже в пути: отменить нельзя.';
+
+  @override
+  String get deskInvPayerCannotCheck =>
+      'Сейчас нельзя проверить сеть; попробуйте снова, когда узел будет доступен.';
+
+  @override
+  String get deskInvPayerCancelled => 'Платёж отменён';
+
+  @override
+  String get deskInvPayerCancelledText => 'Ваши средства разблокированы.';
+
+  @override
+  String get deskInvPayerDeclined => 'Счёт отклонён. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerSpendToSelf => 'Отправить их себе сейчас';
+
+  @override
+  String get deskInvPayerSpendToSelfHelp =>
+      'Делает отмену окончательной: подписанная копия у сервиса больше не сможет завершиться. Требует сетевой комиссии.';
+
+  @override
+  String get deskInvPayerSpentText =>
+      'Ваши средства разблокированы и перемещены внутри этого кошелька. Отмена окончательная.';
+
+  @override
+  String get deskInvPayerSpendFailedText =>
+      'Ваши средства разблокированы, но переместить их не удалось. Отмена ещё не окончательная.';
+
+  @override
+  String get deskInvPayerLocked =>
+      'Этот счёт нельзя оплатить: он заблокирован до более позднего блока. Ничего не оплачено.';
+
+  @override
+  String get deskInvPayerRelayDownPay =>
+      'Сервер Epicbox не отвечает. Ничего не оплачено.';
+
+  @override
+  String get deskInvSetTitle => 'Счета';
+
+  @override
+  String get deskInvSetIntro =>
+      'Доверенные сервисы выставляют счета на адрес для счетов этого кошелька. Ничего не оплачивается, пока вы не одобрите каждый счёт.';
+
+  @override
+  String get deskInvSetAddressLabel => 'Адрес для счетов';
+
+  @override
+  String get deskInvSetAddressWarning =>
+      'Давайте его только доверенным сервисам. Он не принимает платежи.';
+
+  @override
+  String get deskInvSetCopy => 'Копировать';
+
+  @override
+  String get deskInvSetCopied =>
+      'Адрес для счетов скопирован. Давайте его только доверенным сервисам; он не принимает платежи.';
+
+  @override
+  String get deskInvSetQrShow => 'Показать QR';
+
+  @override
+  String get deskInvSetQrHide => 'Скрыть QR';
+
+  @override
+  String get deskInvSetQrLabel => 'QR-код вашего адреса для счетов';
+
+  @override
+  String deskInvSetIndex(int index) {
+    return 'Адрес для счетов $index';
+  }
+
+  @override
+  String get deskInvSetTrusted => 'Доверенные отправители';
+
+  @override
+  String get deskInvSetTrustedNone =>
+      'Нет доверенных отправителей. Счета от всех остальных игнорируются непрочитанными.';
+
+  @override
+  String deskInvSetSince(String date) {
+    return 'В доверенных с $date';
+  }
+
+  @override
+  String get deskInvSetContactTag => 'Контакт';
+
+  @override
+  String get deskInvSetRemove => 'Удалить';
+
+  @override
+  String deskInvSetRemoveTitle(String name) {
+    return 'Больше не доверять $name?';
+  }
+
+  @override
+  String deskInvSetRemoveBody(String name) {
+    return '$name больше не сможет присылать вам счета. Уже ожидающие счета останутся, пока вы не ответите или они не истекут.';
+  }
+
+  @override
+  String deskInvSetRemoved(String name) {
+    return '$name больше не может присылать вам счета.';
+  }
+
+  @override
+  String get deskInvSetKeep => 'Оставить';
+
+  @override
+  String get deskInvSetAdd => 'Доверять отправителю';
+
+  @override
+  String get deskInvSetAddBody =>
+      'Доверенный отправитель может выставлять счета на адрес для счетов этого кошелька. Ничего не оплачивается, пока вы не одобрите каждый счёт паролем кошелька.';
+
+  @override
+  String get deskInvSetName => 'Название';
+
+  @override
+  String get deskInvSetNameMissing => 'Дайте отправителю название.';
+
+  @override
+  String get deskInvSetSenderAddress => 'Его адрес для платежей';
+
+  @override
+  String get deskInvSetSenderMissing =>
+      'Вставьте адрес, который показывает сервис.';
+
+  @override
+  String get deskInvSetSenderInvalid => 'Это не действительный адрес Epicbox.';
+
+  @override
+  String get deskInvSetTrust => 'Доверять';
+
+  @override
+  String deskInvSetAdded(String name) {
+    return '$name теперь может присылать вам счета.';
+  }
+
+  @override
+  String deskInvSetDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count сообщения от недоверенных отправителей проигнорированы непрочитанными.',
+      many:
+          '$count сообщений от недоверенных отправителей проигнорированы непрочитанными.',
+      few:
+          '$count сообщения от недоверенных отправителей проигнорированы непрочитанными.',
+      one:
+          '$count сообщение от недоверенного отправителя проигнорировано непрочитанным.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvSetRotate => 'Новый адрес для счетов';
+
+  @override
+  String get deskInvSetRotateHint =>
+      'Сервисы со старым адресом больше не смогут присылать вам счета.';
+
+  @override
+  String get deskInvSetRotateTitle => 'Создать новый адрес для счетов?';
+
+  @override
+  String get deskInvSetRotateBody =>
+      'Сервисы со старым адресом больше не смогут присылать вам счета. Передайте новый каждому сервису, который выставляет вам счета.';
+
+  @override
+  String get deskInvSetRotateConfirm => 'Создать новый адрес';
+
+  @override
+  String get deskInvSetRotated =>
+      'Новый адрес для счетов готов. Передайте его своим сервисам.';
+
+  @override
+  String get deskInvSetExpiry => 'Срок оплаты';
+
+  @override
+  String get deskInvSetExpiryHint =>
+      'Сколько выставленный счёт остаётся оплачиваемым и сколько полученный ждёт вас. Не больше 48 часов.';
+
+  @override
+  String deskInvSetHours(int hours) {
+    return '$hours ч';
+  }
+
+  @override
+  String get deskInvSetCancel => 'Отмена';
+
+  @override
+  String get deskInvSetContactSection => 'Счета';
+
+  @override
+  String get deskInvSetTheirInvoice => 'Адрес для счетов контакта';
+
+  @override
+  String get deskInvSetTheirInvoiceNone =>
+      'Адрес для счетов не сохранён. Попросите его, чтобы выставлять счета.';
+
+  @override
+  String get deskInvSetTrustedSwitch => 'Доверенный для счетов';
+
+  @override
+  String get deskInvSetTrustedSwitchHelp =>
+      'Позволяет этому контакту выставлять вам счета. Ничего не оплачивается, пока вы не одобрите счёт.';
+
+  @override
+  String get deskInvSetIssueNeeds => 'Нужен адрес для счетов контакта.';
+
+  @override
+  String get deskInvSetShare => 'Поделиться адресом счетов';
+
+  @override
+  String get deskInvSetReceiveHint =>
+      'Попросите контакт или сервис заплатить вам. Его кошелёк должен принимать счета.';
+
+  @override
+  String get deskInvSetRestoredHint =>
+      'Восстановили кошелёк из фразы восстановления? Передайте сервисам этот адрес для счетов заново.';
+
+  @override
+  String get serverSwitchRelayTitle => 'Сменить сервер epicbox?';
+
+  @override
+  String serverSwitchRelayBody(String relay) {
+    return 'Адрес epicbox изменится на …@$relay. Отправителям нужен новый адрес. Платежи, отправленные на старый адрес, остаются на старом сервере.';
+  }
+
+  @override
+  String get serverSwitchRelayConfirm => 'Сменить';
+
+  @override
+  String get helpButton => 'Справка';
+
+  @override
+  String get helpSearchHint => 'Поиск по справке';
+
+  @override
+  String get helpEnglishOnly => 'Справка пока на английском.';
+
+  @override
+  String helpNoMatch(String query) {
+    return 'Ничего не найдено по запросу «$query»';
+  }
+
+  @override
+  String helpMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count темы',
+      many: '$count тем',
+      few: '$count темы',
+      one: '$count тема',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpShowHandshake => 'Показать, как это работает';
+
+  @override
+  String get helpMoreInSection => 'Ещё в этом разделе';
+
+  @override
+  String get sendBalanceAfter => 'Баланс после';
+
+  @override
+  String get sendSpendableUntilChange => 'Доступно до подтверждения сдачи';
+
+  @override
+  String get sendSpendableUntilChangeHint =>
+      'Сдача вернётся, когда отправка подтвердится.';
+
+  @override
+  String serverSwitched(String host) {
+    return 'Переключено на $host';
+  }
+
+  @override
+  String get methodDirect => 'Напрямую';
+
+  @override
+  String get methodDirectShape => 'http://host:3415 или xxxx….onion';
+
+  @override
+  String get methodSendDirectLine =>
+      'Их кошелёк должен быть открыт. Адрес onion идёт через Tor.';
+
+  @override
+  String get methodArtLabelDirect =>
+      'Напрямую: платёж идёт прямо в кошелёк получателя, который должен быть открыт';
+
+  @override
+  String get methodReceiveEpicboxShort => 'Работает при закрытом кошельке.';
+
+  @override
+  String get methodReceiveDirectTitle => 'Прямо в этот кошелёк.';
+
+  @override
+  String get methodReceiveDirectLine => 'Работает, пока приложение открыто.';
+
+  @override
+  String methodLineOverTor(String line) {
+    return '$line Через Tor.';
+  }
+
+  @override
+  String get sendSwitchedDirect => 'Прямой адрес';
+
+  @override
+  String get sendSwitchedDirectAnnounce => 'Прямой адрес. Способ: Напрямую.';
+
+  @override
+  String get sendDirectAddressShape =>
+      'Прямой адрес начинается с http:// или https:// либо заканчивается на .onion.';
+
+  @override
+  String get torNotOverTor => 'Не через Tor';
+
+  @override
+  String get torNeeds => 'Нужен Tor.';
+
+  @override
+  String get torTurnOn => 'Включить Tor';
+
+  @override
+  String get torTurnOff => 'Выключить Tor';
+
+  @override
+  String get torNotConnectedNotice => 'Tor не подключён.';
+
+  @override
+  String get torWaiting => 'Ожидание Tor';
+
+  @override
+  String get torWordStarting => 'Запуск…';
+
+  @override
+  String get torWordNotConnected => 'Нет подключения';
+
+  @override
+  String get torSettingsLink => 'Настройки Tor';
+
+  @override
+  String get torNetworkLabel => 'Сеть Tor';
+
+  @override
+  String get torNetworkHint =>
+      'Сетевая активность идёт через сеть Tor. Tor скрывает интернет-адрес кошелька: каждое соединение проходит через несколько добровольческих узлов, и ни один сервер не узнаёт, где находится кошелёк. Уведомления выключены, пока включён Tor.';
+
+  @override
+  String get receiveTabDirect => 'Напрямую';
+
+  @override
+  String get receiveDirectNeedsTor => 'Прямое получение требует Tor.';
+
+  @override
+  String get receiveDirectMeanwhile =>
+      'Пока отправители используют адрес Epicbox.';
+
+  @override
+  String get netStatusOverTor => 'через Tor';
+
+  @override
+  String get settingsNotifications => 'Уведомления';
+
+  @override
+  String get settingsNotificationsHint =>
+      'Использует сервис уведомлений Google. Конфиденциальные данные не передаются.';
+
+  @override
+  String get settingsPushPaused => 'Приостановлено, пока включён Tor';
+
+  @override
+  String get pushConfirmRelayBody =>
+      'Уведомления используют Epicbox BT Labs и сервис уведомлений Google. Конфиденциальные данные не передаются.';
+
+  @override
+  String get pushConfirmRelayAddress =>
+      'Ваш адрес Epicbox изменится. Поделитесь новым.';
+
+  @override
+  String get pushRelaySwitchFailed =>
+      'Не удалось сменить сервер. Уведомления остаются выключенными.';
+
+  @override
+  String get pushConfirmTitle => 'Включить уведомления?';
+
+  @override
+  String get pushConfirmBody =>
+      'Уведомления используют сервис уведомлений Google. Конфиденциальные данные не передаются.';
+
+  @override
+  String get pushConfirmAction => 'Включить';
+
+  @override
+  String get pushNoticeOn => 'Уведомления включены';
+
+  @override
+  String get pushNoticeOff => 'Уведомления выключены';
+
+  @override
+  String get pushNoticeAvailable => 'Уведомления доступны в настройках.';
 }

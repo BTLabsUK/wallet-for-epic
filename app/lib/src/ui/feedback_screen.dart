@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,13 +11,32 @@ import '../l10n.dart';
 import '../network.dart';
 import '../providers.dart';
 import '../settings.dart';
+import '../support_clean.dart';
+import '../support_report.dart';
 import 'common.dart';
 import 'contacts_screen.dart' show LiveFieldError;
 import 'settings_screen.dart' show appVersionProvider;
 
 /// `android 14 (…)`: the OS and its version, as Dart reports them. Tests pin it.
+// A browser has no dart:io Platform: every member throws there, and the preview build runs
+// this screen in a browser, so both providers ask kIsWeb first.
 final feedbackPlatformProvider = Provider<String>(
-  (ref) => '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+  (ref) => kIsWeb
+      ? 'web'
+      : '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+);
+
+/// The user's home folder and names, which a report leaves out. Tests pin it.
+final feedbackCleanContextProvider = Provider<CleanContext>(
+  (ref) => kIsWeb
+      ? const CleanContext()
+      : CleanContext(
+          home:
+              Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'],
+          username:
+              Platform.environment['USER'] ?? Platform.environment['USERNAME'],
+          hostname: Platform.localHostname,
+        ),
 );
 
 /// Plain words for what the wallet is doing, for a feedback report. English, like the rest of
@@ -34,6 +54,14 @@ String describeSyncState(WidgetRef ref) {
   } else if (ref.exists(homeProvider)) {
     final home = ref.read(homeProvider);
     final data = home.value;
+    // As the balance header counts it (`walletStatus`): the balance's height, else the node's
+    // tip; LEPIC can answer 0 for the balance's.
+    final counted = data?.summary.lastConfirmedHeight;
+    final height = counted != null && counted > BigInt.zero
+        ? counted
+        : ref.exists(nodeTipProvider)
+        ? ref.read(nodeTipProvider).value?.height
+        : null;
     parts.add(
       home.hasError
           ? 'Last sync failed: ${describeError(englishStrings, home.error!)}'
@@ -42,7 +70,9 @@ String describeSyncState(WidgetRef ref) {
           : data.syncing
           ? 'Syncing'
           : data.summary.validatedWithNode
-          ? 'Up to date at height ${data.summary.lastConfirmedHeight}'
+          ? height == null
+                ? 'Up to date'
+                : 'Up to date at height $height'
           : 'Node not reached',
     );
   }
@@ -111,7 +141,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   }
 
   /// The report as it would leave now.
-  Future<String> _report() async {
+  Future<SupportReport> _report() async {
     final details = await _details();
     String? log;
     if (_attachLogs) {
@@ -127,6 +157,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       details: details,
       log: log,
       at: ref.read(clockProvider)(),
+      context: ref.read(feedbackCleanContextProvider),
     );
   }
 
@@ -144,12 +175,33 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     return _messageError == null && _emailError == null;
   }
 
+  /// Opens the preview with the report as it would leave now. Building it reads and cleans
+  /// the log tail, so the button shows busy meanwhile, and a failure shows under it instead of
+  /// nothing happening.
   Future<void> _preview() async {
-    final report = await _report();
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final SupportReport report;
+    try {
+      report = await _report();
+    } catch (error) {
+      logWarn('feedback', 'preview failed: $error');
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = describeError(context.l10n, error);
+        });
+      }
+      return;
+    }
     if (!mounted) return;
+    setState(() => _busy = false);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => FeedbackPreviewScreen(report: report),
+        builder: (_) => FeedbackPreviewScreen(report: report.text),
       ),
     );
   }
@@ -182,8 +234,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
 
   Future<void> _send(Uri url) => _run(() async {
     final report = await _report();
-    await ref.read(feedbackOutletProvider).post(url, report);
-    logInfo('feedback', 'sent to ${url.host}');
+    final id = await ref.read(feedbackOutletProvider).post(url, report);
+    logInfo('feedback', 'sent to ${url.host}, report $id');
     if (mounted) _done(context.l10n.feedbackSent);
   });
 
@@ -224,7 +276,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     }
     final dialogTitle = context.l10n.feedbackSaveDialogTitle;
     await _run(() async {
-      final report = await _report();
+      final report = (await _report()).text;
       final name = feedbackFileName(ref.read(clockProvider)());
       final done = await ref
           .read(autoLockHoldProvider.notifier)
@@ -340,26 +392,43 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   }
 }
 
-/// The exact text a report would carry, which stays English. One line per row, so a 256 KB log
-/// scrolls smoothly; the selection area still lets the user copy across rows.
-class FeedbackPreviewScreen extends StatelessWidget {
+/// The exact text a report would carry, which stays English. One line per row, built as it
+/// scrolls into view, so a 256 KB log opens at once; the selection area still lets the user
+/// copy across rows. The lines are split once, not on every build.
+class FeedbackPreviewScreen extends StatefulWidget {
   const FeedbackPreviewScreen({super.key, required this.report});
 
   final String report;
 
   @override
+  State<FeedbackPreviewScreen> createState() => _FeedbackPreviewScreenState();
+}
+
+class _FeedbackPreviewScreenState extends State<FeedbackPreviewScreen> {
+  late final List<String> _lines = widget.report.split('\n');
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall;
-    final lines = report.split('\n');
     return SlotScaffold(
       appBar: AppBar(title: Text(context.l10n.feedbackPreviewTitle)),
       body: SafeArea(
         child: SelectionArea(
           child: Scrollbar(
+            controller: _scroll,
             child: ListView.builder(
+              key: feedbackPreviewListKey,
+              controller: _scroll,
               padding: const EdgeInsets.all(16),
-              itemCount: lines.length,
-              itemBuilder: (context, i) => Text(lines[i], style: style),
+              itemCount: _lines.length,
+              itemBuilder: (context, i) => Text(_lines[i], style: style),
             ),
           ),
         ),
@@ -367,6 +436,10 @@ class FeedbackPreviewScreen extends StatelessWidget {
     );
   }
 }
+
+/// The key of the preview's list, for tests.
+const Key feedbackPreviewListKey = ValueKey('feedback-preview-list');
+
 
 /// Opens [FeedbackScreen].
 Future<void> openFeedback(BuildContext context) =>

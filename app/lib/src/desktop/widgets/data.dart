@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/theme/brand.dart' show MarkedQr;
+import '../../providers.dart' show defaultMinimumConfirmations;
 import '../data/models.dart';
 import '../data/state.dart';
 import '../theme/icons.dart';
@@ -51,7 +53,7 @@ class EAvatar extends StatelessWidget {
 /// Confirmation ring: an arc for the count out of [needed], a check when done, a dashed
 /// faint ring when [off] (cancelled).
 class ERing extends StatelessWidget {
-  const ERing({super.key, required this.confirmations, this.needed = 10, this._size, this.off = false});
+  const ERing({super.key, required this.confirmations, this.needed = defaultMinimumConfirmations, this._size, this.off = false});
 
   final int confirmations;
   final int needed;
@@ -325,7 +327,11 @@ class ESelect<T> extends StatelessWidget {
     this.footer,
     this.mono = false,
     this.semanticLabel,
+    this.size = EBtnSize.md,
   });
+
+  /// `md` (44, a form's field) or `sm` ([Ctl.sm], a Settings row's dropdown).
+  final EBtnSize size;
 
   final List<ESelectItem<T>> items;
   final T value;
@@ -341,6 +347,8 @@ class ESelect<T> extends StatelessWidget {
     final current = items.where((i) => i.value == value).firstOrNull;
     return LayoutBuilder(
       builder: (context, box) => MenuAnchor(
+        // A click outside only closes the list: it does not also press what is under it.
+        consumeOutsideTap: true,
         style: MenuStyle(
           backgroundColor: WidgetStatePropertyAll(c.s4),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -381,34 +389,49 @@ class ESelect<T> extends StatelessWidget {
             ),
           if (footer != null) ...[Divider(height: Sp.x3, color: c.line), footer!],
         ],
-        builder: (context, controller, _) => Semantics(
-          button: true,
-          label: semanticLabel,
-          value: current?.title,
-          child: InkWell(
-            onTap: () => controller.isOpen ? controller.close() : controller.open(),
-            borderRadius: BorderRadius.circular(Rad.sm),
-            child: Container(
-              height: Ctl.md,
-              padding: EdgeInsets.only(left: Sp.x3, right: Sp.x2),
-              decoration: BoxDecoration(
-                color: c.s2,
+        // Escape closes the list without choosing; the field keeps the focus while it is open.
+        builder: (context, controller, _) => Focus(
+          skipTraversal: true,
+          onKeyEvent: (_, e) {
+            if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape || !controller.isOpen) return KeyEventResult.ignored;
+            controller.close();
+            return KeyEventResult.handled;
+          },
+          child: Builder(
+            builder: (context) => Semantics(
+              button: true,
+              label: semanticLabel,
+              value: current?.title,
+              child: InkWell(
+                onTap: () {
+                  if (controller.isOpen) return controller.close();
+                  Focus.of(context).requestFocus();
+                  controller.open();
+                },
                 borderRadius: BorderRadius.circular(Rad.sm),
-                border: Border.all(color: controller.isOpen ? c.accent : c.lineField),
-              ),
-              child: Row(
-                children: [
-                  if (current?.leading != null) ...[current!.leading!, SizedBox(width: Sp.x2)],
-                  Expanded(
-                    child: Text(
-                      current?.title ?? '',
-                      style: mono ? ts.mono(size: Fs.sm) : ts.body,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                child: Container(
+                  height: size == EBtnSize.sm ? Ctl.sm : Ctl.md,
+                  padding: EdgeInsets.only(left: Sp.x3, right: Sp.x2),
+                  decoration: BoxDecoration(
+                    color: c.s2,
+                    borderRadius: BorderRadius.circular(Rad.sm),
+                    border: Border.all(color: controller.isOpen ? c.accent : c.lineField),
                   ),
-                  if (current?.trailing != null) ...[current!.trailing!, SizedBox(width: Sp.x2)],
-                  Icon(EIcons.chevronDown, size: Ctl.icon, color: c.dim),
-                ],
+                  child: Row(
+                    children: [
+                      if (current?.leading != null) ...[current!.leading!, SizedBox(width: Sp.x2)],
+                      Expanded(
+                        child: Text(
+                          current?.title ?? '',
+                          style: mono ? ts.mono(size: Fs.sm) : ts.body,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (current?.trailing != null) ...[current!.trailing!, SizedBox(width: Sp.x2)],
+                      Icon(EIcons.chevronDown, size: Ctl.icon, color: c.dim),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -420,30 +443,39 @@ class ESelect<T> extends StatelessWidget {
 
 /// A vertical list of sub-pages (settings) with the current one raised.
 class ESubnav extends StatelessWidget {
-  const ESubnav({super.key, required this.items, required this.current, required this.onTap});
+  const ESubnav({super.key, required this.items, required this.current, required this.onTap, this.wrap});
 
   /// Null entries draw a separator.
   final List<(Object, String, IconData)?> items;
   final Object current;
   final ValueChanged<Object> onTap;
 
+  /// Wraps each entry (the tour marks them as targets).
+  final Widget Function(Object id, Widget entry)? wrap;
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    return Column(
+    // One group: Tab does not interleave the sub-pages with the page's controls.
+    return FocusTraversalGroup(
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in items)
           if (item == null)
             Padding(padding: EdgeInsets.symmetric(vertical: Sp.x2, horizontal: Sp.x3), child: Divider(height: 1, color: c.line))
           else
-            ENavItem(
-              icon: item.$3,
-              label: item.$2,
-              selected: item.$1 == current,
-              onTap: () => onTap(item.$1),
+            (wrap ?? (_, w) => w)(
+              item.$1,
+              ENavItem(
+                icon: item.$3,
+                label: item.$2,
+                selected: item.$1 == current,
+                onTap: () => onTap(item.$1),
+              ),
             ),
       ],
+    ),
     );
   }
 }
@@ -554,7 +586,7 @@ class EKbd extends StatelessWidget {
 
 /// Words for a health state, used by status rows, comboboxes and the status card.
 String healthWord(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => 'Online',
+  ServiceHealth.ok => 'On',
   ServiceHealth.slow => 'Slow',
   ServiceHealth.down => 'Offline',
   ServiceHealth.off => 'Off',

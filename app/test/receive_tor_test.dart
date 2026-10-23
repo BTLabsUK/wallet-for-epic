@@ -1,0 +1,358 @@
+// Receive's Direct tab: receiving straight to this wallet at its onion address, over Tor
+//. With the Tor switch off it says Direct receiving needs Tor, with Turn on Tor; with Tor
+// on, the onion address in the same card as the epicbox address, a QR code of it dimmed until
+// reachable, and Tor's state in the same words as everywhere (Starting…, On, Not connected
+// with the reason and Retry). The switch itself lives in Settings › Privacy. Where the app
+// has no Tor the tab does not exist.
+
+import 'dart:async';
+
+import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/phone_tor.dart';
+import 'package:epic_wallet/src/providers.dart';
+import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/slate_files.dart';
+import 'package:epic_wallet/src/tor_location.dart';
+import 'package:epic_wallet/src/ui/common.dart';
+import 'package:epic_wallet/src/ui/receive_screen.dart';
+import 'package:epic_wallet/src/ui/theme/advanced.dart';
+import 'package:epic_wallet/src/ui/theme/brand.dart';
+import 'package:epic_wallet/src/ui/tor_ui.dart';
+import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const String _address =
+    'esVeVUhWwJT4HcFNwCw8wxqauG3SoQ3aKABLyaXWq6HUZ83es6TA@epicbox.epiccash.com';
+
+const TorBundle _bundle = TorBundle(binary: '/data/app/lib/arm64/libtor.so');
+
+class _OpenSession extends SessionNotifier {
+  _OpenSession(this.session);
+
+  final WalletSession session;
+
+  @override
+  WalletSession? build() => session;
+}
+
+class _Harness {
+  _Harness({this.bundle = _bundle}) {
+    session.address = _address;
+  }
+
+  final TorBundle? bundle;
+  final session = FakeWalletSession();
+  final service = FakeWalletService();
+  final store = MemorySecretStore();
+  final network = StreamController<bool>.broadcast();
+  late ProviderContainer container;
+  final copied = <String>[];
+
+  PhoneTorState get tor => container.read(phoneTorProvider);
+
+  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          walletServiceProvider.overrideWithValue(service),
+          secretStoreProvider.overrideWithValue(store),
+          slateFilesProvider.overrideWithValue(FakeSlateFiles()),
+          sessionProvider.overrideWith(() => _OpenSession(session)),
+          torBundleFinderProvider.overrideWithValue(() async => bundle),
+          networkChangesProvider.overrideWithValue(network.stream),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: AdvancedOptions(enabled: false, child: child!),
+          ),
+          home: const SlotScaffold(body: ReceiveView()),
+        ),
+      ),
+    );
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    await tester.pumpAndSettle();
+    // The controller reads the bundle and the onion on real async: wait for it.
+    for (var i = 0; i < 50; i++) {
+      final s = container.read(phoneTorProvider);
+      if (s.onion != null || s.phase == PhoneTorPhase.unavailable) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pumpAndSettle();
+    }
+    // Unmounting disposes the controller: its timers end with the test.
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await network.close();
+    });
+  }
+
+  Future<void> torTab(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(receiveTabsKey),
+        matching: find.text('Direct'),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> emit(
+    WidgetTester tester,
+    TorEventKind kind, {
+    int? progress,
+    TorFailure? failure,
+  }) async {
+    // What torStatus answers afterwards: the controller asks it on a resume.
+    session.torStatusValue = switch (kind) {
+      TorEventKind.starting => TorStatus(
+        kind: TorStatusKind.starting,
+        progress: progress,
+      ),
+      TorEventKind.bootstrapped => const TorStatus(
+        kind: TorStatusKind.bootstrapped,
+      ),
+      TorEventKind.publishing => const TorStatus(
+        kind: TorStatusKind.publishing,
+      ),
+      TorEventKind.ready => TorStatus(
+        kind: TorStatusKind.ready,
+        onion: session.onion,
+      ),
+      TorEventKind.failed when failure == TorFailure.listener => TorStatus(
+        kind: TorStatusKind.bootstrapped,
+        failure: failure,
+      ),
+      _ => TorStatus.off,
+    };
+    session.torEvents.add(
+      TorEvent(
+        kind: kind,
+        progress: progress,
+        failure: failure,
+        onion: kind == TorEventKind.ready ? session.onion : null,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Turn on Tor, on the Direct tab with Tor off.
+  Future<void> switchOn(WidgetTester tester) async {
+    await tester.tap(find.byKey(receiveTurnOnTorKey));
+    await tester.pumpAndSettle();
+  }
+}
+
+/// The Tor address code's opacity: dim until the address is reachable.
+double _qrOpacity(WidgetTester tester) =>
+    tester.widget<AnimatedOpacity>(find.byKey(receiveTorQrKey)).opacity;
+
+Finder _status(String text) => find.descendant(
+  of: find.byKey(torStatusKey),
+  matching: find.textContaining(text),
+);
+
+void main() {
+  group('tabs', () {
+    testWidgets('three equal tabs, Epicbox first and by default', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      final tabs = tester.widget<SegmentedButton<ReceiveTab>>(
+        find.byKey(receiveTabsKey),
+      );
+      expect(tabs.selected, {ReceiveTab.epicbox});
+      expect(
+        [
+          for (final s in tabs.segments)
+            (
+              s.value,
+              tester
+                  .widget<Text>(
+                    find.descendant(
+                      of: find.byWidget(s.label!),
+                      matching: find.byType(Text),
+                    ),
+                  )
+                  .data,
+            ),
+        ],
+        [
+          (ReceiveTab.epicbox, 'Epicbox'),
+          (ReceiveTab.direct, 'Direct'),
+          (ReceiveTab.file, 'File'),
+        ],
+      );
+      // Epicbox stays the main one: its card is what shows first.
+      expect(find.byKey(receiveAddressKey), findsOneWidget);
+      expect(find.byKey(receiveTorAddressKey), findsNothing);
+    });
+
+    testWidgets('no Direct tab where the app has no Tor', (tester) async {
+      final h = _Harness(bundle: null);
+      await h.pump(tester);
+      expect(h.tor.phase, PhoneTorPhase.unavailable);
+      final tabs = tester.widget<SegmentedButton<ReceiveTab>>(
+        find.byKey(receiveTabsKey),
+      );
+      expect(
+        [for (final s in tabs.segments) s.value],
+        [ReceiveTab.epicbox, ReceiveTab.file],
+      );
+      expect(find.text('Direct'), findsNothing);
+      // A remembered Direct choice falls back to Epicbox.
+      h.container.read(receiveTabProvider.notifier).choose(ReceiveTab.direct);
+      await tester.pumpAndSettle();
+      expect(find.byKey(receiveAddressKey), findsOneWidget);
+    });
+  });
+
+  group('Direct tab', () {
+    testWidgets('Tor off: Direct receiving needs Tor; no switch on Receive', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.torTab(tester);
+      expect(find.text('Direct receiving needs Tor.'), findsOneWidget);
+      expect(
+        find.text('Senders use the Epicbox address meanwhile.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);
+      expect(find.byKey(torSettingsLinkKey), findsOneWidget);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.byKey(receiveTorAddressKey), findsNothing);
+      expect(find.byType(MarkedQr), findsNothing);
+      // None of the words the owner struck out.
+      for (final word in ['Listener', 'listener', 'Advanced', 'Epic address']) {
+        expect(find.textContaining(word), findsNothing);
+      }
+      // No epicbox-only parts.
+      expect(find.byKey(receiveEpicboxKey), findsNothing);
+      expect(find.byKey(receiveRequestKey), findsNothing);
+    });
+
+    testWidgets('Turn on Tor: starting, then on; the address and its code', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.torTab(tester);
+      await h.switchOn(tester);
+      expect(h.session.torStarts, hasLength(1));
+      expect(h.tor.receiving, isTrue);
+      expect(_status('Tor · Starting…'), findsOneWidget);
+      expect(find.text('Tor address'), findsOneWidget);
+      expect(find.text(h.session.onion), findsOneWidget);
+      final qr = tester.widget<MarkedQr>(find.byType(MarkedQr));
+      expect(qr.data, h.session.onion);
+      expect(find.bySemanticsLabel('QR code of your Tor address'), findsOne);
+      expect(find.text('Works while the app is open.'), findsOneWidget);
+      expect(
+        find.text(
+          'Some wallets show the address without .onion; both are the same '
+          'address.',
+        ),
+        findsOneWidget,
+      );
+      // The code shows, dimmed: the address is not reachable yet.
+      expect(_qrOpacity(tester), 0.4);
+      await h.emit(tester, TorEventKind.starting, progress: 45);
+      expect(_status('Tor · Starting…'), findsOneWidget);
+      await h.emit(tester, TorEventKind.bootstrapped);
+      expect(_status('Tor · On'), findsOneWidget);
+      expect(_qrOpacity(tester), 0.4);
+      await h.emit(tester, TorEventKind.ready);
+      expect(_status('Tor · On'), findsOneWidget);
+      expect(_qrOpacity(tester), 1);
+      expect(find.byKey(torRetryKey), findsNothing);
+    });
+
+    testWidgets('a tap on the card copies the address', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.torTab(tester);
+      await h.switchOn(tester);
+      await tester.tap(find.byKey(receiveTorAddressKey));
+      await tester.pumpAndSettle();
+      expect(h.copied, [h.session.onion]);
+      expect(find.text('Address copied'), findsOneWidget);
+    });
+
+    testWidgets('not connected: the reason in one line and Retry', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.torTab(tester);
+      await h.switchOn(tester);
+      await h.emit(tester, TorEventKind.failed, failure: TorFailure.network);
+      await h.emit(tester, TorEventKind.stopped);
+      expect(h.tor.phase, PhoneTorPhase.failed);
+      expect(_status('Tor · Not connected'), findsOneWidget);
+      expect(_status('Could not reach the Tor network'), findsOneWidget);
+      expect(find.textContaining('minutes'), findsNothing);
+      final retry = find.byKey(torRetryKey);
+      expect(retry, findsOneWidget);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(h.session.torStarts, hasLength(2));
+      expect(_status('Tor · Starting…'), findsOneWidget);
+    });
+
+    testWidgets('connected but not reachable: the reason and Retry', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.torTab(tester);
+      await h.switchOn(tester);
+      await h.emit(tester, TorEventKind.failed, failure: TorFailure.listener);
+      expect(h.tor.phase, PhoneTorPhase.connected);
+      expect(_status('Your Tor address is not reachable yet.'), findsOneWidget);
+      expect(find.byKey(torRetryKey), findsOneWidget);
+    });
+
+    testWidgets('fits and reads at text scale 2', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, textScale: 2);
+      await h.torTab(tester);
+      expect(tester.takeException(), isNull);
+      await h.switchOn(tester);
+      await h.emit(tester, TorEventKind.starting, progress: 30);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(torStatusKey), findsOneWidget);
+    });
+  });
+}

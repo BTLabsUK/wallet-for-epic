@@ -10,7 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Epic Cash Wallet';
+  String get appTitle => 'Epic Cash Mobile';
+
+  @override
+  String get appTitleDesktop => 'Epic Cash Desktop';
 
   @override
   String get commonCancel => 'Cancel';
@@ -265,6 +268,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorTransportFailed => 'Could not reach the recipient.';
+
+  @override
+  String get errorTorNotRunning => 'Tor is not connected.';
+
+  @override
+  String get errorOnionUnreachable => 'Their wallet was not reached over Tor.';
 
   @override
   String get errorChainBusy =>
@@ -1203,7 +1212,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeLockTooltip => 'Lock wallet';
 
   @override
-  String get shellTitle => 'Epic Cash';
+  String get shellTitle => 'Epic Cash Mobile';
 
   @override
   String get demoWelcomeTitle => 'Try Epic Cash';
@@ -1903,7 +1912,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiveQrLabel => 'QR code of your address';
 
   @override
-  String get receiveAddressLabel => 'Your address';
+  String get receiveAddressLabel => 'Epicbox address';
 
   @override
   String get receiveEpicboxOfflineBody =>
@@ -1937,6 +1946,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateUpToDate => 'This is the latest version.';
+
+  @override
+  String get updateNoInformation => 'No update information available.';
 
   @override
   String updateAvailable(String version) {
@@ -1982,6 +1994,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateCannotInstallUnknown =>
       'Cannot install the update: unknown error.';
+
+  @override
+  String get updateNeedsReinstall =>
+      'This update is signed with a new key, so it cannot install over this version. A reinstall is needed, and uninstalling removes this wallet from the device: write down your recovery phrase first, then uninstall this app and install the new version.';
 
   @override
   String get updateManifestNotJson =>
@@ -2035,10 +2051,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateCheckFailed => 'Checking for updates failed.';
 
   @override
-  String get setupTitle => 'Network settings';
+  String get setupTitle => 'Node and Epicbox';
 
   @override
-  String get setupNetworkSettingsTooltip => 'Network settings';
+  String get setupNetworkSettingsTooltip => 'Node and Epicbox';
 
   @override
   String get setupNetworkHeading => 'Network';
@@ -2129,7 +2145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restorePhraseLabel => 'Recovery phrase';
 
   @override
-  String get restorePhraseHelper => 'The 12 or 24 words, separated by spaces.';
+  String get restorePhraseHelper =>
+      'All the words (12 to 24), separated by spaces.';
 
   @override
   String get restoreStartHeading => 'Where to start scanning';
@@ -2693,7 +2710,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactsNameLabel => 'Name';
 
   @override
-  String get contactsAddressLabel => 'Epicbox address';
+  String get contactsAddressLabel => 'Address';
 
   @override
   String contactsDuplicate(String name) {
@@ -2707,7 +2724,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactsSave => 'Save contact';
 
   @override
-  String get contactsAddressMissing => 'Enter their epicbox address.';
+  String get contactsAddressMissing => 'Enter their address.';
 
   @override
   String contactsUrlIncomplete(String example) {
@@ -2723,10 +2740,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
-  String get settingsSectionNetwork => 'Network';
+  String get settingsSectionNetwork => 'Servers';
 
   @override
-  String get settingsNetworkAndNode => 'Network and node';
+  String get settingsNetworkAndNode => 'Node and Epicbox';
 
   @override
   String settingsNetworkSubtitle(String network, String node) {
@@ -2768,20 +2785,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionNotifications => 'Notifications';
-
-  @override
-  String get settingsPaymentNotifications => 'Payment notifications';
-
-  @override
-  String get settingsPushHint => 'Delivered by Google Firebase.';
-
-  @override
-  String get settingsPushOnNotice =>
-      'No epicbox server sends them yet. Open the app to receive a payment.';
-
-  @override
-  String get settingsPushOffNotice =>
-      'Notifications stop the next time the app starts.';
 
   @override
   String get settingsPushBlocked =>
@@ -3070,6 +3073,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSourceCode => 'Source code';
 
   @override
+  String get settingsLicences => 'Licences';
+
+  @override
+  String get licencesLead =>
+      'Open-source software in this wallet. Each component keeps its own licence; the full texts are one tap away.';
+
+  @override
+  String get licencesApp =>
+      'Epic Cash Mobile by BT Labs: Apache-2.0. The code is on GitHub.';
+
+  @override
+  String get licencesFlutter =>
+      'Flutter and its Dart packages: BSD 3-Clause and similar permissive licences.';
+
+  @override
+  String get licencesLepic =>
+      'LEPIC, the Epic Cash wallet library: Apache 2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache 2.0, among them tokio, rustls, rusqlite and blake2.';
+
+  @override
+  String get licencesTor =>
+      'Tor: GNU General Public License, version 3. Its source is named below.';
+
+  @override
+  String get licencesFonts =>
+      'Fonts Montserrat and JetBrains Mono: SIL Open Font License 1.1.';
+
+  @override
+  String get licencesFull => 'All licence texts';
+
+  @override
   String get settingsCopyLink => 'Copy link';
 
   @override
@@ -3105,114 +3138,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpTitle => 'Help';
 
   @override
-  String get helpWaitingQuestion =>
-      'Why does my payment say \"Waiting for recipient\"?';
-
-  @override
-  String helpWaitingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return 'An Epic Cash payment is built by both wallets together: yours starts it, the recipient\'s wallet accepts it, then yours finishes it. Epic\'s epicbox service holds your payment for about a week, until the recipient\'s wallet comes online and answers. Until then the amount stays locked in your wallet, so you cannot spend it twice. If the payment is not completed, your wallet cancels it by itself after $_temp0 and unlocks the amount.';
-  }
-
-  @override
-  String get helpCancellingQuestion => 'Should I cancel a payment?';
-
-  @override
-  String helpCancellingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return 'Usually you do not need to: a payment that is not completed cancels itself after $_temp0 and unlocks the amount. To stop one sooner, for example when the recipient says they will never answer, open it while it still says \"Waiting for recipient\" and tap Cancel payment; you would then have to send it again. A payment that is already confirming cannot be cancelled. Payments made with older versions of this app do not cancel themselves: if one has waited more than two weeks, cancel it and send again.';
-  }
-
-  @override
-  String get helpReceivingQuestion =>
-      'Why must I keep the app open to receive?';
-
-  @override
-  String helpReceivingAnswer(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return 'Your wallet has to accept every incoming payment, and it can only do that while the app is open and connected to epicbox. A payment sent while the app is closed waits in epicbox for about a week and arrives the next time you unlock. After that epicbox deletes it; if the sender uses this app, their wallet cancels it by itself after $_temp0, and they can send it again. Once your wallet accepts a payment, the sender\'s wallet must finish it; until then it shows as Waiting for sender.';
-  }
-
-  @override
-  String helpConfirmationsQuestion(int count) {
-    return 'What are confirmations and why $count?';
-  }
-
-  @override
-  String helpConfirmationsAnswer(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count confirmations, about $count minutes',
-      one: '1 confirmation, about 1 minute',
-    );
-    return 'A confirmation is a new block added to the Epic Cash blockchain after the one that holds your payment; a block arrives about once a minute. Each block makes it harder to undo the payment. After $_temp0, a payment shows as Completed and received coins can be spent; that is the Epic wallet\'s standard.';
-  }
-
-  @override
-  String get helpHistoryQuestion =>
-      'Why is my history missing after a restore?';
-
-  @override
-  String get helpHistoryAnswer =>
-      'The recovery phrase brings back your balance: the wallet scans the blockchain for coins that belong to it. Who you paid, your notes and most dates are never stored on the blockchain, so a restore cannot find them. If you saved a history backup, import it in Settings, under Payment history, Import history backup, to get them back. The backup must be a copy you kept outside the lost phone, for example in email or cloud storage.';
-
-  @override
-  String get helpAddressQuestion => 'Does my address ever change?';
-
-  @override
-  String get helpAddressAnswer =>
-      'Your address is made from your recovery phrase and the epicbox server you use, and it ends in @ and that server\'s name. It stays the same as long as you keep the same epicbox server. If you pick another one in network settings, your address changes, so give the new one to people who pay you.';
-
-  @override
-  String get helpPhraseQuestion =>
-      'What is the recovery phrase and who can see it?';
-
-  @override
-  String get helpPhraseAnswer =>
-      'The recovery phrase is a list of words that is the key to your money: anyone who has it can take your coins, and with it you can restore your wallet on a new phone. The app shows it only after you enter your PIN, and it never sends it anywhere. Write it on paper, keep it somewhere safe, and never share it or type it into a website.';
-
-  @override
-  String get helpFeesQuestion => 'What does the fee pay for?';
-
-  @override
-  String get helpFeesAnswer =>
-      'The fee goes to the miners who add your payment to the blockchain. It is usually a small fraction of an EPIC and depends on how many coins your wallet combines to make the payment. You see the exact fee before you send.';
-
-  @override
-  String get helpNodeQuestion => 'What is a node?';
-
-  @override
-  String get helpNodeAnswer =>
-      'A node is a computer that keeps a copy of the Epic Cash blockchain. The wallet asks a node for your balance and sends your payments to the network through it. The node sees your IP address and which coins the wallet asks about, so pick one you trust in network settings. Network settings are in Settings once Advanced options is on, and on the unlock screen.';
-
-  @override
-  String get helpOtherWaysQuestion => 'Are there other ways to send?';
-
-  @override
-  String get helpOtherWaysAnswer =>
-      'For advanced users. Without epicbox, use \"Send by transaction file\" under \"Other ways to send\": you share a file, the recipient accepts it and returns a .response file, and you open that file to finish. \"Other ways to send\" appears once Advanced options is on in Settings.';
-
-  @override
   String get helpStillStuck => 'Still stuck?';
 
   @override
-  String get helpTellUs => 'Tell us what happened or what is unclear.';
+  String get helpTellUs => 'Describe what happened or what is unclear.';
 
   @override
   String get helpSendFeedback => 'Send feedback';
@@ -3222,7 +3151,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackIntro =>
-      'Tell us what went wrong or what could be better.';
+      'Describe what went wrong or what could be better.';
 
   @override
   String get feedbackMessageLabel => 'Your message';
@@ -3242,7 +3171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackAttachLogsHint =>
-      'Helps us find the problem. Your recovery phrase, PIN and other secrets are removed first.';
+      'Logs help find the problem. The recovery phrase, PIN and other secrets are removed first.';
 
   @override
   String get feedbackPreviewButton => 'Preview what is sent';
@@ -3300,7 +3229,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAdvancedOptionsSubtitle =>
-      'Network, node, epicbox server, files and logs';
+      'Technical details, files and logs';
+
+  @override
+  String get settingsSectionPrivacy => 'Privacy';
+
+  @override
+  String get settingsUseStatusSite => 'Use status.btlabs.uk';
+
+  @override
+  String get settingsUseStatusSiteSubtitle =>
+      'Network status and information provided by status.btlabs.uk';
 
   @override
   String get txStepStarted => 'Payment started';
@@ -3416,7 +3355,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendAddressIncomplete => 'This address looks incomplete.';
 
   @override
-  String get sendAddressNotEpic => 'This is not an Epic address.';
+  String get sendAddressNotEpic => 'This is not an Epicbox address.';
 
   @override
   String get sendNewRecipient => 'New recipient';
@@ -3720,4 +3659,2253 @@ class AppLocalizationsEn extends AppLocalizations {
   String demoGuideStepToDo(String step) {
     return '$step, not done yet';
   }
+
+  @override
+  String get receiveTabEpicbox => 'Epicbox';
+
+  @override
+  String get receiveTabTor => 'Tor';
+
+  @override
+  String get receiveTabFile => 'File';
+
+  @override
+  String get receiveTorAddressLabel => 'Tor address';
+
+  @override
+  String get receiveTorQrLabel => 'QR code of your Tor address';
+
+  @override
+  String get torReceivingTitle => 'Tor receiving';
+
+  @override
+  String get torHonestLine =>
+      'Tor receiving works while the app is open or briefly in the background.';
+
+  @override
+  String get torStateOff => 'Tor receiving is off';
+
+  @override
+  String torStateStarting(int percent) {
+    return 'Connecting to Tor… $percent%';
+  }
+
+  @override
+  String get torStatePublishing => 'Publishing your Tor address…';
+
+  @override
+  String get torStateReady => 'Tor receiving is on';
+
+  @override
+  String torStateNotReachable(String reason) {
+    return 'Your Tor address is not reachable yet. $reason';
+  }
+
+  @override
+  String get torFailureMissing => 'Tor is not included in this app.';
+
+  @override
+  String get torFailureStart => 'Tor did not start.';
+
+  @override
+  String get torFailureNetwork =>
+      'Could not reach the Tor network. Check the connection.';
+
+  @override
+  String get torFailureClock =>
+      'The phone\'s clock is wrong. Tor needs the right time.';
+
+  @override
+  String get torFailureListener => 'The wallet could not open its Tor address.';
+
+  @override
+  String get torFailureStopped => 'Tor stopped.';
+
+  @override
+  String get torFailurePublish => 'The Tor address could not be published.';
+
+  @override
+  String get torFailureKeys => 'Tor did not accept the wallet\'s address key.';
+
+  @override
+  String get sendOnionIncomplete =>
+      'This is not a complete Tor address. Copy it again from the recipient.';
+
+  @override
+  String get sendTorUnavailable =>
+      'This app cannot send over Tor, so a Tor address cannot be paid here.';
+
+  @override
+  String get sendOverTor => 'Over Tor';
+
+  @override
+  String get sendTorConnectsOnSend => 'Tor connects when you send.';
+
+  @override
+  String get sendTorReady => 'Ready to send over Tor';
+
+  @override
+  String get sendTorReaching =>
+      'Reaching their wallet over Tor… This can take a while. Keep the app open.';
+
+  @override
+  String sendTorNotReached(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most $days days.',
+      one: 'Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most 1 day.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sendTorNothingSent(String reason) {
+    return '$reason Nothing was sent.';
+  }
+
+  @override
+  String get sendTryAgain => 'Try again';
+
+  @override
+  String get sendCancelPayment => 'Cancel payment';
+
+  @override
+  String get settingsSectionReceiving => 'Receiving';
+
+  @override
+  String get homeAvailableToSpend => 'Available to spend';
+
+  @override
+  String get homeTileWaitingSender => 'Waiting for sender';
+
+  @override
+  String get homeTileLocked => 'Locked in sends';
+
+  @override
+  String get homeTileMaturing => 'Rewards maturing';
+
+  @override
+  String get homeTileTotal => 'Total';
+
+  @override
+  String homeViewAll(int count) {
+    return 'View all $count';
+  }
+
+  @override
+  String get homeDestActivity => 'Activity';
+
+  @override
+  String get homeDestOutputs => 'Outputs';
+
+  @override
+  String get txStatusReceived => 'Received';
+
+  @override
+  String get txStatusSent => 'Sent';
+
+  @override
+  String sendPinReason(String amount) {
+    return 'Enter the PIN to send $amount.';
+  }
+
+  @override
+  String sendFilePinReason(String amount) {
+    return 'Enter the PIN to make a payment file for $amount.';
+  }
+
+  @override
+  String get outputsTitle => 'Outputs';
+
+  @override
+  String get outputsSpendable => 'Spendable';
+
+  @override
+  String get outputsConfirming => 'Confirming';
+
+  @override
+  String get outputsLockedTile => 'Locked in sends';
+
+  @override
+  String get outputsImmature => 'Immature';
+
+  @override
+  String outputsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count outputs',
+      one: '1 output',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outputsSplitButton => 'Split…';
+
+  @override
+  String get outputsConsolidateButton => 'Consolidate…';
+
+  @override
+  String get outputsSplitNeeds => 'Split needs at least 1 EPIC spendable.';
+
+  @override
+  String get outputsConsolidateNeeds =>
+      'Consolidate needs at least 2 spendable outputs.';
+
+  @override
+  String get outputsWaitLocked =>
+      'Wait until the send in progress confirms (about 3 blocks).';
+
+  @override
+  String get outputsStrategy => 'Strategy for sends';
+
+  @override
+  String get outputsSmallest => 'Smallest';
+
+  @override
+  String get outputsAll => 'All';
+
+  @override
+  String get outputsSmallestText =>
+      'Spends the fewest small outputs; the rest of the balance stays spendable while the change confirms.';
+
+  @override
+  String get outputsAllText =>
+      'Spends every spendable output and returns one change output. Everything is locked until it confirms; fewer, larger outputs afterwards.';
+
+  @override
+  String get outputsSplitChange => 'Split change';
+
+  @override
+  String get outputsSplitChangeText => 'When few outputs would be left';
+
+  @override
+  String outputsFilterAll(int count) {
+    return 'All $count';
+  }
+
+  @override
+  String outputsFilterSpendable(int count) {
+    return 'Spendable $count';
+  }
+
+  @override
+  String outputsFilterConfirming(int count) {
+    return 'Confirming $count';
+  }
+
+  @override
+  String outputsFilterLocked(int count) {
+    return 'Locked $count';
+  }
+
+  @override
+  String get outputsShowSpent => 'Show spent';
+
+  @override
+  String get outputsHideSpent => 'Hide spent';
+
+  @override
+  String get outputsWordSpendable => 'Spendable';
+
+  @override
+  String get outputsWordConfirming => 'Confirming';
+
+  @override
+  String get outputsWordFinalizing => 'Awaiting finalization';
+
+  @override
+  String get outputsWordImmature => 'Immature';
+
+  @override
+  String get outputsWordMining => 'Mining';
+
+  @override
+  String get outputsWordLocked => 'Locked';
+
+  @override
+  String get outputsWordSpent => 'Spent';
+
+  @override
+  String get outputsMeanSpendable => 'Can be spent now.';
+
+  @override
+  String outputsMeanConfirming(int need) {
+    return 'Needs $need confirmations before it can be spent.';
+  }
+
+  @override
+  String get outputsMeanFinalizing =>
+      'Waiting for the sender to finish the payment.';
+
+  @override
+  String get outputsMeanImmature =>
+      'A mining reward. It can be spent after a delay.';
+
+  @override
+  String get outputsMeanMining => 'A mining reward not confirmed yet.';
+
+  @override
+  String get outputsMeanLocked => 'Being spent by a send in progress.';
+
+  @override
+  String get outputsMeanSpent => 'Already spent.';
+
+  @override
+  String outputsNoteReceived(String date) {
+    return 'Received $date';
+  }
+
+  @override
+  String outputsNoteSend(String who) {
+    return 'Send to $who';
+  }
+
+  @override
+  String get outputsNoteSendPlain => 'Send in progress';
+
+  @override
+  String get outputsFactHeight => 'Height';
+
+  @override
+  String get outputsFactConfirmations => 'Confirmations';
+
+  @override
+  String get outputsFactTransaction => 'Transaction';
+
+  @override
+  String get outputsFactCommitment => 'Commitment';
+
+  @override
+  String get outputsCopy => 'Copy';
+
+  @override
+  String get outputsCopied => 'Commitment copied';
+
+  @override
+  String get outputsEmpty => 'No outputs yet';
+
+  @override
+  String get outputsEmptyHint =>
+      'The first payment received makes one. Receive shows the address.';
+
+  @override
+  String get outputsNoMatch => 'No outputs in this view';
+
+  @override
+  String get outputsRetry => 'Retry';
+
+  @override
+  String outputsSettingsSubtitle(int count, String strategy) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count outputs · $strategy',
+      one: '1 output · $strategy',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outputsCancel => 'Cancel';
+
+  @override
+  String get outputsSplitTitle => 'Split outputs';
+
+  @override
+  String outputsSplitText(
+    String amount,
+    String each,
+    String made,
+    String spent,
+  ) {
+    return 'Spends $spent ($amount) and makes $made of about $each each. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then.';
+  }
+
+  @override
+  String get outputsToMake => 'Outputs to make';
+
+  @override
+  String get outputsStepperHint => '2 to 10';
+
+  @override
+  String get outputsFactFee => 'Network fee';
+
+  @override
+  String get outputsFactEach => 'Each output';
+
+  @override
+  String outputsFactAbout(String amount) {
+    return 'about $amount';
+  }
+
+  @override
+  String get outputsFactLocked => 'Locked';
+
+  @override
+  String outputsFactLockedValue(String amount) {
+    return '$amount, about 3 blocks';
+  }
+
+  @override
+  String get outputsNothingSpendable => 'Nothing stays spendable meanwhile.';
+
+  @override
+  String get outputsMinEach => 'Each output must be at least 0.5 EPIC.';
+
+  @override
+  String outputsSplitInto(int count) {
+    return 'Split into $count';
+  }
+
+  @override
+  String get outputsConsolidateTitle => 'Consolidate outputs';
+
+  @override
+  String outputsConsolidateText(String amount, String result, String spent) {
+    return 'Spends $spent ($amount) and makes one output of $result. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then. The next send spends one output, so its fee is the smallest.';
+  }
+
+  @override
+  String get outputsConsolidateAction => 'Consolidate';
+
+  @override
+  String get outputsSplitPin => 'Confirm with your PIN to split outputs';
+
+  @override
+  String get outputsConsolidatePin =>
+      'Confirm with your PIN to consolidate outputs';
+
+  @override
+  String outputsSplitStarted(int count) {
+    return 'Split started: $count outputs, confirming in about 3 blocks';
+  }
+
+  @override
+  String get outputsConsolidateStarted =>
+      'Consolidate started: one output, confirming in about 3 blocks';
+
+  @override
+  String get outputsAdvanced => 'Advanced';
+
+  @override
+  String get outputsColState => 'State';
+
+  @override
+  String get outputsColValue => 'Value';
+
+  @override
+  String get outputsColConfirmations => 'Confirmations';
+
+  @override
+  String homePendingShort(String amount) {
+    return '$amount stays locked until the recipient\'s wallet answers.';
+  }
+
+  @override
+  String get contactsSearchHint => 'Name or address';
+
+  @override
+  String get contactsEmptyTitle => 'No contacts yet';
+
+  @override
+  String get contactsEmptyCaption => 'A contact is a name for an address.';
+
+  @override
+  String contactsNoMatchQuery(String query) {
+    return 'No contact matches \"$query\"';
+  }
+
+  @override
+  String get contactsSendAction => 'Send';
+
+  @override
+  String get contactsEditAction => 'Edit';
+
+  @override
+  String get contactsAddressHeading => 'Address';
+
+  @override
+  String get contactsNoteHeading => 'Note';
+
+  @override
+  String get contactsShowCode => 'Show code';
+
+  @override
+  String get contactsHideCode => 'Hide code';
+
+  @override
+  String contactsQrLabel(String name) {
+    return 'QR code of $name\'s address';
+  }
+
+  @override
+  String get contactsDeleteConfirmBody =>
+      'Payments to this address show the address instead of the name after this.';
+
+  @override
+  String contactsDeleted(String name) {
+    return '$name deleted.';
+  }
+
+  @override
+  String get contactsCopied => 'Address copied.';
+
+  @override
+  String get invoicesNewRequest => 'New request';
+
+  @override
+  String get invoicesSegmentSent => 'Sent';
+
+  @override
+  String invoicesSegmentCount(String label, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: 'none',
+    );
+    return '$label, $_temp0';
+  }
+
+  @override
+  String get invoicesToPayEmpty => 'No invoices to pay';
+
+  @override
+  String get invoicesToPayEmptyCaption =>
+      'Services on your trusted list can bill this wallet. Each invoice waits here for your approval.';
+
+  @override
+  String get invoicesSentEmpty => 'No requests sent';
+
+  @override
+  String get invoicesSentEmptyCaption =>
+      'A request asks someone to pay you an amount.';
+
+  @override
+  String get invoicesWaitingPayment => 'Waiting for payment';
+
+  @override
+  String get invoicesExpires => 'Expires';
+
+  @override
+  String invoicesUntil(String time) {
+    return 'until $time';
+  }
+
+  @override
+  String get invoicesMessage => 'Message';
+
+  @override
+  String get invoicesFrom => 'From';
+
+  @override
+  String get invoicesPaysFrom => 'Pays from';
+
+  @override
+  String invoicesAvailable(String amount) {
+    return 'Available to spend $amount';
+  }
+
+  @override
+  String invoicesShort(String amount) {
+    return 'Not enough to pay. $amount short.';
+  }
+
+  @override
+  String get invoicesCheckNode => 'Node';
+
+  @override
+  String get invoicesCheckEpicbox => 'Epicbox';
+
+  @override
+  String get invoicesNodeOk => 'Responding';
+
+  @override
+  String get invoicesNodeDown => 'Not responding';
+
+  @override
+  String get invoicesEpicboxOk => 'Connected';
+
+  @override
+  String get invoicesEpicboxDown => 'Not connected';
+
+  @override
+  String get invoicesSendRequest => 'Send request';
+
+  @override
+  String invoicesRequestSummary(String payer, String amount) {
+    return '$payer is asked to pay $amount. The request expires in 24 h.';
+  }
+
+  @override
+  String get invoicesRequestHowTitle => 'Before you request';
+
+  @override
+  String get netStatusNode => 'Node';
+
+  @override
+  String get netStatusEpicbox => 'Epicbox';
+
+  @override
+  String get netStatusTor => 'Tor';
+
+  @override
+  String get netStatusSynced => 'Synced';
+
+  @override
+  String get netStatusSyncing => 'Syncing';
+
+  @override
+  String netStatusSyncingPercent(int percent) {
+    return 'Syncing $percent %';
+  }
+
+  @override
+  String get netStatusConnecting => 'Connecting';
+
+  @override
+  String netStatusBehind(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Behind $countString',
+      one: 'Behind $countString',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get netStatusOffline => 'Offline';
+
+  @override
+  String get netStatusOnline => 'Online';
+
+  @override
+  String get netStatusOff => 'Off';
+
+  @override
+  String get netStatusOn => 'On';
+
+  @override
+  String get netStatusFailed => 'Failed';
+
+  @override
+  String netStatusStarting(int percent) {
+    return 'Starting $percent %';
+  }
+
+  @override
+  String netStatusTestHost(String network, String host) {
+    return '$network · $host';
+  }
+
+  @override
+  String get netStatusTitle => 'Network status';
+
+  @override
+  String get netStatusOpenHint => 'Shows the servers';
+
+  @override
+  String get serverNodeTitle => 'Node';
+
+  @override
+  String get serverEpicboxTitle => 'Epicbox';
+
+  @override
+  String get serverSearchHint => 'Find or type a node address';
+
+  @override
+  String serverUseAddress(String address) {
+    return 'Use $address';
+  }
+
+  @override
+  String get serverTesting => 'Testing…';
+
+  @override
+  String serverTestAnswer(String height, String version) {
+    return 'Block $height · v$version';
+  }
+
+  @override
+  String serverTestFailed(String error) {
+    return 'No answer. $error';
+  }
+
+  @override
+  String get serverMyNodes => 'My nodes';
+
+  @override
+  String get serverPublicNodes => 'Public nodes';
+
+  @override
+  String get serverPublicRelays => 'Public servers';
+
+  @override
+  String get serverHealthUnknown =>
+      'status.btlabs.uk not reachable; health unknown';
+
+  @override
+  String get serverAtTip => 'at tip';
+
+  @override
+  String serverBehindShort(String count) {
+    return '−$count';
+  }
+
+  @override
+  String serverBehindLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks behind',
+      one: '$count block behind',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serverAddMine => 'Add to my nodes';
+
+  @override
+  String get serverRemoveMine => 'Remove from my nodes';
+
+  @override
+  String get serverNotResponding => 'Not responding';
+
+  @override
+  String get serverHealthy => 'Healthy';
+
+  @override
+  String get serverDegraded => 'Degraded';
+
+  @override
+  String get serverHealthNone => 'Health unknown';
+
+  @override
+  String get serverCurrent => 'Current';
+
+  @override
+  String get serverDefault => 'Default';
+
+  @override
+  String serverLatency(String ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String serverUptime(String percent) {
+    return '$percent % up';
+  }
+
+  @override
+  String serverSwitchTo(String host) {
+    return 'Switch to $host';
+  }
+
+  @override
+  String get serverNodeSwitchNote =>
+      'The wallet reconnects. Balances are checked again against the new node.';
+
+  @override
+  String get serverRelayWarning =>
+      'Your address includes this server. Switching changes your address; senders need the new one.';
+
+  @override
+  String get serverRelaySwitchNote =>
+      'Your address changes; senders need the new one.';
+
+  @override
+  String get serverOtherRelay => 'Other server, host or host:port';
+
+  @override
+  String get serverFactHeight => 'Height';
+
+  @override
+  String get serverFactVersion => 'Version';
+
+  @override
+  String get serverFactPeers => 'Peers';
+
+  @override
+  String get serverFactUptime => 'Uptime 24 h';
+
+  @override
+  String serverHeightAtTip(String height) {
+    return '$height · at tip';
+  }
+
+  @override
+  String serverNodesAgree(String height) {
+    return 'Nodes agree on $height';
+  }
+
+  @override
+  String serverNodesUp(int up, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$up of $total nodes up',
+      one: '$up of $total node up',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverLastBlockSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'last block $seconds s ago',
+      one: 'last block $seconds s ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverLastBlockMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'last block $minutes min ago',
+      one: 'last block $minutes min ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String serverCheckedAt(String time) {
+    return 'status.btlabs.uk, checked $time';
+  }
+
+  @override
+  String serverRowLabel(String host, String facts) {
+    return '$host, $facts';
+  }
+
+  @override
+  String get methodEpicbox => 'Epicbox';
+
+  @override
+  String get methodHttp => 'HTTP';
+
+  @override
+  String get methodTor => 'Tor';
+
+  @override
+  String get methodFile => 'File';
+
+  @override
+  String get methodArtCaptionEpicbox => 'Epicbox server holds it';
+
+  @override
+  String get methodArtCaptionHttp => 'Straight to their wallet';
+
+  @override
+  String get methodArtCaptionTor => 'Straight, through Tor';
+
+  @override
+  String get methodArtCaptionFile => 'File out, response back';
+
+  @override
+  String get methodArtLabelEpicbox =>
+      'Epicbox: the payment goes to the Epicbox server, which holds it until the recipient\'s wallet is back';
+
+  @override
+  String get methodArtLabelHttp =>
+      'HTTP: the payment goes straight to the recipient\'s wallet, which must be open';
+
+  @override
+  String get methodArtLabelTor =>
+      'Tor: the payment goes straight to the recipient\'s wallet, routed through the Tor network';
+
+  @override
+  String get methodArtLabelFile =>
+      'File: a transaction file is handed over, a response file comes back, then the sender finalizes';
+
+  @override
+  String get methodSendEpicboxTitle => 'The recipient can be offline.';
+
+  @override
+  String get methodSendEpicboxLine =>
+      'The Epicbox server holds the payment until they open their wallet.';
+
+  @override
+  String get methodSendHttpTitle => 'Straight to their wallet.';
+
+  @override
+  String get methodSendHttpLine =>
+      'It must be open and reachable at its HTTP address.';
+
+  @override
+  String get methodSendTorTitle => 'Straight to their wallet, over Tor.';
+
+  @override
+  String get methodSendTorLine =>
+      'Slower and more private. Their wallet must be open.';
+
+  @override
+  String get methodSendFileTitle => 'No connection needed.';
+
+  @override
+  String get methodSendFileLine =>
+      'Hand the file over, get their response file back, then finalize it here.';
+
+  @override
+  String get methodReceiveEpicboxTitle => 'Share it to get paid.';
+
+  @override
+  String get methodReceiveEpicboxLine =>
+      'Works while the wallet is closed: the Epicbox server holds payments until it is back.';
+
+  @override
+  String get methodReceiveTorTitle => 'Slower and more private.';
+
+  @override
+  String get methodReceiveTorLine =>
+      'Works only while the app is open or briefly in the background.';
+
+  @override
+  String get methodReceiveFileTitle => 'Hand a file back and forth.';
+
+  @override
+  String get methodReceiveFileLine =>
+      'Works with no connection between the wallets.';
+
+  @override
+  String get methodAddressKindsTooltip => 'Address kinds';
+
+  @override
+  String get sendMethodLabel => 'Method';
+
+  @override
+  String get sendToLabel => 'To';
+
+  @override
+  String get sendToHint => 'Address or contact';
+
+  @override
+  String get sendSwitchedHttp => 'Over HTTP';
+
+  @override
+  String get sendSwitchedEpicbox => 'Via Epicbox';
+
+  @override
+  String get sendSwitchedTorAnnounce => 'Tor address. Method set to Tor.';
+
+  @override
+  String get sendSwitchedHttpAnnounce => 'HTTP address. Method set to HTTP.';
+
+  @override
+  String get sendSwitchedEpicboxAnnounce =>
+      'Epicbox address. Method set to Epicbox.';
+
+  @override
+  String get sendReviewMethodHttp => 'HTTP, straight to their wallet';
+
+  @override
+  String get sendCancelRuleEpicbox =>
+      'Can be cancelled while it waits for the recipient.';
+
+  @override
+  String get sendCancelRuleDirect =>
+      'Cannot be cancelled once their wallet accepts it.';
+
+  @override
+  String get sendCancelRuleFile =>
+      'Can be cancelled until the response file is finalized.';
+
+  @override
+  String get sendHttpReaching => 'Reaching their wallet… Keep the app open.';
+
+  @override
+  String get sendDeliveredWaitingBlock => 'Delivered · Waiting for a block';
+
+  @override
+  String get sendHttpAddressShape =>
+      'An HTTP address starts with http:// or https://.';
+
+  @override
+  String get sendPlainHttpTitle => 'Not encrypted. Send anyway?';
+
+  @override
+  String get sendPlainHttpBody =>
+      'Plain HTTP to another device. Anyone on the way can read the transaction. An https:// address is encrypted.';
+
+  @override
+  String get sendCancelPossibleWhileWaiting =>
+      'Possible while the payment waits for the recipient.';
+
+  @override
+  String get receiveEpicboxCaption =>
+      'When reading it out, check the first six and last six characters.';
+
+  @override
+  String get receiveTorCaption =>
+      'Some wallets show the address without .onion; both are the same address.';
+
+  @override
+  String sendHttpNotReached(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Their wallet was not reached. The amount is on hold until you cancel it, or for at most $days days.',
+      one: 'Their wallet was not reached. The amount is on hold until you cancel it, or for at most 1 day.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActFrom(String label) {
+    return 'Invoice from $label';
+  }
+
+  @override
+  String get deskInvActFilter => 'Invoices';
+
+  @override
+  String get deskInvActBlock => 'Invoice';
+
+  @override
+  String get deskInvActOpen => 'Open in Invoices';
+
+  @override
+  String get deskInvActBilledBy => 'Billed by';
+
+  @override
+  String get deskInvActOverviewTitle => 'Invoices';
+
+  @override
+  String deskInvActOverviewToPay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invoices to pay',
+      one: '1 invoice to pay',
+      zero: 'Nothing to pay',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActOverviewWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issued invoices waiting for their payers',
+      one: '1 issued invoice waiting for its payer',
+      zero: 'No issued invoices waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskInvActOverviewAttention(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments need you: retry or cancel them',
+      one: '1 payment needs you: retry or cancel it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvActReview => 'Review';
+
+  @override
+  String get deskInvActOpenInvoices => 'Open Invoices';
+
+  @override
+  String get deskInvNav => 'Invoices';
+
+  @override
+  String get deskInvTitle => 'Invoices';
+
+  @override
+  String get deskInvTabPay => 'Pay';
+
+  @override
+  String get deskInvTabIssue => 'Issue';
+
+  @override
+  String deskInvTabCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get deskInvIssueAction => 'Issue an invoice';
+
+  @override
+  String get deskInvChecking => 'Checking';
+
+  @override
+  String deskInvCheckedAt(String time) {
+    return 'Checked at $time';
+  }
+
+  @override
+  String get deskInvCheckFailedTitle => 'The Epicbox server is not answering';
+
+  @override
+  String get deskInvCheckFailedBody =>
+      'The lists show what arrived before. Nothing was lost; the wallet tries again every 2 minutes.';
+
+  @override
+  String get deskInvReqWaiting => 'Waiting for payer';
+
+  @override
+  String get deskInvReqPaid => 'Paid, finalizing';
+
+  @override
+  String get deskInvReqPosted => 'Posted';
+
+  @override
+  String deskInvConfirming(int count, int total) {
+    return 'Confirming $count of $total';
+  }
+
+  @override
+  String get deskInvCompleted => 'Completed';
+
+  @override
+  String get deskInvReqNotPosted => 'Not posted';
+
+  @override
+  String get deskInvDeclined => 'Declined';
+
+  @override
+  String get deskInvExpired => 'Expired';
+
+  @override
+  String get deskInvWithdrawn => 'Withdrawn';
+
+  @override
+  String get deskInvReqBounced => 'Sent back';
+
+  @override
+  String get deskInvPayWaiting => 'To pay';
+
+  @override
+  String get deskInvPayPaying => 'Paying';
+
+  @override
+  String get deskInvPayNotDelivered => 'Not delivered';
+
+  @override
+  String get deskInvPayDelivered => 'Waiting to post';
+
+  @override
+  String get deskInvPayPosted => 'Posted by service';
+
+  @override
+  String get deskInvPayWithdrawnAfterPay => 'Withdrawn after paying';
+
+  @override
+  String get deskInvPayPastTtl => 'Not on chain';
+
+  @override
+  String get deskInvPayCancelled => 'Cancelled';
+
+  @override
+  String get deskInvUnpaid => 'Unpaid';
+
+  @override
+  String get deskInvYouPay => 'You pay';
+
+  @override
+  String deskInvExpiresAt(String time) {
+    return 'Expires $time';
+  }
+
+  @override
+  String get deskInvSlateId => 'Slate ID';
+
+  @override
+  String get deskInvAdvanced => 'Advanced';
+
+  @override
+  String get deskInvOneDevice =>
+      'Use invoices on one device only. Another device with this wallet can take a payment meant for this one.';
+
+  @override
+  String get deskInvFailed => 'That did not work. Nothing changed; try again.';
+
+  @override
+  String get deskInvHowItWorks => 'How invoices work';
+
+  @override
+  String get deskInvAddressHint => 'es…@epicbox.epiccash.com';
+
+  @override
+  String get deskInvEpicboxAddress => 'Epicbox address';
+
+  @override
+  String get deskInvHelpTitle => 'Invoices';
+
+  @override
+  String get deskInvHelpLede =>
+      'Bills from trusted senders, paid only after approval.';
+
+  @override
+  String get deskInvHelpFlowTitle => 'How an invoice works';
+
+  @override
+  String get deskInvHelpFlowShort =>
+      'The issuer sends an invoice to the payer\'s invoice address. Nothing is paid until the payer approves it.';
+
+  @override
+  String get deskInvHelpFlowIntro =>
+      'An invoice asks for a payment. The **issuer** is paid; the **payer** decides.';
+
+  @override
+  String get deskInvHelpFlowStep1 =>
+      'The issuer\'s wallet sends the invoice to the payer\'s **invoice address** over the Epicbox server.';
+
+  @override
+  String get deskInvHelpFlowStep2 =>
+      'The payer opens it under [[Invoices › Pay]], checks the sender, the amount and the message, and chooses **Approve and pay** with the wallet password.';
+
+  @override
+  String get deskInvHelpFlowStep3 =>
+      'The payer\'s wallet sends the payment to the issuer\'s **payments address**.';
+
+  @override
+  String deskInvHelpFlowStep4(int confirmations) {
+    return 'The issuer\'s wallet finalizes the payment and posts it to the network. After $confirmations confirmations it is final.';
+  }
+
+  @override
+  String get deskInvHelpFlowNever =>
+      'Nothing is paid without approval, and an invoice never adds money to the payer\'s wallet. Each invoice has a time to pay, at most 48 hours; after it, the invoice can no longer be paid.';
+
+  @override
+  String get deskInvHelpFlowIssued =>
+      'Invoices this wallet issued are under [[Invoices › Issue]].';
+
+  @override
+  String get deskInvHelpTrustTitle => 'Why only trusted senders';
+
+  @override
+  String get deskInvHelpTrustShort =>
+      'Only senders on the trusted list can put an invoice in the inbox. That keeps out spam and fake bills.';
+
+  @override
+  String get deskInvHelpTrustP1 =>
+      'The wallet accepts an invoice only at its invoice address and only from a sender on the trusted list, matched on the sender\'s address. Anything else is dropped unread, before it is opened, and never shows under [[Invoices › Pay]].';
+
+  @override
+  String get deskInvHelpTrustP2 =>
+      'Without the list, anyone who learned the invoice address could fill the inbox with spam or with bills that look real.';
+
+  @override
+  String get deskInvHelpTrustP3 =>
+      'Trust only lets a sender ask. A trusted sender cannot take anything: each invoice still waits for **Approve and pay**.';
+
+  @override
+  String get deskInvHelpTrustWhere1 =>
+      'Trust a sender under [[Settings › Invoices]].';
+
+  @override
+  String get deskInvHelpTrustWhere2 =>
+      'Or switch on **Trusted for invoices** on a contact under [[Contacts]].';
+
+  @override
+  String get deskInvHelpTrustWhere3 =>
+      'A sender can be removed from the list at any time. Its new invoices are then dropped.';
+
+  @override
+  String get deskInvHelpAddrTitle => 'Why a separate invoice address';
+
+  @override
+  String get deskInvHelpAddrShort =>
+      'Invoices arrive at their own address, apart from the payments address that people pay to.';
+
+  @override
+  String get deskInvHelpAddrP1 =>
+      'The wallet has two Epicbox addresses. The **payments address**, under [[Receive]], receives payments. The **invoice address** receives only invoices.';
+
+  @override
+  String get deskInvHelpAddrP2 =>
+      'Keeping them apart means the invoice address can be given to services, or replaced, without exposing or changing the address people pay to.';
+
+  @override
+  String get deskInvHelpAddrP3 =>
+      'The invoice address does not receive payments: a payment sent to it is dropped. To be paid, give the payments address.';
+
+  @override
+  String get deskInvHelpAddrWhere1 =>
+      'Find, copy or show the invoice address as a QR code under [[Settings › Invoices]].';
+
+  @override
+  String get deskInvHelpAddrWhere2 =>
+      '**New invoice address** replaces it. Services with the old one can no longer send invoices until they get the new one.';
+
+  @override
+  String get deskInvHelpDiagramTitle => 'How an invoice travels';
+
+  @override
+  String get deskInvHelpDiagramIssuer => 'Issuer';
+
+  @override
+  String get deskInvHelpDiagramPayer => 'Payer';
+
+  @override
+  String get deskInvHelpDiagramIssues => 'Issues the invoice';
+
+  @override
+  String get deskInvHelpDiagramInvoice => 'Invoice';
+
+  @override
+  String get deskInvHelpDiagramGate => 'Invoice address';
+
+  @override
+  String get deskInvHelpDiagramGateSub => 'Trusted senders only';
+
+  @override
+  String get deskInvHelpDiagramDropped => 'Other senders';
+
+  @override
+  String get deskInvHelpDiagramDroppedSub => 'Dropped unread';
+
+  @override
+  String get deskInvHelpDiagramReview => 'Reviews and approves';
+
+  @override
+  String get deskInvHelpDiagramReviewSub => 'Approve and pay';
+
+  @override
+  String get deskInvHelpDiagramPayment => 'Payment';
+
+  @override
+  String get deskInvHelpDiagramPayAddr => 'Payments address';
+
+  @override
+  String get deskInvHelpDiagramPayAddrSub => 'Not the invoice address';
+
+  @override
+  String get deskInvHelpDiagramFinal => 'Finalizes and posts';
+
+  @override
+  String deskInvHelpDiagramFinalSub(int confirmations) {
+    return 'Final after $confirmations confirmations';
+  }
+
+  @override
+  String get deskInvHelpDiagramSemantics =>
+      'The issuer sends an invoice to the payer\'s invoice address, which accepts trusted senders only and drops the rest; the payer reviews and approves it; the payment goes to the issuer\'s payments address; the issuer\'s wallet finalizes it and posts it to the network.';
+
+  @override
+  String get deskInvIssuerFormTitle => 'Issue an invoice';
+
+  @override
+  String get deskInvIssuerFirstTitle => 'Before the first invoice';
+
+  @override
+  String get deskInvIssuerYourAddress => 'Your payments address';
+
+  @override
+  String get deskInvIssuerMethod => 'Method';
+
+  @override
+  String get deskInvIssuerEpicbox => 'Epicbox';
+
+  @override
+  String get deskInvIssuerFile => 'File';
+
+  @override
+  String get deskInvIssuerDirect => 'Direct';
+
+  @override
+  String get deskInvIssuerSoon => 'Coming soon';
+
+  @override
+  String get deskInvIssuerPayer => 'Their invoice address';
+
+  @override
+  String get deskInvIssuerPayerHelp =>
+      'Their wallet shows it under Settings › Invoices.';
+
+  @override
+  String get deskInvIssuerPayerMissing => 'Paste their invoice address.';
+
+  @override
+  String get deskInvIssuerPayerInvalid =>
+      'This is not a valid Epicbox address.';
+
+  @override
+  String get deskInvIssuerPayerOwn =>
+      'This is one of your own addresses. Use the invoice address the payer gives you.';
+
+  @override
+  String get deskInvIssuerPayerHttp =>
+      'Invoices over Epicbox need an Epicbox address, not an HTTP or Tor one.';
+
+  @override
+  String get deskInvIssuerContacts => 'Contacts';
+
+  @override
+  String get deskInvIssuerNoContacts =>
+      'No contact has an invoice address yet. Add it under Contacts.';
+
+  @override
+  String get deskInvIssuerNoInvoices =>
+      'This wallet sent an invoice back before: it cannot pay invoices over Epicbox. Send them an invoice file instead, or ask them to send you the payment.';
+
+  @override
+  String get deskInvIssuerUseFile => 'Use a file';
+
+  @override
+  String get deskInvIssuerUnknown =>
+      'Only wallet-for-epic and other LEPIC wallets can pay an invoice over Epicbox. The Epic GUI wallet and Stack Wallet cannot pay invoices at all; the epic-wallet command line can pay an invoice file.';
+
+  @override
+  String get deskInvIssuerAmount => 'Amount';
+
+  @override
+  String get deskInvIssuerAmountMissing => 'Enter an amount.';
+
+  @override
+  String get deskInvIssuerAmountZero => 'The amount must be more than 0.';
+
+  @override
+  String get deskInvIssuerAmountDecimals => 'EPIC has at most 8 decimals.';
+
+  @override
+  String get deskInvIssuerAmountCap =>
+      'More than all the EPIC there will ever be.';
+
+  @override
+  String get deskInvIssuerAmountHelp =>
+      'Nothing leaves your wallet: the payer pays this amount plus their own fee.';
+
+  @override
+  String get deskInvIssuerMessage => 'Message to the payer';
+
+  @override
+  String deskInvIssuerMessageCount(int used, int max) {
+    return '$used of $max bytes';
+  }
+
+  @override
+  String get deskInvIssuerMessageLong => 'The message is too long.';
+
+  @override
+  String deskInvIssuerExpiry(int hours) {
+    return 'The payer has $hours hours to pay.';
+  }
+
+  @override
+  String get deskInvIssuerIssue => 'Issue';
+
+  @override
+  String get deskInvIssuerRelayDown =>
+      'The Epicbox server is not answering, so an invoice cannot go out now.';
+
+  @override
+  String get deskInvIssuerFixFields => 'Fix the fields marked in red.';
+
+  @override
+  String get deskInvIssuerNotDelivered =>
+      'The invoice did not reach the Epicbox server. Nothing was sent. Try again.';
+
+  @override
+  String deskInvIssuerSent(String payer) {
+    return 'Invoice sent to $payer.';
+  }
+
+  @override
+  String get deskInvIssuerEmpty =>
+      'No invoices issued yet. An invoice asks a contact or a service to pay you; it spends nothing.';
+
+  @override
+  String deskInvIssuerTo(String payer) {
+    return 'Invoice to $payer';
+  }
+
+  @override
+  String deskInvIssuerIssued(String time) {
+    return 'Issued $time';
+  }
+
+  @override
+  String get deskInvIssuerPayerFact => 'Payer';
+
+  @override
+  String get deskInvIssuerAmountFact => 'Amount';
+
+  @override
+  String get deskInvIssuerMessageFact => 'Message';
+
+  @override
+  String get deskInvIssuerSentFact => 'Issued';
+
+  @override
+  String get deskInvIssuerExpiresFact => 'Expires';
+
+  @override
+  String get deskInvIssuerAnsweredFact => 'Ended';
+
+  @override
+  String get deskInvIssuerStepPaid => 'Paid';
+
+  @override
+  String get deskInvIssuerStepConfirming => 'Confirming';
+
+  @override
+  String get deskInvIssuerEnded =>
+      'This invoice ended unpaid. Nothing arrived.';
+
+  @override
+  String get deskInvIssuerWithdraw => 'Withdraw';
+
+  @override
+  String get deskInvIssuerWithdrawTitle => 'Withdraw this invoice?';
+
+  @override
+  String deskInvIssuerWithdrawBody(String payer) {
+    return '$payer can no longer pay it.';
+  }
+
+  @override
+  String get deskInvIssuerKeep => 'Keep it';
+
+  @override
+  String get deskInvIssuerWithdrawn => 'Invoice withdrawn.';
+
+  @override
+  String get deskInvIssuerRepost => 'Repost';
+
+  @override
+  String get deskInvIssuerReposted => 'Payment posted again.';
+
+  @override
+  String get deskInvIssuerNodeDown =>
+      'The node is not answering. Try again when it is reachable.';
+
+  @override
+  String get deskInvIssuerNotPostedText =>
+      'The payment is finished but not on the network: the node refused it or could not be reached.';
+
+  @override
+  String get deskInvIssuerCancel => 'Cancel payment';
+
+  @override
+  String get deskInvIssuerCancelTitle => 'Cancel this payment?';
+
+  @override
+  String deskInvIssuerCancelBody(String payer) {
+    return 'It will not arrive. $payer\'s funds stay locked in their wallet until they cancel on their side.';
+  }
+
+  @override
+  String deskInvIssuerBounced(String payer) {
+    return '$payer\'s wallet sent the invoice back: it cannot pay invoices. Ask them to send you a payment instead.';
+  }
+
+  @override
+  String get deskInvIssuerSendFile => 'Use a file';
+
+  @override
+  String get deskInvIssuerLate =>
+      'A payment arrived after this invoice ended. It was refused; nothing changed.';
+
+  @override
+  String deskInvIssuerPaidText(String payer) {
+    return '$payer paid. Your wallet finished the payment and posted it.';
+  }
+
+  @override
+  String deskInvIssuerWaitingText(String payer) {
+    return 'Delivered to $payer\'s invoice address. Nothing is paid until they approve it.';
+  }
+
+  @override
+  String get deskInvIssuerCopySlate => 'Copy slate ID';
+
+  @override
+  String get deskInvIssuerStepsIntro =>
+      'Their wallet must take invoices. Before the first invoice:';
+
+  @override
+  String get deskInvIssuerStepTrust =>
+      '1. They add your payments address below to their trusted senders.';
+
+  @override
+  String get deskInvIssuerStepAddress =>
+      '2. They give you their invoice address.';
+
+  @override
+  String get deskInvIssuerStepIssued => 'Issued';
+
+  @override
+  String deskInvNoticePaid(String payer, String amount) {
+    return '$payer paid $amount EPIC.';
+  }
+
+  @override
+  String deskInvNoticeDeclined(String payer) {
+    return '$payer declined your invoice.';
+  }
+
+  @override
+  String get deskInvNoticeIssuedExpired =>
+      'An invoice you issued expired unpaid.';
+
+  @override
+  String deskInvNoticeWithdrawn(String service) {
+    return '$service withdrew an invoice before you answered it.';
+  }
+
+  @override
+  String get deskInvNoticeExpired =>
+      'An invoice expired before you answered it.';
+
+  @override
+  String get deskInvNoticeUnknownPayment =>
+      'A payment for an invoice this device did not issue arrived and was refused. If another device with this wallet issued it, ask the payer to cancel and pay again.';
+
+  @override
+  String get deskInvNoticeUnknownAnswer =>
+      'An answer to a payment this device did not send arrived and was refused. If another device with this wallet sent it, cancel it there and send again.';
+
+  @override
+  String get deskInvPayerWaitingHead => 'Waiting for you';
+
+  @override
+  String get deskInvPayerNeedsHead => 'Payments to settle';
+
+  @override
+  String get deskInvPayerReview => 'Review';
+
+  @override
+  String get deskInvPayerPaidHead => 'Paid';
+
+  @override
+  String get deskInvPayerView => 'View';
+
+  @override
+  String get deskInvPayerNoMessage => 'No message';
+
+  @override
+  String deskInvPayerDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages from senders you do not trust were ignored.',
+      one: '1 message from a sender you do not trust was ignored.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvPayerTrustService => 'Trust a service…';
+
+  @override
+  String get deskInvPayerYourInvoiceAddress => 'Your invoice address';
+
+  @override
+  String get deskInvPayerEmptyTitle => 'No invoices are waiting';
+
+  @override
+  String get deskInvPayerEmptyText =>
+      'When a service you trust bills you, the invoice appears here. Nothing is paid until you approve it.';
+
+  @override
+  String deskInvPayerNotDeliveredTitle(String service) {
+    return 'Your payment to $service was not delivered';
+  }
+
+  @override
+  String get deskInvPayerNotDeliveredText =>
+      'It is signed and kept on this device; the funds stay locked. Retry sends it again without a second approval.';
+
+  @override
+  String deskInvPayerWithdrawnTitle(String service) {
+    return '$service withdrew an invoice you paid';
+  }
+
+  @override
+  String get deskInvPayerWithdrawnText =>
+      'The payment may never reach the chain. Cancel it to unlock your funds.';
+
+  @override
+  String deskInvPayerPastTtlTitle(String service) {
+    return 'Your payment to $service is not on chain';
+  }
+
+  @override
+  String get deskInvPayerPastTtlText =>
+      'Its time passed and the network has not seen it. Cancel it to unlock your funds.';
+
+  @override
+  String get deskInvPayerCancelPayment => 'Cancel payment';
+
+  @override
+  String get deskInvPayerSafetyTitle => 'Pay only bills you expect';
+
+  @override
+  String get deskInvPayerSafetyText =>
+      'An invoice never adds money to your wallet. Approving it sends money out.';
+
+  @override
+  String deskInvPayerSameBillTitle(String service, String ago) {
+    return 'You paid $service the same amount $ago ago';
+  }
+
+  @override
+  String get deskInvPayerSameBillText =>
+      'Check that this is a new bill before you pay it.';
+
+  @override
+  String deskInvPayerAgoHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String deskInvPayerAgoMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get deskInvPayerFee => 'Fee';
+
+  @override
+  String get deskInvPayerTotal => 'Total';
+
+  @override
+  String get deskInvPayerBalanceAfter => 'Balance after';
+
+  @override
+  String get deskInvPayerMessageCaption =>
+      'Written by the service. Your wallet does not check it.';
+
+  @override
+  String get deskInvPayerPaysTo => 'Pays to';
+
+  @override
+  String deskInvPayerTrustedSince(String service, String date) {
+    return '$service, trusted since $date';
+  }
+
+  @override
+  String get deskInvPayerExpires => 'Expires';
+
+  @override
+  String get deskInvPayerLockHeight => 'Lock height';
+
+  @override
+  String get deskInvPayerLockNone => 'None';
+
+  @override
+  String get deskInvPayerReceived => 'Received';
+
+  @override
+  String get deskInvPayerShort => 'Not enough spendable funds';
+
+  @override
+  String deskInvPayerShortText(String total, String spendable) {
+    return 'You need $total EPIC spendable; you have $spendable EPIC. Funds still confirming count once they have 3 confirmations.';
+  }
+
+  @override
+  String get deskInvPayerNodeDownTitle => 'The node is not answering';
+
+  @override
+  String get deskInvPayerNodeDownText =>
+      'The wallet cannot check your funds, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.';
+
+  @override
+  String get deskInvPayerPaid =>
+      'This invoice is paid. Nothing more can be paid on it.';
+
+  @override
+  String get deskInvPayerDeclinedText =>
+      'You declined this invoice. Nothing was paid.';
+
+  @override
+  String get deskInvPayerBack => 'Back to Invoices';
+
+  @override
+  String deskInvPayerApproveTitle(String amount, String fee, String service) {
+    return 'Pay $amount EPIC + $fee fee to $service?';
+  }
+
+  @override
+  String deskInvPayerApproveText(String total) {
+    return '$total EPIC leaves your wallet. Enter the wallet password to approve.';
+  }
+
+  @override
+  String get deskInvPayerPassword => 'Wallet password';
+
+  @override
+  String get deskInvPayerWrongPassword => 'Wrong password. Nothing was paid.';
+
+  @override
+  String get deskInvPayerEnterPassword => 'Enter the wallet password.';
+
+  @override
+  String get deskInvPayerPay => 'Pay';
+
+  @override
+  String get deskInvPayerCancel => 'Cancel';
+
+  @override
+  String get deskInvPayerClose => 'Close';
+
+  @override
+  String get deskInvPayerNodeDownPay =>
+      'The node is not answering. Nothing was paid.';
+
+  @override
+  String get deskInvPayerAlreadyAnswered =>
+      'This invoice was already answered. Nothing more was paid.';
+
+  @override
+  String get deskInvPayerCannotPay =>
+      'This invoice cannot be paid. Nothing was paid.';
+
+  @override
+  String get deskInvPayerNotDeliveredToast => 'Signed, not delivered';
+
+  @override
+  String get deskInvPayerNotDeliveredToastText =>
+      'The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.';
+
+  @override
+  String get deskInvPayerRetryFailed => 'Still not delivered';
+
+  @override
+  String get deskInvPayerRetryFailedText =>
+      'The Epicbox server is not answering. The payment stays signed on this device.';
+
+  @override
+  String get deskInvPayerCancelTitle => 'Cancel this payment?';
+
+  @override
+  String get deskInvPayerCancelText =>
+      'Cancelling unlocks your funds here. The service still holds your signed payment, so it could still complete until these funds are spent again.';
+
+  @override
+  String deskInvPayerCancelWho(String amount, String service) {
+    return '$amount EPIC to $service';
+  }
+
+  @override
+  String get deskInvPayerKeepPayment => 'Keep it';
+
+  @override
+  String get deskInvPayerOnItsWay =>
+      'Already on its way: it cannot be cancelled.';
+
+  @override
+  String get deskInvPayerCannotCheck =>
+      'Cannot check the network now; try again when the node is reachable.';
+
+  @override
+  String get deskInvPayerCancelled => 'Payment cancelled';
+
+  @override
+  String get deskInvPayerCancelledText => 'Your funds are unlocked.';
+
+  @override
+  String get deskInvPayerDeclined => 'Invoice declined. Nothing was paid.';
+
+  @override
+  String get deskInvPayerSpendToSelf => 'Spend them to myself now';
+
+  @override
+  String get deskInvPayerSpendToSelfHelp =>
+      'Makes the cancel final: the service\'s signed copy can no longer complete. Costs a network fee.';
+
+  @override
+  String get deskInvPayerSpentText =>
+      'Your funds are unlocked and moved within this wallet. The cancel is final.';
+
+  @override
+  String get deskInvPayerSpendFailedText =>
+      'Your funds are unlocked, but moving them did not work. The cancel is not final yet.';
+
+  @override
+  String get deskInvPayerLocked =>
+      'This invoice cannot be paid: it is locked until a later block. Nothing was paid.';
+
+  @override
+  String get deskInvPayerRelayDownPay =>
+      'The Epicbox server is not answering. Nothing was paid.';
+
+  @override
+  String get deskInvSetTitle => 'Invoices';
+
+  @override
+  String get deskInvSetIntro =>
+      'Services you trust bill this wallet at its invoice address. Nothing is paid until you approve each invoice.';
+
+  @override
+  String get deskInvSetAddressLabel => 'Invoice address';
+
+  @override
+  String get deskInvSetAddressWarning =>
+      'Give it only to services you trust. It does not receive payments.';
+
+  @override
+  String get deskInvSetCopy => 'Copy';
+
+  @override
+  String get deskInvSetCopied =>
+      'Invoice address copied. Give it only to services you trust; it does not receive payments.';
+
+  @override
+  String get deskInvSetQrShow => 'Show QR';
+
+  @override
+  String get deskInvSetQrHide => 'Hide QR';
+
+  @override
+  String get deskInvSetQrLabel => 'QR code of your invoice address';
+
+  @override
+  String deskInvSetIndex(int index) {
+    return 'Invoice address $index';
+  }
+
+  @override
+  String get deskInvSetTrusted => 'Trusted senders';
+
+  @override
+  String get deskInvSetTrustedNone =>
+      'No trusted senders. Invoices from anyone else are ignored unread.';
+
+  @override
+  String deskInvSetSince(String date) {
+    return 'Trusted since $date';
+  }
+
+  @override
+  String get deskInvSetContactTag => 'Contact';
+
+  @override
+  String get deskInvSetRemove => 'Remove';
+
+  @override
+  String deskInvSetRemoveTitle(String name) {
+    return 'Stop trusting $name?';
+  }
+
+  @override
+  String deskInvSetRemoveBody(String name) {
+    return '$name can no longer send you invoices. Invoices already waiting stay until you answer them or they expire.';
+  }
+
+  @override
+  String deskInvSetRemoved(String name) {
+    return '$name can no longer send you invoices.';
+  }
+
+  @override
+  String get deskInvSetKeep => 'Keep';
+
+  @override
+  String get deskInvSetAdd => 'Trust a sender';
+
+  @override
+  String get deskInvSetAddBody =>
+      'A trusted sender can bill this wallet at its invoice address. Nothing is paid until you approve each invoice with your wallet password.';
+
+  @override
+  String get deskInvSetName => 'Name';
+
+  @override
+  String get deskInvSetNameMissing => 'Give the sender a name.';
+
+  @override
+  String get deskInvSetSenderAddress => 'Their payments address';
+
+  @override
+  String get deskInvSetSenderMissing => 'Paste the address the service shows.';
+
+  @override
+  String get deskInvSetSenderInvalid => 'This is not a valid Epicbox address.';
+
+  @override
+  String get deskInvSetTrust => 'Trust';
+
+  @override
+  String deskInvSetAdded(String name) {
+    return '$name can now send you invoices.';
+  }
+
+  @override
+  String deskInvSetDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count messages from senders you do not trust were ignored unread.',
+      one: '1 message from a sender you do not trust was ignored unread.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskInvSetRotate => 'New invoice address';
+
+  @override
+  String get deskInvSetRotateHint =>
+      'Services that have the old one can no longer send you invoices.';
+
+  @override
+  String get deskInvSetRotateTitle => 'Make a new invoice address?';
+
+  @override
+  String get deskInvSetRotateBody =>
+      'Services that have the old one can no longer send you invoices. Give the new one to every service that bills you.';
+
+  @override
+  String get deskInvSetRotateConfirm => 'Make new address';
+
+  @override
+  String get deskInvSetRotated =>
+      'New invoice address ready. Give it to your services.';
+
+  @override
+  String get deskInvSetExpiry => 'Time to pay';
+
+  @override
+  String get deskInvSetExpiryHint =>
+      'How long an invoice you issue stays payable, and how long one you receive waits for you. At most 48 hours.';
+
+  @override
+  String deskInvSetHours(int hours) {
+    return '$hours hours';
+  }
+
+  @override
+  String get deskInvSetCancel => 'Cancel';
+
+  @override
+  String get deskInvSetContactSection => 'Invoices';
+
+  @override
+  String get deskInvSetTheirInvoice => 'Their invoice address';
+
+  @override
+  String get deskInvSetTheirInvoiceNone =>
+      'No invoice address saved. Ask them for it to issue invoices to them.';
+
+  @override
+  String get deskInvSetTrustedSwitch => 'Trusted for invoices';
+
+  @override
+  String get deskInvSetTrustedSwitchHelp =>
+      'Lets this contact bill you. Nothing is paid until you approve an invoice.';
+
+  @override
+  String get deskInvSetIssueNeeds => 'Needs their invoice address.';
+
+  @override
+  String get deskInvSetShare => 'Share invoice address';
+
+  @override
+  String get deskInvSetReceiveHint =>
+      'Ask a contact or a service to pay you. Their wallet must take invoices.';
+
+  @override
+  String get deskInvSetRestoredHint =>
+      'Restored this wallet from its recovery phrase? Give services this invoice address again.';
+
+  @override
+  String get serverSwitchRelayTitle => 'Switch epicbox server?';
+
+  @override
+  String serverSwitchRelayBody(String relay) {
+    return 'The epicbox address changes to …@$relay. Senders need the new address. Payments sent to the old address stay on the old server.';
+  }
+
+  @override
+  String get serverSwitchRelayConfirm => 'Switch';
+
+  @override
+  String get helpButton => 'Help';
+
+  @override
+  String get helpSearchHint => 'Search help';
+
+  @override
+  String get helpEnglishOnly => 'Help is in English for now.';
+
+  @override
+  String helpNoMatch(String query) {
+    return 'No help matches \"$query\"';
+  }
+
+  @override
+  String helpMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count topics',
+      one: '1 topic',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpShowHandshake => 'Show how it works';
+
+  @override
+  String get helpMoreInSection => 'More in this section';
+
+  @override
+  String get sendBalanceAfter => 'Balance after';
+
+  @override
+  String get sendSpendableUntilChange => 'Spendable until change confirms';
+
+  @override
+  String get sendSpendableUntilChangeHint =>
+      'The change comes back once the send confirms.';
+
+  @override
+  String serverSwitched(String host) {
+    return 'Switched to $host';
+  }
+
+  @override
+  String get methodDirect => 'Direct';
+
+  @override
+  String get methodDirectShape => 'http://host:3415 or xxxx….onion';
+
+  @override
+  String get methodSendDirectLine =>
+      'Their wallet must be open. An onion address goes over Tor.';
+
+  @override
+  String get methodArtLabelDirect =>
+      'Direct: the payment goes straight to the recipient\'s wallet, which must be open';
+
+  @override
+  String get methodReceiveEpicboxShort => 'Works with the wallet closed.';
+
+  @override
+  String get methodReceiveDirectTitle => 'Straight to this wallet.';
+
+  @override
+  String get methodReceiveDirectLine => 'Works while the app is open.';
+
+  @override
+  String methodLineOverTor(String line) {
+    return '$line Over Tor.';
+  }
+
+  @override
+  String get sendSwitchedDirect => 'Direct address';
+
+  @override
+  String get sendSwitchedDirectAnnounce =>
+      'Direct address. Method set to Direct.';
+
+  @override
+  String get sendDirectAddressShape =>
+      'A Direct address starts with http:// or https://, or ends in .onion.';
+
+  @override
+  String get torNotOverTor => 'Not over Tor';
+
+  @override
+  String get torNeeds => 'Needs Tor.';
+
+  @override
+  String get torTurnOn => 'Turn on Tor';
+
+  @override
+  String get torTurnOff => 'Turn Tor off';
+
+  @override
+  String get torNotConnectedNotice => 'Tor is not connected.';
+
+  @override
+  String get torWaiting => 'Waiting for Tor';
+
+  @override
+  String get torWordStarting => 'Starting…';
+
+  @override
+  String get torWordNotConnected => 'Not connected';
+
+  @override
+  String get torSettingsLink => 'Tor settings';
+
+  @override
+  String get torNetworkLabel => 'Tor Network';
+
+  @override
+  String get torNetworkHint =>
+      'Network activity goes through the Tor network. Tor hides the wallet’s internet address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. Notifications are off while Tor is on.';
+
+  @override
+  String get receiveTabDirect => 'Direct';
+
+  @override
+  String get receiveDirectNeedsTor => 'Direct receiving needs Tor.';
+
+  @override
+  String get receiveDirectMeanwhile =>
+      'Senders use the Epicbox address meanwhile.';
+
+  @override
+  String get netStatusOverTor => 'over Tor';
+
+  @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsNotificationsHint =>
+      'Uses Google’s notification service. No sensitive data is shared.';
+
+  @override
+  String get settingsPushPaused => 'Paused while Tor is on';
+
+  @override
+  String get pushConfirmRelayBody =>
+      'Notifications use the BT Labs Epicbox and Google’s notification service. No sensitive data is shared.';
+
+  @override
+  String get pushConfirmRelayAddress =>
+      'Your Epicbox address will change. Share the new one.';
+
+  @override
+  String get pushRelaySwitchFailed =>
+      'The relay could not be switched. Notifications stay off.';
+
+  @override
+  String get pushConfirmTitle => 'Turn on notifications?';
+
+  @override
+  String get pushConfirmBody =>
+      'Notifications use Google’s notification service. No sensitive data is shared.';
+
+  @override
+  String get pushConfirmAction => 'Turn on';
+
+  @override
+  String get pushNoticeOn => 'Notifications on';
+
+  @override
+  String get pushNoticeOff => 'Notifications off';
+
+  @override
+  String get pushNoticeAvailable => 'Notifications are available in Settings.';
 }

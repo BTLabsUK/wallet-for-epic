@@ -18,6 +18,10 @@ class _NoNativeWallet implements lepic.EpicWallet {
 /// Records the message of each send and answers with one stored transaction.
 class _SendingWallet extends _NoNativeWallet {
   final List<String?> messages = [];
+  final List<lepic.SendOptions?> options = [];
+
+  /// What [estimateMax] answers; a test raises it to stand for a balance that grew.
+  BigInt maxAmount = BigInt.from(90);
 
   lepic.TransactionDetails get _stored => lepic.TransactionDetails(
     txId: 5,
@@ -35,6 +39,7 @@ class _SendingWallet extends _NoNativeWallet {
         if (m != null)
           lepic.SlateMessage(role: lepic.SlateRole.sender, text: m),
     ],
+    origin: lepic.TxOrigin.wallet,
   );
 
   @override
@@ -42,8 +47,10 @@ class _SendingWallet extends _NoNativeWallet {
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    lepic.SendOptions? options,
   }) async {
     messages.add(message);
+    this.options.add(options);
     return const lepic.Slate(txId: 5, slateId: 'sent-1', json: '{}');
   }
 
@@ -53,6 +60,7 @@ class _SendingWallet extends _NoNativeWallet {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    lepic.SendOptions? options,
   }) async {
     messages.add(message);
     return lepic.SentTx(
@@ -62,6 +70,64 @@ class _SendingWallet extends _NoNativeWallet {
       fee: BigInt.one,
     );
   }
+
+  @override
+  Future<lepic.FeeEstimate> estimateMax({
+    required BigInt minimumConfirmations,
+    lepic.SendOptions? options,
+  }) async {
+    this.options.add(options);
+    return lepic.FeeEstimate(
+      amount: maxAmount,
+      fee: BigInt.from(10),
+      locked: BigInt.from(100),
+      changeOutputs: 0,
+      change: BigInt.zero,
+      inputCount: 1,
+    );
+  }
+
+  @override
+  Future<lepic.FeeEstimate> estimateFee({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    lepic.SendOptions? options,
+  }) async {
+    this.options.add(options);
+    return lepic.FeeEstimate(
+      amount: amount,
+      fee: BigInt.from(3),
+      locked: BigInt.from(100),
+      changeOutputs: 4,
+      change: BigInt.from(100) - amount - BigInt.from(3),
+      inputCount: 2,
+    );
+  }
+
+  @override
+  Future<List<lepic.WalletOutput>> outputs() async => [
+    lepic.WalletOutput(
+      commitment: '08ab',
+      value: BigInt.from(7),
+      status: lepic.OutputStatus.locked,
+      category: lepic.OutputCategory.locked,
+      isCoinbase: false,
+      height: BigInt.from(12),
+      lockHeight: BigInt.zero,
+      confirmations: BigInt.from(4),
+      txId: 9,
+    ),
+    lepic.WalletOutput(
+      commitment: '09cd',
+      value: BigInt.from(8),
+      status: lepic.OutputStatus.unconfirmed,
+      isCoinbase: true,
+      height: BigInt.from(13),
+      lockHeight: BigInt.from(1453),
+      mmrIndex: BigInt.from(77),
+      confirmations: BigInt.zero,
+    ),
+  ];
 
   @override
   Future<List<lepic.TransactionDetails>> transactions() async => [_stored];
@@ -80,7 +146,12 @@ void main() {
       final shared = {for (final k in WalletErrorKind.values) k.name: k};
       for (final kind in lepic.WalletErrorKind.values) {
         final mapped = mapLepicError(error(kind));
-        expect(mapped.message, 'm');
+        // The split errors carry the app's own sentence (tested below).
+        if (kind != lepic.WalletErrorKind.changeTooSmall &&
+            kind != lepic.WalletErrorKind.tooHeavy &&
+            kind != lepic.WalletErrorKind.nothingToConsolidate) {
+          expect(mapped.message, 'm');
+        }
         if (shared.containsKey(kind.name)) {
           expect(mapped.kind, shared[kind.name], reason: kind.name);
         }
@@ -102,8 +173,6 @@ void main() {
         lepic.WalletErrorKind.notReleasable,
         lepic.WalletErrorKind.foreignAppData,
         lepic.WalletErrorKind.damagedAppData,
-        lepic.WalletErrorKind.invoiceNotFound,
-        lepic.WalletErrorKind.amountMismatch,
       ]) {
         expect(
           mapLepicError(error(kind)).kind,
@@ -111,6 +180,27 @@ void main() {
           reason: kind.name,
         );
       }
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.invoiceNotFound)).kind,
+        WalletErrorKind.invoiceNotFound,
+      );
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.amountMismatch)).kind,
+        WalletErrorKind.amountMismatch,
+      );
+      // Wave 19: what came as invalidSlate has its own kinds.
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.invoiceAlreadyPaid)).kind,
+        WalletErrorKind.invoiceAlreadyPaid,
+      );
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.invoiceLockedAboveTip)).kind,
+        WalletErrorKind.invoiceLockedAboveTip,
+      );
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.invoiceChanged)).kind,
+        WalletErrorKind.invoiceChanged,
+      );
       expect(
         mapLepicError(error(lepic.WalletErrorKind.notDelivered)).kind,
         WalletErrorKind.transportFailed,
@@ -208,23 +298,165 @@ void main() {
     expect(messageBy(info.messages, SlateRole.receiver), 'thanks');
   });
 
+  group('send options', () {
+    test('send all uses every coin and one change output, others none', () async {
+      final wallet = _SendingWallet();
+      final session = LepicWalletSession(wallet);
+      final max = await session.estimateMax(minimumConfirmations: BigInt.from(3));
+      await session.createSendSlate(
+        amount: max.amount,
+        minimumConfirmations: BigInt.from(3),
+      );
+      await session.createSendSlate(
+        amount: BigInt.from(5),
+        minimumConfirmations: BigInt.from(3),
+      );
+      const all = lepic.SendOptions(
+        strategy: lepic.SelectionStrategy.all,
+        changeOutputs: 1,
+      );
+      // estimateMax, its re-check before the send, the send; the small send has none.
+      expect(wallet.options, [all, all, all, null]);
+    });
+
+    test('a max remembered from before the balance grew does not make a typed amount a send-all', () async {
+      final wallet = _SendingWallet();
+      final session = LepicWalletSession(wallet);
+      final max = await session.estimateMax(minimumConfirmations: BigInt.from(3));
+      wallet.maxAmount = BigInt.from(150);
+      await session.createSendSlate(
+        amount: max.amount,
+        minimumConfirmations: BigInt.from(3),
+      );
+      expect(wallet.options.last, isNull);
+    });
+
+    test('after another amount was estimated, the old max is still not a send-all once the balance grew', () async {
+      final wallet = _SendingWallet();
+      final session = LepicWalletSession(wallet);
+      final max = await session.estimateMax(minimumConfirmations: BigInt.from(3));
+      await session.estimateFee(amount: BigInt.from(5), minimumConfirmations: BigInt.from(3));
+      wallet.maxAmount = BigInt.from(150);
+      await session.createSendSlate(amount: max.amount, minimumConfirmations: BigInt.from(3));
+      expect(wallet.options.last, isNull);
+      // A caller that knows it is a send-all says so, and is not second-guessed.
+      await session.createSendSlate(
+        amount: max.amount,
+        minimumConfirmations: BigInt.from(3),
+        options: const SendOptions(strategy: SelectionStrategy.all),
+      );
+      expect(wallet.options.last, const lepic.SendOptions(strategy: lepic.SelectionStrategy.all, changeOutputs: 1));
+    });
+
+    test('given options reach LEPIC, and the whole estimate comes back', () async {
+      final wallet = _SendingWallet();
+      final session = LepicWalletSession(wallet);
+      final e = await session.estimateFee(
+        amount: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
+        options: const SendOptions(changeOutputs: 4),
+      );
+      // Given options win over the send-all default.
+      final max = await session.estimateMax(minimumConfirmations: BigInt.from(3));
+      await session.createSendSlate(
+        amount: max.amount,
+        minimumConfirmations: BigInt.from(3),
+        options: const SendOptions(),
+      );
+      expect(wallet.options, [
+        const lepic.SendOptions(
+          strategy: lepic.SelectionStrategy.smallest,
+          changeOutputs: 4,
+        ),
+        const lepic.SendOptions(
+          strategy: lepic.SelectionStrategy.all,
+          changeOutputs: 1,
+        ),
+        const lepic.SendOptions(
+          strategy: lepic.SelectionStrategy.smallest,
+          changeOutputs: 1,
+        ),
+      ]);
+      expect(
+        e,
+        FeeEstimate(
+          amount: BigInt.from(10),
+          fee: BigInt.from(3),
+          inputCount: 2,
+          change: BigInt.from(87),
+          locked: BigInt.from(100),
+          changeOutputs: 4,
+        ),
+      );
+    });
+
+    test('outputs map field by field', () async {
+      final list = await LepicWalletSession(_SendingWallet()).outputs();
+      expect(list, [
+        WalletOutput(
+          commitment: '08ab',
+          value: BigInt.from(7),
+          status: WalletOutputStatus.locked,
+          category: OutputCategory.locked,
+          isCoinbase: false,
+          height: BigInt.from(12),
+          lockHeight: BigInt.zero,
+          confirmations: BigInt.from(4),
+          txId: 9,
+        ),
+        WalletOutput(
+          commitment: '09cd',
+          value: BigInt.from(8),
+          status: WalletOutputStatus.unconfirmed,
+          isCoinbase: true,
+          height: BigInt.from(13),
+          lockHeight: BigInt.from(1453),
+          mmrIndex: BigInt.from(77),
+          confirmations: BigInt.zero,
+        ),
+      ]);
+    });
+
+    test('a split LEPIC cannot build reads as one short error', () {
+      for (final kind in [
+        lepic.WalletErrorKind.changeTooSmall,
+        lepic.WalletErrorKind.tooHeavy,
+      ]) {
+        final e = mapLepicError(lepic.WalletError(kind: kind, code: 45, message: 'x'));
+        expect(e.message, sendUnbuildable);
+      }
+    });
+
+    test('nothing to consolidate (code 47) reads as its own sentence', () {
+      final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.nothingToConsolidate, code: 47, message: 'x'));
+      expect(e.kind, WalletErrorKind.invalidArgument);
+      expect(e.message, nothingToConsolidate);
+    });
+
+    test('a self-send event is neither an invoice nor an issuer event', () {
+      final e = lepic.WalletEvent(kind: lepic.WalletEventKind.selfSend, txId: 7, slateId: 's');
+      expect(lepicInvoiceEvent(e), isNull);
+      expect(lepicIssuerEvent(e), isNull);
+    });
+  });
+
   group('send messages reach LEPIC', () {
     test('trimmed, and none when blank or missing', () async {
       final wallet = _SendingWallet();
       final session = LepicWalletSession(wallet);
       await session.createSendSlate(
         amount: BigInt.from(10),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
         message: '  for lunch ',
       );
       await session.createSendSlate(
         amount: BigInt.from(10),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
         message: '   ',
       );
       await session.createSendSlate(
         amount: BigInt.from(10),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
       );
       expect(wallet.messages, ['for lunch', null, null]);
     });
@@ -234,7 +466,7 @@ void main() {
       final session = LepicWalletSession(wallet);
       final row = await session.sendEpicbox(
         amount: BigInt.from(10),
-        minimumConfirmations: BigInt.from(10),
+        minimumConfirmations: BigInt.from(3),
         address: 'key@relay',
         message: 'rent',
       );
@@ -326,6 +558,9 @@ void main() {
       bool releasable = false,
       List<lepic.SlateMessage> messages = const [],
       lepic.TxFlow flow = lepic.TxFlow.payment,
+      lepic.TxOrigin origin = lepic.TxOrigin.wallet,
+      lepic.ImportedTx? imported,
+      lepic.ScanFound? found,
     }) => lepic.TransactionDetails(
       txId: 7,
       direction: direction,
@@ -343,6 +578,9 @@ void main() {
       releasable: releasable,
       messages: messages,
       flow: flow,
+      origin: origin,
+      imported: imported,
+      found: found,
     );
 
     test('a send waiting for its answer can be cancelled', () {
@@ -406,11 +644,103 @@ void main() {
           direction: lepic.TxDirection.incoming,
           status: lepic.TxStatus.confirmed,
           slateId: null,
+          origin: lepic.TxOrigin.foundByScan,
         ),
       );
       expect(row.kind, TxKind.received);
       expect(row.source, TxSource.restored);
       expect(row.messages, isEmpty);
+      expect(row.foundDuring, isNull);
+      expect(row.datedByBlock, isTrue);
+    });
+
+    test('which scan found an output, and whether its time is the block\'s', () {
+      TxEntry found(lepic.FoundDuring during, bool byBlock) => lepicTxEntry(
+        details(
+          direction: lepic.TxDirection.incoming,
+          status: lepic.TxStatus.confirmed,
+          slateId: null,
+          origin: lepic.TxOrigin.foundByScan,
+          found: lepic.ScanFound(during: during, datedByBlock: byBlock),
+        ),
+      );
+      final restored = found(lepic.FoundDuring.restore, true);
+      expect((restored.foundDuring, restored.datedByBlock), (TxFoundDuring.restore, true));
+      final rescan = found(lepic.FoundDuring.rescan, false);
+      expect((rescan.foundDuring, rescan.datedByBlock), (TxFoundDuring.rescan, false));
+    });
+
+    lepic.ImportedTx imported(lepic.ImportedTxKind kind, lepic.ChainCheck check) =>
+        lepic.ImportedTx(sourceId: 31, kind: kind, inputCount: 2, outputCount: 1, check: check);
+
+    test('an imported send keeps its counts and says where it came from', () {
+      final row = lepicTxEntry(
+        details(
+          status: lepic.TxStatus.confirmed,
+          origin: lepic.TxOrigin.imported,
+          imported: imported(lepic.ImportedTxKind.sent, lepic.ChainCheck.onChain),
+        ),
+      );
+      expect(row.source, TxSource.wallet);
+      expect(row.kind, TxKind.sent);
+      expect((row.numInputs, row.numOutputs), (2, 1));
+      expect(row.statusDetail, contains('transaction 31'));
+    });
+
+    test('an imported receipt the old wallet restored shows as found by a scan', () {
+      final row = lepicTxEntry(
+        details(
+          direction: lepic.TxDirection.incoming,
+          status: lepic.TxStatus.confirmed,
+          slateId: null,
+          origin: lepic.TxOrigin.imported,
+          imported: imported(lepic.ImportedTxKind.received, lepic.ChainCheck.onChain),
+        ),
+      );
+      expect(row.source, TxSource.restored);
+    });
+
+    test('imported coinbase is a mining reward, and chain checks are explained', () {
+      final coinbase = lepicTxEntry(
+        details(
+          direction: lepic.TxDirection.incoming,
+          status: lepic.TxStatus.confirmed,
+          slateId: null,
+          origin: lepic.TxOrigin.imported,
+          imported: imported(lepic.ImportedTxKind.coinbase, lepic.ChainCheck.unspentNotOnChain),
+        ),
+      );
+      expect(coinbase.kind, TxKind.coinbase);
+      expect(coinbase.statusDetail, contains('not in the balance'));
+      final cancelled = lepicTxEntry(
+        details(
+          status: lepic.TxStatus.confirmed,
+          origin: lepic.TxOrigin.imported,
+          imported: imported(lepic.ImportedTxKind.sentCancelled, lepic.ChainCheck.cancelledButOnChain),
+        ),
+      );
+      expect(cancelled.statusDetail, contains('had cancelled'));
+      final open = lepicTxEntry(
+        details(
+          status: lepic.TxStatus.sent,
+          origin: lepic.TxOrigin.imported,
+          imported: imported(lepic.ImportedTxKind.sent, lepic.ChainCheck.unchecked),
+        ),
+      );
+      expect(open.statusDetail, contains('Finish or cancel it in the older wallet'));
+    });
+
+    test('an output a scan restored is told by its origin', () {
+      final row = lepicTxEntry(
+        details(
+          direction: lepic.TxDirection.incoming,
+          status: lepic.TxStatus.confirmed,
+          slateId: null,
+          origin: lepic.TxOrigin.foundByScan,
+        ),
+      );
+      expect(row.source, TxSource.restored);
+      expect(row.statusDetail, isNull);
     });
 
     test('flow tells a request and a paid invoice from payments', () {

@@ -38,6 +38,11 @@ abstract final class Sp {
   static double get x10 => _px(40);
   static double get x12 => _px(48);
   static double get x16 => _px(64);
+
+  /// The one grid of a two-column page (Activity + detail, Send + Summary, Contacts + detail,
+  /// Outputs): the gap between the columns and the padding inside their panels.
+  static double get col => x6;
+  static double get panel => x5;
 }
 
 /// Radii: tags, controls and panels, dialogs. Nothing else.
@@ -47,11 +52,13 @@ abstract final class Rad {
   static double get lg => _px(14);
 }
 
-/// Control sizes. Three button heights, one rule: the height says how big the action is.
-///  - [inline] 28: an action inside a line of text, a row, a notice (Copy, Retry, Change).
-///  - [sm] 36: a row's control (settings column, list toolbar, dialog secondary).
-///  - [md] 44: the page's main action and every text field.
-/// The Electron app's 52 px "large" button is gone: primary actions are [md].
+/// Control sizes. Three heights, one rule: the height says how big the action is.
+///  - [inline] 28: actions inside text, rows and notices; icon buttons (copy, QR, help); tags.
+///  - [sm] 36: a row's control: Settings row controls ([ERowControl] widths), Reachable segments,
+///    server picker, toolbar and dialog-secondary buttons, "Open" in list rows, the tabs and the
+///    Send method selector in a panel's header band.
+///  - [md] 44: every form field and the page's primary button.
+/// Nothing is taller than 44: the Electron app's 52 px "large" button is gone.
 abstract final class Ctl {
   static double get inline => _px(28);
   static double get sm => _px(36);
@@ -69,6 +76,30 @@ abstract final class Ctl {
   /// Reading widths.
   static double get narrow => _px(720);
   static double get mid => _px(960);
+
+  /// A card's header bar ([EPanel]'s title, a list's tabs, a detail pane's title and close):
+  /// one height, so the headers' bottom lines and the first rows of panels side by side line up.
+  static double get header => _px(52);
+
+  /// The side column of a two-column page: the Send summary, and a detail pane ([sideWide]
+  /// from a 1400 px window at 100 %).
+  static double get sideSm => _px(300);
+  static double get side => _px(380);
+  static double get sideWide => _px(440);
+
+  /// The Contacts list beside its detail pane.
+  static double get sideList => _px(340);
+
+  /// Activity's detail pane never takes more than this share of the row, and takes [sideWide]
+  /// from this window width (at 100 %).
+  static const double sideMaxFraction = 0.42;
+  static double get sideWideFrom => _px(1400);
+
+  /// The trailing control of a Settings row ([ERowControl]): [sm] tall and one of two widths,
+  /// [rowW] for buttons, dropdowns and fields, [rowWide] for segmented choices and server
+  /// pickers. The switch keeps its own size. Both fit the longest label at every scale.
+  static double get rowW => _px(200);
+  static double get rowWide => _px(300);
 }
 
 /// Breakpoints: phone below 600, tablet/narrow desktop to 1000, desktop from 1000 at 100 %, as
@@ -84,6 +115,17 @@ abstract final class Dur {
   static const fast = Duration(milliseconds: 120);
   static const base = Duration(milliseconds: 200);
   static const slow = Duration(milliseconds: 320);
+}
+
+/// The one expand/collapse motion (`widgets/motion.dart` [ExpandFade]). Same length both
+/// ways; the curve is mirrored: ease-out opening, ease-in closing. The content's fade trails
+/// the height by [fadeLag] ms so nothing jumps. `disableAnimations` swaps in one frame.
+abstract final class Motion {
+  static const expand = Duration(milliseconds: 240);
+  static const cross = Duration(milliseconds: 160); // crossfades (strip, state words)
+  static const easeOut = Curves.easeOutCubic; // forward: opening
+  static const easeIn = Curves.easeInCubic; // reverse: closing
+  static const fadeLag = 40; // ms the fade trails the height
 }
 
 /// Colours for one brightness. Read with `context.dc`.

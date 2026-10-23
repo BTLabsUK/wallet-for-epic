@@ -2,18 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../log.dart';
 import '../../widgets/kit.dart';
+import '../../app/tour.dart';
+import '../../desk_l10n.dart';
 import 'prefs.dart';
 
-const List<(DeskRoute, String, IconData)?> _items = [
+/// The sections; [invoices] adds Invoices below Receiving (wallets that take invoices), its label
+/// in the app's language.
+List<(DeskRoute, String, IconData)?> _itemsFor({required bool invoices, required String invoicesLabel}) => [
   (DeskRoute.settingsNode, 'Node', EIcons.node),
   (DeskRoute.settingsReceiving, 'Receiving', EIcons.antenna),
+  (DeskRoute.settingsPrivacy, 'Privacy', EIcons.shield),
+  if (invoices) (DeskRoute.settingsInvoices, invoicesLabel, EIcons.invoice),
   (DeskRoute.settingsAppearance, 'Appearance', EIcons.palette),
   null,
   (DeskRoute.settingsAccount, 'This wallet', EIcons.wallet),
   if (DeskFeatures.multiWallet) (DeskRoute.settingsWallets, 'All wallets', EIcons.coins),
   (DeskRoute.settingsPhrase, 'Recovery phrase', EIcons.key),
-  (DeskRoute.settingsRescan, 'Rescan', EIcons.scan),
+  (DeskRoute.settingsRescan, 'Recheck balance', EIcons.scan),
   null,
   (DeskRoute.settingsAbout, 'About', EIcons.info),
   (DeskRoute.settingsHelp, 'Help', EIcons.help),
@@ -31,6 +38,7 @@ class SettingsFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = ref.read(deskNavProvider.notifier);
     final wide = MediaQuery.sizeOf(context).width >= Bp.desktop;
+    final items = _itemsFor(invoices: ref.watch(deskApiProvider).supportsInvoices, invoicesLabel: context.l10n.deskInvSetTitle);
     final content = ConstrainedBox(constraints: BoxConstraints(maxWidth: Ctl.narrow), child: child);
     return EPage(
       title: 'Settings',
@@ -43,7 +51,12 @@ class SettingsFrame extends ConsumerWidget {
                   width: 200.u,
                   child: Semantics(
                     label: 'Settings sections',
-                    child: ESubnav(items: _items, current: route, onTap: (r) => nav.go(r as DeskRoute)),
+                    child: ESubnav(
+                      items: items,
+                      current: route,
+                      onTap: (r) => nav.go(r as DeskRoute),
+                      wrap: (r, w) => TourTarget(id: 'subnav-${(r as DeskRoute).name}', child: w),
+                    ),
                   ),
                 ),
                 SizedBox(width: Sp.x8),
@@ -57,7 +70,7 @@ class SettingsFrame extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      for (final i in _items.whereType<(DeskRoute, String, IconData)>())
+                      for (final i in items.whereType<(DeskRoute, String, IconData)>())
                         Padding(
                           padding: EdgeInsets.only(right: Sp.x2),
                           child: _Chip(icon: i.$3, label: i.$2, selected: i.$1 == route, onTap: () => nav.go(i.$1)),
@@ -74,16 +87,16 @@ class SettingsFrame extends ConsumerWidget {
 }
 
 String healthWord(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => 'Online',
+  ServiceHealth.ok => 'On',
   ServiceHealth.slow => 'Slow',
   ServiceHealth.down => 'Not responding',
   ServiceHealth.off => 'Off',
   ServiceHealth.checking => 'Checking…',
 };
 
-/// The node's state word (6.1.6 nodeBadge): Online, Syncing, Not responding.
+/// The node's state word (6.1.6 nodeBadge;: a synced node says Synced, never Online).
 String nodeWord(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => 'Online',
+  ServiceHealth.ok => 'Synced',
   ServiceHealth.slow => 'Syncing',
   ServiceHealth.down => 'Not responding',
   ServiceHealth.off => 'Off',
@@ -101,8 +114,9 @@ String epicboxWord(ServiceHealth h) => switch (h) {
 /// 2914414 → "2,914,414".
 String groupDigits(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
-/// A section a sidebar status row jumps to: scrolled into view, flashed for 1.8 s, its
-/// heading focused; again on every new jump to it ([SettingsPrefsController.jumpTo]).
+/// A section a sidebar status row jumps to: scrolled into view, its heading focused and a thin
+/// gold outline that fades out over a second (none with reduced motion); again on every new
+/// jump to it ([SettingsPrefsController.jumpTo]). Opening the page any other way shows nothing.
 class JumpSection extends ConsumerStatefulWidget {
   const JumpSection({super.key, required this.section, required this.child});
 
@@ -116,9 +130,11 @@ class JumpSection extends ConsumerStatefulWidget {
 /// The last jump handled, so a page opened later does not flash again.
 int _jumpHandled = 0;
 
-class _JumpSectionState extends ConsumerState<JumpSection> {
+class _JumpSectionState extends ConsumerState<JumpSection> with SingleTickerProviderStateMixin {
   final _focus = FocusNode(debugLabel: 'jump target');
-  bool _flash = false;
+  // 1 → 0: the outline's strength. Held a moment, then eased out.
+  late final _cue = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000), value: 0);
+  late final _fade = CurvedAnimation(parent: _cue, curve: const Interval(0, 0.75, curve: Curves.easeInCubic));
 
   @override
   void initState() {
@@ -128,6 +144,8 @@ class _JumpSectionState extends ConsumerState<JumpSection> {
 
   @override
   void dispose() {
+    _fade.dispose();
+    _cue.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -138,10 +156,7 @@ class _JumpSectionState extends ConsumerState<JumpSection> {
     final reduce = MediaQuery.of(context).disableAnimations;
     Scrollable.ensureVisible(context, duration: reduce ? Duration.zero : Dur.base, alignment: 0);
     _focus.requestFocus();
-    setState(() => _flash = true);
-    Future<void>.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) setState(() => _flash = false);
-    });
+    if (!reduce) _cue.reverse(from: 1);
   }
 
   @override
@@ -151,12 +166,17 @@ class _JumpSectionState extends ConsumerState<JumpSection> {
     return Focus(
       focusNode: _focus,
       skipTraversal: true,
-      child: AnimatedContainer(
-        duration: Dur.base,
-        decoration: BoxDecoration(
-          color: _flash ? c.accentFaint : null,
-          borderRadius: BorderRadius.circular(Rad.sm),
-          boxShadow: _flash ? [BoxShadow(color: c.accent, spreadRadius: 1)] : null,
+      child: AnimatedBuilder(
+        animation: _fade,
+        builder: (_, child) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _fade.value == 0
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(Rad.sm),
+                  border: Border.all(color: c.accent.withValues(alpha: c.accent.a * 0.8 * _fade.value), width: 1.5),
+                ),
+          child: child,
         ),
         child: widget.child,
       ),
@@ -164,7 +184,7 @@ class _JumpSectionState extends ConsumerState<JumpSection> {
   }
 }
 
-/// Health dot, word and latency: "Online · 84 ms".
+/// Health dot, word and latency: "On · 84 ms".
 class HealthLine extends StatelessWidget {
   const HealthLine(this.health, {super.key, this.latencyMs});
 
@@ -208,9 +228,19 @@ String ago(DateTime? t) {
   return '${d.inDays} d ago';
 }
 
-void copyLink(BuildContext context, String url) {
-  Clipboard.setData(ClipboardData(text: url));
-  showEToast(context, 'Link copied', text: url);
+/// Copies [url]; false when the clipboard refused it twice. On Windows another program can
+/// hold the clipboard for a moment (PlatformException), so a refusal is tried once more.
+Future<bool> copyLink(String url) async {
+  for (var attempt = 1; ; attempt++) {
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+      return true;
+    } on PlatformException catch (e) {
+      logWarn('desk', 'copy refused (attempt $attempt): ${e.code}');
+      if (attempt == 2) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+  }
 }
 
 /// A strip entry for the narrow layout.

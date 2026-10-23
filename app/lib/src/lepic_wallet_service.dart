@@ -37,14 +37,15 @@ Future<void> initLepic({String? libraryPath}) => lepic.RustLib.init(
 );
 
 /// Logs one entry of `LepicRuntime.logs()` under its own target:
-/// `lepic_wallet::send: slate received in send slate_id=… height=…`. Debug and trace entries
-/// are dropped.
+/// `lepic_wallet::send: slate received in send slate_id=… height=…`. Trace entries are
+/// dropped; debug ones reach the log only while [AppLog.detailed] is on.
 void logLepicEntry(lepic.LogEntry entry) {
   final level = switch (entry.level) {
     lepic.LogLevel.error => LogLevel.error,
     lepic.LogLevel.warn => LogLevel.warn,
     lepic.LogLevel.info => LogLevel.info,
-    lepic.LogLevel.debug || lepic.LogLevel.trace => null,
+    lepic.LogLevel.debug => LogLevel.debug,
+    lepic.LogLevel.trace => null,
   };
   if (level == null) return;
   final line = StringBuffer(entry.message);
@@ -73,6 +74,10 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.notEnoughFunds => WalletErrorKind.notEnoughFunds,
     lepic.WalletErrorKind.invalidSlate => WalletErrorKind.invalidSlate,
     lepic.WalletErrorKind.invalidArgument => WalletErrorKind.invalidArgument,
+    // A split that cannot be built from the coins at hand; one short error for both.
+    lepic.WalletErrorKind.changeTooSmall ||
+    lepic.WalletErrorKind.tooHeavy ||
+    lepic.WalletErrorKind.nothingToConsolidate => WalletErrorKind.invalidArgument,
     lepic.WalletErrorKind.transportFailed => WalletErrorKind.transportFailed,
     lepic.WalletErrorKind.chainBusy => WalletErrorKind.chainBusy,
     lepic.WalletErrorKind.walletBusy => WalletErrorKind.walletBusy,
@@ -82,6 +87,10 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.httpUrlInvalid => WalletErrorKind.httpUrlInvalid,
     lepic.WalletErrorKind.plainHttpNotAllowed =>
       WalletErrorKind.plainHttpNotAllowed,
+    lepic.WalletErrorKind.onionAddressInvalid =>
+      WalletErrorKind.onionAddressInvalid,
+    lepic.WalletErrorKind.torNotRunning => WalletErrorKind.torNotRunning,
+    lepic.WalletErrorKind.onionUnreachable => WalletErrorKind.onionUnreachable,
     lepic.WalletErrorKind.secretStore => WalletErrorKind.io,
     lepic.WalletErrorKind.foreignWallet => WalletErrorKind.invalidArgument,
     // The old core refused a cancel of a payment on chain, and a history file of another
@@ -91,10 +100,14 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.notReleasable ||
     lepic.WalletErrorKind.foreignAppData ||
     lepic.WalletErrorKind.damagedAppData => WalletErrorKind.invalidArgument,
-    // The app's invoice calls name a missing invoice and a wrong amount invalidArgument, and
-    // an undelivered reply a transport failure (`wallet_service.dart`).
-    lepic.WalletErrorKind.invoiceNotFound ||
-    lepic.WalletErrorKind.amountMismatch => WalletErrorKind.invalidArgument,
+    lepic.WalletErrorKind.invoiceNotFound => WalletErrorKind.invoiceNotFound,
+    lepic.WalletErrorKind.amountMismatch => WalletErrorKind.amountMismatch,
+    lepic.WalletErrorKind.invoiceAlreadyPaid => WalletErrorKind.invoiceAlreadyPaid,
+    lepic.WalletErrorKind.invoiceLockedAboveTip =>
+      WalletErrorKind.invoiceLockedAboveTip,
+    lepic.WalletErrorKind.invoiceChanged => WalletErrorKind.invoiceChanged,
+    // An undelivered issue or resend is a transport failure; `payInvoice` catches the kind
+    // before it gets here and answers `InvoiceStatus.replyFailed`.
     lepic.WalletErrorKind.notDelivered => WalletErrorKind.transportFailed,
     lepic.WalletErrorKind.restoreScanRequired ||
     lepic.WalletErrorKind.changedDuringCancel ||
@@ -105,7 +118,17 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.unsupported ||
     lepic.WalletErrorKind.panic => WalletErrorKind.other,
   };
-  return WalletError(kind: kind, message: error.message);
+  final split =
+      error.kind == lepic.WalletErrorKind.changeTooSmall ||
+      error.kind == lepic.WalletErrorKind.tooHeavy;
+  return WalletError(
+    kind: kind,
+    message: split
+        ? sendUnbuildable
+        : error.kind == lepic.WalletErrorKind.nothingToConsolidate
+        ? nothingToConsolidate
+        : error.message,
+  );
 }
 
 Future<T> _guard<T>(Future<T> Function() call) async {
@@ -178,6 +201,47 @@ HttpListenerEvent lepicHttpEvent(lepic.HttpListenerEvent e) => HttpListenerEvent
   },
 );
 
+HttpRefusal? _refusal(lepic.HttpRefusal? r) => switch (r) {
+  lepic.HttpRefusal.rejected => HttpRefusal.rejected,
+  lepic.HttpRefusal.unavailable => HttpRefusal.unavailable,
+  null => null,
+};
+
+TorFailure? _torFailure(lepic.TorFailureKind? f) => switch (f) {
+  lepic.TorFailureKind.missing => TorFailure.missing,
+  lepic.TorFailureKind.start => TorFailure.start,
+  lepic.TorFailureKind.network => TorFailure.network,
+  lepic.TorFailureKind.clock => TorFailure.clock,
+  lepic.TorFailureKind.listener => TorFailure.listener,
+  lepic.TorFailureKind.stopped => TorFailure.stopped,
+  lepic.TorFailureKind.publish => TorFailure.publish,
+  lepic.TorFailureKind.keys => TorFailure.keys,
+  null => null,
+};
+
+/// LEPIC's tor event as the app's.
+TorEvent lepicTorEvent(lepic.TorEvent e) => TorEvent(
+  kind: switch (e.kind) {
+    lepic.TorEventKind.starting => TorEventKind.starting,
+    lepic.TorEventKind.bootstrapped => TorEventKind.bootstrapped,
+    lepic.TorEventKind.publishing => TorEventKind.publishing,
+    lepic.TorEventKind.ready => TorEventKind.ready,
+    lepic.TorEventKind.failed => TorEventKind.failed,
+    lepic.TorEventKind.sending => TorEventKind.sending,
+    lepic.TorEventKind.received => TorEventKind.received,
+    lepic.TorEventKind.refused => TorEventKind.refused,
+    lepic.TorEventKind.stopped => TorEventKind.stopped,
+  },
+  progress: e.progress,
+  onion: e.onion,
+  failure: _torFailure(e.failure),
+  txId: e.txId,
+  amount: e.amount,
+  repeated: e.repeated,
+  refusal: _refusal(e.refusal),
+  socksPort: e.socksPort,
+);
+
 /// LEPIC's listener event as the app's, or null for `invoiceBounced`, which is an issuer
 /// event: the session handles it ([lepicListenerBounce]) and the listener's own stream does
 /// not show it. `repeated` stays apart from `received`: it is a slate answered before, not a
@@ -204,6 +268,61 @@ String? lepicListenerBounce(lepic.ListenerEvent e) =>
     e.kind == lepic.ListenerEventKind.invoiceBounced ? e.slateId : null;
 
 /// LEPIC's view of a peer as the app's.
+/// The app's send options as LEPIC's.
+lepic.SendOptions lepicSendOptions(SendOptions o) => lepic.SendOptions(
+  strategy: switch (o.strategy) {
+    SelectionStrategy.smallest => lepic.SelectionStrategy.smallest,
+    SelectionStrategy.all => lepic.SelectionStrategy.all,
+  },
+  changeOutputs: o.changeOutputs,
+);
+
+FeeEstimate lepicFeeEstimate(lepic.FeeEstimate e) => FeeEstimate(
+  amount: e.amount,
+  fee: e.fee,
+  inputCount: e.inputCount,
+  change: e.change,
+  locked: e.locked,
+  changeOutputs: e.changeOutputs,
+);
+
+WalletOutput lepicWalletOutput(lepic.WalletOutput o) => WalletOutput(
+  commitment: o.commitment,
+  value: o.value,
+  status: switch (o.status) {
+    lepic.OutputStatus.unconfirmed => WalletOutputStatus.unconfirmed,
+    lepic.OutputStatus.unspent => WalletOutputStatus.unspent,
+    lepic.OutputStatus.locked => WalletOutputStatus.locked,
+    lepic.OutputStatus.spent => WalletOutputStatus.spent,
+  },
+  category: switch (o.category) {
+    null => null,
+    lepic.OutputCategory.spendable => OutputCategory.spendable,
+    lepic.OutputCategory.awaitingConfirmation =>
+      OutputCategory.awaitingConfirmation,
+    lepic.OutputCategory.awaitingFinalization =>
+      OutputCategory.awaitingFinalization,
+    lepic.OutputCategory.immature => OutputCategory.immature,
+    lepic.OutputCategory.locked => OutputCategory.locked,
+    lepic.OutputCategory.unpaidInvoice => OutputCategory.unpaidInvoice,
+  },
+  isCoinbase: o.isCoinbase,
+  height: o.height,
+  lockHeight: o.lockHeight,
+  mmrIndex: o.mmrIndex,
+  confirmations: o.confirmations,
+  txId: o.txId,
+);
+
+SelfSentTx lepicSelfSentTx(lepic.SelfSentTx t) => SelfSentTx(
+  txId: t.txId,
+  receivedTxId: t.receivedTxId,
+  amount: t.amount,
+  fee: t.fee,
+  inputCount: t.inputCount,
+  outputCount: t.outputCount,
+);
+
 PeerCapability lepicPeerCapability(lepic.PeerCapability c) => switch (c) {
   lepic.PeerCapability.unknown => PeerCapability.unknown,
   lepic.PeerCapability.lepic => PeerCapability.lepic,
@@ -281,6 +400,10 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
     lepic.WalletEventKind.invoiceWithdrawn => InvoiceEventKind.withdrawn,
     lepic.WalletEventKind.invoiceExpired when e.txId == null =>
       InvoiceEventKind.expired,
+    // Unverified: only ever a notice (another install on this phrase may own the slate).
+    lepic.WalletEventKind.unknownSlate when e.slateStage == 'I2' =>
+      InvoiceEventKind.unknownInvoicePayment,
+    lepic.WalletEventKind.unknownSlate => InvoiceEventKind.unknownSendAnswer,
     _ => null,
   };
   if (kind == null) return null;
@@ -358,21 +481,28 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d) {
   };
   final createdAt = d.createdAtMs ~/ 1000;
   final confirmedAt = d.confirmedAtMs == null ? null : d.confirmedAtMs! ~/ 1000;
+  final imported = d.imported;
+  // An output a scan found with no record; also one the old wallet's own scan found, which it
+  // knew no more about.
+  final foundByScan =
+      d.origin == lepic.TxOrigin.foundByScan ||
+      (imported != null &&
+          imported.kind == lepic.ImportedTxKind.received &&
+          d.slateId == null);
   return TxEntry(
     key: 'l:${d.txId}',
     id: d.txId,
     slateId: d.slateId,
-    kind: switch ((outgoing, ended)) {
-      (true, false) => TxKind.sent,
-      (true, true) => TxKind.sentCancelled,
-      (false, false) => TxKind.received,
-      (false, true) => TxKind.receivedCancelled,
-    },
+    kind: imported?.kind == lepic.ImportedTxKind.coinbase
+        ? TxKind.coinbase
+        : switch ((outgoing, ended)) {
+            (true, false) => TxKind.sent,
+            (true, true) => TxKind.sentCancelled,
+            (false, false) => TxKind.received,
+            (false, true) => TxKind.receivedCancelled,
+          },
     status: status,
-    // A scan rebuilds a received output without its slate.
-    source: !outgoing && d.slateId == null
-        ? TxSource.restored
-        : TxSource.wallet,
+    source: foundByScan ? TxSource.restored : TxSource.wallet,
     createdAtUnix: createdAt,
     timeUnix: confirmedAt ?? createdAt,
     confirmed: status == TxStatus.confirmed,
@@ -381,11 +511,12 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d) {
     amountCredited: d.amountCredited,
     amountDebited: d.amountDebited,
     fee: d.fee,
-    numInputs: 0,
-    numOutputs: 0,
+    numInputs: imported?.inputCount ?? 0,
+    numOutputs: imported?.outputCount ?? 0,
     kernelExcess: d.kernelExcess,
     outputCommits: const [],
     counterparty: d.counterparty,
+    transport: d.transport,
     messages: lepicMessages(d.messages),
     ttlCutoffHeight: d.ttlCutoffHeight,
     cancellable:
@@ -396,11 +527,38 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d) {
     cancelReason: d.status == lepic.TxStatus.expired
         ? CancelReason.expiry
         : null,
+    statusDetail: imported == null ? null : importedDetail(d, imported),
     flow: switch (d.flow) {
       lepic.TxFlow.payment => TxFlow.payment,
       lepic.TxFlow.invoice => TxFlow.invoice,
     },
+    foundDuring: switch (d.found?.during) {
+      lepic.FoundDuring.restore => TxFoundDuring.restore,
+      lepic.FoundDuring.rescan => TxFoundDuring.rescan,
+      null => null,
+    },
+    datedByBlock: d.found?.datedByBlock ?? true,
   );
+}
+
+/// Where an imported transaction came from and how the blockchain judged it, in words.
+String importedDetail(lepic.TransactionDetails d, lepic.ImportedTx imported) {
+  final open =
+      d.status == lepic.TxStatus.sent ||
+      d.status == lepic.TxStatus.received ||
+      d.status == lepic.TxStatus.finalized ||
+      d.status == lepic.TxStatus.posted;
+  return switch (imported.check) {
+    lepic.ChainCheck.cancelledButOnChain =>
+      'The older wallet had cancelled this, but the blockchain has it, so the funds count.',
+    lepic.ChainCheck.unspentNotOnChain =>
+      'The older wallet showed these funds as unspent, but the blockchain does not have them, '
+          'so they are not in the balance.',
+    _ when open =>
+      'Started in the older wallet and not finished there. Finish or cancel it in the older '
+          'wallet; cancelling it here only hides it.',
+    _ => 'Imported from the older wallet, where it was transaction ${imported.sourceId}.',
+  };
 }
 
 /// Prefixes every key, so each wallet's LEPIC vault stays apart from the app's other secrets.
@@ -452,7 +610,10 @@ class LepicWalletService implements WalletService {
   static lepic.LepicRuntime _defaultRuntime() => _shared ??= _newRuntime();
 
   static lepic.LepicRuntime _newRuntime() {
-    final runtime = lepic.LepicRuntime(logLevel: lepic.LogLevel.info);
+    // LEPIC has no level setter: Detailed logging reaches it when the runtime starts.
+    final runtime = lepic.LepicRuntime(
+      logLevel: AppLog.detailed ? lepic.LogLevel.debug : lepic.LogLevel.info,
+    );
     // The stream's error reaches the zone instead; onError covers a future pin.
     runtime.logs().listen(
       logLepicEntry,
@@ -469,15 +630,18 @@ class LepicWalletService implements WalletService {
     _chain = config.chain;
     final dir = Directory('${config.dataDir}${Platform.pathSeparator}lepic')
       ..createSync(recursive: true);
-    return lepic.WalletConfig(
-      dataDir: dir.path,
+    return _lepicConfig(config, dir.path);
+  }
+
+  static lepic.WalletConfig _lepicConfig(WalletConfig config, String dataDir) =>
+    lepic.WalletConfig(
+      dataDir: dataDir,
       chain: _lepicChain(config.chain),
       nodeUrl: config.nodeUrl,
       nodeApiSecret: config.nodeApiSecret,
       epicboxDomain: config.epicboxDomain,
       epicboxPort: config.epicboxPort,
     );
-  }
 
   /// `<anything>/wallets/<32 hex>/<chain>`, the folder of a registry wallet.
   static final RegExp _registryFolder = RegExp(
@@ -573,6 +737,10 @@ class LepicWalletService implements WalletService {
       .validateEpicboxAddress(address: address, chain: _lepicChain(_chain));
 
   @override
+  bool validateOnionAddress({required String address}) =>
+      lepic.validateOnionAddress(address: address);
+
+  @override
   Future<bool> walletExists({required WalletConfig config}) => _guard(
     () async =>
         lepic.walletExists(runtime: _runtime, store: await _store(config)),
@@ -580,8 +748,17 @@ class LepicWalletService implements WalletService {
 
   @override
   Future<NodeTip> nodeTip({required WalletConfig config}) => _guard(() async {
-    final tip = await lepic.nodeTip(runtime: _runtime, config: _config(config));
-    return NodeTip(height: tip.height, nodeVersion: tip.nodeVersion);
+    // LEPIC asks the node only: no wallet folder is made (the setup screen's test passes an
+    // empty one, which made `/lepic` and failed) and the open wallet's chain stays.
+    final tip = await lepic.nodeTip(
+      runtime: _runtime,
+      config: _lepicConfig(config, config.dataDir),
+    );
+    return NodeTip(
+      height: tip.height,
+      nodeVersion: tip.nodeVersion,
+      readyForTxs: tip.readyForTxs,
+    );
   });
 
   @override
@@ -799,6 +976,17 @@ class LepicWalletSession implements WalletSession {
       _guard(() => _wallet.mnemonic(password: password));
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _guard(
+    () => _wallet.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    ),
+  );
+
+  @override
   Future<String> mnemonicWithPin({
     required String pin,
     required String sealedPassword,
@@ -835,16 +1023,46 @@ class LepicWalletSession implements WalletSession {
   Future<void> releaseStuckSend({required String key}) =>
       _guard(() async => _wallet.releaseTransaction(txId: await _txIdOf(key)));
 
+  /// The amount [estimateMax] last returned. A send of exactly the wallet's current maximum is
+  /// a send-all and takes every coin into one change output, as the max estimate did, so fee
+  /// and amount match.
+  BigInt? _maxAmount;
+
+  static const _sendAll = lepic.SendOptions(
+    strategy: lepic.SelectionStrategy.all,
+    changeOutputs: 1,
+  );
+
+  /// The caller's [options] when given. Else send-all when [amount] is still the wallet's
+  /// maximum, checked again now: a max remembered from before the balance changed must not
+  /// turn a typed amount into a send-all. Null (LEPIC's default) otherwise.
+  Future<lepic.SendOptions?> _optionsFor(
+    BigInt amount,
+    BigInt minimumConfirmations, [
+    SendOptions? options,
+  ]) async {
+    if (options != null) return lepicSendOptions(options);
+    if (_maxAmount == null || amount != _maxAmount) return null;
+    final now = await _wallet.estimateMax(
+      minimumConfirmations: minimumConfirmations,
+      options: _sendAll,
+    );
+    _maxAmount = now.amount;
+    return now.amount == amount ? _sendAll : null;
+  }
+
   @override
   Future<Slate> createSendSlate({
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    SendOptions? options,
   }) => _guard(() async {
     final slate = await _wallet.createSendSlate(
       amount: amount,
       minimumConfirmations: minimumConfirmations,
       message: _message(message),
+      options: await _optionsFor(amount, minimumConfirmations, options),
     );
     return Slate(slateId: slate.slateId, json: slate.json);
   });
@@ -856,12 +1074,14 @@ class LepicWalletSession implements WalletSession {
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   }) => _guard(() async {
     final e = await _wallet.estimateFee(
       amount: amount,
       minimumConfirmations: minimumConfirmations,
+      options: await _optionsFor(amount, minimumConfirmations, options),
     );
-    return FeeEstimate(amount: e.amount, fee: e.fee);
+    return lepicFeeEstimate(e);
   });
 
   @override
@@ -869,9 +1089,100 @@ class LepicWalletSession implements WalletSession {
       _guard(() async {
         final e = await _wallet.estimateMax(
           minimumConfirmations: minimumConfirmations,
+          options: _sendAll,
         );
-        return FeeEstimate(amount: e.amount, fee: e.fee);
+        _maxAmount = e.amount;
+        return lepicFeeEstimate(e);
       });
+
+  @override
+  Future<List<WalletOutput>> outputs() => _guard(() async {
+    final list = await _wallet.outputs();
+    return [for (final o in list) lepicWalletOutput(o)];
+  });
+
+  @override
+  Future<FeeEstimate> estimateSplit({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _guard(
+    () async => lepicFeeEstimate(
+      await _wallet.estimateSplit(
+        outputs: outputs,
+        minimumConfirmations: minimumConfirmations,
+      ),
+    ),
+  );
+
+  @override
+  Future<SelfSentTx> splitOutputs({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _guard(
+    () async => lepicSelfSentTx(
+      await _wallet.splitOutputs(
+        outputs: outputs,
+        minimumConfirmations: minimumConfirmations,
+      ),
+    ),
+  );
+
+  @override
+  Future<FeeEstimate> estimateConsolidate({
+    required BigInt minimumConfirmations,
+  }) => _guard(
+    () async => lepicFeeEstimate(
+      await _wallet.estimateConsolidate(
+        minimumConfirmations: minimumConfirmations,
+      ),
+    ),
+  );
+
+  @override
+  Future<SelfSentTx> consolidateOutputs({
+    required BigInt minimumConfirmations,
+  }) => _guard(
+    () async => lepicSelfSentTx(
+      await _wallet.consolidateOutputs(
+        minimumConfirmations: minimumConfirmations,
+      ),
+    ),
+  );
+
+  @override
+  Future<void> setServers({required WalletConfig config}) => _guard(
+    () => _wallet.setServers(
+      config: LepicWalletService._lepicConfig(
+        config,
+        '${config.dataDir}${Platform.pathSeparator}lepic',
+      ),
+    ),
+  );
+
+  @override
+  Future<NodeTip> nodeTipFor({required WalletConfig config}) => _guard(() async {
+    final tip = await _wallet.nodeTipFor(
+      config: LepicWalletService._lepicConfig(config, config.dataDir),
+    );
+    return NodeTip(
+      height: tip.height,
+      nodeVersion: tip.nodeVersion,
+      readyForTxs: tip.readyForTxs,
+    );
+  });
+
+  @override
+  Future<SelfSentTx> spendOutputsToSelf({
+    required List<String> commitments,
+    required BigInt minimumConfirmations,
+  }) => _guard(
+    () async => lepicSelfSentTx(
+      await _wallet.spendOutputsToSelf(
+        commitments: commitments,
+        minimumConfirmations: minimumConfirmations,
+      ),
+    ),
+  );
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) =>
@@ -886,12 +1197,14 @@ class LepicWalletSession implements WalletSession {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   }) => _guard(() async {
     final tx = await _wallet.sendEpicbox(
       amount: amount,
       minimumConfirmations: minimumConfirmations,
       address: address,
       message: _message(message),
+      options: await _optionsFor(amount, minimumConfirmations, options),
     );
     return _entry(tx.txId);
   });
@@ -918,6 +1231,7 @@ class LepicWalletSession implements WalletSession {
     required String url,
     required bool allowPlainHttp,
     String? message,
+    SendOptions? options,
   }) => _guard(() async {
     final tx = await _wallet.sendHttp(
       amount: amount,
@@ -925,6 +1239,7 @@ class LepicWalletSession implements WalletSession {
       url: url,
       allowPlainHttp: allowPlainHttp,
       message: _message(message),
+      options: await _optionsFor(amount, minimumConfirmations, options),
     );
     return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
   });
@@ -959,6 +1274,118 @@ class LepicWalletSession implements WalletSession {
   }
 
   @override
+  Future<PushSignature> pushSignature({
+    required String action,
+    required String token,
+    required int timestamp,
+  }) => _guard(() async {
+    final signed = await _wallet.pushSignature(
+      action: action,
+      token: token,
+      timestamp: BigInt.from(timestamp),
+    );
+    return PushSignature(address: signed.address, signature: signed.signature);
+  });
+
+  @override
+  Future<String> onionAddress() => _guard(_wallet.onionAddress);
+
+  @override
+  Stream<TorEvent> startTor({required String torBinary, String? libDir}) =>
+      _guardStream(
+        _wallet
+            .startTor(torBinary: torBinary, libDir: libDir)
+            .map(lepicTorEvent),
+      );
+
+  @override
+  Future<void> stopTor() async {
+    if (!_wallet.isDisposed) _guardSync(_wallet.stopTor);
+  }
+
+  @override
+  Future<void> setEpicboxOverTor(bool on) async {
+    if (!_wallet.isDisposed) {
+      _guardSync(() => _wallet.setEpicboxOverTor(enabled: on));
+    }
+  }
+
+  @override
+  Future<void> expectTor() async {
+    if (!_wallet.isDisposed) _guardSync(_wallet.expectTor);
+  }
+
+  @override
+  Future<bool> epicboxOverTor() async =>
+      !_wallet.isDisposed && _guardSync(_wallet.epicboxOverTor);
+
+  @override
+  Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {
+    if (_wallet.isDisposed) return;
+    _guardSync(
+      () => _wallet.setOnionRoutes(
+        routes: [
+          for (final r in routes)
+            lepic.OnionRoute(
+              host: r.host,
+              port: r.port,
+              onion: r.onion,
+              onionPort: r.onionPort,
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<void> refreshTor({required bool networkChanged}) => _guard(
+    () => _wallet.refreshTor(networkChanged: networkChanged),
+  );
+
+  @override
+  Future<TorStatus> torStatus() async {
+    if (_wallet.isDisposed) return TorStatus.off;
+    final s = _guardSync(_wallet.torStatus);
+    return TorStatus(
+      kind: switch (s.kind) {
+        lepic.TorStatusKind.off => TorStatusKind.off,
+        lepic.TorStatusKind.starting => TorStatusKind.starting,
+        lepic.TorStatusKind.bootstrapped => TorStatusKind.bootstrapped,
+        lepic.TorStatusKind.publishing => TorStatusKind.publishing,
+        lepic.TorStatusKind.ready => TorStatusKind.ready,
+      },
+      progress: s.progress,
+      onion: s.onion,
+      failure: _torFailure(s.failure),
+    );
+  }
+
+  @override
+  Future<HttpSent> sendTor({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String onion,
+    String? message,
+    SendOptions? options,
+  }) => _guard(() async {
+    final tx = await _wallet.sendTor(
+      amount: amount,
+      minimumConfirmations: minimumConfirmations,
+      onion: onion,
+      message: _message(message),
+      options: await _optionsFor(amount, minimumConfirmations, options),
+    );
+    return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
+  });
+
+  @override
+  Future<HttpSent> resendTor({required int txId, required String onion}) =>
+      _guard(() async {
+        final tx = await _wallet.resendTor(txId: txId, onion: onion);
+        return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
+      });
+
+  @override
   Future<HttpListenerInfo?> httpListenerStatus() async {
     if (_wallet.isDisposed) return null;
     final info = _guardSync(_wallet.httpListenerStatus);
@@ -980,20 +1407,46 @@ class LepicWalletSession implements WalletSession {
   );
 
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) => _guardStream(
+  Stream<ScanProgress> scan({
+    BigInt? startHeight,
+    bool deleteUnconfirmed = false,
+  }) => _guardStream(
     _wallet
-        .scan(startHeight: startHeight)
+        .scan(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed)
+        // cancelScan ends the stream with `cancelled`: a stop, not a failure.
+        .handleError(
+          (Object _) {},
+          test: (e) =>
+              e is lepic.WalletError &&
+              e.kind == lepic.WalletErrorKind.cancelled,
+        )
         .map(
           (p) => ScanProgress(
             percent: p.percent,
             message: p.message,
             finished: p.finished,
+            result: switch (p.result) {
+              final r? => ScanResult(
+                resumed: r.resumed,
+                found: r.found.toInt(),
+                restored: r.restored.toInt(),
+                revived: r.revived.toInt(),
+                unlocked: r.unlocked.toInt(),
+                deleted: r.deleted.toInt(),
+              ),
+              null => null,
+            },
           ),
         ),
   );
 
-  /// LEPIC counts balances with its own 10 confirmations, the app's value too
-  /// (`providers.dart`), so [minimumConfirmations] changes nothing.
+  @override
+  void cancelScan() {
+    if (!_wallet.isDisposed) _guardSync(_wallet.cancelScan);
+  }
+
+  /// LEPIC counts balances with its own confirmations and reports them in the summary
+  /// (`countedConfirmationsProvider`), so [minimumConfirmations] changes nothing.
   @override
   Future<WalletSummary> summary({
     required bool refresh,
@@ -1098,6 +1551,30 @@ class LepicWalletSession implements WalletSession {
         return report;
       });
 
+  @override
+  Future<LegacyHistoryImport> importLegacyHistory({required String sourceDir}) =>
+      _guard(() async {
+        final r = await _wallet.importLegacyHistory(sourceDir: sourceDir);
+        return LegacyHistoryImport(
+          status: switch (r.status) {
+            lepic.LegacyImportStatus.imported => LegacyHistoryStatus.imported,
+            lepic.LegacyImportStatus.alreadyImported =>
+              LegacyHistoryStatus.alreadyImported,
+            lepic.LegacyImportStatus.noHistory => LegacyHistoryStatus.noHistory,
+            lepic.LegacyImportStatus.oldFormat => LegacyHistoryStatus.oldFormat,
+            lepic.LegacyImportStatus.unreadable => LegacyHistoryStatus.unreadable,
+            lepic.LegacyImportStatus.sourceBusy => LegacyHistoryStatus.sourceBusy,
+            lepic.LegacyImportStatus.tooLarge => LegacyHistoryStatus.tooLarge,
+            lepic.LegacyImportStatus.otherWallet => LegacyHistoryStatus.otherWallet,
+            lepic.LegacyImportStatus.otherHistory =>
+              LegacyHistoryStatus.otherHistory,
+          },
+          transactions: r.transactions,
+          linked: r.linked,
+          skipped: r.skipped,
+        );
+      });
+
   /// LEPIC's answer for a history file, in the old core's sentences the UI translates.
   Future<Uint8List> _openHistoryFile(Uint8List data) async {
     try {
@@ -1120,8 +1597,10 @@ class LepicWalletSession implements WalletSession {
   // invoice it paid, in `wfe_meta.json`. Nothing here pays but [payInvoice], which only the
   // review screen calls after the PIN or biometric gate; no event leads to it.
 
-  /// LEPIC's balance rule, the app's `minimumConfirmations` too (`providers.dart`).
-  static final BigInt _minimumConfirmations = BigInt.from(10);
+  /// The confirmations LEPIC's balance counts a coin spendable with, so an invoice is paid
+  /// from what the balance shows as spendable.
+  Future<BigInt> _balanceConfirmations() async =>
+      (await _wallet.summary(refresh: false)).minimumConfirmations;
 
   BigInt get _expirySecs => BigInt.from(invoiceExpiry.inSeconds);
 
@@ -1130,6 +1609,13 @@ class LepicWalletSession implements WalletSession {
       StreamController<InvoiceEvent>.broadcast();
   final StreamController<IssuerEvent> _issuerEvents =
       StreamController<IssuerEvent>.broadcast();
+
+  /// Slates LEPIC reported as unknown in this session, so a redelivered one is told once.
+  final Set<String> _unknownSlates = {};
+
+  /// Invoices this wallet was asked to pay and has not answered: LEPIC deletes a waiting one
+  /// it withdraws, so only this tells a real withdraw from an event about something else.
+  final Set<String> _waitingSlates = {};
 
   /// Events are handled one at a time, so the archive changes in the order LEPIC reported.
   /// A withdrawal and a reconcile of issued invoices take their turn here too.
@@ -1174,15 +1660,25 @@ class LepicWalletSession implements WalletSession {
             kernelExcess: event.kernelExcess,
           );
         case InvoiceEventKind.withdrawn:
-          // Only a paid one has a record; a waiting one LEPIC deleted itself.
-          await _history.setPaidInvoiceStatus(
-            event.slateId,
-            InvoiceStatus.withdrawn,
-          );
-        case InvoiceEventKind.received ||
-            InvoiceEventKind.declined ||
-            InvoiceEventKind.expired:
-          break;
+          // Only an invoice this wallet was asked to pay counts: a waiting one, or one it paid.
+          final waiting = _waitingSlates.remove(event.slateId);
+          if (await _paidInvoice(event.slateId) == null) {
+            if (!waiting) return;
+          } else {
+            // Only a paid one has a record; a waiting one LEPIC deleted itself.
+            await _history.setPaidInvoiceStatus(
+              event.slateId,
+              InvoiceStatus.withdrawn,
+            );
+          }
+        case InvoiceEventKind.received:
+          _waitingSlates.add(event.slateId);
+        case InvoiceEventKind.declined || InvoiceEventKind.expired:
+          _waitingSlates.remove(event.slateId);
+        case InvoiceEventKind.unknownInvoicePayment ||
+            InvoiceEventKind.unknownSendAnswer:
+          // A relay that did not settle the message delivers it again: one notice per slate.
+          if (!_unknownSlates.add(event.slateId)) return;
       }
     } on WalletError catch (error) {
       logWarn(
@@ -1220,6 +1716,9 @@ class LepicWalletSession implements WalletSession {
   Future<String> invoiceAddress() => _guard(_wallet.invoiceAddress);
 
   @override
+  Future<int> invoiceAddressIndex() => _guard(_wallet.invoiceAddressIndex);
+
+  @override
   Future<String> rotateInvoiceAddress() => _guard(() async {
     final address = await _wallet.rotateInvoiceAddress();
     final index = await _wallet.invoiceAddressIndex();
@@ -1235,12 +1734,15 @@ class LepicWalletSession implements WalletSession {
     ]);
     return [
       for (var i = 0; i < senders.length; i++)
-        labelled[i].label != null || senders[i].label.isEmpty
-            ? labelled[i]
-            : TrustedService(
-                address: senders[i].address,
-                label: senders[i].label,
-              ),
+        TrustedService(
+          address: senders[i].address,
+          label: labelled[i].label != null || senders[i].label.isEmpty
+              ? labelled[i].label
+              : senders[i].label,
+          since: DateTime.fromMillisecondsSinceEpoch(
+            senders[i].addedAtMs.toInt(),
+          ),
+        ),
     ];
   });
 
@@ -1280,7 +1782,11 @@ class LepicWalletSession implements WalletSession {
       await _history.removeServiceLabel(p);
     }
     await _history.setServiceLabel(sender.address, name);
-    return TrustedService(address: sender.address, label: name);
+    return TrustedService(
+      address: sender.address,
+      label: name,
+      since: DateTime.fromMillisecondsSinceEpoch(sender.addedAtMs.toInt()),
+    );
   });
 
   @override
@@ -1320,10 +1826,12 @@ class LepicWalletSession implements WalletSession {
   @override
   Future<List<PendingInvoice>> pendingInvoices() => _guard(() async {
     _watchEvents();
-    return [
+    final pending = [
       for (final i in await _wallet.pendingInvoices(expirySecs: _expirySecs))
         lepicPendingInvoice(i),
     ];
+    _waitingSlates.addAll(pending.map((i) => i.slateId));
+    return pending;
   });
 
   /// The local id of the payment of the invoice [slateId], from LEPIC's store.
@@ -1348,7 +1856,7 @@ class LepicWalletSession implements WalletSession {
         .firstOrNull;
     if (pending == null) {
       throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
+        kind: WalletErrorKind.invoiceNotFound,
         message: 'no pending invoice with that id',
       );
     }
@@ -1365,7 +1873,7 @@ class LepicWalletSession implements WalletSession {
       final tx = await _wallet.payInvoice(
         slateId: slateId,
         amount: amount,
-        minimumConfirmations: _minimumConfirmations,
+        minimumConfirmations: await _balanceConfirmations(),
       );
       result = paid(status: InvoiceStatus.replied, txId: tx.txId);
     } on lepic.WalletError catch (error) {
@@ -1415,6 +1923,7 @@ class LepicWalletSession implements WalletSession {
   Future<void> declineInvoice({required String slateId}) => _guard(() async {
     _watchEvents();
     await _wallet.declineInvoice(slateId: slateId);
+    _waitingSlates.remove(slateId);
     if (!_invoiceEvents.isClosed) {
       _invoiceEvents.add(
         InvoiceEvent(kind: InvoiceEventKind.declined, slateId: slateId),

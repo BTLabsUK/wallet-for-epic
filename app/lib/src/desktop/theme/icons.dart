@@ -10,6 +10,13 @@ abstract final class EIcons {
   static const receive = Icons.south_west;
   static const contacts = Icons.people_outline;
   static const settings = Icons.settings_outlined;
+
+  // Invoices: a request this wallet sends, an invoice it pays, the invoice address, trust.
+  static const request = Icons.request_quote_outlined;
+  static const invoice = Icons.receipt_long_outlined;
+  static const invoiceAddress = Icons.mark_email_unread_outlined;
+  static const trusted = Icons.verified_user_outlined;
+  static const prototype = Icons.science_outlined;
   static const lock = Icons.lock_outline;
   static const lockOpen = Icons.lock_open_outlined;
   static const swap = Icons.swap_horiz;
@@ -30,9 +37,10 @@ abstract final class EIcons {
   static const server = Icons.dns_outlined;
   static const node = Icons.hub_outlined;
   static const antenna = Icons.cell_tower;
-  static const epicbox = Icons.inbox_outlined;
-  static const http = Icons.http;
-  static const tor = Icons.security_outlined;
+  // One glyph per receive/send method, shared with the phone.
+  static const epicbox = Icons.alternate_email;
+  static const http = Icons.link;
+  static const tor = Icons.private_connectivity;
   static const refresh = Icons.refresh;
   static const info = Icons.info_outline;
   static const alert = Icons.warning_amber_outlined;
@@ -58,6 +66,8 @@ abstract final class EIcons {
   static const keyboard = Icons.keyboard_outlined;
   static const wallet = Icons.account_balance_wallet_outlined;
   static const coins = Icons.toll_outlined;
+  static const split = Icons.call_split;
+  static const merge = Icons.merge;
   static const sync = Icons.sync;
   static const logout = Icons.logout;
   static const backup = Icons.backup_outlined;
@@ -66,6 +76,8 @@ abstract final class EIcons {
   static const bell = Icons.notifications_none;
   static const upload = Icons.upload;
   static const download = Icons.download;
+  static const table = Icons.table_chart_outlined;
+  static const archive = Icons.inventory_2_outlined;
   static const history = Icons.history;
   static const star = Icons.star;
   static const starOutline = Icons.star_outline;

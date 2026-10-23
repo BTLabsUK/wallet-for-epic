@@ -5,14 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../network.dart';
+import '../demo.dart';
 import '../providers.dart';
-import '../relay_directory.dart';
+import '../server_switch.dart';
 import '../wallet_service.dart';
 import 'common.dart';
 import 'launch_screen.dart';
-import 'theme/tokens.dart';
+import 'server_picker.dart';
 
-/// Network, node and relay settings. Saving restarts the app flow on the chosen network.
+/// Network, node and relay settings. Saving another node or relay of the open wallet's network
+/// switches it live, keeping it unlocked; saving another network restarts the app flow on it.
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
 
@@ -24,8 +26,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   NetworkPreset? _preset;
   EpicboxRelay? _relay;
 
+  /// The network saved when the screen opened; only another one restarts the app flow.
+  NetworkPreset? _savedPreset;
+
   /// The relay saved when the screen opened, so a change can be flagged.
   EpicboxRelay? _savedRelay;
+
+  /// The node saved when the screen opened (the list marks it Current).
+  String? _savedNodeUrl;
   final _nodeUrl = TextEditingController();
   final _customRelay = TextEditingController();
   String? _urlError;
@@ -49,8 +57,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       if (!mounted) return;
       setState(() {
         _preset = choice.preset;
+        _savedPreset = choice.preset;
         _relay = choice.relay;
         _savedRelay = choice.relay;
+        _savedNodeUrl = choice.nodeUrl;
         _nodeUrl.text = choice.nodeUrl;
       });
     } catch (error) {
@@ -80,6 +90,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     if (mounted && _preset == preset) {
       setState(() {
         _nodeUrl.text = url;
+        _savedNodeUrl = url;
         _test = null;
         _relay = relay;
         _savedRelay = relay;
@@ -122,11 +133,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ({String text, bool ok}) result;
     try {
       // The node call needs no wallet, so no data directory.
-      final tip = await ref
-          .read(walletServiceProvider)
-          .nodeTip(
-            config: preset.config(dataDir: '', nodeUrl: url),
-          );
+      final tip = await askNodeTip(
+        ref.read(walletServiceProvider),
+        ref.read(sessionProvider),
+        preset.config(dataDir: '', nodeUrl: url),
+      );
       result = (
         text: l.setupTestConnected(groupDigits(l, tip.height), tip.nodeVersion),
         ok: true,
@@ -151,15 +162,30 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       setState(() => _urlError = l.setupNodeUrlInvalid);
       return;
     }
+    final relay = _relay ?? preset.defaultRelay;
+    final live = preset == _savedPreset && ref.read(sessionProvider) != null;
+    final saved = _savedRelay;
+    if (live &&
+        saved != null &&
+        !await confirmRelaySwitch(context, from: saved, to: relay)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _urlError = null;
       _error = null;
     });
     try {
-      await ref
-          .read(networkChoiceProvider.notifier)
-          .save(preset, url, relay: _relay);
+      if (live && await switchServersLive(ref, nodeUrl: url, relay: relay)) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      if (!live) {
+        await ref
+            .read(networkChoiceProvider.notifier)
+            .save(preset, url, relay: _relay);
+      }
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
@@ -180,6 +206,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final theme = Theme.of(context);
     final l = context.l10n;
     final preset = _preset;
+    final devNetworks = ref.watch(devNetworksProvider);
     return SlotScaffold(
       appBar: AppBar(title: Text(l.setupTitle)),
       body: ScreenBody(
@@ -194,27 +221,43 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   const LinearProgressIndicator(),
               ]
             : [
-                Text(l.setupNetworkHeading, style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                SegmentedButton<NetworkPreset>(
-                  segments: [
-                    for (final p in networkPresets)
-                      // Usernet is a local test network for developers.
-                      if (p.chain != Chain.usernet ||
-                          !kReleaseMode ||
-                          p == preset)
-                        ButtonSegment(
-                          value: p,
-                          label: Text(chainName(l, p.chain)),
-                        ),
-                  ],
-                  selected: {preset},
-                  onSelectionChanged: (selection) =>
-                      _selectPreset(selection.first),
+                // The network picker is for development builds and the web demo only
+                // (devNetworksProvider): a release runs on one network and never names it.
+                if (devNetworks) ...[
+                  Text(l.setupNetworkHeading, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  SegmentedButton<NetworkPreset>(
+                    segments: [
+                      for (final p in networkPresets)
+                        // Usernet is a local test network for developers.
+                        if (p.chain != Chain.usernet ||
+                            !kReleaseMode ||
+                            p == preset)
+                          ButtonSegment(
+                            value: p,
+                            label: Text(chainName(l, p.chain)),
+                          ),
+                    ],
+                    selected: {preset},
+                    onSelectionChanged: (selection) =>
+                        _selectPreset(selection.first),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(chainDescription(l, preset.chain)),
+                  const SizedBox(height: 16),
+                ],
+                ServerList(
+                  kind: ServerKind.node,
+                  preset: preset,
+                  current: _savedNodeUrl,
+                  selected: _nodeUrl.text.trim(),
+                  onSelected: (url) => setState(() {
+                    _nodeUrl.text = url;
+                    _urlError = null;
+                    _test = null;
+                  }),
                 ),
-                const SizedBox(height: 8),
-                Text(chainDescription(l, preset.chain)),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _nodeUrl,
                   keyboardType: TextInputType.url,
@@ -225,9 +268,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     errorText: _urlError,
                     border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) {
-                    if (_test != null) setState(() => _test = null);
-                  },
+                  // The list above follows the field's address.
+                  onChanged: (_) => setState(() => _test = null),
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -270,10 +312,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 const SizedBox(height: 4),
                 Text(l.setupRelayHint),
                 const SizedBox(height: 8),
-                _RelayPicker(
+                ServerList(
+                  kind: ServerKind.relay,
                   preset: preset,
-                  selected: _relay ?? preset.defaultRelay,
-                  onSelected: (relay) => setState(() => _relay = relay),
+                  current: _savedRelay?.label,
+                  selected: (_relay ?? preset.defaultRelay).label,
+                  onSelected: (label) => setState(
+                    () => _relay = EpicboxRelay.parse(label) ?? _relay,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -301,97 +347,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   const SizedBox(height: 8),
                   ErrorText(l.setupRelayChangeWarning),
                 ],
-                const SizedBox(height: 8),
-                Text(l.setupWalletPerNetwork),
+                if (devNetworks) ...[
+                  const SizedBox(height: 8),
+                  Text(l.setupWalletPerNetwork),
+                ],
                 const SizedBox(height: 24),
                 if (_error != null) ErrorText(_error!),
               ],
       ),
     );
-  }
-}
-
-/// The relays `status.btlabs.uk` knows for this network, with their health, plus the selected
-/// relay if the monitor does not list it.
-class _RelayPicker extends ConsumerWidget {
-  const _RelayPicker({
-    required this.preset,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final NetworkPreset preset;
-  final EpicboxRelay selected;
-  final ValueChanged<EpicboxRelay> onSelected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final status = ref.watch(relayStatusProvider(preset));
-    final listed = status.value ?? const <RelayStatus>[];
-    final entries = [
-      ...listed,
-      if (!listed.any((s) => s.relay == selected))
-        RelayStatus(relay: selected, healthy: false, verified: false),
-    ];
-    final small = Theme.of(context).textTheme.bodySmall;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        RadioGroup<EpicboxRelay>(
-          groupValue: selected,
-          onChanged: (relay) {
-            if (relay != null) onSelected(relay);
-          },
-          child: Column(
-            children: [
-              for (final s in entries)
-                RadioListTile<EpicboxRelay>(
-                  contentPadding: EdgeInsets.zero,
-                  value: s.relay,
-                  title: Text(s.relay.label),
-                  subtitle: Text(_describe(l, s, listed.contains(s))),
-                  secondary: listed.contains(s)
-                      ? Icon(
-                          s.healthy ? Icons.check_circle : Icons.error_outline,
-                          color: s.healthy
-                              ? context.tokens.ok
-                              : context.tokens.risk,
-                          semanticLabel: s.healthy
-                              ? l.setupRelayHealthyIconLabel
-                              : l.setupRelayDownIconLabel,
-                        )
-                      : null,
-                ),
-            ],
-          ),
-        ),
-        switch (status) {
-          AsyncLoading() => const LinearProgressIndicator(),
-          AsyncError() => Text(l.setupRelayHealthUnavailable, style: small),
-          // Only under servers the monitor actually measured.
-          _ when preset.statusChain != null && listed.isNotEmpty => Text(
-            l.setupRelayHealthSource,
-            style: small,
-          ),
-          _ => const SizedBox.shrink(),
-        },
-      ],
-    );
-  }
-
-  /// A list of separate facts, so each is its own message and the separator joins them.
-  static String _describe(AppLocalizations l, RelayStatus s, bool listed) {
-    if (!listed) return l.setupRelayNotMonitored;
-    final parts = [
-      s.healthy ? l.setupRelayUp : l.setupRelayDown,
-      if (s.operator != null) s.operator!,
-      if (s.verified) l.setupRelayOfficial,
-      if (s.uptime24h != null)
-        l.setupRelayUptime(
-          localDigits(l, (s.uptime24h! * 100).toStringAsFixed(1)),
-        ),
-    ];
-    return parts.join(' · ');
   }
 }

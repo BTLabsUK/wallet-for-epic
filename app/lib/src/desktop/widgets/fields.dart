@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
+import 'keyboard.dart';
 
 /// Label, control, then help or error. [aside] sits at the label's right (e.g. "Available …").
 class EField extends StatelessWidget {
@@ -15,6 +17,8 @@ class EField extends StatelessWidget {
     this.help,
     this.error,
     this.aside,
+    this.reserveError = false,
+    this.labelTrailing,
   });
 
   final String label;
@@ -23,6 +27,13 @@ class EField extends StatelessWidget {
   final String? help;
   final String? error;
   final Widget? aside;
+
+  /// Right after the label (Send's "Over Tor" tag).
+  final Widget? labelTrailing;
+
+  /// Keeps the error line's height when there is no error (and no help), so the controls
+  /// below do not move when one appears.
+  final bool reserveError;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +59,7 @@ class EField extends StatelessWidget {
                   SizedBox(width: Sp.x2),
                   Text('Optional', style: ts.small.copyWith(color: c.faint)),
                 ],
+                ?labelTrailing,
               ],
             ),
             ?aside,
@@ -73,6 +85,9 @@ class EField extends StatelessWidget {
         ] else if (help != null) ...[
           SizedBox(height: 6.u),
           Text(help!, style: ts.small),
+        ] else if (reserveError) ...[
+          SizedBox(height: 6.u),
+          Text('', style: ts.small),
         ],
       ],
     );
@@ -92,6 +107,7 @@ class EInput extends StatefulWidget {
     this.enabled = true,
     this.leading,
     this.trailing,
+    this.trailingTabStop = false,
     this.onChanged,
     this.onSubmitted,
     this.keyboardType,
@@ -100,6 +116,8 @@ class EInput extends StatefulWidget {
     this.maxLines = 1,
     this.focusNode,
     this.semanticLabel,
+    this.textInputAction,
+    this.size = EBtnSize.md,
   });
 
   final TextEditingController? controller;
@@ -110,6 +128,9 @@ class EInput extends StatefulWidget {
   final bool enabled;
   final IconData? leading;
   final Widget? trailing;
+
+  /// Lets [trailing] hold Tab stops (a button such as "All"); its icons opt out themselves.
+  final bool trailingTabStop;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final TextInputType? keyboardType;
@@ -121,6 +142,12 @@ class EInput extends StatefulWidget {
   final FocusNode? focusNode;
   final String? semanticLabel;
 
+  /// The soft keyboard's action; in an [EForm] "next", or "done" in its last field.
+  final TextInputAction? textInputAction;
+
+  /// `md` (44, every form field) or `sm` ([Ctl.sm], a Settings row's field); one line only.
+  final EBtnSize size;
+
   @override
   State<EInput> createState() => _EInputState();
 }
@@ -128,6 +155,9 @@ class EInput extends StatefulWidget {
 class _EInputState extends State<EInput> {
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
   bool _hover = false;
+  EFormState? _form;
+
+  bool get _multi => widget.maxLines > 1 && !widget.obscure;
 
   @override
   void initState() {
@@ -135,10 +165,27 @@ class _EInputState extends State<EInput> {
     _focus.addListener(_onFocus);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final form = EForm.maybeOf(context);
+    if (form == _form) return;
+    _form?.unregister(_focus);
+    _form = form;
+    if (!_multi) _form?.register(_focus);
+  }
+
   void _onFocus() => setState(() {});
+
+  /// Enter: the field's own action, else the form's next field or main action.
+  void _submitted(String text) {
+    if (widget.onSubmitted != null) return widget.onSubmitted!(text);
+    _form?.enter(_focus);
+  }
 
   @override
   void dispose() {
+    _form?.unregister(_focus);
     _focus.removeListener(_onFocus);
     if (widget.focusNode == null) _focus.dispose();
     super.dispose();
@@ -156,12 +203,14 @@ class _EInputState extends State<EInput> {
         : (_hover ? c.dim : c.lineField);
     final style = widget.mono ? ts.mono(size: Fs.sm) : ts.body;
     final multi = widget.maxLines > 1;
+    final sm = widget.size == EBtnSize.sm && !multi;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: Dur.fast,
-        constraints: BoxConstraints(minHeight: multi ? 80.u : Ctl.md),
+        height: sm ? Ctl.sm : null,
+        constraints: sm ? null : BoxConstraints(minHeight: multi ? 80.u : Ctl.md),
         decoration: BoxDecoration(
           color: c.s2,
           borderRadius: BorderRadius.circular(Rad.sm),
@@ -194,7 +243,11 @@ class _EInputState extends State<EInput> {
                   keyboardType: widget.keyboardType,
                   inputFormatters: widget.inputFormatters,
                   onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
+                  onSubmitted: _submitted,
+                  // Enter keeps the focus in the field (a wrong password can be retyped);
+                  // the form moves it when there is a next field.
+                  onEditingComplete: widget.onSubmitted != null || _form != null ? () {} : null,
+                  textInputAction: widget.textInputAction ?? (_form == null || _multi ? null : TextInputAction.next),
                   style: style,
                   cursorColor: c.accent,
                   decoration: InputDecoration(
@@ -204,7 +257,7 @@ class _EInputState extends State<EInput> {
                     hintStyle: ts.body.copyWith(color: c.faint),
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: Sp.x3,
-                      vertical: multi ? Sp.x3 : 12,
+                      vertical: multi ? Sp.x3 : (sm ? 0 : 12),
                     ),
                   ),
                 ),
@@ -212,7 +265,8 @@ class _EInputState extends State<EInput> {
               if (widget.trailing != null)
                 Padding(
                   padding: EdgeInsets.only(right: Sp.x1),
-                  child: widget.trailing,
+                  // Icons inside a field (eye, clear, paste) are never Tab stops.
+                  child: ExcludeFocusTraversal(excluding: !widget.trailingTabStop, child: widget.trailing!),
                 ),
             ],
           ),
@@ -222,7 +276,8 @@ class _EInputState extends State<EInput> {
   }
 }
 
-/// A password field with a show/hide toggle.
+/// A password field with a show/hide toggle. The eye is not a Tab stop; Alt+F8 (Ctrl+Shift+P off
+/// Windows) in the field shows or hides the password.
 class EPasswordInput extends StatefulWidget {
   const EPasswordInput({
     super.key,
@@ -234,6 +289,7 @@ class EPasswordInput extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.semanticLabel,
+    this.textInputAction,
   });
 
   final TextEditingController? controller;
@@ -244,6 +300,7 @@ class EPasswordInput extends StatefulWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final String? semanticLabel;
+  final TextInputAction? textInputAction;
 
   @override
   State<EPasswordInput> createState() => _EPasswordInputState();
@@ -252,21 +309,34 @@ class EPasswordInput extends StatefulWidget {
 class _EPasswordInputState extends State<EPasswordInput> {
   bool _show = false;
 
+  void _toggle() => setState(() => _show = !_show);
+
+  /// Alt+F8 is the Windows sign-in key; GNOME takes it (resize window), so other systems use
+  /// Ctrl+Shift+P.
+  static bool get _windows => defaultTargetPlatform == TargetPlatform.windows;
+
   @override
-  Widget build(BuildContext context) => EInput(
-    controller: widget.controller,
-    hint: widget.hint,
-    obscure: !_show,
-    invalid: widget.invalid,
-    onSubmitted: widget.onSubmitted,
-    onChanged: widget.onChanged,
-    autofocus: widget.autofocus,
-    focusNode: widget.focusNode,
-    semanticLabel: widget.semanticLabel,
-    trailing: EIconButton(
-      icon: _show ? EIcons.eyeOff : EIcons.eye,
-      label: _show ? 'Hide' : 'Show',
-      onPressed: () => setState(() => _show = !_show),
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      _windows ? const SingleActivator(LogicalKeyboardKey.f8, alt: true) : const SingleActivator(LogicalKeyboardKey.keyP, control: true, shift: true): _toggle,
+    },
+    child: EInput(
+      controller: widget.controller,
+      hint: widget.hint,
+      obscure: !_show,
+      invalid: widget.invalid,
+      onSubmitted: widget.onSubmitted,
+      onChanged: widget.onChanged,
+      autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
+      semanticLabel: widget.semanticLabel,
+      textInputAction: widget.textInputAction,
+      trailing: EIconButton(
+        icon: _show ? EIcons.eyeOff : EIcons.eye,
+        label: '${_show ? 'Hide' : 'Show'} (${_windows ? 'Alt+F8' : 'Ctrl+Shift+P'})',
+        tabStop: false,
+        onPressed: _toggle,
+      ),
     ),
   );
 }
@@ -341,25 +411,41 @@ class ESwitch extends StatelessWidget {
 
 /// A segment of [ESegmented].
 class ESegment<T> {
-  const ESegment(this.value, this.label, {this.icon, this.count});
+  const ESegment(this.value, this.label, {this.icon, this.count, this.enabled = true, this.tooltip});
 
   final T value;
   final String label;
   final IconData? icon;
   final int? count;
+
+  /// False: shown dimmed and not pressable (a choice that comes later); [tooltip] says why.
+  final bool enabled;
+  final String? tooltip;
 }
 
 /// Segmented control: the selected segment is raised with an accent underline.
+/// [size] `sm` is 36 u tall (a row's control), `md` 44 u (the Send method selector);
+/// [stretch] gives every segment an equal share of the width.
 class ESegmented<T> extends StatelessWidget {
-  const ESegmented({super.key, required this.segments, required this.value, required this.onChanged});
+  const ESegmented({
+    super.key,
+    required this.segments,
+    required this.value,
+    required this.onChanged,
+    this.size = EBtnSize.sm,
+    this.stretch = false,
+  });
 
   final List<ESegment<T>> segments;
   final T value;
   final ValueChanged<T> onChanged;
+  final EBtnSize size;
+  final bool stretch;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
+    final md = size == EBtnSize.md;
     return Container(
       padding: EdgeInsets.all(3.u),
       decoration: BoxDecoration(
@@ -368,11 +454,14 @@ class ESegmented<T> extends StatelessWidget {
         border: Border.all(color: c.line),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
         children: [
           for (final s in segments) ...[
             if (s != segments.first) const SizedBox(width: 2),
-            _Seg(seg: s, selected: s.value == value, onTap: () => onChanged(s.value)),
+            if (stretch)
+              Expanded(child: _Seg(seg: s, selected: s.value == value, md: md, stretch: true, onTap: s.enabled ? () => onChanged(s.value) : null))
+            else
+              _Seg(seg: s, selected: s.value == value, md: md, stretch: false, onTap: s.enabled ? () => onChanged(s.value) : null),
           ],
         ],
       ),
@@ -381,11 +470,15 @@ class ESegmented<T> extends StatelessWidget {
 }
 
 class _Seg<T> extends StatefulWidget {
-  const _Seg({required this.seg, required this.selected, required this.onTap});
+  const _Seg({required this.seg, required this.selected, required this.md, required this.stretch, required this.onTap});
 
   final ESegment<T> seg;
   final bool selected;
-  final VoidCallback onTap;
+  final bool md;
+  final bool stretch;
+
+  /// Null for a segment that cannot be chosen.
+  final VoidCallback? onTap;
 
   @override
   State<_Seg<T>> createState() => _SegState<T>();
@@ -398,14 +491,19 @@ class _SegState<T> extends State<_Seg<T>> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final sel = widget.selected;
-    final fg = sel ? c.accentText : (_hover ? c.text : c.dim);
-    return Semantics(
+    final off = widget.onTap == null;
+    final fg = sel ? c.accentText : (off ? c.faint : (_hover ? c.text : c.dim));
+    final label = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: fg);
+    final tip = widget.seg.tooltip;
+    final seg = Semantics(
       button: true,
       selected: sel,
+      enabled: !off,
       child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
+        enabled: !off,
+        mouseCursor: off ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v && !off),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call())},
         child: Builder(
           builder: (context) => GestureDetector(
             onTap: widget.onTap,
@@ -413,8 +511,9 @@ class _SegState<T> extends State<_Seg<T>> {
               focused: Focus.of(context).hasFocus,
               radius: 6.u,
               child: AnimatedContainer(
-                duration: Dur.fast,
-                height: 30.u,
+                duration: widget.md ? Dur.base : Dur.fast,
+                // The whole control (3 u padding and 1 px border each side) is Ctl.md or Ctl.sm tall.
+                height: (widget.md ? Ctl.md : Ctl.sm) - 2 * 3.u - 2,
                 padding: EdgeInsets.symmetric(horizontal: Sp.x3),
                 decoration: BoxDecoration(
                   color: sel ? c.s3 : (_hover ? c.hover : Colors.transparent),
@@ -423,15 +522,16 @@ class _SegState<T> extends State<_Seg<T>> {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (widget.seg.icon != null) ...[
                       Icon(widget.seg.icon, size: Ctl.iconSm, color: fg),
                       SizedBox(width: 6.u),
                     ],
-                    Text(
-                      widget.seg.label,
-                      style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: fg),
-                    ),
+                    if (widget.stretch)
+                      Flexible(child: Text(widget.seg.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: label))
+                    else
+                      Text(widget.seg.label, style: label),
                     if (widget.seg.count != null) ...[
                       SizedBox(width: 6.u),
                       Text('${widget.seg.count}', style: context.ts.mono(size: 11, color: c.faint)),
@@ -444,6 +544,7 @@ class _SegState<T> extends State<_Seg<T>> {
         ),
       ),
     );
+    return tip == null ? seg : Tooltip(message: tip, child: seg);
   }
 }
 

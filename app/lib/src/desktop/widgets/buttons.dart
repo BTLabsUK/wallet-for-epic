@@ -27,6 +27,8 @@ class EButton extends StatefulWidget {
     this.busy = false,
     this.expand = false,
     this.tooltip,
+    this.tabStop = true,
+    this.hit44 = false,
   });
 
   const EButton.primary({
@@ -38,6 +40,8 @@ class EButton extends StatefulWidget {
     this.busy = false,
     this.expand = false,
     this.tooltip,
+    this.tabStop = true,
+    this.hit44 = false,
   }) : kind = EBtnKind.primary;
 
   const EButton.ghost({
@@ -49,6 +53,8 @@ class EButton extends StatefulWidget {
     this.busy = false,
     this.expand = false,
     this.tooltip,
+    this.tabStop = true,
+    this.hit44 = false,
   }) : kind = EBtnKind.ghost;
 
   final String label;
@@ -63,6 +69,13 @@ class EButton extends StatefulWidget {
   /// Full width of the parent.
   final bool expand;
   final String? tooltip;
+
+  /// False for a secondary action (Back, an inline helper): Tab skips it (see keyboard.dart).
+  final bool tabStop;
+
+  /// Keeps the drawn size and pads the hit area to [Ctl.md] tall (a 28 or 36 px button that is
+  /// the only way on, as in the tour card). The layout height grows with it.
+  final bool hit44;
 
   @override
   State<EButton> createState() => _EButtonState();
@@ -150,15 +163,36 @@ class _EButtonState extends State<EButton> {
               onTapUp: enabled ? (_) => setState(() => _down = false) : null,
               onTapCancel: () => setState(() => _down = false),
               onTap: enabled ? widget.onPressed : null,
-              child: FocusRing(focused: focused, child: face),
+              behavior: widget.hit44 ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
+              child: widget.hit44
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: Ctl.md),
+                      child: Center(widthFactor: 1, child: FocusRing(focused: focused, child: face)),
+                    )
+                  : FocusRing(focused: focused, child: face),
             );
           },
         ),
       ),
     );
     if (widget.tooltip != null) body = Tooltip(message: widget.tooltip!, child: body);
-    return body;
+    return ExcludeFocusTraversal(excluding: !widget.tabStop, child: body);
   }
+}
+
+/// The trailing control of a Settings row (rule R4): [Ctl.rowW] wide, or [Ctl.rowWide] with
+/// [wide] (segmented choices, server pickers), so every row control of a card has one of two
+/// widths and the same right edge. The child fills it: an [EButton] of [EBtnSize.sm] (its icon
+/// and label centred in the width), an [ESelect] or [EInput] with `size: EBtnSize.sm`, an
+/// `ESegmented(stretch: true)`.
+class ERowControl extends StatelessWidget {
+  const ERowControl({super.key, required this.child, this.wide = false});
+
+  final Widget child;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: wide ? Ctl.rowWide : Ctl.rowW, child: child);
 }
 
 /// Icon-only button. Always has a label for screen readers and a tooltip.
@@ -171,6 +205,7 @@ class EIconButton extends StatefulWidget {
     this.size = EBtnSize.sm,
     this.selected = false,
     this.color,
+    this.tabStop = true,
   });
 
   final IconData icon;
@@ -179,6 +214,10 @@ class EIconButton extends StatefulWidget {
   final EBtnSize size;
   final bool selected;
   final Color? color;
+
+  /// False for a secondary icon (eye, info, copy, QR, clear, close): Tab skips it; screen
+  /// readers still press it (see keyboard.dart). Icons inside an [EInput] are never stops.
+  final bool tabStop;
 
   @override
   State<EIconButton> createState() => _EIconButtonState();
@@ -201,13 +240,16 @@ class _EIconButtonState extends State<EIconButton> {
         : widget.selected
         ? c.accentText
         : (widget.color ?? (_hover ? c.text : c.dim));
-    return Tooltip(
+    return ExcludeFocusTraversal(
+      excluding: !widget.tabStop,
+      child: Tooltip(
       message: widget.label,
       child: Semantics(
         button: true,
         label: widget.label,
         selected: widget.selected,
         excludeSemantics: true,
+        onTap: widget.onPressed,
         child: FocusableActionDetector(
           enabled: enabled,
           mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -237,16 +279,20 @@ class _EIconButtonState extends State<EIconButton> {
           ),
         ),
       ),
+      ),
     );
   }
 }
 
 /// A text link styled as the accent, underlined; for "Forgot password?" style actions.
 class ELink extends StatefulWidget {
-  const ELink({super.key, required this.label, this.onPressed, this.dim = false});
+  const ELink({super.key, required this.label, this.onPressed, this.dim = false, this.tabStop = true});
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// False for a link beside a field ("Available …"): Tab skips it (see keyboard.dart).
+  final bool tabStop;
 
   /// Dim colour (auth screens' alternatives) instead of the accent.
   final bool dim;
@@ -262,8 +308,11 @@ class _ELinkState extends State<ELink> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final color = widget.dim ? (_hover ? c.text : c.dim) : c.accentText;
-    return Semantics(
+    return ExcludeFocusTraversal(
+      excluding: !widget.tabStop,
+      child: Semantics(
       link: true,
+      onTap: widget.onPressed,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
         onShowHoverHighlight: (v) => setState(() => _hover = v),
@@ -286,6 +335,7 @@ class _ELinkState extends State<ELink> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

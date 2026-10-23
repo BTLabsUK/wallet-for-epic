@@ -1,8 +1,12 @@
 {
   "@@locale": "en",
-  "appTitle": "Epic Cash Wallet",
+  "appTitle": "Epic Cash Mobile",
   "@appTitle": {
-    "description": "The app's name in the task switcher and window title."
+    "description": "The phone app's product name, in the task switcher and window title. A brand name; do not translate."
+  },
+  "appTitleDesktop": "Epic Cash Desktop",
+  "@appTitleDesktop": {
+    "description": "The desktop app's product name (Windows, Linux). A brand name; do not translate."
   },
   "commonCancel": "Cancel",
   "commonClose": "Close",
@@ -349,6 +353,14 @@
   "errorTransportFailed": "Could not reach the recipient.",
   "@errorTransportFailed": {
     "description": "Summary in front of a technical detail in English."
+  },
+  "errorTorNotRunning": "Tor is not connected.",
+  "@errorTorNotRunning": {
+    "description": "A payment over Tor could not start because tor is not running or did not connect. Shown alone, without the core's detail."
+  },
+  "errorOnionUnreachable": "Their wallet was not reached over Tor.",
+  "@errorOnionUnreachable": {
+    "description": "A payment over Tor did not reach the recipient's wallet at its Tor address. Same words as the start of sendTorNotReached."
   },
   "errorChainBusy": "The wallet is still busy on the other network. Wait a moment and try again, or close and reopen the app.",
   "errorWalletBusy": "The wallet is still finishing a task. Try again in a moment.",
@@ -1245,9 +1257,9 @@
   "@homeLockTooltip": {
     "description": "Tooltip of the app-bar button that closes the wallet and returns to the PIN screen."
   },
-  "shellTitle": "Epic Cash",
+  "shellTitle": "Epic Cash Mobile",
   "@shellTitle": {
-    "description": "App-bar title of the wallet's main page. The coin's name; do not translate."
+    "description": "App-bar title of the wallet's main page: the app's name. A product name; do not translate."
   },
   "demoWelcomeTitle": "Try Epic Cash",
   "@demoWelcomeTitle": {
@@ -2180,7 +2192,7 @@
   "@receiveQrLabel": {
     "description": "Screen-reader label of the QR code image."
   },
-  "receiveAddressLabel": "Your address",
+  "receiveAddressLabel": "Epicbox address",
   "@receiveAddressLabel": {
     "description": "Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address."
   },
@@ -2223,6 +2235,10 @@
   "updateUpToDate": "This is the latest version.",
   "@updateUpToDate": {
     "description": "Notice at the top of the screen after a check found no new version."
+  },
+  "updateNoInformation": "No update information available.",
+  "@updateNoInformation": {
+    "description": "Notice at the top of the screen after a check: the update server has no information about releases for this app (none published there), so the app cannot say whether a newer version exists."
   },
   "updateAvailable": "Version {version} is available.",
   "@updateAvailable": {
@@ -2301,6 +2317,10 @@
   "@updateCannotInstallUnknown": {
     "description": "Handing the update to Android's installer failed and the system gave no reason."
   },
+  "updateNeedsReinstall": "This update is signed with a new key, so it cannot install over this version. A reinstall is needed, and uninstalling removes this wallet from the device: write down your recovery phrase first, then uninstall this app and install the new version.",
+  "@updateNeedsReinstall": {
+    "description": "The update is signed with another key than the installed app, so Android cannot install it over it. The user must write down the recovery phrase, uninstall and install the new version; uninstalling deletes the wallet from the device."
+  },
   "updateManifestNotJson": "The update information is not valid JSON.",
   "@updateManifestNotJson": {
     "description": "The file that describes the new version could not be read."
@@ -2349,13 +2369,13 @@
   "@updateCheckFailed": {
     "description": "An update check or install failed for a reason the app does not know."
   },
-  "setupTitle": "Network settings",
+  "setupTitle": "Node and Epicbox",
   "@setupTitle": {
-    "description": "Title of the screen that picks the network, the node and the epicbox server."
+    "description": "Title of the node and Epicbox server screen. Never names a network: a release runs on one."
   },
-  "setupNetworkSettingsTooltip": "Network settings",
+  "setupNetworkSettingsTooltip": "Node and Epicbox",
   "@setupNetworkSettingsTooltip": {
-    "description": "Tooltip of the icon button on the welcome and unlock screens that opens the network settings."
+    "description": "Tooltip of the app bar button on first run and unlock that opens the node and Epicbox screen."
   },
   "setupNetworkHeading": "Network",
   "@setupNetworkHeading": {
@@ -2476,7 +2496,7 @@
   "@restorePhraseLabel": {
     "description": "Label of the field where the user types the 12 or 24 words."
   },
-  "restorePhraseHelper": "The 12 or 24 words, separated by spaces.",
+  "restorePhraseHelper": "All the words (12 to 24), separated by spaces.",
   "@restorePhraseHelper": {
     "description": "Help under the recovery phrase field. The words themselves are always English."
   },
@@ -2759,7 +2779,6 @@
   "@unlockStranded": {
     "description": "Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically."
   },
-
   "sendAmountNegative": "The amount cannot be negative.",
   "@sendAmountNegative": {
     "description": "Amount field error."
@@ -3160,7 +3179,7 @@
   "@contactsNameLabel": {
     "description": "Label of the contact's name field."
   },
-  "contactsAddressLabel": "Epicbox address",
+  "contactsAddressLabel": "Address",
   "@contactsAddressLabel": {
     "description": "Label of the contact's address field, which holds an epicbox address. epicbox is a proper name."
   },
@@ -3181,7 +3200,7 @@
   "@contactsSave": {
     "description": "Button that saves the contact."
   },
-  "contactsAddressMissing": "Enter their epicbox address.",
+  "contactsAddressMissing": "Enter their address.",
   "@contactsAddressMissing": {
     "description": "Error under a recipient or contact address field left empty."
   },
@@ -3209,13 +3228,13 @@
   "@settingsTitle": {
     "description": "Title of the settings screen."
   },
-  "settingsSectionNetwork": "Network",
+  "settingsSectionNetwork": "Servers",
   "@settingsSectionNetwork": {
-    "description": "Section heading in settings."
+    "description": "Settings section header above the Node and Epicbox row."
   },
-  "settingsNetworkAndNode": "Network and node",
+  "settingsNetworkAndNode": "Node and Epicbox",
   "@settingsNetworkAndNode": {
-    "description": "Settings row that opens the network setup. The node is the Epic Cash server the wallet reads the chain from."
+    "description": "Settings row that opens the node and Epicbox screen; its subtitle is the node host."
   },
   "settingsNetworkSubtitle": "{network} · {node}",
   "@settingsNetworkSubtitle": {
@@ -3284,22 +3303,6 @@
   "settingsSectionNotifications": "Notifications",
   "@settingsSectionNotifications": {
     "description": "Section heading in settings."
-  },
-  "settingsPaymentNotifications": "Payment notifications",
-  "@settingsPaymentNotifications": {
-    "description": "Settings switch for push notifications about incoming payments."
-  },
-  "settingsPushHint": "Delivered by Google Firebase.",
-  "@settingsPushHint": {
-    "description": "Under the payment notifications switch. Google Firebase is a proper name."
-  },
-  "settingsPushOnNotice": "No epicbox server sends them yet. Open the app to receive a payment.",
-  "@settingsPushOnNotice": {
-    "description": "Notice after payment notifications are turned on. epicbox is the relay service that carries payments (a proper name)."
-  },
-  "settingsPushOffNotice": "Notifications stop the next time the app starts.",
-  "@settingsPushOffNotice": {
-    "description": "Notice after payment notifications are turned off."
   },
   "settingsPushBlocked": "Notifications are blocked in system settings",
   "@settingsPushBlocked": {
@@ -3387,7 +3390,7 @@
   },
   "settingsInvoicesSubtitle": "Let services you trust bill you. You approve every invoice.",
   "@settingsInvoicesSubtitle": {
-    "description": "Hint under the invoice settings row."
+    "description": "Tooltip of the Invoice address and trusted services row (its info icon)."
   },
   "invoiceSettingsTitle": "Invoices",
   "@invoiceSettingsTitle": {
@@ -3670,11 +3673,43 @@
   },
   "settingsSendFeedbackHint": "Report a problem or suggest an idea",
   "@settingsSendFeedbackHint": {
-    "description": "Under the Send feedback row."
+    "description": "Tooltip of the Send feedback row (its info icon)."
   },
   "settingsSourceCode": "Source code",
   "@settingsSourceCode": {
     "description": "Settings row with the link to the app's source code."
+  },
+  "settingsLicences": "Licences",
+  "@settingsLicences": {
+    "description": "Settings › About row that opens the short Licences screen: the app, Flutter, LEPIC, Tor and the fonts in one line each, with a link to every full text."
+  },
+  "licencesLead": "Open-source software in this wallet. Each component keeps its own licence; the full texts are one tap away.",
+  "@licencesLead": {
+    "description": "Licences screen: the first paragraph."
+  },
+  "licencesApp": "Epic Cash Mobile by BT Labs: Apache-2.0. The code is on GitHub.",
+  "@licencesApp": {
+    "description": "Licences screen: the wallet itself. Not \"app\" on its own: the web demo shows this screen too."
+  },
+  "licencesFlutter": "Flutter and its Dart packages: BSD 3-Clause and similar permissive licences.",
+  "@licencesFlutter": {
+    "description": "Licences screen: one line for Flutter and the Dart packages."
+  },
+  "licencesLepic": "LEPIC, the Epic Cash wallet library: Apache 2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache 2.0, among them tokio, rustls, rusqlite and blake2.",
+  "@licencesLepic": {
+    "description": "Licences screen: one line for LEPIC and its key Rust crates. Keep the crate names as they are."
+  },
+  "licencesTor": "Tor: GNU General Public License, version 3. Its source is named below.",
+  "@licencesTor": {
+    "description": "Licences screen: one line for Tor; the English source note with the version and URLs follows it."
+  },
+  "licencesFonts": "Fonts Montserrat and JetBrains Mono: SIL Open Font License 1.1.",
+  "@licencesFonts": {
+    "description": "Licences screen: one line for the bundled fonts. Keep the font names as they are."
+  },
+  "licencesFull": "All licence texts",
+  "@licencesFull": {
+    "description": "Licences screen button that opens the full texts of every licence (Flutter’s licence page)."
   },
   "settingsCopyLink": "Copy link",
   "@settingsCopyLink": {
@@ -3717,116 +3752,11 @@
   "@helpTitle": {
     "description": "Title of the help page."
   },
-  "helpWaitingQuestion": "Why does my payment say \"Waiting for recipient\"?",
-  "@helpWaitingQuestion": {
-    "description": "A question on the help page. Quote the status chip's text exactly as txStatusWaitingRecipient translates it."
-  },
-  "helpWaitingAnswer": "An Epic Cash payment is built by both wallets together: yours starts it, the recipient's wallet accepts it, then yours finishes it. Epic's epicbox service holds your payment for about a week, until the recipient's wallet comes online and answers. Until then the amount stays locked in your wallet, so you cannot spend it twice. If the payment is not completed, your wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount.",
-  "@helpWaitingAnswer": {
-    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name).",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "helpCancellingQuestion": "Should I cancel a payment?",
-  "@helpCancellingQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpCancellingAnswer": "Usually you do not need to: a payment that is not completed cancels itself after {days, plural, =1{1 day} other{{days} days}} and unlocks the amount. To stop one sooner, for example when the recipient says they will never answer, open it while it still says \"Waiting for recipient\" and tap Cancel payment; you would then have to send it again. A payment that is already confirming cannot be cancelled. Payments made with older versions of this app do not cancel themselves: if one has waited more than two weeks, cancel it and send again.",
-  "@helpCancellingAnswer": {
-    "description": "Answer on the help page. \"Waiting for recipient\" is the status chip (txStatusWaitingRecipient) and Cancel payment the button on the payment's details screen: use the same words as those.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "helpReceivingQuestion": "Why must I keep the app open to receive?",
-  "@helpReceivingQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpReceivingAnswer": "Your wallet has to accept every incoming payment, and it can only do that while the app is open and connected to epicbox. A payment sent while the app is closed waits in epicbox for about a week and arrives the next time you unlock. After that epicbox deletes it; if the sender uses this app, their wallet cancels it by itself after {days, plural, =1{1 day} other{{days} days}}, and they can send it again. Once your wallet accepts a payment, the sender's wallet must finish it; until then it shows as Waiting for sender.",
-  "@helpReceivingAnswer": {
-    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name). Waiting for sender is the status chip (txStatusWaitingSender): use the same words.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "helpConfirmationsQuestion": "What are confirmations and why {count}?",
-  "@helpConfirmationsQuestion": {
-    "description": "A question on the help page: why the wallet waits for this many blocks.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "helpConfirmationsAnswer": "A confirmation is a new block added to the Epic Cash blockchain after the one that holds your payment; a block arrives about once a minute. Each block makes it harder to undo the payment. After {count, plural, =1{1 confirmation, about 1 minute} other{{count} confirmations, about {count} minutes}}, a payment shows as Completed and received coins can be spent; that is the Epic wallet's standard.",
-  "@helpConfirmationsAnswer": {
-    "description": "Answer on the help page. Completed is the status chip (txStatusCompleted): use the same word.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "helpHistoryQuestion": "Why is my history missing after a restore?",
-  "@helpHistoryQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpHistoryAnswer": "The recovery phrase brings back your balance: the wallet scans the blockchain for coins that belong to it. Who you paid, your notes and most dates are never stored on the blockchain, so a restore cannot find them. If you saved a history backup, import it in Settings, under Payment history, Import history backup, to get them back. The backup must be a copy you kept outside the lost phone, for example in email or cloud storage.",
-  "@helpHistoryAnswer": {
-    "description": "Answer on the help page. Settings, Payment history and Import history backup are the names on the settings screen (settingsTitle, settingsSectionHistory, settingsImportHistory): use the same words."
-  },
-  "helpAddressQuestion": "Does my address ever change?",
-  "@helpAddressQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpAddressAnswer": "Your address is made from your recovery phrase and the epicbox server you use, and it ends in @ and that server's name. It stays the same as long as you keep the same epicbox server. If you pick another one in network settings, your address changes, so give the new one to people who pay you.",
-  "@helpAddressAnswer": {
-    "description": "Answer on the help page. epicbox is the relay service that carries payments (a proper name)."
-  },
-  "helpPhraseQuestion": "What is the recovery phrase and who can see it?",
-  "@helpPhraseQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpPhraseAnswer": "The recovery phrase is a list of words that is the key to your money: anyone who has it can take your coins, and with it you can restore your wallet on a new phone. The app shows it only after you enter your PIN, and it never sends it anywhere. Write it on paper, keep it somewhere safe, and never share it or type it into a website.",
-  "@helpPhraseAnswer": {
-    "description": "Answer on the help page."
-  },
-  "helpFeesQuestion": "What does the fee pay for?",
-  "@helpFeesQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpFeesAnswer": "The fee goes to the miners who add your payment to the blockchain. It is usually a small fraction of an EPIC and depends on how many coins your wallet combines to make the payment. You see the exact fee before you send.",
-  "@helpFeesAnswer": {
-    "description": "Answer on the help page. EPIC is the coin's ticker: keep it."
-  },
-  "helpNodeQuestion": "What is a node?",
-  "@helpNodeQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpNodeAnswer": "A node is a computer that keeps a copy of the Epic Cash blockchain. The wallet asks a node for your balance and sends your payments to the network through it. The node sees your IP address and which coins the wallet asks about, so pick one you trust in network settings. Network settings are in Settings once Advanced options is on, and on the unlock screen.",
-  "@helpNodeAnswer": {
-    "description": "Answer on the help page."
-  },
-  "helpOtherWaysQuestion": "Are there other ways to send?",
-  "@helpOtherWaysQuestion": {
-    "description": "A question on the help page."
-  },
-  "helpOtherWaysAnswer": "For advanced users. Without epicbox, use \"Send by transaction file\" under \"Other ways to send\": you share a file, the recipient accepts it and returns a .response file, and you open that file to finish. \"Other ways to send\" appears once Advanced options is on in Settings.",
-  "@helpOtherWaysAnswer": {
-    "description": "Answer on the help page. \"Send by transaction file\" and \"Other ways to send\" are names on the send screen: use the same words. Keep .response as it is."
-  },
   "helpStillStuck": "Still stuck?",
   "@helpStillStuck": {
     "description": "Heading at the end of the help page."
   },
-  "helpTellUs": "Tell us what happened or what is unclear.",
+  "helpTellUs": "Describe what happened or what is unclear.",
   "@helpTellUs": {
     "description": "Under the Still stuck? heading."
   },
@@ -3838,7 +3768,7 @@
   "@feedbackTitle": {
     "description": "Title of the feedback form."
   },
-  "feedbackIntro": "Tell us what went wrong or what could be better.",
+  "feedbackIntro": "Describe what went wrong or what could be better.",
   "@feedbackIntro": {
     "description": "First line of the feedback form."
   },
@@ -3862,7 +3792,7 @@
   "@feedbackAttachLogs": {
     "description": "Switch: add the app's log to the report."
   },
-  "feedbackAttachLogsHint": "Helps us find the problem. Your recovery phrase, PIN and other secrets are removed first.",
+  "feedbackAttachLogsHint": "Logs help find the problem. The recovery phrase, PIN and other secrets are removed first.",
   "@feedbackAttachLogsHint": {
     "description": "Under the Attach diagnostic logs switch."
   },
@@ -3941,9 +3871,21 @@
   "@settingsAdvancedOptions": {
     "description": "Settings switch that shows the technical controls (network, node, epicbox server, transaction files, logs) across the app. Off by default."
   },
-  "settingsAdvancedOptionsSubtitle": "Network, node, epicbox server, files and logs",
+  "settingsAdvancedOptionsSubtitle": "Technical details, files and logs",
   "@settingsAdvancedOptionsSubtitle": {
-    "description": "Under the Advanced options switch: what it shows. epicbox is a proper name."
+    "description": "Tooltip of the Advanced options switch (its info icon)."
+  },
+  "settingsSectionPrivacy": "Privacy",
+  "@settingsSectionPrivacy": {
+    "description": "Settings section header above the status.btlabs.uk switch."
+  },
+  "settingsUseStatusSite": "Use status.btlabs.uk",
+  "@settingsUseStatusSite": {
+    "description": "Settings switch: read server health and node lists from the status.btlabs.uk monitor. Keep status.btlabs.uk as it is."
+  },
+  "settingsUseStatusSiteSubtitle": "Network status and information provided by status.btlabs.uk",
+  "@settingsUseStatusSiteSubtitle": {
+    "description": "Tooltip of the Use status.btlabs.uk switch (its info icon). Keep status.btlabs.uk as it is."
   },
   "txStepStarted": "Payment started",
   "@txStepStarted": {
@@ -4097,7 +4039,7 @@
   "@sendAddressIncomplete": {
     "description": "Send, step 1: the text looks like the start of an Epic address but is too short or lacks its server part."
   },
-  "sendAddressNotEpic": "This is not an Epic address.",
+  "sendAddressNotEpic": "This is not an Epicbox address.",
   "@sendAddressNotEpic": {
     "description": "Send, step 1: the text is not a valid Epic address for this network."
   },
@@ -4526,5 +4468,2979 @@
         "example": "Send some to someone"
       }
     }
+  },
+  "receiveTabEpicbox": "Epicbox",
+  "@receiveTabEpicbox": {
+    "description": "Receive, first tab: this wallet's epicbox address. epicbox is a proper name. Short: three tabs share one row on a phone."
+  },
+  "receiveTabTor": "Tor",
+  "@receiveTabTor": {
+    "description": "Receive, second tab (only when the app has Tor): this wallet's Tor address, an onion address. Tor is a proper name."
+  },
+  "receiveTabFile": "File",
+  "@receiveTabFile": {
+    "description": "Receive, last tab: accepting a payment file. Short: three tabs share one row on a phone."
+  },
+  "receiveTorAddressLabel": "Tor address",
+  "@receiveTorAddressLabel": {
+    "description": "Caption above the wallet's full Tor address (the onion address) on the Receive tab; a tap on the card copies it."
+  },
+  "receiveTorQrLabel": "QR code of your Tor address",
+  "@receiveTorQrLabel": {
+    "description": "Screen reader label of the QR code of the wallet's Tor address."
+  },
+  "torReceivingTitle": "Tor receiving",
+  "@torReceivingTitle": {
+    "description": "Title of the on/off switch for receiving payments over Tor, on the Receive tab and in Settings. Same words in both places."
+  },
+  "torHonestLine": "Tor receiving works while the app is open or briefly in the background.",
+  "@torHonestLine": {
+    "description": "The lines that describe Tor receiving, under the switch: only what is true. No time promises. The last sentence: the phone cuts the app's network when it leaves the screen, so a payment over Tor reaches the wallet only while the app is open; nothing waits for it elsewhere."
+  },
+  "torStateOff": "Tor receiving is off",
+  "@torStateOff": {
+    "description": "Tor status line on Receive: the switch is off, so other wallets cannot reach this one over Tor."
+  },
+  "torStateStarting": "Connecting to Tor… {percent}%",
+  "@torStateStarting": {
+    "description": "Tor status line while tor connects, with the percentage done. Also Send's status while it connects for a payment.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "torStatePublishing": "Publishing your Tor address…",
+  "@torStatePublishing": {
+    "description": "Tor status line: connected, the wallet's onion address is being made reachable."
+  },
+  "torStateReady": "Tor receiving is on",
+  "@torStateReady": {
+    "description": "Tor status line: other wallets can reach this one at its Tor address."
+  },
+  "torStateNotReachable": "Your Tor address is not reachable yet. {reason}",
+  "@torStateNotReachable": {
+    "description": "Tor status line: tor is connected but the wallet's own address cannot be reached; {reason} is one of the torFailure sentences.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "torFailureMissing": "Tor is not included in this app.",
+  "@torFailureMissing": {
+    "description": "Why Tor is not working: this build has no tor binary."
+  },
+  "torFailureStart": "Tor did not start.",
+  "@torFailureStart": {
+    "description": "Why Tor is not working: the tor program did not start."
+  },
+  "torFailureNetwork": "Could not reach the Tor network. Check the connection.",
+  "@torFailureNetwork": {
+    "description": "Why Tor is not working: no progress connecting (offline, or Tor blocked). The line under the switch already says Tor is blocked in some countries, so this does not repeat it."
+  },
+  "torFailureClock": "The phone's clock is wrong. Tor needs the right time.",
+  "@torFailureClock": {
+    "description": "Why Tor is not working: the device's clock is off, which Tor refuses."
+  },
+  "torFailureListener": "The wallet could not open its Tor address.",
+  "@torFailureListener": {
+    "description": "Why Tor is not working for receiving: the wallet's own Tor service did not start."
+  },
+  "torFailureStopped": "Tor stopped.",
+  "@torFailureStopped": {
+    "description": "Why Tor is not working: the tor program exited."
+  },
+  "torFailurePublish": "The Tor address could not be published.",
+  "@torFailurePublish": {
+    "description": "Why Tor is not working for receiving: the onion address was not published in time."
+  },
+  "torFailureKeys": "Tor did not accept the wallet's address key.",
+  "@torFailureKeys": {
+    "description": "Why Tor is not working for receiving: tor refused the wallet's onion key."
+  },
+  "sendOnionIncomplete": "This is not a complete Tor address. Copy it again from the recipient.",
+  "@sendOnionIncomplete": {
+    "description": "Send, step 1, and a contact's address: the text looks like a Tor (onion) address but its checksum fails: a typo or a cut."
+  },
+  "sendTorUnavailable": "This app cannot send over Tor, so a Tor address cannot be paid here.",
+  "@sendTorUnavailable": {
+    "description": "Send, step 1: the recipient is a Tor address but this build or platform has no Tor."
+  },
+  "sendOverTor": "Over Tor",
+  "@sendOverTor": {
+    "description": "Small label on the recipient card and the review when the payment goes over Tor (the address is an onion address)."
+  },
+  "sendTorConnectsOnSend": "Tor connects when you send.",
+  "@sendTorConnectsOnSend": {
+    "description": "Send, review: the recipient is a Tor address and tor is not running yet; it starts when Send is tapped."
+  },
+  "sendTorReady": "Ready to send over Tor",
+  "@sendTorReady": {
+    "description": "Send, review: tor is connected; the payment can go."
+  },
+  "sendTorReaching": "Reaching their wallet over Tor… This can take a while. Keep the app open.",
+  "@sendTorReaching": {
+    "description": "Send, review, while sending over Tor: the recipient's wallet is being contacted. No time promise."
+  },
+  "sendTorNotReached": "{days, plural, =1{Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most 1 day.} other{Their wallet was not reached over Tor. The amount is on hold until you cancel it, or for at most {days} days.}}",
+  "@sendTorNotReached": {
+    "description": "Send, review: the recipient's wallet was not reached over Tor; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. Try again and Cancel payment follow.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendTorNothingSent": "{reason} Nothing was sent.",
+  "@sendTorNothingSent": {
+    "description": "Send, review: tor did not connect before anything was sent; {reason} is one of the torFailure sentences.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTryAgain": "Try again",
+  "@sendTryAgain": {
+    "description": "Button: deliver the waiting payment again over Tor."
+  },
+  "sendCancelPayment": "Cancel payment",
+  "@sendCancelPayment": {
+    "description": "Button: cancel the waiting payment, freeing its coins."
+  },
+  "settingsSectionReceiving": "Receiving",
+  "@settingsSectionReceiving": {
+    "description": "Settings section header: how payments reach this wallet (Tor receiving)."
+  },
+  "homeAvailableToSpend": "Available to spend",
+  "@homeAvailableToSpend": {
+    "description": "Caption above Wallet's big figure: the spendable balance."
+  },
+  "homeTileWaitingSender": "Waiting for sender",
+  "@homeTileWaitingSender": {
+    "description": "Balance tile label: payments offered to this wallet that are not in a block yet (awaiting finalization). 1 to 3 words."
+  },
+  "homeTileLocked": "Locked in sends",
+  "@homeTileLocked": {
+    "description": "Balance tile label: coins a send in progress holds until it confirms. 1 to 3 words."
+  },
+  "homeTileMaturing": "Rewards maturing",
+  "@homeTileMaturing": {
+    "description": "Balance tile label: mining rewards not spendable yet. 1 to 3 words."
+  },
+  "homeTileTotal": "Total",
+  "@homeTileTotal": {
+    "description": "Balance tile label: the whole balance, spendable and pending together."
+  },
+  "homeViewAll": "View all {count}",
+  "@homeViewAll": {
+    "description": "Button beside Recent activity: opens History. {count} is the number of payments.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "34"
+      }
+    }
+  },
+  "homeDestActivity": "Activity",
+  "@homeDestActivity": {
+    "description": "Home destination tile: the payment history."
+  },
+  "homeDestOutputs": "Outputs",
+  "@homeDestOutputs": {
+    "description": "Home destination tile: the Outputs screen (the pieces the balance is made of)."
+  },
+  "txStatusReceived": "Received",
+  "@txStatusReceived": {
+    "description": "Status word of a completed incoming payment or mining reward in lists."
+  },
+  "txStatusSent": "Sent",
+  "@txStatusSent": {
+    "description": "Status word of a completed outgoing payment in lists."
+  },
+  "sendPinReason": "Enter the PIN to send {amount}.",
+  "@sendPinReason": {
+    "description": "The PIN prompt's reason right before a send is posted. {amount} is the exact amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "sendFilePinReason": "Enter the PIN to make a payment file for {amount}.",
+  "@sendFilePinReason": {
+    "description": "The PIN prompt's reason right before a payment file is made, which locks the coins. {amount} is the exact amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "outputsTitle": "Outputs",
+  "@outputsTitle": {
+    "description": "Outputs screen title and Settings row title."
+  },
+  "outputsSpendable": "Spendable",
+  "@outputsSpendable": {
+    "description": "Outputs tile and filter: outputs that can be spent now."
+  },
+  "outputsConfirming": "Confirming",
+  "@outputsConfirming": {
+    "description": "Outputs tile and filter: outputs waiting for confirmations."
+  },
+  "outputsLockedTile": "Locked in sends",
+  "@outputsLockedTile": {
+    "description": "Outputs tile: outputs a send in progress spends."
+  },
+  "outputsImmature": "Immature",
+  "@outputsImmature": {
+    "description": "Outputs tile: mining rewards not yet spendable."
+  },
+  "outputsCount": "{count, plural, =1{1 output} other{{count} outputs}}",
+  "@outputsCount": {
+    "description": "Under a tile value: how many outputs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsSplitButton": "Split…",
+  "@outputsSplitButton": {
+    "description": "Button: open the Split sheet."
+  },
+  "outputsConsolidateButton": "Consolidate…",
+  "@outputsConsolidateButton": {
+    "description": "Button: open the Consolidate sheet."
+  },
+  "outputsSplitNeeds": "Split needs at least 1 EPIC spendable.",
+  "@outputsSplitNeeds": {
+    "description": "Caption under the buttons: why Split is disabled."
+  },
+  "outputsConsolidateNeeds": "Consolidate needs at least 2 spendable outputs.",
+  "@outputsConsolidateNeeds": {
+    "description": "Caption under the buttons: why Consolidate is disabled."
+  },
+  "outputsWaitLocked": "Wait until the send in progress confirms (about 3 blocks).",
+  "@outputsWaitLocked": {
+    "description": "Caption under the buttons: a send is in progress."
+  },
+  "outputsStrategy": "Strategy for sends",
+  "@outputsStrategy": {
+    "description": "Row: which outputs a send spends."
+  },
+  "outputsSmallest": "Smallest",
+  "@outputsSmallest": {
+    "description": "Strategy name."
+  },
+  "outputsAll": "All",
+  "@outputsAll": {
+    "description": "Strategy name and filter."
+  },
+  "outputsSmallestText": "Spends the fewest small outputs; the rest of the balance stays spendable while the change confirms.",
+  "@outputsSmallestText": {
+    "description": "Strategy explanation, one line."
+  },
+  "outputsAllText": "Spends every spendable output and returns one change output. Everything is locked until it confirms; fewer, larger outputs afterwards.",
+  "@outputsAllText": {
+    "description": "Strategy explanation, one line."
+  },
+  "outputsSplitChange": "Split change",
+  "@outputsSplitChange": {
+    "description": "Row with a switch: split the change of a send."
+  },
+  "outputsSplitChangeText": "When few outputs would be left",
+  "@outputsSplitChangeText": {
+    "description": "Caption under the Split change switch."
+  },
+  "outputsFilterAll": "All {count}",
+  "@outputsFilterAll": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterSpendable": "Spendable {count}",
+  "@outputsFilterSpendable": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterConfirming": "Confirming {count}",
+  "@outputsFilterConfirming": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterLocked": "Locked {count}",
+  "@outputsFilterLocked": {
+    "description": "Filter segment with a count, shown only when any output is locked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsShowSpent": "Show spent",
+  "@outputsShowSpent": {
+    "description": "Toggle: list outputs already spent."
+  },
+  "outputsHideSpent": "Hide spent",
+  "@outputsHideSpent": {
+    "description": "Toggle: hide outputs already spent."
+  },
+  "outputsWordSpendable": "Spendable",
+  "@outputsWordSpendable": {
+    "description": "Status word of an output."
+  },
+  "outputsWordConfirming": "Confirming",
+  "@outputsWordConfirming": {
+    "description": "Status word of an output."
+  },
+  "outputsWordFinalizing": "Awaiting finalization",
+  "@outputsWordFinalizing": {
+    "description": "Status word of an output."
+  },
+  "outputsWordImmature": "Immature",
+  "@outputsWordImmature": {
+    "description": "Status word of an output."
+  },
+  "outputsWordMining": "Mining",
+  "@outputsWordMining": {
+    "description": "Status word of an output."
+  },
+  "outputsWordLocked": "Locked",
+  "@outputsWordLocked": {
+    "description": "Status word of an output."
+  },
+  "outputsWordSpent": "Spent",
+  "@outputsWordSpent": {
+    "description": "Status word of an output."
+  },
+  "outputsMeanSpendable": "Can be spent now.",
+  "@outputsMeanSpendable": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanConfirming": "Needs {need} confirmations before it can be spent.",
+  "@outputsMeanConfirming": {
+    "description": "One line in the output sheet.",
+    "placeholders": {
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsMeanFinalizing": "Waiting for the sender to finish the payment.",
+  "@outputsMeanFinalizing": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanImmature": "A mining reward. It can be spent after a delay.",
+  "@outputsMeanImmature": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanMining": "A mining reward not confirmed yet.",
+  "@outputsMeanMining": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanLocked": "Being spent by a send in progress.",
+  "@outputsMeanLocked": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanSpent": "Already spent.",
+  "@outputsMeanSpent": {
+    "description": "One line in the output sheet."
+  },
+  "outputsNoteReceived": "Received {date}",
+  "@outputsNoteReceived": {
+    "description": "Row note: when the output was received.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsNoteSend": "Send to {who}",
+  "@outputsNoteSend": {
+    "description": "Row note on a locked output: the send that holds it.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsNoteSendPlain": "Send in progress",
+  "@outputsNoteSendPlain": {
+    "description": "Row note on a locked output when the send is not known."
+  },
+  "outputsFactHeight": "Height",
+  "@outputsFactHeight": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactConfirmations": "Confirmations",
+  "@outputsFactConfirmations": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactTransaction": "Transaction",
+  "@outputsFactTransaction": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactCommitment": "Commitment",
+  "@outputsFactCommitment": {
+    "description": "Output sheet label above the full commitment."
+  },
+  "outputsCopy": "Copy",
+  "@outputsCopy": {
+    "description": "Button: copy the commitment."
+  },
+  "outputsCopied": "Commitment copied",
+  "@outputsCopied": {
+    "description": "Notice: the commitment was copied."
+  },
+  "outputsEmpty": "No outputs yet",
+  "@outputsEmpty": {
+    "description": "Empty state title."
+  },
+  "outputsEmptyHint": "The first payment received makes one. Receive shows the address.",
+  "@outputsEmptyHint": {
+    "description": "Empty state hint."
+  },
+  "outputsNoMatch": "No outputs in this view",
+  "@outputsNoMatch": {
+    "description": "Empty list under a filter."
+  },
+  "outputsRetry": "Retry",
+  "@outputsRetry": {
+    "description": "Button: load the outputs again."
+  },
+  "outputsSettingsSubtitle": "{count, plural, =1{1 output · {strategy}} other{{count} outputs · {strategy}}}",
+  "@outputsSettingsSubtitle": {
+    "description": "Settings row subtitle: output count and strategy name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "strategy": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsCancel": "Cancel",
+  "@outputsCancel": {
+    "description": "Button: close a sheet."
+  },
+  "outputsSplitTitle": "Split outputs",
+  "@outputsSplitTitle": {
+    "description": "Sheet title."
+  },
+  "outputsSplitText": "Spends {spent} ({amount}) and makes {made} of about {each} each. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then.",
+  "@outputsSplitText": {
+    "description": "Split sheet paragraph. {spent} and {made} are counts such as \"3 outputs\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "each": {
+        "type": "String"
+      },
+      "made": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsToMake": "Outputs to make",
+  "@outputsToMake": {
+    "description": "Stepper label in the Split sheet."
+  },
+  "outputsStepperHint": "2 to 10",
+  "@outputsStepperHint": {
+    "description": "Stepper range hint."
+  },
+  "outputsFactFee": "Network fee",
+  "@outputsFactFee": {
+    "description": "Sheet fact."
+  },
+  "outputsFactEach": "Each output",
+  "@outputsFactEach": {
+    "description": "Sheet fact: value of each new output."
+  },
+  "outputsFactAbout": "about {amount}",
+  "@outputsFactAbout": {
+    "description": "A value with \"about\" in front.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsFactLocked": "Locked",
+  "@outputsFactLocked": {
+    "description": "Sheet fact: what gets locked and for how long."
+  },
+  "outputsFactLockedValue": "{amount}, about 3 blocks",
+  "@outputsFactLockedValue": {
+    "description": "Sheet fact value.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsNothingSpendable": "Nothing stays spendable meanwhile.",
+  "@outputsNothingSpendable": {
+    "description": "Warning line in the sheets."
+  },
+  "outputsMinEach": "Each output must be at least 0.5 EPIC.",
+  "@outputsMinEach": {
+    "description": "Warning line: Split needs bigger outputs."
+  },
+  "outputsSplitInto": "Split into {count}",
+  "@outputsSplitInto": {
+    "description": "Button in the Split sheet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsConsolidateTitle": "Consolidate outputs",
+  "@outputsConsolidateTitle": {
+    "description": "Sheet title."
+  },
+  "outputsConsolidateText": "Spends {spent} ({amount}) and makes one output of {result}. A normal network transaction to this wallet, confirmed after 3 blocks like any send; everything spendable is locked until then. The next send spends one output, so its fee is the smallest.",
+  "@outputsConsolidateText": {
+    "description": "Consolidate sheet paragraph. {spent} is a count such as \"3 outputs\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsConsolidateAction": "Consolidate",
+  "@outputsConsolidateAction": {
+    "description": "Button in the Consolidate sheet."
+  },
+  "outputsSplitPin": "Confirm with your PIN to split outputs",
+  "@outputsSplitPin": {
+    "description": "Reason shown in the PIN prompt."
+  },
+  "outputsConsolidatePin": "Confirm with your PIN to consolidate outputs",
+  "@outputsConsolidatePin": {
+    "description": "Reason shown in the PIN prompt."
+  },
+  "outputsSplitStarted": "Split started: {count} outputs, confirming in about 3 blocks",
+  "@outputsSplitStarted": {
+    "description": "Notice after a split was posted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsConsolidateStarted": "Consolidate started: one output, confirming in about 3 blocks",
+  "@outputsConsolidateStarted": {
+    "description": "Notice after a consolidation was posted."
+  },
+  "outputsAdvanced": "Advanced",
+  "@outputsAdvanced": {
+    "description": "Outputs screen: head of the section under the table that holds Split, Consolidate, the strategy and Split change."
+  },
+  "outputsColState": "State",
+  "@outputsColState": {
+    "description": "Output table header: the column with each output's state mark, word and note. One word."
+  },
+  "outputsColValue": "Value",
+  "@outputsColValue": {
+    "description": "Output table header: the column with each output's amount."
+  },
+  "outputsColConfirmations": "Confirmations",
+  "@outputsColConfirmations": {
+    "description": "Output table header: the column with an output's confirmations out of the needed, e.g. 1 / 3. The column is narrow: keep it to one short word."
+  },
+  "homePendingShort": "{amount} stays locked until the recipient's wallet answers.",
+  "@homePendingShort": {
+    "description": "One line under the pending-sends card's title: the locked amount and what it waits for. {amount} is the total of the waiting sends.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "contactsSearchHint": "Name or address",
+  "@contactsSearchHint": {
+    "description": "Contacts: the search field's hint."
+  },
+  "contactsEmptyTitle": "No contacts yet",
+  "@contactsEmptyTitle": {
+    "description": "Contacts: the empty list's heading."
+  },
+  "contactsEmptyCaption": "A contact is a name for an address.",
+  "@contactsEmptyCaption": {
+    "description": "Contacts: one line under the empty list's heading."
+  },
+  "contactsNoMatchQuery": "No contact matches \"{query}\"",
+  "@contactsNoMatchQuery": {
+    "description": "Contacts: no contact matches the search text.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsSendAction": "Send",
+  "@contactsSendAction": {
+    "description": "Contact sheet: opens Send with this contact as the recipient."
+  },
+  "contactsEditAction": "Edit",
+  "@contactsEditAction": {
+    "description": "Contact sheet: opens the contact's edit screen."
+  },
+  "contactsAddressHeading": "Address",
+  "@contactsAddressHeading": {
+    "description": "Contact sheet: label over the full address."
+  },
+  "contactsNoteHeading": "Note",
+  "@contactsNoteHeading": {
+    "description": "Contact sheet: label over the contact's note."
+  },
+  "contactsShowCode": "Show code",
+  "@contactsShowCode": {
+    "description": "Contact sheet: shows the address as a QR code."
+  },
+  "contactsHideCode": "Hide code",
+  "@contactsHideCode": {
+    "description": "Contact sheet: hides the QR code again."
+  },
+  "contactsQrLabel": "QR code of {name}'s address",
+  "@contactsQrLabel": {
+    "description": "Contact sheet: screen reader label of the QR code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsDeleteConfirmBody": "Payments to this address show the address instead of the name after this.",
+  "@contactsDeleteConfirmBody": {
+    "description": "Contact delete confirm: what changes after deleting."
+  },
+  "contactsDeleted": "{name} deleted.",
+  "@contactsDeleted": {
+    "description": "Notice after a contact was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsCopied": "Address copied.",
+  "@contactsCopied": {
+    "description": "Notice after the contact's address was copied."
+  },
+  "invoicesNewRequest": "New request",
+  "@invoicesNewRequest": {
+    "description": "Invoices: app bar action that opens the request form."
+  },
+  "invoicesSegmentSent": "Sent",
+  "@invoicesSegmentSent": {
+    "description": "Invoices: segment with the requests this wallet sent."
+  },
+  "invoicesSegmentCount": "{label}, {count, plural, =0{none} =1{1 item} other{{count} items}}",
+  "@invoicesSegmentCount": {
+    "description": "Invoices: screen reader text of a segment with its count.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoicesToPayEmpty": "No invoices to pay",
+  "@invoicesToPayEmpty": {
+    "description": "Invoices: empty To pay segment, heading."
+  },
+  "invoicesToPayEmptyCaption": "Services on your trusted list can bill this wallet. Each invoice waits here for your approval.",
+  "@invoicesToPayEmptyCaption": {
+    "description": "Invoices: empty To pay segment, caption."
+  },
+  "invoicesSentEmpty": "No requests sent",
+  "@invoicesSentEmpty": {
+    "description": "Invoices: empty Sent segment, heading."
+  },
+  "invoicesSentEmptyCaption": "A request asks someone to pay you an amount.",
+  "@invoicesSentEmptyCaption": {
+    "description": "Invoices: empty Sent segment, caption."
+  },
+  "invoicesWaitingPayment": "Waiting for payment",
+  "@invoicesWaitingPayment": {
+    "description": "Invoices, Sent row: a request still waiting, before its time left."
+  },
+  "invoicesExpires": "Expires",
+  "@invoicesExpires": {
+    "description": "Invoice review: label of the expiry row."
+  },
+  "invoicesUntil": "until {time}",
+  "@invoicesUntil": {
+    "description": "Invoice review: the clock time an invoice expires.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesMessage": "Message",
+  "@invoicesMessage": {
+    "description": "Invoice review: label of the service's message."
+  },
+  "invoicesFrom": "From",
+  "@invoicesFrom": {
+    "description": "Invoice review: label of the service's full address."
+  },
+  "invoicesPaysFrom": "Pays from",
+  "@invoicesPaysFrom": {
+    "description": "Invoice review: label of the balance the payment comes from."
+  },
+  "invoicesAvailable": "Available to spend {amount}",
+  "@invoicesAvailable": {
+    "description": "Invoice review: the spendable balance.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesShort": "Not enough to pay. {amount} short.",
+  "@invoicesShort": {
+    "description": "Invoice review: the invoice is more than the spendable balance.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesCheckNode": "Node",
+  "@invoicesCheckNode": {
+    "description": "Invoice review: the node check's label."
+  },
+  "invoicesCheckEpicbox": "Epicbox",
+  "@invoicesCheckEpicbox": {
+    "description": "Invoice review: the epicbox check's label."
+  },
+  "invoicesNodeOk": "Responding",
+  "@invoicesNodeOk": {
+    "description": "Invoice review: the node answered."
+  },
+  "invoicesNodeDown": "Not responding",
+  "@invoicesNodeDown": {
+    "description": "Invoice review: the node did not answer."
+  },
+  "invoicesEpicboxOk": "Connected",
+  "@invoicesEpicboxOk": {
+    "description": "Invoice review: the epicbox listener is connected."
+  },
+  "invoicesEpicboxDown": "Not connected",
+  "@invoicesEpicboxDown": {
+    "description": "Invoice review: the epicbox listener is not connected."
+  },
+  "invoicesSendRequest": "Send request",
+  "@invoicesSendRequest": {
+    "description": "Request form: the button that sends the request."
+  },
+  "invoicesRequestSummary": "{payer} is asked to pay {amount}. The request expires in 24 h.",
+  "@invoicesRequestSummary": {
+    "description": "Request form: summary above Send request.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesRequestHowTitle": "Before you request",
+  "@invoicesRequestHowTitle": {
+    "description": "Request form: heading of what the payer must do first."
+  },
+  "netStatusNode": "Node",
+  "@netStatusNode": {
+    "description": "Status card row title: the node the wallet uses."
+  },
+  "netStatusEpicbox": "Epicbox",
+  "@netStatusEpicbox": {
+    "description": "Status card row title: the Epicbox relay."
+  },
+  "netStatusTor": "Tor",
+  "@netStatusTor": {
+    "description": "Status card row title: Tor on the phone."
+  },
+  "netStatusSynced": "Synced",
+  "@netStatusSynced": {
+    "description": "Status card: the node is at the chain tip."
+  },
+  "netStatusSyncing": "Syncing",
+  "@netStatusSyncing": {
+    "description": "Status card: the wallet is syncing with the node, no percent known."
+  },
+  "netStatusSyncingPercent": "Syncing {percent} %",
+  "@netStatusSyncingPercent": {
+    "description": "Status card: syncing with a percent.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "netStatusConnecting": "Connecting",
+  "@netStatusConnecting": {
+    "description": "Status card: no answer yet."
+  },
+  "netStatusBehind": "{count, plural, one{Behind {count}} other{Behind {count}}}",
+  "@netStatusBehind": {
+    "description": "Status card: the node is {count} blocks behind the network.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "netStatusOffline": "Offline",
+  "@netStatusOffline": {
+    "description": "Status card: the service does not answer."
+  },
+  "netStatusOnline": "Online",
+  "@netStatusOnline": {
+    "description": "Status card: the Epicbox relay is connected."
+  },
+  "netStatusOff": "Off",
+  "@netStatusOff": {
+    "description": "Status card: the service is turned off."
+  },
+  "netStatusOn": "On",
+  "@netStatusOn": {
+    "description": "Status card: Tor is connected."
+  },
+  "netStatusFailed": "Failed",
+  "@netStatusFailed": {
+    "description": "Status card: Tor stopped with an error."
+  },
+  "netStatusStarting": "Starting {percent} %",
+  "@netStatusStarting": {
+    "description": "Status card: Tor is starting, percent done.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "netStatusTestHost": "{network} · {host}",
+  "@netStatusTestHost": {
+    "description": "Status card host line on a test network: the network name, then the host.",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netStatusTitle": "Network status",
+  "@netStatusTitle": {
+    "description": "Screen reader name of the status card."
+  },
+  "netStatusOpenHint": "Shows the servers",
+  "@netStatusOpenHint": {
+    "description": "Screen reader hint on a status card row."
+  },
+  "serverNodeTitle": "Node",
+  "@serverNodeTitle": {
+    "description": "Node picker sheet title."
+  },
+  "serverEpicboxTitle": "Epicbox",
+  "@serverEpicboxTitle": {
+    "description": "Epicbox picker sheet title."
+  },
+  "serverSearchHint": "Find or type a node address",
+  "@serverSearchHint": {
+    "description": "Node picker search field."
+  },
+  "serverUseAddress": "Use {address}",
+  "@serverUseAddress": {
+    "description": "Row offering a typed node address that matches no list row.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "serverTesting": "Testing…",
+  "@serverTesting": {
+    "description": "While a typed node address is being tested."
+  },
+  "serverTestAnswer": "Block {height} · v{version}",
+  "@serverTestAnswer": {
+    "description": "The typed node answered: its block and version.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverTestFailed": "No answer. {error}",
+  "@serverTestFailed": {
+    "description": "The typed node did not answer; {error} says why.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "serverMyNodes": "My nodes",
+  "@serverMyNodes": {
+    "description": "Node picker section head: starred and typed nodes."
+  },
+  "serverPublicNodes": "Public nodes",
+  "@serverPublicNodes": {
+    "description": "Node picker section head: public nodes."
+  },
+  "serverPublicRelays": "Public servers",
+  "@serverPublicRelays": {
+    "description": "Epicbox picker section head: public relays."
+  },
+  "serverHealthUnknown": "status.btlabs.uk not reachable; health unknown",
+  "@serverHealthUnknown": {
+    "description": "Caption under the lists when the monitor did not answer."
+  },
+  "serverAtTip": "at tip",
+  "@serverAtTip": {
+    "description": "Node row: the node is at the network tip."
+  },
+  "serverBehindShort": "−{count}",
+  "@serverBehindShort": {
+    "description": "Node row: blocks behind the tip, as a short number with a minus sign.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "serverBehindLabel": "{count, plural, one{{count} block behind} other{{count} blocks behind}}",
+  "@serverBehindLabel": {
+    "description": "Screen reader: the node is behind the tip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serverAddMine": "Add to my nodes",
+  "@serverAddMine": {
+    "description": "Star button: add the node to My nodes."
+  },
+  "serverRemoveMine": "Remove from my nodes",
+  "@serverRemoveMine": {
+    "description": "Star button: remove the node from My nodes."
+  },
+  "serverNotResponding": "Not responding",
+  "@serverNotResponding": {
+    "description": "Row: the server does not answer the monitor."
+  },
+  "serverHealthy": "Healthy",
+  "@serverHealthy": {
+    "description": "Screen reader: the monitor saw the server healthy."
+  },
+  "serverDegraded": "Degraded",
+  "@serverDegraded": {
+    "description": "Screen reader: the monitor saw the server answer but lag or misbehave."
+  },
+  "serverHealthNone": "Health unknown",
+  "@serverHealthNone": {
+    "description": "Screen reader: no health known for the server."
+  },
+  "serverCurrent": "Current",
+  "@serverCurrent": {
+    "description": "Row trailing word: the server in use."
+  },
+  "serverDefault": "Default",
+  "@serverDefault": {
+    "description": "Tag on the default Epicbox relay."
+  },
+  "serverLatency": "{ms} ms",
+  "@serverLatency": {
+    "description": "Latency in milliseconds, measured by the monitor.",
+    "placeholders": {
+      "ms": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUptime": "{percent} % up",
+  "@serverUptime": {
+    "description": "Relay uptime over the last day.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "serverSwitchTo": "Switch to {host}",
+  "@serverSwitchTo": {
+    "description": "Confirm strip button: switch to the chosen server.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNodeSwitchNote": "The wallet reconnects. Balances are checked again against the new node.",
+  "@serverNodeSwitchNote": {
+    "description": "Confirm strip caption: what switching the node does."
+  },
+  "serverRelayWarning": "Your address includes this server. Switching changes your address; senders need the new one.",
+  "@serverRelayWarning": {
+    "description": "Epicbox picker warning above the list."
+  },
+  "serverRelaySwitchNote": "Your address changes; senders need the new one.",
+  "@serverRelaySwitchNote": {
+    "description": "Epicbox confirm strip caption."
+  },
+  "serverOtherRelay": "Other server, host or host:port",
+  "@serverOtherRelay": {
+    "description": "Epicbox picker field for a relay not in the list."
+  },
+  "serverFactHeight": "Height",
+  "@serverFactHeight": {
+    "description": "Current node card label: the node's block height."
+  },
+  "serverFactVersion": "Version",
+  "@serverFactVersion": {
+    "description": "Current node card label: the node's version."
+  },
+  "serverFactPeers": "Peers",
+  "@serverFactPeers": {
+    "description": "Current node card label: peers the node is connected to."
+  },
+  "serverFactUptime": "Uptime 24 h",
+  "@serverFactUptime": {
+    "description": "Current node card label: uptime over the last 24 hours."
+  },
+  "serverHeightAtTip": "{height} · at tip",
+  "@serverHeightAtTip": {
+    "description": "Current node card: height and at tip.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNodesAgree": "Nodes agree on {height}",
+  "@serverNodesAgree": {
+    "description": "Directory line: the height the nodes agree on.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNodesUp": "{total, plural, one{{up} of {total} node up} other{{up} of {total} nodes up}}",
+  "@serverNodesUp": {
+    "description": "Directory line: healthy nodes of all nodes.",
+    "placeholders": {
+      "up": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "serverLastBlockSeconds": "{seconds, plural, one{last block {seconds} s ago} other{last block {seconds} s ago}}",
+  "@serverLastBlockSeconds": {
+    "description": "Directory line: age of the last block in seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "serverLastBlockMinutes": "{minutes, plural, one{last block {minutes} min ago} other{last block {minutes} min ago}}",
+  "@serverLastBlockMinutes": {
+    "description": "Directory line: age of the last block in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "serverCheckedAt": "status.btlabs.uk, checked {time}",
+  "@serverCheckedAt": {
+    "description": "Directory source line with the time of the monitor's last check.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "serverRowLabel": "{host}, {facts}",
+  "@serverRowLabel": {
+    "description": "Screen reader label of a server row: host, then its facts.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "facts": {
+        "type": "String"
+      }
+    }
+  },
+  "methodEpicbox": "Epicbox",
+  "@methodEpicbox": {
+    "description": "Method name on Send and Receive segments."
+  },
+  "methodHttp": "HTTP",
+  "@methodHttp": {
+    "description": "Method name: straight to the other wallet over HTTP."
+  },
+  "methodTor": "Tor",
+  "@methodTor": {
+    "description": "Method name: straight to the other wallet over Tor."
+  },
+  "methodFile": "File",
+  "@methodFile": {
+    "description": "Method name: a transaction file handed over by hand."
+  },
+  "methodArtCaptionEpicbox": "Epicbox server holds it",
+  "@methodArtCaptionEpicbox": {
+    "description": "Caption under the Epicbox picture, a few words, shown in capitals."
+  },
+  "methodArtCaptionHttp": "Straight to their wallet",
+  "@methodArtCaptionHttp": {
+    "description": "Caption under the HTTP picture, a few words, shown in capitals."
+  },
+  "methodArtCaptionTor": "Straight, through Tor",
+  "@methodArtCaptionTor": {
+    "description": "Caption under the Tor picture, a few words, shown in capitals."
+  },
+  "methodArtCaptionFile": "File out, response back",
+  "@methodArtCaptionFile": {
+    "description": "Caption under the File picture, a few words, shown in capitals."
+  },
+  "methodArtLabelEpicbox": "Epicbox: the payment goes to the Epicbox server, which holds it until the recipient's wallet is back",
+  "@methodArtLabelEpicbox": {
+    "description": "Screen reader label of the Epicbox picture."
+  },
+  "methodArtLabelHttp": "HTTP: the payment goes straight to the recipient's wallet, which must be open",
+  "@methodArtLabelHttp": {
+    "description": "Screen reader label of the HTTP picture."
+  },
+  "methodArtLabelTor": "Tor: the payment goes straight to the recipient's wallet, routed through the Tor network",
+  "@methodArtLabelTor": {
+    "description": "Screen reader label of the Tor picture."
+  },
+  "methodArtLabelFile": "File: a transaction file is handed over, a response file comes back, then the sender finalizes",
+  "@methodArtLabelFile": {
+    "description": "Screen reader label of the File picture."
+  },
+  "methodSendEpicboxTitle": "The recipient can be offline.",
+  "@methodSendEpicboxTitle": {
+    "description": "Send strip title for Epicbox."
+  },
+  "methodSendEpicboxLine": "The Epicbox server holds the payment until they open their wallet.",
+  "@methodSendEpicboxLine": {
+    "description": "Send strip line for Epicbox."
+  },
+  "methodSendHttpTitle": "Straight to their wallet.",
+  "@methodSendHttpTitle": {
+    "description": "Send strip title for HTTP."
+  },
+  "methodSendHttpLine": "It must be open and reachable at its HTTP address.",
+  "@methodSendHttpLine": {
+    "description": "Send strip line for HTTP."
+  },
+  "methodSendTorTitle": "Straight to their wallet, over Tor.",
+  "@methodSendTorTitle": {
+    "description": "Send strip title for Tor."
+  },
+  "methodSendTorLine": "Slower and more private. Their wallet must be open.",
+  "@methodSendTorLine": {
+    "description": "Send strip line for Tor."
+  },
+  "methodSendFileTitle": "No connection needed.",
+  "@methodSendFileTitle": {
+    "description": "Send strip title for File."
+  },
+  "methodSendFileLine": "Hand the file over, get their response file back, then finalize it here.",
+  "@methodSendFileLine": {
+    "description": "Send strip line for File."
+  },
+  "methodReceiveEpicboxTitle": "Share it to get paid.",
+  "@methodReceiveEpicboxTitle": {
+    "description": "Receive strip title for Epicbox."
+  },
+  "methodReceiveEpicboxLine": "Works while the wallet is closed: the Epicbox server holds payments until it is back.",
+  "@methodReceiveEpicboxLine": {
+    "description": "Receive strip line for Epicbox."
+  },
+  "methodReceiveTorTitle": "Slower and more private.",
+  "@methodReceiveTorTitle": {
+    "description": "Receive strip title for Tor."
+  },
+  "methodReceiveTorLine": "Works only while the app is open or briefly in the background.",
+  "@methodReceiveTorLine": {
+    "description": "Receive strip line for Tor."
+  },
+  "methodReceiveFileTitle": "Hand a file back and forth.",
+  "@methodReceiveFileTitle": {
+    "description": "Receive strip title for File."
+  },
+  "methodReceiveFileLine": "Works with no connection between the wallets.",
+  "@methodReceiveFileLine": {
+    "description": "Receive strip line for File."
+  },
+  "methodAddressKindsTooltip": "Address kinds",
+  "@methodAddressKindsTooltip": {
+    "description": "Tooltip of the ? beside the address shape under Send's To field; opens help on address kinds."
+  },
+  "sendMethodLabel": "Method",
+  "@sendMethodLabel": {
+    "description": "Screen reader name of Send's method selector, and the review row naming the method."
+  },
+  "sendToLabel": "To",
+  "@sendToLabel": {
+    "description": "Label of Send's recipient field."
+  },
+  "sendToHint": "Address or contact",
+  "@sendToHint": {
+    "description": "Placeholder of Send's recipient field."
+  },
+  "sendSwitchedHttp": "Over HTTP",
+  "@sendSwitchedHttp": {
+    "description": "Tag beside the To label for 3 s after the method moved to HTTP because of the address."
+  },
+  "sendSwitchedEpicbox": "Via Epicbox",
+  "@sendSwitchedEpicbox": {
+    "description": "Tag beside the To label for 3 s after the method moved to Epicbox because of the address."
+  },
+  "sendSwitchedTorAnnounce": "Tor address. Method set to Tor.",
+  "@sendSwitchedTorAnnounce": {
+    "description": "Read out when a Tor address moved the method to Tor."
+  },
+  "sendSwitchedHttpAnnounce": "HTTP address. Method set to HTTP.",
+  "@sendSwitchedHttpAnnounce": {
+    "description": "Read out when an HTTP address moved the method to HTTP."
+  },
+  "sendSwitchedEpicboxAnnounce": "Epicbox address. Method set to Epicbox.",
+  "@sendSwitchedEpicboxAnnounce": {
+    "description": "Read out when an Epicbox address moved the method to Epicbox."
+  },
+  "sendReviewMethodHttp": "HTTP, straight to their wallet",
+  "@sendReviewMethodHttp": {
+    "description": "Review, Method row for an HTTP send."
+  },
+  "sendCancelRuleEpicbox": "Can be cancelled while it waits for the recipient.",
+  "@sendCancelRuleEpicbox": {
+    "description": "Review caption: when an Epicbox send can be cancelled."
+  },
+  "sendCancelRuleDirect": "Cannot be cancelled once their wallet accepts it.",
+  "@sendCancelRuleDirect": {
+    "description": "Review caption: an HTTP or Tor send cannot be cancelled once the other wallet accepted it."
+  },
+  "sendCancelRuleFile": "Can be cancelled until the response file is finalized.",
+  "@sendCancelRuleFile": {
+    "description": "Caption on the payment file step: when a file payment can be cancelled."
+  },
+  "sendHttpReaching": "Reaching their wallet… Keep the app open.",
+  "@sendHttpReaching": {
+    "description": "Send, review: an HTTP send is under way."
+  },
+  "sendDeliveredWaitingBlock": "Delivered · Waiting for a block",
+  "@sendDeliveredWaitingBlock": {
+    "description": "Send tracker and payment details: an HTTP or Tor send the other wallet accepted, not in a block yet."
+  },
+  "sendHttpAddressShape": "An HTTP address starts with http:// or https://.",
+  "@sendHttpAddressShape": {
+    "description": "Send: the text under the HTTP method is not a web address."
+  },
+  "sendPlainHttpTitle": "Not encrypted. Send anyway?",
+  "@sendPlainHttpTitle": {
+    "description": "Dialog title before a send over plain http to another device."
+  },
+  "sendPlainHttpBody": "Plain HTTP to another device. Anyone on the way can read the transaction. An https:// address is encrypted.",
+  "@sendPlainHttpBody": {
+    "description": "Dialog text before a send over plain http to another device."
+  },
+  "sendCancelPossibleWhileWaiting": "Possible while the payment waits for the recipient.",
+  "@sendCancelPossibleWhileWaiting": {
+    "description": "Payment details: caption under Cancel payment."
+  },
+  "receiveEpicboxCaption": "When reading it out, check the first six and last six characters.",
+  "@receiveEpicboxCaption": {
+    "description": "Receive, Epicbox tab: caption under the address."
+  },
+  "receiveTorCaption": "Some wallets show the address without .onion; both are the same address.",
+  "@receiveTorCaption": {
+    "description": "Receive, Tor tab: caption under the address."
+  },
+  "sendHttpNotReached": "{days, plural, =1{Their wallet was not reached. The amount is on hold until you cancel it, or for at most 1 day.} other{Their wallet was not reached. The amount is on hold until you cancel it, or for at most {days} days.}}",
+  "@sendHttpNotReached": {
+    "description": "Send, review: the recipient's wallet was not reached over HTTP; the payment is kept with its coins on hold until it is cancelled, and cancels itself after {days} days. Try again and Cancel payment follow.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvActFrom": "Invoice from {label}",
+  "@deskInvActFrom": {
+    "description": "Activity row title of an invoice you paid; label is your name for the service.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvActFilter": "Invoices",
+  "@deskInvActFilter": {
+    "description": "Activity filter: requests you sent and invoices you paid."
+  },
+  "deskInvActBlock": "Invoice",
+  "@deskInvActBlock": {
+    "description": "Section title in a transaction's details: the request or invoice behind it."
+  },
+  "deskInvActOpen": "Open in Invoices",
+  "@deskInvActOpen": {
+    "description": "Link from a transaction to its invoice on the Invoices page."
+  },
+  "deskInvActBilledBy": "Billed by",
+  "@deskInvActBilledBy": {
+    "description": "Detail label: the service that sent the invoice."
+  },
+  "deskInvActOverviewTitle": "Invoices",
+  "@deskInvActOverviewTitle": {
+    "description": "Overview card title: invoices to pay and requests waiting."
+  },
+  "deskInvActOverviewToPay": "{count, plural, =0{Nothing to pay} =1{1 invoice to pay} other{{count} invoices to pay}}",
+  "@deskInvActOverviewToPay": {
+    "description": "Overview card line: invoices waiting for your answer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvActOverviewWaiting": "{count, plural, =0{No issued invoices waiting} =1{1 issued invoice waiting for its payer} other{{count} issued invoices waiting for their payers}}",
+  "@deskInvActOverviewWaiting": {
+    "description": "Overview card line: requests you sent, not answered yet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvActOverviewAttention": "{count, plural, =1{1 payment needs you: retry or cancel it} other{{count} payments need you: retry or cancel them}}",
+  "@deskInvActOverviewAttention": {
+    "description": "Overview card warning: paid invoices whose payment needs Retry or Cancel.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvActReview": "Review",
+  "@deskInvActReview": {
+    "description": "Overview card button: open the invoices to pay."
+  },
+  "deskInvActOpenInvoices": "Open Invoices",
+  "@deskInvActOpenInvoices": {
+    "description": "Overview card button: open the Invoices page."
+  },
+  "deskInvNav": "Invoices",
+  "@deskInvNav": {
+    "description": "Sidebar entry for invoices: to pay and issued. One word."
+  },
+  "deskInvTitle": "Invoices",
+  "@deskInvTitle": {
+    "description": "Title of the Invoices page: invoices to pay (tab Pay) and invoices this wallet issued (tab Issue)."
+  },
+  "deskInvTabPay": "Pay",
+  "@deskInvTabPay": {
+    "description": "Tab on the Invoices page: invoices sent to this wallet, waiting for an answer. A short verb."
+  },
+  "deskInvTabIssue": "Issue",
+  "@deskInvTabIssue": {
+    "description": "Tab on the Invoices page: invoices this wallet issued to others. A short verb."
+  },
+  "deskInvTabCount": "{label} ({count})",
+  "@deskInvTabCount": {
+    "description": "A tab label with how many items in it need you, e.g. 'To pay (2)'.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvIssueAction": "Issue an invoice",
+  "@deskInvIssueAction": {
+    "description": "Button: start a new invoice to someone who should pay this wallet."
+  },
+  "deskInvChecking": "Checking",
+  "@deskInvChecking": {
+    "description": "Status while the wallet asks the relay for invoices and payments."
+  },
+  "deskInvCheckedAt": "Checked at {time}",
+  "@deskInvCheckedAt": {
+    "description": "When the wallet last asked the relay for invoices, e.g. 'Checked at 14:32'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvCheckFailedTitle": "The Epicbox server is not answering",
+  "@deskInvCheckFailedTitle": {
+    "description": "Notice title when checking for invoices failed."
+  },
+  "deskInvCheckFailedBody": "The lists show what arrived before. Nothing was lost; the wallet tries again every 2 minutes.",
+  "@deskInvCheckFailedBody": {
+    "description": "Notice text when checking for invoices failed."
+  },
+  "deskInvReqWaiting": "Waiting for payer",
+  "@deskInvReqWaiting": {
+    "description": "State of a request you sent: delivered, no answer yet."
+  },
+  "deskInvReqPaid": "Paid, finalizing",
+  "@deskInvReqPaid": {
+    "description": "State of a request you sent: the payer paid, your wallet finishes and posts the payment."
+  },
+  "deskInvReqPosted": "Posted",
+  "@deskInvReqPosted": {
+    "description": "State of a request you sent: the payment is posted to the network, not yet in a block."
+  },
+  "deskInvConfirming": "Confirming {count} of {total}",
+  "@deskInvConfirming": {
+    "description": "State: the payment is in blocks, e.g. 'Confirming 2 of 3'.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvCompleted": "Completed",
+  "@deskInvCompleted": {
+    "description": "State: the payment has enough confirmations."
+  },
+  "deskInvReqNotPosted": "Not posted",
+  "@deskInvReqNotPosted": {
+    "description": "State of a request you sent: paid and finished, but the node refused it or could not be reached."
+  },
+  "deskInvDeclined": "Declined",
+  "@deskInvDeclined": {
+    "description": "State: the invoice or request was declined."
+  },
+  "deskInvExpired": "Expired",
+  "@deskInvExpired": {
+    "description": "State: time ran out before an answer."
+  },
+  "deskInvWithdrawn": "Withdrawn",
+  "@deskInvWithdrawn": {
+    "description": "State: the request was withdrawn by the one who sent it."
+  },
+  "deskInvReqBounced": "Sent back",
+  "@deskInvReqBounced": {
+    "description": "State of a request you sent: the payer's wallet cannot pay requests and returned it."
+  },
+  "deskInvPayWaiting": "To pay",
+  "@deskInvPayWaiting": {
+    "description": "State of an invoice you received: waiting for your answer."
+  },
+  "deskInvPayPaying": "Paying",
+  "@deskInvPayPaying": {
+    "description": "State of an invoice you approved: signing and sending the payment."
+  },
+  "deskInvPayNotDelivered": "Not delivered",
+  "@deskInvPayNotDelivered": {
+    "description": "State of an invoice you paid: the signed payment did not reach the relay; funds stay locked until Retry or Cancel."
+  },
+  "deskInvPayDelivered": "Waiting to post",
+  "@deskInvPayDelivered": {
+    "description": "State of an invoice you paid: the service has your payment and must post it."
+  },
+  "deskInvPayPosted": "Posted by service",
+  "@deskInvPayPosted": {
+    "description": "State of an invoice you paid: the service reports it posted the payment."
+  },
+  "deskInvPayWithdrawnAfterPay": "Withdrawn after paying",
+  "@deskInvPayWithdrawnAfterPay": {
+    "description": "State of an invoice you paid: the service withdrew it afterwards; you may cancel the payment."
+  },
+  "deskInvPayPastTtl": "Not on chain",
+  "@deskInvPayPastTtl": {
+    "description": "State of an invoice you paid: its time passed and the payment is not in the pool or on the chain; you may cancel it."
+  },
+  "deskInvPayCancelled": "Cancelled",
+  "@deskInvPayCancelled": {
+    "description": "State of an invoice you paid: you cancelled the payment; the funds are back."
+  },
+  "deskInvUnpaid": "Unpaid",
+  "@deskInvUnpaid": {
+    "description": "Word beside the amount of an invoice this wallet issued that is not paid: it is not money received."
+  },
+  "deskInvYouPay": "You pay",
+  "@deskInvYouPay": {
+    "description": "Word beside the amount of an invoice you received: money that would leave your wallet."
+  },
+  "deskInvExpiresAt": "Expires {time}",
+  "@deskInvExpiresAt": {
+    "description": "Absolute expiry time, e.g. 'Expires 22 Oct, 14:30'. Shown on hover of a countdown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSlateId": "Slate ID",
+  "@deskInvSlateId": {
+    "description": "Label: the transaction's technical identifier (Advanced)."
+  },
+  "deskInvAdvanced": "Advanced",
+  "@deskInvAdvanced": {
+    "description": "Title of a fold that holds technical controls (slate ID, rotation, expiry). Desktop has no Advanced switch."
+  },
+  "deskInvOneDevice": "Use invoices on one device only. Another device with this wallet can take a payment meant for this one.",
+  "@deskInvOneDevice": {
+    "description": "Standing warning on the request form, Review and Settings › Invoices: the same wallet on two devices can intercept invoice payments."
+  },
+  "deskInvFailed": "That did not work. Nothing changed; try again.",
+  "@deskInvFailed": {
+    "description": "Error notice when an invoice action failed for a reason without its own words."
+  },
+  "deskInvHowItWorks": "How invoices work",
+  "@deskInvHowItWorks": {
+    "description": "Link on the Invoices page to Help › Invoices."
+  },
+  "deskInvAddressHint": "es…@epicbox.epiccash.com",
+  "@deskInvAddressHint": {
+    "description": "Hint in an Epicbox address field: the shape of an address. Keep as is."
+  },
+  "deskInvEpicboxAddress": "Epicbox address",
+  "@deskInvEpicboxAddress": {
+    "description": "Title of the QR of this wallet's Epicbox address (its payments address)."
+  },
+  "deskInvHelpTitle": "Invoices",
+  "@deskInvHelpTitle": {
+    "description": "Help section title: invoices."
+  },
+  "deskInvHelpLede": "Bills from trusted senders, paid only after approval.",
+  "@deskInvHelpLede": {
+    "description": "Help section lede under 'Invoices'."
+  },
+  "deskInvHelpFlowTitle": "How an invoice works",
+  "@deskInvHelpFlowTitle": {
+    "description": "Help topic title."
+  },
+  "deskInvHelpFlowShort": "The issuer sends an invoice to the payer's invoice address. Nothing is paid until the payer approves it.",
+  "@deskInvHelpFlowShort": {
+    "description": "One-line answer of the topic."
+  },
+  "deskInvHelpFlowIntro": "An invoice asks for a payment. The **issuer** is paid; the **payer** decides.",
+  "@deskInvHelpFlowIntro": {
+    "description": "Paragraph. **x** marks a term."
+  },
+  "deskInvHelpFlowStep1": "The issuer's wallet sends the invoice to the payer's **invoice address** over the Epicbox server.",
+  "@deskInvHelpFlowStep1": {
+    "description": "Step 1 of the invoice flow."
+  },
+  "deskInvHelpFlowStep2": "The payer opens it under [[Invoices › Pay]], checks the sender, the amount and the message, and chooses **Approve and pay** with the wallet password.",
+  "@deskInvHelpFlowStep2": {
+    "description": "Step 2. [[x]] marks a place in the app; keep the place name as the UI shows it."
+  },
+  "deskInvHelpFlowStep3": "The payer's wallet sends the payment to the issuer's **payments address**.",
+  "@deskInvHelpFlowStep3": {
+    "description": "Step 3."
+  },
+  "deskInvHelpFlowStep4": "The issuer's wallet finalizes the payment and posts it to the network. After {confirmations} confirmations it is final.",
+  "@deskInvHelpFlowStep4": {
+    "description": "Step 4.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvHelpFlowNever": "Nothing is paid without approval, and an invoice never adds money to the payer's wallet. Each invoice has a time to pay, at most 48 hours; after it, the invoice can no longer be paid.",
+  "@deskInvHelpFlowNever": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpFlowIssued": "Invoices this wallet issued are under [[Invoices › Issue]].",
+  "@deskInvHelpFlowIssued": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpTrustTitle": "Why only trusted senders",
+  "@deskInvHelpTrustTitle": {
+    "description": "Help topic title."
+  },
+  "deskInvHelpTrustShort": "Only senders on the trusted list can put an invoice in the inbox. That keeps out spam and fake bills.",
+  "@deskInvHelpTrustShort": {
+    "description": "One-line answer."
+  },
+  "deskInvHelpTrustP1": "The wallet accepts an invoice only at its invoice address and only from a sender on the trusted list, matched on the sender's address. Anything else is dropped unread, before it is opened, and never shows under [[Invoices › Pay]].",
+  "@deskInvHelpTrustP1": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpTrustP2": "Without the list, anyone who learned the invoice address could fill the inbox with spam or with bills that look real.",
+  "@deskInvHelpTrustP2": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpTrustP3": "Trust only lets a sender ask. A trusted sender cannot take anything: each invoice still waits for **Approve and pay**.",
+  "@deskInvHelpTrustP3": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpTrustWhere1": "Trust a sender under [[Settings › Invoices]].",
+  "@deskInvHelpTrustWhere1": {
+    "description": "List item."
+  },
+  "deskInvHelpTrustWhere2": "Or switch on **Trusted for invoices** on a contact under [[Contacts]].",
+  "@deskInvHelpTrustWhere2": {
+    "description": "List item."
+  },
+  "deskInvHelpTrustWhere3": "A sender can be removed from the list at any time. Its new invoices are then dropped.",
+  "@deskInvHelpTrustWhere3": {
+    "description": "List item."
+  },
+  "deskInvHelpAddrTitle": "Why a separate invoice address",
+  "@deskInvHelpAddrTitle": {
+    "description": "Help topic title."
+  },
+  "deskInvHelpAddrShort": "Invoices arrive at their own address, apart from the payments address that people pay to.",
+  "@deskInvHelpAddrShort": {
+    "description": "One-line answer."
+  },
+  "deskInvHelpAddrP1": "The wallet has two Epicbox addresses. The **payments address**, under [[Receive]], receives payments. The **invoice address** receives only invoices.",
+  "@deskInvHelpAddrP1": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpAddrP2": "Keeping them apart means the invoice address can be given to services, or replaced, without exposing or changing the address people pay to.",
+  "@deskInvHelpAddrP2": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpAddrP3": "The invoice address does not receive payments: a payment sent to it is dropped. To be paid, give the payments address.",
+  "@deskInvHelpAddrP3": {
+    "description": "Paragraph."
+  },
+  "deskInvHelpAddrWhere1": "Find, copy or show the invoice address as a QR code under [[Settings › Invoices]].",
+  "@deskInvHelpAddrWhere1": {
+    "description": "List item."
+  },
+  "deskInvHelpAddrWhere2": "**New invoice address** replaces it. Services with the old one can no longer send invoices until they get the new one.",
+  "@deskInvHelpAddrWhere2": {
+    "description": "List item; 'New address' is the button's label."
+  },
+  "deskInvHelpDiagramTitle": "How an invoice travels",
+  "@deskInvHelpDiagramTitle": {
+    "description": "Caption over the invoice flow diagram."
+  },
+  "deskInvHelpDiagramIssuer": "Issuer",
+  "@deskInvHelpDiagramIssuer": {
+    "description": "Diagram lane: the side that issues the invoice and is paid."
+  },
+  "deskInvHelpDiagramPayer": "Payer",
+  "@deskInvHelpDiagramPayer": {
+    "description": "Diagram lane: the side that pays."
+  },
+  "deskInvHelpDiagramIssues": "Issues the invoice",
+  "@deskInvHelpDiagramIssues": {
+    "description": "Diagram box, issuer side. Short."
+  },
+  "deskInvHelpDiagramInvoice": "Invoice",
+  "@deskInvHelpDiagramInvoice": {
+    "description": "Diagram arrow label. Short."
+  },
+  "deskInvHelpDiagramGate": "Invoice address",
+  "@deskInvHelpDiagramGate": {
+    "description": "Diagram box: the payer's invoice address, a gate."
+  },
+  "deskInvHelpDiagramGateSub": "Trusted senders only",
+  "@deskInvHelpDiagramGateSub": {
+    "description": "Under the gate. Short."
+  },
+  "deskInvHelpDiagramDropped": "Other senders",
+  "@deskInvHelpDiagramDropped": {
+    "description": "Diagram: a sender not on the trusted list."
+  },
+  "deskInvHelpDiagramDroppedSub": "Dropped unread",
+  "@deskInvHelpDiagramDroppedSub": {
+    "description": "Under 'Other senders'. Short."
+  },
+  "deskInvHelpDiagramReview": "Reviews and approves",
+  "@deskInvHelpDiagramReview": {
+    "description": "Diagram box, payer side. Short."
+  },
+  "deskInvHelpDiagramReviewSub": "Approve and pay",
+  "@deskInvHelpDiagramReviewSub": {
+    "description": "Under it: the button's label."
+  },
+  "deskInvHelpDiagramPayment": "Payment",
+  "@deskInvHelpDiagramPayment": {
+    "description": "Diagram arrow label. Short."
+  },
+  "deskInvHelpDiagramPayAddr": "Payments address",
+  "@deskInvHelpDiagramPayAddr": {
+    "description": "Diagram box, issuer side: the normal receive address."
+  },
+  "deskInvHelpDiagramPayAddrSub": "Not the invoice address",
+  "@deskInvHelpDiagramPayAddrSub": {
+    "description": "Under 'Payments address'. Short."
+  },
+  "deskInvHelpDiagramFinal": "Finalizes and posts",
+  "@deskInvHelpDiagramFinal": {
+    "description": "Diagram box, issuer side: finalizes the payment and posts it to the network."
+  },
+  "deskInvHelpDiagramFinalSub": "Final after {confirmations} confirmations",
+  "@deskInvHelpDiagramFinalSub": {
+    "description": "Under it. Short.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvHelpDiagramSemantics": "The issuer sends an invoice to the payer's invoice address, which accepts trusted senders only and drops the rest; the payer reviews and approves it; the payment goes to the issuer's payments address; the issuer's wallet finalizes it and posts it to the network.",
+  "@deskInvHelpDiagramSemantics": {
+    "description": "Screen reader text for the whole diagram."
+  },
+  "deskInvIssuerFormTitle": "Issue an invoice",
+  "@deskInvIssuerFormTitle": {
+    "description": "Title of the form that asks someone to pay you."
+  },
+  "deskInvIssuerFirstTitle": "Before the first invoice",
+  "@deskInvIssuerFirstTitle": {
+    "description": "Panel title: the one-off steps the payer takes before they can be billed."
+  },
+  "deskInvIssuerYourAddress": "Your payments address",
+  "@deskInvIssuerYourAddress": {
+    "description": "Label: this wallet's normal Epicbox address, which the payer must trust."
+  },
+  "deskInvIssuerMethod": "Method",
+  "@deskInvIssuerMethod": {
+    "description": "Label of the choice how the request travels: Epicbox, File, Direct."
+  },
+  "deskInvIssuerEpicbox": "Epicbox",
+  "@deskInvIssuerEpicbox": {
+    "description": "Method: the request goes over the Epicbox relay. Product name, usually not translated."
+  },
+  "deskInvIssuerFile": "File",
+  "@deskInvIssuerFile": {
+    "description": "Method: the request is saved as a file to hand over."
+  },
+  "deskInvIssuerDirect": "Direct",
+  "@deskInvIssuerDirect": {
+    "description": "Method: the payment comes straight to this wallet over HTTP or Tor."
+  },
+  "deskInvIssuerSoon": "Coming soon",
+  "@deskInvIssuerSoon": {
+    "description": "Why a method or button is disabled: not built yet."
+  },
+  "deskInvIssuerPayer": "Their invoice address",
+  "@deskInvIssuerPayer": {
+    "description": "Field label: the payer's invoice address, where the request goes."
+  },
+  "deskInvIssuerPayerHelp": "Their wallet shows it under Settings › Invoices.",
+  "@deskInvIssuerPayerHelp": {
+    "description": "Help under the payer field: where the payer finds their invoice address."
+  },
+  "deskInvIssuerPayerMissing": "Paste their invoice address.",
+  "@deskInvIssuerPayerMissing": {
+    "description": "Error: the payer field is empty."
+  },
+  "deskInvIssuerPayerInvalid": "This is not a valid Epicbox address.",
+  "@deskInvIssuerPayerInvalid": {
+    "description": "Error: the payer field holds something that is not an Epicbox address."
+  },
+  "deskInvIssuerPayerOwn": "This is one of your own addresses. Use the invoice address the payer gives you.",
+  "@deskInvIssuerPayerOwn": {
+    "description": "Error: the payer field holds this wallet's payments or invoice address."
+  },
+  "deskInvIssuerPayerHttp": "Invoices over Epicbox need an Epicbox address, not an HTTP or Tor one.",
+  "@deskInvIssuerPayerHttp": {
+    "description": "Error: an http(s) or onion address was given while the method is Epicbox."
+  },
+  "deskInvIssuerContacts": "Contacts",
+  "@deskInvIssuerContacts": {
+    "description": "Button: pick the payer from contacts that have an invoice address."
+  },
+  "deskInvIssuerNoContacts": "No contact has an invoice address yet. Add it under Contacts.",
+  "@deskInvIssuerNoContacts": {
+    "description": "Shown in the contact picker when no contact has an invoice address."
+  },
+  "deskInvIssuerNoInvoices": "This wallet sent an invoice back before: it cannot pay invoices over Epicbox. Send them an invoice file instead, or ask them to send you the payment.",
+  "@deskInvIssuerNoInvoices": {
+    "description": "Warning on the request form: the payer's wallet is known not to pay requests."
+  },
+  "deskInvIssuerUseFile": "Use a file",
+  "@deskInvIssuerUseFile": {
+    "description": "Button: switch the request to the File method."
+  },
+  "deskInvIssuerUnknown": "Only wallet-for-epic and other LEPIC wallets can pay an invoice over Epicbox. The Epic GUI wallet and Stack Wallet cannot pay invoices at all; the epic-wallet command line can pay an invoice file.",
+  "@deskInvIssuerUnknown": {
+    "description": "Quiet line on the request form when nothing is known about the payer's wallet. Product names stay as they are."
+  },
+  "deskInvIssuerAmount": "Amount",
+  "@deskInvIssuerAmount": {
+    "description": "Field label: how much the payer is asked to pay, in EPIC."
+  },
+  "deskInvIssuerAmountMissing": "Enter an amount.",
+  "@deskInvIssuerAmountMissing": {
+    "description": "Error: the amount field is empty or not a number."
+  },
+  "deskInvIssuerAmountZero": "The amount must be more than 0.",
+  "@deskInvIssuerAmountZero": {
+    "description": "Error: the amount is zero or negative."
+  },
+  "deskInvIssuerAmountDecimals": "EPIC has at most 8 decimals.",
+  "@deskInvIssuerAmountDecimals": {
+    "description": "Error: the amount has more than 8 decimal places."
+  },
+  "deskInvIssuerAmountCap": "More than all the EPIC there will ever be.",
+  "@deskInvIssuerAmountCap": {
+    "description": "Error: the amount is above the coin's supply cap."
+  },
+  "deskInvIssuerAmountHelp": "Nothing leaves your wallet: the payer pays this amount plus their own fee.",
+  "@deskInvIssuerAmountHelp": {
+    "description": "Help under the amount: a request spends nothing from this wallet."
+  },
+  "deskInvIssuerMessage": "Message to the payer",
+  "@deskInvIssuerMessage": {
+    "description": "Field label: optional text the payer sees with the request."
+  },
+  "deskInvIssuerMessageCount": "{used} of {max} bytes",
+  "@deskInvIssuerMessageCount": {
+    "description": "Counter under the message field.",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvIssuerMessageLong": "The message is too long.",
+  "@deskInvIssuerMessageLong": {
+    "description": "Error: the message is over 256 bytes."
+  },
+  "deskInvIssuerExpiry": "The payer has {hours} hours to pay.",
+  "@deskInvIssuerExpiry": {
+    "description": "Line on the request form: how long the request stays payable (from Settings).",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvIssuerIssue": "Issue",
+  "@deskInvIssuerIssue": {
+    "description": "Main button: send the payment request. No password is needed."
+  },
+  "deskInvIssuerRelayDown": "The Epicbox server is not answering, so an invoice cannot go out now.",
+  "@deskInvIssuerRelayDown": {
+    "description": "Why Request is disabled: the relay is down."
+  },
+  "deskInvIssuerFixFields": "Fix the fields marked in red.",
+  "@deskInvIssuerFixFields": {
+    "description": "Why Request did nothing: some fields have errors."
+  },
+  "deskInvIssuerNotDelivered": "The invoice did not reach the Epicbox server. Nothing was sent. Try again.",
+  "@deskInvIssuerNotDelivered": {
+    "description": "Error after Request: the relay did not take it; it was cancelled at once."
+  },
+  "deskInvIssuerSent": "Invoice sent to {payer}.",
+  "@deskInvIssuerSent": {
+    "description": "Notice after Request: delivered to the payer's invoice address.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerEmpty": "No invoices issued yet. An invoice asks a contact or a service to pay you; it spends nothing.",
+  "@deskInvIssuerEmpty": {
+    "description": "Empty Sent tab."
+  },
+  "deskInvIssuerTo": "Invoice to {payer}",
+  "@deskInvIssuerTo": {
+    "description": "Row title of a request you sent.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerIssued": "Issued {time}",
+  "@deskInvIssuerIssued": {
+    "description": "When the request was sent, e.g. 'Sent 21 Oct, 12:40'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerPayerFact": "Payer",
+  "@deskInvIssuerPayerFact": {
+    "description": "Detail label: who was asked to pay."
+  },
+  "deskInvIssuerAmountFact": "Amount",
+  "@deskInvIssuerAmountFact": {
+    "description": "Detail label: the amount asked for."
+  },
+  "deskInvIssuerMessageFact": "Message",
+  "@deskInvIssuerMessageFact": {
+    "description": "Detail label: the message sent with the request."
+  },
+  "deskInvIssuerSentFact": "Issued",
+  "@deskInvIssuerSentFact": {
+    "description": "Detail label: when the request was sent."
+  },
+  "deskInvIssuerExpiresFact": "Expires",
+  "@deskInvIssuerExpiresFact": {
+    "description": "Detail label: when the request stops being payable."
+  },
+  "deskInvIssuerAnsweredFact": "Ended",
+  "@deskInvIssuerAnsweredFact": {
+    "description": "Detail label: when the request left waiting (paid, declined, expired, withdrawn)."
+  },
+  "deskInvIssuerStepPaid": "Paid",
+  "@deskInvIssuerStepPaid": {
+    "description": "Progress step: the payer paid."
+  },
+  "deskInvIssuerStepConfirming": "Confirming",
+  "@deskInvIssuerStepConfirming": {
+    "description": "Progress step: the payment is in blocks."
+  },
+  "deskInvIssuerEnded": "This invoice ended unpaid. Nothing arrived.",
+  "@deskInvIssuerEnded": {
+    "description": "Detail text of a request that was declined, expired, withdrawn or sent back."
+  },
+  "deskInvIssuerWithdraw": "Withdraw",
+  "@deskInvIssuerWithdraw": {
+    "description": "Button: take back a waiting request."
+  },
+  "deskInvIssuerWithdrawTitle": "Withdraw this invoice?",
+  "@deskInvIssuerWithdrawTitle": {
+    "description": "Confirm dialog title."
+  },
+  "deskInvIssuerWithdrawBody": "{payer} can no longer pay it.",
+  "@deskInvIssuerWithdrawBody": {
+    "description": "Confirm dialog text.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerKeep": "Keep it",
+  "@deskInvIssuerKeep": {
+    "description": "Dialog button: do not withdraw or cancel."
+  },
+  "deskInvIssuerWithdrawn": "Invoice withdrawn.",
+  "@deskInvIssuerWithdrawn": {
+    "description": "Notice after Withdraw."
+  },
+  "deskInvIssuerRepost": "Repost",
+  "@deskInvIssuerRepost": {
+    "description": "Button: send the finished payment to the node again."
+  },
+  "deskInvIssuerReposted": "Payment posted again.",
+  "@deskInvIssuerReposted": {
+    "description": "Notice after Repost worked."
+  },
+  "deskInvIssuerNodeDown": "The node is not answering. Try again when it is reachable.",
+  "@deskInvIssuerNodeDown": {
+    "description": "Error: Repost or Cancel needs the node."
+  },
+  "deskInvIssuerNotPostedText": "The payment is finished but not on the network: the node refused it or could not be reached.",
+  "@deskInvIssuerNotPostedText": {
+    "description": "Detail text of a request in Not posted."
+  },
+  "deskInvIssuerCancel": "Cancel payment",
+  "@deskInvIssuerCancel": {
+    "description": "Button (Advanced): cancel a paid request that was never posted."
+  },
+  "deskInvIssuerCancelTitle": "Cancel this payment?",
+  "@deskInvIssuerCancelTitle": {
+    "description": "Confirm dialog title."
+  },
+  "deskInvIssuerCancelBody": "It will not arrive. {payer}'s funds stay locked in their wallet until they cancel on their side.",
+  "@deskInvIssuerCancelBody": {
+    "description": "Confirm dialog text for cancelling a paid request on the receiving side.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerBounced": "{payer}'s wallet sent the invoice back: it cannot pay invoices. Ask them to send you a payment instead.",
+  "@deskInvIssuerBounced": {
+    "description": "Detail text and warning notice of a request the payer's wallet returned.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerSendFile": "Use a file",
+  "@deskInvIssuerSendFile": {
+    "description": "Button: make a request file for a payer whose wallet cannot pay over Epicbox."
+  },
+  "deskInvIssuerLate": "A payment arrived after this invoice ended. It was refused; nothing changed.",
+  "@deskInvIssuerLate": {
+    "description": "Quiet note on an ended request that got a late payment."
+  },
+  "deskInvIssuerPaidText": "{payer} paid. Your wallet finished the payment and posted it.",
+  "@deskInvIssuerPaidText": {
+    "description": "Detail text of a paid request.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerWaitingText": "Delivered to {payer}'s invoice address. Nothing is paid until they approve it.",
+  "@deskInvIssuerWaitingText": {
+    "description": "Detail text of a waiting request.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerCopySlate": "Copy slate ID",
+  "@deskInvIssuerCopySlate": {
+    "description": "Button tooltip: copy the request's technical identifier."
+  },
+  "deskInvIssuerStepsIntro": "Their wallet must take invoices. Before the first invoice:",
+  "@deskInvIssuerStepsIntro": {
+    "description": "Before the steps on the issue form: the payer must have done these once."
+  },
+  "deskInvIssuerStepTrust": "1. They add your payments address below to their trusted senders.",
+  "@deskInvIssuerStepTrust": {
+    "description": "Step 1 on the issue form."
+  },
+  "deskInvIssuerStepAddress": "2. They give you their invoice address.",
+  "@deskInvIssuerStepAddress": {
+    "description": "Step 2 on the issue form."
+  },
+  "deskInvIssuerStepIssued": "Issued",
+  "@deskInvIssuerStepIssued": {
+    "description": "Progress step: the invoice was issued and delivered."
+  },
+  "deskInvNoticePaid": "{payer} paid {amount} EPIC.",
+  "@deskInvNoticePaid": {
+    "description": "Notice: a payer paid an invoice this wallet issued; the wallet finalized it. payer is the contact name or a short address; amount is the number only; EPIC follows it.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeDeclined": "{payer} declined your invoice.",
+  "@deskInvNoticeDeclined": {
+    "description": "Warning notice: the payer declined an invoice this wallet issued; the wallet withdrew it.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeIssuedExpired": "An invoice you issued expired unpaid.",
+  "@deskInvNoticeIssuedExpired": {
+    "description": "Notice: an invoice this wallet issued ran out of time unpaid."
+  },
+  "deskInvNoticeWithdrawn": "{service} withdrew an invoice before you answered it.",
+  "@deskInvNoticeWithdrawn": {
+    "description": "Notice: a service withdrew an invoice that was waiting for the user. service is the user's label for it.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeExpired": "An invoice expired before you answered it.",
+  "@deskInvNoticeExpired": {
+    "description": "Notice: an invoice waiting for the user ran out of time."
+  },
+  "deskInvNoticeUnknownPayment": "A payment for an invoice this device did not issue arrived and was refused. If another device with this wallet issued it, ask the payer to cancel and pay again.",
+  "@deskInvNoticeUnknownPayment": {
+    "description": "Warning notice (desktop and phone): LEPIC refused the payment of an invoice it does not know; another install on the same recovery phrase may have issued it. Unverified: names no sender."
+  },
+  "deskInvNoticeUnknownAnswer": "An answer to a payment this device did not send arrived and was refused. If another device with this wallet sent it, cancel it there and send again.",
+  "@deskInvNoticeUnknownAnswer": {
+    "description": "Warning notice (desktop and phone): LEPIC refused the answer to a send it does not know; another install on the same recovery phrase may have made it. Unverified: names no sender."
+  },
+  "deskInvPayerWaitingHead": "Waiting for you",
+  "@deskInvPayerWaitingHead": {
+    "description": "Section heading on the Invoices page › To pay: invoices from trusted services that wait for the user's answer."
+  },
+  "deskInvPayerNeedsHead": "Payments to settle",
+  "@deskInvPayerNeedsHead": {
+    "description": "Section heading on the Invoices page › To pay: invoice payments that need the user (Retry or Cancel payment)."
+  },
+  "deskInvPayerReview": "Review",
+  "@deskInvPayerReview": {
+    "description": "Button on an invoice row: open the invoice to pay or decline it."
+  },
+  "deskInvPayerPaidHead": "Paid",
+  "@deskInvPayerPaidHead": {
+    "description": "Section head on Invoices › To pay: a paid invoice opened from Activity, which To pay no longer lists."
+  },
+  "deskInvPayerView": "View",
+  "@deskInvPayerView": {
+    "description": "Link on an answered invoice: open its payment in Activity."
+  },
+  "deskInvPayerNoMessage": "No message",
+  "@deskInvPayerNoMessage": {
+    "description": "Shown in place of the service's message when the invoice has none."
+  },
+  "deskInvPayerDropped": "{count, plural, =1{1 message from a sender you do not trust was ignored.} other{{count} messages from senders you do not trust were ignored.}}",
+  "@deskInvPayerDropped": {
+    "description": "Quiet line on the Invoices page › To pay: invoices from senders not on the trusted list were dropped unread. Never more detail.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvPayerTrustService": "Trust a service…",
+  "@deskInvPayerTrustService": {
+    "description": "Link: open Settings › Receiving to add a service allowed to send invoices."
+  },
+  "deskInvPayerYourInvoiceAddress": "Your invoice address",
+  "@deskInvPayerYourInvoiceAddress": {
+    "description": "Link: open Settings › Receiving where the invoice address is shown."
+  },
+  "deskInvPayerEmptyTitle": "No invoices are waiting",
+  "@deskInvPayerEmptyTitle": {
+    "description": "Empty state title of Requests › To pay."
+  },
+  "deskInvPayerEmptyText": "When a service you trust bills you, the invoice appears here. Nothing is paid until you approve it.",
+  "@deskInvPayerEmptyText": {
+    "description": "Empty state text of Requests › To pay."
+  },
+  "deskInvPayerNotDeliveredTitle": "Your payment to {service} was not delivered",
+  "@deskInvPayerNotDeliveredTitle": {
+    "description": "Notice on To pay: an approved invoice payment did not reach the relay. service is the user's label for the service.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerNotDeliveredText": "It is signed and kept on this device; the funds stay locked. Retry sends it again without a second approval.",
+  "@deskInvPayerNotDeliveredText": {
+    "description": "Notice text for a payment that was not delivered."
+  },
+  "deskInvPayerWithdrawnTitle": "{service} withdrew an invoice you paid",
+  "@deskInvPayerWithdrawnTitle": {
+    "description": "Notice on To pay: the service withdrew the invoice after the user paid. service is the user's label.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerWithdrawnText": "The payment may never reach the chain. Cancel it to unlock your funds.",
+  "@deskInvPayerWithdrawnText": {
+    "description": "Notice text: a paid invoice was withdrawn; the user may cancel the payment."
+  },
+  "deskInvPayerPastTtlTitle": "Your payment to {service} is not on chain",
+  "@deskInvPayerPastTtlTitle": {
+    "description": "Notice on To pay: the invoice's time passed and the payment is neither in the pool nor on the chain. service is the user's label.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerPastTtlText": "Its time passed and the network has not seen it. Cancel it to unlock your funds.",
+  "@deskInvPayerPastTtlText": {
+    "description": "Notice text for a paid invoice past its time and not on chain."
+  },
+  "deskInvPayerCancelPayment": "Cancel payment",
+  "@deskInvPayerCancelPayment": {
+    "description": "Button: cancel an invoice payment that did not complete, unlocking the funds."
+  },
+  "deskInvPayerSafetyTitle": "Pay only bills you expect",
+  "@deskInvPayerSafetyTitle": {
+    "description": "Warning panel title on Review invoice: a fake invoice must not be paid."
+  },
+  "deskInvPayerSafetyText": "An invoice never adds money to your wallet. Approving it sends money out.",
+  "@deskInvPayerSafetyText": {
+    "description": "Warning panel text on Review invoice."
+  },
+  "deskInvPayerSameBillTitle": "You paid {service} the same amount {ago} ago",
+  "@deskInvPayerSameBillTitle": {
+    "description": "Warning on Review invoice: a paid invoice from the same service for the same amount is recent. ago is a duration like '3 h 10 min' or '25 min'.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerSameBillText": "Check that this is a new bill before you pay it.",
+  "@deskInvPayerSameBillText": {
+    "description": "Text under the same-bill warning."
+  },
+  "deskInvPayerAgoHours": "{hours} h {minutes} min",
+  "@deskInvPayerAgoHours": {
+    "description": "A past duration in hours and minutes, used inside another sentence, e.g. '3 h 10 min'.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvPayerAgoMinutes": "{minutes} min",
+  "@deskInvPayerAgoMinutes": {
+    "description": "A past duration in minutes, used inside another sentence, e.g. '25 min'.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvPayerFee": "Fee",
+  "@deskInvPayerFee": {
+    "description": "Label: the network fee the user pays on top of the invoice."
+  },
+  "deskInvPayerTotal": "Total",
+  "@deskInvPayerTotal": {
+    "description": "Label: invoice amount plus fee."
+  },
+  "deskInvPayerBalanceAfter": "Balance after",
+  "@deskInvPayerBalanceAfter": {
+    "description": "Label: spendable balance left after paying."
+  },
+  "deskInvPayerMessageCaption": "Written by the service. Your wallet does not check it.",
+  "@deskInvPayerMessageCaption": {
+    "description": "Caption under the service's message on Review invoice: the text is untrusted."
+  },
+  "deskInvPayerPaysTo": "Pays to",
+  "@deskInvPayerPaysTo": {
+    "description": "Label: the address the payment goes to (stored in the trusted list)."
+  },
+  "deskInvPayerTrustedSince": "{service}, trusted since {date}",
+  "@deskInvPayerTrustedSince": {
+    "description": "The service's label and when the user added it to trusted services, e.g. 'Coffee Roasters, trusted since 2 Sep 2026'.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerExpires": "Expires",
+  "@deskInvPayerExpires": {
+    "description": "Label: time left before the invoice expires."
+  },
+  "deskInvPayerLockHeight": "Lock height",
+  "@deskInvPayerLockHeight": {
+    "description": "Label: the block before which the payment cannot be included. Always None for a valid invoice."
+  },
+  "deskInvPayerLockNone": "None",
+  "@deskInvPayerLockNone": {
+    "description": "Value of Lock height: the payment is not locked to a later block."
+  },
+  "deskInvPayerReceived": "Received",
+  "@deskInvPayerReceived": {
+    "description": "Label (Advanced): when the invoice arrived."
+  },
+  "deskInvPayerShort": "Not enough spendable funds",
+  "@deskInvPayerShort": {
+    "description": "Reason Approve is disabled: the spendable balance is below amount plus fee."
+  },
+  "deskInvPayerShortText": "You need {total} EPIC spendable; you have {spendable} EPIC. Funds still confirming count once they have 3 confirmations.",
+  "@deskInvPayerShortText": {
+    "description": "Text under the not-enough-funds reason. total and spendable are formatted amounts.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "spendable": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerNodeDownTitle": "The node is not answering",
+  "@deskInvPayerNodeDownTitle": {
+    "description": "Reason Approve is disabled: the wallet's node cannot be reached."
+  },
+  "deskInvPayerNodeDownText": "The wallet cannot check your funds, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.",
+  "@deskInvPayerNodeDownText": {
+    "description": "Text under the node-down reason. The wallet never switches node by itself."
+  },
+  "deskInvPayerPaid": "This invoice is paid. Nothing more can be paid on it.",
+  "@deskInvPayerPaid": {
+    "description": "Read-only Review invoice: the invoice was already approved and paid."
+  },
+  "deskInvPayerDeclinedText": "You declined this invoice. Nothing was paid.",
+  "@deskInvPayerDeclinedText": {
+    "description": "Read-only Review invoice: the user declined it."
+  },
+  "deskInvPayerBack": "Back to Invoices",
+  "@deskInvPayerBack": {
+    "description": "Button on a read-only Review invoice page: go back to Requests › To pay."
+  },
+  "deskInvPayerApproveTitle": "Pay {amount} EPIC + {fee} fee to {service}?",
+  "@deskInvPayerApproveTitle": {
+    "description": "Title of the approve dialog. amount and fee are formatted numbers; service is the user's label.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      },
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerApproveText": "{total} EPIC leaves your wallet. Enter the wallet password to approve.",
+  "@deskInvPayerApproveText": {
+    "description": "Text of the approve dialog. total is the formatted amount plus fee.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerPassword": "Wallet password",
+  "@deskInvPayerPassword": {
+    "description": "Label of the password field in the approve dialog."
+  },
+  "deskInvPayerWrongPassword": "Wrong password. Nothing was paid.",
+  "@deskInvPayerWrongPassword": {
+    "description": "Field error in the approve dialog."
+  },
+  "deskInvPayerEnterPassword": "Enter the wallet password.",
+  "@deskInvPayerEnterPassword": {
+    "description": "Field error in the approve dialog when the password is empty."
+  },
+  "deskInvPayerPay": "Pay",
+  "@deskInvPayerPay": {
+    "description": "Main button of the approve dialog."
+  },
+  "deskInvPayerCancel": "Cancel",
+  "@deskInvPayerCancel": {
+    "description": "Button: close a dialog without doing anything."
+  },
+  "deskInvPayerClose": "Close",
+  "@deskInvPayerClose": {
+    "description": "Button: close a dialog."
+  },
+  "deskInvPayerNodeDownPay": "The node is not answering. Nothing was paid.",
+  "@deskInvPayerNodeDownPay": {
+    "description": "Error in the approve dialog: the pay call failed because the node is down."
+  },
+  "deskInvPayerAlreadyAnswered": "This invoice was already answered. Nothing more was paid.",
+  "@deskInvPayerAlreadyAnswered": {
+    "description": "Error in the approve dialog: the invoice was paid or declined elsewhere (double pay prevented)."
+  },
+  "deskInvPayerCannotPay": "This invoice cannot be paid. Nothing was paid.",
+  "@deskInvPayerCannotPay": {
+    "description": "Error in the approve dialog for any other refusal (amount mismatch, invalid)."
+  },
+  "deskInvPayerNotDeliveredToast": "Signed, not delivered",
+  "@deskInvPayerNotDeliveredToast": {
+    "description": "Toast after Approve when the relay did not take the payment."
+  },
+  "deskInvPayerNotDeliveredToastText": "The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.",
+  "@deskInvPayerNotDeliveredToastText": {
+    "description": "Toast text after Approve when the relay did not take the payment."
+  },
+  "deskInvPayerRetryFailed": "Still not delivered",
+  "@deskInvPayerRetryFailed": {
+    "description": "Toast when Retry failed."
+  },
+  "deskInvPayerRetryFailedText": "The Epicbox server is not answering. The payment stays signed on this device.",
+  "@deskInvPayerRetryFailedText": {
+    "description": "Toast text when Retry failed."
+  },
+  "deskInvPayerCancelTitle": "Cancel this payment?",
+  "@deskInvPayerCancelTitle": {
+    "description": "Title of the cancel payment dialog."
+  },
+  "deskInvPayerCancelText": "Cancelling unlocks your funds here. The service still holds your signed payment, so it could still complete until these funds are spent again.",
+  "@deskInvPayerCancelText": {
+    "description": "Cancel payment dialog text (decision): cancelling is local; the signed payment can still complete."
+  },
+  "deskInvPayerCancelWho": "{amount} EPIC to {service}",
+  "@deskInvPayerCancelWho": {
+    "description": "Which payment the cancel dialog is about. amount is formatted.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerKeepPayment": "Keep it",
+  "@deskInvPayerKeepPayment": {
+    "description": "Button: close the cancel dialog and keep the payment."
+  },
+  "deskInvPayerOnItsWay": "Already on its way: it cannot be cancelled.",
+  "@deskInvPayerOnItsWay": {
+    "description": "Error: the payment is in the pool or on chain."
+  },
+  "deskInvPayerCannotCheck": "Cannot check the network now; try again when the node is reachable.",
+  "@deskInvPayerCannotCheck": {
+    "description": "Error: cancelling needs the node, which is not answering."
+  },
+  "deskInvPayerCancelled": "Payment cancelled",
+  "@deskInvPayerCancelled": {
+    "description": "Toast after a payment was cancelled."
+  },
+  "deskInvPayerCancelledText": "Your funds are unlocked.",
+  "@deskInvPayerCancelledText": {
+    "description": "Toast text after a payment was cancelled."
+  },
+  "deskInvPayerDeclined": "Invoice declined. Nothing was paid.",
+  "@deskInvPayerDeclined": {
+    "description": "Toast after the user declined an invoice; it leaves To pay at once."
+  },
+  "deskInvPayerSpendToSelf": "Spend them to myself now",
+  "@deskInvPayerSpendToSelf": {
+    "description": "Checkbox on the Cancel payment confirm (decision): after the cancel, move the unlocked coins to this wallet itself."
+  },
+  "deskInvPayerSpendToSelfHelp": "Makes the cancel final: the service's signed copy can no longer complete. Costs a network fee.",
+  "@deskInvPayerSpendToSelfHelp": {
+    "description": "Help under the Spend them to myself now checkbox."
+  },
+  "deskInvPayerSpentText": "Your funds are unlocked and moved within this wallet. The cancel is final.",
+  "@deskInvPayerSpentText": {
+    "description": "Toast text after a cancel whose coins were spent to the wallet itself."
+  },
+  "deskInvPayerSpendFailedText": "Your funds are unlocked, but moving them did not work. The cancel is not final yet.",
+  "@deskInvPayerSpendFailedText": {
+    "description": "Toast text after a cancel whose spend to the wallet itself failed."
+  },
+  "deskInvPayerLocked": "This invoice cannot be paid: it is locked until a later block. Nothing was paid.",
+  "@deskInvPayerLocked": {
+    "description": "Review: the invoice's kernel is locked above the chain's tip (LEPIC refuses it and stores nothing)."
+  },
+  "deskInvPayerRelayDownPay": "The Epicbox server is not answering. Nothing was paid.",
+  "@deskInvPayerRelayDownPay": {
+    "description": "Approve dialog: the Epicbox server could not be reached before anything was signed or stored."
+  },
+  "deskInvSetTitle": "Invoices",
+  "@deskInvSetTitle": {
+    "description": "Settings › Receiving section title: the invoice address and who may bill you."
+  },
+  "deskInvSetIntro": "Services you trust bill this wallet at its invoice address. Nothing is paid until you approve each invoice.",
+  "@deskInvSetIntro": {
+    "description": "Intro of the Invoices settings section."
+  },
+  "deskInvSetAddressLabel": "Invoice address",
+  "@deskInvSetAddressLabel": {
+    "description": "Label of this wallet's separate address for receiving invoices."
+  },
+  "deskInvSetAddressWarning": "Give it only to services you trust. It does not receive payments.",
+  "@deskInvSetAddressWarning": {
+    "description": "Warning beside the invoice address and its QR code: never use it to receive money."
+  },
+  "deskInvSetCopy": "Copy",
+  "@deskInvSetCopy": {
+    "description": "Button: copy the invoice address."
+  },
+  "deskInvSetCopied": "Invoice address copied. Give it only to services you trust; it does not receive payments.",
+  "@deskInvSetCopied": {
+    "description": "Notice after copying the invoice address, repeating the warning."
+  },
+  "deskInvSetQrShow": "Show QR",
+  "@deskInvSetQrShow": {
+    "description": "Button: show the invoice address as a QR code."
+  },
+  "deskInvSetQrHide": "Hide QR",
+  "@deskInvSetQrHide": {
+    "description": "Button: hide the QR code."
+  },
+  "deskInvSetQrLabel": "QR code of your invoice address",
+  "@deskInvSetQrLabel": {
+    "description": "Screen-reader label of the invoice address QR code."
+  },
+  "deskInvSetIndex": "Invoice address {index}",
+  "@deskInvSetIndex": {
+    "description": "Which invoice address this is (it changes when rotated), e.g. 'Invoice address 2'.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvSetTrusted": "Trusted senders",
+  "@deskInvSetTrusted": {
+    "description": "List title: services and contacts allowed to send you invoices."
+  },
+  "deskInvSetTrustedNone": "No trusted senders. Invoices from anyone else are ignored unread.",
+  "@deskInvSetTrustedNone": {
+    "description": "Empty trusted list."
+  },
+  "deskInvSetSince": "Trusted since {date}",
+  "@deskInvSetSince": {
+    "description": "When a sender was trusted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSetContactTag": "Contact",
+  "@deskInvSetContactTag": {
+    "description": "Tag on a trusted sender that is one of your contacts."
+  },
+  "deskInvSetRemove": "Remove",
+  "@deskInvSetRemove": {
+    "description": "Button: stop trusting a sender."
+  },
+  "deskInvSetRemoveTitle": "Stop trusting {name}?",
+  "@deskInvSetRemoveTitle": {
+    "description": "Confirm dialog title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSetRemoveBody": "{name} can no longer send you invoices. Invoices already waiting stay until you answer them or they expire.",
+  "@deskInvSetRemoveBody": {
+    "description": "Confirm dialog text.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSetRemoved": "{name} can no longer send you invoices.",
+  "@deskInvSetRemoved": {
+    "description": "Notice after removing a trusted sender.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSetKeep": "Keep",
+  "@deskInvSetKeep": {
+    "description": "Dialog button: keep as it is."
+  },
+  "deskInvSetAdd": "Trust a sender",
+  "@deskInvSetAdd": {
+    "description": "Button: add a service allowed to send you invoices."
+  },
+  "deskInvSetAddBody": "A trusted sender can bill this wallet at its invoice address. Nothing is paid until you approve each invoice with your wallet password.",
+  "@deskInvSetAddBody": {
+    "description": "Text of the Trust a sender dialog."
+  },
+  "deskInvSetName": "Name",
+  "@deskInvSetName": {
+    "description": "Field label: your name for the sender, shown on its invoices."
+  },
+  "deskInvSetNameMissing": "Give the sender a name.",
+  "@deskInvSetNameMissing": {
+    "description": "Error: name is empty."
+  },
+  "deskInvSetSenderAddress": "Their payments address",
+  "@deskInvSetSenderAddress": {
+    "description": "Field label: the Epicbox address the service shows on its site."
+  },
+  "deskInvSetSenderMissing": "Paste the address the service shows.",
+  "@deskInvSetSenderMissing": {
+    "description": "Error: address is empty."
+  },
+  "deskInvSetSenderInvalid": "This is not a valid Epicbox address.",
+  "@deskInvSetSenderInvalid": {
+    "description": "Error: not an Epicbox address."
+  },
+  "deskInvSetTrust": "Trust",
+  "@deskInvSetTrust": {
+    "description": "Dialog button: add the sender to the trusted list."
+  },
+  "deskInvSetAdded": "{name} can now send you invoices.",
+  "@deskInvSetAdded": {
+    "description": "Notice after trusting a sender.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvSetDropped": "{count, plural, =1{1 message from a sender you do not trust was ignored unread.} other{{count} messages from senders you do not trust were ignored unread.}}",
+  "@deskInvSetDropped": {
+    "description": "Quiet line: messages to the invoice address from untrusted senders, dropped without opening.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvSetRotate": "New invoice address",
+  "@deskInvSetRotate": {
+    "description": "Button (Advanced): move to a fresh invoice address."
+  },
+  "deskInvSetRotateHint": "Services that have the old one can no longer send you invoices.",
+  "@deskInvSetRotateHint": {
+    "description": "Text beside the rotate button."
+  },
+  "deskInvSetRotateTitle": "Make a new invoice address?",
+  "@deskInvSetRotateTitle": {
+    "description": "Confirm dialog title."
+  },
+  "deskInvSetRotateBody": "Services that have the old one can no longer send you invoices. Give the new one to every service that bills you.",
+  "@deskInvSetRotateBody": {
+    "description": "Confirm dialog text."
+  },
+  "deskInvSetRotateConfirm": "Make new address",
+  "@deskInvSetRotateConfirm": {
+    "description": "Dialog button: rotate the invoice address."
+  },
+  "deskInvSetRotated": "New invoice address ready. Give it to your services.",
+  "@deskInvSetRotated": {
+    "description": "Notice after rotating."
+  },
+  "deskInvSetExpiry": "Time to pay",
+  "@deskInvSetExpiry": {
+    "description": "Setting (Advanced): how long requests and invoices stay payable."
+  },
+  "deskInvSetExpiryHint": "How long an invoice you issue stays payable, and how long one you receive waits for you. At most 48 hours.",
+  "@deskInvSetExpiryHint": {
+    "description": "Text of the Time to pay setting."
+  },
+  "deskInvSetHours": "{hours} hours",
+  "@deskInvSetHours": {
+    "description": "A duration in hours, e.g. '24 hours'.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvSetCancel": "Cancel",
+  "@deskInvSetCancel": {
+    "description": "Dialog button: close without changes."
+  },
+  "deskInvSetContactSection": "Invoices",
+  "@deskInvSetContactSection": {
+    "description": "Section title in a contact's detail: their invoice address and trust."
+  },
+  "deskInvSetTheirInvoice": "Their invoice address",
+  "@deskInvSetTheirInvoice": {
+    "description": "Contact field: where requests to this contact go."
+  },
+  "deskInvSetTheirInvoiceNone": "No invoice address saved. Ask them for it to issue invoices to them.",
+  "@deskInvSetTheirInvoiceNone": {
+    "description": "Contact detail when no invoice address is saved."
+  },
+  "deskInvSetTrustedSwitch": "Trusted for invoices",
+  "@deskInvSetTrustedSwitch": {
+    "description": "Contact switch: this contact may send you invoices."
+  },
+  "deskInvSetTrustedSwitchHelp": "Lets this contact bill you. Nothing is paid until you approve an invoice.",
+  "@deskInvSetTrustedSwitchHelp": {
+    "description": "Text of the trusted switch."
+  },
+  "deskInvSetIssueNeeds": "Needs their invoice address.",
+  "@deskInvSetIssueNeeds": {
+    "description": "Why Request payment is disabled for a contact."
+  },
+  "deskInvSetShare": "Share invoice address",
+  "@deskInvSetShare": {
+    "description": "Contact action: copy your invoice address to give to this contact."
+  },
+  "deskInvSetReceiveHint": "Ask a contact or a service to pay you. Their wallet must take invoices.",
+  "@deskInvSetReceiveHint": {
+    "description": "Text beside Request a payment on Receive."
+  },
+  "deskInvSetRestoredHint": "Restored this wallet from its recovery phrase? Give services this invoice address again.",
+  "@deskInvSetRestoredHint": {
+    "description": "Line under the invoice address while its index is 1: a wallet restored without its history file starts again at the first invoice address, so services hold an old one (flow.md §2, P-16)."
+  },
+  "serverSwitchRelayTitle": "Switch epicbox server?",
+  "@serverSwitchRelayTitle": {
+    "description": "Title of the confirm before the epicbox server of the open wallet changes."
+  },
+  "serverSwitchRelayBody": "The epicbox address changes to …@{relay}. Senders need the new address. Payments sent to the old address stay on the old server.",
+  "@serverSwitchRelayBody": {
+    "description": "Body of that confirm: the address keeps its key and takes the new server.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.epiccash.com"
+      }
+    }
+  },
+  "serverSwitchRelayConfirm": "Switch",
+  "@serverSwitchRelayConfirm": {
+    "description": "Button of that confirm that switches the server."
+  },
+  "helpButton": "Help",
+  "@helpButton": {
+    "description": "Tooltip of the small ? button that opens one help topic."
+  },
+  "helpSearchHint": "Search help",
+  "@helpSearchHint": {
+    "description": "Hint of the search field at the top of Help."
+  },
+  "helpEnglishOnly": "Help is in English for now.",
+  "@helpEnglishOnly": {
+    "description": "Caption at the top of Help in every language but English: the topics are not translated yet."
+  },
+  "helpNoMatch": "No help matches \"{query}\"",
+  "@helpNoMatch": {
+    "description": "Help search with no result. {query} is what was typed.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "helpMatchCount": "{count, plural, =1{1 topic} other{{count} topics}}",
+  "@helpMatchCount": {
+    "description": "Help search result count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpShowHandshake": "Show how it works",
+  "@helpShowHandshake": {
+    "description": "Button under the handshake help topic: opens the animated handshake sheet."
+  },
+  "helpMoreInSection": "More in this section",
+  "@helpMoreInSection": {
+    "description": "Heading over the other topics of the same section at the end of a help topic."
+  },
+  "sendBalanceAfter": "Balance after",
+  "sendSpendableUntilChange": "Spendable until change confirms",
+  "sendSpendableUntilChangeHint": "The change comes back once the send confirms.",
+  "@sendBalanceAfter": {
+    "description": "Send review row: the spendable balance once this send and its fee are out."
+  },
+  "@sendSpendableUntilChange": {
+    "description": "Send review row: what stays spendable while the send's change confirms (spendable minus the outputs the send locks)."
+  },
+  "@sendSpendableUntilChangeHint": {
+    "description": "Caption under the Spendable until change confirms row."
+  },
+  "serverSwitched": "Switched to {host}",
+  "@serverSwitched": {
+    "description": "Notice after the node or Epicbox server changed live, without locking the wallet. {host} is the new host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "methodDirect": "Direct",
+  "@methodDirect": {
+    "description": "Send and Receive method: straight to the other wallet, at an http(s) or onion address."
+  },
+  "methodDirectShape": "http://host:3415 or xxxx….onion",
+  "@methodDirectShape": {
+    "description": "Under Send's empty To field on Direct: the two shapes a Direct address takes. Keep the addresses as they are."
+  },
+  "methodSendDirectLine": "Their wallet must be open. An onion address goes over Tor.",
+  "@methodSendDirectLine": {
+    "description": "Send's strip line for Direct."
+  },
+  "methodArtLabelDirect": "Direct: the payment goes straight to the recipient's wallet, which must be open",
+  "@methodArtLabelDirect": {
+    "description": "Screen reader label of the Direct picture."
+  },
+  "methodReceiveEpicboxShort": "Works with the wallet closed.",
+  "@methodReceiveEpicboxShort": {
+    "description": "Receive's Epicbox strip line: payments arrive even while the wallet is closed (the Epicbox server holds them). No \"app\": the web demo shows it too."
+  },
+  "methodReceiveDirectTitle": "Straight to this wallet.",
+  "@methodReceiveDirectTitle": {
+    "description": "Receive's Direct strip title."
+  },
+  "methodReceiveDirectLine": "Works while the app is open.",
+  "@methodReceiveDirectLine": {
+    "description": "Receive's Direct strip line: the onion address answers only while the app runs."
+  },
+  "methodLineOverTor": "{line} Over Tor.",
+  "@methodLineOverTor": {
+    "description": "A strip line followed by 'Over Tor.' when its connection goes through Tor.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "sendSwitchedDirect": "Direct address",
+  "@sendSwitchedDirect": {
+    "description": "Tag beside Send's To label for 3 s after the address moved the method to Direct."
+  },
+  "sendSwitchedDirectAnnounce": "Direct address. Method set to Direct.",
+  "@sendSwitchedDirectAnnounce": {
+    "description": "Read out once when the address moved Send's method to Direct."
+  },
+  "sendDirectAddressShape": "A Direct address starts with http:// or https://, or ends in .onion.",
+  "@sendDirectAddressShape": {
+    "description": "Error under To when Direct is chosen and the text is not an http(s) or onion address."
+  },
+  "torNotOverTor": "Not over Tor",
+  "@torNotOverTor": {
+    "description": "Tag on Send and Review: this connection stays on the clearnet although Tor is on."
+  },
+  "torNeeds": "Needs Tor.",
+  "@torNeeds": {
+    "description": "Notice under Send's To: an onion address needs Tor, which is off."
+  },
+  "torTurnOn": "Turn on Tor",
+  "@torTurnOn": {
+    "description": "Button that turns the Tor switch on."
+  },
+  "torTurnOff": "Turn Tor off",
+  "@torTurnOff": {
+    "description": "Button that turns the Tor switch off."
+  },
+  "torNotConnectedNotice": "Tor is not connected.",
+  "@torNotConnectedNotice": {
+    "description": "Notice on Send while Tor is on but not connected: nothing that needs it goes."
+  },
+  "torWaiting": "Waiting for Tor",
+  "@torWaiting": {
+    "description": "Send's Review button while Tor starts."
+  },
+  "torWordStarting": "Starting…",
+  "@torWordStarting": {
+    "description": "Tor state word: the switch is on and Tor is connecting."
+  },
+  "torWordNotConnected": "Not connected",
+  "@torWordNotConnected": {
+    "description": "Tor state word: Tor is on but could not connect."
+  },
+  "torSettingsLink": "Tor settings",
+  "@torSettingsLink": {
+    "description": "Text link on Receive's Direct tab to Settings › Privacy."
+  },
+  "torNetworkLabel": "Tor Network",
+  "@torNetworkLabel": {
+    "description": "The one Tor switch (Settings › Privacy) and the status card’s Tor row: the label, with no description in the row."
+  },
+  "torNetworkHint": "Network activity goes through the Tor network. Tor hides the wallet’s internet address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. Notifications are off while Tor is on.",
+  "@torNetworkHint": {
+    "description": "Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor."
+  },
+  "receiveTabDirect": "Direct",
+  "@receiveTabDirect": {
+    "description": "Receive tab: receiving straight to this wallet at its onion address."
+  },
+  "receiveDirectNeedsTor": "Direct receiving needs Tor.",
+  "@receiveDirectNeedsTor": {
+    "description": "Receive's Direct tab while Tor is off."
+  },
+  "receiveDirectMeanwhile": "Senders use the Epicbox address meanwhile.",
+  "@receiveDirectMeanwhile": {
+    "description": "Caption under 'Direct receiving needs Tor.'"
+  },
+  "netStatusOverTor": "over Tor",
+  "@netStatusOverTor": {
+    "description": "Status card: read out after a service whose connection goes through Tor."
+  },
+  "settingsNotifications": "Notifications",
+  "@settingsNotifications": {
+    "description": "The Notifications switch in Settings: the label only, its explanation is the info tooltip."
+  },
+  "settingsNotificationsHint": "Uses Google’s notification service. No sensitive data is shared.",
+  "@settingsNotificationsHint": {
+    "description": "Tooltip (info icon) of the Notifications switch."
+  },
+  "settingsPushPaused": "Paused while Tor is on",
+  "@settingsPushPaused": {
+    "description": "State line under the Notifications switch while it is on and Tor is on."
+  },
+  "pushConfirmRelayBody": "Notifications use the BT Labs Epicbox and Google’s notification service. No sensitive data is shared.",
+  "@pushConfirmRelayBody": {
+    "description": "Confirm when notifications are turned on while the wallet is on another Epicbox relay: only the BT Labs relay can push, and Google carries the notification."
+  },
+  "pushConfirmRelayAddress": "Your Epicbox address will change. Share the new one.",
+  "@pushConfirmRelayAddress": {
+    "description": "Second line of that confirm: the wallet is moved to the BT Labs relay, so its Epicbox address ends in @flooepicbox.btlabs.uk from now on."
+  },
+  "pushRelaySwitchFailed": "The relay could not be switched. Notifications stay off.",
+  "@pushRelaySwitchFailed": {
+    "description": "Notice when moving to the BT Labs relay for notifications was refused."
+  },
+  "pushConfirmTitle": "Turn on notifications?",
+  "@pushConfirmTitle": {
+    "description": "Title of the confirmation before notifications are turned on."
+  },
+  "pushConfirmBody": "Notifications use Google’s notification service. No sensitive data is shared.",
+  "@pushConfirmBody": {
+    "description": "Body of the confirmation before notifications are turned on."
+  },
+  "pushConfirmAction": "Turn on",
+  "@pushConfirmAction": {
+    "description": "The confirm button of the notifications dialog."
+  },
+  "pushNoticeOn": "Notifications on",
+  "@pushNoticeOn": {
+    "description": "Quiet notice once notifications work again after Tor was turned off."
+  },
+  "pushNoticeOff": "Notifications off",
+  "@pushNoticeOff": {
+    "description": "Notice after the user turned notifications off."
+  },
+  "pushNoticeAvailable": "Notifications are available in Settings.",
+  "@pushNoticeAvailable": {
+    "description": "One-time reminder, about a minute after the first unlock, that notifications exist."
   }
 }

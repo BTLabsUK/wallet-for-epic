@@ -21,6 +21,7 @@ enum ServiceMember {
 enum SessionMember {
   dispose,
   mnemonic,
+  changePassword,
   mnemonicWithPin,
   changePin,
   confirmPinChange,
@@ -50,6 +51,7 @@ enum SessionMember {
   estimateMax,
   invoiceAddress,
   rotateInvoiceAddress,
+  invoiceAddressIndex,
   trustedServices,
   addTrustedService,
   removeTrustedService,
@@ -67,12 +69,21 @@ enum SessionMember {
   drainPayments,
   issuerEvents,
   peerCapability,
+  outputs,
+  estimateSplit,
+  splitOutputs,
+  estimateConsolidate,
+  consolidateOutputs,
+  spendOutputsToSelf,
+  setServers,
+  nodeTipFor,
 }
 
 /// Interface members the client answers without the server.
 const Set<String> localServiceMembers = {
   'validateMnemonic',
   'validateEpicboxAddress',
+  'validateOnionAddress',
   // Reads a file on the app's own computer; refused by the client.
   'importWalletSeed',
 };
@@ -84,6 +95,25 @@ const Set<String> localSessionMembers = {
   'startHttpListener',
   'stopHttpListener',
   'httpListenerStatus',
+  // Run a tor process and reach other computers from the server; refused by the client.
+  'onionAddress',
+  'startTor',
+  'stopTor',
+  'torStatus',
+  'refreshTor',
+  'sendTor',
+  'resendTor',
+  // Route the server's own Epicbox connection through its tor; answered by the client.
+  'setEpicboxOverTor',
+  'epicboxOverTor',
+  'expectTor',
+  'setOnionRoutes',
+  // Reads an old wallet's folder on the server's disk; refused by the client.
+  'importLegacyHistory',
+  // Answered by the client: it cancels the scan stream, and the server stops the scan.
+  'cancelScan',
+  // Push notifications are the phone's own; refused by the client.
+  'pushSignature',
 };
 
 /// The largest frame the dispatcher reads, in UTF-8 bytes.

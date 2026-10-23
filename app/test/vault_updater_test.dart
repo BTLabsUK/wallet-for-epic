@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' show SimpleKeyPair;
+import 'package:epic_wallet/src/btlabs_public.dart';
+import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/network.dart';
+import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -10,6 +15,10 @@ import 'package:epic_wallet/src/vault.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/btlabs_public_file.dart' show donation, signedPublicFile, testKeyring;
+import 'support/btlabs_sign.dart' show testKeyFromPem;
+import 'support/signed_update.dart';
 
 void main() {
   group('WalletVault', () {
@@ -282,111 +291,186 @@ void main() {
     });
   });
 
-  group('parseUpdateManifest', () {
+  group('readUpdateManifest', () {
     const app = InstalledApp(
       packageName: 'com.blacktyger.epic_wallet',
       versionCode: 2001,
       versionName: '1.0.0',
       abis: ['arm64-v8a', 'armeabi-v7a'],
     );
-    final url = Uri.parse('https://example.org/releases/latest/update.json');
-    final hash = 'a' * 64;
+    final now = DateTime.utc(2026, 11, 1);
 
-    String manifest({
-      String package = 'com.blacktyger.epic_wallet',
-      List<Map<String, Object?>>? apks,
-    }) => jsonEncode({
-      'schema': 1,
-      'packageName': package,
-      'versionName': '1.0.1',
-      'notes': 'Fixes',
-      'apks':
-          apks ??
-          [
-            {
-              'abi': 'x86_64',
-              'versionCode': 4002,
-              'url': 'app-x86_64-release.apk',
-              'sha256': hash,
-              'size': 10,
-            },
-            {
-              'abi': 'arm64-v8a',
-              'versionCode': 2002,
-              'url': 'app-arm64-v8a-release.apk',
-              'sha256': hash,
-              'size': 10,
-            },
-          ],
-    });
+    Future<UpdateManifestRead> read(String envelope, {ManifestState? state}) =>
+        readUpdateManifest(
+          envelope,
+          app,
+          keyring: testUpdateKeyring,
+          now: now,
+          state: state,
+        );
 
-    test('picks the APK for the preferred ABI and resolves its URL', () {
-      final update = parseUpdateManifest(manifest(), app, url)!;
+    final twoApks = [
+      testApk(
+        abi: 'x86_64',
+        versionCode: 4002,
+        url: 'https://example.org/v1.0.1/app-x86_64-release.apk',
+      ),
+      testApk(),
+    ];
+
+    test('picks the APK for the preferred ABI of a signed manifest', () async {
+      final r = await read(
+        await signedUpdate(testUpdatePayload(apks: twoApks)),
+      );
+      expect(r.rejected, isNull);
+      final update = r.update!;
       expect(update.versionName, '1.0.1');
       expect(update.notes, 'Fixes');
       expect(update.apk.abi, 'arm64-v8a');
+      expect(update.apk.versionCode, 2002);
+      expect(update.apk.sha256, 'a' * 64);
       expect(
         update.apk.url.toString(),
-        'https://example.org/releases/latest/app-arm64-v8a-release.apk',
+        'https://example.org/releases/v1.0.1/app-arm64-v8a-release.apk',
       );
+      expect(r.state!.serial, 1790000000);
     });
 
-    test('returns null when not newer or no ABI fits', () {
-      final same = manifest(
-        apks: [
-          {
-            'abi': 'arm64-v8a',
-            'versionCode': 2001,
-            'url': 'a.apk',
-            'sha256': hash,
-            'size': 1,
-          },
-        ],
+    test('offers nothing when not newer or no ABI fits', () async {
+      final same = await read(
+        await signedUpdate(
+          testUpdatePayload(apks: [testApk(versionCode: 2001)]),
+        ),
       );
-      expect(parseUpdateManifest(same, app, url), isNull);
-      final other = manifest(
-        apks: [
-          {
-            'abi': 'x86_64',
-            'versionCode': 4009,
-            'url': 'a.apk',
-            'sha256': hash,
-            'size': 1,
-          },
-        ],
+      expect(same.rejected, isNull);
+      expect(same.update, isNull);
+      final other = await read(
+        await signedUpdate(
+          testUpdatePayload(apks: [testApk(abi: 'x86_64', versionCode: 4009)]),
+        ),
       );
-      expect(parseUpdateManifest(other, app, url), isNull);
+      expect(other.update, isNull);
     });
 
-    test('refuses other apps, bad JSON, bad hashes and plain http', () {
-      expect(
-        () => parseUpdateManifest(manifest(package: 'evil.app'), app, url),
-        throwsA(isA<UpdateError>()),
+    test('a 0.1.x install gets 26.10.0; a test build is never offered', () async {
+      final calver = await read(
+        await signedUpdate(
+          testUpdatePayload(versionName: '26.10.0', apks: [testApk(versionCode: 26100000)]),
+        ),
       );
-      expect(
-        () => parseUpdateManifest('{', app, url),
-        throwsA(isA<UpdateError>()),
+      expect(calver.update?.versionName, '26.10.0');
+      expect(calver.update?.apk.versionCode, 26100000);
+      final rc = await read(
+        await signedUpdate(
+          testUpdatePayload(versionName: '26.10.1-rc1', apks: [testApk(versionCode: 26100101)]),
+        ),
       );
-      final bad = manifest(
+      // FORMAT.md's schema already refuses it (versions are X.Y.Z); pickUpdate refuses it too.
+      expect(rc.update, isNull);
+      final manifest = WalletUpdate(
+        schema: 1,
+        serial: 1,
+        issuedAt: now,
+        expiresAt: now,
+        packageName: app.packageName,
+        versionName: '26.10.1-rc1',
+        notes: '',
         apks: [
-          {
-            'abi': 'arm64-v8a',
-            'versionCode': 2002,
-            'url': 'a.apk',
-            'sha256': 'nothex',
-            'size': 1,
-          },
-          {
-            'abi': 'universal',
-            'versionCode': 2002,
-            'url': 'http://example.org/a.apk',
-            'sha256': hash,
-            'size': 1,
-          },
+          WalletApk(
+            abi: 'arm64-v8a',
+            versionCode: 26100101,
+            url: Uri.parse('https://example.org/app.apk'),
+            sha256: 'a' * 64,
+            size: 1,
+          ),
         ],
+        desktop: null,
+        revokedKeys: const [],
       );
-      expect(parseUpdateManifest(bad, app, url), isNull);
+      expect(pickUpdate(manifest, app), isNull);
     });
+
+    test('refuses a signed manifest for another app', () async {
+      final env = await signedUpdate(
+        testUpdatePayload(packageName: 'evil.app'),
+      );
+      await expectLater(read(env), throwsA(isA<UpdateError>()));
+    });
+
+    test('the old unsigned update.json is not used', () async {
+      final plain = jsonEncode(testUpdatePayload());
+      expect((await read(plain)).rejected, RejectReason.malformed);
+      expect((await read('{')).rejected, RejectReason.malformed);
+    });
+
+    test(
+      'a key outside the keyring, a tampered payload, another type: not used',
+      () async {
+        final stranger = await signedUpdate(
+          testUpdatePayload(),
+          keys: [await testUpdateStrangerKey()],
+        );
+        expect((await read(stranger)).rejected, RejectReason.unknownKey);
+
+        // Swap in another APK hash after signing: the signature no longer matches.
+        final env = jsonDecode(
+          await signedUpdate(testUpdatePayload()),
+        ) as Map<String, Object?>;
+        final forged = testUpdatePayload(apks: [testApk(sha256: 'b' * 64)]);
+        env['payload'] = base64.encode(utf8.encode(jsonEncode(forged)));
+        expect(
+          (await read(jsonEncode(env))).rejected,
+          RejectReason.badSignature,
+        );
+
+        final public = await signedUpdate(
+          testUpdatePayload(),
+          payloadType: btlabsPublicType,
+        );
+        expect((await read(public)).rejected, RejectReason.wrongType);
+      },
+    );
+
+    test('an expired manifest is not used', () async {
+      final env = await signedUpdate(
+        testUpdatePayload(
+          issuedAt: '2026-01-01T00:00:00Z',
+          expiresAt: '2026-07-01T00:00:00Z',
+        ),
+      );
+      expect((await read(env)).rejected, RejectReason.expired);
+    });
+
+    test('an http APK URL or a bad hash makes the manifest unusable', () async {
+      final http = await signedUpdate(
+        testUpdatePayload(apks: [testApk(url: 'http://example.org/a.apk')]),
+      );
+      expect((await read(http)).rejected, RejectReason.malformed);
+      final hash = await signedUpdate(
+        testUpdatePayload(apks: [testApk(sha256: 'nothex')]),
+      );
+      expect((await read(hash)).rejected, RejectReason.malformed);
+    });
+
+    test(
+      'an older manifest after a newer one in the same run is refused',
+      () async {
+        final newer = await read(
+          await signedUpdate(testUpdatePayload(serial: 1790000100)),
+        );
+        final older = await read(
+          await signedUpdate(testUpdatePayload(serial: 1790000000)),
+          state: newer.state,
+        );
+        expect(older.rejected, RejectReason.rollback);
+        final again = await read(
+          await signedUpdate(testUpdatePayload(serial: 1790000100)),
+          state: newer.state,
+        );
+        expect(again.rejected, isNull);
+        expect(again.update, isNotNull);
+      },
+    );
   });
 
   group('downloadApk', () {
@@ -450,45 +534,73 @@ void main() {
     var requests = 0;
     // What the manifest says next: a newer version, the installed one, or a server error.
     var reply = 'newer';
+    HttpHeaders? headers;
+    // The APK the feed serves, and what the installer answers for it.
+    final apkBytes = utf8.encode('not an apk');
+    late _FakeUpdatePlatform platform;
 
-    String manifest(int versionCode) => jsonEncode({
-      'schema': 1,
-      'packageName': 'com.blacktyger.epic_wallet',
-      'versionName': versionCode == 2002 ? '1.0.1' : '1.0.0',
-      'notes': '',
-      'apks': [
-        {
-          'abi': 'arm64-v8a',
-          'versionCode': versionCode,
-          'url': 'app.apk',
-          'sha256': 'a' * 64,
-          'size': 10,
-        },
-      ],
-    });
+    // Signed with test key A in setUp (the handler below cannot wait for it). The "same"
+    // manifest is the later one, as when the installed release is the newest.
+    final manifests = <int, String>{};
+    Future<String> manifest(int versionCode) => signedUpdate(
+      testUpdatePayload(
+        versionName: versionCode == 2002 ? '1.0.1' : '1.0.0',
+        notes: null,
+        apks: [testApk(versionCode: versionCode, sha256: sha256.convert(apkBytes).toString(), size: apkBytes.length)],
+        serial: versionCode == 2002 ? 1790000100 : 1790000200,
+      ),
+    );
 
     setUp(() async {
       requests = 0;
       reply = 'newer';
+      for (final code in [2001, 2002]) {
+        manifests[code] = await manifest(code);
+      }
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) {
         requests++;
+        headers = request.headers;
         final response = request.response;
+        if (request.uri.path.endsWith('/app.apk')) {
+          response.add(apkBytes);
+          response.close();
+          return;
+        }
         switch (reply) {
           case 'newer':
-            response.write(manifest(2002));
+            response.write(manifests[2002]);
           case 'same':
-            response.write(manifest(2001));
+            response.write(manifests[2001]);
+          case 'unsigned':
+            response.write(jsonEncode(testUpdatePayload()));
+          case 'huge':
+            response.write(' ' * 70000);
+          case 'missing':
+            response.statusCode = HttpStatus.notFound;
           default:
             response.statusCode = HttpStatus.internalServerError;
         }
         response.close();
       });
+      platform = _FakeUpdatePlatform();
+      // install() downloads into a temporary directory of its own.
+      final temp = await Directory.systemTemp.createTemp('wfe_update_test');
+      addTearDown(() => temp.delete(recursive: true));
       container = ProviderContainer(
         overrides: [
-          updatePlatformProvider.overrideWithValue(_FakeUpdatePlatform()),
+          updatePlatformProvider.overrideWithValue(platform),
+          updateTempDirProvider.overrideWithValue(() async => temp),
           updateManifestUrlProvider.overrideWithValue(
             Uri.parse('http://127.0.0.1:${server.port}/update.json'),
+          ),
+          updateKeyringProvider.overrideWithValue(testUpdateKeyring),
+          updateClockProvider.overrideWithValue(
+            () => DateTime.utc(2026, 11, 1),
+          ),
+          // The manifest names its https URL; the APK comes from the local server.
+          updateApkUrlProvider.overrideWithValue(
+            (url) => Uri.parse('http://127.0.0.1:${server.port}/app.apk'),
           ),
         ],
       );
@@ -496,6 +608,7 @@ void main() {
 
     tearDown(() async {
       container.dispose();
+      await platform.events.close();
       await server.close(force: true);
     });
 
@@ -548,11 +661,307 @@ void main() {
       expect(container.read(updateProvider).update?.versionName, '1.0.1');
     });
 
+    test('no manifest at the feed says so, not an HTTP error', () async {
+      reply = 'missing';
+      final updates = container.read(updateProvider.notifier);
+      await updates.check();
+      final state = container.read(updateProvider);
+      expect(state.phase, UpdatePhase.upToDate);
+      expect(
+        state.text?.call(englishStrings),
+        'No update information available.',
+      );
+      await updates.checkOnOpening();
+      expect(container.read(updateProvider).phase, UpdatePhase.idle);
+    });
+
+    test(
+      'an unsigned manifest offers nothing and says no information',
+      () async {
+        reply = 'unsigned';
+        final updates = container.read(updateProvider.notifier);
+        await updates.check();
+        final state = container.read(updateProvider);
+        expect(state.phase, UpdatePhase.upToDate);
+        expect(state.update, isNull);
+        expect(
+          state.text?.call(englishStrings),
+          'No update information available.',
+        );
+      },
+    );
+
+    test(
+      'an unsigned manifest after a signed one keeps the known update',
+      () async {
+        final updates = container.read(updateProvider.notifier);
+        await updates.checkOnOpening();
+        reply = 'unsigned';
+        await updates.checkOnOpening();
+        expect(container.read(updateProvider).phase, UpdatePhase.available);
+        expect(container.read(updateProvider).update?.versionName, '1.0.1');
+      },
+    );
+
+    test(
+      'the APK comes from the signed URL, through the download seam',
+      () async {
+        final seen = <Uri>[];
+        container.updateOverrides([
+          updatePlatformProvider.overrideWithValue(_FakeUpdatePlatform()),
+          updateTempDirProvider.overrideWithValue(() async => Directory.systemTemp),
+          updateManifestUrlProvider.overrideWithValue(
+            Uri.parse('http://127.0.0.1:${server.port}/update.json'),
+          ),
+          updateKeyringProvider.overrideWithValue(testUpdateKeyring),
+          updateClockProvider.overrideWithValue(
+            () => DateTime.utc(2026, 11, 1),
+          ),
+          updateApkUrlProvider.overrideWithValue((url) {
+            seen.add(url);
+            return Uri.parse('http://127.0.0.1:${server.port}/app.apk');
+          }),
+        ]);
+        await container.read(updateProvider.notifier).check();
+        final apk = container.read(updateProvider).update!.apk;
+        expect(seen.single.toString(), testApk()['url']);
+        expect(apk.url.toString(), 'http://127.0.0.1:${server.port}/app.apk');
+        expect(apk.sha256, sha256.convert(apkBytes).toString());
+      },
+    );
+
+    test('a manifest past the expiry offers nothing', () async {
+      container.updateOverrides([
+        updatePlatformProvider.overrideWithValue(_FakeUpdatePlatform()),
+        updateTempDirProvider.overrideWithValue(() async => Directory.systemTemp),
+        updateManifestUrlProvider.overrideWithValue(
+          Uri.parse('http://127.0.0.1:${server.port}/update.json'),
+        ),
+        updateKeyringProvider.overrideWithValue(testUpdateKeyring),
+        updateClockProvider.overrideWithValue(() => DateTime.utc(2027, 5, 1)),
+        updateApkUrlProvider.overrideWithValue((url) => url),
+      ]);
+      await container.read(updateProvider.notifier).check();
+      expect(container.read(updateProvider).phase, UpdatePhase.upToDate);
+      expect(container.read(updateProvider).update, isNull);
+    });
+
+    test('the manifest request carries no User-Agent and no cookie', () async {
+      await container.read(updateProvider.notifier).check();
+      expect(headers!.value(HttpHeaders.userAgentHeader), isNull);
+      expect(headers!.value(HttpHeaders.cookieHeader), isNull);
+    });
+
+    test('an unreachable feed says so', () async {
+      await server.close(force: true);
+      await container.read(updateProvider.notifier).check();
+      final state = container.read(updateProvider);
+      expect(state.phase, UpdatePhase.failed);
+      expect(
+        state.text?.call(englishStrings),
+        englishStrings.updateServerUnreachable,
+      );
+    });
+
+    test(
+      'an update signed with another key asks for a reinstall after the phrase',
+      () async {
+        final updates = container.read(updateProvider.notifier);
+        await updates.check();
+        platform.installStatus = 'keyMismatch';
+        await updates.install();
+        final state = container.read(updateProvider);
+        expect(platform.installs, 1);
+        expect(state.phase, UpdatePhase.failed);
+        expect(state.update?.versionName, '1.0.1');
+        expect(
+          state.text?.call(englishStrings),
+          englishStrings.updateNeedsReinstall,
+        );
+        expect(
+          englishStrings.updateNeedsReinstall,
+          contains('write down your recovery phrase first'),
+        );
+      },
+    );
+
+    test(
+      "the installer's refusal of another key asks for a reinstall too",
+      () async {
+        final updates = container.read(updateProvider.notifier);
+        await updates.check();
+        await updates.install();
+        expect(container.read(updateProvider).phase, UpdatePhase.installing);
+        platform.events.add((
+          status: 'failed',
+          message:
+              'INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package '
+              'com.blacktyger.epic_wallet signatures do not match newer version; ignoring!',
+        ));
+        await pumpEventQueue();
+        var state = container.read(updateProvider);
+        expect(state.phase, UpdatePhase.failed);
+        expect(
+          state.text?.call(englishStrings),
+          englishStrings.updateNeedsReinstall,
+        );
+        // Any other refusal still shows the installer's own reason.
+        platform.events.add((
+          status: 'failed',
+          message: 'INSTALL_FAILED_INSUFFICIENT_STORAGE',
+        ));
+        await pumpEventQueue();
+        state = container.read(updateProvider);
+        expect(
+          state.text?.call(englishStrings),
+          englishStrings.updateNotInstalled(
+            'INSTALL_FAILED_INSUFFICIENT_STORAGE',
+          ),
+        );
+      },
+    );
+
+    test(
+      'a manifest over 64 KiB is not read and means no information',
+      () async {
+        reply = 'huge';
+        await container.read(updateProvider.notifier).check();
+        final state = container.read(updateProvider);
+        expect(state.phase, UpdatePhase.upToDate);
+        expect(
+          state.text?.call(englishStrings),
+          'No update information available.',
+        );
+      },
+    );
+
     test('a quiet failure with nothing known stays idle', () async {
       reply = 'error';
       await container.read(updateProvider.notifier).checkOnOpening();
       expect(requests, 1);
       expect(container.read(updateProvider).phase, UpdatePhase.idle);
+    });
+  });
+
+
+  group('update.json state across restarts', () {
+    late HttpServer server;
+    late String body;
+    late MemorySecretStore store;
+    final now = DateTime.utc(2026, 11, 1);
+
+    setUp(() async {
+      store = MemorySecretStore();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) {
+        request.response
+          ..write(body)
+          ..close();
+      });
+    });
+
+    tearDown(() => server.close(force: true));
+
+    // One app run: a fresh notifier on the same store, which checks once.
+    Future<UpdateState> run() async {
+      final platform = _FakeUpdatePlatform();
+      final container = ProviderContainer(
+        overrides: [
+          updatePlatformProvider.overrideWithValue(platform),
+          secretStoreProvider.overrideWithValue(store),
+          updateManifestUrlProvider.overrideWithValue(Uri.parse('http://127.0.0.1:${server.port}/update.json')),
+          updateKeyringProvider.overrideWithValue(testUpdateKeyring),
+          updateClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      await container.read(updateProvider.notifier).check();
+      final state = container.read(updateProvider);
+      container.dispose();
+      await platform.events.close();
+      return state;
+    }
+
+    Future<String> serial(int serial, {String versionName = '1.0.1', List<String>? revoked, SimpleKeyPair? key}) async {
+      final payload = testUpdatePayload(serial: serial, versionName: versionName);
+      if (revoked != null) payload['revoked_keys'] = revoked;
+      return signedUpdate(payload, keys: key == null ? null : [key]);
+    }
+
+    test('an older manifest is refused after a restart, a newer one taken', () async {
+      body = await serial(1790000100);
+      expect((await run()).update?.versionName, '1.0.1');
+      final stored = ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!));
+      expect(stored?.serial, 1790000100);
+
+      body = await serial(1790000000, versionName: '1.0.2');
+      expect((await run()).update, isNull, reason: 'a replayed older manifest offers nothing');
+      expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000100);
+
+      body = await serial(1790000200, versionName: '1.0.3');
+      expect((await run()).update?.versionName, '1.0.3');
+      expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000200);
+    });
+
+    test('the same serial with other bytes is refused after a restart', () async {
+      body = await serial(1790000100);
+      await run();
+      body = await serial(1790000100, versionName: '1.0.9');
+      expect((await run()).update, isNull);
+    });
+
+    test('a key revoked by a manifest stays revoked after a restart', () async {
+      final keyA = testUpdateKeyring.keys.firstWhere((k) => k.rank == 1).keyid;
+      final keyB = await testKeyFromPem(File('test/fixtures/btlabs/test-b.key').readAsStringSync());
+      body = await serial(1790000100, revoked: [keyA], key: keyB);
+      expect((await run()).update?.versionName, '1.0.1');
+      expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.revoked, {keyA});
+      // Signed by the revoked key A, newer: still refused in a new run.
+      body = await serial(1790000300, versionName: '1.0.4');
+      expect((await run()).update, isNull);
+    });
+
+    test("a key update.json revoked signs no btlabs.json either", () async {
+      final keyA = testUpdateKeyring.keys.firstWhere((k) => k.rank == 1).keyid;
+      final d = [donation('btlabs', 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.stackwallet.com')];
+      final file = await signedPublicFile(d, serial: 3);
+      final at = DateTime.utc(2026, 11);
+      expect(await verifyBtlabsPublic(file, keyring: testKeyring(), now: at), isA<Accepted<BtlabsPublic>>());
+      final r = await verifyBtlabsPublic(file, keyring: testKeyring(), now: at, alsoRevoked: {keyA});
+      expect(r, isA<Rejected<BtlabsPublic>>());
+      final ok = await verifyBtlabsPublic(file, keyring: testKeyring(), now: at) as Accepted<BtlabsPublic>;
+      expect(await loadCachedBtlabsPublic(file, keyring: testKeyring(), state: ok.state), isNotNull);
+      expect(await loadCachedBtlabsPublic(file, keyring: testKeyring(), state: ok.state, alsoRevoked: {keyA}), isNull);
+    });
+
+    test('a stored state that does not read is ignored, then replaced', () async {
+      for (final bad in ['{not json', '{"serial": "x"}', '[]']) {
+        store.values[updateStateKey] = bad;
+        body = await serial(1790000100);
+        expect((await run()).update?.versionName, '1.0.1', reason: bad);
+        expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000100, reason: bad);
+      }
+    });
+
+    test('a store that cannot be read is not written over', () async {
+      store.values[updateStateKey] = jsonEncode(
+        ManifestState(serial: 1790000500, keyid: testUpdateKeyring.keys.first.keyid, digest: 'a' * 64).toJson(),
+      );
+      final broken = _ThrowingStore(store);
+      body = await serial(1790000100);
+      final platform = _FakeUpdatePlatform();
+      final container = ProviderContainer(
+        overrides: [
+          updatePlatformProvider.overrideWithValue(platform),
+          secretStoreProvider.overrideWithValue(broken),
+          updateManifestUrlProvider.overrideWithValue(Uri.parse('http://127.0.0.1:${server.port}/update.json')),
+          updateKeyringProvider.overrideWithValue(testUpdateKeyring),
+          updateClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(updateProvider.notifier).check();
+      expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000500);
+      expect(broken.writes, 0);
     });
   });
 
@@ -607,8 +1016,33 @@ void main() {
   });
 }
 
-/// An installed 1.0.0 (2001) on arm64 that never installs anything.
+/// An installed 1.0.0 (2001) on arm64 that never installs anything: [install] answers
+/// [installStatus], and [events] stands for the installer's later results.
+/// A secret store whose reads fail, as a locked or broken keystore's would.
+class _ThrowingStore implements SecretStore {
+  _ThrowingStore(this.inner);
+  final MemorySecretStore inner;
+  int writes = 0;
+
+  @override
+  Future<String?> read(String key) async => throw StateError('locked');
+
+  @override
+  Future<void> write(String key, String value) async {
+    writes++;
+    await inner.write(key, value);
+  }
+
+  @override
+  Future<void> delete(String key) => inner.delete(key);
+}
+
 class _FakeUpdatePlatform implements UpdatePlatform {
+  String installStatus = 'started';
+  int installs = 0;
+  final events =
+      StreamController<({String status, String? message})>.broadcast();
+
   @override
   Future<InstalledApp> installedApp() async => const InstalledApp(
     packageName: 'com.blacktyger.epic_wallet',
@@ -618,9 +1052,11 @@ class _FakeUpdatePlatform implements UpdatePlatform {
   );
 
   @override
-  Future<String> install(File apk) async => 'started';
+  Future<String> install(File apk) async {
+    installs++;
+    return installStatus;
+  }
 
   @override
-  Stream<({String status, String? message})> get installEvents =>
-      const Stream.empty();
+  Stream<({String status, String? message})> get installEvents => events.stream;
 }

@@ -7,19 +7,35 @@ import 'demo.dart';
 import 'errors.dart';
 import 'l10n.dart' show englishStrings;
 import 'network.dart';
+import 'phone_tor.dart';
 import 'secret_store.dart';
 import 'vault.dart';
 import 'wallet_backend.dart' as backend;
 import 'wallet_service.dart';
 
-/// Confirmations before an output counts as spendable. epic-wallet's CLI default.
-final BigInt minimumConfirmations = BigInt.from(10);
+/// Confirmations before an output counts as spendable, until a balance says otherwise: the
+/// count LEPIC's balance uses (3, as the GUI 6.1.6). The app never counts with its own number
+/// once a balance is there; see [countedConfirmationsProvider].
+const int defaultMinimumConfirmations = 3;
+final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
 
-/// The confirmations the app counts with: [minimumConfirmations], and 1 in the web demo, so
-/// test coins can be spent about a block after they land.
+/// The fallback the app counts with before the first balance: [minimumConfirmations], and 1 in
+/// the web demo, so test coins can be spent about a block after they land.
 final minimumConfirmationsProvider = Provider<BigInt>(
   (ref) => ref.watch(demoModeProvider) ? BigInt.one : minimumConfirmations,
 );
+
+/// The confirmations a coin needs to be spent and a payment to count as completed: the count
+/// the balance was worked out with ([WalletSummary.minimumConfirmations], LEPIC's), so Send
+/// spends exactly what the balance calls spendable and a row never says Completed while its
+/// coins are still confirming. Before the first balance, [minimumConfirmationsProvider].
+final countedConfirmationsProvider = Provider.autoDispose<BigInt>((ref) {
+  final counted = ref.watch(
+    homeProvider.select((h) => h.value?.summary.minimumConfirmations),
+  );
+  if (counted != null && counted > BigInt.zero) return counted;
+  return ref.watch(minimumConfirmationsProvider);
+});
 
 /// Resolves, and creates if missing, the data directory of the wallet for [chain].
 typedef WalletDirResolver = Future<String> Function(Chain chain);
@@ -160,6 +176,18 @@ final sessionProvider = NotifierProvider<SessionNotifier, WalletSession?>(
 class SessionNotifier extends Notifier<WalletSession?> {
   @override
   WalletSession? build() => null;
+
+  /// Makes [session] the open wallet once it has the app's Epicbox via Tor setting and, when
+  /// tor starts with the wallet, knows to wait for it: its first Epicbox connection then goes
+  /// through Tor, never directly first.
+  Future<void> open(WalletSession session) async {
+    try {
+      await PhoneTor.prepare(ref, session).timeout(const Duration(seconds: 10));
+    } catch (error) {
+      logWarn('session', 'epicbox via tor not prepared: ${error.runtimeType}');
+    }
+    unlocked(session);
+  }
 
   /// Makes [session] the open wallet, disposing any other one first.
   void unlocked(WalletSession session) {
@@ -349,11 +377,34 @@ final addressProvider = FutureProvider.autoDispose<String>(
   (ref) => _requireSession(ref).epicboxAddress(),
 );
 
+/// Every output of the open wallet, from its database; reads again when home does.
+final walletOutputsProvider = FutureProvider.autoDispose<List<WalletOutput>>((
+  ref,
+) {
+  final session = _requireSession(ref);
+  ref.watch(homeProvider.select((h) => h.value?.summary));
+  return session.outputs();
+});
+
+/// The open wallet's node tip, asked through the wallet so it follows the wallet's Tor
+/// ([WalletSession.nodeTipFor]); never asked while locked.
 final nodeTipProvider = FutureProvider.autoDispose<NodeTip>((ref) {
+  final session = _requireSession(ref);
   final config = ref.watch(walletConfigProvider);
   if (config == null) throw StateError('No network selected');
-  return ref.watch(walletServiceProvider).nodeTip(config: config);
+  return session.nodeTipFor(config: config);
 });
+
+/// The tip of the node [config] names, for a test of a node typed in: through the open
+/// [session] when there is one, so it follows the wallet's Tor; with none open (first run,
+/// where there is no Tor switch yet) directly.
+Future<NodeTip> askNodeTip(
+  WalletService service,
+  WalletSession? session,
+  WalletConfig config,
+) => session != null
+    ? session.nodeTipFor(config: config)
+    : service.nodeTip(config: config);
 
 /// Prefix of the core's final scan event when the scan failed.
 const String scanFailedPrefix = 'Scan failed:';

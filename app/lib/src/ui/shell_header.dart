@@ -11,6 +11,7 @@ import '../wallet_service.dart';
 import 'common.dart';
 import 'status.dart';
 import 'theme/protocol.dart';
+import 'theme/brand.dart' show BrandVariant, BrandWordmark;
 import 'theme/tokens.dart';
 
 /// The key of Wallet's balance area: the figure, the fiat row and the pending line, for tests.
@@ -24,6 +25,9 @@ const Key balanceUnitKey = ValueKey('balance-unit');
 
 /// The key of the fiat value under the figure, for tests.
 const Key fiatValueKey = ValueKey('balance-fiat');
+
+/// The key of the "Available to spend" caption above the figure, for tests.
+const Key balanceCaptionKey = ValueKey('balance-caption');
 
 /// The key of the pending line under the fiat row, for tests.
 const Key pendingLineKey = ValueKey('pending-line');
@@ -131,10 +135,11 @@ String _spendableLabel(AppLocalizations l, BigInt spendable, bool hidden) =>
       hidden ? l.homeBalanceHiddenLabel : epicText(l, spendable),
     );
 
-/// Wallet's balance area, with no panel around it, centred as one column: the spendable
-/// figure in Montserrat 60 with the gold EPIC at its top right, the two centred as a unit;
-/// under it one centred row with the node and epicbox statuses, the fiat value, the eye and
-/// the ?; under that the pending line, centred while it fits.
+/// Wallet's balance area, with no panel around it, centred as one column: the caption
+/// "Available to spend", the spendable figure in Montserrat 60 with the gold EPIC at its top
+/// right, the two centred as a unit; under it one centred row with the fiat value and the
+/// eye. The statuses live in the status card and the pending balances in the tiles under it
+/// (`home_parts.dart`), both in the list below.
 ///
 /// Every part has a fixed height for the text scale, so nothing here moves when amounts
 /// change, a payment lands, amounts are hidden or nothing is pending. A figure too wide shrinks
@@ -160,19 +165,27 @@ class WalletBalance extends ConsumerWidget {
       color: t.dim,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final captionStyle = (Theme.of(context).textTheme.bodySmall ??
+            const TextStyle(fontSize: 12))
+        .copyWith(color: t.dim);
     final rowHeight = math.max(
       statusTarget,
       _lineHeight(fiatStyle, scaler, context),
     );
-    final eye = IconButton(
-      tooltip: hidden ? l.homeShowBalances : l.homeHideBalances,
-      iconSize: statusGlyph,
-      color: t.dim,
-      icon: Icon(
-        hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+    // The tooltip opens above the eye, over the figure's own row, not over the tiles below.
+    final eye = Tooltip(
+      message: hidden ? l.homeShowBalances : l.homeHideBalances,
+      preferBelow: false,
+      child: IconButton(
+        iconSize: statusGlyph,
+        color: t.dim,
+        icon: Icon(
+          hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          semanticLabel: hidden ? l.homeShowBalances : l.homeHideBalances,
+        ),
+        onPressed: () =>
+            ref.read(appSettingsProvider.notifier).setHideBalances(!hidden),
       ),
-      onPressed: () =>
-          ref.read(appSettingsProvider.notifier).setHideBalances(!hidden),
     );
     return Semantics(
       container: true,
@@ -183,6 +196,18 @@ class WalletBalance extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // The caption says what the figure is, as the desktop's Overview does.
+            SizedBox(
+              height: _lineHeight(captionStyle, scaler, context),
+              child: Text(
+                l.homeAvailableToSpend,
+                key: balanceCaptionKey,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: captionStyle,
+              ),
+            ),
+            const SizedBox(height: 4),
             SizedBox(
               height: figureSize,
               child: summary == null
@@ -201,7 +226,6 @@ class WalletBalance extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const StatusIcons(key: walletStatusesKey),
                   if (fiat != null)
                     Flexible(
                       child: FittedBox(
@@ -210,23 +234,9 @@ class WalletBalance extends ConsumerWidget {
                         child: Text(fiat, maxLines: 1, style: fiatStyle),
                       ),
                     ),
-                  if (summary != null) ...[
-                    eye,
-                    BalanceHelp(summary: summary, hidden: hidden),
-                  ],
+                  if (summary != null) eye,
                 ],
               ),
-            ),
-            const SizedBox(height: 2),
-            PendingLine(
-              items: summary == null
-                  ? const []
-                  : pendingItems(
-                      l,
-                      summary,
-                      hidden: hidden,
-                      empty: data?.transactions.isEmpty ?? false,
-                    ),
             ),
           ],
         ),
@@ -432,7 +442,7 @@ class PendingLine extends StatelessWidget {
 }
 
 /// The app bar's title on every tab, cross-faded by the page position ([openness], 1 on
-/// Wallet): Wallet's [ShellTitle] ("Epic Cash", or the demo's pill in [trailing]), and on
+/// Wallet): Wallet's [ShellTitle] (the wordmark, or the demo's pill in [trailing]), and on
 /// Send and Receive the spendable figure with a small gold EPIC, and under it what is on hold
 /// or coming in. Each shrinks rather than overflows when the bar is narrow.
 class ShellBarTitle extends StatelessWidget {
@@ -710,10 +720,14 @@ class ShellTitle extends StatelessWidget {
         Flexible(
           child:
               trailing ??
-              Text(
-                context.l10n.shellTitle,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: BrandWordmark(
+                  variant: BrandVariant.mobile,
+                  size: 17,
+                  label: context.l10n.shellTitle,
+                ),
               ),
         ),
       ],

@@ -86,6 +86,10 @@ class GatedWalletService implements WalletService {
       _inner.validateEpicboxAddress(address: address);
 
   @override
+  bool validateOnionAddress({required String address}) =>
+      _inner.validateOnionAddress(address: address);
+
+  @override
   Future<bool> walletExists({required WalletConfig config}) =>
       _inner.walletExists(config: config);
 
@@ -188,6 +192,17 @@ class GatedWalletSession implements WalletSession {
       _gate.run(() => _inner.mnemonic(password: password));
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _gate.run(
+    () => _inner.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    ),
+  );
+
+  @override
   Future<String> mnemonicWithPin({
     required String pin,
     required String sealedPassword,
@@ -229,10 +244,12 @@ class GatedWalletSession implements WalletSession {
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    SendOptions? options,
   }) => _inner.createSendSlate(
     amount: amount,
     minimumConfirmations: minimumConfirmations,
     message: message,
+    options: options,
   );
 
   @override
@@ -242,9 +259,11 @@ class GatedWalletSession implements WalletSession {
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   }) => _inner.estimateFee(
     amount: amount,
     minimumConfirmations: minimumConfirmations,
+    options: options,
   );
 
   @override
@@ -257,11 +276,13 @@ class GatedWalletSession implements WalletSession {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   }) => _inner.sendEpicbox(
     amount: amount,
     minimumConfirmations: minimumConfirmations,
     address: address,
     message: message,
+    options: options,
   );
 
   @override
@@ -284,6 +305,7 @@ class GatedWalletSession implements WalletSession {
     required String url,
     required bool allowPlainHttp,
     String? message,
+    SendOptions? options,
   }) async => throw _noHttp;
 
   @override
@@ -305,13 +327,83 @@ class GatedWalletSession implements WalletSession {
   @override
   Future<HttpListenerInfo?> httpListenerStatus() async => null;
 
+  // The push registration is signed on the phone that holds the key.
+  static const WalletError _noPush = WalletError(
+    kind: WalletErrorKind.other,
+    message: 'Push notifications are not offered remotely',
+  );
+
+  // Tor runs a process and reaches other computers from the server: not offered here.
+  static const WalletError _noTor = WalletError(
+    kind: WalletErrorKind.other,
+    message: 'Tor is not offered remotely',
+  );
+
+  @override
+  Future<PushSignature> pushSignature({
+    required String action,
+    required String token,
+    required int timestamp,
+  }) async => throw _noPush;
+
+  @override
+  Future<String> onionAddress() async => throw _noTor;
+
+  @override
+  Stream<TorEvent> startTor({required String torBinary, String? libDir}) =>
+      Stream.error(_noTor);
+
+  @override
+  Future<void> stopTor() async {}
+
+  @override
+  Future<void> setEpicboxOverTor(bool on) async {}
+
+  @override
+  Future<void> expectTor() async {}
+
+  @override
+  Future<bool> epicboxOverTor() async => false;
+
+  @override
+  Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {}
+
+  @override
+  Future<TorStatus> torStatus() async => TorStatus.off;
+
+  @override
+  Future<void> refreshTor({required bool networkChanged}) async {}
+
+  @override
+  Future<HttpSent> sendTor({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String onion,
+    String? message,
+    SendOptions? options,
+  }) async => throw _noTor;
+
+  @override
+  Future<HttpSent> resendTor({
+    required int txId,
+    required String onion,
+  }) async => throw _noTor;
+
   @override
   Future<ReceivedSlate> receiveSlate({required String slateJson}) =>
       _inner.receiveSlate(slateJson: slateJson);
 
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) =>
-      _inner.scan(startHeight: startHeight);
+  Stream<ScanProgress> scan({
+    BigInt? startHeight,
+    bool deleteUnconfirmed = false,
+  }) => _inner.scan(
+    startHeight: startHeight,
+    deleteUnconfirmed: deleteUnconfirmed,
+  );
+
+  @override
+  void cancelScan() => _inner.cancelScan();
 
   @override
   Future<WalletSummary> summary({
@@ -358,9 +450,65 @@ class GatedWalletSession implements WalletSession {
   Future<ImportReport> importHistory({required Uint8List data}) =>
       _inner.importHistory(data: data);
 
+  // The server's disk is not the visitor's to read.
+  @override
+  Future<LegacyHistoryImport> importLegacyHistory({required String sourceDir}) async =>
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'Importing an old wallet is not offered remotely',
+      );
+
   @override
   Future<FeeEstimate> estimateMax({required BigInt minimumConfirmations}) =>
       _inner.estimateMax(minimumConfirmations: minimumConfirmations);
+
+  @override
+  Future<List<WalletOutput>> outputs() => _inner.outputs();
+
+  @override
+  Future<FeeEstimate> estimateSplit({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _inner.estimateSplit(
+    outputs: outputs,
+    minimumConfirmations: minimumConfirmations,
+  );
+
+  @override
+  Future<SelfSentTx> splitOutputs({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _inner.splitOutputs(
+    outputs: outputs,
+    minimumConfirmations: minimumConfirmations,
+  );
+
+  @override
+  Future<FeeEstimate> estimateConsolidate({
+    required BigInt minimumConfirmations,
+  }) => _inner.estimateConsolidate(minimumConfirmations: minimumConfirmations);
+
+  @override
+  Future<SelfSentTx> consolidateOutputs({
+    required BigInt minimumConfirmations,
+  }) => _inner.consolidateOutputs(minimumConfirmations: minimumConfirmations);
+
+  @override
+  Future<void> setServers({required WalletConfig config}) =>
+      _inner.setServers(config: config);
+
+  @override
+  Future<NodeTip> nodeTipFor({required WalletConfig config}) =>
+      _inner.nodeTipFor(config: config);
+
+  @override
+  Future<SelfSentTx> spendOutputsToSelf({
+    required List<String> commitments,
+    required BigInt minimumConfirmations,
+  }) => _inner.spendOutputsToSelf(
+    commitments: commitments,
+    minimumConfirmations: minimumConfirmations,
+  );
 
   @override
   bool get supportsInvoices => _inner.supportsInvoices;
@@ -370,6 +518,9 @@ class GatedWalletSession implements WalletSession {
 
   @override
   Future<String> rotateInvoiceAddress() => _inner.rotateInvoiceAddress();
+
+  @override
+  Future<int> invoiceAddressIndex() => _inner.invoiceAddressIndex();
 
   @override
   Future<List<TrustedService>> trustedServices() => _inner.trustedServices();

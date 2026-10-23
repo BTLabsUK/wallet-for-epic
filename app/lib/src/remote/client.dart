@@ -6,7 +6,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../models.dart';
-import '../wallet_service.dart' show PinWallet, WalletService, WalletSession;
+import '../wallet_service.dart'
+    show PinWallet, WalletService, WalletSession, onionAddressFormat;
 import 'channel.dart';
 import 'codec.dart';
 import 'local_checks.dart';
@@ -443,6 +444,11 @@ class RemoteWalletService implements WalletService {
   bool validateEpicboxAddress({required String address}) =>
       epicboxAddressFormat(address);
 
+  /// The address syntax only.
+  @override
+  bool validateOnionAddress({required String address}) =>
+      onionAddressFormat(address);
+
   @override
   Future<SlateInfo> inspectSlate({required String json}) =>
       _call(ServiceMember.inspectSlate.name, {'json': json}, slateInfoWire);
@@ -567,6 +573,15 @@ class RemoteWalletSession implements WalletSession {
       _call(SessionMember.mnemonic, stringWire, {'password': password});
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _call(SessionMember.changePassword, voidWire, {
+    'currentPassword': currentPassword,
+    'newPassword': newPassword,
+  });
+
+  @override
   Future<String> mnemonicWithPin({
     required String pin,
     required String sealedPassword,
@@ -610,10 +625,12 @@ class RemoteWalletSession implements WalletSession {
     required BigInt amount,
     required BigInt minimumConfirmations,
     String? message,
+    SendOptions? options,
   }) => _call(SessionMember.createSendSlate, slateWire, {
     'amount': bigIntWire.encode(amount),
     'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
     'message': message,
+    'options': optSendOptions.encode(options),
   });
 
   @override
@@ -624,9 +641,11 @@ class RemoteWalletSession implements WalletSession {
   Future<FeeEstimate> estimateFee({
     required BigInt amount,
     required BigInt minimumConfirmations,
+    SendOptions? options,
   }) => _call(SessionMember.estimateFee, feeEstimateWire, {
     'amount': bigIntWire.encode(amount),
     'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+    'options': optSendOptions.encode(options),
   });
 
   @override
@@ -642,11 +661,13 @@ class RemoteWalletSession implements WalletSession {
     required BigInt minimumConfirmations,
     required String address,
     String? message,
+    SendOptions? options,
   }) => _call(SessionMember.sendEpicbox, txEntryWire, {
     'amount': bigIntWire.encode(amount),
     'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
     'address': address,
     'message': message,
+    'options': optSendOptions.encode(options),
   });
 
   @override
@@ -670,6 +691,7 @@ class RemoteWalletSession implements WalletSession {
     required String url,
     required bool allowPlainHttp,
     String? message,
+    SendOptions? options,
   }) async => throw _noHttp;
 
   @override
@@ -691,6 +713,68 @@ class RemoteWalletSession implements WalletSession {
   @override
   Future<HttpListenerInfo?> httpListenerStatus() async => null;
 
+  // The push registration is signed on the phone that holds the key.
+  static const WalletError _noPush = WalletError(
+    kind: WalletErrorKind.other,
+    message: 'Push notifications are not offered remotely',
+  );
+
+  // Tor runs a process and reaches other computers from the server: not offered here.
+  static const WalletError _noTor = WalletError(
+    kind: WalletErrorKind.other,
+    message: 'Tor is not offered remotely',
+  );
+
+  @override
+  Future<PushSignature> pushSignature({
+    required String action,
+    required String token,
+    required int timestamp,
+  }) async => throw _noPush;
+
+  @override
+  Future<String> onionAddress() async => throw _noTor;
+
+  @override
+  Stream<TorEvent> startTor({required String torBinary, String? libDir}) =>
+      Stream.error(_noTor);
+
+  @override
+  Future<void> stopTor() async {}
+
+  @override
+  Future<void> setEpicboxOverTor(bool on) async {}
+
+  @override
+  Future<void> expectTor() async {}
+
+  @override
+  Future<bool> epicboxOverTor() async => false;
+
+  @override
+  Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {}
+
+  @override
+  Future<TorStatus> torStatus() async => TorStatus.off;
+
+  @override
+  Future<void> refreshTor({required bool networkChanged}) async {}
+
+  @override
+  Future<HttpSent> sendTor({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String onion,
+    String? message,
+    SendOptions? options,
+  }) async => throw _noTor;
+
+  @override
+  Future<HttpSent> resendTor({
+    required int txId,
+    required String onion,
+  }) async => throw _noTor;
+
   @override
   Future<ReceivedSlate> receiveSlate({required String slateJson}) => _call(
     SessionMember.receiveSlate,
@@ -698,12 +782,59 @@ class RemoteWalletSession implements WalletSession {
     {'slateJson': slateJson},
   );
 
+  /// The running [scan]: [cancelScan] ends it.
+  StreamController<ScanProgress>? _scanning;
+  StreamSubscription<ScanProgress>? _scanSub;
+
+  /// The remote protocol carries no deleteUnconfirmed; asking for it is refused.
   @override
-  Stream<ScanProgress> scan({BigInt? startHeight}) => _stream(
-    SessionMember.scan,
-    scanProgressWire,
-    {'startHeight': optBigInt.encode(startHeight)},
-  );
+  Stream<ScanProgress> scan({
+    BigInt? startHeight,
+    bool deleteUnconfirmed = false,
+  }) {
+    if (deleteUnconfirmed) {
+      return Stream.error(UnsupportedError('deleteUnconfirmed over the remote wallet'));
+    }
+    late final StreamController<ScanProgress> out;
+    void end() {
+      if (identical(_scanning, out)) {
+        _scanning = null;
+        _scanSub = null;
+      }
+    }
+
+    out = StreamController<ScanProgress>(
+      onListen: () {
+        _scanning = out;
+        _scanSub = _stream(SessionMember.scan, scanProgressWire, {
+          'startHeight': optBigInt.encode(startHeight),
+        }).listen(out.add, onError: out.addError, onDone: () {
+          end();
+          out.close();
+        });
+      },
+      onCancel: () {
+        final sub = identical(_scanning, out) ? _scanSub : null;
+        end();
+        return sub?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  /// No call of its own in the protocol: the scan stream is cancelled, which sends the
+  /// server a cancel; the server stops its scan ([WalletSession.cancelScan]) when its scan
+  /// stream is cancelled. The stream here then ends without a `finished` event.
+  @override
+  void cancelScan() {
+    final out = _scanning;
+    final sub = _scanSub;
+    if (out == null) return;
+    _scanning = null;
+    _scanSub = null;
+    unawaited(sub?.cancel());
+    unawaited(out.close());
+  }
 
   @override
   Future<WalletSummary> summary({
@@ -764,11 +895,78 @@ class RemoteWalletSession implements WalletSession {
     {'data': bytesWire.encode(data)},
   );
 
+  // An old wallet's folder is on the server's disk, which a remote client does not choose.
+  @override
+  Future<LegacyHistoryImport> importLegacyHistory({required String sourceDir}) async =>
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'Importing an old wallet is not offered remotely',
+      );
+
   @override
   Future<FeeEstimate> estimateMax({required BigInt minimumConfirmations}) =>
       _call(SessionMember.estimateMax, feeEstimateWire, {
         'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
       });
+
+  @override
+  Future<List<WalletOutput>> outputs() =>
+      _call(SessionMember.outputs, listOf(walletOutputWire));
+
+  @override
+  Future<FeeEstimate> estimateSplit({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _call(SessionMember.estimateSplit, feeEstimateWire, {
+    'outputs': outputs,
+    'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+  });
+
+  @override
+  Future<SelfSentTx> splitOutputs({
+    required int outputs,
+    required BigInt minimumConfirmations,
+  }) => _call(SessionMember.splitOutputs, selfSentTxWire, {
+    'outputs': outputs,
+    'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+  });
+
+  @override
+  Future<FeeEstimate> estimateConsolidate({
+    required BigInt minimumConfirmations,
+  }) => _call(SessionMember.estimateConsolidate, feeEstimateWire, {
+    'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+  });
+
+  @override
+  Future<SelfSentTx> consolidateOutputs({
+    required BigInt minimumConfirmations,
+  }) => _call(SessionMember.consolidateOutputs, selfSentTxWire, {
+    'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+  });
+
+  @override
+  Future<SelfSentTx> spendOutputsToSelf({
+    required List<String> commitments,
+    required BigInt minimumConfirmations,
+  }) => _call(SessionMember.spendOutputsToSelf, selfSentTxWire, {
+    'commitments': listOf(stringWire).encode(commitments),
+    'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+  });
+
+  @override
+  Future<void> setServers({required WalletConfig config}) => _call(
+    SessionMember.setServers,
+    voidWire,
+    {'config': walletConfigWire.encode(config)},
+  );
+
+  @override
+  Future<NodeTip> nodeTipFor({required WalletConfig config}) => _call(
+    SessionMember.nodeTipFor,
+    nodeTipWire,
+    {'config': walletConfigWire.encode(config)},
+  );
 
   @override
   Future<String> invoiceAddress() =>
@@ -777,6 +975,10 @@ class RemoteWalletSession implements WalletSession {
   @override
   Future<String> rotateInvoiceAddress() =>
       _call(SessionMember.rotateInvoiceAddress, stringWire);
+
+  @override
+  Future<int> invoiceAddressIndex() =>
+      _call(SessionMember.invoiceAddressIndex, intWire);
 
   @override
   Future<List<TrustedService>> trustedServices() =>

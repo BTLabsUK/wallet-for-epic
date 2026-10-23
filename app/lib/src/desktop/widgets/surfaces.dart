@@ -1,56 +1,94 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../log.dart' show logWarn;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
+import 'motion.dart';
 
-/// A panel: s1 fill, hairline edge, 8 px radius. [head] and [foot] get their own bands.
+/// A panel: s1 fill, hairline edge, 8 px radius. [title] (or a custom [head]) and [foot] get
+/// their own bands; the head band is [Ctl.header] tall and starts where the body starts, so
+/// panels side by side have their header lines and first rows level.
 class EPanel extends StatelessWidget {
   const EPanel({
     super.key,
     required this.child,
     this.title,
+    this.head,
     this.headTrailing,
     this.foot,
     this.padding,
+    this.scroll = false,
+    this.expand = false,
+    this.strong = false,
   });
 
   final Widget child;
   final String? title;
+
+  /// In place of [title]: anything that fits a header band (tabs, a title and a close button).
+  final Widget? head;
   final Widget? headTrailing;
   final Widget? foot;
 
   /// Defaults to 24 by 20.
   final EdgeInsetsGeometry? padding;
 
+  /// The body scrolls inside the panel when the panel is given less height than it needs
+  /// (a column of a [PanelRow] under a bounded height). Needs a bounded height.
+  final bool scroll;
+
+  /// The body fills the panel's height (needs a bounded height), so its last item can sit at
+  /// the bottom: cards side by side with their buttons on one line.
+  final bool expand;
+
+  /// The stronger edge of a selected item's pane.
+  final bool strong;
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
+    final pad = (padding ?? EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x5)).resolve(Directionality.of(context));
+    final body = scroll
+        ? Flexible(child: SingleChildScrollView(padding: pad, child: child))
+        : (expand ? Expanded(child: Padding(padding: pad, child: child)) : Padding(padding: pad, child: child));
+    final hasHead = head != null || title != null;
     return Container(
+      clipBehavior: scroll ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
         color: c.s1,
-        border: Border.all(color: c.line),
+        border: Border.all(color: strong ? c.lineStrong : c.line),
         borderRadius: BorderRadius.circular(Rad.sm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (title != null)
+          if (hasHead)
             Container(
-              padding: EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x3),
-              constraints: BoxConstraints(minHeight: 52.u),
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-              child: Row(
-                children: [
-                  Expanded(child: Text(title!, style: context.ts.label)),
-                  ?headTrailing,
-                ],
+              key: const ValueKey('epanel-head'),
+              // Starts where the body starts (Sp.x5 over an unpadded body); a custom head ends
+              // close to the edge for its icon button.
+              padding: EdgeInsets.fromLTRB(
+                pad.left < Sp.x4 ? Sp.x5 : pad.left,
+                head != null ? 0 : Sp.x2,
+                head != null ? Sp.x2 : (pad.right < Sp.x4 ? Sp.x5 : pad.right),
+                head != null ? 0 : Sp.x2,
               ),
+              constraints: BoxConstraints(minHeight: Ctl.header),
+              alignment: AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+              child: head ??
+                  Row(
+                    children: [
+                      Expanded(child: Text(title!, style: context.ts.label)),
+                      ?headTrailing,
+                    ],
+                  ),
             ),
-          Padding(padding: padding ?? EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x5), child: child),
+          body,
           if (foot != null)
             Container(
               padding: EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x3),
@@ -318,11 +356,21 @@ class EMonoText extends StatelessWidget {
 
 /// An address to read and copy: the first and last six characters in the accent.
 class EAddress extends StatelessWidget {
-  const EAddress(this.address, {super.key, this.large = false, this.onCopied});
+  const EAddress(this.address, {super.key, this.large = false, this.onCopied, this.copyLabel = 'Copy', this.copy = true, this.extra});
 
   final String address;
   final bool large;
+
+  /// The copy icon inside the box. Off where a "Copy …" button under it copies the same text:
+  /// one copy control per value.
+  final bool copy;
+
+  /// The copy button's tooltip and screen-reader label.
+  final String copyLabel;
   final VoidCallback? onCopied;
+
+  /// A small control before the copy icon (Receive's QR button).
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -330,10 +378,12 @@ class EAddress extends StatelessWidget {
     final ts = context.ts;
     final base = ts.mono(size: large ? 14.5 : Fs.sm);
     final hl = base.copyWith(color: c.accentText, fontWeight: FontWeight.w600);
-    // The highlight marks the address itself, not the relay after "@" or a URL.
+    // The highlight marks the address itself, not the server after "@", ".onion" or a URL.
     final at = address.indexOf('@');
-    final a = at > 0 ? address.substring(0, at) : address;
-    final rest = at > 0 ? address.substring(at) : '';
+    final onion = at < 0 && address.toLowerCase().endsWith('.onion');
+    final cut = at > 0 ? at : (onion ? address.length - 6 : address.length);
+    final a = address.substring(0, cut);
+    final rest = address.substring(cut);
     final spans = a.length > 14 && !a.startsWith('http')
         ? [
             TextSpan(text: a.substring(0, 6), style: hl),
@@ -352,22 +402,40 @@ class EAddress extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: SelectableText.rich(TextSpan(style: base, children: spans))),
-          SizedBox(width: Sp.x2),
-          ECopyButton(text: address, onCopied: onCopied),
+          if (extra != null) ...[SizedBox(width: Sp.x2), extra!],
+          if (copy) ...[SizedBox(width: Sp.x2), ECopyButton(text: address, label: copyLabel, onCopied: onCopied)],
         ],
       ),
     );
   }
 }
 
-/// Copy to the clipboard; the icon turns into a check for a moment.
+/// Copy to the clipboard. For 1.5 s the button shows a check and "Copied" (read out by screen
+/// readers); a clipboard that refuses the text says so instead. Every copy control in the
+/// desktop UI is one of these, so each copy confirms the same way.
 class ECopyButton extends StatefulWidget {
-  const ECopyButton({super.key, required this.text, this.label = 'Copy', this.onCopied, this.withLabel = false});
+  const ECopyButton({
+    super.key,
+    required this.text,
+    this.label = 'Copy',
+    this.onCopied,
+    this.withLabel = false,
+    this.kind = EBtnKind.ghost,
+    this.size = EBtnSize.inline,
+    this.tabStop,
+  });
 
   final String text;
   final String label;
   final VoidCallback? onCopied;
+
+  /// A button with [label] in words, in [kind] and [size]; otherwise an icon.
   final bool withLabel;
+  final EBtnKind kind;
+  final EBtnSize size;
+
+  /// Whether the button is a Tab stop; by default a labelled button is, an icon is not.
+  final bool? tabStop;
 
   @override
   State<ECopyButton> createState() => _ECopyButtonState();
@@ -375,33 +443,41 @@ class ECopyButton extends StatefulWidget {
 
 class _ECopyButtonState extends State<ECopyButton> {
   bool _done = false;
+  bool _failed = false;
 
+  /// One retry on a [PlatformException]: on Windows another program may hold the clipboard
+  /// for a moment. Every refusal is logged.
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.text));
-    widget.onCopied?.call();
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await Clipboard.setData(ClipboardData(text: widget.text));
+        _failed = false;
+        break;
+      } on PlatformException catch (e) {
+        logWarn('desk', 'copy refused (try $attempt): ${e.code} ${e.message ?? ''}');
+        _failed = true;
+        if (attempt == 1) await Future<void>.delayed(const Duration(milliseconds: 150));
+      } on Object catch (e) {
+        logWarn('desk', 'copy refused: ${e.runtimeType}');
+        _failed = true;
+        break;
+      }
+    }
+    if (!_failed) widget.onCopied?.call();
     if (!mounted) return;
     setState(() => _done = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (mounted) setState(() => _done = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.withLabel) {
-      return EButton(
-        label: _done ? 'Copied' : widget.label,
-        icon: _done ? EIcons.check : EIcons.copy,
-        size: EBtnSize.inline,
-        kind: EBtnKind.ghost,
-        onPressed: _copy,
-      );
-    }
-    return EIconButton(
-      icon: _done ? EIcons.check : EIcons.copy,
-      label: _done ? 'Copied' : widget.label,
-      color: _done ? context.dc.ok : null,
-      onPressed: _copy,
-    );
+    final label = !_done ? widget.label : (_failed ? 'Not copied' : 'Copied');
+    final icon = !_done ? EIcons.copy : (_failed ? EIcons.alert : EIcons.check);
+    final Widget button = widget.withLabel
+        ? EButton(label: label, icon: icon, size: widget.size, kind: widget.kind, tabStop: widget.tabStop ?? true, onPressed: _copy)
+        : EIconButton(icon: icon, label: label, color: _done ? (_failed ? context.dc.risk : context.dc.ok) : null, tabStop: widget.tabStop ?? false, onPressed: _copy);
+    return Semantics(liveRegion: true, child: button);
   }
 }
 
@@ -453,17 +529,20 @@ class EEmpty extends StatelessWidget {
 
 /// A settings group: section head, then rows in one enclosure.
 class ESetGroup extends StatelessWidget {
-  const ESetGroup({super.key, this.title, required this.rows, this.trailing});
+  const ESetGroup({super.key, this.title, required this.rows, this.trailing, this.gap = true});
 
   final String? title;
   final List<Widget> rows;
   final Widget? trailing;
 
+  /// The space below the group; off when the caller sets it (a tour target ends at the box).
+  final bool gap;
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     return Padding(
-      padding: EdgeInsets.only(bottom: Sp.x8),
+      padding: EdgeInsets.only(bottom: gap ? Sp.x8 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -493,10 +572,22 @@ class ESetGroup extends StatelessWidget {
 /// A settings row: title and one line on the left, the control on the right; [stacked] puts
 /// the control under the text (wide controls such as a combobox).
 class ESetRow extends StatelessWidget {
-  const ESetRow({super.key, required this.title, this.text, this.control, this.stacked = false, this.below});
+  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.control, this.stacked = false, this.below});
 
-  final String title;
+  /// Null when the group's title already names the row: the text is then the row's head.
+  final String? title;
+
+  /// A line under the title: a value or a state. An explanation goes in [hint] instead, so
+  /// the main view shows labels only.
   final String? text;
+
+  /// The row's explanation, behind an info icon after the title (hover or focus shows it; a
+  /// screen reader reads it with the title).
+  final String? hint;
+
+  /// With [hintTitle], the hint is a hover card with that title (and [hintIcon]).
+  final String? hintTitle;
+  final IconData? hintIcon;
   final Widget? control;
   final bool stacked;
 
@@ -510,12 +601,21 @@ class ESetRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, style: ts.strong),
+        if (title != null && hint == null) Text(title!, style: ts.strong),
+        if (title != null && hint != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(title!, style: ts.strong)),
+              SizedBox(width: Sp.x1),
+              EInfoHint(hint!, title: hintTitle, icon: hintIcon),
+            ],
+          ),
         if (text != null) ...[
-          const SizedBox(height: 2),
+          if (title != null) const SizedBox(height: 2),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 560.u),
-            child: Text(text!, style: ts.small),
+            child: Text(text!, style: title == null ? ts.bodyDim : ts.small),
           ),
         ],
       ],
@@ -543,7 +643,94 @@ class ESetRow extends StatelessWidget {
   }
 }
 
+/// The info icon that carries an explanation: a tooltip on hover and on keyboard focus, and
+/// the text itself for a screen reader. Settings rows use it so the main view shows labels only.
+class EInfoHint extends StatefulWidget {
+  const EInfoHint(this.text, {super.key, this.title, this.icon});
+
+  final String text;
+
+  /// With a title the tooltip is a hover card: [icon] and the title on one line, the text at
+  /// a reading width under it (the Tor Network row). The phone's info sheet has the same shape.
+  final String? title;
+  final IconData? icon;
+
+  @override
+  State<EInfoHint> createState() => _EInfoHintState();
+}
+
+class _EInfoHintState extends State<EInfoHint> {
+  final _tip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final title = widget.title;
+    return Tooltip(
+      key: _tip,
+      message: title == null ? widget.text : null,
+      richMessage: title == null ? null : WidgetSpan(child: EInfoCard(title: title, text: widget.text, icon: widget.icon)),
+      child: Focus(
+        onFocusChange: (f) {
+          if (f) _tip.currentState?.ensureTooltipVisible();
+        },
+        child: Semantics(
+          label: widget.text,
+          excludeSemantics: true,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.help,
+            child: SizedBox(
+              width: 20.u,
+              height: 20.u,
+              child: Center(child: Icon(EIcons.info, size: Ctl.iconSm, color: c.dim)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The hover card of an [EInfoHint] with a title, and of the rail's Tor row: the icon and the
+/// title on one line, the explanation under it at a reading width.
+class EInfoCard extends StatelessWidget {
+  const EInfoCard({super.key, required this.title, required this.text, this.icon, this.footer});
+
+  final String title;
+  final String text;
+  final IconData? icon;
+
+  /// A last line in the accent (the rail's "Open Privacy settings").
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final ts = context.ts;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 360.u),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: Ctl.iconSm, color: c.accentText), SizedBox(width: Sp.x2)],
+              Flexible(child: Text(title, style: ts.small.copyWith(color: c.text, fontWeight: FontWeight.w600))),
+            ],
+          ),
+          SizedBox(height: Sp.x2),
+          Text(text, style: ts.small.copyWith(color: c.dim, height: 1.45)),
+          if (footer != null) ...[SizedBox(height: Sp.x2), footer!],
+        ],
+      ),
+    );
+  }
+}
+
 /// A 4 px progress bar; null [value] runs indeterminate.
+
 class EProgress extends StatelessWidget {
   const EProgress({super.key, this.value});
 
@@ -592,9 +779,12 @@ class EDivider extends StatelessWidget {
 
 /// Collapsible "technical details" block.
 class EDetails extends StatefulWidget {
-  const EDetails({super.key, required this.title, required this.child, this.initiallyOpen = false});
+  const EDetails({super.key, required this.title, required this.child, this.initiallyOpen = false, this.subtitle});
 
   final String title;
+
+  /// Beside the title, dim: what is chosen inside ("· Smallest outputs").
+  final String? subtitle;
   final Widget child;
   final bool initiallyOpen;
 
@@ -605,10 +795,12 @@ class EDetails extends StatefulWidget {
 class _EDetailsState extends State<EDetails> {
   late bool _open = widget.initiallyOpen;
 
+  void _fold() => setState(() => _open = false);
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    return Container(
+    final box = Container(
       decoration: BoxDecoration(
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(Rad.sm),
@@ -630,18 +822,50 @@ class _EDetailsState extends State<EDetails> {
                     child: Icon(EIcons.chevronRight, size: Ctl.icon, color: c.dim),
                   ),
                   SizedBox(width: Sp.x2),
-                  Expanded(child: Text(widget.title, style: context.ts.strong.copyWith(color: c.dim))),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: widget.title),
+                          if (widget.subtitle != null) TextSpan(text: ' ${widget.subtitle}', style: context.ts.bodyDim),
+                        ],
+                      ),
+                      style: context.ts.strong.copyWith(color: c.dim),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-          if (_open)
-            Padding(
+          ExpandFade(
+            open: _open,
+            child: Padding(
               padding: EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x4),
               child: widget.child,
             ),
+          ),
         ],
       ),
     );
+    // Esc with the focus in an open panel on the page folds it. In a dialog Esc closes the
+    // dialog instead (the dialog is the top-most thing).
+    return Actions(actions: {DismissIntent: _FoldAction(this)}, child: box);
+  }
+}
+
+/// Esc in an [EDetails]: folds it when it is open on the page; otherwise hands Esc on up (a
+/// disabled action would stop the search for one, so this one passes it along itself).
+class _FoldAction extends DismissAction {
+  _FoldAction(this.details);
+
+  final _EDetailsState details;
+
+  @override
+  Object? invoke(DismissIntent intent) {
+    if (details.mounted && details._open && (ModalRoute.of(details.context)?.isFirst ?? true)) {
+      details._fold();
+      return null;
+    }
+    return details.mounted ? Actions.maybeInvoke(details.context, intent) : null;
   }
 }

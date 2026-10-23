@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../../ui/theme/brand.dart' show EpicMark;
+import '../../ui/theme/brand.dart' show BrandLockup, BrandVariant, EpicMark;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
+import 'keyboard.dart';
 
 /// Content widths for [EPage].
 enum EPageWidth { narrow, mid, full }
 
 /// A page inside the app shell: a 64 px top bar with the title, optional crumb (back) and
 /// actions, then the scrolling content. [scroll] false hands the remaining height to [child]
-/// (list/detail panes that scroll themselves).
+/// (list/detail panes that scroll themselves). With [onBack], the app's Back (mouse, Alt+Left,
+/// Backspace) runs it before it changes the place.
 class EPage extends StatelessWidget {
   const EPage({
     super.key,
@@ -20,9 +22,13 @@ class EPage extends StatelessWidget {
     this.onBack,
     this.width = EPageWidth.mid,
     this.scroll = true,
+    this.titleTrailing,
   });
 
   final String title;
+
+  /// Right after the title, e.g. a state chip.
+  final Widget? titleTrailing;
   final Widget child;
   final List<Widget> actions;
   final VoidCallback? onBack;
@@ -42,7 +48,7 @@ class EPage extends StatelessWidget {
       alignment: Alignment.topLeft,
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxW), child: child),
     );
-    return Column(
+    final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
@@ -55,9 +61,16 @@ class EPage extends StatelessWidget {
                 SizedBox(width: Sp.x2),
               ],
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(title, style: context.ts.h2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Semantics(
+                        header: true,
+                        child: Text(title, style: context.ts.h2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    if (titleTrailing != null) ...[SizedBox(width: Sp.x3), titleTrailing!],
+                  ],
                 ),
               ),
               for (final a in actions) ...[SizedBox(width: Sp.x2), a],
@@ -71,6 +84,7 @@ class EPage extends StatelessWidget {
         ),
       ],
     );
+    return DeskStepBack(onBack: onBack, child: page);
   }
 }
 
@@ -80,8 +94,10 @@ class _BackButton extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Back',
+  // Not a Tab stop: Alt+Left and the mouse Back button do the same.
+  Widget build(BuildContext context) => ExcludeFocusTraversal(
+    child: Tooltip(
+    message: 'Back (Alt+Left)',
     child: IconButton(
       onPressed: onBack,
       icon: Icon(EIcons.arrowLeft, size: Ctl.icon, color: context.dc.dim),
@@ -90,6 +106,7 @@ class _BackButton extends StatelessWidget {
         minimumSize: Size.square(Ctl.sm),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm)),
       ),
+    ),
     ),
   );
 }
@@ -389,17 +406,15 @@ class EOnbFrame extends StatelessWidget {
                   padding: EdgeInsets.symmetric(horizontal: Sp.x2),
                   child: Row(
                     children: [
-                      EpicMark(size: 24.u, color: c.accent),
-                      SizedBox(width: 10.u),
                       Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Epic Cash Wallet', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.h3.copyWith(fontSize: 15)),
-                            Text(sideTitle, style: ts.caption),
-                          ],
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: BrandLockup(variant: BrandVariant.desktop, size: 28.u, textRatio: 0.56),
                         ),
                       ),
+                      SizedBox(width: Sp.x3),
+                      Text(sideTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.caption, textAlign: TextAlign.end),
                     ],
                   ),
                 ),

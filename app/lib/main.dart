@@ -8,6 +8,14 @@ import 'src/app.dart';
 import 'src/app_log.dart';
 import 'src/data_folder.dart';
 import 'src/demo_web_platform.dart';
+import 'src/password_lists.dart';
+import 'src/phone_tor.dart';
+import 'src/push_controller.dart';
+import 'src/relay_directory.dart' show statusSite;
+import 'src/settings.dart' show readUseStatusSite;
+import 'src/net/tor_net.dart';
+import 'src/tor_licence.dart';
+import 'src/tor_phone.dart';
 import 'src/ui/theme/fonts.dart';
 import 'src/wallet_backend.dart';
 import 'src/web/splash.dart';
@@ -31,7 +39,26 @@ Future<void> main() async {
       return false;
     };
     await initWalletBackend();
+    final store = createSecretStore();
+    // Before any request: with the Tor switch saved on, the app's own requests (update check,
+    // price, status) wait for tor from launch, also before the PIN, and never go direct.
+    bool torSavedOn;
+    try {
+      torSavedOn = await PhoneTor.savedOn(store).timeout(const Duration(seconds: 5));
+    } on Object catch (e) {
+      logWarn('tor', 'tor switch not read: ${e.runtimeType}');
+      // Unknown: wait until the wallet's own switch is read at unlock rather than risk direct.
+      torSavedOn = true;
+    }
+    phoneTorAtLaunch(savedOn: torSavedOn);
+    // The update check, price and status asked before tor connects wait for it, then go
+    // through it.
+    TorNet.hold = const Duration(minutes: 3);
+    // Before anything asks status.btlabs.uk: opted out, nothing is asked.
+    statusSite.loadFrom(readUseStatusSite(store));
     registerFontLicences();
+    registerPasswordListLicences();
+    registerTorLicence();
     const build = String.fromEnvironment('FLUTTER_BUILD_NAME');
     logInfo('app', 'start ${build.isEmpty ? 'dev' : build}, $platformLabel');
     // Wallet errors are final answers (wrong password, node down); do not retry them silently.
@@ -39,7 +66,13 @@ Future<void> main() async {
     runApp(
       ProviderScope(
         retry: (_, _) => null,
-        overrides: webDemoOverrides(),
+        overrides: [
+          ...webDemoOverrides(),
+          // The phone's Tor controller restarts tor when the network returns.
+          networkChangesProvider.overrideWithValue(androidNetworkChanges()),
+          // Push notifications unregister before tor starts and register once it has stopped.
+          torSwitchHooksProvider.overrideWith((ref) => ref.watch(pushTorHooksProvider)),
+        ],
         child: const WalletApp(),
       ),
     );

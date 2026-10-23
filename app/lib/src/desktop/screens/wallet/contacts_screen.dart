@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/http_address.dart';
+import '../../desk_l10n.dart';
+import '../../data/invoice_state.dart';
+import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../app/tour.dart';
 import '../../widgets/kit.dart';
+import '../invoices/invoice_address.dart' show copyInvoiceAddress;
+import '../invoices/invoice_parts.dart';
 import 'tx_display.dart';
 
 /// Starts Contacts with one selected, editing, adding, or empty.
@@ -134,35 +139,41 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final long = all.length > _longList;
     final count = q.isEmpty ? '${all.length} contacts' : (shown.isEmpty ? 'No matches' : (shown.length == 1 ? '1 match' : '${shown.length} matches'));
 
-    final list = Container(
-      decoration: panel,
+    // The search in the list's header band, level with the detail's (docs/plans/w7-layout.md R2).
+    final list = TourTarget(
+      id: 'contacts-list',
+      child: EPanel(
+      padding: EdgeInsets.zero,
+      head: Padding(
+        padding: EdgeInsetsDirectional.only(end: Sp.x3),
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              if (_query.text.isNotEmpty) setState(_query.clear);
+            },
+          },
+          child: EInput(
+            size: EBtnSize.sm,
+            controller: _query,
+            hint: 'Name or address',
+            leading: EIcons.search,
+            semanticLabel: 'Search contacts',
+            onChanged: (_) => setState(() {}),
+            trailing: _query.text.isEmpty
+                ? null
+                : EIconButton(icon: EIcons.close, label: 'Clear search', size: EBtnSize.inline, onPressed: () => setState(_query.clear)),
+          ),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (long) ...[
           Padding(
             padding: EdgeInsets.all(Sp.x3),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): () {
-                      if (_query.text.isNotEmpty) setState(_query.clear);
-                    },
-                  },
-                  child: EInput(
-                    controller: _query,
-                    hint: 'Name or address',
-                    leading: EIcons.search,
-                    semanticLabel: 'Search contacts',
-                    onChanged: (_) => setState(() {}),
-                    trailing: _query.text.isEmpty
-                        ? null
-                        : EIconButton(icon: EIcons.close, label: 'Clear search', size: EBtnSize.inline, onPressed: () => setState(_query.clear)),
-                  ),
-                ),
-                if (long) ...[
-                  SizedBox(height: Sp.x3),
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -177,12 +188,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       ),
                     ],
                   ),
-                ],
               ],
             ),
           ),
           Divider(height: 1, color: c.line),
-          if (shown.isEmpty)
+          ],
+          if (shown.isEmpty && _query.text.isEmpty)
+            Padding(
+              padding: EdgeInsets.all(Sp.x5),
+              child: Text('No contacts yet.', style: ts.bodyDim, textAlign: TextAlign.center),
+            )
+          else if (shown.isEmpty)
             Padding(
               padding: EdgeInsets.all(Sp.x5),
               child: Column(
@@ -214,6 +230,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             ),
         ],
       ),
+      ),
     );
 
     return EPage(
@@ -226,15 +243,15 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           EButton.primary(label: 'Add contact', icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: _add),
       ],
       child: split
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 340.u, child: list),
-                SizedBox(width: Sp.x6),
-                Expanded(
-                  child: Container(
+          // The list and the detail are one unit (docs/plans/w7-layout.md R1): same top and bottom.
+          ? PanelRow(
+              sideFirst: true,
+              sideWidth: Ctl.sideList,
+              side: list,
+              // A header band like the list's: what the pane shows.
+              main: EPanel(
+                    title: _adding ? 'New contact' : (_editing ? 'Edit contact' : 'Details'),
                     padding: EdgeInsets.all(Sp.x6),
-                    decoration: panel,
                     child: paneOpen
                         ? Align(
                             alignment: Alignment.topLeft,
@@ -245,8 +262,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           )
                         : const _Idle(),
                   ),
-                ),
-              ],
             )
           : list,
     );
@@ -314,13 +329,6 @@ class _Empty extends ConsumerWidget {
   }
 }
 
-/// The address's kind as a tag.
-(String, ETone) _kind(String address) {
-  if (address.contains('.onion')) return ('Tor', ETone.neutral);
-  if (address.startsWith('http')) return ('HTTP', ETone.neutral);
-  return ('Epicbox', ETone.gold);
-}
-
 /// The contact's picture (the mock draws a placeholder), else its initials.
 class _Pic extends StatelessWidget {
   const _Pic({required this.name, required this.picture, required this.size});
@@ -365,9 +373,7 @@ class _ContactRowState extends State<_ContactRow> {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final ts = context.ts;
     final x = widget.contact;
-    final (kind, tone) = _kind(x.address);
     return Semantics(
       button: true,
       selected: widget.selected,
@@ -379,35 +385,26 @@ class _ContactRowState extends State<_ContactRow> {
           onHover: (v) => setState(() => _hover = v),
           borderRadius: BorderRadius.circular(Rad.sm),
           child: Container(
-            constraints: BoxConstraints(minHeight: 56.u),
-            padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
+            constraints: BoxConstraints(minHeight: 64.u),
+            padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x3),
             decoration: BoxDecoration(color: widget.selected ? c.s3 : (_hover ? c.hover : null), borderRadius: BorderRadius.circular(Rad.sm)),
             child: Row(
               children: [
-                _Pic(name: x.name, picture: x.hasPicture, size: 36.u),
-                SizedBox(width: Sp.x3),
+                _Pic(name: x.name, picture: x.hasPicture, size: 40.u),
+                SizedBox(width: 14.u),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(x.name, style: ts.strong, overflow: TextOverflow.ellipsis),
-                          ),
-                          if (x.favourite) ...[SizedBox(width: Sp.x1), Icon(EIcons.star, size: 14.u, color: c.accentText)],
-                        ],
-                      ),
-                      Text(
-                        shortAddress(x.address),
-                        style: ts.mono(size: Fs.xs, color: c.faint),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                  child: EAddressLines(
+                    name: x.name,
+                    address: x.address,
+                    note: x.note,
+                    nameTrailing: x.favourite
+                        ? Padding(
+                            padding: EdgeInsets.only(left: Sp.x1),
+                            child: Icon(EIcons.star, size: 14.u, color: c.accentText),
+                          )
+                        : null,
                   ),
                 ),
-                SizedBox(width: Sp.x2),
-                ETag(kind, tone: tone),
               ],
             ),
           ),
@@ -432,7 +429,11 @@ class _ContactDetail extends ConsumerWidget {
     final nav = ref.read(deskNavProvider.notifier);
     final mine = (ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[]).where((t) => t.counterparty == x.address).toList();
     final last = mine.isEmpty ? x.lastUsed : mine.first.created;
-    final (kind, _) = _kind(x.address);
+    final kind = switch (addressKindOf(x.address)) {
+      AddressKind.tor => 'Tor',
+      AddressKind.http => 'HTTP',
+      _ => 'Epicbox',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -465,8 +466,11 @@ class _ContactDetail extends ConsumerWidget {
               onPressed: () => ref
                   .read(deskProvider.notifier)
                   .saveContact(
-                    Contact(id: x.id, name: x.name, address: x.address, note: x.note, favourite: !x.favourite, lastUsed: x.lastUsed, hasPicture: x.hasPicture),
-                  ),
+                    Contact(id: x.id, name: x.name, address: x.address, note: x.note, favourite: !x.favourite, lastUsed: x.lastUsed, hasPicture: x.hasPicture, invoiceAddress: x.invoiceAddress),
+                  )
+                  .then<void>((_) {}, onError: (Object e) {
+                    if (context.mounted) showEToast(context, deskErrorText(e));
+                  }),
             ),
             EButton(
               label: 'Delete',
@@ -475,8 +479,15 @@ class _ContactDetail extends ConsumerWidget {
               size: EBtnSize.sm,
               onPressed: () async {
                 final ok = await showDeleteContactDialog(context, x);
-                if (ok != true) return;
-                await ref.read(deskProvider.notifier).deleteContact(x.id);
+                if (ok != true || !context.mounted) return;
+                final stopTrust = await _askStopTrusting(context, ref, x);
+                try {
+                  await ref.read(deskProvider.notifier).deleteContact(x.id);
+                  if (stopTrust != null) await ref.read(deskInvoicesProvider.notifier).untrust(stopTrust.address);
+                } on Object catch (e) {
+                  if (context.mounted) showEToast(context, 'Not deleted', text: deskErrorText(e), tone: ETone.risk);
+                  return;
+                }
                 if (context.mounted) showEToast(context, '${x.name} was deleted');
                 onDeleted();
               },
@@ -488,6 +499,8 @@ class _ContactDetail extends ConsumerWidget {
         SizedBox(height: 6.u),
         EAddress(x.address),
         if (x.note != null) ...[SizedBox(height: Sp.x5), Text('Note', style: ts.label), SizedBox(height: Sp.x1), Text(x.note!, style: ts.body)],
+        // Invoices (docs/invoices/flow.md §7): their invoice address, trust, request, share.
+        if (ref.watch(deskApiProvider).supportsInvoices) ...[SizedBox(height: Sp.x6), _ContactInvoices(contact: x)],
         SizedBox(height: Sp.x6),
         Row(
           children: [
@@ -540,6 +553,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   late final _name = TextEditingController(text: widget.contact?.name);
   late final _address = TextEditingController(text: widget.contact?.address);
   late final _note = TextEditingController(text: widget.contact?.note);
+  late final _invoice = TextEditingController(text: widget.contact?.invoiceAddress);
   late bool _picture = widget.contact?.hasPicture ?? false;
   final _nameFocus = FocusNode();
   final _addressFocus = FocusNode();
@@ -548,6 +562,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   final Set<String> _touched = {};
   bool _tried = false;
   bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -560,19 +575,18 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   }
 
   String? get _nameError => _name.text.trim().isEmpty ? 'Give the contact a name.' : null;
+  /// One error for every form that is not an address: "Not a recognised address" (spec 7).
   String? get _addressError {
     final a = _address.text.trim();
-    final epicboxOnly = !DeskFeatures.httpDirect && !DeskFeatures.tor;
-    if (a.isEmpty) return epicboxOnly ? 'Add an Epicbox address to send to.' : 'Add an Epicbox or an HTTP address to send to.';
-    if (epicboxOnly && (RegExp(r'^https?:', caseSensitive: false).hasMatch(a) || a.toLowerCase().contains('.onion'))) {
-      return 'Enter an Epicbox address.';
-    }
-    if (RegExp(r'^https?:', caseSensitive: false).hasMatch(a)) {
-      final problem = httpAddressProblem(a);
-      return problem == null ? null : 'This is not an HTTP address: ${problem[0].toLowerCase()}${problem.substring(1)}.';
-    }
-    final epicbox = RegExp(r'^es[0-9A-Za-z]{38,58}(@[\w.-]+(:\d+)?)?$').hasMatch(a);
-    return epicbox ? null : 'This is not a complete Epicbox address. Copy it again from the recipient’s Receive page.';
+    if (a.isEmpty) return 'Add an address.';
+    final p = parseAddress(a, ref.read(deskApiProvider));
+    final allowed = switch (p.kind) {
+      AddressKind.tor => DeskFeatures.tor,
+      AddressKind.http => DeskFeatures.httpDirect || DeskFeatures.tor,
+      AddressKind.epicbox => true,
+      AddressKind.none => false,
+    };
+    return allowed && p.complete ? null : 'Not a recognised address';
   }
 
   String? _shown(String key, String? error) => _tried || _touched.contains(key) ? error : null;
@@ -582,30 +596,62 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
     _name.dispose();
     _address.dispose();
     _note.dispose();
+    _invoice.dispose();
     _nameFocus.dispose();
     _addressFocus.dispose();
     super.dispose();
+  }
+
+  /// Their invoice address, when given: an Epicbox address, not this contact's payments one.
+  String? get _invoiceError {
+    final t = _invoice.text.trim();
+    if (t.isEmpty) return null;
+    final p = parseAddress(t, ref.read(deskApiProvider));
+    return p.kind == AddressKind.epicbox && p.complete ? null : context.l10n.deskInvIssuerPayerInvalid;
   }
 
   Future<void> _save() async {
     setState(() => _tried = true);
     if (_nameError != null) return _nameFocus.requestFocus();
     if (_addressError != null) return _addressFocus.requestFocus();
-    setState(() => _saving = true);
-    final id = widget.contact?.id ?? 'c${DateTime.now().microsecondsSinceEpoch}';
-    await ref
-        .read(deskProvider.notifier)
-        .saveContact(
-          Contact(
-            id: id,
-            name: _name.text.trim(),
-            address: _address.text.trim(),
-            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            favourite: widget.contact?.favourite ?? false,
-            lastUsed: widget.contact?.lastUsed,
-            hasPicture: _picture,
-          ),
-        );
+    if (_invoiceError != null) return;
+    // The address was checked as text above; saving only stores it and never reaches out.
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    final String id;
+    try {
+      id = await ref
+          .read(deskProvider.notifier)
+          .saveContact(
+            Contact(
+              id: widget.contact?.id ?? '',
+              name: _name.text.trim(),
+              address: parseAddress(_address.text, ref.read(deskApiProvider)).canonical,
+              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+              favourite: widget.contact?.favourite ?? false,
+              lastUsed: widget.contact?.lastUsed,
+              hasPicture: _picture,
+              invoiceAddress: _invoice.text.trim().isEmpty ? null : _invoice.text.trim(),
+            ),
+          );
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = deskErrorText(e);
+        });
+      }
+      return;
+    }
+    // A trusted contact renamed: its invoices carry the new name (flow.md §7).
+    final address = parseAddress(_address.text, ref.read(deskApiProvider)).canonical;
+    final invoice = _invoice.text.trim().isEmpty ? null : _invoice.text.trim();
+    final trusted = trustedOf(ref.read(deskInvoicesProvider), address, invoice);
+    if (trusted != null && trusted.label != _name.text.trim()) {
+      await ref.read(deskInvoicesProvider.notifier).trust(trusted.address, _name.text.trim(), contactId: id);
+    }
     if (mounted) widget.onDone(id);
   }
 
@@ -614,7 +660,14 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
     final ts = context.ts;
     final nameError = _shown('name', _nameError);
     final addressError = _shown('address', _addressError);
-    return Column(
+    // Enter: Name → Address, then Save (the Note keeps Enter for a new line).
+    // A form with typed changes holds Back (mouse, Alt+Left).
+    final dirty = _name.text != (widget.contact?.name ?? '') || _address.text != (widget.contact?.address ?? '') || _note.text != (widget.contact?.note ?? '');
+    return DeskStepBack(
+      onBack: dirty ? () {} : null,
+      child: EForm(
+      onSubmit: _saving ? null : _save,
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -638,9 +691,10 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
                         icon: EIcons.camera,
                         kind: EBtnKind.ghost,
                         size: EBtnSize.inline,
+                        tabStop: false,
                         onPressed: () => setState(() => _picture = true),
                       ),
-                      if (_picture) EButton(label: 'Remove', kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => setState(() => _picture = false)),
+                      if (_picture) EButton(label: 'Remove', icon: EIcons.trash, kind: EBtnKind.ghost, size: EBtnSize.inline, tabStop: false, onPressed: () => setState(() => _picture = false)),
                     ],
                   ),
                   SizedBox(height: Sp.x1),
@@ -660,12 +714,19 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
         SizedBox(height: Sp.x5),
         EField(
           label: 'Address',
-          help: DeskFeatures.httpDirect || DeskFeatures.tor
-              ? 'Epicbox: starts with “es”, then @ and the server, e.g. @epicbox.epiccash.com. Or an ${DeskFeatures.tor ? 'http(s) or .onion' : 'http(s)'} address.'
-              : 'Starts with “es”, then @ and the server, e.g. @epicbox.epiccash.com.',
           error: addressError,
           child: EInput(controller: _address, focusNode: _addressFocus, mono: true, invalid: addressError != null, onChanged: (_) => setState(() {})),
         ),
+        if (ref.watch(deskApiProvider).supportsInvoices) ...[
+          SizedBox(height: Sp.x5),
+          EField(
+            // No Optional tag: at 560 px and 150 % the label row has no room for it.
+            label: context.l10n.deskInvSetAddressLabel,
+            help: context.l10n.deskInvIssuerPayerHelp,
+            error: _tried ? _invoiceError : null,
+            child: EInput(controller: _invoice, mono: true, invalid: _tried && _invoiceError != null, onChanged: (_) => setState(() {})),
+          ),
+        ],
         SizedBox(height: Sp.x5),
         EField(
           label: 'Note',
@@ -673,18 +734,52 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
           child: EInput(controller: _note, maxLines: 3),
         ),
         SizedBox(height: Sp.x6),
+        if (_saveError != null) ...[
+          ENotice(title: 'Contact not saved', text: _saveError, tone: ETone.risk),
+          SizedBox(height: Sp.x4),
+        ],
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: Sp.x2,
           runSpacing: Sp.x2,
           children: [
-            EButton(label: 'Cancel', onPressed: () => widget.onDone(null)),
+            EButton(label: 'Cancel', tabStop: false, onPressed: () => widget.onDone(null)),
             EButton.primary(label: 'Save contact', icon: EIcons.check, busy: _saving, onPressed: _save),
           ],
         ),
       ],
+    ),
+    ),
     );
   }
+}
+
+/// The trusted entry of a contact, by key: their invoice address when given, else the
+/// payments address. LEPIC's list is the only copy.
+TrustedSender? trustedOf(InvoiceBook? book, String address, String? invoiceAddress) {
+  if (book == null) return null;
+  return (invoiceAddress == null ? null : book.trustedFor(invoiceAddress)) ?? book.trustedFor(address);
+}
+
+/// For a trusted contact about to be deleted: asks whether to stop trusting it. Returns the
+/// entry to remove, or null when the contact is not trusted or the user keeps it trusted.
+Future<TrustedSender?> _askStopTrusting(BuildContext context, WidgetRef ref, Contact x) async {
+  final t = trustedOf(ref.read(deskInvoicesProvider), x.address, x.invoiceAddress);
+  if (t == null) return null;
+  final l = context.l10n;
+  final stop = await showEDialog<bool>(
+    context,
+    builder: (ctx) => EDialog(
+      title: l.deskInvSetRemoveTitle(t.label),
+      description: l.deskInvSetRemoveBody(t.label),
+      icon: EIcons.trusted,
+      actions: [
+        InvButton(label: l.deskInvSetKeep, width: InvW.md, onPressed: () => Navigator.of(ctx).pop(false)),
+        InvButton(label: l.deskInvSetRemove, kind: EBtnKind.danger, width: InvW.md, onPressed: () => Navigator.of(ctx).pop(true)),
+      ],
+    ),
+  );
+  return stop == true ? t : null;
 }
 
 /// Asks before deleting a contact.
@@ -701,3 +796,67 @@ Future<bool?> showDeleteContactDialog(BuildContext context, Contact x) => showED
     ],
   ),
 );
+
+/// A contact's invoices: their invoice address, whether they may bill this wallet, and the two
+/// actions (docs/invoices/flow.md §7).
+class _ContactInvoices extends ConsumerWidget {
+  const _ContactInvoices({required this.contact});
+
+  final Contact contact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final ts = context.ts;
+    final x = contact;
+    final book = ref.watch(deskInvoicesProvider);
+    if (book == null) return const SizedBox.shrink();
+    final entry = trustedOf(book, x.address, x.invoiceAddress);
+    final trusted = entry != null;
+    final epicbox = addressKindOf(x.address) == AddressKind.epicbox;
+    final n = ref.read(deskInvoicesProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l.deskInvSetContactSection, style: ts.label),
+        SizedBox(height: Sp.x2),
+        ESetGroup(
+          rows: [
+            ESetRow(
+              title: l.deskInvSetTheirInvoice,
+              text: x.invoiceAddress == null ? l.deskInvSetTheirInvoiceNone : null,
+              below: x.invoiceAddress == null ? null : EAddress(x.invoiceAddress!),
+            ),
+            if (epicbox)
+              ESetRow(
+                title: l.deskInvSetTrustedSwitch,
+                text: l.deskInvSetTrustedSwitchHelp,
+                control: ESwitch(
+                  value: trusted,
+                  semanticLabel: l.deskInvSetTrustedSwitch,
+                  onChanged: (v) => v ? n.trust(x.invoiceAddress ?? x.address, x.name, contactId: x.id) : n.untrust(entry?.address ?? x.address),
+                ),
+              ),
+          ],
+        ),
+        SizedBox(height: Sp.x3),
+        Wrap(
+          spacing: Sp.x2,
+          runSpacing: Sp.x2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            InvButton(
+              label: l.deskInvIssueAction,
+              icon: EIcons.request,
+              width: InvW.lg,
+              tooltip: x.invoiceAddress == null ? l.deskInvSetIssueNeeds : null,
+              onPressed: x.invoiceAddress == null ? null : () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoiceIssue, x),
+            ),
+            InvButton(label: l.deskInvSetShare, icon: EIcons.invoiceAddress, width: InvW.lg, onPressed: () => copyInvoiceAddress(context, book.invoiceAddress)),
+            if (x.invoiceAddress == null) Text(l.deskInvSetIssueNeeds, style: ts.small),
+          ],
+        ),
+      ],
+    );
+  }
+}
