@@ -3703,7 +3703,7 @@
   "@licencesTor": {
     "description": "Licences screen: one line for Tor; the English source note with the version and URLs follows it."
   },
-  "licencesFonts": "Fonts Montserrat and JetBrains Mono: SIL Open Font License 1.1.",
+  "licencesFonts": "Fonts Montserrat, JetBrains Mono and Noto Sans Thai: SIL Open Font License 1.1.",
   "@licencesFonts": {
     "description": "Licences screen: one line for the bundled fonts. Keep the font names as they are."
   },
@@ -7347,6 +7347,10 @@
   "@helpEnglishOnly": {
     "description": "Caption at the top of Help in every language but English: the topics are not translated yet."
   },
+  "helpLanguageLabel": "Help language",
+  "@helpLanguageLabel": {
+    "description": "Label and tooltip of the switch at the top of Help that picks the language of the help topics only, not the app's (e.g. 'Help language: Deutsch'). Short."
+  },
   "helpNoMatch": "No help matches \"{query}\"",
   "@helpNoMatch": {
     "description": "Help search with no result. {query} is what was typed.",
@@ -7571,5 +7575,41 @@
         "type": "int"
       }
     }
+  },
+  "deskKeyringMissingTitle": "No keyring found",
+  "@deskKeyringMissingTitle": {
+    "description": "Desktop, Linux, first screen: the system has no usable keyring (Secret Service) to keep the wallet's secrets."
+  },
+  "deskKeyringMissingText": "Epic Cash keeps its settings and your wallet's sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.",
+  "@deskKeyringMissingText": {
+    "description": "Desktop, Linux: what is missing and what to do. Names the keyring programs; Retry is the commonRetry button."
+  },
+  "deskKeyringLockedTitle": "The keyring is locked",
+  "@deskKeyringLockedTitle": {
+    "description": "Desktop, Linux, first screen: the system keyring exists but is locked."
+  },
+  "deskKeyringLockedText": "Epic Cash keeps its settings and your wallet's sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.",
+  "@deskKeyringLockedText": {
+    "description": "Desktop, Linux: the keyring is locked. Retry is commonRetry; 'Unlock now' is deskKeyringUnlockNow."
+  },
+  "deskKeyringUnlockNow": "Unlock now",
+  "@deskKeyringUnlockNow": {
+    "description": "Desktop, Linux, locked keyring: go on, and the system asks for the keyring's password."
+  },
+  "txStatusNotDelivered": "Not delivered",
+  "@txStatusNotDelivered": {
+    "description": "Status chip of an Epicbox payment no attempt has delivered to the relay."
+  },
+  "txDetailsNotDeliveredBody": "This payment did not reach the epicbox yet, so the recipient has not received it. Your funds stay locked until it is sent again or cancelled.",
+  "@txDetailsNotDeliveredBody": {
+    "description": "Explanation under the status of a payment that was not delivered."
+  },
+  "txDetailsSendAgain": "Send again",
+  "@txDetailsSendAgain": {
+    "description": "Button: send the undelivered payment again."
+  },
+  "txDetailsSendAgainDone": "Sent again. It completes when their wallet comes online.",
+  "@txDetailsSendAgainDone": {
+    "description": "Notice after the payment was sent again."
   }
 }

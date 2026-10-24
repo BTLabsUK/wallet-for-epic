@@ -752,7 +752,7 @@
   "licencesFlutter": "Flutter и его пакеты Dart: BSD 3-Clause и похожие разрешительные лицензии.",
   "licencesLepic": "LEPIC, библиотека кошелька Epic Cash: Apache 2.0, с форком secp256k1-zkp от Epic Cash (CC0) и крейтами Rust под MIT или Apache 2.0, среди них tokio, rustls, rusqlite и blake2.",
   "licencesTor": "Tor: GNU General Public License, версия 3. Исходный код указан ниже.",
-  "licencesFonts": "Шрифты Montserrat и JetBrains Mono: SIL Open Font License 1.1.",
+  "licencesFonts": "Шрифты Montserrat, JetBrains Mono и Noto Sans Thai: SIL Open Font License 1.1.",
   "licencesFull": "Все тексты лицензий",
   "settingsCopyLink": "Копировать ссылку",
   "settingsLinkCopied": "Ссылка скопирована",
@@ -1490,6 +1490,7 @@
   "helpButton": "Справка",
   "helpSearchHint": "Поиск по справке",
   "helpEnglishOnly": "Справка пока на английском.",
+  "helpLanguageLabel": "Язык справки",
   "helpNoMatch": "Ничего не найдено по запросу «{query}»",
   "helpMatchCount": "{count, plural, one{{count} тема} few{{count} темы} many{{count} тем} other{{count} темы}}",
   "helpShowHandshake": "Показать, как это работает",
@@ -1539,5 +1540,14 @@
   "torWayOver": "Через Tor",
   "torWayWaiting": "Ожидание Tor",
   "torWayNotConnected": "Tor не подключён.",
-  "sendUsesAllOutputs": "{count, plural, one{Использует все выходы ({count}) · сдача 1 выход} few{Использует все {count} выхода · сдача 1 выход} many{Использует все {count} выходов · сдача 1 выход} other{Использует все {count} выхода · сдача 1 выход}}"
+  "sendUsesAllOutputs": "{count, plural, one{Использует все выходы ({count}) · сдача 1 выход} few{Использует все {count} выхода · сдача 1 выход} many{Использует все {count} выходов · сдача 1 выход} other{Использует все {count} выхода · сдача 1 выход}}",
+  "deskKeyringMissingTitle": "Связка ключей не найдена",
+  "deskKeyringMissingText": "Epic Cash хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, но ни одна не ответила. Установите или запустите связку ключей (GNOME Keyring или KWallet), войдите в сеанс рабочего стола, где она работает, затем нажмите «Повторить».",
+  "deskKeyringLockedTitle": "Связка ключей заблокирована",
+  "deskKeyringLockedText": "Epic Cash хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, а она заблокирована. Разблокируйте её (она открывается паролем входа), затем нажмите «Повторить», или нажмите «Разблокировать сейчас», чтобы система запросила пароль.",
+  "deskKeyringUnlockNow": "Разблокировать сейчас",
+  "txStatusNotDelivered": "Не доставлено",
+  "txDetailsNotDeliveredBody": "Этот платёж ещё не дошёл до epicbox, поэтому получатель его не получил. Средства остаются заблокированными, пока платёж не отправят повторно или не отменят.",
+  "txDetailsSendAgain": "Отправить снова",
+  "txDetailsSendAgainDone": "Отправлено снова. Платёж завершится, когда кошелёк получателя выйдет в сеть."
 }

@@ -9,6 +9,7 @@ import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
 import 'app_localizations_pl.dart';
 import 'app_localizations_ru.dart';
+import 'app_localizations_th.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -101,6 +102,7 @@ abstract class AppLocalizations {
     Locale('de'),
     Locale('pl'),
     Locale('ru'),
+    Locale('th'),
     Locale('zh'),
   ];
 
@@ -1115,7 +1117,7 @@ abstract class AppLocalizations {
   /// **'Add to contacts'**
   String get txDetailsAddToContacts;
 
-  /// Button: start a new payment to the same address.
+  /// Button: send the undelivered payment again.
   ///
   /// In en, this message translates to:
   /// **'Send again'**
@@ -4655,7 +4657,7 @@ abstract class AppLocalizations {
   /// Licences screen: one line for the bundled fonts. Keep the font names as they are.
   ///
   /// In en, this message translates to:
-  /// **'Fonts Montserrat and JetBrains Mono: SIL Open Font License 1.1.'**
+  /// **'Fonts Montserrat, JetBrains Mono and Noto Sans Thai: SIL Open Font License 1.1.'**
   String get licencesFonts;
 
   /// Licences screen button that opens the full texts of every licence (Flutter’s licence page).
@@ -9085,6 +9087,12 @@ abstract class AppLocalizations {
   /// **'Help is in English for now.'**
   String get helpEnglishOnly;
 
+  /// Label and tooltip of the switch at the top of Help that picks the language of the help topics only, not the app's (e.g. 'Help language: Deutsch'). Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Help language'**
+  String get helpLanguageLabel;
+
   /// Help search with no result. {query} is what was typed.
   ///
   /// In en, this message translates to:
@@ -9384,6 +9392,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Uses its 1 output · change 1 output} other{Uses all {count} outputs · change 1 output}}'**
   String sendUsesAllOutputs(int count);
+
+  /// Desktop, Linux, first screen: the system has no usable keyring (Secret Service) to keep the wallet's secrets.
+  ///
+  /// In en, this message translates to:
+  /// **'No keyring found'**
+  String get deskKeyringMissingTitle;
+
+  /// Desktop, Linux: what is missing and what to do. Names the keyring programs; Retry is the commonRetry button.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash keeps its settings and your wallet\'s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.'**
+  String get deskKeyringMissingText;
+
+  /// Desktop, Linux, first screen: the system keyring exists but is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'The keyring is locked'**
+  String get deskKeyringLockedTitle;
+
+  /// Desktop, Linux: the keyring is locked. Retry is commonRetry; 'Unlock now' is deskKeyringUnlockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash keeps its settings and your wallet\'s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.'**
+  String get deskKeyringLockedText;
+
+  /// Desktop, Linux, locked keyring: go on, and the system asks for the keyring's password.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock now'**
+  String get deskKeyringUnlockNow;
+
+  /// Status chip of an Epicbox payment no attempt has delivered to the relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get txStatusNotDelivered;
+
+  /// Explanation under the status of a payment that was not delivered.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment did not reach the epicbox yet, so the recipient has not received it. Your funds stay locked until it is sent again or cancelled.'**
+  String get txDetailsNotDeliveredBody;
+
+  /// Notice after the payment was sent again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent again. It completes when their wallet comes online.'**
+  String get txDetailsSendAgainDone;
 }
 
 class _AppLocalizationsDelegate
@@ -9396,8 +9452,14 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['de', 'en', 'pl', 'ru', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+    'de',
+    'en',
+    'pl',
+    'ru',
+    'th',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -9414,6 +9476,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsPl();
     case 'ru':
       return AppLocalizationsRu();
+    case 'th':
+      return AppLocalizationsTh();
     case 'zh':
       return AppLocalizationsZh();
   }

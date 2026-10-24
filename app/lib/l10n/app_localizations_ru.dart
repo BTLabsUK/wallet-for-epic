@@ -716,7 +716,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txDetailsAddToContacts => 'Добавить в контакты';
 
   @override
-  String get txDetailsSendAgain => 'Отправить ещё раз';
+  String get txDetailsSendAgain => 'Отправить снова';
 
   @override
   String get txDetailsFee => 'Комиссия';
@@ -3226,7 +3226,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get licencesFonts =>
-      'Шрифты Montserrat и JetBrains Mono: SIL Open Font License 1.1.';
+      'Шрифты Montserrat, JetBrains Mono и Noto Sans Thai: SIL Open Font License 1.1.';
 
   @override
   String get licencesFull => 'Все тексты лицензий';
@@ -6002,6 +6002,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get helpEnglishOnly => 'Справка пока на английском.';
 
   @override
+  String get helpLanguageLabel => 'Язык справки';
+
+  @override
   String helpNoMatch(String query) {
     return 'Ничего не найдено по запросу «$query»';
   }
@@ -6187,4 +6190,32 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get deskKeyringMissingTitle => 'Связка ключей не найдена';
+
+  @override
+  String get deskKeyringMissingText =>
+      'Epic Cash хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, но ни одна не ответила. Установите или запустите связку ключей (GNOME Keyring или KWallet), войдите в сеанс рабочего стола, где она работает, затем нажмите «Повторить».';
+
+  @override
+  String get deskKeyringLockedTitle => 'Связка ключей заблокирована';
+
+  @override
+  String get deskKeyringLockedText =>
+      'Epic Cash хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, а она заблокирована. Разблокируйте её (она открывается паролем входа), затем нажмите «Повторить», или нажмите «Разблокировать сейчас», чтобы система запросила пароль.';
+
+  @override
+  String get deskKeyringUnlockNow => 'Разблокировать сейчас';
+
+  @override
+  String get txStatusNotDelivered => 'Не доставлено';
+
+  @override
+  String get txDetailsNotDeliveredBody =>
+      'Этот платёж ещё не дошёл до epicbox, поэтому получатель его не получил. Средства остаются заблокированными, пока платёж не отправят повторно или не отменят.';
+
+  @override
+  String get txDetailsSendAgainDone =>
+      'Отправлено снова. Платёж завершится, когда кошелёк получателя выйдет в сеть.';
 }

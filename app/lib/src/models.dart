@@ -803,18 +803,27 @@ class TorStatus {
   /// Why the onion is not published while tor runs for sends: `listener` or `keys`.
   final TorFailure? failure;
 
+  /// tor's SOCKS port on 127.0.0.1 while it can carry requests. It moves when tor's network
+  /// is turned off and on (a refresh after a network change).
+  final int? socksPort;
+
   const TorStatus({
     required this.kind,
     this.progress,
     this.onion,
     this.failure,
+    this.socksPort,
   });
 
   static const off = TorStatus(kind: TorStatusKind.off);
 
   @override
   int get hashCode =>
-      kind.hashCode ^ progress.hashCode ^ onion.hashCode ^ failure.hashCode;
+      kind.hashCode ^
+      progress.hashCode ^
+      onion.hashCode ^
+      failure.hashCode ^
+      socksPort.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -823,7 +832,8 @@ class TorStatus {
           kind == other.kind &&
           progress == other.progress &&
           onion == other.onion &&
-          failure == other.failure;
+          failure == other.failure &&
+          socksPort == other.socksPort;
 }
 
 class NodeTip {
@@ -1122,6 +1132,11 @@ class TxEntry {
   /// `repost_transaction(key)` can post it to the node again.
   final bool repostable;
 
+  /// True for an Epicbox send no attempt has delivered to the relay yet (every attempt failed,
+  /// or the app was killed before the first): [WalletService.resendEpicbox] sends it again.
+  /// Never true for the send being made right now.
+  final bool undelivered;
+
   /// Why the status is what it is, when that is not obvious, e.g. an imported send that never
   /// reached the chain.
   final String? statusDetail;
@@ -1174,6 +1189,7 @@ class TxEntry {
     this.ttlCutoffHeight,
     required this.cancellable,
     required this.repostable,
+    this.undelivered = false,
     this.statusDetail,
     required this.releasable,
     this.finalizedAtUnix,
@@ -1224,6 +1240,7 @@ class TxEntry {
       ttlCutoffHeight.hashCode ^
       cancellable.hashCode ^
       repostable.hashCode ^
+      undelivered.hashCode ^
       statusDetail.hashCode ^
       releasable.hashCode ^
       finalizedAtUnix.hashCode ^
@@ -1262,6 +1279,7 @@ class TxEntry {
           ttlCutoffHeight == other.ttlCutoffHeight &&
           cancellable == other.cancellable &&
           repostable == other.repostable &&
+          undelivered == other.undelivered &&
           statusDetail == other.statusDetail &&
           releasable == other.releasable &&
           finalizedAtUnix == other.finalizedAtUnix &&

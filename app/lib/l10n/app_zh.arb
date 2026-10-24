@@ -752,7 +752,7 @@
   "licencesFlutter": "Flutter 及其 Dart 软件包：BSD 3-Clause 及类似的宽松许可证。",
   "licencesLepic": "LEPIC，Epic Cash 钱包库：Apache 2.0，包含 Epic Cash 的 secp256k1-zkp 分支（CC0）以及 MIT 或 Apache 2.0 许可的 Rust crate，其中有 tokio、rustls、rusqlite 和 blake2。",
   "licencesTor": "Tor：GNU 通用公共许可证第 3 版。其源代码见下文。",
-  "licencesFonts": "字体 Montserrat 和 JetBrains Mono：SIL 开放字体许可证 1.1。",
+  "licencesFonts": "字体 Montserrat、JetBrains Mono 和 Noto Sans Thai：SIL 开放字体许可证 1.1。",
   "licencesFull": "全部许可证文本",
   "settingsCopyLink": "复制链接",
   "settingsLinkCopied": "链接已复制",
@@ -1490,6 +1490,7 @@
   "helpButton": "帮助",
   "helpSearchHint": "搜索帮助",
   "helpEnglishOnly": "帮助目前仅提供英文。",
+  "helpLanguageLabel": "帮助语言",
   "helpNoMatch": "没有与“{query}”匹配的帮助",
   "helpMatchCount": "{count, plural, =1{1 个主题} other{{count} 个主题}}",
   "helpShowHandshake": "查看运作方式",
@@ -1539,5 +1540,14 @@
   "torWayOver": "经由 Tor",
   "torWayWaiting": "正在等待 Tor",
   "torWayNotConnected": "Tor 未连接。",
-  "sendUsesAllOutputs": "{count, plural, other{使用全部 {count} 个输出 · 找零 1 个输出}}"
+  "sendUsesAllOutputs": "{count, plural, other{使用全部 {count} 个输出 · 找零 1 个输出}}",
+  "deskKeyringMissingTitle": "未找到密钥环",
+  "deskKeyringMissingText": "Epic Cash 将其设置和钱包的密封密码保存在系统密钥环中，但没有密钥环响应。请安装或启动密钥环（GNOME Keyring 或 KWallet），登录运行密钥环的桌面会话，然后选择重试。",
+  "deskKeyringLockedTitle": "密钥环已锁定",
+  "deskKeyringLockedText": "Epic Cash 将其设置和钱包的密封密码保存在系统密钥环中，而它已锁定。请解锁它（使用您的登录密码），然后选择重试，或选择立即解锁让系统询问密码。",
+  "deskKeyringUnlockNow": "立即解锁",
+  "txStatusNotDelivered": "未送达",
+  "txDetailsNotDeliveredBody": "此付款尚未到达 epicbox，收款人还没有收到。在重新发送或取消之前，你的资金保持锁定。",
+  "txDetailsSendAgain": "重新发送",
+  "txDetailsSendAgainDone": "已重新发送。收款人的钱包上线后即可完成。"
 }

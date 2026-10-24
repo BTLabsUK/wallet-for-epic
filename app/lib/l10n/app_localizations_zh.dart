@@ -658,7 +658,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsAddToContacts => '添加到联系人';
 
   @override
-  String get txDetailsSendAgain => '再次发送';
+  String get txDetailsSendAgain => '重新发送';
 
   @override
   String get txDetailsFee => '手续费';
@@ -2912,7 +2912,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get licencesTor => 'Tor：GNU 通用公共许可证第 3 版。其源代码见下文。';
 
   @override
-  String get licencesFonts => '字体 Montserrat 和 JetBrains Mono：SIL 开放字体许可证 1.1。';
+  String get licencesFonts =>
+      '字体 Montserrat、JetBrains Mono 和 Noto Sans Thai：SIL 开放字体许可证 1.1。';
 
   @override
   String get licencesFull => '全部许可证文本';
@@ -5481,6 +5482,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get helpEnglishOnly => '帮助目前仅提供英文。';
 
   @override
+  String get helpLanguageLabel => '帮助语言';
+
+  @override
   String helpNoMatch(String query) {
     return '没有与“$query”匹配的帮助';
   }
@@ -5653,4 +5657,31 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get deskKeyringMissingTitle => '未找到密钥环';
+
+  @override
+  String get deskKeyringMissingText =>
+      'Epic Cash 将其设置和钱包的密封密码保存在系统密钥环中，但没有密钥环响应。请安装或启动密钥环（GNOME Keyring 或 KWallet），登录运行密钥环的桌面会话，然后选择重试。';
+
+  @override
+  String get deskKeyringLockedTitle => '密钥环已锁定';
+
+  @override
+  String get deskKeyringLockedText =>
+      'Epic Cash 将其设置和钱包的密封密码保存在系统密钥环中，而它已锁定。请解锁它（使用您的登录密码），然后选择重试，或选择立即解锁让系统询问密码。';
+
+  @override
+  String get deskKeyringUnlockNow => '立即解锁';
+
+  @override
+  String get txStatusNotDelivered => '未送达';
+
+  @override
+  String get txDetailsNotDeliveredBody =>
+      '此付款尚未到达 epicbox，收款人还没有收到。在重新发送或取消之前，你的资金保持锁定。';
+
+  @override
+  String get txDetailsSendAgainDone => '已重新发送。收款人的钱包上线后即可完成。';
 }

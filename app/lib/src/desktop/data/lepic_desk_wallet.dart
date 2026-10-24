@@ -86,6 +86,10 @@ const String cancelRefusedText = 'Not cancelled: the node already has this payme
 
 String deskErrorText(Object error) {
   if (error is DeskError) return error.message;
+  if (error is SecretProtectError) {
+    return 'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. '
+        'Sign in to Windows with your own account and its password, not through a remote or service session, then try again.';
+  }
   if (error is! core.WalletError) return 'Something went wrong';
   final detail = error.message.split('\n').first.trim();
   return switch (error.kind) {
@@ -856,6 +860,7 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     _session = session;
     await _routeEpicbox(session);
+    unawaited(_resendUndelivered(session));
     _config = config;
     _password = password;
     _openEntry = entry;
@@ -2016,6 +2021,40 @@ class LepicDeskWallet implements DeskWalletApi {
     if (!await _repost(_open, id)) throw const DeskError('Node not answering');
   });
 
+  /// At unlock: sends each undelivered Epicbox send again once (the app was killed before the
+  /// first attempt, or the relay refused it). A failure leaves it for the user's Send again.
+  Future<void> _resendUndelivered(core.WalletSession session) async {
+    try {
+      var sent = false;
+      for (final e in (await session.transactions(refresh: false)).where((t) => t.undelivered)) {
+        if (_session != session) return;
+        try {
+          await session.resendEpicbox(key: e.key);
+          sent = true;
+        } on core.WalletError catch (err) {
+          logWarn('desk', 'resend at unlock: ${err.kind.name}');
+        }
+      }
+      if (sent && _session == session) await _reload();
+    } on Object catch (err) {
+      logWarn('desk', 'resend at unlock: ${err is core.WalletError ? err.kind.name : err.runtimeType}');
+    }
+  }
+
+  @override
+  Future<void> resendEpicbox(int id) => _running(() async {
+    final session = _open;
+    try {
+      final key = (await session.transactions(refresh: false)).where((t) => t.id == id).firstOrNull?.key;
+      if (key == null) throw const DeskError('Transaction not found');
+      await session.resendEpicbox(key: key);
+    } on core.WalletError catch (e) {
+      logWarn('desk', 'resend epicbox: ${e.kind.name}');
+      throw _deskError(e);
+    }
+    await _reload();
+  });
+
   /// Calls that change the wallet (send, receive and finalize a file, split, consolidate,
   /// repost, cancel, scan) running now; the fallback and the user's node moves wait for them too. LEPIC ends running calls at lock, maybe after storing their
   /// effect, so [lock] waits for them instead.
@@ -2595,6 +2634,7 @@ class LepicDeskWallet implements DeskWalletApi {
       if (_fallbackSeq != seq) unawaited(_applyFallback(_fallbackSeq));
       return;
     }
+    _dropStartNotice();
     await _nodeLock(() async {
       // Not on yet (a start still pending): only the node stops; the wallet never moved.
       if (!await _builtInOn()) {
@@ -2657,10 +2697,32 @@ class LepicDeskWallet implements DeskWalletApi {
       await (await _theNode()).start();
     } on Object catch (e) {
       logWarn('desk', 'built-in node did not start: ${e is NodeStartException ? e.failure.name : e.runtimeType}');
-      _notice = 'Local node not started: ${e is NodeStartException ? e.message : 'unknown error'}';
+      final text = 'Local node not started: ${e is NodeStartException ? e.message : 'unknown error'}';
+      _notice = text;
       _changed();
+      // The notice describes that failed start only: it goes when the node is started later
+      // (also an earlier run's node adopted) or stopped, not when the page is left.
+      _startNotice = text;
+      _nodeNoticeSub?.cancel();
+      _nodeNoticeSub = _node?.states.listen((s) {
+        if (s.kind != NodeStatusKind.failed) _dropStartNotice();
+      });
     }
   }
+
+  String? _startNotice;
+
+  void _dropStartNotice() {
+    _nodeNoticeSub?.cancel();
+    _nodeNoticeSub = null;
+    if (_startNotice != null && _notice == _startNotice) {
+      _notice = null;
+      _changed();
+    }
+    _startNotice = null;
+  }
+
+  StreamSubscription<BuiltInNodeState>? _nodeNoticeSub;
 
   /// The tip of the node [config] names. With a wallet open it is asked through the wallet
   /// (LEPIC's nodeTipFor), which takes it over Tor while Tor is on. With none open, the core's
@@ -3889,6 +3951,7 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<void> dispose() async {
     statusSite.removeListener(_statusSiteChanged);
     await _lock(waitAtMost: closeWait);
+    await _nodeNoticeSub?.cancel();
     await _node?.stop();
     await _changes.close();
     await _invoiceNotices.close();
@@ -3982,6 +4045,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     fromBackup: e.source == core.TxSource.imported,
     cancellable: e.cancellable && !e.isRequest,
     notPosted: e.repostable,
+    undelivered: e.undelivered,
     flow: e.flow == core.TxFlow.invoice ? TxFlow.invoice : TxFlow.payment,
     confirmedAt: e.blockTimeUnix == null ? null : DateTime.fromMillisecondsSinceEpoch(e.blockTimeUnix! * 1000),
     detail: e.statusDetail,

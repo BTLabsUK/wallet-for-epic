@@ -3248,7 +3248,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get licencesFonts =>
-      'Czcionki Montserrat i JetBrains Mono: SIL Open Font License 1.1.';
+      'Czcionki Montserrat, JetBrains Mono i Noto Sans Thai: SIL Open Font License 1.1.';
 
   @override
   String get licencesFull => 'Wszystkie teksty licencji';
@@ -6016,6 +6016,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get helpEnglishOnly => 'Pomoc jest na razie po angielsku.';
 
   @override
+  String get helpLanguageLabel => 'Język pomocy';
+
+  @override
   String helpNoMatch(String query) {
     return 'Brak pomocy dla „$query”';
   }
@@ -6202,4 +6205,32 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get deskKeyringMissingTitle => 'Nie znaleziono pęku kluczy';
+
+  @override
+  String get deskKeyringMissingText =>
+      'Epic Cash przechowuje swoje ustawienia i zapieczętowane hasło portfela w systemowym pęku kluczy, ale żaden nie odpowiedział. Zainstaluj lub uruchom pęk kluczy (GNOME Keyring lub KWallet), zaloguj się do sesji pulpitu, która go uruchamia, a potem wybierz Ponów.';
+
+  @override
+  String get deskKeyringLockedTitle => 'Pęk kluczy jest zablokowany';
+
+  @override
+  String get deskKeyringLockedText =>
+      'Epic Cash przechowuje swoje ustawienia i zapieczętowane hasło portfela w systemowym pęku kluczy, który jest zablokowany. Odblokuj go (otwiera się hasłem logowania), a potem wybierz Ponów, albo wybierz Odblokuj teraz, aby system o nie poprosił.';
+
+  @override
+  String get deskKeyringUnlockNow => 'Odblokuj teraz';
+
+  @override
+  String get txStatusNotDelivered => 'Nie dostarczono';
+
+  @override
+  String get txDetailsNotDeliveredBody =>
+      'Ta płatność nie dotarła jeszcze do epicboxa, więc odbiorca jej nie dostał. Środki pozostają zablokowane, dopóki nie zostanie wysłana ponownie lub anulowana.';
+
+  @override
+  String get txDetailsSendAgainDone =>
+      'Wysłano ponownie. Płatność zakończy się, gdy portfel odbiorcy będzie online.';
 }
