@@ -2300,7 +2300,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firstRunTitle => 'Welcome';
 
   @override
-  String get firstRunRestore => 'I already have a wallet: restore it';
+  String get firstRunCreate => 'Create a new wallet';
+
+  @override
+  String get firstRunRestore => 'Restore from a phrase';
+
+  @override
+  String get settingsRestoreReplaces =>
+      'Restoring from a phrase replaces this wallet: it is deleted first, then the phrase of the wallet to restore is entered.';
 
   @override
   String get firstRunSecuring => 'Securing your wallet…';
@@ -4782,6 +4789,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverNotResponding => 'Not responding';
+
+  @override
+  String get serverLocalNotReachable => 'Not reachable from this computer';
+
+  @override
+  String get serverLocalNotReachablePhone => 'Not reachable from this phone';
 
   @override
   String get serverHealthy => 'Healthy';

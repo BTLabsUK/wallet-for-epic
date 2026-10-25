@@ -2676,9 +2676,17 @@
   "@firstRunTitle": {
     "description": "Title of the first screen after installing, where the user picks a PIN while the wallet is made."
   },
-  "firstRunRestore": "I already have a wallet: restore it",
+  "firstRunCreate": "Create a new wallet",
+  "@firstRunCreate": {
+    "description": "Primary button on the first screen: make a new wallet (then choose a PIN)."
+  },
+  "firstRunRestore": "Restore from a phrase",
   "@firstRunRestore": {
-    "description": "Button that opens the restore from a recovery phrase instead of making a new wallet."
+    "description": "Button on the first screen, and row in Settings › Wallet, that opens the restore from a recovery phrase instead of making a new wallet."
+  },
+  "settingsRestoreReplaces": "Restoring from a phrase replaces this wallet: it is deleted first, then the phrase of the wallet to restore is entered.",
+  "@settingsRestoreReplaces": {
+    "description": "First paragraph of the delete warning when it opens from Settings › Wallet › Restore from a phrase: the phone keeps one wallet per network, so the restore deletes this one first."
   },
   "firstRunSecuring": "Securing your wallet…",
   "@firstRunSecuring": {
@@ -6004,6 +6012,14 @@
   "serverNotResponding": "Not responding",
   "@serverNotResponding": {
     "description": "Row: the server does not answer the monitor."
+  },
+  "serverLocalNotReachable": "Not reachable from this computer",
+  "@serverLocalNotReachable": {
+    "description": "Node list row: a node on this computer or the local network (a 192.168.x, 10.x or .local address) did not answer the app's own check. Says that this device cannot reach it (often the node only listens on its own 127.0.0.1), not that the node is down."
+  },
+  "serverLocalNotReachablePhone": "Not reachable from this phone",
+  "@serverLocalNotReachablePhone": {
+    "description": "Phone node list row, the phone wording of serverLocalNotReachable: a node on the local network did not answer this phone's own check. Says that this phone cannot reach it, not that the node is down."
   },
   "serverHealthy": "Healthy",
   "@serverHealthy": {
