@@ -63,7 +63,6 @@ class HelpTopic {
     this.short,
     this.body, {
     this.handshake = false,
-    this.invoiceFlow = false,
     this.id = '',
   });
 
@@ -74,9 +73,6 @@ class HelpTopic {
 
   /// The handshake stepper goes under the body.
   final bool handshake;
-
-  /// The invoice flow diagram goes under the body.
-  final bool invoiceFlow;
 
   /// A stable name other screens open the topic by; see [HelpId].
   final String id;
@@ -95,22 +91,29 @@ const helpSections = <HelpSection>[
   (id: 'trouble', title: 'When something goes wrong', lede: 'The usual causes, and what to do.', art: 'help-trouble'),
 ];
 
-/// Help › Invoices: shown when the wallet supports invoices, before "When something goes wrong".
-const invoiceHelpSection = 'invoices';
+/// Help › Pairing (RFC 0002): shown when the wallet pairs, before "When something goes wrong".
+/// It holds the invoice topic too: invoices come only from paired contacts.
+const pairingHelpSection = 'pairing';
 
 /// The ids screens open Help by ([HelpTopic.id]).
 /// The topics that explain a part Advanced hides, by id: Help lists and finds them only while
-/// that switch is on, so a search never leads to a page the wallet does not show. Only the
-/// Outputs topics: the File method is everyday use and keeps its topic.
+/// that switch is on, so a search never leads to a page the wallet does not show. The Outputs
+/// topics and the experimental ones (the Pairing section goes with Pairing as a whole): the
+/// File Transfer method is everyday use and keeps its topic.
 const Map<String, AdvancedFeature> helpTopicFeature = {
   HelpId.strategy: AdvancedFeature.outputs,
   HelpId.split: AdvancedFeature.outputs,
+  HelpId.invoices: AdvancedFeature.invoices,
 };
 
 /// [topics] without those of a feature [prefs] keeps hidden.
 List<HelpTopic> helpTopicsShown(List<HelpTopic> topics, AdvancedPrefs prefs) => [
   for (final t in topics)
-    if (switch (helpTopicFeature[t.id]) { final f? => prefs.has(f), null => true }) t,
+    if (switch (helpTopicFeature[t.id]) {
+      AdvancedFeature.invoices => prefs.invoicesOn,
+      final f? => prefs.has(f),
+      null => true,
+    }) t,
 ];
 
 abstract final class HelpId {
@@ -135,9 +138,11 @@ abstract final class HelpId {
   static const modes = 'modes';
   static const methods = 'methods';
   static const trouble = 'trouble';
+  static const pairing = 'pairing';
+  static const pairingWords = 'pairing-words';
+  static const checkWords = 'check-words';
   static const invoices = 'invoices';
-  static const trusted = 'trusted';
-  static const invoiceAddress = 'invoice-address';
+  static const pairingRestore = 'pairing-restore';
 }
 
 /// Which app shows the help: the words differ where the device does.
@@ -199,11 +204,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Send with a file',
       'The manual way: save a transaction file, pass it to the recipient, then open the response file they send back.',
       [
-        const HelpBlock.p('Files do the same handshake as Epicbox, but the messages travel by hand, for example by email, chat or a USB stick. They work without Epicbox and without both wallets being online at the same time.'),
+        const HelpBlock.p('File Transfer does the same handshake as Epicbox, but the messages travel by hand, for example by email, chat or a USB stick. They work without Epicbox and without both wallets being online at the same time.'),
         if (phone)
-          const HelpBlock.ol(['**Sender:** on Send, choose **File**, enter the amount and share the file (it ends in .tx). The outputs are locked from now on.', '**Recipient:** opens the file under [[Receive › File]]. Their wallet signs it and shares a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › File]]. The wallet finishes the transaction and posts it.'])
+          const HelpBlock.ol(['**Sender:** on Send, choose **Direct · File Transfer**, enter the amount and share the file (it ends in .tx). The outputs are locked from now on.', '**Recipient:** opens the file under [[Receive › Direct · File]]. Their wallet signs it and shares a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › Direct · File]]. The wallet finishes the transaction and posts it.'])
         else
-          const HelpBlock.ol(['**Sender:** on Send, choose **File**, enter the amount and save the file (it ends in .tx). The outputs are locked from now on.', '**Recipient:** opens the file under [[Receive › Transaction files › Sign a transaction file]]. Their wallet signs it and saves a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › Transaction files › Finalize a response file]]. The wallet finishes the transaction and posts it.']),
+          const HelpBlock.ol(['**Sender:** on Send, choose **Direct · File Transfer**, enter the amount and save the file (it ends in .tx). The outputs are locked from now on.', '**Recipient:** opens the file under [[Receive › Transaction files › Sign a transaction file]]. Their wallet signs it and saves a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › Transaction files › Finalize a response file]]. The wallet finishes the transaction and posts it.']),
         const HelpBlock.p('Other Epic Cash wallets have their own names for these steps. If the response file never comes, cancel the send in Activity to unlock the outputs.'),
       ],
       id: HelpId.file,
@@ -211,11 +216,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     if (phone)
       const HelpTopic(
         'start',
-        'Pay in person: QR Payment',
+        'Pay in person: Direct · QR Payment',
         'Two phones next to each other pay with an animated QR code, no connection between them.',
         [
           HelpBlock.p('The payment travels as an animated QR code that the other phone scans with its camera. Nothing is encrypted, so show the code only to the person you pay.'),
-          HelpBlock.ol(['**Sender:** on Send, choose **QR Code**, enter the amount and tap **Show QR**. The code stays hidden until you show it, counts 3, 2, 1, and hides itself after 40 seconds.', '**Receiver:** on [[Receive › QR Code]], tap **Scan payment QR**, accept the payment, then show the reply the same way.', '**Sender:** taps **Scan their reply**. The wallet posts the payment and the tracker follows it.']),
+          HelpBlock.ol(['**Sender:** on Send, choose **Direct · QR Payment**, enter the amount and tap **Show QR**. The code stays hidden until you show it, counts 3, 2, 1, and hides itself after 40 seconds.', '**Receiver:** on [[Receive › Direct · QR]], tap **Scan payment QR**, accept the payment, then show the reply the same way.', '**Sender:** taps **Scan their reply**. The wallet posts the payment and the tracker follows it.']),
           HelpBlock.p('Keep the code in the frame until every part is read: the ring and the count show how far it got. A code that is not a payment is said so and ignored. Screenshots are blocked on the code screen.'),
         ],
         id: HelpId.qr,
@@ -223,11 +228,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     HelpTopic(
       'start',
       'Payment methods and send defaults',
-      'Epicbox is always on. Link Payment and File are switches. Send starts on the method you choose.',
+      'Every method is a switch; Epicbox is on by default. Send starts on the method you choose.',
       [
         const HelpBlock.p('The Transactions page in [[Settings › Transactions]] holds three things.'),
         HelpBlock.ul([
-          '**Payment methods.** Epicbox is always on. **Link Payment** (to .onion and web addresses${phone ? ', and a Tor address of this phone to be paid at' : ''}) and **File** are switches: a method that is off does not appear on Send and Receive.',
+          '**Payment methods.** One switch each. **Epicbox** is on by default; off, the wallet connects to no relay, so no Epicbox payments, invoices or notifications, and Receive shows no Epicbox address (payments sent to it wait at the relay). **Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses${phone ? ', and a Tor address of this phone to be paid at' : ''}) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer** need no relay. A method that is off does not appear on Send and Receive.',
           '**Send starts on.** The method the Send screen opens with. You can still pick another on Send.',
           '**Send defaults.** Which outputs a send spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.',
         ]),
@@ -242,7 +247,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         [
           HelpBlock.ul([
             '**Epicbox**: about 52 characters starting with **es**, then **@** and the server, for example **esXXXX…XXXX@epicbox.epiccash.com**. The default; the recipient can be offline.',
-            '**Link Payment**: the recipient\'s own wallet, open right now. Either a web address such as **http://host:3415**, or a Tor address of 56 characters ending in **.onion**, which goes over Tor.',
+            '**Link · HTTP** and **Link · Tor**: the recipient\'s own wallet, open right now. A web address such as **http://host:3415** goes by Link · HTTP; a Tor address of 56 characters ending in **.onion** goes by Link · Tor, over Tor.',
           ]),
           HelpBlock.p('Send picks the method from the address pasted into the To field. When reading an address out, compare the first six and the last six characters.'),
         ],
@@ -255,7 +260,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         HelpBlock.p('Epic Cash uses Mimblewimble. Instead of writing an address and an amount on the blockchain, the two wallets build each transaction together, like a handshake:'),
         HelpBlock.ol(['The sender\'s wallet starts it and locks the outputs being sent.', 'The receiver\'s wallet adds its part and signs.', 'The sender\'s wallet signs too, finishes the transaction and posts it to the network.']),
-        HelpBlock.p('So something has to carry the messages between the two wallets. **Epicbox** does it: it holds the message while the other wallet is offline, so both need not be online at the same moment. **Link Payment · HTTP** and **Link Payment · Tor** go straight to the other wallet while it is open. A **transaction file** is the manual way.'),
+        HelpBlock.p('So something has to carry the messages between the two wallets. **Epicbox** does it: it holds the message while the other wallet is offline, so both need not be online at the same moment. **Link · HTTP** and **Link · Tor** go straight to the other wallet while it is open. **Direct · File Transfer** (a transaction file) is the manual way.'),
       ],
       handshake: true,
       id: HelpId.handshake,
@@ -420,7 +425,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
             'Turn it on under [[Settings › Privacy › Tor]]. The Tor row in the sidebar shows its state.',
             'While Tor starts or is not connected, what goes over Tor waits; nothing goes around it. Retry, or turn Tor off.',
             'Link sends to an http(s) address do not go over Tor; Send says so.',
-            'Link Payment · HTTP receiving is off while Tor is on: payments straight from another wallet arrive at the Link Payment · Tor address.',
+            'Link · HTTP receiving is off while Tor is on: payments straight from another wallet arrive at the Link · Tor address.',
             'Tor is blocked or not allowed in some countries; there it does not connect.',
             'With Tor only in Advanced the switch stays on and cannot be turned off.',
           ]),
@@ -437,7 +442,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         HelpBlock.ul([
           '**Standard**: connects directly. Tor is the switch under $torPlace.',
           '**Tor only**: Tor is always on and its switch is locked. Nothing goes over the open internet. While Tor starts or has failed, the wallet says **Waiting for Tor** and whatever needs the network waits, with the reason on the disabled action. ${phone ? 'Notifications are off, because signing up for them would reveal this phone.' : 'HTTP receiving is off, because a plain address would reveal this computer.'}',
-          '**Offline**: nothing beyond $device and the local network. The balance and history stay as last seen. With a node on ${phone ? 'the local network' : 'this computer or the local network'}, the wallet can still make, sign, finalize and post payments, and send Link Payment to local addresses.${phone ? '' : ' Receiving over the local network needs HTTP receiving set to **From the internet**.'} Without one, sending and receiving wait.',
+          '**Offline**: no Epicbox, no Link beyond local addresses, ${phone ? 'no notifications' : 'no Tor'}, no status checks. The balance and history stay as last seen. ${phone ? '**Direct · QR Payment** and **Direct · File Transfer**' : '**Direct · File Transfer**'} still work: they use the node in use to read the chain and post, a public one too, and the screen says so. For the most privacy, use a node on ${phone ? 'the local network' : 'this computer or the local network'}: then the balance refreshes${phone ? '' : ', Link · HTTP receives over the local network with HTTP receiving set to **From the internet**,'} and Recheck balance runs as well.',
         ]),
         const HelpBlock.p('In Offline, give the node by its IP address, for example **192.168.1.20:3413**. Names are not looked up.'),
         if (!phone) const HelpBlock.p('The built-in node\'s own peers are the node\'s setting, not the mode\'s.'),
@@ -467,6 +472,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           if (!phone) '**Logs**: the Logs group in Help, to open the log folder or clear the logs. Report a problem attaches the log either way.',
         ]),
         HelpBlock.p('**Node failover** is on by default. When your node has not answered for 30 seconds, the wallet moves to the next working node in your list, for this session only: your own node stays saved, and the wallet is back on it at the next start, or as soon as you pick a node yourself. It never moves in Offline mode${phone ? '' : ' or away from a node on this computer'}, and with Tor only it moves only to a node reachable over Tor.'),
+        const HelpBlock.p('**Experimental** holds **Pairing** and **Invoices**, both off to begin with. Pairing adds Pair and paired contacts; Invoices adds requests and invoices between paired contacts and needs Pairing. Off, they are hidden and nothing is checked for them; pairings already made stay saved and come back when the switch is on again.'),
         if (phone) const HelpBlock.p('**Notifications** (experimental) is the last switch on the page. It tells you when a payment or an invoice arrives while the app is closed, and it is off while Tor is on.'),
         const HelpBlock.p('The same page sets the network mode: see "Network modes".'),
       ],
@@ -482,9 +488,9 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         else
           const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or choose another node under [[Settings › Node]].'),
         if (phone)
-          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox row on the Wallet tab and pick another server. Meanwhile a file works.')
+          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox row on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
         else
-          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under [[Settings › Transactions]]. Meanwhile a file works.'),
+          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under [[Settings › Transactions]]. Meanwhile Direct · File Transfer works.'),
         const HelpBlock.p('**A send says "Waiting for the recipient".** Their wallet has not answered yet. Ask them to open it. If they never will, cancel the send in Activity to unlock the outputs.'),
         if (phone)
           const HelpBlock.p('**A payment has not arrived.** Check on the Wallet tab that the node is synced and Epicbox is online. After a change of Epicbox server, the sender needs the new address. The sender\'s wallet also has to finish the transaction; then a few minutes for the confirmations.')
@@ -493,7 +499,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         if (phone)
           const HelpBlock.p('**Tor says "Not connected".** Tor could not reach its network. Press Retry under [[Settings › Privacy & network]], or turn Tor off; nothing goes out meanwhile.'),
         if (!phone) ...const [
-          HelpBlock.p('**"Port 3415 is used by another program".** Another program, often another Epic wallet, uses the port for Link Payment · HTTP payments. Close it, then press Try again on Receive. Epicbox, Link Payment · Tor and files keep working meanwhile.'),
+          HelpBlock.p('**"Port 3415 is used by another program".** Another program, often another Epic wallet, uses the port for Link · HTTP payments. Close it, then press Try again on Receive. Epicbox, Link · Tor and Direct · File Transfer keep working meanwhile.'),
           HelpBlock.p('**"Another Epic program is using this folder".** Another Epic wallet or node has the same files open. Close it and try again.'),
         ],
         if (phone)
@@ -508,59 +514,59 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   ];
 }
 
-/// The three invoice topics, with [confirmations] as the open wallet counts them. Localized,
-/// unlike the rest, as the invoice flow was written for all five languages. The strings name the
-/// desktop's places; on the phone [_phoneInvoicePlace] gives each the phone's own.
-List<HelpTopic> invoiceHelpTopics(
-  AppLocalizations l,
-  int confirmations, {
-  HelpPlatform platform = HelpPlatform.desktop,
-}) {
+/// Help › Pairing's five topics (SPEC 2.11). Localized, unlike the rest, as they were written
+/// for all six languages with the screens. The strings name the desktop's places; on the phone
+/// [_phonePairingPlace] gives each the phone's own.
+List<HelpTopic> pairingHelpTopics(AppLocalizations l, {HelpPlatform platform = HelpPlatform.desktop}) {
   String t(String text) => platform == HelpPlatform.phone
-      ? text.replaceAllMapped(RegExp(r'\[\[(.+?)\]\]'), (m) => _phoneInvoicePlace(l, m.group(1)!, m.group(0)!))
+      ? text.replaceAllMapped(RegExp(r'\[\[(.+?)\]\]'), (m) => _phonePairingPlace(l, m.group(1)!, m.group(0)!))
       : text;
+  const s = pairingHelpSection;
+  final phone = platform == HelpPlatform.phone;
   return [
-    HelpTopic(
-      invoiceHelpSection,
-      l.deskInvHelpFlowTitle,
-      l.deskInvHelpFlowShort,
-      [
-        HelpBlock.p(t(l.deskInvHelpFlowIntro)),
-        HelpBlock.ol([t(l.deskInvHelpFlowStep1), t(l.deskInvHelpFlowStep2), t(l.deskInvHelpFlowStep3), t(l.deskInvHelpFlowStep4(confirmations))]),
-        HelpBlock.p(t(l.deskInvHelpFlowNever)),
-        HelpBlock.p(t(l.deskInvHelpFlowIssued)),
-      ],
-      invoiceFlow: true,
-      id: HelpId.invoices,
-    ),
-    HelpTopic(invoiceHelpSection, l.deskInvHelpTrustTitle, l.deskInvHelpTrustShort, [
-      HelpBlock.p(t(l.deskInvHelpTrustP1)),
-      HelpBlock.p(t(l.deskInvHelpTrustP2)),
-      HelpBlock.p(t(l.deskInvHelpTrustP3)),
-      HelpBlock.ul([t(l.deskInvHelpTrustWhere1), t(l.deskInvHelpTrustWhere2), t(l.deskInvHelpTrustWhere3)]),
-    ], id: HelpId.trusted),
-    HelpTopic(invoiceHelpSection, l.deskInvHelpAddrTitle, l.deskInvHelpAddrShort, [
-      HelpBlock.p(t(l.deskInvHelpAddrP1)),
-      HelpBlock.p(t(l.deskInvHelpAddrP2)),
-      HelpBlock.p(t(l.deskInvHelpAddrP3)),
-      HelpBlock.ul([t(l.deskInvHelpAddrWhere1), t(l.deskInvHelpAddrWhere2)]),
-    ], id: HelpId.invoiceAddress),
+    HelpTopic(s, l.helpPairWhatTitle, l.helpPairWhatShort, [
+      HelpBlock.p(t(l.helpPairWhatP1)),
+      HelpBlock.p(t(l.helpPairWhatP2)),
+      HelpBlock.ol([t(l.helpPairWhatStep1), t(l.helpPairWhatStep2), t(l.helpPairWhatStep3)]),
+      HelpBlock.p(t(l.helpPairWhatP3)),
+    ], id: HelpId.pairing),
+    HelpTopic(s, l.helpPairWhyTitle, l.helpPairWhyShort, [
+      HelpBlock.p(t(l.helpPairWhyP1)),
+      HelpBlock.p(t(l.helpPairWhyP2)),
+      HelpBlock.p(t(l.helpPairWhyP3)),
+      HelpBlock.p(t(l.helpPairWhyP4)),
+    ], id: HelpId.checkWords),
+    HelpTopic(s, l.helpPairWordsTitle, l.helpPairWordsShort, [
+      HelpBlock.p(t(l.helpPairWordsP1)),
+      HelpBlock.p(t(l.helpPairWordsP2)),
+      HelpBlock.p(t(l.helpPairWordsP3)),
+    ], id: HelpId.pairingWords),
+    // The desktop pays with the wallet password, the phone with a PIN.
+    HelpTopic(s, l.helpPairInvTitle, phone ? l.helpPairInvShort : l.helpPairInvShortDesktop, [
+      HelpBlock.p(t(l.helpPairInvP1)),
+      HelpBlock.p(t(phone ? l.helpPairInvP2 : l.helpPairInvP2Desktop)),
+      HelpBlock.p(t(l.helpPairInvP3)),
+      HelpBlock.p(t(l.helpPairInvP4)),
+    ], id: HelpId.invoices),
+    HelpTopic(s, l.helpPairRestoreTitle, l.helpPairRestoreShort, [
+      HelpBlock.p(t(l.helpPairRestoreP1)),
+      HelpBlock.p(t(l.helpPairRestoreP2)),
+      HelpBlock.p(t(l.helpPairRestoreP3)),
+      HelpBlock.p(t(l.helpPairRestoreP4)),
+    ], id: HelpId.pairingRestore),
   ];
 }
 
-/// The phone's place for one of the invoice strings' desktop places [inner] (the text between
-/// `[[` and `]]`; [whole] with them): the Invoices screen's sections, and the Wallet page's row.
-String _phoneInvoicePlace(AppLocalizations l, String inner, String whole) {
+/// The phone's place for one of the pairing strings' desktop places [inner] (the text between
+/// `[[` and `]]`; [whole] with them).
+String _phonePairingPlace(AppLocalizations l, String inner, String whole) {
   final bar = inner.indexOf('|');
   final target = bar < 0 ? inner : inner.substring(bar + 1).trim();
-  String link(List<String> label, String place) => '[[${label.join(' › ')}|$place]]';
+  // The phone's own words, whatever label the desktop's place carries.
+  String link(List<String> words, String place) => '[[${words.join(' › ')}|$place]]';
   return switch (target) {
     'Invoices › Pay' => link([l.invoicesTitle, l.invoicesToPaySection], 'Invoices › To pay'),
-    'Invoices › Issue' => link([l.invoicesTitle, l.invoicesSentSection], 'Invoices › Requests you sent'),
-    'Settings › Invoices' => link(
-      [l.settingsTitle, l.settingsSectionWallet, l.settingsInvoices],
-      'Settings › Wallet › Invoice address and trusted services',
-    ),
+    'Settings › Invoices' => link([l.settingsTitle, l.settingsSectionWallet, l.settingsInvoices], 'Settings › Wallet › Invoices'),
     _ => whole,
   };
 }

@@ -96,6 +96,10 @@ class GatedWalletService implements WalletService {
       _inner.validateEpicboxAddress(address: address);
 
   @override
+  bool epicboxAddressOtherChain({required String address}) =>
+      _inner.epicboxAddressOtherChain(address: address);
+
+  @override
   bool validateOnionAddress({required String address}) =>
       _inner.validateOnionAddress(address: address);
 
@@ -475,6 +479,13 @@ class GatedWalletSession implements WalletSession {
       _inner.deleteContact(id: id);
 
   @override
+  Future<List<String>> favouriteContacts() => _inner.favouriteContacts();
+
+  @override
+  Future<void> setFavouriteContact({required String id, required bool favourite}) =>
+      _inner.setFavouriteContact(id: id, favourite: favourite);
+
+  @override
   Future<Uint8List> exportHistory() => _inner.exportHistory();
 
   @override
@@ -553,26 +564,11 @@ class GatedWalletSession implements WalletSession {
   bool get supportsInvoices => _inner.supportsInvoices;
 
   @override
-  Future<String> invoiceAddress() => _inner.invoiceAddress();
+  bool get supportsRequestFiles => _inner.supportsRequestFiles;
 
+  // Pairing needs no PIN and no Argon2id run of the wallet's: it passes straight through.
   @override
-  Future<String> rotateInvoiceAddress() => _inner.rotateInvoiceAddress();
-
-  @override
-  Future<int> invoiceAddressIndex() => _inner.invoiceAddressIndex();
-
-  @override
-  Future<List<TrustedService>> trustedServices() => _inner.trustedServices();
-
-  @override
-  Future<TrustedService> addTrustedService({
-    required String address,
-    required String label,
-  }) => _inner.addTrustedService(address: address, label: label);
-
-  @override
-  Future<void> removeTrustedService({required String address}) =>
-      _inner.removeTrustedService(address: address);
+  PairingApi get pairing => _inner.pairing;
 
   @override
   Future<InvoiceDrainReport> drainInvoices() => _inner.drainInvoices();
@@ -585,6 +581,10 @@ class GatedWalletSession implements WalletSession {
     required String slateId,
     required BigInt amount,
   }) => _inner.payInvoice(slateId: slateId, amount: amount);
+
+  @override
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount}) =>
+      _inner.payRequestFile(slateJson: slateJson, amount: amount);
 
   @override
   Future<PaidInvoice> resendInvoiceReply({required String slateId}) =>
@@ -602,13 +602,6 @@ class GatedWalletSession implements WalletSession {
   Stream<InvoiceEvent> invoiceEvents() => _inner.invoiceEvents();
 
   @override
-  Future<IssuedInvoice> issueInvoice({
-    required BigInt amount,
-    required String address,
-    String? message,
-  }) => _inner.issueInvoice(amount: amount, address: address, message: message);
-
-  @override
   Future<List<IssuedInvoice>> issuedInvoices() => _inner.issuedInvoices();
 
   @override
@@ -624,8 +617,4 @@ class GatedWalletSession implements WalletSession {
 
   @override
   Stream<IssuerEvent> issuerEvents() => _inner.issuerEvents();
-
-  @override
-  Future<PeerCapability> peerCapability({required String address}) =>
-      _inner.peerCapability(address: address);
 }

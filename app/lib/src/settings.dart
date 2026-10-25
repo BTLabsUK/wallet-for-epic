@@ -424,8 +424,11 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       hiddenTips: _tipIds(tips),
       phoneTourSeen: tourSeen == 'true',
     );
-    // The network mode reaches the runtime here (network_gate.dart); main.dart set it at launch.
+    // The network mode and the Epicbox switch reach the runtime here (network_gate.dart);
+    // main.dart set the mode at launch.
     NetGate.set(settings.advanced.networkMode);
+    NetGate.setPayments(settings.payments);
+    NetGate.setExperimental(settings.advanced);
     return settings;
   }
 
@@ -445,9 +448,11 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       if (sealed != null || backedUp != null) hadWallet = true;
     }
     if (hadWallet) {
-      // As the version before read it: nothing stored means File on.
-      final before = PaymentPrefs.decode(payments, legacyDirect: legacyDirect);
-      if (before.file) {
+      // As the version before read it: nothing stored means File on (QR on as well, the
+      // phone's defaults otherwise).
+      final decoded = PaymentPrefs.decode(payments, legacyDirect: legacyDirect, phone: true);
+      final before = payments == null || payments.isEmpty ? decoded.copyWith(directFile: true) : decoded;
+      if (before.directFile) {
         payments = before.encode();
         await store.write(_paymentsKey, payments);
       }
@@ -518,11 +523,19 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       (await _current()).copyWith(advanced: prefs),
     );
     NetGate.set(prefs.networkMode);
+    NetGate.setExperimental(prefs);
   }
 
-  /// Settings › Transactions changed.
-  Future<void> setPayments(PaymentPrefs prefs) async =>
-      _put(_paymentsKey, prefs.encode(), (await _current()).copyWith(payments: prefs));
+  /// One experimental switch, with the rule between them ([AdvancedPrefs.withExperimental]).
+  Future<void> setExperimental(AdvancedFeature f, bool on) async =>
+      setAdvanced((await _current()).advanced.withExperimental(f, on));
+
+  /// Settings › Transactions changed. The Epicbox switch reaches the gate before anything
+  /// reads the new settings (network_gate.dart).
+  Future<void> setPayments(PaymentPrefs prefs) async {
+    NetGate.setPayments(prefs);
+    await _put(_paymentsKey, prefs.encode(), (await _current()).copyWith(payments: prefs));
+  }
 
   /// The saved network mode, read at launch before any request (`main.dart`).
   static Future<NetworkMode> savedNetworkMode(SecretStore store) async =>

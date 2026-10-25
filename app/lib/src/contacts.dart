@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n.dart';
+import 'payment_method.dart' show MethodKind;
 import 'providers.dart';
 import 'recipient.dart';
 import 'wallet_service.dart';
@@ -14,7 +15,9 @@ export 'wallet_service.dart' show Contact;
 
 // `Contact` is the core's type, exported by wallet_service.dart. An empty id means not saved yet.
 
-/// Where contacts are stored.
+/// Where contacts are stored: the address book's repository. Screens and providers reach
+/// contacts only through it, so a store shared by every wallet on the device can replace the
+/// open wallet's [SessionContactBook] without touching them.
 abstract interface class ContactBook {
   Future<List<Contact>> list();
 
@@ -52,13 +55,7 @@ class MemoryContactBook implements ContactBook {
   @override
   Future<Contact> save(Contact contact) async {
     final id = contact.id.isEmpty ? 'c${_next++}' : contact.id;
-    final saved = Contact(
-      id: id,
-      name: contact.name,
-      address: contact.address,
-      note: contact.note,
-      invoiceAddress: contact.invoiceAddress,
-    );
+    final saved = contact.copyWith(id: id);
     _byId[id] = saved;
     return saved;
   }
@@ -100,16 +97,70 @@ class ContactsNotifier extends AsyncNotifier<List<Contact>> {
   }
 }
 
-/// The contact saved under [address], if any. Addresses compare without surrounding
-/// whitespace; epicbox addresses and URLs are case-sensitive in their key part, so case counts.
+/// The contacts this wallet starred, by id. The address book is shared by every wallet on the
+/// device; the star is this wallet's (`wfe_meta.json`), as the desktop keeps it. Empty while
+/// locked.
+final favouriteContactsProvider = AsyncNotifierProvider<FavouriteContactsNotifier, Set<String>>(
+  FavouriteContactsNotifier.new,
+);
+
+class FavouriteContactsNotifier extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    final session = ref.watch(sessionProvider);
+    return session == null ? <String>{} : {...await session.favouriteContacts()};
+  }
+
+  /// Stars or unstars [id]: shown at once, put back if the write fails.
+  Future<void> set(String id, bool favourite) async {
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    final was = state.value ?? const <String>{};
+    state = AsyncData(favourite ? {...was, id} : ({...was}..remove(id)));
+    try {
+      await session.setFavouriteContact(id: id, favourite: favourite);
+    } catch (_) {
+      state = AsyncData(was);
+      rethrow;
+    }
+  }
+}
+
+/// The contact saved under [address], any of its addresses, if any. Addresses compare
+/// without surrounding whitespace; epicbox addresses and URLs are case-sensitive in their key
+/// part, so case counts.
 Contact? contactFor(Iterable<Contact> contacts, String? address) {
   if (address == null) return null;
-  final wanted = address.trim();
+  final wanted = _comparable(address);
   if (wanted.isEmpty) return null;
   for (final contact in contacts) {
-    if (contact.address.trim() == wanted) return contact;
+    if (contact.addresses.any((a) => _comparable(a) == wanted)) return contact;
   }
   return null;
+}
+
+/// [address] as saved and as a payment names it: a wallet URL with or without its
+/// `/v2/foreign` endpoint and trailing slash is the same wallet (a Link · HTTP row named the
+/// URL, not the contact).
+String _comparable(String address) {
+  var a = address.trim();
+  if (!a.startsWith('http://') && !a.startsWith('https://')) return a;
+  if (a.endsWith('/v2/foreign')) a = a.substring(0, a.length - '/v2/foreign'.length);
+  while (a.endsWith('/')) {
+    a = a.substring(0, a.length - 1);
+  }
+  return a;
+}
+
+/// The address Send pays [contact] at: the first of its addresses, Epicbox, Tor, HTTP (the
+/// [Contact.address] order), whose method is [offered]; else [Contact.address], so Send names
+/// the method that is off.
+String contactSendAddress(Contact contact, bool Function(MethodKind) offered) {
+  for (final kind in const [RecipientKind.epicbox, RecipientKind.tor, RecipientKind.http]) {
+    final address = contact.addressOf(kind);
+    if (address != null && offered(MethodKind.ofRecipient(kind))) return address;
+  }
+  return contact.address;
 }
 
 /// The name of the contact saved under [address], if any.

@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../network_gate.dart' show NetBlock;
 import '../../data/files.dart';
+import '../../data/invoice_state.dart' show RequestFile;
+import '../../data/pairing_state.dart' show deskInvoicesOnProvider;
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../invoices/review_screen.dart' show RequestFileReview;
 import 'file_panels.dart';
-import '../settings/settings_advanced.dart' show openAdvanced;
+import 'send_code.dart' show showExperimentalOffDialog;
 
 /// Argument of the Import route: [done] opens on the saved response file, [error] on a
 /// refused file.
 class ImportArgs {
-  const ImportArgs({this.done = false, this.error});
+  const ImportArgs({this.done = false, this.error, this.text});
 
   final bool done;
   final ImportError? error;
+
+  /// A transaction file's text pasted into Send: signed at once, as a chosen file is.
+  final String? text;
 }
 
 /// Why a transaction file was not signed.
@@ -51,6 +56,9 @@ class ImportTxScreen extends ConsumerStatefulWidget {
 
 class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   bool _busy = false;
+
+  /// What was signed came as pasted text, not a file: its error says so.
+  bool _pasted = false;
   String? _response;
   ImportError? _error;
 
@@ -58,29 +66,80 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   DeskError? _detail;
   Tx? _tx;
 
+  /// A payment request read from the file, under review (DESIGN §3.3).
+  RequestFile? _request;
+
+  /// The saved file answers a payment request, not a payment to this wallet.
+  bool _answered = false;
+
   @override
   void initState() {
     super.initState();
     final a = widget.arg;
     if (a is ImportArgs && a.done) _response = 'invoice_0042.response.slate';
     if (a is ImportArgs) _error = a.error;
+    final text = a is ImportArgs ? a.text : null;
+    if (text != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final api = ref.read(deskApiProvider);
+        if (await _isRequest(() => api.readRequestText(text), pasted: true)) return;
+        await _receive(() => api.receiveText(text), pasted: true);
+      });
+    }
   }
 
   Future<void> _pick() async {
     final files = ref.read(deskFilesProvider);
     final path = files == null ? 'invoice_0042.slate' : await files.pickSlate(title: context.l10n.deskImpPickTitle);
     if (path == null || !mounted) return;
+    final api = ref.read(deskApiProvider);
+    if (await _isRequest(() => api.readRequestFile(path))) return;
+    await _receive(() => api.receiveFile(path), mock: files == null);
+  }
+
+  /// A payment request opens its Review; with Invoices off (Settings › Advanced) a dialog says
+  /// they are experimental. True when the file was one. Any other file, or one that cannot be
+  /// read, goes on to signing, which says why.
+  Future<bool> _isRequest(Future<RequestFile?> Function() read, {bool pasted = false}) async {
+    final RequestFile? request;
+    try {
+      request = await read();
+    } on Object {
+      return false;
+    }
+    if (request == null || !mounted) return false;
+    if (!ref.read(deskInvoicesOnProvider)) {
+      showExperimentalOffDialog(context, invoices: true);
+      return true;
+    }
     setState(() {
+      _pasted = pasted;
+      _detail = null;
+      if (ref.read(deskApiProvider).supportsRequestFiles) {
+        _request = request;
+        _error = null;
+      } else {
+        _error = ImportError.wrongType;
+      }
+    });
+    return true;
+  }
+
+  /// Signs what [receive] reads and shows the answer, or why not.
+  Future<void> _receive(Future<ReceivedFile> Function() receive, {bool mock = false, bool pasted = false}) async {
+    if (!mounted) return;
+    setState(() {
+      _pasted = pasted;
       _busy = true;
       _error = null;
       _detail = null;
     });
     try {
-      final r = await ref.read(deskApiProvider).receiveFile(path);
+      final r = await receive();
       if (!mounted) return;
       setState(() {
         _tx = r.tx;
-        _response = files == null ? 'invoice_0042.response.slate' : r.response;
+        _response = mock ? 'invoice_0042.response.slate' : r.response;
       });
     } on DeskError catch (e) {
       if (mounted) {
@@ -99,6 +158,8 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   void _again() => setState(() {
     _response = null;
     _tx = null;
+    _request = null;
+    _answered = false;
   });
 
   @override
@@ -106,38 +167,60 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     final nav = ref.read(deskNavProvider.notifier);
     final ts = context.ts;
     final l = context.l10n;
-    final block = ref.watch(deskFileBlockProvider);
+    // Offline on a node that is not local: the file still runs, through that node.
+    final offlineNode = ref.watch(deskOfflineUsesNodeProvider);
+    final request = _request;
+    if (request != null && _response == null) {
+      return EPage(
+        title: l.reqTitle,
+        onBack: _again,
+        child: RequestFileReview(
+          file: request,
+          onNotNow: _again,
+          onAnswered: (r) => setState(() {
+            _request = null;
+            _answered = true;
+            _tx = r.tx;
+            _response = r.response;
+          }),
+        ),
+      );
+    }
+    // After paying a request file the page is about that payment: no "signing spends nothing".
+    final paid = _answered && _response != null;
     return EPage(
-      title: l.deskImpTitle,
+      title: paid ? l.reqTitle : l.deskImpTitle,
       width: EPageWidth.narrow,
       onBack: () => nav.canBack ? nav.back() : nav.go(DeskRoute.receive),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ENotice(
-            title: l.deskImpNoticeTitle,
-            text: l.deskImpNoticeText,
-            icon: EIcons.info,
-          ),
-          SizedBox(height: Sp.x5),
-          if (block != NetBlock.none) ...[
+          if (!paid) ...[
             ENotice(
-              key: const ValueKey('file-net-blocked'),
-              title: netBlockReason(l, block)!,
-              tone: ETone.warn,
-              icon: EIcons.lanOff,
-              actions: [EButton(label: l.deskNetOpenAdvanced, size: EBtnSize.inline, onPressed: () => openAdvanced(ref))],
+              title: l.deskImpNoticeTitle,
+              text: l.deskImpNoticeText,
+              icon: EIcons.info,
+            ),
+            SizedBox(height: Sp.x5),
+          ],
+          if (offlineNode) ...[
+            ENotice(
+              key: const ValueKey('file-offline-node'),
+              title: l.advHomeOffline,
+              text: l.netOfflineNodeHint,
+              tone: ETone.info,
+              icon: EIcons.info,
             ),
             SizedBox(height: Sp.x5),
           ],
           if (_error != null) ...[
-            ENotice(title: _error!.title(l), text: _error == ImportError.failed && _detail != null ? l.deskImpFailedDetail(_detail!.text(l)) : _error!.text(l), tone: ETone.risk, icon: EIcons.error),
+            ENotice(title: _error!.title(l), text: _error == ImportError.failed && _detail != null ? l.deskImpFailedDetail(_detail!.text(l)) : (_error == ImportError.wrongType && _pasted ? l.deskImpWrongTypePasted : _error!.text(l)), tone: ETone.risk, icon: EIcons.error),
             SizedBox(height: Sp.x5),
           ],
           if (_response != null)
             ResultPanel(
-              title: l.deskImpSaved,
-              text: l.deskImpSavedText,
+              title: _answered ? l.reqAnswerTitle : l.deskImpSaved,
+              text: _answered ? l.reqAnswerLead : l.deskImpSavedText,
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -149,7 +232,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
                 ],
               ),
               actions: [
-                EButton.primary(label: l.deskImpAnother, icon: EIcons.fileDown, onPressed: _again),
+                EButton.primary(label: paid ? l.deskImpOpenAnother : l.deskImpAnother, icon: EIcons.fileDown, onPressed: _again),
                 EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _tx?.id)),
               ],
             )
@@ -170,7 +253,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
               title: l.deskImpChoose,
               text: l.deskImpChooseText,
               buttonLabel: l.deskFinChooseFile,
-              onPick: block == NetBlock.none ? _pick : null,
+              onPick: _pick,
             ),
         ],
       ),

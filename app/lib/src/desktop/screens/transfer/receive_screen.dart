@@ -11,6 +11,7 @@ import '../../data/tor_view.dart';
 import '../../app/tour.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/http_reach.dart';
+import '../../data/pairing_state.dart' show deskInvoicesShownProvider, deskPairsProvider;
 import '../../widgets/kit.dart';
 import '../../widgets/tor_chip.dart';
 import '../invoices/invoice_parts.dart' show InvButton, InvW;
@@ -70,9 +71,16 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final args = _args;
     if (args != null) {
       final n = ref.read(deskProvider.notifier);
+      // The container, not ref: the screen can be gone before these awaits finish.
+      final c = ProviderScope.containerOf(context, listen: false);
       Future.microtask(() async {
         await n.setEpicboxListening(args.epicbox != RxEpicbox.off);
         if (DeskFeatures.httpDirect) await n.setHttp(args.http != RxHttp.off);
+        if (DeskFeatures.tor && args.tor != RxTor.off) {
+          // The Tor address shows while Link · Tor is on (Settings › Transactions) and Tor runs.
+          final s = c.read(deskProvider).settings;
+          if (!s.payments.linkTor) await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkTor: true)));
+        }
         if (DeskFeatures.tor) await n.setTor(args.tor != RxTor.off);
       });
     }
@@ -146,9 +154,12 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
 
   /// Direct receiving is the clearnet HTTP listener with Tor off and the Tor address with Tor
   /// on (tor_routes.dart: the listener stops while Tor is on).
+  /// The methods the indicator shows: Epicbox while its switch is on (Settings › Transactions),
+  /// Link · Tor while its switch is on and Tor runs, else Link · HTTP while its switch is on,
+  /// then Tor or HTTP.
   List<TxMethod> _methodsFor(DeskSettings s) => [
-    TxMethod.epicbox,
-    if (DeskFeatures.tor && s.tor) TxMethod.tor else if (DeskFeatures.httpDirect) TxMethod.http,
+    if (s.payments.epicbox) TxMethod.epicbox,
+    if (DeskFeatures.tor && s.payments.linkTor && s.tor) TxMethod.tor else if (DeskFeatures.httpDirect && s.payments.linkHttp) TxMethod.http,
   ];
 
   bool _switchOn(TxMethod m, ServiceStatus? s, DeskSettings settings) => switch (m) {
@@ -170,17 +181,25 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     if (DeskFeatures.httpDirect && status?.httpListener == ServiceHealth.ok) unawaited(_readHttp());
     final nav = ref.read(deskNavProvider.notifier);
     final l = context.l10n;
-    final epicbox = TourTarget(id: 'receive-epicbox', child: _epicboxPanel(st, status));
-    // Settings › Transactions › Direct; Tor receiving on or a running listener keeps its panel.
-    final direct = st.settings.payments.direct || st.settings.tor || status?.httpListener == ServiceHealth.ok;
+    // The Epicbox switch off (Settings › Transactions): no address to hand out; a notice says
+    // where it is turned on and that senders' payments wait at the relay meanwhile.
+    final epicbox = TourTarget(id: 'receive-epicbox', child: st.settings.payments.epicbox ? _epicboxPanel(st, status) : _epicboxOffNotice(nav));
+    // Settings › Transactions: Link · Tor's panel while its switch is on and Tor runs (Tor off
+    // with the switch on: the notice below says what it needs); Link · HTTP's while its switch
+    // is on and Tor is not (Tor stops the clearnet listener), or while its listener still runs.
+    final p = st.settings.payments;
+    final torPanel = DeskFeatures.tor && p.linkTor && st.settings.tor;
+    final httpPanel = DeskFeatures.httpDirect && ((p.linkHttp && !st.settings.tor) || status?.httpListener == ServiceHealth.ok);
     final others = [
-      if (DeskFeatures.tor && st.settings.tor) _torPanel(st, status) else if (DeskFeatures.httpDirect && direct) _httpPanel(st, status),
+      if (torPanel) _torPanel(st, status),
+      if (httpPanel) _httpPanel(st, status),
     ];
+    final torNeeded = DeskFeatures.tor && p.linkTor && !st.settings.tor;
     final tor = netTorState(st.settings, status);
     final net = deskNetBlock(st);
     // Settings › Transactions › File; a file send waiting for its response keeps the panel (Finalize).
-    final files = st.settings.payments.file || st.pendingFiles > 0
-        ? TourTarget(id: 'receive-files', child: _filesPanel(nav, deskFileBlock(st)))
+    final files = st.settings.payments.directFile || st.pendingFiles > 0
+        ? TourTarget(id: 'receive-files', child: _filesPanel(nav, offlineNode: deskOfflineUsesNode(st)))
         : null;
     final head = ESectionHead(
       l.deskRecvOtherWays,
@@ -205,7 +224,8 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (net != NetBlock.none) ...[_netNotice(net), SizedBox(height: Sp.x4)]
-            else if (tor == TorState.starting || tor == TorState.failed) ...[_torNotice(tor), SizedBox(height: Sp.x4)],
+            else if (torPanel && (tor == TorState.starting || tor == TorState.failed)) ...[_torNotice(tor), SizedBox(height: Sp.x4)]
+            else if (torNeeded) ...[_torOffNotice(), SizedBox(height: Sp.x4)],
             LayoutBuilder(
           builder: (context, box) {
             if (box.maxWidth >= 1040.u) {
@@ -251,6 +271,18 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
+  /// Epicbox off in Settings › Transactions: in the address panel's place.
+  Widget _epicboxOffNotice(DeskNav nav) {
+    final l = context.l10n;
+    return ENotice(
+      key: const ValueKey('rx-epicbox-off'),
+      icon: EIcons.epicbox,
+      title: l.netBlockEpicboxOff,
+      text: l.receiveEpicboxOffText,
+      actions: [EButton(label: l.deskRecvSettings, icon: EIcons.settings, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsReceiving))],
+    );
+  }
+
   /// The network mode holds receiving: the address stays to hand out, the file panel works.
   Widget _netNotice(NetBlock net) {
     final l = context.l10n;
@@ -262,6 +294,22 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       title: netBlockReason(l, net)!,
       text: offline ? l.deskNetRecvOfflineText : l.deskNetRecvWaitTorText,
       actions: [EButton(label: l.deskNetOpenAdvanced, size: EBtnSize.inline, onPressed: () => openAdvanced(ref))],
+    );
+  }
+
+  /// Link · Tor is on (Settings › Transactions) and Tor is off: the Tor address needs Tor.
+  Widget _torOffNotice() {
+    final l = context.l10n;
+    final busy = _busy.contains(TxMethod.tor);
+    return ENotice(
+      key: const ValueKey('rx-tor-off-notice'),
+      icon: MethodIcons.of(MethodKind.linkTor),
+      title: l.deskRecvTorOffTitle,
+      text: l.deskRecvTorOffText,
+      actions: [
+        EButton(label: l.deskSetHttpTurnOnTor, icon: EIcons.tor, size: EBtnSize.inline, busy: busy, onPressed: busy ? null : () => _toggle(TxMethod.tor, true)),
+        EButton.ghost(label: l.deskRecvSettings, icon: EIcons.settings, size: EBtnSize.inline, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsPrivacy)),
+      ],
     );
   }
 
@@ -386,7 +434,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
         if (line == null) const Align(alignment: Alignment.centerLeft, child: ESpinner()) else EStateLine(line, key: const ValueKey('rx-state-epicbox')),
         if (health == ServiceHealth.down) ...[SizedBox(height: Sp.x3), const EpicboxDownNotice()],
         // Invoices (docs/invoices/flow.md §1): ask someone to pay; the invoice address never shows here.
-        if (ref.watch(deskApiProvider).supportsInvoices) ...[
+        if (ref.watch(deskInvoicesShownProvider) && ref.watch(deskPairsProvider)) ...[
           SizedBox(height: Sp.x5),
           Wrap(
             spacing: Sp.x3,
@@ -455,8 +503,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       state: line?.state ?? EState.off,
       switchOn: on,
       busy: _busy.contains(m) || status == null,
-      // Offline: local senders reach it while the node is local.
-      onSwitch: status == null || deskNetBlock(st, nodeOnly: true) != NetBlock.none ? null : (v) => _toggle(m, v),
+      // The Link · HTTP switch is Settings › Transactions' (one switch); Try again is below.
+      onSwitch: null,
+      showSwitch: false,
       grown: on,
       small: line == null ? const SizedBox.shrink() : EStateLine(line, key: const ValueKey('rx-state-http')),
       body: Column(
@@ -540,7 +589,8 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
-  Widget _filesPanel(DeskNav nav, NetBlock block) {
+  /// [offlineNode]: Offline on a node that is not local; the files still run, through it.
+  Widget _filesPanel(DeskNav nav, {required bool offlineNode}) {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
@@ -562,19 +612,27 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
           ESetRow(
             title: l.deskRecvSignTitle,
             text: l.deskRecvSignText,
-            control: EButton(label: l.deskRecvOpen, icon: EIcons.fileDown, size: EBtnSize.sm, onPressed: block == NetBlock.none ? () => nav.go(DeskRoute.importTx) : null),
+            control: EButton(label: l.deskRecvOpen, icon: EIcons.fileDown, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.importTx)),
           ),
           Divider(height: 1, thickness: 1, color: c.line),
           ESetRow(
             title: l.deskRecvFinalizeTitle,
             text: l.deskRecvFinalizeText,
-            control: EButton(label: l.deskRecvOpen, icon: EIcons.fileUp, size: EBtnSize.sm, onPressed: block == NetBlock.none ? () => nav.go(DeskRoute.finalize) : null),
+            control: EButton(label: l.deskRecvOpen, icon: EIcons.fileUp, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.finalize)),
           ),
-          if (block != NetBlock.none) ...[
+          if (offlineNode) ...[
             Divider(height: 1, thickness: 1, color: c.line),
             Padding(
               padding: EdgeInsets.fromLTRB(Sp.x6, Sp.x3, Sp.x6, Sp.x4),
-              child: Text(netBlockReason(l, block)!, key: const ValueKey('rx-files-blocked'), style: ts.small),
+              child: Row(
+                key: const ValueKey('rx-files-offline-node'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(EIcons.info, size: 16.u, color: c.info),
+                  SizedBox(width: 8.u),
+                  Expanded(child: Text(l.netOfflineNodeHint, style: ts.small)),
+                ],
+              ),
             ),
           ],
         ],

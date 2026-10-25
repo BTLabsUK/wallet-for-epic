@@ -16,6 +16,7 @@ import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
+import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/common.dart';
@@ -24,8 +25,10 @@ import 'package:epic_wallet/src/ui/method_strip.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
+import 'package:epic_wallet/src/ui/settings_sections.dart' show SettingsSectionScreen;
+import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/payment_prefs.dart';
-import 'package:epic_wallet/src/ui/net_block.dart' show netBlockNoteKey, offlineNoPeersKey;
+import 'package:epic_wallet/src/ui/net_block.dart' show netBlockNoteKey, offlineNoPeersKey, offlineNodeNoteKey;
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -178,7 +181,10 @@ class _Harness {
           relayProbeProvider.overrideWithValue(FakeRelayProbe()),
           walletServiceProvider.overrideWithValue(FakeWalletService()),
           secretStoreProvider.overrideWithValue(
-            sendPinStore()..values['app.payment_prefs'] = payments.encode(),
+            sendPinStore()
+              ..values['app.payment_prefs'] = payments.encode()
+              // Pairing (Experimental) on, for the sealed files.
+              ..values['app.advanced_prefs'] = AdvancedPrefs.none.withExperimental(AdvancedFeature.pairing, true).encode(),
           ),
           slateFilesProvider.overrideWithValue(FakeSlateFiles()),
           qrScannerProvider.overrideWithValue(FakeQrScanner(supported: true)),
@@ -287,6 +293,9 @@ Finder _reviewMethod(String value) =>
 
 /// Frames and a slice of real time: the Tor controller's work completes on microtasks the
 /// test clock does not flush.
+String _toText(WidgetTester tester) =>
+    tester.widget<TextField>(find.widgetWithText(TextField, 'To')).controller!.text;
+
 Future<void> _settle(WidgetTester tester) async {
   for (var round = 0; round < 2; round++) {
     for (var i = 0; i < 10; i++) {
@@ -381,8 +390,9 @@ void _clipboard(WidgetTester tester, String? Function() text) {
   );
 }
 
-/// Settings › Transactions › Link on, as the Link segment and tab need it.
-const _directOn = PaymentPrefs(direct: true);
+/// Settings › Transactions › Link · HTTP and Link · Tor on, as the Link segment and tab need
+/// them.
+const _directOn = PaymentPrefs(linkHttp: true, linkTor: true);
 
 void main() {
   group('selector and strip', () {
@@ -392,7 +402,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       expect(_segment('Epicbox'), findsOneWidget);
-      expect(_segment('File'), findsOneWidget);
+      expect(_segment('Direct · File'), findsOneWidget);
       expect(_segment('Link'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       final on = _Harness();
@@ -405,14 +415,14 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester, payments: _directOn);
-      for (final label in ['Epicbox', 'Link', 'File']) {
+      for (final label in ['Epicbox', 'Link', 'Direct · File']) {
         expect(_segment(label), findsOneWidget, reason: label);
       }
       // Tor is not a method: the one switch in Settings changes how they connect.
       expect(_segment('Tor'), findsNothing);
       expect(_segment('HTTP'), findsNothing);
       final xs = [
-        for (final label in ['Epicbox', 'Link', 'File'])
+        for (final label in ['Epicbox', 'Link', 'Direct · File'])
           tester.getCenter(_segment(label)).dx,
       ];
       expect(xs, orderedEquals([...xs]..sort()));
@@ -441,7 +451,7 @@ void main() {
       );
       expect(find.text('http://host:3415 or xxxx….onion'), findsOneWidget);
 
-      await _tap(tester, _segment('File'));
+      await _tap(tester, _segment('Direct · File'));
       expect(find.text('No connection needed.'), findsOneWidget);
       expect(
         find.text(
@@ -491,15 +501,15 @@ void main() {
   group('Settings › Transactions', () {
     testWidgets('File off: the File segment goes, Epicbox and Link stay', (tester) async {
       final h = _Harness();
-      await h.pump(tester, payments: const PaymentPrefs(direct: true, file: false));
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true, linkTor: true, directFile: false));
       expect(_segment('Epicbox'), findsOneWidget);
       expect(_segment('Link'), findsOneWidget);
-      expect(_segment('File'), findsNothing);
+      expect(_segment('Direct · File'), findsNothing);
     });
 
     testWidgets('only Epicbox offered: no selector', (tester) async {
       final h = _Harness();
-      await h.pump(tester, payments: const PaymentPrefs(file: false, qr: false));
+      await h.pump(tester, payments: const PaymentPrefs(directFile: false, directQr: false));
       expect(find.byKey(sendMethodsKey), findsNothing);
       expect(find.widgetWithText(TextField, 'To'), findsOneWidget);
     });
@@ -508,31 +518,87 @@ void main() {
       String? clip = _onion;
       _clipboard(tester, () => clip);
       final h = _Harness();
-      await h.pump(tester, payments: const PaymentPrefs(file: false));
+      await h.pump(tester, payments: const PaymentPrefs(directFile: false));
       await _tap(tester, find.text('Paste'));
       expect(_segment('Link'), findsOneWidget);
       expect(_method(tester), TransferMethod.direct);
+      // Never a silent refusal: the note names the method that is off.
+      expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
+    });
+
+    testWidgets('Link · HTTP on, Link · Tor off: an http address goes, an onion waits with its reason', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      expect(_segment('Link'), findsOneWidget);
+      await _enter(tester, 'To', _https);
+      expect(_method(tester), TransferMethod.direct);
+      expect(find.byKey(netBlockNoteKey), findsNothing);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNotNull);
+      await _enter(tester, 'To', _onion);
+      expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
+    });
+
+    testWidgets('a saved contact with only an address whose method is off is named, with the way to Settings', (tester) async {
+      final h = _Harness();
+      await h.session.saveContact(
+        contact: Contact(id: '', name: 'Tor Tom', address: _onion, note: null),
+      );
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      await _tap(tester, find.text('Contacts'));
+      await _tap(tester, find.text('Tor Tom'));
+      expect(_method(tester), TransferMethod.direct);
+      const line = 'Link · Tor is off in Settings › Transactions. Tor Tom has only a Link · Tor address.';
+      expect(find.text(line), findsOneWidget);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
+      // The line opens Settings › Transactions.
+      await _tap(tester, find.text(line));
+      expect(find.byType(SettingsSectionScreen), findsOneWidget);
+      expect(h.session.torSends, isEmpty);
     });
 
     testWidgets('Send opens on the default method', (tester) async {
       final h = _Harness();
       await h.pump(
         tester,
-        payments: const PaymentPrefs(direct: true, defaultMethod: PayMethod.direct),
+        payments: const PaymentPrefs(linkHttp: true, linkTor: true, defaultMethod: MethodKind.linkHttp),
       );
       expect(_method(tester), TransferMethod.direct);
       expect(find.text('Link address'), findsNothing);
     });
 
+    testWidgets('a method switched off while Send is open: the idle form moves to the start method', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      expect(_method(tester), TransferMethod.epicbox);
+      await tester.runAsync(() => h.container.read(appSettingsProvider.notifier).setPayments(const PaymentPrefs(epicbox: false, linkHttp: true)));
+      await _settle(tester);
+      expect(_method(tester), TransferMethod.direct);
+      expect(_segment('Epicbox'), findsNothing);
+      expect(find.text('Epicbox is off in Settings › Transactions.'), findsNothing);
+    });
+
+    testWidgets('an Epicbox address in To keeps Epicbox when it goes off, with the note', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      await _enter(tester, 'To', _bob);
+      await tester.runAsync(() => h.container.read(appSettingsProvider.notifier).setPayments(const PaymentPrefs(epicbox: false, linkHttp: true)));
+      await _settle(tester);
+      expect(_method(tester), TransferMethod.epicbox);
+      expect(_toText(tester), _bob);
+      expect(find.text('Epicbox is off in Settings › Transactions.'), findsOneWidget);
+    });
+
     testWidgets('a default that is not offered falls back to Epicbox', (tester) async {
       final h = _Harness();
-      await h.pump(tester, payments: const PaymentPrefs(defaultMethod: PayMethod.direct));
+      await h.pump(tester, payments: const PaymentPrefs(defaultMethod: MethodKind.linkHttp));
       expect(_method(tester), TransferMethod.epicbox);
     });
 
     testWidgets('File as the default opens the file route', (tester) async {
       final h = _Harness();
-      await h.pump(tester, payments: const PaymentPrefs(defaultMethod: PayMethod.file));
+      await h.pump(tester, payments: const PaymentPrefs(defaultMethod: MethodKind.directFile));
       expect(find.text(lookupAppLocalizations(const Locale('en')).sendMakeFile), findsOneWidget);
       expect(find.byKey(sendRecipientFieldKey), findsNothing);
     });
@@ -636,6 +702,55 @@ void main() {
       expect(find.text('Link address'), findsOneWidget);
     });
 
+    testWidgets('picks by method: a contact fills its address whose method is on (qa-next)', (tester) async {
+      final h = _Harness();
+      await h.session.saveContact(
+        contact: Contact(id: '', name: 'Two Way', tor: _onion, http: _https, note: null),
+      );
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      await _tap(tester, find.text('Contacts'));
+      await _tap(tester, find.text('Two Way'));
+      expect(_toText(tester), _https);
+      expect(find.byKey(netBlockNoteKey), findsNothing);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNotNull);
+    });
+
+    testWidgets('a pasted onion of a contact with another address stays, without "only" (qa-next)', (tester) async {
+      String? clip = _onion;
+      _clipboard(tester, () => clip);
+      final h = _Harness();
+      await h.session.saveContact(
+        contact: Contact(id: '', name: 'Two Way', tor: _onion, http: _https, note: null),
+      );
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      await _tap(tester, find.text('Paste'));
+      // Never swapped: what was pasted stays, and the note names the method that is off.
+      expect(_toText(tester), _onion);
+      expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
+      expect(find.textContaining('has only'), findsNothing);
+    });
+
+    testWidgets('picks by method: a code with an Epicbox and an onion address fills the one that is on (qa-next)', (tester) async {
+      String? clip = 'epic:$_bob?method=direct&direct=http://$_onion';
+      _clipboard(tester, () => clip);
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(linkHttp: true));
+      await _tap(tester, find.text('Paste'));
+      expect(_toText(tester), _bob);
+      expect(_method(tester), TransferMethod.epicbox);
+      expect(find.byKey(netBlockNoteKey), findsNothing);
+    });
+
+    testWidgets('picks by method: Epicbox off, the code\'s onion with Link · Tor on (qa-next)', (tester) async {
+      String? clip = 'epic:$_bob?direct=http://$_onion';
+      _clipboard(tester, () => clip);
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(epicbox: false, linkTor: true));
+      await _tap(tester, find.text('Paste'));
+      expect(_toText(tester), _onion);
+      expect(_method(tester), TransferMethod.direct);
+    });
+
     testWidgets('an onion contact picked moves it to Link', (tester) async {
       final h = _Harness();
       await h.session.saveContact(
@@ -649,7 +764,7 @@ void main() {
     });
 
     testWidgets(
-      'Link off: a pasted onion or http address is accepted, with Link shown',
+      'Link off: a pasted onion or http address moves to Link, which says it is off',
       (tester) async {
         String? clip;
         _clipboard(tester, () => clip);
@@ -666,15 +781,22 @@ void main() {
           expect(_segment('Link'), findsOneWidget, reason: address);
           expect(_method(tester), TransferMethod.direct, reason: address);
           expect(find.text('Link address'), findsOneWidget);
-          // Never refused: Continue goes on to the amount.
-          await _tap(tester, _continue);
-          expect(find.text('2 of 3'), findsOneWidget, reason: address);
+          // Not the address's fault: no shape sentence; the note names the method that is
+          // off, and Continue waits until it is on.
           expect(
             find.text(
               'A Link address starts with http:// or https://, or ends in .onion.',
             ),
             findsNothing,
           );
+          expect(
+            find.text(
+              '${address == _onion ? 'Link · Tor' : 'Link · HTTP'} is off in Settings › Transactions.',
+            ),
+            findsOneWidget,
+            reason: address,
+          );
+          expect(tester.widget<FilledButton>(_continue).onPressed, isNull, reason: address);
         }
       },
     );
@@ -708,9 +830,9 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.toReview(tester, _https);
-      expect(_reviewMethod('Link Payment · HTTP'), findsOneWidget);
+      expect(_reviewMethod('Link · HTTP'), findsOneWidget);
       expect(
         find.text('Cannot be cancelled once their wallet accepts it.'),
         findsOneWidget,
@@ -728,7 +850,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.toReview(tester, _https);
       h.session.sendError = const WalletError(
         kind: WalletErrorKind.transportFailed,
@@ -738,7 +860,7 @@ void main() {
       expect(
         find.text(
           'Their wallet was not reached. The amount is on hold until you cancel '
-          'it, or for at most 14 days.',
+          'it, or for at most 1 day.',
         ),
         findsOneWidget,
       );
@@ -757,7 +879,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.toReview(tester, _https);
       h.session.sendError = const WalletError(
         kind: WalletErrorKind.transportFailed,
@@ -771,7 +893,7 @@ void main() {
 
     testWidgets('plain HTTP to another device asks first', (tester) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.toReview(tester, _lan);
       await _tap(tester, find.text('Send 1 EPIC'));
       expect(find.text('Not encrypted. Send anyway?'), findsOneWidget);
@@ -802,10 +924,10 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.torOn(tester);
       await h.toReview(tester, _onion);
-      expect(_reviewMethod('Link Payment · Tor'), findsOneWidget);
+      expect(_reviewMethod('Link · Tor'), findsOneWidget);
       expect(
         find.text('Cannot be cancelled once their wallet accepts it.'),
         findsOneWidget,
@@ -818,7 +940,7 @@ void main() {
       'an onion with Tor off: Needs Tor; Turn on Tor keeps the form',
       (tester) async {
         final h = _Harness();
-        await h.pump(tester);
+        await h.pump(tester, payments: _directOn);
         await _enter(tester, 'To', _onion);
         expect(_method(tester), TransferMethod.direct);
         expect(find.byKey(sendTorNoticeKey), findsOneWidget);
@@ -881,7 +1003,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester);
+      await h.pump(tester, payments: _directOn);
       await h.torOn(tester);
       Finder tag(String text) => find.descendant(
         of: find.byKey(sendTorTagKey),
@@ -898,7 +1020,7 @@ void main() {
       // The review says it too.
       await _enter(tester, 'To', _https);
       await h.toReview(tester, _https);
-      expect(_reviewMethod('Link Payment · HTTP · Not over Tor'), findsOneWidget);
+      expect(_reviewMethod('Link · HTTP · Not over Tor'), findsOneWidget);
     });
 
     testWidgets('Tor on: an Epicbox review says Over Tor', (tester) async {
@@ -932,7 +1054,7 @@ void main() {
       expect(find.byKey(netBlockNoteKey), findsNothing);
     });
 
-    testWidgets('Offline: Epicbox and File are disabled with the reason', (
+    testWidgets('Offline: Epicbox is disabled with the reason; File runs and says the node is used', (
       tester,
     ) async {
       final h = _Harness();
@@ -940,11 +1062,15 @@ void main() {
       await _enter(tester, 'To', _bob);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
       expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
-      // File asks the node too, so it waits with the same reason.
-      await _tap(tester, _segment('File'));
+      // File asks the node in use, a public one too: it runs, with the note (a warning).
+      await _tap(tester, _segment('Direct · File'));
       await _enter(tester, 'Amount (EPIC)', '1');
-      expect(tester.widget<FilledButton>(makeFile()).onPressed, isNull);
-      expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
+      expect(find.text('Offline mode is on in Advanced.'), findsNothing);
+      expect(find.byKey(offlineNodeNoteKey), findsOneWidget);
+      expect(find.text('Uses the node'), findsOneWidget);
+      await _tap(tester, find.byKey(offlineNodeNoteKey));
+      expect(find.text('Uses the node to read the chain and post. For the most privacy, use a local node.'), findsOneWidget);
       expect(h.session.epicboxSends, isEmpty);
     });
 
@@ -960,7 +1086,7 @@ void main() {
       await _enter(tester, 'To', 'http://192.168.1.30:3415');
       expect(tester.widget<FilledButton>(_continue).onPressed, isNotNull);
       expect(find.byKey(netBlockNoteKey), findsNothing);
-      await _tap(tester, _segment('File'));
+      await _tap(tester, _segment('Direct · File'));
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
       await _tap(tester, makeFile());
@@ -969,12 +1095,21 @@ void main() {
       expect(find.text('Your node has no peers: the payment waits in its pool until it reconnects.'), findsOneWidget);
     });
 
-    testWidgets('Offline with a public node: File waits as before', (tester) async {
+    testWidgets('Offline: an onion in To gives the Offline reason, never Turn on Tor', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, advanced: offline, payments: _directOn);
+      await _enter(tester, 'To', _onion);
+      expect(find.byKey(sendTurnOnTorKey), findsNothing);
+      expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
+    });
+
+    testWidgets('Offline with a public node: File runs with the node note; no peers line (that is the local node\'s)', (tester) async {
       final h = _Harness();
       await h.pump(tester, advanced: offline, peers: 0);
-      await _tap(tester, _segment('File'));
+      await _tap(tester, _segment('Direct · File'));
       await _enter(tester, 'Amount (EPIC)', '1');
-      expect(tester.widget<FilledButton>(makeFile()).onPressed, isNull);
+      expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
+      expect(find.byKey(offlineNodeNoteKey), findsOneWidget);
       expect(find.byKey(offlineNoPeersKey), findsNothing);
     });
 
@@ -986,10 +1121,38 @@ void main() {
       await _enter(tester, 'To', _bob);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
       expect(find.text('Waiting for Tor.'), findsOneWidget);
-      await _tap(tester, _segment('File'));
+      await _tap(tester, _segment('Direct · File'));
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
       expect(find.text('Waiting for Tor.'), findsNothing);
+    });
+
+    testWidgets('Epicbox off: Continue waits with the reason; a saved contact is named as Epicbox-only', (tester) async {
+      final h = _Harness();
+      // Every method off: Send opens on Epicbox and says it is off.
+      await h.pump(tester, payments: const PaymentPrefs(epicbox: false, directFile: false, directQr: false));
+      expect(find.byKey(sendMethodsKey), findsNothing);
+      await _enter(tester, 'To', _bob);
+      expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
+      expect(find.text('Epicbox is off in Settings › Transactions.'), findsOneWidget);
+      await h.session.saveContact(contact: Contact(id: '', name: 'Alice', address: _bob, note: null));
+      h.container.invalidate(contactsProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('Epicbox is off in Settings › Transactions. Alice has only an Epicbox address.'), findsOneWidget);
+      expect(h.session.epicboxSends, isEmpty);
+    });
+
+    testWidgets('Epicbox off with File on: Send opens on File, without the Epicbox segment', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, payments: const PaymentPrefs(epicbox: false));
+      // QR and File remain: a selector without Epicbox, on the file amount step.
+      expect(find.descendant(of: find.byKey(sendMethodsKey), matching: find.text('Epicbox')), findsNothing);
+      expect(find.descendant(of: find.byKey(sendMethodsKey), matching: find.text('Direct · File')), findsOneWidget);
+      // QR comes first in the order, so Send opened on it: over to File.
+      await _tap(tester, _segment('Direct · File'));
+      await _enter(tester, 'Amount (EPIC)', '1');
+      expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
+      expect(find.byKey(netBlockNoteKey), findsNothing);
     });
 
     testWidgets('Tor only with Tor connected: nothing waits', (tester) async {
@@ -1053,11 +1216,12 @@ void main() {
         ),
         findsNothing,
       );
-      for (final label in ['Epicbox', 'Link', 'File']) {
+      for (final label in ['Epicbox', 'Link', 'Direct · File']) {
         expect(
           find.descendant(
             of: find.byKey(receiveTabsKey),
-            matching: find.text(label),
+            // A long label wraps in two lines; the tooltip holds it whole.
+            matching: find.byTooltip(label),
           ),
           findsOneWidget,
           reason: label,
@@ -1069,7 +1233,7 @@ void main() {
       await _tap(tester, find.text('Link'));
       expect(find.text('Straight to this wallet.'), findsOneWidget);
       expect(find.text('Works while the app is open.'), findsOneWidget);
-      expect(find.text('Link receiving needs Tor.'), findsOneWidget);
+      expect(find.text('Link · Tor receiving needs Tor.'), findsOneWidget);
       expect(
         find.text('Senders use the Epicbox address meanwhile.'),
         findsOneWidget,
@@ -1090,7 +1254,7 @@ void main() {
       expect(find.byType(Switch), findsNothing);
       expect(find.text('Tor settings'), findsOneWidget);
 
-      await _tap(tester, find.text('File'));
+      await _tap(tester, find.descendant(of: find.byKey(receiveTabsKey), matching: find.byTooltip('Direct · File')));
       expect(find.text('Hand a file back and forth.'), findsOneWidget);
       expect(
         find.text('Works with no connection between the wallets.'),
@@ -1114,6 +1278,90 @@ void main() {
         find.text('Receive your first EPIC'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('sealed files (SPEC 2.9)', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    Finder makeFile() => find.widgetWithText(FilledButton, 'Make payment file');
+
+    /// Bob as a paired, verified contact whose wallet opens sealed files.
+    PairingRecord pairBob(_Harness h, {SealMode seal = SealMode.on, Duration quiet = const Duration(days: 1)}) {
+      h.session.contactsValue.add(Contact(id: 'c-bob', name: 'Bob', address: _bob));
+      return h.session.pairing.seedPaired(
+        id: 'p-bob',
+        name: 'Bob',
+        contactId: 'c-bob',
+        paymentsAddress: _bob,
+        seal: seal,
+        lastSealedIn: DateTime.now().subtract(quiet),
+      );
+    }
+
+    Future<void> toFile(WidgetTester tester) async {
+      await _enter(tester, 'To', _bob);
+      await _tap(tester, _segment('Direct · File'));
+      await _enter(tester, 'Amount (EPIC)', '1');
+    }
+
+    testWidgets('a file to a paired contact is sealed for it; Send as plain instead asks first', (tester) async {
+      final h = _Harness();
+      pairBob(h);
+      await h.pump(tester);
+      await toFile(tester);
+      expect(find.text(l.trustSealedFor('Bob')), findsOneWidget);
+      await _tap(tester, makeFile());
+      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsOneWidget);
+      expect(find.text(l.sendSealedBody('Bob')), findsOneWidget);
+      expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsOneWidget);
+      expect(h.session.pairing.calls, contains('seal'));
+
+      await _tap(tester, find.byKey(sendAsPlainKey));
+      expect(find.text(l.sendAsPlainTitle), findsOneWidget);
+      expect(find.text(l.sendAsPlainBody), findsOneWidget);
+      await _tap(tester, find.text(l.sendKeepSealed));
+      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsOneWidget, reason: 'kept sealed');
+
+      await _tap(tester, find.byKey(sendAsPlainKey));
+      await _tap(tester, find.byKey(sendAsPlainConfirmKey));
+      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsNothing);
+      expect(find.text(l.sendFileShareHint, skipOffstage: false), findsOneWidget);
+      expect((await h.session.pairing.pairing('p-bob'))!.seal, SealMode.degraded);
+    });
+
+    testWidgets('after a plain file: Seal this file? with Sealed preselected; Plain makes it plain', (tester) async {
+      final h = _Harness();
+      pairBob(h, seal: SealMode.degraded);
+      await h.pump(tester);
+      await toFile(tester);
+      expect(find.text(l.sendSealOrPlainTitle), findsOneWidget);
+      expect(tester.widget<RadioGroup<bool>>(find.byType(RadioGroup<bool>)).groupValue, isFalse);
+      await _tap(tester, find.byKey(sendPlainOptionKey));
+      await _tap(tester, makeFile());
+      expect(h.session.pairing.calls, isNot(contains('seal')));
+      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('90 days without a sealed message: the hint offers Send plain', (tester) async {
+      final h = _Harness();
+      pairBob(h, quiet: const Duration(days: 120));
+      await h.pump(tester);
+      await toFile(tester);
+      expect(find.text(l.sendNotHeardTitle('Bob')), findsOneWidget);
+      await _tap(tester, find.byKey(sendPlainShortKey));
+      expect(find.text(l.sendNotHeardTitle('Bob')), findsNothing);
+      expect(find.text(l.trustSealedFor('Bob')), findsNothing);
+      await _tap(tester, makeFile());
+      expect(h.session.pairing.calls, isNot(contains('seal')));
+    });
+
+    testWidgets('a recipient not paired gets a plain file', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await toFile(tester);
+      expect(find.text(l.trustSealedFor('Bob')), findsNothing);
+      await _tap(tester, makeFile());
+      expect(find.text(l.sendFileShareHint, skipOffstage: false), findsOneWidget);
     });
   });
 }

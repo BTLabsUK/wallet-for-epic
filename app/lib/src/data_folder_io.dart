@@ -3,29 +3,59 @@ library;
 
 import 'dart:io';
 
-/// The Linux application ID (`linux/CMakeLists.txt`, APPLICATION_ID).
-const String linuxAppId = 'com.blacktyger.epicwallet';
+import 'package:path_provider/path_provider.dart';
 
-/// On Linux, creates `<XDG data home>/<app ID>` when it is missing. path_provider_linux uses
-/// that folder only when it exists; otherwise it falls back to an existing folder named after
-/// the executable (`epic_wallet`), which another program may own. Call before anything reads
-/// the application support directory (logs, wallets). Other platforms: nothing.
+/// The folder Epic Cash Desktop keeps in the user's home folder on every desktop system, as
+/// the old GUI wallet keeps `.epic-gui`.
+const String desktopDataFolderName = '.epic_cash_desktop';
+
+/// Where the app keeps its data (wallets, logs, built-in node, settings): the one place every
+/// caller asks. On the desktop `<home>/.epic_cash_desktop` (Linux and macOS `$HOME`, Windows
+/// `%USERPROFILE%`), whatever the app ID or the vendor names in the binary say; on the phone
+/// the app's own private folder.
+Future<Directory> appDataDirectory({Map<String, String>? environment}) async {
+  if (dataFolderOverride case final dir?) return Directory(dir);
+  if (_isDesktop) {
+    final dir = desktopDataFolder(environment ?? Platform.environment, windows: Platform.isWindows);
+    if (dir != null) return Directory(dir);
+  }
+  return getApplicationSupportDirectory();
+}
+
+/// Set by integration tests that run the real app (integration_test/fixes_01/isolation.dart)
+/// before anything asks for a folder: the data and cache folders then live under it.
+String? dataFolderOverride;
+
+/// Files the app may lose (update downloads, their marks): `cache` in the data folder on the
+/// desktop, so nothing lands in a folder named after the vendor or the app ID; on the phone the
+/// app's own cache folder.
+Future<Directory> appCacheDirectory({Map<String, String>? environment}) async {
+  if (dataFolderOverride case final dir?) return Directory('$dir${Platform.pathSeparator}cache');
+  if (_isDesktop) {
+    final dir = desktopDataFolder(environment ?? Platform.environment, windows: Platform.isWindows);
+    if (dir != null) return Directory('$dir${Platform.pathSeparator}cache');
+  }
+  return getApplicationCacheDirectory();
+}
+
+/// Creates the desktop data folder at start, so it exists before anything reads it. The phone:
+/// nothing.
 Future<void> settleDataFolder({Map<String, String>? environment}) async {
-  if (!Platform.isLinux) return;
-  final dir = linuxDataFolder(environment ?? Platform.environment);
-  if (dir == null) return;
+  if (!_isDesktop && dataFolderOverride == null) return;
   try {
-    await Directory(dir).create(recursive: true);
+    await (await appDataDirectory(environment: environment)).create(recursive: true);
   } on FileSystemException {
-    // path_provider picks a folder as before.
+    // The first write reports it.
   }
 }
 
-/// `${XDG_DATA_HOME:-$HOME/.local/share}/<app ID>`, as xdg_directories reads it; null
-/// without either variable.
-String? linuxDataFolder(Map<String, String> environment) {
-  final xdg = environment['XDG_DATA_HOME'];
-  final home = environment['HOME'];
-  final base = xdg != null && xdg.isNotEmpty ? xdg : (home == null || home.isEmpty ? null : '$home/.local/share');
-  return base == null ? null : '$base/$linuxAppId';
+bool get _isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+
+/// `<home>/.epic_cash_desktop`: `%USERPROFILE%` on Windows, `$HOME` elsewhere; null without one.
+String? desktopDataFolder(Map<String, String> environment, {required bool windows}) {
+  final home = windows ? environment['USERPROFILE'] : environment['HOME'];
+  if (home == null || home.isEmpty) return null;
+  final sep = windows ? r'\' : '/';
+  final base = home.endsWith(sep) ? home.substring(0, home.length - 1) : home;
+  return '$base$sep$desktopDataFolderName';
 }

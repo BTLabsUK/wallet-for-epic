@@ -3,9 +3,9 @@
 ; /DAppVersion (pubspec.yaml's YY.MM.patch, https://docs.btlabs.uk/developers/releases/). Per-user
 ; (PrivilegesRequired=lowest): everything goes in the user's profile.
 ;
-; The wallet's data (%APPDATA%\com.blacktyger\EpicWallet) is never touched: [UninstallDelete]
-; names only Setup's own mark next to the app, [InstallDelete] only old shortcut files, and Inno
-; removes only the files it installed.
+; The wallet's data (%USERPROFILE%\.epic_cash_desktop) is never touched: [UninstallDelete]
+; names only Setup's own mark next to the app and the app's folder once empty, [InstallDelete]
+; only old shortcut files, and Inno removes only the files it installed.
 ;
 ; Setup copies file by file and cannot undo a file it replaced: stopped part way (killed, or a
 ; file it could not replace), it leaves old and new files side by side. So the files that must
@@ -38,7 +38,10 @@
   #define FileVersion AppVersion + ".0"
 #endif
 
-#define AppMutexName "Local\com.blacktyger.EpicWallet.single"
+#define AppMutexName "Local\uk.btlabs.epiccash.desktop.single"
+; The same mutex under the app's old id (26.10.15 and before): an update from one of those must
+; wait for it too, or Setup finds its files in use.
+#define OldAppMutexName "Local\com.blacktyger.EpicWallet.single"
 
 [Setup]
 ; Fixed for good: a new GUID would make an upgrade install beside the old version.
@@ -48,8 +51,8 @@ AppVersion={#AppVersion}
 VersionInfoVersion={#FileVersion}
 AppPublisher=BT Labs
 ; The app's single-instance mutex (windows\runner\main.cpp): Setup and the uninstaller wait for
-; the app to close instead of replacing files under it.
-AppMutex={#AppMutexName}
+; the app to close instead of replacing files under it; the old name too, for an older version.
+AppMutex={#AppMutexName},{#OldAppMutexName}
 DefaultDirName={%USERPROFILE}\Apps\EpicWallet
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -79,7 +82,7 @@ SetupWindowTitle=%1 Setup
 UninstallAppFullTitle=%1 Uninstall
 SetupAppRunningError=%1 is open.%n%nClose it, then click OK to continue, or Cancel to exit.
 UninstallAppRunningError=%1 is open.%n%nClose it, then click OK to continue, or Cancel to exit.
-ConfirmUninstall=Remove %1?%n%nRemoves the app from its folder and its shortcuts.%nWallet data in AppData\Roaming\com.blacktyger\EpicWallet stays.
+ConfirmUninstall=Remove %1?%n%nRemoves the app from its folder and its shortcuts.%nWallet data in the .epic_cash_desktop folder stays.
 UninstalledAll=%1 was removed.%n%nWallet data was kept.
 StatusExtractFiles=Copying files...
 StatusCreateIcons=Creating shortcuts...
@@ -124,6 +127,15 @@ Type: files; Name: "{userdesktop}\Epic Wallet.lnk"
 [UninstallDelete]
 ; Setup's mark of an install that did not finish (CurStepChanged). Only this exact file.
 Type: files; Name: "{app}\update-in-progress"
+; The app's folder once it is empty (an uninstall left Apps\EpicWallet behind, empty).
+Type: dirifempty; Name: "{app}"
+
+[Registry]
+; The window's place on screen (windows\runner\window_placement.cpp) goes with the app; the
+; wallet's data folder stays.
+; Inno undoes these last to first: the parent's if-empty check runs after the child is gone.
+Root: HKCU; Subkey: "Software\BT Labs"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\BT Labs\Epic Cash Desktop"; Flags: uninsdeletekey
 
 [Run]
 ; "Open Epic Cash Desktop" on the finish page (the stock Finish button, renamed). The "Close" link
@@ -542,7 +554,7 @@ begin
     waits here for the app to close (up to a minute) rather than showing "is open". }
   if FromApp then begin
     Waited := 0;
-    while CheckForMutexes('{#AppMutexName}') and (Waited < 60000) do begin
+    while CheckForMutexes('{#AppMutexName},{#OldAppMutexName}') and (Waited < 60000) do begin
       Sleep(250);
       Waited := Waited + 250;
     end;

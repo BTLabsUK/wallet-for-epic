@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../advanced.dart';
 import '../../l10n.dart' show AppLocalizations;
 import '../../network_gate.dart';
+import '../../payment_prefs.dart' show MethodKind;
+import '../../ui/method_icons.dart' show MethodIcons;
 import '../../net/node_peers.dart';
 import 'models.dart';
 import 'state.dart';
@@ -31,13 +33,20 @@ bool deskLocalNode(DeskState st) => isLocalAddressUrl(st.status?.node.url);
 
 /// Why network actions can't run now ([NetBlock.none]: they can). [nodeOnly]: the action
 /// reaches only the node (Recheck balance, the HTTP listener) or local addresses (a Direct
-/// send), which Offline allows with a local node.
-NetBlock deskNetBlock(DeskState st, {bool nodeOnly = false}) =>
-    netBlockFor(deskNetMode(st), deskNetTor(st), localNode: nodeOnly && deskLocalNode(st));
+/// send), which Offline allows with a local node. [epicbox]: the action goes over Epicbox,
+/// which the Epicbox switch (Settings › Transactions) holds when off. [offered]: false when
+/// the action's method is off there ([NetBlock.methodOff]).
+NetBlock deskNetBlock(DeskState st, {bool nodeOnly = false, bool epicbox = false, bool offered = true}) => netBlockFor(
+  deskNetMode(st),
+  deskNetTor(st),
+  localNode: nodeOnly && deskLocalNode(st),
+  epicbox: !epicbox || st.settings.payments.epicbox,
+  offered: offered,
+);
 
-/// Why the transaction file method can't run now: Offline without a local node only (Tor only
-/// waits for Tor too, but a file needs no connection of its own to be made, so it goes on).
-NetBlock deskFileBlock(DeskState st) => fileBlockFor(deskNetMode(st), localNode: deskLocalNode(st));
+/// The transaction file method uses the node in use while Offline, and the node is not local:
+/// the screen says so (`network_gate.dart`'s [offlineUsesNode]); it is never held.
+bool deskOfflineUsesNode(DeskState st) => offlineUsesNode(deskNetMode(st), localNode: deskLocalNode(st));
 
 /// [deskNetBlock] for a widget: rebuilds only when the answer changes.
 final deskNetBlockProvider = Provider<NetBlock>((ref) => deskNetBlock(ref.watch(deskProvider)));
@@ -52,12 +61,19 @@ final deskOfflinePeersProvider = FutureProvider.autoDispose<int?>((ref) async {
 /// [deskNetBlock] with `nodeOnly` for a widget.
 final deskNodeBlockProvider = Provider<NetBlock>((ref) => deskNetBlock(ref.watch(deskProvider), nodeOnly: true));
 
-/// [deskFileBlock] for a widget.
-final deskFileBlockProvider = Provider<NetBlock>((ref) => deskFileBlock(ref.watch(deskProvider)));
+/// [deskOfflineUsesNode] for a widget.
+final deskOfflineUsesNodeProvider = Provider<bool>((ref) => deskOfflineUsesNode(ref.watch(deskProvider)));
 
 /// The reason for a disabled network action, one short line; null when nothing blocks.
 String? netBlockReason(AppLocalizations l, NetBlock b) => switch (b) {
   NetBlock.none => null,
   NetBlock.offline => l.deskNetOfflineReason,
   NetBlock.waitingForTor => l.deskNetWaitingTorReason,
+  NetBlock.epicboxOff => l.netBlockEpicboxOff,
+  // The screen names the method it asked about ([methodOffReason]).
+  NetBlock.methodOff => null,
 };
+
+/// The reason an action by [m] is off: its switch on Settings › Transactions.
+String methodOffReason(AppLocalizations l, MethodKind m) =>
+    m == MethodKind.epicbox ? l.netBlockEpicboxOff : l.netBlockMethodOff(MethodIcons.fullName(l, m));

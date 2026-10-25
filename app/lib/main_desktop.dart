@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:path_provider/path_provider.dart';
 
+import 'src/network.dart' show mainnetPreset;
 import 'src/network_gate.dart';
 import 'src/app_log.dart';
 import 'src/btlabs_onions.dart';
@@ -24,6 +25,7 @@ import 'src/builtin_node_provider.dart';
 import 'src/data_folder.dart';
 import 'src/desktop/app/desk_app.dart';
 import 'src/desktop/app/shell.dart' show deskVersion;
+import 'src/desktop/data/close_down.dart';
 import 'src/desktop/data/desk_node.dart';
 import 'src/desktop/data/desk_update.dart' show deskUpdateAutoProvider;
 import 'src/desktop/keyring_check.dart';
@@ -119,6 +121,8 @@ Future<List<Override>> deskOverrides() async {
     torSwitch = false;
   }
   final wallet = LepicDeskWallet(
+    // A dev build with test networks starts on the one chosen last on Welcome.
+    preset: DeskFeatures.testNetworks ? await LepicDeskWallet.savedPreset(secrets) : mainnetPreset,
     service: container.read(walletServiceProvider),
     walletDir: container.read(walletDirProvider),
     secrets: secrets,
@@ -146,11 +150,7 @@ Future<List<Override>> deskOverrides() async {
   // Closing the window must not leave the node running.
   _exitListener = AppLifecycleListener(
     onExitRequested: () async {
-      try {
-        await wallet.dispose();
-      } finally {
-        await stopAllBuiltInNodes();
-      }
+      await deskCloseDown(disposeWallet: wallet.dispose, stopNodes: stopAllBuiltInNodes);
       return AppExitResponse.exit;
     },
   );
@@ -181,8 +181,7 @@ Future<List<Override>> deskOverrides() async {
     deskHistoryFilesProvider.overrideWithValue(const SystemDeskHistoryFiles()),
     deskUpdateAutoProvider.overrideWithValue(true),
     deskQuitProvider.overrideWithValue(() async {
-      await wallet.dispose();
-      await stopAllBuiltInNodes();
+      await deskCloseDown(disposeWallet: wallet.dispose, stopNodes: stopAllBuiltInNodes);
       exit(0);
     }),
     if (!deskStartGiven) deskStartProvider.overrideWithValue(hasWallet ? DeskRoute.unlock : DeskRoute.welcome),

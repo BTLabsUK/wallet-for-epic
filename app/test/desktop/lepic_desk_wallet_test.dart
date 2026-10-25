@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:epic_wallet/src/desktop/app/screens.dart';
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
+import 'package:epic_wallet/src/network.dart' show floonetPreset;
 import 'package:epic_wallet/src/desktop/data/phrase_check.dart' show phraseFingerprint;
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -47,6 +48,31 @@ class _StrictSession extends core.FakeWalletSession {
   Future<String> mnemonic({required String password}) async {
     if (password != _password) throw const core.WalletError(kind: core.WalletErrorKind.wrongPassword, message: 'wrong');
     return phrase;
+  }
+}
+
+/// A session whose refresh waits at [gate] before its last step, and that fails any call once
+/// disposed, as LEPIC's handle does after a lock.
+class _HeldRefresh extends _StrictSession {
+  Completer<void>? gate;
+  bool disposed = false;
+
+  @override
+  Stream<core.RefreshProgress> refresh({required BigInt minimumConfirmations}) async* {
+    await gate?.future;
+    yield* super.refresh(minimumConfirmations: minimumConfirmations);
+  }
+
+  @override
+  Future<List<core.TxEntry>> transactions({required bool refresh}) async {
+    if (disposed) throw StateError('RustArc disposed');
+    return super.transactions(refresh: refresh);
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+    super.dispose();
   }
 }
 
@@ -203,6 +229,35 @@ void main() {
       final ws = await wallet.wallets();
       expect(ws.single.name, 'Main');
       expect(ws.single.network, 'mainnet');
+    });
+
+    test('Welcome chose Floonet: the wallet is a floonet one, with its node, and the next start stays there', () async {
+      await wallet.useNetwork('floonet');
+      expect(wallet.network, 'floonet');
+      await wallet.createWallet(name: 'Test', password: _password);
+      expect(service.createdConfig!.chain, core.Chain.floonet);
+      expect(service.createdConfig!.dataDir, '${support.path}/wallets/floonet');
+      expect(service.createdConfig!.nodeUrl, floonetPreset.nodeUrl);
+      final ws = await wallet.wallets();
+      expect(ws.single.network, 'floonet');
+      expect((await LepicDeskWallet.savedPreset(secrets)).chain, core.Chain.floonet);
+      // Back on mainnet: its own (empty) list, not the floonet wallet.
+      await wallet.useNetwork('mainnet');
+      expect(await wallet.wallets(), isEmpty);
+      await wallet.createWallet(name: 'Main', password: _password);
+      expect(service.createdConfig!.chain, core.Chain.mainnet);
+    });
+
+    test('a restored wallet\'s pending setup says so, also to a new start', () async {
+      await wallet.createWallet(name: 'Main', password: _password);
+      final id = (await wallet.wallets()).single.id;
+      expect(await wallet.setupRestored(id), isFalse);
+      await wallet.setSetupPending(id, true);
+      await wallet.setSetupRestored(id);
+      final again = make(service);
+      addTearDown(again.dispose);
+      expect(await again.setupPending(id), isTrue);
+      expect(await again.setupRestored(id), isTrue);
     });
 
     test('no wallet yet: the wallet list is empty', () async {
@@ -516,7 +571,7 @@ void main() {
     });
 
     test('contacts round trip, favourites kept by the app', () async {
-      await wallet.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      await wallet.saveContact(Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
       final cs = (await wallet.contacts()).where((c) => c.name != 'BT Labs');
       expect(cs.single.name, 'Ann');
       expect(cs.single.favourite, isTrue);
@@ -1064,7 +1119,7 @@ void main() {
       final id = rec.createdConfig!.walletId!;
       await w.selectWallet('legacy-mainnet');
       expect(await w.unlock(_password), isTrue);
-      await w.saveContact(const Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
+      await w.saveContact(Contact(id: '', name: 'Ann', address: 'esA@epicbox.epiccash.com', favourite: true));
       Future<Contact> ann() async => (await w.contacts()).singleWhere((c) => c.name == 'Ann');
       expect((await ann()).favourite, isTrue);
       expect(await secrets.read('desk.favourites'), isNotNull);
@@ -1189,6 +1244,30 @@ void main() {
     });
   });
 
+  group('a lock during a sync', () {
+    test('the sync running when the wallet locks ends quietly, on nothing of the closed session', () async {
+      final session = _HeldRefresh();
+      service = core.FakeWalletService(password: _password, session: session);
+      await wallet.dispose();
+      wallet = make(service);
+      await wallet.createWallet(name: 'Main', password: _password);
+      expect(await wallet.unlock(_password), isTrue);
+      // The fake hands out one session object: Create's own use of it closed it.
+      session.disposed = false;
+      await wallet.sync();
+      final reads = session.transactionsCalls;
+      session.gate = Completer<void>();
+      final running = wallet.sync();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await wallet.lock();
+      expect(session.disposed, isTrue);
+      session.gate!.complete();
+      // No error out of the sync, and no call on the closed session.
+      await expectLater(running, completes);
+      expect(session.transactionsCalls, reads);
+    });
+  });
+
   group('payments under way', () {
     late _SlowSplit session;
 
@@ -1282,7 +1361,7 @@ void main() {
 
     testWidgets('receiving has HTTP receiving; the Tor switch is in Privacy as DeskFeatures.tor says', (tester) async {
       await pump(tester, DeskRoute.settingsReceiving);
-      expect(find.text('Link Payment · HTTP receiving'), findsOneWidget);
+      expect(find.text('Link · HTTP receiving'), findsOneWidget);
       expect(find.text('Tor receiving'), findsNothing);
       await done(tester);
       await pump(tester, DeskRoute.settingsPrivacy);
@@ -1300,8 +1379,8 @@ void main() {
 
     testWidgets('receive has the HTTP address with Tor off (Link over Tor shows only with it on)', (tester) async {
       await pump(tester, DeskRoute.receive);
-      expect(find.text('Link Payment · HTTP address'), findsOneWidget);
-      expect(find.text('Link Payment · Tor address'), findsNothing);
+      expect(find.text('Link · HTTP address'), findsOneWidget);
+      expect(find.text('Link · Tor address'), findsNothing);
       await done(tester);
     });
 

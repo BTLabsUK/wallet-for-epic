@@ -1,5 +1,5 @@
-// Contacts and settings on the desktop's LEPIC adapter: a contact's invoice address, the trusted
-// list read by key, and the invoice expiry kept with the wallet. LepicDeskWallet over the real
+// Contacts and settings on the desktop's LEPIC adapter: a contact's addresses and the invoice
+// expiry kept with the wallet. LepicDeskWallet over the real
 // LepicWalletSession on a stand-in `EpicWallet`; no native library is loaded.
 import 'dart:async';
 import 'dart:io';
@@ -17,14 +17,11 @@ import 'package:lepic/lepic.dart' as lepic;
 const _password = 'test-pass-1234';
 const _payments = 'esOwnPaymentsKey@epicbox.example';
 const _shop = 'esShopKey@epicbox.example';
-const _shopInvoice = 'esShopInvoiceKey@epicbox.example';
 
 lepic.WalletError _lepicError(lepic.WalletErrorKind kind) => lepic.WalletError(kind: kind, code: 0, message: kind.name);
 
-/// LEPIC's wallet in memory: the invoice half and a summary. Fails any other call.
+/// LEPIC's wallet in memory: a summary and no pairings. Fails any other call.
 class _Wallet implements lepic.EpicWallet {
-  final List<lepic.InvoiceSender> senders = [];
-
   @override
   bool get isDisposed => false;
   @override
@@ -76,31 +73,20 @@ class _Wallet implements lepic.EpicWallet {
   @override
   Future<String> epicboxAddress() async => _payments;
   @override
-  Future<String> invoiceAddress() async => 'esOwnInvoiceKey@epicbox.example';
-  @override
-  Future<int> invoiceAddressIndex() async => 1;
-  @override
-  Future<List<lepic.InvoiceSender>> invoiceSenders() async => [...senders];
+  Future<List<lepic.ContactView>> contacts() async => const [];
 
   @override
-  Future<lepic.InvoiceSender> allowInvoiceSender({required String address, required String label}) async {
-    final s = lepic.InvoiceSender(address: address, label: label, addedAtMs: 1790000000000);
-    senders
-      ..removeWhere((x) => x.address.split('@').first == address.split('@').first)
-      ..add(s);
-    return s;
-  }
+  Future<List<lepic.PendingPairingView>> pairingsPending() async => const [];
 
   @override
-  Future<bool> removeInvoiceSender({required String address}) async {
-    final before = senders.length;
-    senders.removeWhere((x) => x.address.split('@').first == address.split('@').first);
-    return senders.length < before;
-  }
+  Future<lepic.ContactCollectReport> contactsCollect({
+    required lepic.CollectTrigger trigger,
+    required lepic.ContactRelayMode relayMode,
+  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: []);
 
   @override
-  Future<lepic.InvoiceReport> drainInvoices() async =>
-      const lepic.InvoiceReport(parked: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, dropped: 0, notices: 0, bounced: 0);
+  Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
+      const lepic.OutboxReport(delivered: 0, failed: 0, stuck: 0);
 
   @override
   Future<lepic.InboxReport> drainEpicbox() async =>
@@ -111,7 +97,7 @@ class _Wallet implements lepic.EpicWallet {
       lepic.InvoiceSweep(deleted: const [], cancelled: Uint32List(0), cancellable: Uint32List(0));
 
   @override
-  Future<List<lepic.IncomingInvoice>> pendingInvoices({BigInt? expirySecs}) async => const [];
+  Future<List<lepic.ContactInvoiceView>> contactInvoices() async => const [];
 }
 
 /// Opens a [LepicWalletSession] on the stand-in for every unlock.
@@ -124,7 +110,7 @@ class _Service extends core.FakeWalletService {
   @override
   Future<core.WalletSession> open({required core.WalletConfig config, required String password}) async {
     await super.open(config: config, password: password);
-    return opened = LepicWalletSession(lepicWallet, validateAddress: (_) => true);
+    return opened = LepicWalletSession(lepicWallet);
   }
 }
 
@@ -169,31 +155,10 @@ void main() {
     await support.delete(recursive: true);
   });
 
-  test('a contact keeps its invoice address, and the trusted entry finds the contact by it', () async {
-    lepicWallet.senders.add(lepic.InvoiceSender(address: _shopInvoice, label: 'Shop', addedAtMs: 1790000000000));
-    final id = await wallet!.saveContact(const Contact(id: '', name: 'Shop', address: _shop, invoiceAddress: _shopInvoice));
+  test('a contact keeps one address of each kind', () async {
+    final id = await wallet!.saveContact(Contact(id: '', name: 'Shop', epicbox: _shop, http: 'http://10.0.0.2:3415'));
     final saved = (await wallet!.contacts()).firstWhere((c) => c.id == id);
-    expect(saved.id, id);
-    expect(saved.invoiceAddress, _shopInvoice);
-    final book = await wallet!.invoices();
-    expect(book.trusted.single.contactId, id, reason: 'matched by the invoice address, not the payments one');
-    expect(book.trustedFor(_shopInvoice), isNotNull);
-  });
-
-  test('a contact without an invoice address reads as before, and is matched by its payments key', () async {
-    lepicWallet.senders.add(lepic.InvoiceSender(address: _shop, label: 'Shop', addedAtMs: 1790000000000));
-    final id = await wallet!.saveContact(const Contact(id: '', name: 'Shop', address: _shop));
-    expect((await wallet!.contacts()).firstWhere((c) => c.id == id).invoiceAddress, isNull);
-    expect((await wallet!.invoices()).trusted.single.contactId, id);
-  });
-
-  test('trusting and untrusting go to LEPIC\'s list, read back by key', () async {
-    await wallet!.trustSender(_shopInvoice, 'Shop');
-    expect(lepicWallet.senders.single.address, _shopInvoice);
-    expect((await wallet!.invoices()).trustedFor('esShopInvoiceKey@other.relay'), isNotNull);
-    await wallet!.untrustSender(_shopInvoice);
-    expect(lepicWallet.senders, isEmpty);
-    expect((await wallet!.invoices()).trusted, isEmpty);
+    expect((saved.epicbox, saved.http, saved.tor), (_shop, 'http://10.0.0.2:3415', null));
   });
 
   test('the invoice expiry is stored with the wallet and read back after a restart', () async {

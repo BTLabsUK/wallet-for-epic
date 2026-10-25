@@ -1121,12 +1121,15 @@ void main() {
     testWidgets('scan opens Send with the scanned address', (tester) async {
       // Reduced motion: the pending dot on Send's title would pulse on.
       final h = _Harness(scanSupported: true, still: true);
-      h.scanner.codes.add(_bob);
+      // A whole address: the scan router sends anything else to its "not an Epic code" sheet.
+      const scanned =
+          'esBobKey2345678923456789ABCDEFGHJKLMNPQRSTUVWXYZabcd@epicbox.epiccash.com';
+      h.scanner.codes.add(scanned);
       await h.pump(tester);
       await _tap(tester, find.byTooltip('Scan a QR code to send'));
       // The Send tab, not a pushed screen, with the recipient filled in.
       expect(find.byType(SendView), findsOneWidget);
-      expect(_toField(tester), _bob);
+      expect(_toField(tester), scanned);
       expect(_selectedTab(tester), ShellTab.send);
     });
 
@@ -1141,7 +1144,7 @@ void main() {
     ) async {
       final h = _Harness();
       h.session.contactsValue.add(
-        const Contact(id: 'c1', name: 'Bob', address: _bob),
+        Contact(id: 'c1', name: 'Bob', address: _bob),
       );
       await h.pump(tester);
       expect(find.text('Bob'), findsOneWidget);
@@ -1245,7 +1248,7 @@ void main() {
     testWidgets('cancels a waiting send after confirmation', (tester) async {
       final h = _Harness();
       h.session.contactsValue.add(
-        const Contact(id: 'c1', name: 'Bob', address: _bob),
+        Contact(id: 'c1', name: 'Bob', address: _bob),
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
 
@@ -1612,7 +1615,7 @@ void main() {
     testWidgets('a completed send names the contact', (tester) async {
       final h = _Harness();
       h.session.contactsValue.add(
-        const Contact(id: 'c1', name: 'Bob', address: _bob),
+        Contact(id: 'c1', name: 'Bob', address: _bob),
       );
       await h.pump(tester);
       h.session.listenerEvents.add(
@@ -1981,19 +1984,16 @@ void main() {
             status: TxStatus.awaitingConfirmation,
             amountCredited: _epic(4),
             cancellable: true,
+            // Past the 15-minute hold, so Cancel is offered (test/receive_cancel_test.dart).
+            createdAtUnix: _now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
           ),
         ],
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:in'));
-      await _tap(tester, find.widgetWithText(OutlinedButton, 'Cancel payment'));
+      await _tap(tester, find.byKey(txDetailsCancelReceiveKey));
       expect(find.text('Cancel payment?'), findsOneWidget);
-      expect(
-        find.text(
-          'The sender may still finish this payment. If they do after you '
-          'cancel, it will not show until you rescan.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.textContaining('may already have posted'), findsOneWidget);
+      expect(find.textContaining('posts it later, it still arrives'), findsOneWidget);
       await _tap(tester, find.widgetWithText(FilledButton, 'Cancel payment'));
       expect(h.session.cancelledTxIds, [7]);
     });
@@ -2453,7 +2453,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final h = _Harness();
       h.session.contactsValue.add(
-        const Contact(id: 'c1', name: 'Bob', address: _bob),
+        Contact(id: 'c1', name: 'Bob', address: _bob),
       );
       await h.pump(tester);
       expect(
@@ -2533,15 +2533,15 @@ void main() {
       ttlCutoffHeight: cutoff,
     );
 
-    test('a finished send cancelled by the 14-day limit says to check', () {
+    test('a finished send cancelled past its limit says to check', () {
       expect(
         txExplanation(
           englishStrings,
           cancelledSend(finalizedAt: _at(_now), cutoff: _tip - BigInt.one),
           _tip,
         ),
-        'It did not reach the network within 14 days, so the wallet cancelled '
-        'it. Check the recipient did not receive it before sending again.',
+        'It did not reach the network in time and was cancelled. Check the '
+        'recipient did not receive it before sending again.',
       );
       // Released by the user before the limit: it may still have left the device.
       expect(
@@ -2555,7 +2555,7 @@ void main() {
       // Unanswered and expired: nothing left the device.
       expect(
         txExplanation(englishStrings, cancelledSend(cutoff: _tip), _tip),
-        startsWith('The recipient did not answer within 14 days'),
+        startsWith('The recipient did not answer within 24 hours'),
       );
       // Cancelled by the user.
       expect(
@@ -2670,15 +2670,15 @@ void main() {
       );
       expect(
         say(cancelled(CancelReason.expiry, finalizedAt: _at(_now))),
-        startsWith('It did not reach the network within 14 days'),
+        startsWith('It did not reach the network in time'),
       );
       expect(
         say(cancelled(CancelReason.expiry)),
-        startsWith('The recipient did not answer within 14 days'),
+        startsWith('The recipient did not answer within 24 hours'),
       );
       expect(
         say(cancelled(CancelReason.lateAnswer, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient answered after the 14-day limit'),
+        startsWith('The recipient answered after the 24-hour limit'),
       );
       expect(
         say(cancelled(CancelReason.failed)),
@@ -2688,7 +2688,7 @@ void main() {
       // No recorded reason: the old rule.
       expect(
         say(cancelled(null, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient did not answer within 14 days'),
+        startsWith('The recipient did not answer within 24 hours'),
       );
       expect(say(cancelled(null)), startsWith('Cancelled. Nothing was paid'));
       // a cancelled send may have reached the recipient, so it never says
@@ -4233,7 +4233,8 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byKey(receiveTabsKey),
-          matching: find.text('File'),
+          // The tab's whole name (since the methods split); its label may wrap.
+          matching: find.byTooltip('Direct · File'),
         ),
       );
       await tester.pumpAndSettle();
@@ -4289,7 +4290,7 @@ void main() {
         expect(_toField(tester), carol);
 
         // The same from the payment file screens.
-        await _tap(tester, find.text('File').last);
+        await _tap(tester, find.text('Direct · File').last);
         await tester.enterText(
           find.widgetWithText(TextField, 'Amount (EPIC)'),
           '1',

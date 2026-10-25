@@ -194,7 +194,7 @@ _Face _epicboxFace(
     String sentence,
   ) = switch (state) {
     EpicboxState.online => (
-      Icons.mark_email_read_outlined,
+      EpicGlyphs.epicbox,
       l.statusEpicboxOnline,
       t.ok,
       l.receiveEpicboxConnected,
@@ -206,7 +206,7 @@ _Face _epicboxFace(
       l.homeEpicboxConnecting,
     ),
     EpicboxState.offline => (
-      Icons.unsubscribe_outlined,
+      EpicGlyphs.epicbox,
       l.statusEpicboxOffline,
       t.risk,
       l.homeEpicboxOffline,
@@ -345,7 +345,8 @@ class StatusIcon extends StatelessWidget {
       container: true,
       button: true,
       label: label,
-      hint: [detail, ?actionHint].join('\n'),
+      // A detail that only repeats the state in the label is said once.
+      hint: [if (!label.toLowerCase().contains(detail.trim().toLowerCase())) detail, ?actionHint].join('\n'),
       liveRegion: true,
       excludeSemantics: true,
       onTap: onTap,

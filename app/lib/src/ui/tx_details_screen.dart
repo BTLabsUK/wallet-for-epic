@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +7,7 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
 import '../network.dart' show EpicboxRelay;
+import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingByIdProvider, pairingSlateProvider;
 import '../send_preflight.dart' show recipientRelay;
 import '../settings.dart';
 import '../wallet_service.dart';
@@ -13,6 +16,10 @@ import 'common.dart';
 import 'contacts_screen.dart' show ContactEditScreen;
 import 'invoice_request_screen.dart' show IssuedInvoiceBlock;
 import 'invoice_review_screen.dart' show PaidInvoiceBlock;
+import 'pairing/pair_check.dart' show CheckWordsScreen;
+import 'pairing/pairing_notices.dart' show pairingNewsOnScreen, pairingSlateNoticeTag;
+import 'pairing/pairing_parts.dart' show PairEdgeNotice;
+import 'pairing/withdrawal_block.dart';
 import 'theme/advanced.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
@@ -112,6 +119,7 @@ String txExplanation(
   BigInt? tip, {
   DateTime? now,
   int? target,
+  bool mailbox = false,
 }) {
   final n = txConfirmations(tx, tip);
   final height = tx.blockHeight;
@@ -129,9 +137,12 @@ String txExplanation(
     TxPhase.waitingRecipient when tooLong != null => l.txDetailsWaitingTooLong(
       tooLong,
     ),
-    TxPhase.waitingRecipient when _isEpicboxAddress(tx.counterparty) =>
+    // Through a paired contact's mailbox: an Epicbox payment, though kept as an export.
+    TxPhase.waitingRecipient when mailbox || _isEpicboxAddress(tx.counterparty) =>
       l.txDetailsWaitingEpicbox,
     TxPhase.waitingRecipient => l.txDetailsWaitingRecipient,
+    TxPhase.waitingSender when now != null && senderReportsPosted(tx, now: now) =>
+      l.txDetailsSenderPosted,
     TxPhase.waitingSender => l.txDetailsWaitingSender,
     TxPhase.waitingPayer => l.txDetailsWaitingPayer,
     // Finished, but the node refused it: it is not on the network.
@@ -212,6 +223,10 @@ String? ttlLine(AppLocalizations l, TxEntry tx, BigInt? tip) {
 /// The key of the "More" link that shows the technical rows once, for tests.
 const Key txDetailsMoreKey = ValueKey('tx-details-more');
 
+/// The receive's Cancel, once its hold is over, and the line that stands in for it before.
+const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
+const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
+
 /// Everything known about one transaction, with its note, contact and cancel.
 class TxDetailsScreen extends ConsumerStatefulWidget {
   const TxDetailsScreen({super.key, required this.txKey});
@@ -227,7 +242,55 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   /// "More" was tapped: the technical rows show for this view although the switch is off.
   bool _more = false;
 
+  /// The page shows its own withdrawal.
+  bool _shows(PairingEvent e) {
+    if (e.kind != PairingEventKind.withdrawalFromContact || e.slateId == null) return false;
+    if (widget.txKey == 's:${e.slateId}') return true;
+    final tx = ref.read(homeProvider).value?.transactions.where((t) => t.key == widget.txKey).firstOrNull;
+    return tx?.slateId == e.slateId;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    pairingNewsOnScreen.add(_shows);
+    // A withdrawal's notice led here, or would repeat what the page shows.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final slate = widget.txKey.startsWith('s:')
+          ? widget.txKey.substring(2)
+          : ref.read(homeProvider).value?.transactions.where((t) => t.key == widget.txKey).firstOrNull?.slateId;
+      if (slate != null) ref.read(noticeProvider.notifier).dismissTag(pairingSlateNoticeTag(slate));
+    });
+  }
+
+  @override
+  void dispose() {
+    _minute?.cancel();
+    pairingNewsOnScreen.remove(_shows);
+    super.dispose();
+  }
+
   bool _busy = false;
+
+  /// The node already had this receive when Cancel was asked: it is on its way, so Cancel
+  /// stays away for this visit.
+  bool _onNetwork = false;
+
+  /// Ticks once a minute while an incoming payment waits inside its Cancel hold, so the
+  /// "accepted N minutes ago" line and the hold's end move without a refresh.
+  Timer? _minute;
+
+  void _tickWhile(bool held) {
+    if (held && _minute == null) {
+      _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!held && _minute != null) {
+      _minute!.cancel();
+      _minute = null;
+    }
+  }
 
   void _showMessage(String message, {required NoticeLevel level}) =>
       ref.read(noticeProvider.notifier).show(message, level: level);
@@ -458,11 +521,22 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       );
       await _reload();
     } catch (error) {
-      if (mounted) {
-        _showMessage(
-          describeError(context.l10n, error),
-          level: NoticeLevel.error,
-        );
+      if (!mounted) return;
+      // LEPIC asked the node first and found the kernel in its pool or chain (OnChain,
+      // InPool, mapped to invalidArgument): not a failure, the payment is on its way. The
+      // refresh after it lets the row show that.
+      final onNetwork = receive &&
+          error is WalletError &&
+          error.kind == WalletErrorKind.invalidArgument;
+      _showMessage(
+        onNetwork
+            ? context.l10n.txDetailsCancelRefusedOnNetwork
+            : describeError(context.l10n, error),
+        level: onNetwork ? NoticeLevel.info : NoticeLevel.error,
+      );
+      if (onNetwork) {
+        setState(() => _onNetwork = true);
+        await _reload();
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -500,7 +574,17 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final chain = ref.watch(walletConfigProvider)?.chain;
     final (:amount, :outgoing) = txAmount(tx);
     final counterparty = tx.counterparty;
-    final name = contactName(ref, counterparty);
+    // A payment through a paired contact's mailbox (no address): the contact, never the
+    // mailbox.
+    final mailboxName = txMailboxName(ref, tx, any: true);
+    final mailboxPairing = mailboxName == null
+        ? null
+        : switch (tx.pairingId ?? ref.watch(pairingSlateProvider(tx.slateId!)).value?.pairingId) {
+            final id? => ref.watch(pairingByIdProvider(id)),
+            null => null,
+          };
+    final mailboxWaiting = mailboxName != null && tx.status == TxStatus.awaitingRecipient;
+    final name = txPartyName(ref, tx) ?? mailboxName;
     final fiat = tx.status == TxStatus.cancelled
         ? null
         : approxFiat(l, amount, display);
@@ -526,8 +610,36 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           null => false,
         };
 
+    // A withdrawal from a paired exchange has its own steps (WithdrawalBlock).
+    final withdrawal = withdrawalOf(ref, tx);
+    // An invoice this payment paid (PaidInvoiceBlock): a paired contact's has its own card and
+    // steps (SPEC 2.8), so the card here keeps only what the user can do.
+    final paidInvoice = switch (tx.slateId) {
+      final slate? => ref.watch(paidInvoiceProvider(slate)).value,
+      null => null,
+    };
+    final ownSteps = withdrawal != null || paidInvoice?.pairingId != null;
+    // LEPIC never releases an invoice payment early: Cancel comes once its time runs out, as
+    // the Invoice block says; a withdrawn one offers Cancel there.
+    final invoiceHold = paidInvoice != null &&
+        (paidInvoice.status == InvoiceStatus.withdrawn ||
+            now.difference(DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000)) < invoiceExpiry);
+    final cancellable = tx.cancellable && tx.id != null && !issued && !invoiceHold;
+    // An incoming payment this wallet signed: for receiveCancelHold after, and while its sender
+    // reports it posted, Cancel stays away and one line says why (incomingCancelOf).
+    final incoming = incomingCancelOf(tx, now: now);
+    final cancel = cancellable && incoming.offered && !_onNetwork;
+    final cancelHeld = cancellable && !incoming.offered;
+    _tickWhile(cancelHeld && !incoming.senderReportsPosted);
+    // What the status card offers beside the status.
+    final actions = stuck || (tx.undelivered && tx.transport == 'epicbox') || tx.releasable || cancel || cancelHeld;
     return SlotScaffold(
-      appBar: AppBar(title: Text(txHeading(l, tx, contactName: name))),
+      appBar: AppBar(
+        title: Text(switch (withdrawal) {
+          final w? => l.reqWithdrawalFrom(w.name),
+          null => txHeading(l, tx, contactName: name),
+        }),
+      ),
       idle: _busy || home.isLoading
           ? SlotProgress(label: l.txDetailsWorking)
           : null,
@@ -561,20 +673,62 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Card(
+          // A withdrawal's own block below says where it stands: the card keeps only what
+          // the user can do about it (Cancel, Send again, Release).
+          if (!ownSteps || actions) ...[
+            const SizedBox(height: 16),
+            Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TxStatusChip(tx: tx, tip: tip),
-                  const SizedBox(height: 8),
-                  Text(txExplanation(l, tx, tip, now: now, target: target)),
-                  if (txTimeline(l, tx, tip, target: target)
-                      case final steps?) ...[
-                    const SizedBox(height: 16),
-                    StatusTimeline(steps: steps),
+                  if (!ownSteps) ...[
+                    TxStatusChip(tx: tx, tip: tip),
+                    const SizedBox(height: 8),
+                    Text(txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null)),
+                    // Waiting for a paired contact's answer: its relay silent, or its keys
+                    // changed meanwhile.
+                    if (mailboxWaiting && mailboxPairing != null && mailboxPairing.state == PairingState.keysChanged) ...[
+                      const SizedBox(height: 12),
+                      PairEdgeNotice(
+                        tone: BadgeTone.warn,
+                        title: l.contactKeysChangedTitle(mailboxName),
+                        body: l.contactKeysChangedBody,
+                        actions: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: mailboxPairing.id, recheck: true)),
+                            ),
+                            child: Text(l.noticeCheckWords),
+                          ),
+                        ],
+                      ),
+                    ] else if (mailboxWaiting && (mailboxPairing?.relayDown ?? false)) ...[
+                      const SizedBox(height: 12),
+                      PairEdgeNotice(
+                        tone: BadgeTone.warn,
+                        title: l.contactRelayDownTitle(mailboxName),
+                        body: l.contactRelayDownBody,
+                      ),
+                    ],
+                    if (txTimeline(
+                      l,
+                      tx,
+                      tip,
+                      target: target,
+                      now: now,
+                      mailbox: mailboxName == null
+                          ? null
+                          : (
+                              name: mailboxName,
+                              relay: mailboxPairing?.homeRelay ?? '',
+                              paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+                            ),
+                    ) case final steps?) ...[
+                      const SizedBox(height: 16),
+                      StatusTimeline(steps: steps),
+                    ],
                   ],
                   if (ttl != null) ...[
                     const SizedBox(height: 8),
@@ -619,21 +773,32 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   ],
                   // A request this wallet sent is withdrawn in its own block, which keeps
                   // its state; a plain cancel would not.
-                  if (tx.cancellable && tx.id != null && !issued) ...[
+                  if (cancel) ...[
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.cancel_outlined),
-                        label: Text(l.txDetailsCancelPayment),
-                        onPressed: _busy ? null : () => _cancel(tx),
-                      ),
+                      // A send's Cancel is the way out of waiting; a receive's is a tidy-up
+                      // for a payment the sender never posted, so a quieter button.
+                      child: outgoing
+                          ? OutlinedButton.icon(
+                              icon: const Icon(Icons.cancel_outlined),
+                              label: Text(l.txDetailsCancelPayment),
+                              onPressed: _busy ? null : () => _cancel(tx),
+                            )
+                          : TextButton.icon(
+                              key: txDetailsCancelReceiveKey,
+                              icon: const Icon(Icons.cancel_outlined),
+                              label: Text(l.txDetailsCancelPayment),
+                              onPressed: _busy ? null : () => _cancel(tx),
+                            ),
                     ),
                     const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
-                        l.sendCancelPossibleWhileWaiting,
+                        outgoing
+                            ? l.sendCancelPossibleWhileWaiting
+                            : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelOffered}',
                         textAlign: TextAlign.end,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -641,10 +806,25 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                       ),
                     ),
                   ],
+                  // Inside the hold, or while the sender reports it posted: no button, the
+                  // line says when Cancel comes (receiveCancelHold).
+                  if (cancelHeld) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      incoming.senderReportsPosted
+                          ? l.txDetailsCancelWhileReported
+                          : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelHold(incoming.holdMinutesLeft)}',
+                      key: txDetailsCancelHoldKey,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
+          ],
           // The invoice this payment paid, if any.
           PaidInvoiceBlock(
             tx: tx,
@@ -652,6 +832,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           ),
           // The request this wallet sent, if it is one.
           IssuedInvoiceBlock(tx: tx),
+          // A withdrawal a paired exchange sent (SPEC 2.8).
+          WithdrawalBlock(tx: tx),
           if (tx.source != TxSource.wallet) ...[
             const SizedBox(height: 8),
             _SourceNote(source: tx.source),
@@ -695,7 +877,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   ? ManualTag(editedAtUnix: tx.manualEditedAtUnix)
                   : null,
             ),
-          if (counterparty != null)
+          // A withdrawal names the paired exchange, never its address (RFC C-21).
+          if (withdrawal != null)
+            WithdrawalFromRow(pairingId: withdrawal.slate.pairingId, name: withdrawal.name)
+          else if (counterparty != null)
             _CounterpartyRow(
               label: outgoing
                   ? l.txDetailsSentTo
@@ -704,11 +889,20 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   : l.txDetailsReceivedFrom,
               address: counterparty,
               name: name,
-              canSendAgain: outgoing && tx.status == TxStatus.confirmed,
+              // An invoice is paid again by a new invoice, not a send to its address.
+              canSendAgain: outgoing && tx.status == TxStatus.confirmed && paidInvoice == null,
               tag: tx.manualFields.contains(ManualField.counterparty)
                   ? ManualTag(editedAtUnix: tx.manualEditedAtUnix, from: true)
                   : null,
+            )
+          // Through the pairing: the method and the contact, no address (DESIGN 1.2).
+          else if (mailboxName != null) ...[
+            _DetailRow(label: l.sendMethodLabel, value: MethodIcons.fullName(l, MethodKind.epicbox)),
+            _DetailRow(
+              label: outgoing ? l.txDetailsSentTo : l.txDetailsReceivedFrom,
+              value: '$mailboxName\n${l.sendRecipientPairing(mailboxName)}',
             ),
+          ],
           if (fee != null && outgoing)
             _DetailRow(
               label: l.txDetailsFee,

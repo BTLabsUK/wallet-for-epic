@@ -8,6 +8,7 @@ import 'package:epic_wallet/l10n/app_localizations_en.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
+import 'package:epic_wallet/src/scan/incoming_link.dart' show incomingLinkProvider;
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
@@ -96,7 +97,8 @@ Future<_Rig> _pump(
   final config = mainnetPreset.config(dataDir: '/fake/wallets', nodeUrl: 'https://node');
   final store = MemorySecretStore()
     ..values['wallet.${config.chain.name}.backedUp'] = '1';
-  if (advanced != AdvancedPrefs.none) store.values['app.advanced_prefs'] = advanced.encode();
+  // Pairing and Invoices (Experimental) on, so the tour walks its invoice step.
+  store.values['app.advanced_prefs'] = advanced.withExperimental(AdvancedFeature.invoices, true).encode();
   if (seen) store.values[AppSettingsNotifier.phoneTourSeenKey] = 'true';
   await tester.pumpWidget(
     ProviderScope(
@@ -238,6 +240,22 @@ void main() {
       await _pump(tester, auto: false);
       await _startAuto(tester);
       expect(_overlay, findsNothing);
+    });
+
+    testWidgets('a payment link opened at the first unlock wins: Send stays, the tour waits for Wallet', (tester) async {
+      final rig = await _pump(tester);
+      rig.container.read(incomingLinkProvider.notifier).deliver('epic:${'b' * 52}@epicbox.epiccash.com?amount=0.4');
+      await tester.pumpAndSettle();
+      expect(rig.container.read(shellTabProvider), ShellTab.send);
+      await _startAuto(tester);
+      expect(_overlay, findsNothing);
+      expect(rig.container.read(shellTabProvider), ShellTab.send);
+      // Back on Wallet, Home is idle again: the tour opens.
+      rig.container.read(shellTabProvider.notifier).go(ShellTab.wallet);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(_overlay, findsOneWidget);
     });
 
     testWidgets('does not open over a dialog; opens once it is closed', (tester) async {
@@ -396,8 +414,9 @@ void main() {
       expect(_lit('tour-advanced-modes'), isTrue);
       await _tap(tester, 'Next');
       await _tap(tester, 'Done');
-      expect(rig.container.read(appSettingsProvider).value?.advanced, AdvancedPrefs.none);
-      expect(rig.store.values.keys.where((k) => k.startsWith('app.advanced')), isEmpty);
+      expect(rig.container.read(appSettingsProvider).value?.advanced, AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true));
+      expect(rig.store.values['app.advanced_prefs'], AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true).encode(), reason: 'as stored before the tour');
+      expect(rig.store.values.keys.where((k) => k == 'app.advanced'), isEmpty);
     });
 
     testWidgets('a pushed screen is under the card: Next works on it', (tester) async {

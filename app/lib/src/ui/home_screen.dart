@@ -13,6 +13,8 @@ import '../phone_tor.dart';
 import '../tor_phone.dart';
 import '../providers.dart';
 import '../push.dart';
+import '../scan/incoming_link.dart';
+import '../scan/scan_checks.dart' show CodeOrigin;
 import '../settings.dart';
 import '../slate_files.dart';
 import '../updater.dart';
@@ -26,9 +28,11 @@ import 'help_screen.dart';
 import 'history_screen.dart';
 import 'home_parts.dart';
 import 'invoices_screen.dart' show InvoicesEntry, InvoicesScreen;
+import 'pairing/pairing_notices.dart';
 import 'outputs_screen.dart';
 import 'receive_screen.dart' show ReceiveView;
 import 'restore_screen.dart' show ScanProgressView;
+import 'scan_route.dart';
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
 import 'send_screen.dart' show SendView, trackedSendProvider;
 import 'shell_header.dart';
@@ -172,6 +176,16 @@ String paymentNotice(
   }
 }
 
+/// The notice for a sender's report that it posted the incoming payment [tx] (null when the
+/// list does not have it): the sender's word, with the amount unless balances are [hidden].
+/// Never "received": the payment counts once the chain confirms it.
+String senderPostedNotice(AppLocalizations l, TxEntry? tx, {bool hidden = false}) {
+  final amount = hidden || tx == null ? null : epicText(l, txAmount(tx).amount);
+  return amount == null
+      ? l.homeNoticeSenderPosted
+      : l.homeNoticeSenderPostedAmount(amount);
+}
+
 /// The level of a listener event's notice: a payment that arrived or finished is a success, a
 /// repeated slate only informs, a payment that expired or waits on the node is a warning, and a
 /// relay or payment failure is an error.
@@ -247,6 +261,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(updateProvider.notifier).checkOnOpening();
       }
       _openIncoming();
+      _openLink();
     });
   }
 
@@ -325,12 +340,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
-  /// Scans a QR code and shows the Send tab with it as the recipient.
+  /// Scans a QR code and opens what it is: Send for a payment code or an address, the QR
+  /// Payment reader for a QR Payment code, and a sheet for anything else.
   Future<void> _scan() async {
     final text = await ref.read(qrScannerProvider).scan(context);
     if (text == null || !mounted) return;
-    ref.read(sendRecipientProvider.notifier).hand(text);
-    _goTab(ShellTab.send);
+    await openScannedText(
+      context,
+      ref,
+      text,
+      origin: CodeOrigin.qr,
+      scanAgain: _scan,
+    );
+  }
+
+  /// Opens a payment link another app handed over, once the wallet is open. Over another
+  /// screen it waits for the user's Open, so nothing in progress is closed.
+  void _openLink() {
+    final link = ref.read(incomingLinkProvider.notifier).take();
+    if (link == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) {
+      unawaited(openScannedText(context, ref, link.text, origin: CodeOrigin.link));
+      return;
+    }
+    showLinkWaiting(ref, context.l10n, () {
+      if (mounted) {
+        unawaited(
+          openScannedText(context, ref, link.text, origin: CodeOrigin.link),
+        );
+      }
+    }, pairing: pairingLinkKind(link.text) != null);
   }
 
   void _goTab(ShellTab tab) => ref.read(shellTabProvider.notifier).go(tab);
@@ -427,6 +466,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _showNotice(text, level: paymentNoticeLevel(event.kind), txKey: key);
   }
 
+  /// The sender of an incoming payment reports it posted; the row says so already
+  /// ([paymentPostedProvider] read the list first).
+  void _notifyPosted(InvoiceEvent event) {
+    final tx = ref
+        .read(homeProvider)
+        .value
+        ?.transactions
+        .where((t) => t.slateId == event.slateId)
+        .firstOrNull;
+    _showNotice(
+      senderPostedNotice(
+        context.l10n,
+        tx,
+        hidden: ref.read(appSettingsProvider).value?.hideBalances ?? false,
+      ),
+      level: NoticeLevel.info,
+      txKey: tx?.key,
+    );
+  }
+
   /// A notice with a way to the payment when it is known. It leaves on its own; the payment is
   /// always one tap away in the list too.
   void _showNotice(String text, {required NoticeLevel level, String? txKey}) {
@@ -460,8 +519,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(incomingSlateProvider, (_, file) {
       if (file != null) _openIncoming();
     });
+    ref.listen(incomingLinkProvider, (_, link) {
+      if (link != null) _openLink();
+    });
+    ref.listen(
+      linkDroppedBusyProvider,
+      (_, _) => showLinkBusy(ref, context.l10n),
+    );
     ref.listen(listenerProvider.select((s) => s.last), (_, event) {
       if (event != null) _notify(event);
+    });
+    ref.listen(paymentPostedProvider, (_, event) {
+      if (event != null) _notifyPosted(event);
     });
     // The phone's Tor controller lives as long as the shell: it starts tor on unlock when Tor
     // receiving is on, and keeps it for a send. A listen, not a watch: progress ticks must
@@ -516,6 +585,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           actions: [
             // Invoices moved to the destinations row; the entry keeps its event wiring.
             const InvoicesEntry(visible: false),
+            // Pairing events as notices; draws nothing.
+            const PairingNotices(),
             if (scan)
               IconButton(
                 tooltip: l.homeScanTooltip,
@@ -578,7 +649,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     OutputsScreen(
       filter: switch (kind) {
         BalanceKind.confirming => OutputsFilter.confirming,
-        BalanceKind.waitingSender => OutputsFilter.confirming,
+        BalanceKind.waitingSender || BalanceKind.senderPosted => OutputsFilter.confirming,
         BalanceKind.locked => OutputsFilter.locked,
         BalanceKind.total || BalanceKind.calm => null,
       },

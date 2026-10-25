@@ -36,7 +36,8 @@ class InvButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// One of [InvW]; [InvW.sm] when null.
+  /// One of [InvW], the least width; [InvW.sm] when null. A longer label (German, Russian)
+  /// widens the button instead of being cut.
   final double? width;
   final EBtnKind kind;
   final EBtnSize size;
@@ -45,9 +46,11 @@ class InvButton extends StatelessWidget {
   final String? tooltip;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width ?? InvW.sm,
-    child: EButton(label: label, onPressed: onPressed, kind: kind, size: size, icon: icon, busy: busy, expand: true, tooltip: tooltip),
+  Widget build(BuildContext context) => IntrinsicWidth(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minWidth: width ?? InvW.sm),
+      child: EButton(label: label, onPressed: onPressed, kind: kind, size: size, icon: icon, busy: busy, expand: true, tooltip: tooltip),
+    ),
   );
 }
 
@@ -99,7 +102,7 @@ class RequestStateTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (word, tone) = requestStateWord(context, request);
-    return ETag(word, tone: tone);
+    return EBadge(word, tone: tone);
   }
 }
 
@@ -112,7 +115,7 @@ class PayStateTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (word, tone) = payStateWord(context, invoice);
-    return ETag(word, tone: tone);
+    return EBadge(word, tone: tone);
   }
 }
 
@@ -185,3 +188,12 @@ class _InvRevealState extends State<InvReveal> {
   @override
   Widget build(BuildContext context) => Semantics(selected: widget.selected, child: widget.child);
 }
+
+/// Why a received invoice can no longer be paid, naming who sent it.
+String deskInvoiceEndedText(AppLocalizations l, IncomingInvoice i) => switch (i.state) {
+  PayState.withdrawn => i.label.isEmpty ? l.invoiceNoticeWithdrawn : l.deskInvNoticeWithdrawn(i.label),
+  PayState.expired || PayState.waiting => l.invoiceExpired,
+  PayState.declined => l.deskInvPayerDeclinedText,
+  _ when i.state.paid => l.deskInvPayerPaid,
+  _ => l.invoiceGone,
+};

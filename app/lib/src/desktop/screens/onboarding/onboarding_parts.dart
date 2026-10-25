@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../app_info.dart';
 import '../../../l10n.dart' show appLanguages;
 import '../../../ui/language_flag.dart';
@@ -147,10 +149,12 @@ Future<UnlockAdded> addedWallet(DeskWalletApi api, Set<String> before, String fa
 
 /// Remembers that wallet [id] still has its first-run setup to do (null: the list could not
 /// name it, then Unlock offers the wallet opened last and the setup is skipped).
-Future<void> markSetupPending(DeskWalletApi api, String? id) async {
+Future<void> markSetupPending(DeskWalletApi api, String? id, {bool restored = false}) async {
   if (id == null) return;
   try {
     await api.setSetupPending(id, true);
+    // A setup resumed after a restart says how the wallet came.
+    if (restored) await api.setSetupRestored(id);
   } on Object {
     // The setup still runs now; only a quit halfway would skip it.
   }
@@ -171,9 +175,13 @@ class OnbFlow {
 
 class OnbFlowNotifier extends Notifier<OnbFlow> {
   @override
-  OnbFlow build() => const OnbFlow();
+  OnbFlow build() => OnbFlow(network: ref.read(deskApiProvider).network);
 
-  void setNetwork(String n) => state = OnbFlow(network: n, dataFolder: state.dataFolder);
+  /// The wallet layer moves too, so Create and Restore make a wallet of [n].
+  void setNetwork(String n) {
+    state = OnbFlow(network: n, dataFolder: state.dataFolder);
+    unawaited(ref.read(deskApiProvider).useNetwork(n));
+  }
 
   void setFolder(String? f) => state = OnbFlow(network: state.network, dataFolder: f);
 }
@@ -201,7 +209,7 @@ class NetNote extends StatelessWidget {
     spacing: Sp.x2,
     runSpacing: Sp.x1,
     children: [
-      ETag(networkName(network), tone: ETone.warn),
+      EBadge(networkName(network), tone: ETone.warn),
       Text(text, style: context.ts.small),
     ],
   );

@@ -28,9 +28,6 @@
   "deskConDelete": "ลบ",
   "deskConNotDeleted": "ไม่ได้ลบ",
   "deskConDeleted": "ลบ {name} แล้ว",
-  "deskConAddrEpicbox": "ที่อยู่ Epicbox",
-  "deskConAddrTor": "ลิงก์ · ที่อยู่ Tor",
-  "deskConAddrHttp": "ลิงก์ · ที่อยู่ HTTP",
   "deskConNote": "บันทึก",
   "deskConTxWith": "ธุรกรรมกับ {name}",
   "deskConAllTx": "ธุรกรรมทั้งหมด",
@@ -51,5 +48,6 @@
   "deskConDeleteTitle": "ลบ {name} ไหม?",
   "deskConDeleteBody": "ที่อยู่และบันทึกของผู้ติดต่อจะถูกลบออกจากกระเป๋าเงินนี้ ธุรกรรมที่ผ่านมายังอยู่ในประวัติ ย้อนกลับไม่ได้",
   "deskConKeep": "เก็บไว้",
-  "deskConDeleteAction": "ลบผู้ติดต่อ"
+  "deskConDeleteAction": "ลบผู้ติดต่อ",
+  "deskConPickForPairing": "การจับคู่จะเพิ่มไปยังผู้ติดต่อที่คุณเลือก"
 }

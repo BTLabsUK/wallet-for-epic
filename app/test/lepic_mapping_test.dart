@@ -23,6 +23,10 @@ class _SendingWallet extends _NoNativeWallet {
   /// What [estimateMax] answers; a test raises it to stand for a balance that grew.
   BigInt maxAmount = BigInt.from(90);
 
+  /// No send here went through a pairing.
+  @override
+  Future<String?> contactOfTransaction({required int txId}) async => null;
+
   lepic.TransactionDetails get _stored => lepic.TransactionDetails(
     txId: 5,
     direction: lepic.TxDirection.outgoing,
@@ -144,10 +148,24 @@ void main() {
     lepic.WalletError error(lepic.WalletErrorKind kind) =>
         lepic.WalletError(kind: kind, code: 0, message: 'm');
 
+    test('a pairing text for the other network or a newer wallet says so, not "not a pairing link"', () {
+      lepic.WalletError refused(String why) =>
+          lepic.WalletError(kind: lepic.WalletErrorKind.invalidPairingText, code: 58, message: 'pairing text was refused: $why');
+      expect(pairingFailureOf(mapLepicError(refused('made for the other network'))), PairingFailure.wrongNetwork);
+      expect(pairingFailureOf(mapLepicError(refused('made by a newer wallet: version 3'))), PairingFailure.newerVersion);
+      expect(pairingFailureOf(mapLepicError(refused('the text was damaged on the way'))), PairingFailure.invalid);
+    });
+
     test('kinds both cores have keep their name and the message', () {
       final shared = {for (final k in WalletErrorKind.values) k.name: k};
       for (final kind in lepic.WalletErrorKind.values) {
         final mapped = mapLepicError(error(kind));
+        // A pairing failure carries which one it is, for the screens (pairingFailureOf).
+        if (lepicPairingFailure(kind) case final failure?) {
+          expect(mapped.kind, WalletErrorKind.pairingFailed, reason: kind.name);
+          expect(pairingFailureOf(mapped), failure, reason: kind.name);
+          continue;
+        }
         // The split errors carry the app's own sentence (tested below).
         if (kind != lepic.WalletErrorKind.changeTooSmall &&
             kind != lepic.WalletErrorKind.tooHeavy &&
@@ -286,13 +304,9 @@ void main() {
     expect(stage(lepic.SlateStage.s1), SlateStage.send);
     expect(stage(lepic.SlateStage.s2), SlateStage.response);
     expect(stage(lepic.SlateStage.s3), SlateStage.response);
-    for (final s in [
-      lepic.SlateStage.i1,
-      lepic.SlateStage.i2,
-      lepic.SlateStage.i3,
-    ]) {
-      expect(stage(s), SlateStage.invoice, reason: s.name);
-    }
+    expect(stage(lepic.SlateStage.i1), SlateStage.request);
+    expect(stage(lepic.SlateStage.i2), SlateStage.requestAnswer);
+    expect(stage(lepic.SlateStage.i3), SlateStage.requestAnswer);
     final info = lepicSlateInfo(
       lepic.SlateInfo(
         slateId: 'abc',
@@ -601,12 +615,6 @@ void main() {
     );
     expect(lepicListenerEvent(bounce), isNull);
     expect(lepicListenerBounce(bounce), 'inv-4');
-  });
-
-  test('peer capabilities map one to one', () {
-    for (final c in lepic.PeerCapability.values) {
-      expect(lepicPeerCapability(c).name, c.name);
-    }
   });
 
   test('contacts and enrichment answer without reaching LEPIC', () async {
@@ -924,5 +932,18 @@ void main() {
         SlateMessage(role: SlateRole.sender, text: 'hi'),
       ]);
     });
+  });
+
+  test("a contact's invoice keeps the issuer's message LEPIC verified", () {
+    final view = lepic.ContactInvoiceView(
+      slateId: 's1',
+      contactId: 'c1',
+      amount: BigInt.from(5),
+      message: 'for order 1',
+      receivedAtMs: 0,
+      sameAmount: const [],
+    );
+    expect(lepicContactInvoice(view).message, 'for order 1');
+    expect(lepicContactInvoice(lepic.ContactInvoiceView(slateId: 's2', contactId: 'c1', amount: BigInt.one, receivedAtMs: 0, sameAmount: const [])).message, isNull);
   });
 }

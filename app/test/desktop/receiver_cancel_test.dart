@@ -3,6 +3,7 @@
 // it) is a toast that leaves the row. The send cancel keeps its words.
 import 'dart:io';
 
+import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
@@ -31,7 +32,9 @@ class _Desk extends MockDeskWallet {
   }
 }
 
-Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false}) => Tx(
+final _now = DateTime(2026, 10, 25, 12);
+
+Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false, DateTime? created, bool senderPosted = false}) => Tx(
   id: 77,
   slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
   direction: incoming ? TxDirection.received : TxDirection.sent,
@@ -39,8 +42,9 @@ Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable
   method: method,
   amount: 250000000,
   fee: incoming ? 0 : 7000000,
-  created: DateTime(2026, 10, 20),
+  created: created ?? DateTime(2026, 10, 20),
   counterparty: 'esAlice@epicbox.example',
+  senderPosted: senderPosted,
   cancellable: cancellable,
   fromBackup: fromBackup,
   notPosted: notPosted,
@@ -50,7 +54,7 @@ Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
   tester.view.physicalSize = const Size(900, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(desk)]);
+  final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(desk), deskClockProvider.overrideWithValue(() => _now)]);
   addTearDown(container.dispose);
   await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
   await tester.pumpWidget(
@@ -68,6 +72,12 @@ Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
 
 Finder get _cancelButton => find.widgetWithText(EButton, 'Cancel');
 
+/// Unmounts the detail and lets Riverpod's auto-dispose timer run before the test ends.
+Future<void> _end(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(milliseconds: 1));
+}
+
 void main() {
   group('the Cancel button', () {
     testWidgets('is offered for an incoming payment the core can cancel', (tester) async {
@@ -84,6 +94,7 @@ void main() {
       expect(_cancelButton, findsNothing);
       await _pump(tester, _tx(incoming: true, state: TxState.cancelled), _Desk());
       expect(_cancelButton, findsNothing);
+      await _end(tester);
     });
 
     testWidgets('a send only while it waits for the recipient', (tester) async {
@@ -112,6 +123,43 @@ void main() {
     }
   });
 
+  // The owner, 2026-10-25: once this wallet signed and returned its half, the sender can post at
+  // any time, so Cancel waits out receiveCancelHold and any sender report (models.dart).
+  group('the hold on an incoming payment', () {
+    Tx waiting({required Duration ago, bool senderPosted = false}) =>
+        _tx(incoming: true, state: TxState.waitingRecipient, created: _now.subtract(ago), senderPosted: senderPosted);
+
+    testWidgets('inside the hold: no Cancel, the status box says when it comes', (tester) async {
+      await _pump(tester, waiting(ago: const Duration(minutes: 5)), _Desk());
+      expect(_cancelButton, findsNothing);
+      expect(find.byKey(const ValueKey('tx-cancel-hold')), findsOneWidget);
+      expect(find.text('Accepted 5 minutes ago. Cancel becomes possible in 10 minutes if the sender has not posted it.'), findsOneWidget);
+      await _end(tester);
+    });
+
+    testWidgets('after the hold: a quiet Cancel, with what it is for', (tester) async {
+      await _pump(tester, waiting(ago: const Duration(minutes: 40)), _Desk());
+      expect(_cancelButton, findsOneWidget);
+      expect(tester.widget<EButton>(_cancelButton).kind, EBtnKind.ghost);
+      expect(find.text('Accepted 40 minutes ago. Cancel only if it never arrives: the wallet checks the network first.'), findsOneWidget);
+      await _end(tester);
+    });
+
+    testWidgets('while the sender reports it posted: no Cancel, the line says so', (tester) async {
+      await _pump(tester, waiting(ago: const Duration(minutes: 40), senderPosted: true), _Desk());
+      expect(_cancelButton, findsNothing);
+      expect(find.text('Cancel is not offered while the sender reports it posted.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tx-sender-posted')), findsOneWidget);
+      await _end(tester);
+    });
+
+    testWidgets('a send keeps its red Cancel', (tester) async {
+      await _pump(tester, _tx(incoming: false, state: TxState.waitingRecipient, created: _now.subtract(const Duration(minutes: 2))), _Desk());
+      expect(tester.widget<EButton>(_cancelButton).kind, EBtnKind.danger);
+      expect(find.byKey(const ValueKey('tx-cancel-hold')), findsNothing);
+    });
+  });
+
   group('the dialog', () {
     testWidgets('for an incoming payment speaks of the payment and the node check', (tester) async {
       final desk = _Desk();
@@ -119,10 +167,12 @@ void main() {
       await tester.tap(_cancelButton);
       await tester.pumpAndSettle();
       expect(find.text('Cancel this payment?'), findsOneWidget);
-      expect(find.textContaining('leaves your balance'), findsOneWidget);
+      // The phone's words: never spendable, so nothing "leaves your balance".
+      expect(find.textContaining('leaves your balance'), findsNothing);
+      expect(find.textContaining('may already have posted'), findsOneWidget);
       expect(find.textContaining('asks the node first'), findsOneWidget);
-      expect(find.textContaining('pool or a block'), findsOneWidget);
-      expect(find.textContaining('may still arrive'), findsOneWidget);
+      expect(find.textContaining('posts it later, it still arrives'), findsOneWidget);
+      expect(find.textContaining('week'), findsNothing);
       expect(find.textContaining('locked amount'), findsNothing);
       await tester.tap(find.text('Keep'));
       await tester.pumpAndSettle();
@@ -144,7 +194,7 @@ void main() {
   });
 
   group('the result', () {
-    testWidgets('a refusal shows the toast and leaves the row', (tester) async {
+    testWidgets('a refusal is news, not an error: the info toast, and the row stays', (tester) async {
       final desk = _Desk(refuse: true);
       await _pump(tester, _tx(incoming: true), desk);
       await tester.tap(_cancelButton);
@@ -152,10 +202,10 @@ void main() {
       await tester.tap(find.text('Cancel payment'));
       await tester.pumpAndSettle();
       expect(desk.cancelled, [77]);
-      expect(find.text('Not cancelled'), findsOneWidget);
-      expect(find.text(cancelRefusedText), findsOneWidget);
+      expect(find.text('Not cancelled: the network already has this payment. It completes when the blockchain confirms it.'), findsOneWidget);
+      expect(find.text(cancelRefusedText), findsNothing, reason: 'not the red error toast');
       expect(find.text('Transaction cancelled'), findsNothing);
-      expect(_cancelButton, findsOneWidget, reason: 'the payment is still there to try again');
+      expect(_cancelButton, findsNothing, reason: 'the node has it: Cancel stays away for this visit');
     });
 
     testWidgets('a cancel that goes through says so', (tester) async {
@@ -167,6 +217,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(desk.cancelled, [77]);
       expect(find.text('Transaction cancelled'), findsOneWidget);
+    });
+
+    testWidgets('a cancelled receive says a late post still arrives; a cancelled send does not', (tester) async {
+      await _pump(tester, _tx(incoming: true, state: TxState.cancelled), _Desk());
+      expect(find.text('Cancelled. If the sender posts it later, it still arrives.'), findsOneWidget);
+      await _pump(tester, _tx(incoming: false, state: TxState.cancelled), _Desk());
+      expect(find.text('Cancelled.'), findsOneWidget);
+      expect(find.textContaining('still arrives'), findsNothing);
     });
   });
 

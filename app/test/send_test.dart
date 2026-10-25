@@ -16,7 +16,7 @@ import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/centered_body.dart';
 import 'package:epic_wallet/src/ui/common.dart';
-import 'package:epic_wallet/src/ui/contact_sheet.dart';
+import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
@@ -248,7 +248,7 @@ class _Harness {
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(
             sendPinStore()
-              ..values['app.payment_prefs'] = PaymentPrefs(direct: direct).encode(),
+              ..values['app.payment_prefs'] = PaymentPrefs(linkHttp: direct, linkTor: direct).encode(),
           ),
           slateFilesProvider.overrideWithValue(files),
           qrScannerProvider.overrideWithValue(scanner),
@@ -298,6 +298,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
   await answerPin(tester);
+}
+
+/// The contact form's first address field, whose label follows the kind typed into it.
+Future<void> _enterAddress(WidgetTester tester, String text) async {
+  await tester.enterText(find.byKey(contactAddressFieldKey(0)), text);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _enter(WidgetTester tester, String label, String text) async {
@@ -355,7 +361,7 @@ Future<void> _toReview(
 }
 
 /// The payment file route, from the first step.
-Future<void> _toFile(WidgetTester tester) => _tap(tester, find.text('File'));
+Future<void> _toFile(WidgetTester tester) => _tap(tester, find.text('Direct · File'));
 
 String _fieldText(WidgetTester tester, String label) => tester
     .widget<TextField>(find.widgetWithText(TextField, label))
@@ -766,7 +772,7 @@ void main() {
         expect(find.textContaining('cancels by itself'), findsNothing);
         await _tap(tester, find.text('What if it never finishes?'));
         expect(
-          find.textContaining('If it is still not completed after 14 days'),
+          find.textContaining('If it is still not completed after 1 day'),
           findsOneWidget,
         );
 
@@ -781,14 +787,14 @@ void main() {
         // Known now: the offer is gone and the steps name him.
         expect(find.text('Save as contact'), findsNothing);
         expect(find.text('Sent to Bob'), findsOneWidget);
-        expect(find.text("Waiting for Bob's wallet"), findsOneWidget);
+        expect(find.text('Waiting for Bob’s wallet'), findsOneWidget);
       },
     );
 
     testWidgets('an incomplete wallet URL is refused in plain words', (
       tester,
     ) async {
-      final h = _Harness();
+      final h = _Harness(direct: true);
       await h.pump(tester, _sendTab());
       await _enter(tester, _address, 'https://');
       await _tap(tester, _continue);
@@ -1542,23 +1548,23 @@ void main() {
       expect(find.text('Enter their address.'), findsOneWidget);
 
       await _enter(tester, 'Name', 'Bob');
-      await _enter(tester, 'Address', 'nonsense');
+      await _enterAddress(tester, 'nonsense');
       await _tap(tester, find.text('Save contact'));
       expect(find.textContaining('Use an Epicbox address'), findsOneWidget);
 
-      await _enter(tester, 'Address', ' $_bob ');
+      await _enterAddress(tester, ' $_bob ');
       await _tap(tester, find.text('Save contact'));
       expect(find.text('Bob'), findsOneWidget);
 
       // With contacts, Add is the app bar's icon.
       await _tap(tester, find.byTooltip('Add contact'));
       await _enter(tester, 'Name', 'Carol');
-      await _enter(tester, 'Address', _bob);
+      await _enterAddress(tester, _bob);
       expect(
         find.text('This address is already saved as Bob.'),
         findsOneWidget,
       );
-      await _enter(tester, 'Address', _carol);
+      await _enterAddress(tester, _carol);
       expect(find.textContaining('already saved'), findsNothing);
       await _tap(tester, find.text('Save contact'));
       expect(find.text('Carol'), findsOneWidget);
@@ -1568,9 +1574,9 @@ void main() {
       expect(find.text('Bob'), findsNothing);
       await _enter(tester, 'Name or address', '');
 
-      // A tap opens the contact's sheet; Edit opens the form.
+      // A tap opens the contact's page; Edit opens the form.
       await _tap(tester, find.text('Bob'));
-      await _tap(tester, find.byKey(contactSheetEditKey));
+      await _tap(tester, find.byKey(contactPageEditKey));
       expect(find.text('Edit contact'), findsOneWidget);
       await _enter(tester, 'Name', 'Robert');
       await _tap(tester, find.text('Save contact'));
@@ -1578,7 +1584,8 @@ void main() {
       expect(find.text('Bob'), findsNothing);
 
       await _tap(tester, find.text('Robert'));
-      await _tap(tester, find.byKey(contactSheetDeleteKey));
+      await _tap(tester, find.byKey(contactPageMoreKey));
+      await _tap(tester, find.byKey(contactPageDeleteKey));
       expect(find.text('Delete Robert?'), findsOneWidget);
       await _tap(
         tester,
@@ -1640,7 +1647,8 @@ void main() {
       final h = _AppHarness(advanced: true);
       await h.pumpUnlocked(tester);
       await h.open(tester, _receiveTab());
-      await _tap(tester, find.text('File'));
+      // The tab's label may break at its " · "; its tooltip keeps the whole name.
+      await _tap(tester, find.descendant(of: find.byKey(receiveTabsKey), matching: find.byTooltip('Direct · File')));
       await _tap(tester, find.text('Open file'));
       expect(h.container.read(autoLockHoldProvider), 1);
       await h.awayAndBack(tester, const Duration(minutes: 10));
@@ -2198,7 +2206,7 @@ void main() {
       expect(h.files.saved.single.json, h.session.responseSlate.json);
     });
 
-    testWidgets('the file screen waits for the core, and refuses invoices', (
+    testWidgets('the file screen waits for the core; a request while Invoices is off says they are experimental', (
       tester,
     ) async {
       final h = _Harness();
@@ -2207,7 +2215,7 @@ void main() {
         slateId: 'invoice',
         amount: _epic(4),
         fee: BigInt.zero,
-        stage: SlateStage.invoice,
+        stage: SlateStage.request,
       );
       final gate = h.service.inspectGate = Completer<void>();
       await h.pump(
@@ -2225,7 +2233,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Reading the file'), findsNothing);
       expect(
-        find.text('Payment requests (invoices) are not supported yet.'),
+        find.text('Invoices are experimental'),
         findsOneWidget,
       );
       expect(find.text('Accept payment'), findsNothing);
@@ -2241,7 +2249,7 @@ void main() {
     ) async {
       final off = _Harness();
       await off.pump(tester, _sendTab());
-      expect(find.text('File'), findsOneWidget);
+      expect(find.text('Direct · File'), findsOneWidget);
       expect(find.text('Link'), findsNothing);
       expect(find.text('Other ways to send'), findsNothing);
 
@@ -2249,7 +2257,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       final on = _Harness(direct: true);
       await on.pump(tester, _sendTab());
-      expect(find.text('File'), findsOneWidget);
+      expect(find.text('Direct · File'), findsOneWidget);
       expect(find.text('Link'), findsOneWidget);
       await _enter(tester, _address, 'http://203.0.113.5:3415');
       await _tap(tester, _continue);

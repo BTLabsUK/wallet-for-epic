@@ -2,7 +2,6 @@
 // the requests in the Invoices list, the request block in a transaction's details, withdraw
 // with its confirm, and the notices of each issuer event. Nothing on this side pays.
 
-import 'package:epic_wallet/src/contacts.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -12,7 +11,6 @@ import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
-import 'package:epic_wallet/src/ui/file_exchange_help.dart';
 import 'package:epic_wallet/src/ui/home_parts.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart';
@@ -28,6 +26,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/experimental.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider, pairingOnProvider;
 
 BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
@@ -96,7 +96,7 @@ class _Harness {
 
   DateTime now = DateTime(2026, 10, 5, 12);
   final session = FakeWalletSession(summary: _summary);
-  final store = MemorySecretStore();
+  final store = MemorySecretStore()..values[phoneAdvancedPrefsKey] = phoneExperimentalOn;
   final files = FakeSlateFiles();
   late final service = FakeWalletService(session: session);
   final copied = <String>[];
@@ -124,7 +124,7 @@ class _Harness {
 
   /// One request to the payer, as the form sends it.
   Future<IssuedInvoice> issue({num amount = 2.5, String? message}) => session
-      .issueInvoice(amount: _epic(amount), address: _payer, message: message);
+      .issueToContact(amount: _epic(amount), address: _payer, message: message);
 
   Future<void> pump(
     WidgetTester tester,
@@ -158,6 +158,9 @@ class _Harness {
         overrides: [
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
+          // On from the first frame, before the stored settings load.
+          pairingOnProvider.overrideWithValue(true),
+          invoicesOnProvider.overrideWithValue(true),
           biometricStoreProvider.overrideWithValue(MemoryBiometricStore()),
           updatePlatformProvider.overrideWithValue(null),
           priceSourceProvider.overrideWithValue(_NoPrice()),
@@ -180,20 +183,31 @@ class _Harness {
     await tester.pumpAndSettle();
   }
 
-  /// Fills the form and taps Request.
+  /// [_payer] as a verified paired contact named [name] whose wallet pays requests.
+  PairingRecord pairPayer({String name = 'Alice'}) =>
+      session.pairing.seedPaired(name: name, paymentsAddress: _payer);
+
+  /// Picks [name] under To.
+  Future<void> pick(WidgetTester tester, {String name = 'Alice'}) async {
+    await tester.tap(find.byKey(requestPayerKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(name)));
+    await tester.pumpAndSettle();
+  }
+
+  /// Fills the form and taps Send request.
   Future<void> request(
     WidgetTester tester, {
-    String? payer,
     String amount = '2.5',
     String message = '',
   }) async {
-    await tester.enterText(find.byKey(requestPayerKey), payer ?? _payer);
+    await pick(tester);
     await tester.enterText(find.byKey(requestAmountKey), amount);
     if (message.isNotEmpty) {
       await tester.enterText(find.byKey(requestMessageKey), message);
     }
     await tester.pump();
-    await tester.tap(find.text(_l.invoicesSendRequest));
+    await tester.tap(find.text(_l.reqNewSend));
     await tester.pumpAndSettle();
   }
 }
@@ -228,91 +242,59 @@ void main() {
       await tester.ensureVisible(find.text(_l.receiveRequestTitle));
       await tester.tap(find.text(_l.receiveRequestTitle));
       await tester.pumpAndSettle();
-      expect(find.text(_l.requestTitle), findsOneWidget);
-      expect(find.text(_l.requestStepTrust), findsOneWidget);
-      expect(find.text(_l.requestStepAddress), findsOneWidget);
+      expect(find.text(_l.reqNewTitle), findsOneWidget);
+      expect(find.text(_l.reqNewLead), findsOneWidget);
     });
   });
 
   group('form', () {
-    testWidgets('shows the own address in full, with copy and share', (
+    testWidgets('without a paired payer: says so, and the file is the choice (DESIGN 3.2)', (
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
-      expect(find.text(_own), findsOneWidget);
-      await tester.tap(find.byTooltip(_l.commonCopy));
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
+      expect(find.text(_l.reqNoPayers), findsOneWidget);
+      expect(find.text(_l.reqToFile), findsOneWidget);
+      expect(find.text(_l.reqNewSend), findsNothing);
+      await tester.enterText(find.byKey(requestAmountKey), '2.5');
+      await tester.pump();
+      await tester.tap(find.byKey(requestSaveFileKey));
       await tester.pumpAndSettle();
-      expect(h.copied, [_own]);
-      await tester.tap(find.byTooltip(_l.commonShare));
-      // The share card renders through the engine, which fake time does not move.
-      for (var i = 0; i < 100 && h.files.sharedImages.isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-      expect(h.files.sharedImages.single.text, _own);
+      // The request file, to save or share (DESIGN §3.2).
+      expect(find.text(_l.reqFileTitle), findsOneWidget);
+      await tester.tap(find.text(_l.slateSaveToDevice));
+      await tester.pumpAndSettle();
+      expect(h.files.saved, hasLength(1));
+      expect(_notice(tester), _l.slateSaved(h.files.saved.single.name));
     });
 
-    testWidgets('checks the payer and the amount before sending', (
+    testWidgets('a wallet that asks paired contacts only offers no file', (tester) async {
+      final h = _Harness()..pairPayer();
+      h.session.requestFilesSupported = false;
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
+      expect(find.byKey(requestSaveFileKey), findsNothing);
+      expect(find.text(_l.reqNewLeadContacts), findsOneWidget);
+      expect(find.text(_l.reqNewLead), findsNothing);
+    });
+
+    testWidgets('a contact not verified is not offered under To', (tester) async {
+      final h = _Harness();
+      h.session.pairing.seedPaired(name: 'Tom', state: PairingState.paired, paymentsAddress: _payer);
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
+      expect(find.text(_l.reqNoPayers), findsOneWidget);
+    });
+
+    testWidgets('asks for the payer and the amount before sending', (
       tester,
     ) async {
-      final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
-      await tester.tap(find.text(_l.invoicesSendRequest));
+      final h = _Harness()..pairPayer();
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
+      await tester.tap(find.text(_l.reqNewSend));
       await tester.pumpAndSettle();
-      expect(find.text(_l.requestPayerMissing), findsOneWidget);
+      expect(find.text(_l.reqPickContact), findsWidgets);
       expect(find.text(_l.sendAmountZero), findsOneWidget);
-
-      await h.request(tester, payer: 'not an address');
-      expect(
-        find.text(_l.contactsAddressInvalid('es5x…@epicbox.epiccash.com')),
-        findsOneWidget,
-      );
-
-      await h.request(tester, payer: _own);
-      expect(find.text(_l.requestPayerOwn), findsOneWidget);
-      await h.request(tester, payer: await h.session.invoiceAddress());
-      expect(find.text(_l.requestPayerOwn), findsOneWidget);
-
       await h.request(tester, amount: '0');
       expect(find.text(_l.sendAmountZero), findsOneWidget);
-      expect(h.session.issuedRequests, isEmpty);
-    });
-
-    testWidgets('warns before Request when the payer cannot pay requests', (
-      tester,
-    ) async {
-      final h = _Harness();
-      final known = _address('L');
-      final stock = _address('S');
-      h.session.peerCapabilities
-        ..[epicboxKey(known)] = PeerCapability.lepic
-        ..[epicboxKey(stock)] = PeerCapability.noInvoices;
-      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
-      Future<void> payer(String text) async {
-        await tester.enterText(find.byKey(requestPayerKey), text);
-        await tester.pumpAndSettle();
-      }
-
-      // Unknown and LEPIC payers say nothing, nor does an address still being typed.
-      await payer(_payer);
-      expect(find.byKey(requestNoInvoicesKey), findsNothing);
-      await payer(known);
-      expect(find.byKey(requestNoInvoicesKey), findsNothing);
-      await payer(stock.substring(0, 20));
-      expect(find.byKey(requestNoInvoicesKey), findsNothing);
-      await payer(stock);
-      expect(find.byKey(requestNoInvoicesKey), findsOneWidget);
-      expect(find.text(_l.requestPayerNoInvoices), findsOneWidget);
-      expect(_l.requestPayerNoInvoices, contains('payment file'));
-      // It offers the payment file instead.
-      await tester.tap(find.text(_l.fileHelpTitle));
-      // The explainer animates without end, so time is moved by hand.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(FileExchangeHelp), findsOneWidget);
       expect(h.session.issuedRequests, isEmpty);
     });
 
@@ -320,7 +302,7 @@ void main() {
       tester,
     ) async {
       final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
       // Three bytes each: 90 of them would be 270.
       await tester.enterText(find.byKey(requestMessageKey), '€' * 85);
       await tester.pump();
@@ -331,27 +313,25 @@ void main() {
       expect(field.controller!.text, '€' * 85, reason: 'refused, not cut');
     });
 
-    testWidgets('requests, says so, and opens the request in the list', (
+    testWidgets('requests from the paired contact, says so, and opens the request in the list', (
       tester,
     ) async {
-      final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
+      final h = _Harness()..pairPayer();
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
       await h.request(tester, message: 'Dinner on Friday');
       expect(h.session.issuedRequests.single, (
         amount: _epic(2.5),
         to: _payer,
         message: 'Dinner on Friday',
       ));
-      expect(_notice(tester), _l.requestSentNotice(shortAddress(_payer)));
+      expect(_notice(tester), _l.reqSent('Alice'));
       expect(_noticeLevel(tester), NoticeLevel.success);
       expect(find.text(_l.invoicesTitle), findsOneWidget);
-      // Opened on Sent, where the new request is.
       final segments = tester.widget<SegmentedButton<InvoicesSegment>>(
         find.byKey(invoicesSegmentsKey),
       );
       expect(segments.selected, {InvoicesSegment.sent});
       expect(find.text(epicText(_l, _epic(2.5))), findsOneWidget);
-      expect(_rich(_l.invoiceTimeLeftHours(24, 0)), findsOneWidget);
       // Nothing leaves the wallet, so no PIN.
       expect(find.text(_l.invoicePinReason), findsNothing);
       expect(h.session.invoicePayments, 0);
@@ -360,50 +340,30 @@ void main() {
     testWidgets('sums up the request above Send request once it is complete', (
       tester,
     ) async {
-      final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
+      final h = _Harness()..pairPayer();
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
       expect(find.byKey(requestSummaryKey), findsNothing);
-      await tester.enterText(find.byKey(requestPayerKey), _payer);
+      await h.pick(tester);
       await tester.enterText(find.byKey(requestAmountKey), '2.5');
       await tester.pump();
       expect(
-        find.text(
-          _l.invoicesRequestSummary(
-            shortAddress(_payer),
-            epicExact(_l, _epic(2.5)),
-          ),
-        ),
+        find.text(_l.invoicesRequestSummary('Alice', epicExact(_l, _epic(2.5)))),
         findsOneWidget,
       );
-      await tester.enterText(find.byKey(requestPayerKey), 'nonsense');
-      await tester.pump();
-      expect(find.byKey(requestSummaryKey), findsNothing);
-    });
-
-    testWidgets('names a contact as the payer', (tester) async {
-      final h = _Harness();
-      await h.pump(tester, const InvoiceRequestScreen());
-      await h
-          .container(tester)
-          .read(contactsProvider.notifier)
-          .save(Contact(id: '', name: 'Alice', address: _payer));
-      await h.request(tester);
-      expect(_notice(tester), _l.requestSentNotice('Alice'));
-      expect(find.text('Alice'), findsOneWidget);
     });
 
     testWidgets('a request the relay did not take stays on the form', (
       tester,
     ) async {
-      final h = _Harness();
+      final h = _Harness()..pairPayer();
       h.session.issueError = const WalletError(
         kind: WalletErrorKind.transportFailed,
         message: 'relay closed the socket',
       );
-      await h.pump(tester, const InvoiceRequestScreen());
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
       await h.request(tester);
       expect(_noticeLevel(tester), NoticeLevel.error);
-      expect(find.text(_l.requestTitle), findsOneWidget);
+      expect(find.text(_l.reqNewTitle), findsOneWidget);
       expect(h.session.issuedRequests, isEmpty);
     });
   });

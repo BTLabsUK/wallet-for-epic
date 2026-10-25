@@ -21,6 +21,7 @@ import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
 import '../price.dart';
+import '../pairing_providers.dart' show invoicesShownProvider;
 import '../providers.dart';
 import '../settings.dart';
 import '../slate_files.dart';
@@ -39,6 +40,7 @@ import 'launch_screen.dart';
 import 'licences_screen.dart';
 import 'network_menu.dart';
 import 'net_block.dart';
+import 'payment_gate.dart' show pendingEpicboxSends;
 import 'network_status.dart';
 import 'home_parts.dart' show outputsShown;
 import 'outputs_screen.dart';
@@ -50,6 +52,7 @@ import 'server_picker.dart' show showEpicboxPicker, showNodePicker;
 import 'settings_history.dart';
 import 'settings_invoices.dart';
 import 'settings_pin.dart';
+import 'settings_screen.dart' show openPrivacySettings;
 import 'status.dart' show serverHost;
 import 'theme/advanced.dart';
 import 'theme/brand.dart' show BrandLockup, BrandVariant;
@@ -142,6 +145,8 @@ String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) 
   AdvancedFeature.builtInNode => l.advBuiltInNode,
   AdvancedFeature.logs => l.advLogs,
   AdvancedFeature.transactionFiles => l.advTransactionFiles,
+  AdvancedFeature.pairing => l.expPairing,
+  AdvancedFeature.invoices => l.expInvoices,
 };
 
 /// A network mode's name.
@@ -170,18 +175,22 @@ Key settingsSectionKey(SettingsSection section) =>
     ValueKey('settings-section-${section.name}');
 
 /// Opens [section]'s page over the current route.
-Future<void> openSettingsSection(BuildContext context, SettingsSection section) =>
+Future<void> openSettingsSection(BuildContext context, SettingsSection section, {bool toExperimental = false}) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsSectionScreen(section: section),
+        builder: (_) => SettingsSectionScreen(section: section, toExperimental: toExperimental),
       ),
     );
 
 /// One group's page: its rows under the group's title, with the actions they need.
 class SettingsSectionScreen extends ConsumerStatefulWidget {
-  const SettingsSectionScreen({super.key, required this.section});
+  const SettingsSectionScreen({super.key, required this.section, this.toExperimental = false});
 
   final SettingsSection section;
+
+  /// Advanced opened from an "experimental" sheet: scrolled to the Pairing and Invoices
+  /// switches, not its top.
+  final bool toExperimental;
 
   @override
   ConsumerState<SettingsSectionScreen> createState() =>
@@ -190,11 +199,39 @@ class SettingsSectionScreen extends ConsumerStatefulWidget {
 
 class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
   bool _busy = false;
+  final _scroll = ScrollController();
+  final _experimentalKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.toExperimental) WidgetsBinding.instance.addPostFrameCallback((_) => _showExperimental());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The group sits near the end of a lazy list: towards the end first, so it is built, then
+  /// it to the top.
+  void _showExperimental([int tries = 0]) {
+    if (!mounted || !_scroll.hasClients) return;
+    final at = _experimentalKey.currentContext;
+    if (at == null) {
+      if (tries > 2) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showExperimental(tries + 1));
+      return;
+    }
+    Scrollable.ensureVisible(at, alignment: 0);
+  }
 
   /// Transactions rows shown once stay while the page is open: a setting never disappears
-  /// because it was changed (Split change back on, Direct off without Tor).
+  /// because it was changed (Split change back on, Link · Tor off without Tor).
   bool _txDefaultsShown = false;
-  bool _txDirectShown = false;
+  bool _txTorShown = false;
   bool _txFileShown = false;
 
   void _say(String message, {required NoticeLevel level}) {
@@ -470,6 +507,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             constraints: const BoxConstraints(maxWidth: 600),
             child: Builder(
               builder: (context) => ListView(
+              controller: _scroll,
               padding: DockSlack.pad(context, const EdgeInsets.only(top: 8, bottom: 24)),
               children: [
                 if (!scan.running && scan.error != null)
@@ -626,7 +664,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final scan = ref.watch(scanProvider);
     final demo = ref.watch(demoModeProvider);
     // Invoices only on a core that has them; until then no entry at all.
-    final invoices = ref.watch(sessionProvider)?.supportsInvoices ?? false;
+    final invoices = ref.watch(invoicesShownProvider);
     final outputs = walletOpen ? ref.watch(walletOutputsProvider).value : null;
     final outputsSubtitle = outputs == null
         ? null
@@ -661,9 +699,10 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           leading: const Icon(Icons.request_quote_outlined),
           title: TitleWithHint(
             l.settingsInvoices,
-            hint: l.settingsInvoicesSubtitle,
+            hint: l.invSetLead,
             icon: Icons.request_quote_outlined,
           ),
+          subtitle: Text(l.settingsInvoicesSubtitle),
           onTap: () => _push(const InvoiceSettingsScreen()),
         ),
       if (!demo) ...[
@@ -713,13 +752,46 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     ];
   }
 
-  /// Transactions: how payments are made. The methods Send and Receive offer (Epicbox is
-  /// always on), the one Send starts on, and, with Advanced › Send options, the defaults a
-  /// send uses (which outputs it spends and whether its change is split).
+  /// The wallet's transactions as last listed (Home's, else the session's own list); empty
+  /// when nothing answers.
+  Future<List<TxEntry>> _walletTransactions() async {
+    final home = ref.read(homeProvider).value;
+    if (home != null) return home.transactions;
+    try {
+      return await ref.read(sessionProvider)?.transactions(refresh: false) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// "Turn Epicbox off?" while [waiting] sends still wait for their replies over Epicbox.
+  Future<bool> _confirmEpicboxOff(int waiting) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l = context.l10n;
+        return AlertDialog(
+          title: Text(l.txEpicboxOffTitle),
+          content: Text(l.txEpicboxOffPending(waiting)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.txEpicboxOffAction)),
+          ],
+        );
+      },
+    );
+    return yes == true;
+  }
+
+  /// Transactions: how payments are made. The methods Send and Receive offer, one switch each,
+  /// grouped by family (Epicbox; Link › HTTP, Tor; Direct › QR Payment, File Transfer), the one
+  /// Send starts on, and, with Advanced › Send options, the defaults a send uses (which outputs
+  /// it spends and whether its change is split).
   List<Widget> _transactions(AppLocalizations l) {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final payments = s.payments;
     final torAvailable = ref.watch(phoneTorProvider.select(torShown));
+    final torOff = ref.watch(phoneTorProvider.select((t) => t.settled && !t.receiving));
     final t = context.tokens;
     // Send options on shows the defaults; one that is not at its default stays (never hide a
     // choice in use), as Outputs did before they moved here.
@@ -727,85 +799,110 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         s.advanced.has(AdvancedFeature.sendOptions) ||
         s.sendStrategy != SelectionStrategy.smallest ||
         !s.splitChange;
-    final showDirect = _txDirectShown |= torAvailable || payments.direct;
-    // The phone's methods: QR for everyone, File behind Advanced › Transaction files (a phone
-    // that has File on keeps the row, so it can still be turned off).
+    // Link · HTTP works on any phone (this Wi-Fi network); Link · Tor needs Tor, so where the
+    // app has none (and the switch is off) there is nothing to turn on.
+    final showTor = _txTorShown |= torAvailable || payments.linkTor;
+    // The phone's Direct methods: QR Payment for everyone, File Transfer behind Advanced ›
+    // Transaction files (a phone that has it on keeps the row, so it can still be turned off).
     final phone = ref.watch(phonePaymentsProvider);
     final loaded = ref.watch(appSettingsProvider).value != null;
     final showFile = !phone ||
         (_txFileShown |= loaded &&
-            (payments.file ||
+            (payments.directFile ||
                 s.advanced.has(AdvancedFeature.transactionFiles)));
-    final offered = [
-      for (final m in PayMethod.values)
-        if (payments.offers(m) && (phone || m != PayMethod.qr)) m,
-    ];
-    String methodName(PayMethod m) => switch (m) {
-      PayMethod.epicbox => l.methodEpicbox,
-      PayMethod.direct => l.methodLinkPayment,
-      PayMethod.qr => l.methodQr,
-      PayMethod.file => l.methodFile,
+    bool shown(MethodKind m) => switch (m) {
+      MethodKind.epicbox || MethodKind.linkHttp => true,
+      MethodKind.linkTor => showTor,
+      MethodKind.directQr => phone,
+      MethodKind.directFile => showFile,
     };
+    // Send starts on: the methods on, Link once for the family (the address picks HTTP or
+    // Tor), on the one Send would open on.
+    final start = payments.startMethod;
+    final offered = <MethodKind>[];
+    for (final m in payments.on) {
+      if (!shown(m)) continue;
+      if (m.family == MethodFamily.link) {
+        if (offered.any((o) => o.family == MethodFamily.link)) continue;
+        offered.add(start.family == MethodFamily.link ? start : m);
+      } else {
+        offered.add(m);
+      }
+    }
+    String startName(MethodKind m) =>
+        m.family == MethodFamily.link ? l.methodDirect : MethodIcons.fullName(l, m);
     Future<void> save(PaymentPrefs next) => _settings.setPayments(next);
+    // The last method on stays on: Send and Receive always keep a way. The switch does not
+    // move; the notice says why.
+    Future<void> set(MethodKind m, bool on) async {
+      if (!on && !payments.canTurnOff(m)) {
+        _say(l.txLastMethodNotice, level: NoticeLevel.warning);
+        return;
+      }
+      // Epicbox off while a send still waits for its reply over it: one confirm first.
+      if (!on && m == MethodKind.epicbox) {
+        final waiting = pendingEpicboxSends(await _walletTransactions());
+        if (!mounted || (waiting > 0 && !await _confirmEpicboxOff(waiting))) return;
+      }
+      await save(payments.withMethod(m, on));
+    }
+
+    Widget methodTile(MethodKind m) {
+      final (line, hint) = switch (m) {
+        MethodKind.epicbox => (l.txEpicboxLine, l.txEpicboxHint),
+        MethodKind.linkHttp => (l.txLinkHttpLine, l.txLinkHttpHint),
+        MethodKind.linkTor => (l.txLinkTorLine, l.txLinkTorHint),
+        MethodKind.directQr => (l.txQrLine, l.txQrHint),
+        MethodKind.directFile => (l.txFileLine, l.txFileHint),
+      };
+      return HintSwitchTile(
+        key: txMethodKey(m),
+        icon: MethodIcons.of(m),
+        title: MethodIcons.groupName(l, m),
+        sheetTitle: MethodIcons.fullName(l, m),
+        hint: hint,
+        subtitle: Text(line),
+        value: payments.offers(m),
+        onChanged: (on) => set(m, on),
+      );
+    }
+
     return [
       SettingsHeader(l.txMethodsHeader),
-      ListTile(
-        key: const ValueKey('tx-epicbox'),
-        leading: const Icon(EpicGlyphs.epicbox),
-        title: TitleWithHint(
-          l.methodEpicbox,
-          hint: l.txEpicboxHint,
-          icon: EpicGlyphs.epicbox,
-        ),
-        subtitle: Text(l.txAlwaysOn),
-      ),
-      // Direct needs Tor; where the app has none (and the switch is off) there is nothing to
-      // turn on.
-      if (showDirect)
-        HintSwitchTile(
-          key: const ValueKey('tx-direct'),
-          icon: EpicGlyphs.link,
-          title: l.methodLinkPayment,
-          hint: l.txDirectHint,
-          subtitle: Text(l.txDirectLine),
-          value: payments.direct,
-          onChanged: (on) => save(payments.copyWith(direct: on)),
-        ),
-      if (phone)
-        HintSwitchTile(
-          key: const ValueKey('tx-qr'),
-          icon: Icons.qr_code_2,
-          title: l.methodQr,
-          hint: l.txQrHint,
-          subtitle: Text(l.txQrLine),
-          value: payments.qr,
-          onChanged: (on) => save(payments.copyWith(qr: on)),
-        ),
-      if (showFile)
-        HintSwitchTile(
-          key: const ValueKey('tx-file'),
-          icon: Icons.description_outlined,
-          title: l.methodFile,
-          hint: l.txFileHint,
-          subtitle: Text(l.txFileLine),
-          value: payments.file,
-          onChanged: (on) => save(payments.copyWith(file: on)),
-        ),
-      // Only a choice when there is one: Epicbox alone is what Send opens on.
+      for (final f in MethodFamily.values) ...[
+        // Epicbox is a family of one: its row stands alone, its line under the switch.
+        if (f != MethodFamily.epicbox)
+          _MethodFamilyHeader(
+            f,
+            line: f == MethodFamily.link ? l.txFamilyLinkLine : l.txFamilyDirectLine,
+          ),
+        for (final m in MethodKind.values)
+          if (m.family == f && shown(m)) ...[
+            methodTile(m),
+            if (m == MethodKind.linkTor && payments.linkTor && torOff)
+              _TorNeededLine(onTap: () => openPrivacySettings(context)),
+          ],
+      ],
+      // Only a choice when there is one: a single method is what Send opens on.
       if (offered.length > 1) ...[
         SettingsHeader(l.txStartHeader),
-        RadioGroup<PayMethod>(
-          groupValue: payments.startMethod,
+        RadioGroup<MethodKind>(
+          groupValue: start,
           onChanged: (m) {
             if (m != null) save(payments.copyWith(defaultMethod: m));
           },
           child: Column(
             children: [
               for (final m in offered)
-                RadioListTile<PayMethod>(
-                  key: ValueKey('tx-start-${m.name}'),
+                RadioListTile<MethodKind>(
+                  key: txStartKey(m),
                   value: m,
-                  title: Text(methodName(m)),
+                  secondary: Icon(
+                    m.family == MethodFamily.link
+                        ? MethodIcons.family(MethodFamily.link)
+                        : MethodIcons.of(m),
+                  ),
+                  title: Text(startName(m)),
                 ),
             ],
           ),
@@ -912,6 +1009,19 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       value: adv.has(f),
       onChanged: (on) => _settings.setFeature(f, on),
     );
+    // Pairing and Invoices: on as the rule between them says; an Experimental tag on each.
+    Widget experimental(AdvancedFeature f, IconData icon, String title, String hint) => HintSwitchTile(
+      key: ValueKey('adv-${f.name}'),
+      icon: icon,
+      title: title,
+      hint: hint,
+      subtitle: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [EBadge(l.advExperimental)]),
+      ),
+      value: f == AdvancedFeature.pairing ? adv.pairingOn : adv.invoicesOn,
+      onChanged: (on) => _settings.setExperimental(f, on),
+    );
     Widget mode(NetworkMode m, String title, String line, {bool enabled = true}) =>
         RadioListTile<NetworkMode>(
           key: ValueKey('adv-mode-${m.name}'),
@@ -1016,22 +1126,28 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         value: adv.nodeFailover,
         onChanged: _settings.setNodeFailover,
       ),
-      // Experimental, so last; nothing where the phone cannot push.
+      // Experimental, so last: Pairing and Invoices (off by default), then push, nothing
+      // where the phone cannot push.
+      const SizedBox(height: 8),
+      SettingsHeader(l.advExperimental, key: _experimentalKey),
+      experimental(AdvancedFeature.pairing, Icons.handshake_outlined, l.expPairing, l.expPairingHint),
+      experimental(AdvancedFeature.invoices, Icons.request_quote_outlined, l.expInvoices, l.expInvoicesHint),
+      Padding(
+        key: const ValueKey('adv-exp-rule'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Text(
+          l.expNeedsPairing,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
+        ),
+      ),
       const PushNotificationsTile(),
       const Divider(height: 24),
       ListTile(
         key: const ValueKey('adv-reset'),
         leading: const Icon(Icons.visibility_off_outlined),
         title: Text(l.advReset),
-        enabled: adv.features.isNotEmpty,
-        onTap: adv.features.isEmpty
-            ? null
-            : () => _settings.setAdvanced(
-                AdvancedPrefs(
-                  networkMode: adv.networkMode,
-                  nodeFailover: adv.nodeFailover,
-                ),
-              ),
+        enabled: adv.shownFeatures.isNotEmpty,
+        onTap: adv.shownFeatures.isEmpty ? null : () => _settings.setAdvanced(adv.withoutShown()),
       ),
     ];
   }
@@ -1175,6 +1291,111 @@ class SettingsHeader extends StatelessWidget {
           title,
           style: theme.textTheme.titleSmall?.copyWith(
             color: theme.colorScheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A family's subhead inside Payment methods (Settings › Transactions): its glyph and name,
+/// and one line on what the family is, over its methods' switches.
+class _MethodFamilyHeader extends StatelessWidget {
+  const _MethodFamilyHeader(this.family, {required this.line});
+
+  final MethodFamily family;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    return Padding(
+      key: ValueKey('tx-family-${family.name}'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(MethodIcons.family(family), size: 18, color: t.dim),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    MethodIcons.familyName(context.l10n, family),
+                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(line, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The key of a method's switch on Settings › Transactions, for tests and the tour:
+/// `tx-epicbox`, `tx-http`, `tx-tor`, `tx-qr`, `tx-file`.
+Key txMethodKey(MethodKind m) => ValueKey('tx-${_txKeyName(m)}');
+
+/// The key of a "Send starts on" choice, for tests: Link is one (`tx-start-link`).
+Key txStartKey(MethodKind m) =>
+    ValueKey('tx-start-${m.family == MethodFamily.link ? 'link' : _txKeyName(m)}');
+
+String _txKeyName(MethodKind m) => switch (m) {
+  MethodKind.epicbox => 'epicbox',
+  MethodKind.linkHttp => 'http',
+  MethodKind.linkTor => 'tor',
+  MethodKind.directQr => 'qr',
+  MethodKind.directFile => 'file',
+};
+
+/// The key of the line under Link · Tor that Tor is off, for tests.
+const Key txTorNeededKey = ValueKey('tx-tor-needs-tor');
+
+/// Under the Link · Tor switch while it is on and Tor is off: "Needs Tor. Turn it on under
+/// Privacy & network." A tap opens Privacy & network, where the one Tor switch is.
+class _TorNeededLine extends StatelessWidget {
+  const _TorNeededLine({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = context.l10n.txLinkTorNeedsTor;
+    return Semantics(
+      key: txTorNeededKey,
+      button: true,
+      label: text,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          // Lined up with the switch's title, past its icon.
+          padding: const EdgeInsets.fromLTRB(56, 0, 16, 10),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, size: 16, color: t.info),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.info),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 18, color: t.info),
+            ],
           ),
         ),
       ),

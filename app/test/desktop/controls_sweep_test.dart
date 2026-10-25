@@ -13,6 +13,7 @@ import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/pairing_api.dart' show PairingApi;
 import 'package:epic_wallet/src/desktop/data/desk_node.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
@@ -38,10 +39,12 @@ final Map<RegExp, String> _allowed = {
   RegExp(r'^receive\|[\u{E000}-\u{10FFFF}]*$', unicode: true):
       'The header\'s method icons scroll to their panel; on these shots every panel is in view (receive_test checks the jump).',
   RegExp(r'^outputs\|Smallest spends '): 'A help icon: its text shows on hover and, pressed, in a toast.',
-  RegExp(r'^35[de]-dlg-tx-details-(add|edit)\|(Epicbox|Link|Link Payment · HTTP|Link Payment · Tor|File|Tor|Unknown)$'):
+  RegExp(r'^35[de]-dlg-tx-details-(add|edit)\|(Epicbox|Link|Link · HTTP|Link · Tor|Direct · File Transfer|Direct · File|File|Tor|Unknown)$'):
       'A method choice in the details dialog: only the segment\'s own look changes; tx_labels_test saves it.',
+  RegExp(r'^settingsReceiving\|Direct · (File Transfer|QR Payment)$'):
+      'The one method left on cannot be turned off: pressed, it says so in a toast (transactions_settings tests check it).',
   RegExp(r'^35-dlg-tx-proof\|Export$'): 'Behind DeskFeatures.paymentProofs (off): the dialog cannot be opened in the app.',
-  RegExp(r'^settingsHelp\|(Getting started|How Epic Cash works|Keeping the wallet safe|Nodes and Epicbox|When something goes wrong)$'):
+  RegExp(r'^settingsHelp\|(Getting started|How Epic Cash works|Keeping the wallet safe|Nodes and Epicbox|Pairing|When something goes wrong)$'):
       'A section chip scrolls to its section (help_test checks it); the sweep compares what is shown, not where.',
   RegExp(r'^21d-dlg-reuse-chain\|Use it$'): 'The mock lists a folder another program holds: its card is dimmed and says so, and cannot be picked.',
   RegExp(r'^25j-dlg-export-csv\|This year$'): 'Every mock payment is from this year, so the count stays; Last year changes it.',
@@ -67,6 +70,7 @@ const Set<String> _reads = {
   'torAddress',
   'isOnionAddress',
   'isEpicboxAddress',
+  'epicboxAddressOtherChain',
   'estimateFee',
   'estimateMax',
   'findRemoved',
@@ -77,10 +81,13 @@ const Set<String> _reads = {
 };
 
 /// The mock wallet, with every call recorded by name.
-class _Recorder implements DeskWalletApi {
+class _Recorder implements DeskWalletApi, MockBacked {
   _Recorder();
 
   final _m = MockDeskWallet(delay: Duration.zero);
+
+  @override
+  MockDeskWallet get mock => _m;
   final List<String> calls = [];
 
   @override
@@ -97,6 +104,10 @@ class _Recorder implements DeskWalletApi {
   Future<bool> setupPending(String id) => _m.setupPending(id);
   @override
   Future<void> setSetupPending(String id, bool pending) => _m.setSetupPending(id, pending);
+  @override
+  Future<bool> setupRestored(String id) => _m.setupRestored(id);
+  @override
+  Future<void> setSetupRestored(String id) => _r('setSetupRestored', () => _m.setSetupRestored(id));
   @override
   Future<void> selectWallet(String id) => _r('selectWallet', () => _m.selectWallet(id));
   @override
@@ -180,6 +191,9 @@ class _Recorder implements DeskWalletApi {
   @override
   bool isEpicboxAddress(String to) => _r('isEpicboxAddress', () => _m.isEpicboxAddress(to));
   @override
+  bool epicboxAddressOtherChain(String to) =>
+      _r('epicboxAddressOtherChain', () => _m.epicboxAddressOtherChain(to));
+  @override
   Future<int> estimateFee(int amount) => _r('estimateFee', () => _m.estimateFee(amount));
   @override
   Future<SendEstimate> estimateMax() => _r('estimateMax', _m.estimateMax);
@@ -207,7 +221,17 @@ class _Recorder implements DeskWalletApi {
   @override
   Future<ReceivedFile> receiveFile(String fileName) => _r('receiveFile', () => _m.receiveFile(fileName));
   @override
+  Future<ReceivedFile> receiveText(String text) => _r('receiveText', () => _m.receiveText(text));
+  @override
+  String get network => _m.network;
+  @override
+  Future<void> useNetwork(String network) => _r('useNetwork', () => _m.useNetwork(network));
+  @override
   Future<Tx> finalizeFile(String fileName) => _r('finalizeFile', () => _m.finalizeFile(fileName));
+  @override
+  Future<bool> isResponseText(String text) => _r('isResponseText', () => _m.isResponseText(text));
+  @override
+  Future<Tx> finalizeText(String text) => _r('finalizeText', () => _m.finalizeText(text));
   @override
   Future<void> cancelTx(int id) => _r('cancelTx', () => _m.cancelTx(id));
   @override
@@ -278,6 +302,12 @@ class _Recorder implements DeskWalletApi {
   // Invoices: hidden in the sweep (the prototype's screens have their own shots).
   @override
   bool get supportsInvoices => false;
+
+  @override
+  bool get supportsRequestFiles => false;
+
+  @override
+  int get sessionRevision => 0;
   @override
   Stream<InvoiceNotice> invoiceNotices() => const Stream.empty();
   @override
@@ -286,6 +316,14 @@ class _Recorder implements DeskWalletApi {
   Future<InvoiceBook> checkInvoices() => _r('checkInvoices', _m.checkInvoices);
   @override
   Future<IssuedRequest> requestPayment(PaymentRequestDraft draft) => _r('requestPayment', () => _m.requestPayment(draft));
+  @override
+  Future<RequestFileMade> requestFile({required int amount, String? message}) => _r('requestFile', () => _m.requestFile(amount: amount, message: message));
+  @override
+  Future<RequestFile?> readRequestFile(String path) => _r('readRequestFile', () => _m.readRequestFile(path));
+  @override
+  Future<RequestFile?> readRequestText(String text) => _r('readRequestText', () => _m.readRequestText(text));
+  @override
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password));
   @override
   Future<void> withdrawRequest(String slateId) => _r('withdrawRequest', () => _m.withdrawRequest(slateId));
   @override
@@ -303,17 +341,11 @@ class _Recorder implements DeskWalletApi {
   Future<void> cancelInvoicePayment(String slateId) => _r('cancelInvoicePayment', () => _m.cancelInvoicePayment(slateId));
   @override
   Future<SelfSend> spendCancelledToSelf(String slateId) => _r('spendCancelledToSelf', () => _m.spendCancelledToSelf(slateId));
+  // Pairing calls go to the pairing API, not through the recorder.
   @override
-  Future<String> rotateInvoiceAddress() => _r('rotateInvoiceAddress', _m.rotateInvoiceAddress);
-  @override
-  Future<void> trustSender(String address, String label, {String? contactId}) =>
-      _r('trustSender', () => _m.trustSender(address, label, contactId: contactId));
-  @override
-  Future<void> untrustSender(String address) => _r('untrustSender', () => _m.untrustSender(address));
+  PairingApi get pairing => _m.pairing;
   @override
   Future<void> setInvoiceExpiry(Duration expiry) => _r('setInvoiceExpiry', () => _m.setInvoiceExpiry(expiry));
-  @override
-  Future<PeerCapability> peerCapability(String address) => _r('peerCapability', () => _m.peerCapability(address));
 }
 
 /// One pressable control: its kind and label, found again by them on a fresh app.

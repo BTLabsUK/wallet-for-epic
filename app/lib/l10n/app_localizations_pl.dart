@@ -262,6 +262,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get txStatusWaitingSender => 'Czeka na nadawcę';
 
   @override
+  String get txStatusSenderPosted => 'Nadawca zgłasza publikację';
+
+  @override
   String txStatusConfirming(int count, int target) {
     return 'Potwierdzanie $count/$target';
   }
@@ -577,6 +580,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ta płatność została przyjęta. Zakończy się, gdy nadawca ją sfinalizuje i opublikuje w sieci.';
 
   @override
+  String get txDetailsSenderPosted =>
+      'Według nadawcy ta płatność została opublikowana w sieci. Zakończy się, gdy blockchain ją potwierdzi.';
+
+  @override
   String get txDetailsPublished =>
       'Opublikowano w sieci. Oczekiwanie na pierwsze potwierdzenie.';
 
@@ -680,22 +687,23 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsCancelledNotOnChain =>
-      'Płatność nie trafiła do sieci w ciągu 14 dni, więc portfel ją anulował. Przed ponownym wysłaniem sprawdź, czy odbiorca jej nie otrzymał.';
+      'Płatność nie trafiła do sieci na czas i została anulowana. Przed ponownym wysłaniem sprawdź, czy odbiorca jej nie otrzymał.';
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'Odbiorca nie odpowiedział w ciągu 14 dni, więc portfel anulował płatność. Nic nie zostało zapłacone, a środki są znów dostępne.';
+      'Odbiorca nie odpowiedział w ciągu 24 godzin, więc portfel anulował płatność. Nic nie zostało zapłacone, a środki są znów dostępne.';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'Odbiorca odpowiedział po upływie 14 dni, więc portfel anulował płatność, zamiast ją dokończyć. Nic nie zostało zapłacone, a środki są znów dostępne.';
+      'Odbiorca odpowiedział po upływie 24 godzin, więc portfel anulował płatność, zamiast ją dokończyć. Nic nie zostało zapłacone, a środki są znów dostępne.';
 
   @override
   String get txDetailsCancelledUndelivered =>
       'Nie udało się dostarczyć płatności do odbiorcy, więc portfel od razu ją anulował. Nic nie zostało wysłane, a środki są znów dostępne.';
 
   @override
-  String get txDetailsCancelledIncoming => 'Anulowano. Ta płatność nie dotrze.';
+  String get txDetailsCancelledIncoming =>
+      'Anulowano. Jeśli nadawca opublikuje płatność później, i tak dotrze.';
 
   @override
   String get txDetailsFromBackup =>
@@ -807,7 +815,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      'Nadawca może jeszcze dokończyć tę płatność. Jeśli zrobi to po anulowaniu, płatność nie będzie widoczna do czasu ponownego skanowania.';
+      'Nadawca mógł już opublikować tę płatność. Portfel najpierw pyta węzeł i anuluje tylko płatność, której sieć nie ma. Jeśli nadawca opublikuje ją później, i tak dotrze.';
 
   @override
   String get txDetailsCancelSendBody =>
@@ -1557,6 +1565,15 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get homeNoticeSenderPosted =>
+      'Według nadawcy płatność została opublikowana.';
+
+  @override
+  String homeNoticeSenderPostedAmount(String amount) {
+    return 'Według nadawcy opublikowano $amount.';
+  }
+
+  @override
   String get homeNoticeFinished =>
       'Płatność sfinalizowana. Oczekiwanie na potwierdzenia.';
 
@@ -1845,7 +1862,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get invoicesEmpty =>
-      'Brak oczekujących faktur. Gdy zaufany serwis wystawi ci fakturę, pojawi się tutaj. Nic nie zostanie zapłacone bez twojej zgody.';
+      'Żadne prośby nie czekają. Gdy sparowany kontakt, któremu zezwolisz, poprosi o zapłatę, prośba pojawi się tutaj i nic nie zostanie zapłacone bez twojej zgody.';
 
   @override
   String get invoicesUnnamedService => 'Serwis bez nazwy';
@@ -1871,15 +1888,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ta faktura nie jest już otwarta. Nic nie zostało zapłacone.';
 
   @override
-  String get invoiceReviewTitle => 'Sprawdź fakturę';
-
-  @override
   String invoiceReviewAsks(String service) {
     return 'Serwis $service prosi o zapłatę';
   }
 
   @override
-  String get invoiceReviewMessageLabel => 'Wiadomość od serwisu';
+  String invoiceReviewMessageLabel(String name) {
+    return 'Wiadomość od: $name';
+  }
 
   @override
   String get invoiceReviewNote =>
@@ -1951,6 +1967,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String invoiceDetailsConfirmed(String service) {
+    return 'Zapłacono. Sieć potwierdziła płatność dla $service.';
+  }
+
+  @override
   String invoiceDetailsReplyFailed(String service) {
     return 'Serwis $service nie otrzymał jeszcze twojej płatności. „Ponów” wyśle ją jeszcze raz, bez ponownego zatwierdzania.';
   }
@@ -1982,34 +2003,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get receiveRequestTitle => 'Poproś o płatność';
 
   @override
-  String get requestTitle => 'Poproś o płatność';
-
-  @override
-  String get requestStepsIntro =>
-      'Portfel płacącego musi przyjmować faktury. Przed prośbą:';
-
-  @override
-  String get requestStepTrust =>
-      '1. Płacący dodaje twój adres poniżej do swoich zaufanych serwisów.';
-
-  @override
-  String get requestStepAddress => '2. Płacący podaje ci swój adres do faktur.';
-
-  @override
-  String get requestYourAddress => 'Twój adres';
-
-  @override
-  String get requestPayerLabel => 'Adres do faktur płacącego';
-
-  @override
-  String get requestPayerMissing =>
-      'Wklej lub zeskanuj adres do faktur płacącego.';
-
-  @override
-  String get requestPayerOwn =>
-      'To jeden z twoich własnych adresów. Wpisz adres do faktur, który poda ci płacący.';
-
-  @override
   String get requestMessageLabel => 'Wiadomość do płacącego (opcjonalnie)';
 
   @override
@@ -2020,18 +2013,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get requestButton => 'Poproś';
 
   @override
-  String requestSentNotice(String payer) {
-    return 'Wysłano prośbę do: $payer.';
-  }
-
-  @override
   String get invoicesToPaySection => 'Do zapłaty';
 
   @override
   String get invoicesNoneToPay => 'Nic do zapłaty.';
-
-  @override
-  String get invoicesSentSection => 'Wysłane prośby';
 
   @override
   String get issuedPaid => 'Zapłacona';
@@ -2109,10 +2094,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get issuedDetailsBounced =>
       'Portfel płacącego nie obsługuje próśb o płatność i odesłał tę prośbę, więc została wycofana. Nic nie zapłacono. Poproś tę osobę, by zamiast tego wysłała ci płatność na twój adres lub jako plik płatności.';
-
-  @override
-  String get requestPayerNoInvoices =>
-      'Ten portfel odesłał już wcześniej prośbę: nie obsługuje próśb o płatność. Poproś tę osobę, by zamiast tego wysłała ci płatność na twój adres lub jako plik płatności.';
 
   @override
   String get txStatusWaitingPayer => 'Czeka na płacącego';
@@ -2808,10 +2789,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ta odpowiedź dotyczy innej płatności. Otwórz plik, który odbiorca odesłał dla tej wysyłki.';
 
   @override
-  String get slateInvoiceUnsupported =>
-      'Prośby o płatność (faktury) nie są jeszcze obsługiwane.';
-
-  @override
   String get slateNotTransactionFile => 'To nie jest plik transakcji.';
 
   @override
@@ -3137,7 +3114,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get methodArtLabelQr =>
-      'Płatność QR: kod przechodzi z jednego telefonu na drugi, obok';
+      'Bezpośrednio · Płatność QR: kod przechodzi z jednego telefonu na drugi, obok';
 
   @override
   String get methodSendQrTitle => 'Dla telefonu obok ciebie.';
@@ -3169,11 +3146,11 @@ class AppLocalizationsPl extends AppLocalizations {
       'Płatność QR pokazuje płatność jako animowany kod, który drugi telefon skanuje aparatem, a odpowiedź przyjmuje w ten sam sposób. Działa tylko między telefonami obok siebie, nie wymaga połączenia między portfelami, a kod sam się ukrywa po 40 sekundach. Dodaje Płatność QR do Wyślij i Odbierz.';
 
   @override
-  String get advTransactionFiles => 'Pliki transakcji';
+  String get advTransactionFiles => 'Przesyłanie pliku';
 
   @override
   String get advTransactionFilesHint =>
-      'Dodaje przełącznik Plik w Ustawienia › Transakcje: płać lub dostawaj zapłatę plikiem, który przekazujesz sam.';
+      'Dodaje Przesyłanie pliku w Ustawienia › Transakcje: płać lub dostawaj zapłatę plikiem, który przekazujesz sam.';
 
   @override
   String get sendQrTitle => 'Płatność QR';
@@ -3287,9 +3264,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contactsNameLabel => 'Nazwa';
 
   @override
-  String get contactsAddressLabel => 'Adres';
-
-  @override
   String contactsDuplicate(String name) {
     return 'Ten adres jest już zapisany jako $name.';
   }
@@ -3306,11 +3280,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String contactsUrlIncomplete(String example) {
     return 'Wpisz pełny URL portfela, np. $example';
-  }
-
-  @override
-  String contactsAddressInvalid(String example) {
-    return 'To nie jest prawidłowy adres. Prawidłowy wygląda tak: $example';
   }
 
   @override
@@ -3424,115 +3393,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsSectionInvoices => 'Faktury';
 
   @override
-  String get settingsInvoices => 'Adres do faktur i zaufane serwisy';
+  String get settingsInvoices => 'Faktury';
 
   @override
-  String get settingsInvoicesSubtitle =>
-      'Drugi adres, tylko do faktur, na który zaufane serwisy mogą je wystawiać. Wiadomości od kogokolwiek innego są odrzucane, a nic nie jest płacone, dopóki nie zatwierdzisz każdej faktury PIN-em. Jest oddzielny od twojego adresu do płatności.';
-
-  @override
-  String get invoiceSettingsTitle => 'Faktury';
-
-  @override
-  String get invoiceSettingsAddressTitle => 'Twój adres do faktur';
-
-  @override
-  String get invoiceSettingsAddressBody =>
-      'Podaj ten adres serwisowi, któremu ufasz, aby mógł wysyłać ci faktury. Jest oddzielny od twojego adresu do płatności.';
-
-  @override
-  String get invoiceSettingsQrLabel => 'Kod QR twojego adresu do faktur';
-
-  @override
-  String get invoiceSettingsAddressCopied => 'Skopiowano adres do faktur.';
-
-  @override
-  String get invoiceSettingsServicesTitle => 'Zaufane serwisy';
-
-  @override
-  String get invoiceSettingsNoServices =>
-      'Brak zaufanych serwisów. Faktury od innych nigdy do ciebie nie dotrą.';
-
-  @override
-  String get invoiceSettingsAddService => 'Dodaj serwis';
-
-  @override
-  String invoiceSettingsRemoveTooltip(String name) {
-    return 'Usuń $name';
-  }
-
-  @override
-  String invoiceSettingsRemoveTitle(String name) {
-    return 'Usunąć $name?';
-  }
-
-  @override
-  String get invoiceSettingsRemoveBody =>
-      'Ten serwis nie będzie mógł już wysyłać ci faktur. Dokonane płatności pozostają bez zmian.';
-
-  @override
-  String get invoiceSettingsKeep => 'Zostaw';
-
-  @override
-  String get invoiceSettingsRemoveConfirm => 'Usuń';
-
-  @override
-  String invoiceSettingsRemoved(String name) {
-    return '$name nie może już wysyłać ci faktur.';
-  }
-
-  @override
-  String get invoiceSettingsRotate => 'Utwórz nowy adres do faktur';
-
-  @override
-  String get invoiceSettingsRotateHint => 'Obecny przestanie działać.';
-
-  @override
-  String get invoiceSettingsRotateTitle => 'Utworzyć nowy adres do faktur?';
-
-  @override
-  String get invoiceSettingsRotateBody =>
-      'Obecny adres do faktur przestanie działać na zawsze. Każdy serwis, który wystawia ci faktury, potrzebuje nowego.';
-
-  @override
-  String get invoiceSettingsRotateConfirm => 'Utwórz nowy adres';
-
-  @override
-  String get invoiceSettingsRotated =>
-      'Nowy adres do faktur gotowy. Przekaż go swoim serwisom.';
-
-  @override
-  String invoiceSettingsDropped(int count) {
-    return 'Odrzucone w tej sesji (nieznani nadawcy): $count';
-  }
-
-  @override
-  String get invoiceSettingsAddTitle => 'Dodaj zaufany serwis';
-
-  @override
-  String get invoiceSettingsAddExplanation =>
-      'Zaufany serwis może wysyłać faktury na twój adres do faktur; wiadomości od innych są odrzucane. Nic nie zostanie zapłacone, dopóki nie zatwierdzisz każdej faktury PIN-em lub odciskiem palca.';
-
-  @override
-  String get invoiceSettingsLabelLabel => 'Nazwa';
-
-  @override
-  String get invoiceSettingsLabelMissing => 'Nadaj serwisowi nazwę.';
-
-  @override
-  String get invoiceSettingsServiceAddressLabel => 'Adres epicbox serwisu';
-
-  @override
-  String get invoiceSettingsAddressMissing =>
-      'Wklej lub zeskanuj adres, który pokazuje serwis.';
-
-  @override
-  String get invoiceSettingsAddButton => 'Dodaj serwis';
-
-  @override
-  String invoiceSettingsAdded(String name) {
-    return '$name może teraz wysyłać ci faktury.';
-  }
+  String get settingsInvoicesSubtitle => 'Kto może prosić cię o zapłatę';
 
   @override
   String get settingsRescan => 'Sprawdź saldo';
@@ -4109,7 +3973,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get handshakeRelay => 'Przekaźnik';
 
   @override
-  String get handshakeFile => 'Plik';
+  String get handshakeFile => 'Przesyłanie pliku';
 
   @override
   String get handshakeBack =>
@@ -4299,7 +4163,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get receiveTabFile => 'Plik';
 
   @override
-  String get receiveTorAddressLabel => 'Twój link';
+  String get receiveTorAddressLabel => 'Adres Link · Tor';
 
   @override
   String get receiveTorQrLabel => 'Kod QR twojego adresu Tor';
@@ -4851,19 +4715,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contactsSendAction => 'Wyślij';
 
   @override
-  String get contactsEditAction => 'Edytuj';
-
-  @override
-  String get contactsAddressHeading => 'Adres';
-
-  @override
   String get contactsNoteHeading => 'Notatka';
 
   @override
   String get contactsShowCode => 'Pokaż kod';
-
-  @override
-  String get contactsHideCode => 'Ukryj kod';
 
   @override
   String contactsQrLabel(String name) {
@@ -4901,13 +4756,6 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$label, $_temp0';
   }
-
-  @override
-  String get invoicesToPayEmpty => 'Brak faktur do zapłaty';
-
-  @override
-  String get invoicesToPayEmptyCaption =>
-      'Serwisy z twojej zaufanej listy mogą wystawiać faktury temu portfelowi. Każda faktura czeka tu na twoją zgodę.';
 
   @override
   String get invoicesSentEmpty => 'Brak wysłanych próśb';
@@ -4965,15 +4813,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get invoicesEpicboxDown => 'Brak połączenia';
 
   @override
-  String get invoicesSendRequest => 'Wyślij prośbę';
-
-  @override
   String invoicesRequestSummary(String payer, String amount) {
     return '$payer otrzyma prośbę o zapłatę $amount. Prośba wygasa za 24 h.';
   }
-
-  @override
-  String get invoicesRequestHowTitle => 'Zanim poprosisz';
 
   @override
   String get netStatusNode => 'Węzeł';
@@ -5270,13 +5112,40 @@ class AppLocalizationsPl extends AppLocalizations {
   String get methodEpicbox => 'Epicbox';
 
   @override
-  String get methodDirectHttp => 'Płatność linkiem · HTTP';
+  String get methodDirectHttp => 'Link · HTTP';
 
   @override
-  String get methodDirectTor => 'Płatność linkiem · Tor';
+  String get methodDirectTor => 'Link · Tor';
 
   @override
-  String get methodFile => 'Plik';
+  String get methodFile => 'Przesyłanie pliku';
+
+  @override
+  String get methodShortHttp => 'Link · HTTP';
+
+  @override
+  String get methodShortTor => 'Link · Tor';
+
+  @override
+  String get methodShortQr => 'Bezpośrednio · QR';
+
+  @override
+  String get methodShortFile => 'Bezpośrednio · Plik';
+
+  @override
+  String get methodGroupHttp => 'HTTP';
+
+  @override
+  String get methodGroupTor => 'Tor';
+
+  @override
+  String get methodDirectQr => 'Bezpośrednio · Płatność QR';
+
+  @override
+  String get methodDirectFile => 'Bezpośrednio · Przesyłanie pliku';
+
+  @override
+  String get methodDirectFamily => 'Bezpośrednio';
 
   @override
   String get methodArtCaptionEpicbox => 'Serwer Epicbox ją trzyma';
@@ -5296,15 +5165,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get methodArtLabelHttp =>
-      'HTTP: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
+      'Link · HTTP: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
 
   @override
   String get methodArtLabelTor =>
-      'Tor: płatność trafia prosto do portfela odbiorcy, przez sieć Tor';
+      'Link · Tor: płatność trafia prosto do portfela odbiorcy, przez sieć Tor';
 
   @override
   String get methodArtLabelFile =>
-      'Plik: plik transakcji jest przekazywany, wraca plik odpowiedzi, potem nadawca finalizuje';
+      'Bezpośrednio · Przesyłanie pliku: plik transakcji jest przekazywany, wraca plik odpowiedzi, potem nadawca finalizuje';
 
   @override
   String get methodSendEpicboxTitle => 'Odbiorca może być offline.';
@@ -5377,23 +5246,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String get sendToHint => 'Adres lub kontakt';
 
   @override
-  String get sendSwitchedHttp => 'Przez HTTP';
+  String get sendSwitchedHttp => 'Link · HTTP';
 
   @override
   String get sendSwitchedEpicbox => 'Przez Epicbox';
 
   @override
-  String get sendSwitchedTorAnnounce => 'Adres Tor. Ustawiono metodę Tor.';
+  String get sendSwitchedTorAnnounce =>
+      'Adres Tor. Ustawiono metodę Link · Tor.';
 
   @override
-  String get sendSwitchedHttpAnnounce => 'Adres HTTP. Ustawiono metodę HTTP.';
+  String get sendSwitchedHttpAnnounce =>
+      'Adres HTTP. Ustawiono metodę Link · HTTP.';
 
   @override
   String get sendSwitchedEpicboxAnnounce =>
       'Adres Epicbox. Ustawiono metodę Epicbox.';
 
   @override
-  String get sendReviewMethodHttp => 'HTTP, prosto do portfela';
+  String get sendReviewMethodHttp => 'Link · HTTP, prosto do portfela';
 
   @override
   String get sendCancelRuleEpicbox =>
@@ -5630,10 +5501,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvAdvanced => 'Zaawansowane';
 
   @override
-  String get deskInvOneDevice =>
-      'Korzystaj z faktur tylko na jednym urządzeniu. Inne urządzenie z tym portfelem może przejąć płatność przeznaczoną dla tego.';
-
-  @override
   String get deskInvFailed =>
       'To się nie udało. Nic się nie zmieniło; spróbuj ponownie.';
 
@@ -5641,229 +5508,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvHowItWorks => 'Jak działają faktury';
 
   @override
-  String get deskInvAddressHint => 'es…@epicbox.epiccash.com';
-
-  @override
-  String get deskInvEpicboxAddress => 'Adres Epicbox';
-
-  @override
-  String get deskInvHelpTitle => 'Faktury';
-
-  @override
-  String get deskInvHelpLede =>
-      'Faktury od zaufanych nadawców, płacone dopiero po zatwierdzeniu.';
-
-  @override
-  String get deskInvHelpFlowTitle => 'Jak działa faktura';
-
-  @override
-  String get deskInvHelpFlowShort =>
-      'Wystawca wysyła fakturę na adres do faktur płacącego. Nic nie zostaje zapłacone, dopóki płacący jej nie zatwierdzi.';
-
-  @override
-  String get deskInvHelpFlowIntro =>
-      'Faktura to prośba o płatność. **Wystawca** otrzymuje pieniądze; **płacący** decyduje.';
-
-  @override
-  String get deskInvHelpFlowStep1 =>
-      'Portfel wystawcy wysyła fakturę przez serwer Epicbox na **adres do faktur** płacącego.';
-
-  @override
-  String get deskInvHelpFlowStep2 =>
-      'Płacący otwiera ją w [[Faktury › Zapłać|Invoices › Pay]], sprawdza nadawcę, kwotę i wiadomość, i wybiera **Zatwierdź i zapłać**, podając hasło portfela.';
-
-  @override
-  String get deskInvHelpFlowStep3 =>
-      'Portfel płacącego wysyła płatność na **adres do płatności** wystawcy.';
-
-  @override
-  String deskInvHelpFlowStep4(int confirmations) {
-    return 'Portfel wystawcy finalizuje płatność i publikuje ją w sieci. Liczba potwierdzeń, po której jest ostateczna: $confirmations.';
-  }
-
-  @override
-  String get deskInvHelpFlowNever =>
-      'Bez zatwierdzenia nic nie zostaje zapłacone, a faktura nigdy nie dodaje pieniędzy do portfela płacącego. Każda faktura ma termin płatności, najwyżej 48 godzin; po nim nie da się jej już zapłacić.';
-
-  @override
-  String get deskInvHelpFlowIssued =>
-      'Faktury wystawione przez ten portfel są w [[Faktury › Wystaw|Invoices › Issue]].';
-
-  @override
-  String get deskInvHelpTrustTitle => 'Dlaczego tylko zaufani nadawcy';
-
-  @override
-  String get deskInvHelpTrustShort =>
-      'Tylko nadawcy z listy zaufanych mogą umieścić fakturę w skrzynce. To chroni przed spamem i fałszywymi fakturami.';
-
-  @override
-  String get deskInvHelpTrustP1 =>
-      'Portfel przyjmuje fakturę tylko na swój adres do faktur i tylko od nadawcy z listy zaufanych, rozpoznanego po adresie. Wszystko inne jest odrzucane bez czytania, zanim zostanie otwarte, i nigdy nie pojawia się w [[Faktury › Zapłać|Invoices › Pay]].';
-
-  @override
-  String get deskInvHelpTrustP2 =>
-      'Bez tej listy każdy, kto poznał adres do faktur, mógłby zapełnić skrzynkę spamem albo fakturami, które wyglądają na prawdziwe.';
-
-  @override
-  String get deskInvHelpTrustP3 =>
-      'Zaufanie pozwala nadawcy tylko prosić. Zaufany nadawca nie może niczego zabrać: każda faktura nadal czeka na **Zatwierdź i zapłać**.';
-
-  @override
-  String get deskInvHelpTrustWhere1 =>
-      'Zaufaj nadawcy w [[Ustawienia › Faktury|Settings › Invoices]].';
-
-  @override
-  String get deskInvHelpTrustWhere2 =>
-      'Albo włącz **Zaufany dla faktur** przy kontakcie w [[Kontakty|Contacts]].';
-
-  @override
-  String get deskInvHelpTrustWhere3 =>
-      'Nadawcę można w każdej chwili usunąć z listy. Jego nowe faktury są wtedy odrzucane.';
-
-  @override
-  String get deskInvHelpAddrTitle => 'Dlaczego osobny adres do faktur';
-
-  @override
-  String get deskInvHelpAddrShort =>
-      'Faktury przychodzą na własny adres, oddzielny od adresu do płatności, na który się płaci.';
-
-  @override
-  String get deskInvHelpAddrP1 =>
-      'Portfel ma dwa adresy Epicbox. **Adres do płatności**, w [[Odbierz|Receive]], przyjmuje płatności. **Adres do faktur** przyjmuje tylko faktury.';
-
-  @override
-  String get deskInvHelpAddrP2 =>
-      'Dzięki rozdzieleniu adres do faktur można dać serwisom albo wymienić, nie ujawniając ani nie zmieniając adresu, na który się płaci.';
-
-  @override
-  String get deskInvHelpAddrP3 =>
-      'Adres do faktur nie przyjmuje płatności: płatność wysłana na niego jest odrzucana. Aby otrzymać płatność, podaj adres do płatności.';
-
-  @override
-  String get deskInvHelpAddrWhere1 =>
-      'Adres do faktur można znaleźć, skopiować lub pokazać jako kod QR w [[Ustawienia › Faktury|Settings › Invoices]].';
-
-  @override
-  String get deskInvHelpAddrWhere2 =>
-      '**Nowy adres do faktur** go zastępuje. Serwisy ze starym adresem nie mogą wysyłać faktur, dopóki nie dostaną nowego.';
-
-  @override
-  String get deskInvHelpDiagramTitle => 'Droga faktury';
-
-  @override
-  String get deskInvHelpDiagramIssuer => 'Wystawca';
-
-  @override
-  String get deskInvHelpDiagramPayer => 'Płacący';
-
-  @override
-  String get deskInvHelpDiagramIssues => 'Wystawia fakturę';
-
-  @override
-  String get deskInvHelpDiagramInvoice => 'Faktura';
-
-  @override
-  String get deskInvHelpDiagramGate => 'Adres do faktur';
-
-  @override
-  String get deskInvHelpDiagramGateSub => 'Tylko zaufani nadawcy';
-
-  @override
-  String get deskInvHelpDiagramDropped => 'Inni nadawcy';
-
-  @override
-  String get deskInvHelpDiagramDroppedSub => 'Odrzucone bez czytania';
-
-  @override
-  String get deskInvHelpDiagramReview => 'Sprawdza i zatwierdza';
-
-  @override
-  String get deskInvHelpDiagramReviewSub => 'Zatwierdź i zapłać';
-
-  @override
-  String get deskInvHelpDiagramPayment => 'Płatność';
-
-  @override
-  String get deskInvHelpDiagramPayAddr => 'Adres do płatności';
-
-  @override
-  String get deskInvHelpDiagramPayAddrSub => 'Nie adres do faktur';
-
-  @override
-  String get deskInvHelpDiagramFinal => 'Finalizuje i publikuje';
-
-  @override
-  String deskInvHelpDiagramFinalSub(int confirmations) {
-    return 'Ostateczna po potwierdzeniach: $confirmations';
-  }
-
-  @override
-  String get deskInvHelpDiagramSemantics =>
-      'Wystawca wysyła fakturę na adres do faktur płacącego, który przyjmuje tylko zaufanych nadawców i odrzuca resztę; płacący ją sprawdza i zatwierdza; płatność trafia na adres do płatności wystawcy; portfel wystawcy ją finalizuje i publikuje w sieci.';
-
-  @override
-  String get deskInvIssuerFormTitle => 'Wystaw fakturę';
-
-  @override
-  String get deskInvIssuerFirstTitle => 'Przed pierwszą fakturą';
-
-  @override
-  String get deskInvIssuerYourAddress => 'Twój adres do płatności';
-
-  @override
-  String get deskInvIssuerMethod => 'Metoda';
-
-  @override
-  String get deskInvIssuerEpicbox => 'Epicbox';
-
-  @override
-  String get deskInvIssuerFile => 'Plik';
-
-  @override
-  String get deskInvIssuerDirect => 'Link';
-
-  @override
   String get deskInvIssuerSoon => 'Wkrótce';
-
-  @override
-  String get deskInvIssuerPayer => 'Adres do faktur płacącego';
-
-  @override
-  String get deskInvIssuerPayerHelp =>
-      'Jego portfel pokazuje go w Ustawienia › Faktury.';
-
-  @override
-  String get deskInvIssuerPayerMissing => 'Wklej adres do faktur płacącego.';
-
-  @override
-  String get deskInvIssuerPayerInvalid =>
-      'To nie jest prawidłowy adres Epicbox.';
-
-  @override
-  String get deskInvIssuerPayerOwn =>
-      'To jeden z twoich własnych adresów. Użyj adresu do faktur, który poda płacący.';
-
-  @override
-  String get deskInvIssuerPayerHttp =>
-      'Faktury przez Epicbox wymagają adresu Epicbox, a nie HTTP ani Tor.';
-
-  @override
-  String get deskInvIssuerContacts => 'Kontakty';
-
-  @override
-  String get deskInvIssuerNoContacts =>
-      'Żaden kontakt nie ma jeszcze adresu do faktur. Dodaj go w Kontaktach.';
-
-  @override
-  String get deskInvIssuerNoInvoices =>
-      'Ten portfel odesłał już kiedyś fakturę: nie może płacić faktur przez Epicbox. Wyślij zamiast tego plik z fakturą albo poproś o przesłanie płatności.';
-
-  @override
-  String get deskInvIssuerUseFile => 'Użyj pliku';
-
-  @override
-  String get deskInvIssuerUnknown =>
-      'Tylko wallet-for-epic i inne portfele LEPIC mogą zapłacić fakturę przez Epicbox. Epic GUI wallet i Stack Wallet w ogóle nie płacą faktur; wiersz poleceń epic-wallet może zapłacić plik z fakturą.';
 
   @override
   String get deskInvIssuerAmount => 'Kwota';
@@ -5903,23 +5548,12 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get deskInvIssuerIssue => 'Wystaw';
-
-  @override
   String get deskInvIssuerRelayDown =>
       'Serwer Epicbox nie odpowiada, więc teraz nie można wysłać faktury.';
 
   @override
-  String get deskInvIssuerFixFields => 'Popraw pola zaznaczone na czerwono.';
-
-  @override
   String get deskInvIssuerNotDelivered =>
       'Faktura nie dotarła do serwera Epicbox. Nic nie wysłano. Spróbuj ponownie.';
-
-  @override
-  String deskInvIssuerSent(String payer) {
-    return 'Wysłano fakturę do: $payer.';
-  }
 
   @override
   String get deskInvIssuerEmpty =>
@@ -6024,23 +5658,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'Dostarczono na adres do faktur płacącego ($payer). Nic nie jest zapłacone, dopóki tego nie zatwierdzi.';
+    return 'Dostarczono do skrzynki płacącego ($payer). Nic nie jest zapłacone, dopóki tego nie zatwierdzi.';
   }
 
   @override
   String get deskInvIssuerCopySlate => 'Kopiuj ID slate';
-
-  @override
-  String get deskInvIssuerStepsIntro =>
-      'Portfel płacącego musi obsługiwać faktury. Przed pierwszą fakturą:';
-
-  @override
-  String get deskInvIssuerStepTrust =>
-      '1. Płacący dodaje twój adres do płatności poniżej do zaufanych nadawców.';
-
-  @override
-  String get deskInvIssuerStepAddress =>
-      '2. Płacący podaje ci swój adres do faktur.';
 
   @override
   String get deskInvIssuerStepIssued => 'Wystawiono';
@@ -6094,30 +5716,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvPayerNoMessage => 'Brak wiadomości';
 
   @override
-  String deskInvPayerDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count wiadomości od niezaufanych nadawców zignorowano.',
-      many: '$count wiadomości od niezaufanych nadawców zignorowano.',
-      few: '$count wiadomości od niezaufanych nadawców zignorowano.',
-      one: '$count wiadomość od niezaufanego nadawcy zignorowano.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvPayerTrustService => 'Zaufaj serwisowi…';
-
-  @override
-  String get deskInvPayerYourInvoiceAddress => 'Twój adres do faktur';
-
-  @override
   String get deskInvPayerEmptyTitle => 'Żadne faktury nie czekają';
 
   @override
   String get deskInvPayerEmptyText =>
-      'Gdy zaufany serwis wystawi ci fakturę, pojawi się tutaj. Nic nie jest płacone, dopóki jej nie zatwierdzisz.';
+      'Gdy sparowany kontakt, któremu zezwolisz, poprosi o zapłatę, prośba pojawi się tutaj i nic nie zostanie zapłacone bez twojej zgody.';
 
   @override
   String deskInvPayerNotDeliveredTitle(String service) {
@@ -6186,16 +5789,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvPayerBalanceAfter => 'Saldo po';
 
   @override
-  String get deskInvPayerMessageCaption =>
-      'Napisane przez serwis. Twój portfel tego nie sprawdza.';
+  String deskInvPayerMessageCaption(String name) {
+    return 'Napisane przez: $name. Twój portfel tego nie sprawdza.';
+  }
 
   @override
   String get deskInvPayerPaysTo => 'Płatność dla';
-
-  @override
-  String deskInvPayerTrustedSince(String service, String date) {
-    return '$service, zaufany od $date';
-  }
 
   @override
   String get deskInvPayerExpires => 'Wygasa';
@@ -6348,141 +5947,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvSetTitle => 'Faktury';
 
   @override
-  String get deskInvSetIntro =>
-      'Zaufane serwisy wystawiają faktury na adres do faktur tego portfela. Nic nie jest płacone, dopóki nie zatwierdzisz każdej faktury.';
-
-  @override
-  String get deskInvSetAddressLabel => 'Adres do faktur';
-
-  @override
-  String get deskInvSetAddressWarning =>
-      'Podawaj go tylko zaufanym serwisom. Nie służy do odbierania płatności.';
-
-  @override
-  String get deskInvSetCopy => 'Kopiuj';
-
-  @override
-  String get deskInvSetCopied =>
-      'Skopiowano adres do faktur. Podawaj go tylko zaufanym serwisom; nie służy do odbierania płatności.';
-
-  @override
-  String get deskInvSetQrShow => 'Pokaż QR';
-
-  @override
-  String get deskInvSetQrHide => 'Ukryj QR';
-
-  @override
-  String get deskInvSetQrLabel => 'Kod QR twojego adresu do faktur';
-
-  @override
-  String deskInvSetIndex(int index) {
-    return 'Adres do faktur $index';
-  }
-
-  @override
-  String get deskInvSetTrusted => 'Zaufani nadawcy';
-
-  @override
-  String get deskInvSetTrustedNone =>
-      'Brak zaufanych nadawców. Faktury od innych są ignorowane bez czytania.';
-
-  @override
-  String deskInvSetSince(String date) {
-    return 'Zaufany od $date';
-  }
-
-  @override
-  String get deskInvSetContactTag => 'Kontakt';
-
-  @override
-  String get deskInvSetRemove => 'Usuń';
-
-  @override
-  String deskInvSetRemoveTitle(String name) {
-    return 'Przestać ufać: $name?';
-  }
-
-  @override
-  String deskInvSetRemoveBody(String name) {
-    return '$name nie może już wysyłać ci faktur. Faktury, które już czekają, zostaną, dopóki na nie nie odpowiesz albo nie wygasną.';
-  }
-
-  @override
-  String deskInvSetRemoved(String name) {
-    return '$name nie może już wysyłać ci faktur.';
-  }
-
-  @override
-  String get deskInvSetKeep => 'Zostaw';
-
-  @override
-  String get deskInvSetAdd => 'Zaufaj nadawcy';
-
-  @override
-  String get deskInvSetAddBody =>
-      'Zaufany nadawca może wystawiać faktury na adres do faktur tego portfela. Nic nie jest płacone, dopóki nie zatwierdzisz każdej faktury hasłem portfela.';
-
-  @override
-  String get deskInvSetName => 'Nazwa';
-
-  @override
-  String get deskInvSetNameMissing => 'Nadaj nadawcy nazwę.';
-
-  @override
-  String get deskInvSetSenderAddress => 'Jego adres do płatności';
-
-  @override
-  String get deskInvSetSenderMissing => 'Wklej adres, który pokazuje serwis.';
-
-  @override
-  String get deskInvSetSenderInvalid => 'To nie jest prawidłowy adres Epicbox.';
-
-  @override
-  String get deskInvSetTrust => 'Zaufaj';
-
-  @override
-  String deskInvSetAdded(String name) {
-    return '$name może teraz wysyłać ci faktury.';
-  }
-
-  @override
-  String deskInvSetDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$count wiadomości od niezaufanych nadawców zignorowano bez czytania.',
-      many:
-          '$count wiadomości od niezaufanych nadawców zignorowano bez czytania.',
-      few:
-          '$count wiadomości od niezaufanych nadawców zignorowano bez czytania.',
-      one: '$count wiadomość od niezaufanego nadawcy zignorowano bez czytania.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvSetRotate => 'Nowy adres do faktur';
-
-  @override
-  String get deskInvSetRotateHint =>
-      'Serwisy ze starym adresem nie będą mogły wysyłać ci faktur.';
-
-  @override
-  String get deskInvSetRotateTitle => 'Utworzyć nowy adres do faktur?';
-
-  @override
-  String get deskInvSetRotateBody =>
-      'Serwisy ze starym adresem nie będą mogły wysyłać ci faktur. Przekaż nowy każdemu serwisowi, który wystawia ci faktury.';
-
-  @override
-  String get deskInvSetRotateConfirm => 'Utwórz nowy adres';
-
-  @override
-  String get deskInvSetRotated =>
-      'Nowy adres do faktur gotowy. Przekaż go swoim serwisom.';
-
-  @override
   String get deskInvSetExpiry => 'Czas na zapłatę';
 
   @override
@@ -6495,38 +5959,8 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get deskInvSetCancel => 'Anuluj';
-
-  @override
-  String get deskInvSetContactSection => 'Faktury';
-
-  @override
-  String get deskInvSetTheirInvoice => 'Adres do faktur kontaktu';
-
-  @override
-  String get deskInvSetTheirInvoiceNone =>
-      'Nie zapisano adresu do faktur. Poproś o niego, aby wystawiać faktury.';
-
-  @override
-  String get deskInvSetTrustedSwitch => 'Zaufany dla faktur';
-
-  @override
-  String get deskInvSetTrustedSwitchHelp =>
-      'Pozwala temu kontaktowi wystawiać ci faktury. Nic nie jest płacone, dopóki nie zatwierdzisz faktury.';
-
-  @override
-  String get deskInvSetIssueNeeds => 'Wymaga adresu do faktur kontaktu.';
-
-  @override
-  String get deskInvSetShare => 'Udostępnij adres do faktur';
-
-  @override
   String get deskInvSetReceiveHint =>
-      'Poproś kontakt lub serwis o zapłatę. Jego portfel musi obsługiwać faktury.';
-
-  @override
-  String get deskInvSetRestoredHint =>
-      'Portfel przywrócony z frazy odzyskiwania? Przekaż serwisom ten adres do faktur ponownie.';
+      'Poproś sparowany kontakt o zapłatę lub zapisz prośbę jako plik.';
 
   @override
   String get serverSwitchRelayTitle => 'Zmienić serwer epicbox?';
@@ -6605,7 +6039,22 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get methodArtLabelDirect =>
-      'Płatność linkiem: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
+      'Link: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
+
+  @override
+  String methodArtSpokenLink(String method) {
+    return '$method: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
+  }
+
+  @override
+  String methodArtSpokenQr(String method) {
+    return '$method: kod przechodzi z jednego telefonu na drugi, obok';
+  }
+
+  @override
+  String methodArtSpokenFile(String method) {
+    return '$method: plik transakcji jest przekazywany, wraca plik odpowiedzi, potem nadawca finalizuje';
+  }
 
   @override
   String get methodReceiveEpicboxShort => 'Działa przy zamkniętym portfelu.';
@@ -6664,17 +6113,49 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'Ruch sieciowy przechodzi przez sieć Tor. Tor ukrywa adres internetowy portfela: każde połączenie przechodzi przez kilka przekaźników prowadzonych przez wolontariuszy, więc żaden serwer nie dowiaduje się, gdzie jest portfel. Powiadomienia są wyłączone, gdy Tor jest włączony.';
+      'Ruch sieciowy przechodzi przez sieć Tor. Tor ukrywa adres internetowy portfela: każde połączenie przechodzi przez kilka przekaźników prowadzonych przez wolontariuszy, więc żaden serwer nie dowiaduje się, gdzie jest portfel. Powiadomienia są wyłączone, gdy Tor jest włączony. Przyjmowanie płatności na adres Tor to przełącznik Link · Tor w Transakcje.';
 
   @override
   String get receiveTabDirect => 'Link';
 
   @override
-  String get receiveDirectNeedsTor => 'Odbieranie przez Link wymaga Tora.';
+  String get receiveDirectNeedsTor =>
+      'Odbieranie przez Link · Tor wymaga Tora.';
 
   @override
   String get receiveDirectMeanwhile =>
       'Do tego czasu nadawcy używają adresu Epicbox.';
+
+  @override
+  String get receiveHttpTitle => 'Adres Link · HTTP';
+
+  @override
+  String get receiveHttpLanLine =>
+      'Dla portfeli w tej sieci Wi-Fi, gdy ten portfel jest otwarty.';
+
+  @override
+  String get receiveHttpNoNetwork =>
+      'Brak sieci Wi-Fi. Nie ma adresu do podania.';
+
+  @override
+  String get receiveHttpOffWhileTor => 'Wyłączone, gdy Tor jest włączony.';
+
+  @override
+  String receiveHttpPortInUse(String port) {
+    return 'Port $port jest używany przez inny program.';
+  }
+
+  @override
+  String get receiveHttpFailed => 'Nie udało się uruchomić.';
+
+  @override
+  String get receiveHttpShowQr => 'Pokaż QR';
+
+  @override
+  String get receiveHttpHideQr => 'Ukryj QR';
+
+  @override
+  String get receiveHttpQrLabel => 'Kod QR adresu Link · HTTP';
 
   @override
   String get netStatusOverTor => 'przez Tor';
@@ -7533,7 +7014,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskRecvReceiving => 'Odbieranie';
 
   @override
-  String get deskRecvNameFile => 'Plik';
+  String get deskRecvNameFile => 'Bezpośrednio · Przesyłanie pliku';
 
   @override
   String deskRecvTurnOnFailed(String method) {
@@ -7634,10 +7115,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Czytając go na głos, sprawdź pierwsze sześć i ostatnie sześć znaków.';
 
   @override
-  String get deskRecvHttpAddress => 'Link · adres HTTP';
+  String get deskRecvHttpAddress => 'Adres Link · HTTP';
 
   @override
-  String get deskRecvCopyHttp => 'Kopiuj adres HTTP';
+  String get deskRecvCopyHttp => 'Kopiuj adres Link · HTTP';
 
   @override
   String deskRecvHttpPublic(int port) {
@@ -7657,14 +7138,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Aby zamiast tego mieć adres Tor, włącz Tor w Ustawienia › Prywatność.';
 
   @override
-  String get deskRecvDirectTor => 'Link · adres Tor';
+  String get deskRecvDirectTor => 'Adres Link · Tor';
 
   @override
   String get deskRecvTorIntro =>
       'Prosto z innego portfela przez Tor, gdy ten jest otwarty. Tor ustawisz w Ustawienia › Prywatność.';
 
   @override
-  String get deskRecvTorAddress => 'Link · adres Tor';
+  String get deskRecvTorAddress => 'Adres Link · Tor';
 
   @override
   String get deskRecvCopyTor => 'Kopiuj adres Tor';
@@ -8059,7 +7540,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSendEpicboxOffText =>
-      'Wysyłki przez Epicbox działają, gdy odbieranie przez Epicbox jest włączone. Do tego czasu wyślij plikiem.';
+      'Wysyłki przez Epicbox działają, gdy odbieranie przez Epicbox jest włączone. Do tego czasu użyj: Bezpośrednio · Przesyłanie pliku.';
 
   @override
   String get deskSendEpicboxTurnOn => 'Włącz odbieranie przez Epicbox';
@@ -8084,7 +7565,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSendMethodDirect => 'Link';
 
   @override
-  String get deskSendMethodFile => 'Plik';
+  String get deskSendMethodFile => 'Bezpośrednio · Plik';
 
   @override
   String get deskSendTo => 'Do';
@@ -8119,7 +7600,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSendHttpClearnet =>
-      'Wysyłka przez Link na adresy http(s) idzie przez zwykły internet, nie przez Tor.';
+      'Link · HTTP idzie przez zwykły internet, nie przez Tor.';
 
   @override
   String get deskSendClear => 'Wyczyść';
@@ -8169,6 +7650,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deskSendHintSent =>
       'Wysłano. Wpisz nową kwotę i odbiorcę, aby wysłać ponownie.';
+
+  @override
+  String get deskSendHintQueued =>
+      'W kolejce. Wpisz nową kwotę i odbiorcę, aby wysłać ponownie.';
 
   @override
   String get deskSendHintNode => 'Oczekiwanie na synchronizację węzła.';
@@ -8242,7 +7727,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSendTagDirect => 'Link';
 
   @override
-  String get deskSendTagFile => 'Plik';
+  String get deskSendTagFile => 'Bezpośrednio · Plik';
 
   @override
   String get deskSendTagEpicbox => 'Przez Epicbox';
@@ -8251,7 +7736,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSendSwitchedDirect => 'Adres Link. Ustawiono metodę Link.';
 
   @override
-  String get deskSendSwitchedFile => 'Adres plikowy. Ustawiono metodę Plik.';
+  String get deskSendSwitchedFile =>
+      'Adres plikowy. Ustawiono metodę Bezpośrednio · Plik.';
 
   @override
   String get deskSendSwitchedEpicbox =>
@@ -8285,11 +7771,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSendViaDirect =>
-      'Płatność linkiem · HTTP (portfel odbiorcy musi być otwarty)';
+      'Link · HTTP (portfel odbiorcy musi być otwarty)';
 
   @override
-  String get deskSendViaTor =>
-      'Płatność linkiem · Tor (portfel odbiorcy musi być otwarty)';
+  String get deskSendViaTor => 'Link · Tor (portfel odbiorcy musi być otwarty)';
 
   @override
   String get deskSendViaFile => 'Plik transakcji';
@@ -8777,15 +8262,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String deskConDeleted(String name) {
     return 'Usunięto: $name';
   }
-
-  @override
-  String get deskConAddrEpicbox => 'Adres Epicbox';
-
-  @override
-  String get deskConAddrTor => 'Link · adres Tor';
-
-  @override
-  String get deskConAddrHttp => 'Link · adres HTTP';
 
   @override
   String get deskConNote => 'Notatka';
@@ -9561,7 +9037,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskOvFinalize => 'Sfinalizuj';
 
   @override
-  String get deskTxMethodFile => 'Plik';
+  String get deskTxMethodFile => 'Bezpośrednio · Plik';
 
   @override
   String get deskTxMiningReward => 'Nagroda za kopanie';
@@ -9935,7 +9411,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskTxCancelIncomingBody(String amount, String who) {
-    return '$amount EPIC od $who zniknie z twojego salda. Portfel najpierw pyta węzeł i odmawia, jeśli płatność jest już w puli węzła albo w bloku. Jeśli nadawca opublikuje ją później, może jednak dotrzeć.';
+    return '$amount EPIC od $who zniknie z twojego salda. Portfel najpierw pyta węzeł i odmawia, jeśli płatność jest już w puli węzła albo w bloku. Jeśli nadawca opublikuje ją później, i tak dotrze.';
   }
 
   @override
@@ -10205,7 +9681,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskOnbRestorePasswordLead(int count) {
-    return 'Fraza z $count słów jest poprawna. Ustaw hasło, które odblokowuje ten portfel na tym komputerze. Portfel otworzy się po przywróceniu.';
+    return 'Fraza z $count słów jest poprawna. Ustaw hasło, które odblokowuje ten portfel na tym komputerze.';
   }
 
   @override
@@ -10892,7 +10368,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get deskRailOpenHttp => 'Otwórz odbieranie: Płatność linkiem · HTTP';
+  String get deskRailOpenHttp => 'Otwórz odbieranie: Link · HTTP';
 
   @override
   String get deskRailTorNotInBuild => 'Brak w tej wersji';
@@ -11177,15 +10653,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskKitHeroLabelHttp =>
-      'Płatność linkiem · HTTP: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
+      'Link · HTTP: płatność trafia prosto do portfela odbiorcy, który musi być otwarty';
 
   @override
   String get deskKitHeroLabelTor =>
-      'Płatność linkiem · Tor: płatność trafia prosto do portfela odbiorcy, przez sieć Tor';
+      'Link · Tor: płatność trafia prosto do portfela odbiorcy, przez sieć Tor';
 
   @override
   String get deskKitHeroLabelFile =>
-      'Plik: plik transakcji jest przekazywany, wraca plik odpowiedzi, potem nadawca finalizuje';
+      'Bezpośrednio · Przesyłanie pliku: plik transakcji jest przekazywany, wraca plik odpowiedzi, potem nadawca finalizuje';
 
   @override
   String get deskKitReachCheck => 'Sprawdź';
@@ -11580,7 +11056,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskKitMethodTorStoppedDetail => 'Tor się zatrzymał.';
 
   @override
-  String get deskKitMethodFiles => 'Pliki';
+  String get deskKitMethodFiles => 'Bezpośrednio · Przesyłanie pliku';
 
   @override
   String get deskKitChipOverTor => 'Przez Tor';
@@ -13301,18 +12777,18 @@ class AppLocalizationsPl extends AppLocalizations {
       'Stan z status.btlabs.uk, sprawdzany co kilka minut.';
 
   @override
-  String get deskSetRecvHttpTitle => 'Płatność linkiem · HTTP, odbieranie';
+  String get deskSetRecvHttpTitle => 'Link · HTTP, odbieranie';
 
   @override
   String get deskSetRecvHttpText =>
-      'Prosto z innego portfela, gdy ten jest otwarty.';
+      'Prosto z innego portfela na adres internetowy tego komputera, gdy ten portfel jest otwarty.';
 
   @override
   String get deskSetRecvHttpOffTitle => 'Wyłączone, gdy Tor jest włączony';
 
   @override
   String get deskSetRecvHttpOffText =>
-      'Płatności przez Link docierają wtedy na adres Tor tego portfela.';
+      'Płatności prosto z innego portfela docierają wtedy na adres Link · Tor.';
 
   @override
   String get deskSetRecvPrivacySettings => 'Ustawienia prywatności';
@@ -13996,7 +13472,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetHelpSender => 'Nadawca';
 
   @override
-  String get deskSetHelpFile => 'Plik';
+  String get deskSetHelpFile => 'Przesyłanie pliku';
 
   @override
   String get deskSetHelpRecipient => 'Odbiorca';
@@ -14510,7 +13986,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get advNetworkHint =>
-      'Jak portfel łączy się z siecią. Standardowy łączy się bezpośrednio; Tora można włączyć w Prywatność i sieć. Tylko Tor nigdy nie łączy się bezpośrednio: bez Tora portfel pozostaje offline i mówi o tym na ekranie głównym. Offline zostaje na tym telefonie i w twojej sieci lokalnej: z węzłem w twojej sieci nadal możesz wysyłać na adresy lokalne i używać plików; poza tym widzisz saldo i historię z ostatniego odczytu.';
+      'Jak portfel łączy się z siecią. Standardowy łączy się bezpośrednio; Tora można włączyć w Prywatność i sieć. Tylko Tor nigdy nie łączy się bezpośrednio: bez Tora portfel pozostaje offline i mówi o tym na ekranie głównym. Offline zostaje na tym telefonie i w twojej sieci lokalnej: Płatność QR i Przesyłanie pliku nadal działają przez używany węzeł; z węzłem w twojej sieci możesz też wysyłać na adresy lokalne, a saldo się odświeża.';
 
   @override
   String get advOutputs => 'Wyjścia';
@@ -14524,7 +14000,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get advTechnicalHint =>
-      'Pokazuje wiersze techniczne w szczegółach płatności: kernel, ID slate, commitmenty i wysokość bloku. W Fakturach pokazuje rotację adresów i liczbę odrzuconych wiadomości.';
+      'Pokazuje wiersze techniczne w szczegółach płatności: kernel, ID slate, commitmenty i wysokość bloku. W ustawieniach Faktur pokazuje, jak długo faktura pozostaje do zapłaty.';
 
   @override
   String get advSendOptions => 'Opcje wysyłki';
@@ -14538,7 +14014,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get advServerDetailsHint =>
-      'Pokazuje hosty, opóźnienie, wersję i wysokość bloku na listach serwerów i na karcie stanu, adres przekaźnika w Odbierz oraz pełny adres faktur.';
+      'Pokazuje hosty, opóźnienie, wersję i wysokość bloku na listach serwerów i na karcie stanu oraz adres przekaźnika w Odbierz.';
 
   @override
   String get advRecheckHeight => 'Sprawdź od wysokości';
@@ -14566,7 +14042,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get advModeOfflineLine =>
-      'Tylko ten telefon i twoja sieć lokalna. Węzeł w twojej sieci nadal działa; wszystko inne czeka, aż wrócisz do poprzedniego trybu.';
+      'Tylko ten telefon i twoja sieć lokalna. Płatność QR i Przesyłanie pliku nadal działają przez używany węzeł; wszystko inne czeka, aż wrócisz do poprzedniego trybu.';
 
   @override
   String get advTorOnlyNote =>
@@ -14574,7 +14050,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get advOfflineNote =>
-      'Offline wstrzymuje Epicbox, Tor, sprawdzanie stanu i powiadomienia. Z węzłem w twojej sieci lokalnej nadal działają Sprawdź saldo, pliki i wysyłki przez Płatność linkiem na adresy lokalne. Peery węzła to ustawienie samego węzła.';
+      'Offline wstrzymuje Epicbox, Tor, sprawdzanie stanu i powiadomienia. Płatność QR i Przesyłanie pliku nadal działają: korzystają z bieżącego węzła do odczytu łańcucha i wysłania, także publicznego. Z węzłem w twojej sieci lokalnej działają też Sprawdź saldo i wysyłki przez Link na adresy lokalne. Peery węzła to ustawienie samego węzła.';
 
   @override
   String get advReset => 'Ukryj wszystko ponownie';
@@ -14655,7 +14131,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetAdvNetworkHint =>
-      'Jak portfel łączy się z siecią. Standardowy łączy się bezpośrednio; Tora można włączyć w Prywatności. Tylko Tor nigdy nie łączy się bezpośrednio: bez Tora portfel pozostaje offline i mówi o tym na pasku bocznym. Offline zostaje na tym komputerze i w twojej sieci lokalnej: z węzłem tutaj lub w twojej sieci nadal możesz wysyłać na adresy lokalne, odbierać przez Bezpośrednio i używać plików; wbudowany węzeł działa dalej, a jego peery to ustawienie samego węzła.';
+      'Jak portfel łączy się z siecią. Standardowy łączy się bezpośrednio; Tora można włączyć w Prywatności. Tylko Tor nigdy nie łączy się bezpośrednio: bez Tora portfel pozostaje offline i mówi o tym na pasku bocznym. Offline zostaje na tym komputerze i w twojej sieci lokalnej: Przesyłanie pliku nadal działa przez używany węzeł; z węzłem tutaj lub w twojej sieci możesz też wysyłać na adresy lokalne i odbierać przez Link, a saldo się odświeża. Wbudowany węzeł działa dalej, a jego peery to ustawienie samego węzła.';
 
   @override
   String get deskSetAdvModeStandard => 'Standardowy';
@@ -14680,11 +14156,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetAdvTorOnlyNote =>
-      'Tylko Tor wyłącza odbieranie przez HTTP: zwykły adres ujawniłby ten komputer.';
+      'Tylko Tor wyłącza odbieranie przez Link · HTTP: zwykły adres ujawniłby ten komputer.';
 
   @override
   String get deskSetAdvOfflineNote =>
-      'Epicbox, Tor i sprawdzanie stanu są wstrzymane. Z węzłem na tym komputerze lub w twojej sieci nadal działają Sprawdź saldo, pliki i Płatność linkiem na adresy lokalne.';
+      'Epicbox, Tor i sprawdzanie stanu są wstrzymane. Przesyłanie pliku nadal działa przez używany węzeł, także publiczny. Z węzłem na tym komputerze lub w twojej sieci działają też Sprawdź saldo i wysyłki przez Link na adresy lokalne.';
 
   @override
   String get deskSetAdvNotInBuild => 'Brak w tej wersji';
@@ -14819,7 +14295,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get slInUseSwitchFirst => 'W użyciu. Najpierw przełącz.';
 
   @override
-  String get slRestore => 'Przywróć listę publiczną';
+  String get slRestore => 'Przywróć usunięte serwery';
 
   @override
   String slRemovedCount(int count) {
@@ -14835,7 +14311,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get slRestored => 'Przywrócono listę publiczną.';
+  String get slRestored => 'Przywrócono usunięte serwery.';
 
   @override
   String get slRelayWarning =>
@@ -14919,7 +14395,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskNetOpenAdvanced => 'Otwórz Zaawansowane';
 
   @override
-  String get deskNetSendFileHint => 'Plik transakcji nadal działa.';
+  String get deskNetSendFileHint => 'Przesyłanie pliku nadal działa.';
 
   @override
   String get deskNetRecvOfflineText =>
@@ -14927,7 +14403,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskNetRecvWaitTorText =>
-      'Odbieranie zacznie się, gdy Tor się połączy. Plik transakcji nadal działa.';
+      'Odbieranie zacznie się, gdy Tor się połączy. Przesyłanie pliku nadal działa.';
 
   @override
   String get deskNetCantReceive => 'Offline nie można odbierać.';
@@ -14964,19 +14440,47 @@ class AppLocalizationsPl extends AppLocalizations {
   String get txMethodsHeader => 'Metody płatności';
 
   @override
-  String get txAlwaysOn => 'Zawsze włączone';
+  String get txFamilyLinkLine =>
+      'Prosto do drugiego portfela, gdy oba są otwarte.';
+
+  @override
+  String get txFamilyDirectLine =>
+      'Z rąk do rąk, bez połączenia między portfelami.';
+
+  @override
+  String get txLinkHttpLine =>
+      'Płać na adresy internetowe; dostawaj zapłatę z tej sieci Wi-Fi.';
+
+  @override
+  String get txLinkHttpHint =>
+      'Link · HTTP płaci prosto do portfela pod adresem internetowym (http://host:3415) i daje temu telefonowi adres, na który mogą płacić portfele z tej samej sieci Wi-Fi. Oba portfele muszą być otwarte. Po drodze nie jest szyfrowany, nie jest osiągalny z internetu ani przez dane komórkowe i jest wyłączony, gdy Tor jest włączony. Dodaje Link · HTTP do Wyślij i Odbierz.';
+
+  @override
+  String get txLinkTorLine =>
+      'Płać na adresy onion; dostawaj zapłatę na adres Tor tego telefonu.';
+
+  @override
+  String get txLinkTorHint =>
+      'Link · Tor płaci prosto do portfela pod adresem onion i daje temu telefonowi adres Tor, na który można mu płacić. Oba portfele muszą być otwarte. Wymaga Tora: przełącznik Tor w Prywatność i sieć kieruje połączenia portfela przez Tor; ten przełącznik tylko włącza adres. Dodaje Link · Tor do Wyślij i Odbierz.';
+
+  @override
+  String get txLinkTorNeedsTor => 'Wymaga Tora. Włącz go w Prywatność i sieć.';
+
+  @override
+  String get txLastMethodNotice =>
+      'Przynajmniej jedna metoda płatności musi zostać włączona.';
 
   @override
   String get txEpicboxHint =>
-      'Epicbox płaci przez przekaźnik, więc drugi portfel nie musi być otwarty. Jest zawsze włączony.';
+      'Epicbox płaci przez przekaźnik, więc drugi portfel nie musi być otwarty. Wyłączony: portfel nie łączy się z żadnym przekaźnikiem, więc bez płatności Epicbox, faktur i powiadomień. Pozostałe metody nadal działają.';
 
   @override
   String get txDirectLine =>
-      'Płać na adresy onion i internetowe; dostawaj zapłatę na adres Tor tego telefonu.';
+      'Płać na adresy internetowe i onion; dostawaj zapłatę prosto z innych portfeli.';
 
   @override
   String get txDirectHint =>
-      'Płatność linkiem wysyła prosto do drugiego portfela na adres onion lub internetowy i daje temu telefonowi adres Tor, na który można mu płacić. Portfel po drugiej stronie musi być otwarty, ten też. Wymaga Tora. Dodaje Płatność linkiem do Wyślij i Odbierz.';
+      'Link płaci prosto do drugiego portfela pod adresem internetowym lub onion i pozwala temu telefonowi przyjmować płatności w ten sam sposób. Oba portfele muszą być otwarte. HTTP działa w tej sieci Wi-Fi; Tor wymaga Tora. Dodaje Link do Wyślij i Odbierz.';
 
   @override
   String get txFileLine =>
@@ -14984,7 +14488,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txFileHint =>
-      'Plik tworzy plik transakcji, który przekazujesz drugiej osobie dowolnym sposobem (wiadomość, mail, kabel), a ona odsyła ci drugi. Nie potrzeba połączenia między portfelami. Dodaje Plik do Wyślij i Odbierz.';
+      'Przesyłanie pliku tworzy plik transakcji, który przekazujesz drugiej osobie dowolnym sposobem (wiadomość, mail, kabel), a ona odsyła ci drugi. Nie potrzeba połączenia między portfelami. Dodaje Przesyłanie pliku do Wyślij i Odbierz.';
 
   @override
   String get txStartHeader => 'Wysyłanie zaczyna od';
@@ -15042,6 +14546,78 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twój węzeł nie ma peerów: płatność czeka w jego puli, aż się ponownie połączy.';
 
   @override
+  String get netOfflineNodeHint =>
+      'Używa węzła do odczytu łańcucha i wysłania. Dla największej prywatności użyj lokalnego węzła.';
+
+  @override
+  String get netOfflineNodeLine => 'Używa węzła';
+
+  @override
+  String get netBlockEpicboxOff =>
+      'Epicbox jest wyłączony w Ustawienia › Transakcje.';
+
+  @override
+  String netBlockMethodOff(String method) {
+    return 'Metoda $method jest wyłączona w Ustawienia › Transakcje.';
+  }
+
+  @override
+  String get txEpicboxLine =>
+      'Płać lub dostawaj zapłatę przez przekaźnik. Drugi portfel może być zamknięty.';
+
+  @override
+  String get txEpicboxOffTitle => 'Wyłączyć Epicbox?';
+
+  @override
+  String txEpicboxOffPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count płatności czeka na odpowiedzi przez Epicbox. Dotrą, gdy Epicbox znów będzie włączony.',
+      many:
+          '$count płatności czeka na odpowiedzi przez Epicbox. Dotrą, gdy Epicbox znów będzie włączony.',
+      few:
+          '$count płatności czekają na odpowiedzi przez Epicbox. Dotrą, gdy Epicbox znów będzie włączony.',
+      one: 'Jedna płatność czeka na odpowiedź przez Epicbox. Dotrze, gdy Epicbox znów będzie włączony.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txEpicboxOffAction => 'Wyłącz';
+
+  @override
+  String get pushNoticeOffEpicbox =>
+      'Powiadomienia wyłączone: potrzebują Epicbox.';
+
+  @override
+  String get settingsPushNeedsEpicbox => 'Wymaga Epicbox';
+
+  @override
+  String sendContactOnlyEpicbox(String name) {
+    return '$name ma tylko adres Epicbox.';
+  }
+
+  @override
+  String sendContactOnlyMethod(String name, String method) {
+    return '$name ma tylko adres dla metody $method.';
+  }
+
+  @override
+  String get receiveEpicboxOffText =>
+      'Płatności od nadawców czekają na przekaźniku, aż Epicbox znów będzie włączony.';
+
+  @override
+  String get receiveNoMethods => 'Żadna metoda odbioru nie jest włączona';
+
+  @override
+  String get receiveNoMethodsBody => 'Włącz jedną w Ustawienia › Transakcje.';
+
+  @override
+  String get receiveNoMethodsButton => 'Otwórz ustawienia';
+
+  @override
   String get deskErrOfflineOnlyLocal => 'Offline: tylko adresy lokalne.';
 
   @override
@@ -15062,19 +14638,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetTxMethods => 'Metody płatności';
 
   @override
-  String get deskSetTxAlwaysOn => 'Zawsze włączone';
-
-  @override
   String get deskSetTxEpicboxHint =>
-      'Płać i dostawaj zapłatę przez serwer Epicbox. Tak idzie większość płatności, więc jest zawsze włączone.';
+      'Płać i dostawaj zapłatę przez serwer Epicbox. Tak idzie większość płatności. Wyłączony: portfel nie łączy się z żadnym serwerem Epicbox, więc bez płatności Epicbox i faktur. Pozostałe metody nadal działają.';
 
   @override
   String get deskSetTxDirectHint =>
-      'Płać i dostawaj zapłatę prosto z portfela do portfela, przez HTTP lub Tor, bez serwera pośrodku. Działa tylko, gdy portfel jest otwarty. Dodaje Płatność linkiem do Wyślij, a jego adres do Odbierz.';
+      'Płać i dostawaj zapłatę prosto z portfela do portfela pod adresem internetowym (http://host:3415), bez serwera pośrodku. Działa tylko, gdy oba portfele są otwarte; wyłączony, gdy Tor jest włączony. Dodaje Link · HTTP do Wyślij, a jego adres do Odbierz.';
 
   @override
   String get deskSetTxFileHint =>
-      'Płać i dostawaj zapłatę, przekazując plik transakcji, bez potrzeby sieci. Dodaje Plik do Wyślij, a kroki z plikami do Odbierz.';
+      'Płać i dostawaj zapłatę, przekazując plik transakcji, bez potrzeby sieci. Dodaje Przesyłanie pliku do Wyślij, a kroki z plikami do Odbierz.';
 
   @override
   String get deskSetTxSend => 'Wyślij';
@@ -15088,4 +14661,2068 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSendMethodHeader => 'Metoda płatności';
+
+  @override
+  String get sendRequestTitle => 'Prośba o płatność';
+
+  @override
+  String get sendRequestCheck => 'Sprawdź kwotę, potem przejdź dalej.';
+
+  @override
+  String get sendRequestDismiss => 'Zamknij';
+
+  @override
+  String get sendAmountFromCode => 'Kwota z kodu';
+
+  @override
+  String sendAmountCodeAsked(String amount) {
+    return 'Kod prosił o $amount.';
+  }
+
+  @override
+  String get sendCodeAmountInvalid =>
+      'Kwota w tym kodzie jest nieprawidłowa i została pominięta.';
+
+  @override
+  String get sendCodeAmountTooLarge =>
+      'Kwota w tym kodzie jest zbyt duża i została pominięta.';
+
+  @override
+  String get sendCodeTooLong =>
+      'Część tego kodu była zbyt długa i została pominięta.';
+
+  @override
+  String get payeeNameLabel => 'Nazwa podana przez odbiorcę (niezweryfikowana)';
+
+  @override
+  String get payeeNoteLabel => 'Notatka od odbiorcy (niezweryfikowana)';
+
+  @override
+  String get payeeUnverifiedTitle => 'Niezweryfikowane';
+
+  @override
+  String get payeeUnverifiedHint =>
+      'Nazwę i notatkę wpisuje do kodu ten, kto go tworzy. Nikt ich nie sprawdza. Sprawdź adres i kwotę, nie nazwę.';
+
+  @override
+  String get sendNoteFromCodeHelper => 'Z kodu. Odbiorca też ją zobaczy.';
+
+  @override
+  String get sendOriginQr => 'Z kodu QR';
+
+  @override
+  String get sendOriginLink => 'Z linku';
+
+  @override
+  String get sendOriginPasted => 'Wklejone';
+
+  @override
+  String get sendDirectHost => 'Host';
+
+  @override
+  String get sendPlainHttpRow => 'Bez szyfrowania (zwykły HTTP)';
+
+  @override
+  String get scanNotEpicTitle => 'To nie jest kod Epic';
+
+  @override
+  String get scanNotEpicBody => 'To nie jest adres Epic ani kod płatności.';
+
+  @override
+  String get scanBadAddress => 'Adres w tym kodzie jest nieprawidłowy.';
+
+  @override
+  String get scanWrongNetworkTitle => 'Inna sieć';
+
+  @override
+  String get scanWrongNetworkBody =>
+      'Ten adres należy do innej sieci Epic. Ten portfel nie może na niego zapłacić.';
+
+  @override
+  String get scanSlateTextBody =>
+      'To jest tekst pliku transakcji, a nie adres.';
+
+  @override
+  String get commonOpen => 'Otwórz';
+
+  @override
+  String get scanPairingTitle => 'Link parowania';
+
+  @override
+  String get scanPairingUnavailable =>
+      'Parowanie nie jest dostępne w tej wersji.';
+
+  @override
+  String get scanCodeTextLabel => 'Zeskanowany tekst';
+
+  @override
+  String get scanCopied => 'Skopiowano';
+
+  @override
+  String get linkWaitingPairingNotice => 'Otrzymano link parowania';
+
+  @override
+  String get linkWaitingNotice => 'Otrzymano link płatności';
+
+  @override
+  String get linkFinishCurrentFirst => 'Najpierw dokończ bieżącą płatność.';
+
+  @override
+  String get deskSendToQrPayment =>
+      'Kod Płatności QR. Zeskanuj go w Epic Cash Mobile.';
+
+  @override
+  String get deskSetRecvTorTitle => 'Link · Tor, odbieranie';
+
+  @override
+  String get deskSetRecvTorText =>
+      'Prosto z innego portfela na adres Tor tego portfela, gdy jest otwarty.';
+
+  @override
+  String get deskSetTxTorHint =>
+      'Płać i dostawaj zapłatę prosto z portfela do portfela pod adresem onion, przez Tor, bez serwera pośrodku. Działa tylko, gdy oba portfele są otwarte. Wymaga Tora: przełącznik Tor w Prywatności kieruje połączenia portfela przez Tor; ten przełącznik tylko włącza adres. Dodaje Link · Tor do Wyślij, a jego adres do Odbierz.';
+
+  @override
+  String get deskSetTxTorNeedsTor =>
+      'Tor jest wyłączony. Włącz go w Prywatności, aby przyjmować płatności na adres Tor.';
+
+  @override
+  String get deskSetTxLastMethod =>
+      'Przynajmniej jedna metoda płatności musi zostać włączona.';
+
+  @override
+  String get deskRecvTorOffTitle => 'Odbieranie przez Link · Tor wymaga Tora.';
+
+  @override
+  String get deskRecvTorOffText =>
+      'Adres Tor działa, gdy Tor jest włączony. Tor to przełącznik w Ustawienia › Prywatność; kieruje połączenia portfela przez Tor.';
+
+  @override
+  String get deskSetupSaveFailedTitle => 'Ustawienia nie zostały zapisane';
+
+  @override
+  String deskSetupSaveFailedText(String reason) {
+    return '$reason. Bez zapisu portfel używa ustawień zapisanych do tej pory. Można je później zmienić w Ustawieniach.';
+  }
+
+  @override
+  String get deskSetupSkipSave => 'Kontynuuj bez zapisywania';
+
+  @override
+  String get deskSetupResumeLead =>
+      'Konfiguracja nie została ostatnio dokończona. Portfel czyta łańcuch i wysyła płatności przez węzeł Epic.';
+
+  @override
+  String deskErrProofContactsMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Scalono $count kontaktu z istniejącymi',
+      many: 'Scalono $count kontaktów z istniejącymi',
+      few: 'Scalono $count kontakty z istniejącymi',
+      one: 'Scalono $count kontakt z istniejącym',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsKnown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kontaktu było już zapisanych',
+      many: '$count kontaktów było już zapisanych',
+      few: '$count kontakty były już zapisane',
+      one: '$count kontakt był już zapisany',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count kontaktu: brak poprawnego adresu',
+      many: 'Pominięto $count kontaktów: brak poprawnego adresu',
+      few: 'Pominięto $count kontakty: brak poprawnego adresu',
+      one: 'Pominięto $count kontakt: brak poprawnego adresu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactAddressesLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nie dodano $count adresu: konflikt z zapisanymi kontaktami',
+      many: 'Nie dodano $count adresów: konflikt z zapisanymi kontaktami',
+      few: 'Nie dodano $count adresów: konflikt z zapisanymi kontaktami',
+      one: 'Nie dodano $count adresu: konflikt z zapisanym kontaktem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskErrProofContactsUnreadable =>
+      'Nie udało się odczytać części starych kontaktów: stara książka adresowa jest uszkodzona';
+
+  @override
+  String get deskErrProofContactsFailed =>
+      'Nie wszystkie kontakty zostały zapisane: błąd zapisu książki adresowej';
+
+  @override
+  String get deskTxStatusSenderPosted => 'Nadawca zgłasza publikację';
+
+  @override
+  String get deskTxNowSenderPosted =>
+      'Podpisana i odesłana. Według nadawcy opublikowana w sieci; zakończy się, gdy blockchain ją potwierdzi.';
+
+  @override
+  String get deskImpWrongTypePasted =>
+      'Wklejony tekst nie jest transakcją. Wklej cały tekst od nadawcy albo wybierz jego plik.';
+
+  @override
+  String get pairTitle => 'Sparuj';
+
+  @override
+  String pairWithName(String name) {
+    return 'Sparuj z: $name';
+  }
+
+  @override
+  String get pairLead =>
+      'Sparuj się raz z drugą osobą. Pliki płatności i faktury między dwoma portfelami są wtedy zapieczętowane: tylko te dwa portfele mogą je odczytać.';
+
+  @override
+  String get pairInPerson => 'Osobiście';
+
+  @override
+  String get pairInPersonHint => 'Pokaż swój kod i zeskanuj kod drugiej osoby';
+
+  @override
+  String get pairOnline => 'Online';
+
+  @override
+  String get pairOnlineHint =>
+      'Wyślij link z zaproszeniem lub przeczytaj słowa parowania';
+
+  @override
+  String get pairOfflineHint =>
+      'Jesteś offline. Zaproszenie i odpowiedź przekazuje się ręcznie.';
+
+  @override
+  String get pairEnter => 'Wpisz link lub słowa';
+
+  @override
+  String get pairEnterHint =>
+      'Wklej link z zaproszeniem lub wpisz otrzymane słowa';
+
+  @override
+  String get pairNotPaired => 'Niesparowany';
+
+  @override
+  String get pairNotPairedHint =>
+      'Sparuj, aby pieczętować pliki płatności i zezwalać na faktury.';
+
+  @override
+  String get pairInPersonTitle => 'Parowanie osobiście';
+
+  @override
+  String get pairShowMyCode => 'Pokaż mój kod';
+
+  @override
+  String get pairScanTheirs => 'Zeskanuj ich kod';
+
+  @override
+  String get pairShowCodeCaption =>
+      'Daj zeskanować ten kod, potem zeskanuj kod drugiej osoby.';
+
+  @override
+  String get pairScanCaption =>
+      'Skanujecie oboje. Sprawdzanie słów otworzy się, gdy oba kody zostaną odczytane.';
+
+  @override
+  String get pairScanPrompt => 'Skieruj aparat na kod drugiej osoby';
+
+  @override
+  String get pairSeenAs => 'Druga strona zobaczy cię jako';
+
+  @override
+  String get pairUseWords => 'Użyj słów';
+
+  @override
+  String get pairCameraDeniedTitle => 'Aparat jest niedozwolony';
+
+  @override
+  String get pairCameraDeniedBody =>
+      'Zezwól na aparat, aby skanować, albo użyj słów.';
+
+  @override
+  String get pairOpenSettings => 'Otwórz ustawienia';
+
+  @override
+  String get pairWordsTitle => 'Słowa parowania';
+
+  @override
+  String get pairWordsLead =>
+      'Przeczytaj je drugiej osobie w tej kolejności. Jej portfel znajdzie zaproszenie po słowach.';
+
+  @override
+  String get pairWordsGoodFor => 'Ważne przez 10 minut';
+
+  @override
+  String get pairWordsLastMinute => 'Została niecała minuta';
+
+  @override
+  String get pairWordsFooter =>
+      'Każdy, kto zna te słowa, może odpowiedzieć na zaproszenie, dopóki nie wygaśnie. Potem sprawdźcie razem słowa.';
+
+  @override
+  String get pairWordsNew => 'Nowe słowa';
+
+  @override
+  String get pairWordsCopy => 'Kopiuj słowa';
+
+  @override
+  String get pairWordsExpiredTitle => 'Te słowa wygasły';
+
+  @override
+  String get pairWordsExpiredBody => 'Utwórz nowe i przeczytaj je ponownie.';
+
+  @override
+  String get pairWordsNeedEpicbox =>
+      'Słowa parowania wymagają Epicbox, więc teraz nie są dostępne.';
+
+  @override
+  String pairWordsDesktopChip(String time) {
+    return 'Słowa: zostało $time';
+  }
+
+  @override
+  String get pairEnterLead =>
+      'Wklej link z zaproszeniem lub wpisz pięć otrzymanych słów.';
+
+  @override
+  String get pairEnterField => 'Link z zaproszeniem lub słowa';
+
+  @override
+  String get pairEnterNotFound =>
+      'Nie znaleziono zaproszenia dla tych słów. Sprawdź je lub poproś o nowe.';
+
+  @override
+  String get pairEnterTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get pairEnterDesktopHint =>
+      'Wklejony link lub wpisane słowa działają jak skan w telefonie.';
+
+  @override
+  String get pairCardCopy => 'Kopiuj mój link parowania';
+
+  @override
+  String get pairCardHint =>
+      'Osobiście bez aparatu: każdy portfel wkleja powyżej link parowania drugiego.';
+
+  @override
+  String pairCardBackTitle(String name) {
+    return 'Teraz przekaż $name swój kod';
+  }
+
+  @override
+  String pairCardBackBody(String name) {
+    return 'Wklej ten link w portfelu $name w polu „Wpisz link lub słowa”. Potem sprawdźcie razem słowa.';
+  }
+
+  @override
+  String get pairEnterDesktopPlaceholder =>
+      'Wklej link z zaproszeniem lub wpisz pięć słów';
+
+  @override
+  String get pairOnlineTitle => 'Parowanie online';
+
+  @override
+  String get pairOnlineLead =>
+      'Wyślij zaproszenie kanałem, którego już używacie. Parowanie kończy się, gdy portfel drugiej osoby je otworzy.';
+
+  @override
+  String get pairOnlineLeadByHand =>
+      'Wyślij zaproszenie kanałem, którego już używacie. Odpowiedź wróci tą samą drogą: wklej ją w Wpisz link lub słowa.';
+
+  @override
+  String get pairExpiresIn => 'Zaproszenie wygasa za';
+
+  @override
+  String get pairExpiry1h => '1 godzina';
+
+  @override
+  String get pairExpiry24h => '24 godziny';
+
+  @override
+  String get pairExpiry7d => '7 dni';
+
+  @override
+  String get pairWhatTheyReceive => 'Co otrzyma druga osoba';
+
+  @override
+  String pairShareText(String name, String link, String date) {
+    return '$name chce sparować z tobą portfele Epic Cash. Wygasa: $date.\n\nOtwórz w Epic Cash:\n$link';
+  }
+
+  @override
+  String get pairShareWarning =>
+      'Każdy, kto ma to zaproszenie, może się sparować jako ty, dopóki nie wygaśnie. Wyślij je tylko właściwej osobie, a potem sprawdźcie razem słowa.';
+
+  @override
+  String get pairShareInvite => 'Udostępnij zaproszenie';
+
+  @override
+  String get pairCopyInvite => 'Kopiuj zaproszenie';
+
+  @override
+  String get pairUseWordsShort => 'Użyj słów';
+
+  @override
+  String get pairInviteSentTitle => 'Zaproszenie wysłane';
+
+  @override
+  String pairInviteSentBody(String name) {
+    return 'Parowanie kończy się, gdy portfel $name otworzy zaproszenie. Możesz opuścić ten ekran; zaproszenie zostaje w Kontakty › Oczekujące zaproszenia.';
+  }
+
+  @override
+  String get pairCancelInvite => 'Anuluj zaproszenie';
+
+  @override
+  String pairCancelInviteTitle(String name) {
+    return 'Anulować zaproszenie dla $name?';
+  }
+
+  @override
+  String pairCancelInviteBody(String name) {
+    return 'Jeśli drugi portfel otworzy je później, zobaczy „$name anulował(a) to zaproszenie”.';
+  }
+
+  @override
+  String pairIncomingTitle(String name) {
+    return 'Sparować z: $name?';
+  }
+
+  @override
+  String get pairNameClaimed =>
+      'Nazwa wybrana przez drugą stronę · jeszcze niesprawdzona';
+
+  @override
+  String get pairNameClaimedShort => 'Nazwa wybrana przez drugą stronę';
+
+  @override
+  String pairCallsThemselves(String name) {
+    return 'Przedstawia się jako „$name”';
+  }
+
+  @override
+  String pairIncomingBody(String name) {
+    return 'Po sparowaniu pliki płatności i faktury między tobą a $name są zapieczętowane. Następnie sprawdzicie razem słowa.';
+  }
+
+  @override
+  String pairIncomingAllowInvoices(String name) {
+    return 'Zezwól $name na prośby o płatność';
+  }
+
+  @override
+  String get pairIncomingAllowHintDesktop =>
+      'Włącza się po sprawdzeniu słów. Nic nie zostanie zapłacone bez hasła portfela.';
+
+  @override
+  String get pairIncomingAllowHint =>
+      'Włącza się po sprawdzeniu słów. Nic nie zostanie zapłacone bez twojego PIN-u.';
+
+  @override
+  String get pairNotNow => 'Nie teraz';
+
+  @override
+  String pairWaitingTitle(String name) {
+    return 'Czekam na portfel $name…';
+  }
+
+  @override
+  String get pairWaitingBody =>
+      'Drugi portfel odpowie, gdy zostanie otwarty. Możesz to zamknąć; parowanie trwa w tle, a sprawdzanie słów pojawi się po jego zakończeniu.';
+
+  @override
+  String get pairSendByHand => 'Wyślij ręcznie';
+
+  @override
+  String get pairRelayUnreachableTitle => 'Brak połączenia z przekaźnikiem';
+
+  @override
+  String get pairRelayUnreachableBody => 'Wysłać odpowiedź ręcznie?';
+
+  @override
+  String get pairRelayUnreachableTor =>
+      'Brak połączenia z przekaźnikiem przez Tor. Wysłać odpowiedź ręcznie?';
+
+  @override
+  String get pairByHandTitle => 'Wyślij ręcznie';
+
+  @override
+  String pairByHandLead(String name) {
+    return 'Odeślij to do $name dowolnym kanałem. Portfel drugiej osoby dokończy parowanie, gdy to otworzy.';
+  }
+
+  @override
+  String get pairByHandYourAnswer => 'Twoja odpowiedź';
+
+  @override
+  String pairByHandFooter(String name) {
+    return 'Odpowiedź jest zapieczętowana dla zaproszenia od $name. Nikt inny jej nie odczyta i działa tylko raz.';
+  }
+
+  @override
+  String pairConfirmByHandLead(String name) {
+    return 'Odeślij to do $name. Portfel drugiej osoby pokaże sprawdzanie słów, gdy to otworzy.';
+  }
+
+  @override
+  String get pairExpiredTitle => 'To zaproszenie wygasło';
+
+  @override
+  String pairExpiredBody(String name) {
+    return 'Poproś $name o nowe.';
+  }
+
+  @override
+  String get pairUsedTitle => 'To zaproszenie zostało już użyte';
+
+  @override
+  String get pairUsedBody => 'Poproś o nowe.';
+
+  @override
+  String pairCancelledTitle(String name) {
+    return '$name: zaproszenie anulowane';
+  }
+
+  @override
+  String get pairCancelledBody => 'Nic nie zostało zapisane.';
+
+  @override
+  String pairNoAnswerTitle(String name) {
+    return 'Brak odpowiedzi od $name';
+  }
+
+  @override
+  String get pairNoAnswerBody =>
+      'Zaproszenie mogło zostać anulowane. Poproś o nowe lub sparuj się osobiście.';
+
+  @override
+  String get pairChangedTitle => 'To zaproszenie zostało zmienione po drodze';
+
+  @override
+  String pairChangedBody(String name) {
+    return 'Nic nie zostało zapisane. Sparuj się ponownie, osobiście lub z nowym zaproszeniem od $name.';
+  }
+
+  @override
+  String get pairNewerTitle => 'Zaktualizuj Epic Cash, aby to otworzyć';
+
+  @override
+  String get pairNewerInviteBody => 'To zaproszenie utworzył nowszy portfel.';
+
+  @override
+  String get pairNewerFileBody => 'Plik zapieczętował nowszy portfel.';
+
+  @override
+  String get pairCheckForUpdates => 'Sprawdź aktualizacje';
+
+  @override
+  String pairSecondReplyTitle(String name) {
+    return 'Ktoś inny też odpowiedział na zaproszenie od $name. Zobacz Oczekujące zaproszenia.';
+  }
+
+  @override
+  String get pairAnsweredSameInvite =>
+      'Odpowiedź na to samo zaproszenie · niezapisana';
+
+  @override
+  String get sasTitle => 'Sprawdź słowa';
+
+  @override
+  String sasLead(String name) {
+    return 'Portfel $name pokazuje te same cztery. Porównajcie je przez telefon lub osobiście.';
+  }
+
+  @override
+  String sasLeadExchange(String name) {
+    return 'Strona $name pokazuje te same cztery. Porównaj je, a potem potwierdź po obu stronach.';
+  }
+
+  @override
+  String sasLeadRecheck(String name) {
+    return 'Portfel $name pokazuje je w $name › Sprawdź słowa. Porównajcie je przez telefon lub osobiście.';
+  }
+
+  @override
+  String get sasMatch => 'Zgadzają się';
+
+  @override
+  String get sasNoMatch => 'Nie zgadzają się';
+
+  @override
+  String get sasSkip => 'Pomiń na razie';
+
+  @override
+  String get sasLater => 'Później';
+
+  @override
+  String sasMatchedTitle(String name) {
+    return '$name: zweryfikowano';
+  }
+
+  @override
+  String sasMatchedBody(String name) {
+    return 'Pliki płatności i faktury z $name są od teraz zapieczętowane.';
+  }
+
+  @override
+  String get sasNoMatchTitle => 'Słowa się nie zgadzają';
+
+  @override
+  String get sasNoMatchBody =>
+      'Ktoś mógł zmienić zaproszenie po drodze. Nic nie zostaje zachowane. Sparuj się ponownie, osobiście lub z nowym zaproszeniem.';
+
+  @override
+  String get sasStopPairing => 'Przerwij parowanie';
+
+  @override
+  String sasSkippedTitle(String name) {
+    return 'Sparowano z: $name';
+  }
+
+  @override
+  String sasSkippedBody(String name) {
+    return 'Pliki płatności z $name są zapieczętowane. Sprawdź słowa na stronie kontaktu $name, gdy tylko możesz; faktury czekają do tego czasu.';
+  }
+
+  @override
+  String get sasCheckNow => 'Sprawdź teraz';
+
+  @override
+  String get sasAllowAfterMatch =>
+      'Włącza się, gdy potwierdzisz, że słowa się zgadzają.';
+
+  @override
+  String sasAllowInvoicesHint(String name) {
+    return 'Portfel $name może prosić cię o zapłatę. Nic nie zostanie zapłacone bez twojego PIN-u.';
+  }
+
+  @override
+  String get trustVerified => 'Zweryfikowany';
+
+  @override
+  String get trustPaired => 'Sparowany, niezweryfikowany';
+
+  @override
+  String get trustPairedShort => 'Sparowany';
+
+  @override
+  String get trustKeysChanged => 'Klucze zmienione';
+
+  @override
+  String get trustSealed => 'Zapieczętowane';
+
+  @override
+  String trustSealedFor(String name) {
+    return 'Zapieczętowane dla $name';
+  }
+
+  @override
+  String get trustAllowsInvoices => 'Faktury dozwolone';
+
+  @override
+  String get contactTitle => 'Kontakt';
+
+  @override
+  String get contactAddresses => 'Adresy';
+
+  @override
+  String get contactPairing => 'Parowanie';
+
+  @override
+  String contactWordsChecked(String date) {
+    return 'Słowa sprawdzone $date';
+  }
+
+  @override
+  String get contactCheckAgain => 'Sprawdź ponownie';
+
+  @override
+  String get contactCheckWordsAgain => 'Sprawdź słowa ponownie';
+
+  @override
+  String get contactSealPayments => 'Pieczętuj płatności';
+
+  @override
+  String contactSealInfo(String name) {
+    return 'Płatności i faktury z $name są szyfrowane od końca do końca. Tylko portfel $name może je odczytać.';
+  }
+
+  @override
+  String contactSealInfoMore(String name) {
+    return 'Po wyłączeniu plik płatności dla $name jest jawny: każdy, kto go dostanie, może go odczytać. Wyłącz tylko wtedy, gdy portfel $name nie otwiera zapieczętowanych plików.';
+  }
+
+  @override
+  String get contactAllowInvoices => 'Zezwól na faktury';
+
+  @override
+  String contactAllowInfoDesktop(String name) {
+    return 'Portfel $name może wysyłać ci prośby o zapłatę. Każda czeka w Fakturach na twoją zgodę i hasło portfela. Nic nie płaci się samo.';
+  }
+
+  @override
+  String contactAllowInfo(String name) {
+    return 'Portfel $name może wysyłać ci prośby o zapłatę. Każda czeka w Fakturach na twoją zgodę i PIN. Nic nie płaci się samo.';
+  }
+
+  @override
+  String get contactAllowInfoMore =>
+      'Zezwolić można tylko zweryfikowanemu kontaktowi: sprawdzenie słów wyklucza podmienione zaproszenie.';
+
+  @override
+  String get contactCheckWordsFirst => 'Najpierw sprawdź słowa';
+
+  @override
+  String get contactPausedUntilChecked => 'Wstrzymane do sprawdzenia słów';
+
+  @override
+  String contactDeliveredVia(String relay) {
+    return 'Dostarczane przez $relay';
+  }
+
+  @override
+  String contactRelayDownTitle(String name) {
+    return 'Przekaźnik $name nie odpowiada';
+  }
+
+  @override
+  String get contactRelayDownBody =>
+      'Ponawianie. Prośby i płatności czekają, aż odpowie; nic nie przepada.';
+
+  @override
+  String get contactPausedEpicboxOff =>
+      'Wstrzymane, gdy Epicbox jest wyłączony';
+
+  @override
+  String get contactPausedEpicboxOffBody =>
+      'Zapieczętowane pliki nadal działają.';
+
+  @override
+  String get contactRemovePairing => 'Usuń parowanie';
+
+  @override
+  String contactRemovePairingTitle(String name) {
+    return 'Usunąć parowanie z $name?';
+  }
+
+  @override
+  String contactRemovePairingBody(String name) {
+    return 'Zapieczętowane płatności i faktury od $name ustaną. Adresy zostają w twoich kontaktach.';
+  }
+
+  @override
+  String get contactKeep => 'Zachowaj';
+
+  @override
+  String get contactRemove => 'Usuń';
+
+  @override
+  String contactKeysChangedTitle(String name) {
+    return 'Klucze $name się zmieniły';
+  }
+
+  @override
+  String get contactKeysChangedBody =>
+      'Może to oznaczać, że ta osoba używa teraz innego portfela albo że ktoś inny używa jej nazwy. Sprawdź słowa ponownie.';
+
+  @override
+  String get contactKeysChangedStatus => 'pieczętowanie i faktury wstrzymane';
+
+  @override
+  String get contactKeysChangedPaused => 'Pieczętowanie i faktury wstrzymane';
+
+  @override
+  String get contactKeepOldKeys => 'Zachowaj stare klucze';
+
+  @override
+  String get contactUseNewKeys => 'Użyj nowych kluczy';
+
+  @override
+  String contactKeysBack(String name) {
+    return 'Klucze $name wróciły.';
+  }
+
+  @override
+  String get contactKeysBackBody => 'Dla ciebie nic się nie zmieniło.';
+
+  @override
+  String contactSealDegradedTitle(String name) {
+    return 'Ostatnia płatność dla $name poszła jawnie';
+  }
+
+  @override
+  String contactSealDegradedBody(String name) {
+    return 'Następna zapyta: zapieczętować czy jawnie. Pieczętowanie włączy się samo, gdy portfel $name odpowie zapieczętowanym plikiem.';
+  }
+
+  @override
+  String get addrField => 'Adres';
+
+  @override
+  String addrFieldTyped(String type) {
+    return 'Adres ($type)';
+  }
+
+  @override
+  String get addrAddAnother => 'Dodaj kolejny adres';
+
+  @override
+  String addrOneFree(String type) {
+    return 'Wolny jest jeszcze jeden typ: $type.';
+  }
+
+  @override
+  String addrDuplicateType(String name, String type) {
+    return '$name ma już adres tego typu ($type).';
+  }
+
+  @override
+  String get addrKeepOld => 'Zachowaj stary';
+
+  @override
+  String get addrReplace => 'Zastąp';
+
+  @override
+  String addrDesktopThird(String type) {
+    return 'Wklej adres ($type) lub zostaw puste';
+  }
+
+  @override
+  String get addrDesktopRule =>
+      'Jeden adres na typ. Trzecie pole pojawia się tylko, gdy jakiś typ jest wolny.';
+
+  @override
+  String get pendingTitle => 'Oczekujące zaproszenia';
+
+  @override
+  String pendingRowHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zaproszenia czeka na odpowiedź',
+      many: '$count zaproszeń czeka na odpowiedź',
+      few: '$count zaproszenia czekają na odpowiedź',
+      one: '$count zaproszenie czeka na odpowiedź',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pendingLink(String time) {
+    return 'Link · wygasa za $time';
+  }
+
+  @override
+  String pendingWords(String time) {
+    return 'Słowa parowania · wygasają za $time';
+  }
+
+  @override
+  String get pendingExpired => 'Wygasło';
+
+  @override
+  String get pendingInviteAgain => 'Zaproś ponownie';
+
+  @override
+  String pendingWaitingConfirm(String time) {
+    return 'Czeka na potwierdzenie · $time';
+  }
+
+  @override
+  String get pendingPairedCheck => 'Sparowany · sprawdź słowa';
+
+  @override
+  String get pendingEmpty =>
+      'Brak oczekujących zaproszeń. Zaproszenie widać tutaj, dopóki drugi portfel na nie nie odpowie.';
+
+  @override
+  String get pendingShareAgain => 'Udostępnij ponownie';
+
+  @override
+  String get pendingShowWords => 'Pokaż słowa';
+
+  @override
+  String get pendingCopyLink => 'Kopiuj link';
+
+  @override
+  String get invSetTitle => 'Faktury';
+
+  @override
+  String get invSetLead =>
+      'Sparowany kontakt, któremu zezwolisz, może wysyłać ci prośby o zapłatę. Każda czeka w Fakturach na twój PIN.';
+
+  @override
+  String get invSetPaired => 'Sparowane kontakty';
+
+  @override
+  String get invSetAllowed => 'Dozwolone';
+
+  @override
+  String get invSetOff => 'Wyłączone';
+
+  @override
+  String get invSetPairShop => 'Sparuj ze sklepem lub giełdą';
+
+  @override
+  String get invSetEmpty =>
+      'Brak sparowanych kontaktów. Sparuj się ze sklepem, giełdą lub osobą, sprawdź słowa, a potem zezwól tutaj na ich faktury.';
+
+  @override
+  String get invSetPausedBody =>
+      'Prośby czekają na przekaźniku i dotrą, gdy Epicbox znów będzie włączony.';
+
+  @override
+  String invSetSwitchedOff(String name) {
+    return 'Faktury od $name są wyłączone.';
+  }
+
+  @override
+  String invSetDeclinedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Odrzucono $count otwartej prośby.',
+      many: 'Odrzucono $count otwartych próśb.',
+      few: 'Odrzucono $count otwarte prośby.',
+      one: 'Odrzucono $count otwartą prośbę.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get invSetTimeToPay => 'Czas na zapłatę';
+
+  @override
+  String invSetTimeToPayHint(int hours) {
+    return '$hours godz. · tyle faktura pozostaje do zapłacenia';
+  }
+
+  @override
+  String get invoicesEmptyAction => 'Sparowane kontakty';
+
+  @override
+  String get reqTitle => 'Sprawdź prośbę';
+
+  @override
+  String reqRequests(String name) {
+    return '$name prosi o';
+  }
+
+  @override
+  String reqSealedSigned(String name) {
+    return 'Zapieczętowane dla tego portfela i podpisane przez $name';
+  }
+
+  @override
+  String get reqReference => 'Numer referencyjny';
+
+  @override
+  String reqPaidWaiting(String name) {
+    return 'Zapłacono. Czekam, aż $name opublikuje';
+  }
+
+  @override
+  String get reqPaidWaitingBodyPerson =>
+      'Twoja część jest skończona. Portfel drugiej strony finalizuje i publikuje; to zamknie się samo.';
+
+  @override
+  String get reqPaidWaitingBody =>
+      'Twoja część jest skończona. Giełda finalizuje i publikuje; to zamknie się samo.';
+
+  @override
+  String get reqTlPaid => 'Zapłacono';
+
+  @override
+  String reqTlDelivered(String name) {
+    return 'Dostarczono do przekaźnika $name';
+  }
+
+  @override
+  String reqTlAnswerDelivered(String name) {
+    return 'Odpowiedź dostarczona do przekaźnika $name';
+  }
+
+  @override
+  String reqTlPosted(String name) {
+    return 'Opublikowane przez $name';
+  }
+
+  @override
+  String get reqTlPostedHint => 'Zwykle w ciągu kilku minut';
+
+  @override
+  String get reqTlConfirming => 'Potwierdzanie';
+
+  @override
+  String reqTlConfirmingHint(int n, int total) {
+    return '$n z $total potwierdzeń';
+  }
+
+  @override
+  String get reqTlConfirmed => 'Potwierdzone';
+
+  @override
+  String reqTlWaiting(String time) {
+    return 'Czeka od $time';
+  }
+
+  @override
+  String reqNotPostedTitle(String name) {
+    return '$name jeszcze nie opublikował(a)';
+  }
+
+  @override
+  String get reqNotPostedBody =>
+      'Wyślij ponownie dostarcza tę samą płatność jeszcze raz. Nie da się jej zapłacić dwa razy.';
+
+  @override
+  String get reqSendAgain => 'Wyślij ponownie';
+
+  @override
+  String reqUnreachableTitle(String name) {
+    return 'Brak kontaktu z $name';
+  }
+
+  @override
+  String get reqUnreachableBody =>
+      'Twoje środki są bezpieczne; zostaną odblokowane, jeśli płatność nie zostanie opublikowana. Dostarczanie jest ponawiane.';
+
+  @override
+  String get reqRelayRetrying => 'Przekaźnik nie odpowiada · ponawianie';
+
+  @override
+  String reqWithdrewTitle(String name) {
+    return '$name wycofał(a) prośbę';
+  }
+
+  @override
+  String get reqWithdrewBody =>
+      'Twoje środki są odblokowane. Nic nie zostało zapłacone.';
+
+  @override
+  String reqWithdrewUnpaid(String name) {
+    return '$name wycofał(a) tę prośbę';
+  }
+
+  @override
+  String reqTwoSame(String name, int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$name wysłał(a) w ciągu 10 minut $count prośby o $amount EPIC. Zapłacić wszystkie?',
+      many:
+          '$name wysłał(a) w ciągu 10 minut $count próśb o $amount EPIC. Zapłacić wszystkie?',
+      few:
+          '$name wysłał(a) w ciągu 10 minut $count prośby o $amount EPIC. Zapłacić wszystkie?',
+      one:
+          '$name wysłał(a) w ciągu 10 minut $count prośbę o $amount EPIC. Zapłacić?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reqWithdrawalFrom(String name) {
+    return 'Wypłata z: $name';
+  }
+
+  @override
+  String reqReceivedWaiting(String name) {
+    return 'Odebrano. Czekam, aż $name opublikuje';
+  }
+
+  @override
+  String get reqReceivedWaitingBody =>
+      'Nic nie musisz robić. Giełda publikuje płatność; potwierdzenia przyjdą później.';
+
+  @override
+  String get reqNewTitle => 'Nowa prośba';
+
+  @override
+  String get reqNewLead =>
+      'Poproś sparowany kontakt o zapłatę lub zapisz prośbę jako plik dla kogokolwiek.';
+
+  @override
+  String get reqNewLeadContacts => 'Poproś sparowany kontakt o zapłatę.';
+
+  @override
+  String get reqNewTo => 'Do';
+
+  @override
+  String get reqNewToHintContacts =>
+      'Sparowane kontakty, których portfel opłaca prośby.';
+
+  @override
+  String get reqNoPayersContacts =>
+      'Żaden sparowany kontakt nie opłaca jeszcze próśb. Sparuj się i sprawdź słowa.';
+
+  @override
+  String get reqNewToHint =>
+      'Sparowane kontakty, których portfel opłaca prośby. Dla innych: zapisz prośbę jako plik.';
+
+  @override
+  String get reqNewSaveFile => 'Zapisz jako plik';
+
+  @override
+  String get reqNewSend => 'Wyślij prośbę';
+
+  @override
+  String sendViaMailbox(String name) {
+    return 'Wyślij przez skrzynkę $name';
+  }
+
+  @override
+  String sendViaMailboxHint(String relay) {
+    return 'Zapieczętowane. Dostarczane przez $relay';
+  }
+
+  @override
+  String sendSealedTitle(String name) {
+    return 'Zapieczętowane dla $name';
+  }
+
+  @override
+  String sendSealedBody(String name) {
+    return 'Tylko portfel $name może otworzyć ten plik. Wyślij go w dowolny sposób, a potem otwórz plik, który wróci.';
+  }
+
+  @override
+  String get sendSealOrPlainTitle => 'Zapieczętować ten plik?';
+
+  @override
+  String sendSealOrPlainBody(String name) {
+    return 'Ostatni plik dla $name poszedł jawnie. Zapieczętowanie jest znów domyślne.';
+  }
+
+  @override
+  String get sendSealedOption => 'Zapieczętowany';
+
+  @override
+  String sendSealedOptionHint(String name) {
+    return 'Tylko portfel $name może go odczytać';
+  }
+
+  @override
+  String get sendPlainOption => 'Jawny';
+
+  @override
+  String get sendPlainOptionHint => 'Każdy, kto ma plik, może go odczytać';
+
+  @override
+  String sendCantOpenTitle(String name) {
+    return '$name nie może otworzyć zapieczętowanych plików?';
+  }
+
+  @override
+  String get sendCantOpenBody =>
+      'Wyślij jawnie wysyła tę samą płatność ponownie, bez pieczęci. To nadal jedna płatność.';
+
+  @override
+  String get sendAsPlain => 'Wyślij jawnie';
+
+  @override
+  String get sendAsPlainTitle => 'Wysłać jawnie?';
+
+  @override
+  String get sendAsPlainBody =>
+      'Plik nie zostanie zapieczętowany: każdy, kto go dostanie, odczyta kwotę i adresy. To ta sama płatność, więc nie da się jej zapłacić dwa razy.';
+
+  @override
+  String get sendKeepSealed => 'Zostaw zapieczętowany';
+
+  @override
+  String get sendPlain => 'Wyślij jawnie';
+
+  @override
+  String sendNotHeardTitle(String name) {
+    return 'Brak wieści z portfela $name od 90 dni';
+  }
+
+  @override
+  String sendNotHeardBody(String name) {
+    return '$name będzie potrzebować Epic Cash, aby otworzyć ten plik.';
+  }
+
+  @override
+  String get sendPlainShort => 'Wyślij jawnie';
+
+  @override
+  String get openSealedOtherTitle =>
+      'To zapieczętowano dla innego portfela lub instalacji';
+
+  @override
+  String get openSealedOtherBody =>
+      'Nie da się tego tutaj otworzyć. Poproś nadawcę o ponowne wysłanie.';
+
+  @override
+  String get openArrivedUnsealed => 'To dotarło bez pieczęci.';
+
+  @override
+  String openArrivedUnsealedBody(String name) {
+    return '$name wysłał(a) ten plik jawnie.';
+  }
+
+  @override
+  String noticePairingReplied(String name) {
+    return '$name odpowiada na twoje zaproszenie. Sprawdźcie razem słowa.';
+  }
+
+  @override
+  String noticePairingConfirmed(String name) {
+    return 'Sparowano z: $name. Sprawdźcie razem słowa.';
+  }
+
+  @override
+  String noticeRequest(String name, String amount) {
+    return '$name prosi o $amount EPIC. Sprawdź w Fakturach.';
+  }
+
+  @override
+  String noticeWithdrawal(String amount, String name) {
+    return 'Odebrano $amount EPIC od $name. Czekam na publikację.';
+  }
+
+  @override
+  String noticeKeysChanged(String name) {
+    return 'Klucze $name się zmieniły. Sprawdź słowa ponownie przed zapłatą.';
+  }
+
+  @override
+  String noticeKeyCheckRefused(String name) {
+    return 'Kontakt $name jest sparowany z nowymi kluczami. Starych kluczy nie dało się sprawdzić: jest jedno sprawdzenie na dobę i już się odbyło.';
+  }
+
+  @override
+  String noticeRelayDown(String name) {
+    return 'Przekaźnik $name nie odpowiada. Ponawianie.';
+  }
+
+  @override
+  String noticeWithdrew(String name) {
+    return '$name wycofał(a) prośbę. Twoje środki są odblokowane.';
+  }
+
+  @override
+  String get restoreUseContactsTitle => 'Używać kontaktów na tym urządzeniu?';
+
+  @override
+  String restoreUseContactsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count parowania z tej kopii było używane na innym urządzeniu. Drugie urządzenie powinno przestać ich używać.',
+      many:
+          '$count parowań z tej kopii było używanych na innym urządzeniu. Drugie urządzenie powinno przestać ich używać.',
+      few:
+          '$count parowania z tej kopii były używane na innym urządzeniu. Drugie urządzenie powinno przestać ich używać.',
+      one:
+          '$count parowanie z tej kopii było używane na innym urządzeniu. Drugie urządzenie powinno przestać go używać.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreUseHere => 'Używaj tutaj';
+
+  @override
+  String restorePairingsOnOtherDevice(int count) {
+    return '$count · na innym urządzeniu';
+  }
+
+  @override
+  String get pairInviteSentBodyAnyone =>
+      'Parowanie kończy się, gdy drugi portfel otworzy zaproszenie. Możesz opuścić ten ekran; zaproszenie zostaje w Kontakty › Oczekujące zaproszenia.';
+
+  @override
+  String get pairInvalidLink => 'To nie jest link do parowania';
+
+  @override
+  String get pairInvalidBody =>
+      'Sprawdź, czy skopiowano cały link, lub poproś o nowy.';
+
+  @override
+  String get pairWrongNetworkBody =>
+      'Utworzył go portfel w innej sieci. Portfele parują się tylko w tej samej sieci.';
+
+  @override
+  String get pairOwnCode => 'To twój własny kod';
+
+  @override
+  String get pairOwnCodeBody => 'Zeskanuj kod na drugim telefonie.';
+
+  @override
+  String get pairUnnamedInvite => 'Otwarte zaproszenie';
+
+  @override
+  String get pairSeenAsMissing => 'Wpisz nazwę, którą zobaczy druga strona.';
+
+  @override
+  String get pairSeenAsTooLong => 'Użyj krótszej nazwy.';
+
+  @override
+  String get pairSeenAsEdit => 'Zmień nazwę widoczną dla drugiej strony';
+
+  @override
+  String get pairCodeLabel => 'Twój kod parowania';
+
+  @override
+  String get pairWordsLabel => 'Twoje słowa parowania';
+
+  @override
+  String get pairWordsEnteredLabel => 'Wpisane słowa';
+
+  @override
+  String pairWordSlot(int n) {
+    return 'Słowo $n, niewpisane';
+  }
+
+  @override
+  String get pairSuggestions => 'Podpowiedzi';
+
+  @override
+  String get pairCopied => 'Skopiowano';
+
+  @override
+  String get pairPaste => 'Wklej';
+
+  @override
+  String get pairInPersonDone => 'Kody zeskanowane';
+
+  @override
+  String get pairEpicboxOffNotice =>
+      'Wstrzymane, gdy Epicbox jest wyłączony. Zaproszenie i odpowiedź przekazuje się ręcznie.';
+
+  @override
+  String get pairWaitingTitleShort => 'Parowanie';
+
+  @override
+  String get pairClosed => 'Zamknij';
+
+  @override
+  String get sasWordsLabel => 'Cztery słowa';
+
+  @override
+  String sasDialogTitle(String name) {
+    return 'Sprawdź słowa z $name';
+  }
+
+  @override
+  String get contactMore => 'Więcej';
+
+  @override
+  String get contactEdit => 'Edytuj';
+
+  @override
+  String get contactDelete => 'Usuń kontakt';
+
+  @override
+  String contactCopyAddress(String type) {
+    return 'Kopiuj adres ($type)';
+  }
+
+  @override
+  String contactDeletePaired(String name) {
+    return 'Usunięcie $name usuwa też parowanie. Zapieczętowane płatności i faktury od tego kontaktu ustaną.';
+  }
+
+  @override
+  String get contactNoAddresses => 'Brak zapisanych adresów.';
+
+  @override
+  String addrRemove(String type) {
+    return 'Usuń adres ($type)';
+  }
+
+  @override
+  String get sendVia => 'Wyślij przez';
+
+  @override
+  String get invSetLeadDesktop =>
+      'Sparowany kontakt, któremu zezwolisz, może wysyłać do tego portfela prośby o zapłatę. Każda czeka w Fakturach na hasło portfela.';
+
+  @override
+  String get invSetRowAllowed => 'Zweryfikowany · dozwolone';
+
+  @override
+  String get invSetRowOff => 'Zweryfikowany · wyłączone';
+
+  @override
+  String get invSetRowCheckFirst =>
+      'Sparowany, niezweryfikowany · najpierw sprawdź słowa';
+
+  @override
+  String invSetAllowFor(String name) {
+    return 'Zezwól na faktury od $name';
+  }
+
+  @override
+  String get reqNoPayers =>
+      'Żaden sparowany kontakt nie opłaca jeszcze próśb. Sparuj się i sprawdź słowa lub zapisz prośbę jako plik.';
+
+  @override
+  String get reqPickContact => 'Wybierz kontakt';
+
+  @override
+  String get reqFileSaved => 'Prośba zapisana jako plik';
+
+  @override
+  String reqSent(String name) {
+    return 'Prośba wysłana do $name';
+  }
+
+  @override
+  String get reqFileTitle => 'Prośba o płatność';
+
+  @override
+  String noticeOutboxStuck(String name) {
+    return 'Brak kontaktu z $name. Twoje środki są bezpieczne.';
+  }
+
+  @override
+  String noticeTooMany(String name) {
+    return '$name wysyła za dużo próśb. Nadmiarowe zostały odrzucone. Wyłącz faktury od tego kontaktu, jeśli to się powtarza.';
+  }
+
+  @override
+  String get noticeOpen => 'Otwórz';
+
+  @override
+  String get noticeCheckWords => 'Sprawdź słowa';
+
+  @override
+  String get noticeView => 'Pokaż';
+
+  @override
+  String get restorePairings => 'Parowania';
+
+  @override
+  String get pairingDesktopShowCodeLead =>
+      'Daj zeskanować ten kod telefonem lub przeczytaj słowa parowania.';
+
+  @override
+  String get pairingDesktopInviteLead =>
+      'Wyślij zaproszenie kanałem, którego już używacie. Parowanie kończy się, gdy portfel drugiej osoby je otworzy.';
+
+  @override
+  String get pairingInviteOnline => 'Zaproś online';
+
+  @override
+  String pairSaveContactTitle(String name) {
+    return 'Zapisać $name w kontaktach?';
+  }
+
+  @override
+  String get pairSaveNewContact => 'Zapisz jako nowy kontakt';
+
+  @override
+  String pairAddToNamed(String name) {
+    return 'Dodaj do kontaktu $name';
+  }
+
+  @override
+  String get pairAddToAContact => 'Dodaj do kontaktu';
+
+  @override
+  String pairSavedAs(String name) {
+    return 'Zapisano jako $name.';
+  }
+
+  @override
+  String pairDurDays(int days, int hours) {
+    return '$days d $hours godz.';
+  }
+
+  @override
+  String pairDurHours(int hours, int minutes) {
+    return '$hours godz. $minutes min';
+  }
+
+  @override
+  String pairDurMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get pairDurUnderMinute => 'mniej niż minuta';
+
+  @override
+  String get pairBack => 'Wstecz';
+
+  @override
+  String get pairNotInContacts => 'Nie ma w kontaktach';
+
+  @override
+  String get pairAddToContacts => 'Dodaj do kontaktów';
+
+  @override
+  String get helpPairingSection => 'Parowanie';
+
+  @override
+  String get helpPairingLede =>
+      'Sparuj się raz; pliki płatności i faktury z tym kontaktem są zapieczętowane.';
+
+  @override
+  String get helpPairWhatTitle => 'Czym jest parowanie';
+
+  @override
+  String get helpPairWhatShort =>
+      'Sparuj się raz z drugą osobą; potem pliki płatności i faktury między dwoma portfelami są zapieczętowane.';
+
+  @override
+  String get helpPairWhatP1 =>
+      'Parowanie łączy dwa portfele jeden raz: osobiście, gdy skanujecie nawzajem swoje kody, lub online przez link z zaproszeniem albo pięć słów parowania. Każdy portfel trzyma klucz utworzony dla tego jednego kontaktu; nic z tego nie trafia na serwer Epicbox.';
+
+  @override
+  String get helpPairWhatP2 =>
+      'Po sparowaniu plik płatności dla tego kontaktu jest **zapieczętowany**: tylko jego portfel może go otworzyć i po drodze nie da się go zmienić ani podrobić. Płatności przez Epicbox między osobami działają jak dotąd.';
+
+  @override
+  String get helpPairWhatStep1 =>
+      'Otwórz [[Kontakty|Contacts]] i wybierz **Sparuj**.';
+
+  @override
+  String get helpPairWhatStep2 =>
+      'Osobiście: pokaż swój kod, zeskanuj kod drugiej osoby. Online: wyślij zaproszenie lub przeczytaj słowa parowania.';
+
+  @override
+  String get helpPairWhatStep3 =>
+      'Sprawdźcie razem słowa, potem **Zgadzają się**.';
+
+  @override
+  String get helpPairWhatP3 =>
+      'Parowanie wymaga Epic Cash po obu stronach. Niesparowany kontakt nadal dostaje zwykłe pliki płatności i płatności Epicbox.';
+
+  @override
+  String get helpPairWhyTitle => 'Po co sprawdzać słowa';
+
+  @override
+  String get helpPairWhyShort =>
+      'Cztery słowa dowodzą, że parowanie trafiło do właściwego portfela, a nie do kogoś pośrodku.';
+
+  @override
+  String get helpPairWhyP1 =>
+      'Po sparowaniu oba portfele pokazują te same cztery obrazki z nazwami. Powstają z kluczy obu portfeli, więc parowanie zmienione po drodze pokaże na dwóch ekranach różne słowa.';
+
+  @override
+  String get helpPairWhyP2 =>
+      'Porównajcie je przez telefon lub osobiście, a potem dotknij **Zgadzają się**. Kontakt staje się **Zweryfikowany**. **Pomiń na razie** zostawia go jako **Sparowany, niezweryfikowany**: pliki płatności są nadal zapieczętowane, ale kontakt nie może wysyłać faktur, dopóki słowa nie zostaną sprawdzone.';
+
+  @override
+  String get helpPairWhyP3 =>
+      'Jeśli słowa się różnią, dotknij **Nie zgadzają się**. Parowanie zostaje odrzucone po tej stronie. Sparuj się ponownie, osobiście lub z nowym zaproszeniem.';
+
+  @override
+  String get helpPairWhyP4 =>
+      'Nazwy słów pozostają po angielsku w każdym języku, aby dwie osoby, których portfele działają w różnych językach, mogły je porównać.';
+
+  @override
+  String get helpPairWordsTitle => 'Słowa parowania';
+
+  @override
+  String get helpPairWordsShort =>
+      'Pięć obrazków z nazwami zastępuje link, gdy nie ma czego zeskanować ani wkleić.';
+
+  @override
+  String get helpPairWordsP1 =>
+      'Gdy jeden portfel nie ma aparatu albo zaproszenia nie da się wysłać jako linku, zapraszający portfel pokazuje pięć słów parowania. Druga osoba wpisuje ich nazwy w **Wpisz link lub słowa**; pole uzupełnia każdą nazwę po kilku literach. Słowa są ważne przez 10 minut.';
+
+  @override
+  String get helpPairWordsP2 =>
+      'Słowa tylko odnajdują zaproszenie. Kto je zna, jest w tej samej sytuacji co ktoś, kto dostał link, więc jak zwykle sprawdźcie potem razem cztery słowa.';
+
+  @override
+  String get helpPairWordsP3 =>
+      'Słowa parowania wymagają serwera Epicbox. Gdy Epicbox jest wyłączony, wyślij link z zaproszeniem.';
+
+  @override
+  String get helpPairInvTitle => 'Faktury od sparowanych kontaktów';
+
+  @override
+  String get helpPairInvShortDesktop =>
+      'Tylko zweryfikowany kontakt, któremu zezwolisz, może prosić cię o zapłatę. Każda prośba czeka na hasło portfela.';
+
+  @override
+  String get helpPairInvShort =>
+      'Tylko zweryfikowany kontakt, któremu zezwolisz, może prosić cię o zapłatę. Każda prośba czeka na twój PIN.';
+
+  @override
+  String get helpPairInvP1 =>
+      'Sklep, giełda lub osoba, z którą jesteś sparowany, może wysyłać prośby o zapłatę, jeśli na to zezwolisz: **Zezwól na faktury** na stronie kontaktu lub w [[Ustawienia › Faktury|Settings › Invoices]]. Przełącznik działa tylko dla zweryfikowanego kontaktu.';
+
+  @override
+  String get helpPairInvP2Desktop =>
+      'Prośba pojawia się w [[Faktury › Zapłać|Invoices › Pay]] z nazwą kontaktu, kwotą i numerem referencyjnym. Nic nie zostanie zapłacone, dopóki nie zatwierdzisz jej hasłem portfela. Prośba nigdy nie dodaje pieniędzy do portfela.';
+
+  @override
+  String get helpPairInvP2 =>
+      'Prośba pojawia się w [[Faktury › Zapłać|Invoices › Pay]] z nazwą kontaktu, kwotą i numerem referencyjnym. Nic nie zostanie zapłacone, dopóki nie zatwierdzisz jej PIN-em. Prośba nigdy nie dodaje pieniędzy do portfela.';
+
+  @override
+  String get helpPairInvP3 =>
+      'Wyłączenie przełącznika działa od razu: nowe prośby od tego kontaktu przepadają, a otwarte zostają odrzucone.';
+
+  @override
+  String get helpPairInvP4 =>
+      'Giełda sparowana z tobą tędy obsługuje wpłaty i wypłaty. Wpłata: giełda prosi, ty zatwierdzasz, giełda publikuje. Wypłata: giełda wysyła płatność, twój portfel sam odpowiada, giełda publikuje.';
+
+  @override
+  String get helpPairRestoreTitle => 'Co daje przywrócenie';
+
+  @override
+  String get helpPairRestoreShort =>
+      'Przywrócenie z frazy odzyskiwania z kopią historii przywraca każde parowanie; bez niej ponowne parowanie odnajduje te same klucze.';
+
+  @override
+  String get helpPairRestoreP1 =>
+      'Z kopią historii przywrócenie odtwarza każde parowanie bez zmian: te same klucze, te same oznaczenia Zweryfikowany, te same ustawienia. Kontakty niczego nie zauważą.';
+
+  @override
+  String get helpPairRestoreP2 =>
+      'Bez kopii parowania znikają z tego portfela, ale klucze nie: powstają z frazy odzyskiwania. Sparuj się ponownie z kontaktem, który zachował parowanie, a jego portfel odnajdzie te same klucze. Pokaże, że klucze wróciły, a kontakt zachowa oznaczenie Zweryfikowany. W tym portfelu Pieczętuj płatności i Zezwól na faktury wracają do ustawień domyślnych.';
+
+  @override
+  String get helpPairRestoreP3 =>
+      'Kontakt widzi **Klucze zmienione** tylko wtedy, gdy fraza jest inna. Może to oznaczać nowy portfel albo kogoś innego, kto używa tej nazwy. Sprawdź słowa ponownie, zanim temu zaufasz.';
+
+  @override
+  String get helpPairRestoreP4 =>
+      'Używaj parowania na jednym urządzeniu naraz. Kopia przywrócona na drugim urządzeniu zapyta, zanim użyje tam kontaktów.';
+
+  @override
+  String get pairNameForCode =>
+      'Wpisz nazwę, którą zobaczy druga strona, a tutaj pojawi się twój kod.';
+
+  @override
+  String get pairYourNamePlaceholder => 'Twoje imię';
+
+  @override
+  String get restoreDone => 'Historia przywrócona.';
+
+  @override
+  String restoreDoneBody(int payments, int contacts, int pairings) {
+    return 'Wróciły płatności: $payments, kontakty: $contacts i parowania: $pairings.';
+  }
+
+  @override
+  String get deskConPickForPairing =>
+      'Parowanie zostanie dodane do wybranego kontaktu.';
+
+  @override
+  String txDetailsAcceptedAgoMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Przyjęto $minutes minuty temu.',
+      many: 'Przyjęto $minutes minut temu.',
+      few: 'Przyjęto $minutes minuty temu.',
+      one: 'Przyjęto $minutes minutę temu.',
+      zero: 'Przyjęto przed chwilą.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'Przyjęto $hours godziny temu.',
+      many: 'Przyjęto $hours godzin temu.',
+      few: 'Przyjęto $hours godziny temu.',
+      one: 'Przyjęto $hours godzinę temu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Przyjęto $days dnia temu.',
+      many: 'Przyjęto $days dni temu.',
+      few: 'Przyjęto $days dni temu.',
+      one: 'Przyjęto $days dzień temu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsCancelHold(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other:
+          'Anulowanie będzie możliwe za $minutes minuty, jeśli nadawca do tego czasu nie opublikuje płatności.',
+      many:
+          'Anulowanie będzie możliwe za $minutes minut, jeśli nadawca do tego czasu nie opublikuje płatności.',
+      few:
+          'Anulowanie będzie możliwe za $minutes minuty, jeśli nadawca do tego czasu nie opublikuje płatności.',
+      one:
+          'Anulowanie będzie możliwe za $minutes minutę, jeśli nadawca do tego czasu nie opublikuje płatności.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txDetailsCancelOffered =>
+      'Anuluj tylko, jeśli płatność nigdy nie dotrze: portfel najpierw sprawdza sieć.';
+
+  @override
+  String get txDetailsCancelWhileReported =>
+      'Anulowanie nie jest dostępne, gdy nadawca zgłasza, że opublikował płatność.';
+
+  @override
+  String get txDetailsCancelRefusedOnNetwork =>
+      'Nie anulowano: sieć już ma tę płatność. Zakończy się, gdy blockchain ją potwierdzi.';
+
+  @override
+  String get contactStar => 'Oznacz gwiazdką';
+
+  @override
+  String get contactUnstar => 'Usuń gwiazdkę';
+
+  @override
+  String get contactStarred => 'Oznaczony gwiazdką';
+
+  @override
+  String get contactsImport => 'Importuj kontakty';
+
+  @override
+  String get contactsExport => 'Eksportuj kontakty';
+
+  @override
+  String contactsExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wyeksportowano $count kontaktu',
+      many: 'Wyeksportowano $count kontaktów',
+      few: 'Wyeksportowano $count kontakty',
+      one: 'Wyeksportowano $count kontakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportTitle => 'Zaimportować kontakty?';
+
+  @override
+  String contactsImportNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nowego kontaktu',
+      many: '$count nowych kontaktów',
+      few: '$count nowe kontakty',
+      one: '$count nowy kontakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zapisanego kontaktu dostanie adres lub notatkę',
+      many: '$count zapisanych kontaktów dostanie adres lub notatkę',
+      few: '$count zapisane kontakty dostaną adres lub notatkę',
+      one: '$count zapisany kontakt dostanie adres lub notatkę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count już zapisanego',
+      many: '$count już zapisanych',
+      few: '$count już zapisane',
+      one: '$count już zapisany',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count: brak adresu, na który ten portfel może wysłać',
+      many: 'Pominięto $count: brak adresu, na który ten portfel może wysłać',
+      few: 'Pominięto $count: brak adresu, na który ten portfel może wysłać',
+      one: 'Pominięto $count: brak adresu, na który ten portfel może wysłać',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportOtherNet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count: adresy innej sieci',
+      many: 'Pominięto $count: adresy innej sieci',
+      few: 'Pominięto $count: adresy innej sieci',
+      one: 'Pominięto $count: adres innej sieci',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportKeeps => 'Zapisane kontakty pozostają bez zmian.';
+
+  @override
+  String get contactsImportDo => 'Importuj';
+
+  @override
+  String get contactsImportNothing => 'Nie ma czego importować.';
+
+  @override
+  String contactsImported(int added, int same) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added kontaktu',
+      many: 'Dodano $added kontaktów',
+      few: 'Dodano $added kontakty',
+      one: 'Dodano $added kontakt',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      same,
+      locale: localeName,
+      other: '$same już było',
+      many: '$same już było',
+      few: '$same już były',
+      one: '$same już był',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String contactsImportedAdded(int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Dodano $added kontaktu',
+      many: 'Dodano $added kontaktów',
+      few: 'Dodano $added kontakty',
+      one: 'Dodano $added kontakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportNotFile => 'Ten plik nie jest plikiem kontaktów.';
+
+  @override
+  String get contactsImportDamaged =>
+      'Nie udało się odczytać pliku. Może być uszkodzony.';
+
+  @override
+  String get contactsImportNewer =>
+      'Ten plik pochodzi z nowszej wersji Epic Cash. Zaktualizuj aplikację, aby go zaimportować.';
+
+  @override
+  String get contactsImportEmpty => 'Plik nie zawiera kontaktów.';
+
+  @override
+  String get contactsImportAllOtherNet =>
+      'Te kontakty są z innej sieci. Żadnego nie można tu użyć.';
+
+  @override
+  String get expPairing => 'Parowanie';
+
+  @override
+  String get expPairingHint =>
+      'Jednorazowe sparowanie z kimś, z kim często są płatności: pliki płatności i faktury między dwoma portfelami są wtedy zapieczętowane, a kontakt jest oznaczony jako sparowany. Eksperymentalne: może się jeszcze zmienić.';
+
+  @override
+  String get expInvoices => 'Faktury';
+
+  @override
+  String get expInvoicesHint =>
+      'Prośba o płatność do sparowanego kontaktu i zatwierdzanie faktur od sparowanych kontaktów. Wymaga parowania. Eksperymentalne: może się jeszcze zmienić.';
+
+  @override
+  String get expNeedsPairing =>
+      'Faktury wymagają parowania: włączenie faktur włącza parowanie, wyłączenie parowania wyłącza faktury.';
+
+  @override
+  String get expPairingOffTitle => 'Parowanie jest eksperymentalne';
+
+  @override
+  String get expPairingOffBody =>
+      'Można je włączyć w Ustawienia › Zaawansowane.';
+
+  @override
+  String get expInvoicesOffTitle => 'Faktury są eksperymentalne';
+
+  @override
+  String get expInvoicesOffBody =>
+      'Można je włączyć w Ustawienia › Zaawansowane.';
+
+  @override
+  String get expOpenAdvanced => 'Otwórz Zaawansowane';
+
+  @override
+  String get contactNoAddressPaired => 'Płatności idą przez parowanie';
+
+  @override
+  String get contactSendKeysChanged => 'Przed wysłaniem sprawdź słowa.';
+
+  @override
+  String contactSendNoSealed(String name) {
+    return 'Portfel $name nie przyjmuje płatności przez parowanie. Poproś o adres.';
+  }
+
+  @override
+  String sendRecipientPairing(String name) {
+    return 'Przez parowanie z $name';
+  }
+
+  @override
+  String get sendClearRecipient => 'Wyczyść odbiorcę';
+
+  @override
+  String get sendQueuedEpicboxOff =>
+      'Epicbox jest wyłączony. Płatność czeka tutaj i wyjdzie, gdy Epicbox znów będzie włączony.';
+
+  @override
+  String get sendQueue => 'Dodaj płatność do kolejki';
+
+  @override
+  String get sendQueuedHeadline => 'Płatność w kolejce';
+
+  @override
+  String sendQueuedBody(String name) {
+    return 'Wyjdzie, gdy Epicbox znów będzie włączony. Odpowiedź $name wróci tą samą drogą.';
+  }
+
+  @override
+  String txStatusWaitingFor(String name) {
+    return 'Czeka na: $name';
+  }
+
+  @override
+  String txStepSentMailbox(String name) {
+    return 'Wysłano przez skrzynkę $name';
+  }
+
+  @override
+  String txStepAnswerFrom(String name) {
+    return 'Odpowiedź od $name';
+  }
+
+  @override
+  String txStepCollecting(String name) {
+    return 'Sprawdzanie skrzynki $name';
+  }
+
+  @override
+  String deskTxStatusWaitingFor(String name) {
+    return 'Czeka na podpis: $name';
+  }
+
+  @override
+  String deskSendContactNoLink(String name) {
+    return '$name nie ma adresu Link.';
+  }
+
+  @override
+  String get reqToFile => 'Zapisz jako plik dla kogokolwiek';
+
+  @override
+  String reqFileSummary(String amount) {
+    return 'Każdy, kto otworzy plik, może zapłacić $amount. Odpowiedź wraca jako plik.';
+  }
+
+  @override
+  String get reqSaveFile => 'Zapisz jako plik';
+
+  @override
+  String get reqFileLead =>
+      'Wyślij ten plik osobie, która ma zapłacić. Jej portfel odpowie plikiem; otwórz go tutaj, aby dokończyć.';
+
+  @override
+  String get reqByFile => 'Plikiem';
+
+  @override
+  String get reqToAnyone => 'Każdy, kto ma plik';
+
+  @override
+  String get reqFileWaitingCard =>
+      'Czeka na plik odpowiedzi. Otwórz go w Odbierz lub dotykając go.';
+
+  @override
+  String get reqFromFileTitle => 'Prośba o płatność z pliku';
+
+  @override
+  String get reqFromFileWarn =>
+      'Nic nie wskazuje, kto utworzył tę prośbę. Zapłać tylko, jeśli spodziewałeś się jej od kogoś, kogo znasz.';
+
+  @override
+  String get reqFileMessageLabel => 'Wiadomość w pliku';
+
+  @override
+  String get reqApproveSaveAnswer => 'Zatwierdź i zapisz odpowiedź';
+
+  @override
+  String get reqNotNow => 'Nie teraz';
+
+  @override
+  String get reqAnswerTitle => 'Zapisano odpowiedź';
+
+  @override
+  String get reqAnswerLead =>
+      'Odeślij ten plik osobie, która prosiła. Ona dokończy płatność i wyśle ją do sieci.';
+
+  @override
+  String get reqFileAlreadyPaid => 'Ta prośba jest już opłacona.';
+
+  @override
+  String get reqFileEnded => 'Ta prośba jest już nieaktualna.';
+
+  @override
+  String slateIncomingRequestAnswer(String amount) {
+    return 'Odpowiedź na twoją prośbę o płatność: $amount.';
+  }
+
+  @override
+  String get reqAnswerUnknown =>
+      'To odpowiedź na prośbę, której ten portfel już nie ma.';
+
+  @override
+  String get deskInvIssuerAnother => 'Kolejna prośba';
+
+  @override
+  String get deskImpOpenAnother => 'Otwórz kolejny plik';
+
+  @override
+  String get deskInvIssuerToAnyone => 'Faktura dla każdego, kto ma plik';
 }

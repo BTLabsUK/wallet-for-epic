@@ -10,8 +10,11 @@ import 'dart:typed_data';
 
 import 'history/wallet_history.dart';
 import 'models.dart';
+import 'pairing_api.dart';
+import 'pairing_fake.dart';
 
 export 'models.dart';
+export 'pairing_api.dart';
 
 /// Free functions of the native API plus the two ways to obtain an open wallet.
 abstract interface class WalletService {
@@ -41,6 +44,10 @@ abstract interface class WalletService {
 
   /// True for `<address>@<relay>[:port]` valid on the chain of the open wallet.
   bool validateEpicboxAddress({required String address});
+
+  /// True for `<address>@<relay>[:port]` valid on the other chain (a floonet address while
+  /// the wallet is on mainnet, or back): the key's version bytes tell the chains apart.
+  bool epicboxAddressOtherChain({required String address});
 
   /// True for an onion v3 address: 56 characters, with or without `.onion`, an `http://`
   /// prefix, a port or a path, whose version and checksum hold.
@@ -399,6 +406,13 @@ abstract interface class WalletSession {
 
   Future<void> deleteContact({required String id});
 
+  /// Ids of the contacts this wallet starred. The address book is shared; the star is this
+  /// wallet's, kept in its own archive.
+  Future<List<String>> favouriteContacts();
+
+  /// Stars ([favourite] true) or unstars the contact [id] in this wallet.
+  Future<void> setFavouriteContact({required String id, required bool favourite});
+
   /// Encrypted history file that only a wallet with the same recovery phrase can import.
   Future<Uint8List> exportHistory();
 
@@ -473,47 +487,43 @@ abstract interface class WalletSession {
     required BigInt minimumConfirmations,
   });
 
-  // Invoices over epicbox. Trusted services bill the user at a separate invoice
-  // address; each invoice waits for the user. Capabilities, not LEPIC's names: adapts
-  // them to the binding. Every call below throws [invoicesUnsupported] when this is false.
+  // Invoices over epicbox. Since RFC 0002 an invoice comes only from a paired contact the user
+  // allows ([PairingRecord.allowInvoices], verified), sealed and signed in that contact's
+  // mailbox; each one waits for the user. Every call below throws [invoicesUnsupported] when
+  // this is false.
 
   /// True when this core handles invoices over epicbox.
   bool get supportsInvoices;
 
-  /// The address the user gives services, apart from [epicboxAddress], which keeps taking
-  /// payments from anyone.
-  Future<String> invoiceAddress();
+  /// True when this core handles payment requests as files, both ways: it issues one for
+  /// anyone ([PairingApi.requestFile]), pays one ([payRequestFile]) and finishes the answer
+  /// with [finalizeAndPost]. The screens hide "Save as file" and refuse request files when
+  /// this is false.
+  bool get supportsRequestFiles;
 
-  /// Moves to a new invoice address and abandons the old one for good. Services must be given
-  /// the new one. Returns it.
-  Future<String> rotateInvoiceAddress();
+  /// Pays the payment request (I1) in [slateJson] and returns the answer (I2) to hand back to
+  /// whoever asked, who finishes and posts it. The file is untrusted: call it only after the
+  /// user approved [amount] behind the PIN or biometric gate. [amount] must equal the amount
+  /// the request asks ([WalletErrorKind.amountMismatch] otherwise); the fee comes on top.
+  /// [WalletErrorKind.invalidSlate] for text that is not a request,
+  /// [WalletErrorKind.invoiceAlreadyPaid] for one this wallet paid before,
+  /// [WalletErrorKind.paymentExpired] once its time ran out, and
+  /// [WalletErrorKind.invoiceLockedAboveTip], [WalletErrorKind.notEnoughFunds] and
+  /// [WalletErrorKind.nodeUnreachable]; nothing is stored then. Throws
+  /// [invoicesUnsupported] when [supportsRequestFiles] is false.
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount});
 
-  /// The derivation index of [invoiceAddress], 1 or higher. A wallet restored from its phrase
-  /// without its history file starts again at 1.
-  Future<int> invoiceAddressIndex();
+  /// Pairing (RFC 0002): [PairingApi.supported] says whether this core pairs.
+  PairingApi get pairing;
 
-  /// Services allowed to send invoices, with the user's labels.
-  Future<List<TrustedService>> trustedServices();
-
-  /// Allows the service at [address] (a full epicbox address, validated as one) under
-  /// [label]. Adding one already listed, by key, replaces its address and label.
-  Future<TrustedService> addTrustedService({
-    required String address,
-    required String label,
-  });
-
-  /// Stops the service at [address] from reaching the wallet. Its pending invoices stay until
-  /// answered or expired.
-  Future<void> removeTrustedService({required String address});
-
-  /// Fetches what waits at the invoice address: invoices from trusted services are parked,
-  /// notices applied, everything else dropped unread. Runs on demand only.
+  /// Collects what waits in the paired contacts' mailboxes: invoices from contacts the user
+  /// allows are parked, notices applied, everything else dropped unread. Runs on demand only.
   Future<InvoiceDrainReport> drainInvoices();
 
   /// Parked invoices not yet answered or expired, oldest first.
   Future<List<PendingInvoice>> pendingInvoices();
 
-  /// Pays a pending invoice and sends the reply to the service's address on the list.
+  /// Pays a pending invoice and sends the reply to the contact's mailbox.
   /// [amount] must equal the invoiced amount ([WalletErrorKind.amountMismatch] otherwise).
   /// Call it only after the user approved behind the PIN or biometric gate.
   ///
@@ -538,22 +548,11 @@ abstract interface class WalletSession {
   /// them. Informational: no event pays or cancels anything.
   Stream<InvoiceEvent> invoiceEvents();
 
-  // Issuing invoices: the user asks someone to pay them. The request goes to the
-  // payer's invoice address; the payment comes back to [epicboxAddress], where the listener
-  // or [drainPayments] finalizes and posts it. Nothing here spends from this wallet, so no
-  // call needs the PIN. Every call throws [invoicesUnsupported] when [supportsInvoices] is
-  // false.
-
-  /// Sends the payer at [address], their invoice address, a request for [amount].
-  /// [message] is cut with [cutMessage] and signed into it. Throws
-  /// [WalletErrorKind.invalidArgument] for an address that is not an epicbox address on this
-  /// chain or is one of this wallet's own, and [WalletErrorKind.transportFailed] when the
-  /// relay did not take it, in which case nothing stays behind.
-  Future<IssuedInvoice> issueInvoice({
-    required BigInt amount,
-    required String address,
-    String? message,
-  });
+  // Issued invoices: the user asked someone to pay them, a paired contact through
+  // [PairingApi.requestPayment] or anyone with a file ([PairingApi.requestFile]). The payment
+  // comes back to [epicboxAddress], where the listener or [drainPayments] finalizes and posts
+  // it. Nothing here spends from this wallet, so no call needs the PIN. Every call throws
+  // [invoicesUnsupported] when [supportsInvoices] is false.
 
   /// Invoices this wallet issued, newest first, with their current state.
   Future<List<IssuedInvoice>> issuedInvoices();
@@ -573,10 +572,6 @@ abstract interface class WalletSession {
 
   /// What happened to issued invoices, as drains, the listener and sweeps find it.
   Stream<IssuerEvent> issuerEvents();
-
-  /// What this wallet learned about the payer at [address] from their own messages, for a
-  /// warning before a request: [PeerCapability.noInvoices] once one sent a request back.
-  Future<PeerCapability> peerCapability({required String address});
 }
 
 /// The error of an invoice call on a core without them.
@@ -744,6 +739,9 @@ class FakeWalletService implements WalletService {
   @override
   bool validateEpicboxAddress({required String address}) =>
       fakeEpicboxAddress(address);
+
+  @override
+  bool epicboxAddressOtherChain({required String address}) => false;
 
   @override
   bool validateOnionAddress({required String address}) =>
@@ -952,6 +950,10 @@ class FakeWalletSession implements WalletSession {
 
   WalletSummary summaryValue;
   List<TxEntry> transactionsValue;
+
+  /// The pairing engine's fake, both sides in memory (`pairing_fake.dart`).
+  @override
+  late final FakePairing pairing = FakePairing(this);
   String address = 'esFakeAddress1234567890@epicbox.epiccash.com';
   BigInt fee = BigInt.from(800000);
   Slate sendSlate = const Slate(slateId: 'slate-1', json: '{"id":"slate-1"}');
@@ -1212,6 +1214,10 @@ class FakeWalletSession implements WalletSession {
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) async {
+    // The answer to a request, as LEPIC dispatches an I2: finished when this wallet issued it.
+    if (node?.slateInfos[slateJson] case SlateInfo(stage: SlateStage.requestAnswer, :final slateId)) {
+      return _finishRequest(slateId);
+    }
     if (slateJson != responseSlate.json) {
       throw const WalletError(
         kind: WalletErrorKind.invalidSlate,
@@ -1867,20 +1873,22 @@ class FakeWalletSession implements WalletSession {
 
   @override
   Future<Contact> saveContact({required Contact contact}) async {
-    if (contact.name.trim().isEmpty || contact.address.trim().isEmpty) {
+    // As the wallet's book: a name is required, an address not (a contact a pairing pays).
+    if (contact.name.trim().isEmpty) {
       throw const WalletError(
         kind: WalletErrorKind.invalidArgument,
-        message: 'the contact needs a name and an address',
+        message: 'the contact needs a name',
       );
     }
     final stored = Contact(
       id: contact.id.isEmpty ? 'contact-${++_contactSeq}' : contact.id,
       name: contact.name.trim(),
-      address: contact.address.trim(),
+      epicbox: contact.epicbox?.trim(),
+      http: contact.http?.trim(),
+      tor: contact.tor?.trim(),
       note: (contact.note?.trim().isEmpty ?? true)
           ? null
           : contact.note!.trim(),
-      invoiceAddress: contact.invoiceAddress,
     );
     final index = contactsValue.indexWhere((c) => c.id == stored.id);
     if (index >= 0) {
@@ -1892,8 +1900,21 @@ class FakeWalletSession implements WalletSession {
   }
 
   @override
-  Future<void> deleteContact({required String id}) async =>
-      contactsValue.removeWhere((c) => c.id == id);
+  Future<void> deleteContact({required String id}) async {
+    contactsValue.removeWhere((c) => c.id == id);
+    favourites.remove(id);
+  }
+
+  /// Starred contact ids, as [setFavouriteContact] stores them.
+  final Set<String> favourites = {};
+
+  @override
+  Future<List<String>> favouriteContacts() async => [...favourites];
+
+  @override
+  Future<void> setFavouriteContact({required String id, required bool favourite}) async {
+    favourite ? favourites.add(id) : favourites.remove(id);
+  }
 
   static const _exportMagic = 'FAKE-WFEH';
 
@@ -1903,8 +1924,10 @@ class FakeWalletSession implements WalletSession {
     utf8.encode(
       '$_exportMagic${jsonEncode({
         'notes': notes,
+        'pairings': pairing.exportBackup(),
         'contacts': [
-          for (final c in contactsValue) {'id': c.id, 'name': c.name, 'address': c.address, 'note': c.note},
+          for (final c in contactsValue)
+            {'id': c.id, 'name': c.name, 'epicbox': c.epicbox, 'http': c.http, 'tor': c.tor, 'note': c.note},
         ],
       })}',
     ),
@@ -1974,6 +1997,9 @@ class FakeWalletSession implements WalletSession {
     );
   }
 
+  /// Whether a history import treats the file's pairings as used on another device (RFC 9.5).
+  bool importPairingsFromOtherDevice = true;
+
   /// The `useOldWallet` of the last [importLegacyHistory] call.
   Map<String, bool>? lastUseOldWallet;
 
@@ -2018,23 +2044,33 @@ class FakeWalletSession implements WalletSession {
     var contactsAdded = 0;
     for (final raw in decoded['contacts'] as List<dynamic>) {
       final c = raw as Map<String, dynamic>;
-      if (contactsValue.any((e) => e.address == c['address'])) continue;
-      contactsValue.add(
-        Contact(
-          id: c['id'] as String,
-          name: c['name'] as String,
-          address: c['address'] as String,
-          note: c['note'] as String?,
-        ),
+      final contact = Contact(
+        id: c['id'] as String,
+        name: c['name'] as String,
+        address: c['address'] as String?,
+        epicbox: c['epicbox'] as String?,
+        http: c['http'] as String?,
+        tor: c['tor'] as String?,
+        note: c['note'] as String?,
       );
+      if (contactsValue.any((e) => e.addresses.any(contact.addresses.contains))) {
+        continue;
+      }
+      contactsValue.add(contact);
       contactsAdded++;
     }
+    final pairings = pairing.importBackup(
+      decoded['pairings'] as Map<String, Object?>?,
+      otherDevice: importPairingsFromOtherDevice,
+    );
     return ImportReport(
       merged: 0,
       added: added,
       skipped: skipped,
       contactsAdded: contactsAdded,
       replaced: replaced,
+      pairingsAdded: pairings,
+      pairingsOtherDevice: importPairingsFromOtherDevice ? pairings : 0,
     );
   }
 
@@ -2271,25 +2307,20 @@ class FakeWalletSession implements WalletSession {
     return _postSelf(_selfSend(1), 1);
   }
 
-  // Invoices. The fake plays the wallet's half as describes it: the allowlist and the
-  // parked invoices are the wallet's, labels and the invoice index live in [invoiceHistory],
-  // as the LEPIC session will keep them. Tests and the tour drive it with [relayInvoice],
-  // [relayNotice], [clock] and [replyError]; [drainInvoices] picks up what was relayed.
+  // Invoices. The fake plays the wallet's half: an invoice parks only from a sender the
+  // wallet allows (a verified paired contact with Allow invoices on, [FakePairing]), and issued invoices' states live in [invoiceHistory], as the LEPIC session
+  // keeps them. Tests and the tour drive it with [relayInvoice], [relayNotice], [clock] and
+  // [replyError]; [drainInvoices] picks up what was relayed.
 
   /// When false, every invoice call throws [invoicesUnsupported], as on a core without them.
   bool invoicesSupported = true;
 
-  /// Labels and the invoice index; a test passes one on a file to check a reopen.
+  /// Issued invoices' states; a test passes one on a file to check a reopen.
   WalletHistory invoiceHistory;
 
   /// Now, for expiry. Tests move it forward.
   DateTime Function() clock = DateTime.now;
 
-  /// The wallet's allowlist: full epicbox addresses.
-  final List<String> allowlist = [];
-
-  /// When each allowlisted service was first allowed, by epicbox key.
-  final Map<String, DateTime> allowedSince = {};
 
   /// Waiting at the relay until the next [drainInvoices].
   final List<_Relayed> _relay = [];
@@ -2315,25 +2346,15 @@ class FakeWalletSession implements WalletSession {
   final StreamController<InvoiceEvent> invoiceEventsController =
       StreamController<InvoiceEvent>.broadcast();
 
-  /// The invoice address at [index].
-  static String fakeInvoiceAddress(
-    int index, [
-    String relay = 'epicbox.epiccash.com',
-  ]) => 'esFakeInvoice$index@$relay';
-
-  /// The invoice address at [index] on the relay in use, as LEPIC builds it: the domain (and
-  /// port) of [address].
-  String _invoiceAddressAt(int index) =>
-      fakeInvoiceAddress(index, address.split('@').last);
-
   /// An invoice from [from] waiting at the relay. Parked by the next drain only if [from]'s
-  /// key is on the allowlist and [expiresIn] is at most [maxInvoiceExpiry]; dropped
+  /// key is a verified paired contact's with Allow invoices on and [expiresIn] is at most [maxInvoiceExpiry]; dropped
   /// otherwise.
   void relayInvoice({
     required String from,
     required String slateId,
     required BigInt amount,
     String? message,
+    String? reference,
     Duration expiresIn = const Duration(hours: 24),
   }) => _relay.add(
     _Relayed(
@@ -2341,6 +2362,7 @@ class FakeWalletSession implements WalletSession {
       slateId: slateId,
       amount: amount,
       message: message,
+      reference: reference,
       expiresIn: expiresIn,
     ),
   );
@@ -2371,6 +2393,21 @@ class FakeWalletSession implements WalletSession {
         InvoiceEvent(kind: kind, slateId: slateId, kernelExcess: kernelExcess),
       );
 
+  /// The sender of the waiting incoming payment [slateId] reports it posted, as LEPIC raises
+  /// it: the row records the report (at [clock]) and [InvoiceEventKind.paymentPosted] goes out.
+  void reportPosted({required String slateId, String? kernelExcess}) {
+    final i = transactionsValue.indexWhere((t) => t.slateId == slateId);
+    if (i >= 0) {
+      final tx = transactionsValue[i];
+      transactionsValue[i] = copyTx(
+        tx,
+        note: tx.note,
+        senderReportedPostedAtUnix: clock().millisecondsSinceEpoch ~/ 1000,
+      );
+    }
+    _emit(InvoiceEventKind.paymentPosted, slateId, kernelExcess: kernelExcess);
+  }
+
   /// Drops the invoices whose time ran out.
   void _sweepExpired() {
     final now = clock();
@@ -2384,88 +2421,79 @@ class FakeWalletSession implements WalletSession {
     }
   }
 
-  bool _trusted(String from) =>
-      allowlist.any((a) => epicboxKey(a) == epicboxKey(from));
+  /// A request parks only from a verified paired contact with Allow invoices on (RFC 11.1),
+  /// as LEPIC's contact invoices do.
+  bool _trusted(String from) {
+    final r = pairing.recordFor(from);
+    return r != null && r.state == PairingState.verified && r.allowInvoices;
+  }
 
   @override
   bool get supportsInvoices => invoicesSupported;
 
-  @override
-  Future<String> invoiceAddress() async {
-    _requireInvoices('invoiceAddress');
-    return _invoiceAddressAt(invoiceHistory.invoiceIndex);
-  }
+  /// Off: requests go to paired contacts only, as on LEPIC.
+  bool requestFilesSupported = true;
 
   @override
-  Future<int> invoiceAddressIndex() async {
-    _requireInvoices('invoiceAddressIndex');
-    return invoiceHistory.invoiceIndex;
-  }
+  bool get supportsRequestFiles => invoicesSupported && requestFilesSupported;
+
+  /// Request files [payRequestFile] paid, by slate id, as LEPIC refuses a second payment.
+  final Map<String, PaidRequestFile> paidRequestFiles = {};
+
+  /// When set, [payRequestFile] throws it and pays nothing.
+  WalletError? payRequestFileError;
 
   @override
-  Future<String> rotateInvoiceAddress() async {
-    _requireInvoices('rotateInvoiceAddress');
-    final next = invoiceHistory.invoiceIndex + 1;
-    await invoiceHistory.setInvoiceIndex(next);
-    return _invoiceAddressAt(next);
-  }
-
-  @override
-  Future<List<TrustedService>> trustedServices() async {
-    _requireInvoices('trustedServices');
-    return [
-      for (final t in invoiceHistory.trustedServices(allowlist))
-        TrustedService(
-          address: t.address,
-          label: t.label,
-          since: allowedSince[epicboxKey(t.address)],
-        ),
-    ];
-  }
-
-  @override
-  Future<TrustedService> addTrustedService({
-    required String address,
-    required String label,
-  }) async {
-    _requireInvoices('addTrustedService');
-    final a = address.trim();
-    if (!fakeEpicboxAddress(a)) {
-      throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
-        message: 'not an epicbox address',
-      );
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount}) async {
+    if (!supportsRequestFiles) throw invoicesUnsupported('payRequestFile');
+    final info = node?.slateInfos[slateJson];
+    if (info == null || info.stage != SlateStage.request) {
+      throw const WalletError(kind: WalletErrorKind.invalidSlate, message: 'not a payment request');
     }
-    final own = [this.address, _invoiceAddressAt(invoiceHistory.invoiceIndex)];
-    if (own.any((o) => epicboxKey(o) == epicboxKey(a))) {
-      throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
-        message: 'this is one of your own addresses',
-      );
+    if (paidRequestFiles.containsKey(info.slateId)) {
+      throw const WalletError(kind: WalletErrorKind.invoiceAlreadyPaid, message: 'already paid');
     }
-    await invoiceHistory.setServiceLabel(a, label);
-    final i = allowlist.indexWhere((e) => epicboxKey(e) == epicboxKey(a));
-    if (i >= 0) {
-      if (allowlist[i] != a) {
-        await invoiceHistory.removeServiceLabel(allowlist[i]);
-      }
-      allowlist[i] = a;
-    } else {
-      allowlist.add(a);
+    if (amount != info.amount) {
+      throw const WalletError(kind: WalletErrorKind.amountMismatch, message: 'the amount does not match the request');
     }
-    final since = allowedSince.putIfAbsent(epicboxKey(a), DateTime.now);
-    return TrustedService(address: a, label: label.trim(), since: since);
+    if (payRequestFileError != null) throw payRequestFileError!;
+    _checkFunds(amount);
+    final txId = 400 + paidRequestFiles.length;
+    transactionsValue.add(
+      fakeTx(
+        id: txId,
+        slateId: info.slateId,
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        createdAtUnix: clock().millisecondsSinceEpoch ~/ 1000,
+        amountDebited: amount + fee,
+        fee: fee,
+        numInputs: 1,
+        cancellable: true,
+        flow: TxFlow.invoice,
+      ),
+    );
+    final json = jsonEncode({'fake_invoice_answer': info.slateId, 'amount': '$amount'});
+    // Another fake wallet that issued it finishes it from this text.
+    node?.slateInfos[json] = SlateInfo(slateId: info.slateId, amount: amount, fee: fee, stage: SlateStage.requestAnswer);
+    return paidRequestFiles[info.slateId] = PaidRequestFile(txId: txId, slateId: info.slateId, amount: amount, fee: fee, json: json);
   }
 
-  @override
-  Future<void> removeTrustedService({required String address}) async {
-    _requireInvoices('removeTrustedService');
-    final key = epicboxKey(address);
-    allowedSince.remove(key);
-    for (final a in allowlist.where((e) => epicboxKey(e) == key).toList()) {
-      allowlist.remove(a);
-      await invoiceHistory.removeServiceLabel(a);
+  /// Finishes the answer to the request [slateId], as LEPIC refuses one it no longer waits for.
+  Future<TxEntry> _finishRequest(String slateId) async {
+    final issued = _request(slateId);
+    if (issued == null) {
+      throw const WalletError(kind: WalletErrorKind.invoiceNotFound, message: 'no such request');
     }
+    if (issued.state == IssuedInvoiceState.paid) {
+      throw const WalletError(kind: WalletErrorKind.invoiceAlreadyPaid, message: 'already paid');
+    }
+    if (!issued.withdrawable) {
+      throw const WalletError(kind: WalletErrorKind.paymentExpired, message: 'the request ended');
+    }
+    await payIssued(slateId);
+    finalizedSlates.add(slateId);
+    return transactionsValue.firstWhere((t) => t.slateId == slateId);
   }
 
   @override
@@ -2494,6 +2522,8 @@ class FakeWalletSession implements WalletSession {
           message: m.message,
           receivedAt: now,
           expiresAt: now.add(m.expiresIn),
+          pairingId: pairing.recordFor(m.from)?.id,
+          reference: m.reference,
         );
         parked++;
         _emit(InvoiceEventKind.received, m.slateId);
@@ -2583,11 +2613,15 @@ class FakeWalletSession implements WalletSession {
         numInputs: 1,
         counterparty: invoice.senderAddress,
         cancellable: true,
+        // As LEPIC marks an invoice payment.
+        flow: TxFlow.invoice,
       ),
     );
     final paid = PaidInvoice(
       slateId: slateId,
       senderAddress: invoice.senderAddress,
+      pairingId: invoice.pairingId,
+      reference: invoice.reference,
       amount: amount,
       message: invoice.message,
       status: InvoiceStatus.replyFailed,
@@ -2652,19 +2686,15 @@ class FakeWalletSession implements WalletSession {
   // states in [invoiceHistory], as the LEPIC session keeps them; the payer's side is played
   // by [payIssued], [declineIssued], [expireIssued] and [bounceIssued].
 
-  /// When set, [issueInvoice] throws it and records nothing, as LEPIC does when the relay
-  /// does not take the invoice.
+  /// When set, [issueToContact] throws it and records nothing, as LEPIC does when the relay
+  /// does not take the request.
   WalletError? issueError;
 
-  /// Every [issueInvoice] that got past its checks, with what it sent.
+  /// Every request that got past its checks, with what it sent.
   final List<({BigInt amount, String to, String? message})> issuedRequests = [];
 
   /// Number of [drainPayments] calls.
   int drainPaymentCalls = 0;
-
-  /// What [peerCapability] answers, by epicbox key; [PeerCapability.unknown] otherwise.
-  /// [bounceIssued] sets [PeerCapability.noInvoices], as LEPIC does.
-  final Map<String, PeerCapability> peerCapabilities = {};
 
   final StreamController<IssuerEvent> issuerEventsController =
       StreamController<IssuerEvent>.broadcast();
@@ -2712,16 +2742,17 @@ class FakeWalletSession implements WalletSession {
     );
   }
 
-  @override
-  Future<IssuedInvoice> issueInvoice({
+  /// A request to the paired contact whose payments address is [address]
+  /// ([FakePairing.requestPayment]): kept as an incoming invoice waiting for its payer.
+  Future<IssuedInvoice> issueToContact({
     required BigInt amount,
     required String address,
     String? message,
   }) async {
-    _requireInvoices('issueInvoice');
+    _requireInvoices('requestPayment');
     final to = address.trim();
     // Its own addresses first: the fake's are not valid epicbox addresses.
-    final own = [this.address, _invoiceAddressAt(invoiceHistory.invoiceIndex)];
+    final own = [this.address];
     if (own.any((o) => epicboxKey(o) == epicboxKey(to))) {
       throw const WalletError(
         kind: WalletErrorKind.invalidArgument,
@@ -2755,6 +2786,33 @@ class FakeWalletSession implements WalletSession {
         createdAtUnix: clock().millisecondsSinceEpoch ~/ 1000,
         amountCredited: amount,
         counterparty: to,
+        messages: [
+          if (text != null) SlateMessage(role: SlateRole.receiver, text: text),
+        ],
+        cancellable: true,
+        flow: TxFlow.invoice,
+      ),
+    );
+    await invoiceHistory.putIssuedInvoice(slateId);
+    return _requireIssued(slateId);
+  }
+
+  /// A request kept as a file ([FakePairing.requestFile]): an incoming invoice waiting for
+  /// its payer, with no address to send it to.
+  Future<IssuedInvoice> issueRequestFile({required BigInt amount, String? message}) async {
+    _requireInvoices('requestFile');
+    final text = cutMessage(message);
+    issuedRequests.add((amount: amount, to: '', message: text));
+    final n = issuedRequests.length;
+    final slateId = 'issued-$n';
+    transactionsValue.add(
+      fakeTx(
+        id: 300 + n,
+        slateId: slateId,
+        kind: TxKind.received,
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: clock().millisecondsSinceEpoch ~/ 1000,
+        amountCredited: amount,
         messages: [
           if (text != null) SlateMessage(role: SlateRole.receiver, text: text),
         ],
@@ -2813,13 +2871,6 @@ class FakeWalletSession implements WalletSession {
     return issuerEventsController.stream;
   }
 
-  @override
-  Future<PeerCapability> peerCapability({required String address}) async {
-    _requireInvoices('peerCapability');
-    return peerCapabilities[epicboxKey(address.trim())] ??
-        PeerCapability.unknown;
-  }
-
   /// The payer paid [slateId]; the wallet finalized and posted it.
   Future<void> payIssued(String slateId) =>
       _settleIssued(slateId, IssuedInvoiceState.paid);
@@ -2832,16 +2883,9 @@ class FakeWalletSession implements WalletSession {
   Future<void> expireIssued(String slateId) =>
       _settleIssued(slateId, IssuedInvoiceState.expired);
 
-  /// The payer's wallet sent [slateId] back unpaid: the wallet withdraws it once and learns
-  /// that payer cannot pay invoices, as the LEPIC session does. Call it again for a bounce
-  /// LEPIC delivers twice.
-  Future<void> bounceIssued(String slateId) async {
-    final payer = _request(slateId)?.payerAddress;
-    if (payer != null) {
-      peerCapabilities[epicboxKey(payer)] = PeerCapability.noInvoices;
-    }
-    await _endIssued(slateId, IssuedInvoiceState.bounced);
-  }
+  /// The payer's wallet sent [slateId] back unpaid: the wallet withdraws it once, as the
+  /// LEPIC session does. Call it again for a bounce LEPIC delivers twice.
+  Future<void> bounceIssued(String slateId) => _endIssued(slateId, IssuedInvoiceState.bounced);
 
   Future<void> _endIssued(String slateId, IssuedInvoiceState state) async {
     final issued = _request(slateId);
@@ -2861,12 +2905,14 @@ class _Relayed {
     this.expiresIn = Duration.zero,
     this.notice,
     this.kernelExcess,
+    this.reference,
   });
 
   final String from;
   final String slateId;
   final BigInt? amount;
   final String? message;
+  final String? reference;
   final Duration expiresIn;
   final InvoiceEventKind? notice;
   final String? kernelExcess;
@@ -2909,6 +2955,7 @@ TxEntry fakeTx({
   int? finalizedAtUnix,
   CancelReason? cancelReason,
   TxFlow flow = TxFlow.payment,
+  int? senderReportedPostedAtUnix,
 }) {
   final resolvedStatus =
       status ??
@@ -2956,15 +3003,17 @@ TxEntry fakeTx({
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
+    senderReportedPostedAtUnix: senderReportedPostedAtUnix,
   );
 }
 
 /// [tx] with [note] replaced, and [undelivered], [label], [counterparty], [transport],
-/// [manualFields] and [manualEditedAtUnix] when given.
+/// [manualFields], [manualEditedAtUnix] and [senderReportedPostedAtUnix] when given.
 TxEntry copyTx(
   TxEntry tx, {
   String? note,
   bool? undelivered,
+  int? senderReportedPostedAtUnix,
   String? label,
   String? counterparty,
   String? transport,
@@ -3007,4 +3056,6 @@ TxEntry copyTx(
   flow: tx.flow,
   foundDuring: tx.foundDuring,
   datedByBlock: tx.datedByBlock,
+  senderReportedPostedAtUnix:
+      senderReportedPostedAtUnix ?? tx.senderReportedPostedAtUnix,
 );

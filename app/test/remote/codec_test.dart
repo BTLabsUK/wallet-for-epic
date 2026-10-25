@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:epic_wallet/src/models.dart';
+import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/remote/codec.dart';
 import 'package:epic_wallet/src/remote/local_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,7 +129,6 @@ void main() {
       all(txFlowWire, TxFlow.values);
       all(txSourceWire, TxSource.values);
       all(txStatusWire, TxStatus.values);
-      all(peerCapabilityWire, PeerCapability.values);
       all(invoiceStatusWire, InvoiceStatus.values);
       all(invoiceEventKindWire, InvoiceEventKind.values);
       all(issuedInvoiceStateWire, IssuedInvoiceState.values);
@@ -173,9 +173,9 @@ void main() {
       );
       roundTrip(
         contactWire,
-        const Contact(id: '1', name: 'Ann', address: 'a@b', note: 'n'),
+        Contact(id: '1', name: 'Ann', address: 'a@b', note: 'n'),
       );
-      roundTrip(contactWire, const Contact(id: '', name: 'Ann', address: 'a'));
+      roundTrip(contactWire, Contact(id: '', name: 'Ann', address: 'a'));
       roundTrip(feeEstimateWire, FeeEstimate(amount: big, fee: BigInt.two));
       roundTrip(
         importReportWire,
@@ -263,19 +263,23 @@ void main() {
       expect(bare.fee, isNull);
       expect(bare.flow, TxFlow.payment);
       roundTrip(listOf(txEntryWire), [fullTx(), bareTx()], byValue: false);
-      roundTrip(
-        trustedServiceWire,
-        const TrustedService(address: 'a@b', label: 'Shop'),
+      // A pairing record crosses with every field; compared through its re-encoding.
+      final full = FakePairing().seedPaired(
+        name: 'Anna',
+        id: 'p1',
+        kind: PairingParty.exchange,
+        allowInvoices: true,
+        contactId: 'c1',
+        relay: 'relay.example',
+        caps: const PairingCaps(issuesInvoices: true),
+        relayDown: true,
       );
-      roundTrip(
-        trustedServiceWire,
-        TrustedService(
-          address: 'a@b',
-          label: 'Shop',
-          since: DateTime.fromMillisecondsSinceEpoch(1790000000000),
-        ),
-      );
-      roundTrip(trustedServiceWire, const TrustedService(address: 'a@b'));
+      final back = roundTrip(pairingRecordWire, full, byValue: false);
+      expect(back.sas, full.sas);
+      expect(back.caps, full.caps);
+      expect((back.kind, back.allowInvoices, back.contactId, back.homeRelay, back.relayDown),
+          (PairingParty.exchange, true, 'c1', 'relay.example', true));
+      roundTrip(listOf(pairingRecordWire), [full], byValue: false);
       roundTrip(
         pendingInvoiceWire,
         PendingInvoice(
@@ -346,6 +350,7 @@ void main() {
           slateId: 's',
           txId: 9,
           payerAddress: 'p',
+          pairingId: 'p1',
           amount: big,
           message: 'm',
           issuedAt: t1,
@@ -379,12 +384,17 @@ void main() {
         const IssuerEvent(kind: IssuerEventKind.expired, slateId: 's'),
       );
       roundTrip(
+        issuerEventWire,
+        const IssuerEvent(kind: IssuerEventKind.paid, slateId: 's', pairingId: 'p1'),
+      );
+      roundTrip(
         paymentsDrainReportWire,
         const PaymentsDrainReport(received: 1, finalized: 2, bounced: 3),
       );
-      roundTrip(sessionRefWire, (handle: 'h', invoices: true));
+      roundTrip(sessionRefWire, (handle: 'h', invoices: true, pairing: true, requestFiles: true));
+      roundTrip(sessionRefWire, (handle: 'h', invoices: true, pairing: true, requestFiles: false));
       roundTrip(pinWalletRefWire, (
-        session: (handle: 'h', invoices: false),
+        session: (handle: 'h', invoices: false, pairing: false, requestFiles: false),
         sealedPassword: 'sealed',
       ));
     });

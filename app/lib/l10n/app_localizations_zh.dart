@@ -246,6 +246,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txStatusWaitingSender => '等待发送方';
 
   @override
+  String get txStatusSenderPosted => '发送方称已广播';
+
+  @override
   String txStatusConfirming(int count, int target) {
     return '确认中 $count/$target';
   }
@@ -538,6 +541,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsWaitingSender => '你已接受这笔付款。发送方完成并将其广播到网络后，付款即完成。';
 
   @override
+  String get txDetailsSenderPosted => '发送方称已广播这笔付款。区块链确认后，付款即完成。';
+
+  @override
   String get txDetailsPublished => '已广播到网络。正在等待第一个确认。';
 
   @override
@@ -621,22 +627,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailsCancelledNotOnChain =>
-      '这笔付款未能在 14 天内进入网络，因此钱包已将其取消。再次发送前，请确认接收方没有收到。';
+      '这笔付款未能及时进入网络，已被取消。再次发送前，请确认接收方没有收到。';
 
   @override
   String get txDetailsCancelledUnanswered =>
-      '接收方未在 14 天内回复，因此钱包已将其取消。没有支付任何资金，这些资金已恢复可用。';
+      '接收方未在 24 小时内回复，因此钱包已将其取消。没有支付任何资金，这些资金已恢复可用。';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      '接收方在 14 天期限过后才回复，因此钱包取消了这笔付款，而没有完成它。没有支付任何资金，这些资金已恢复可用。';
+      '接收方在 24 小时期限过后才回复，因此钱包取消了这笔付款，而没有完成它。没有支付任何资金，这些资金已恢复可用。';
 
   @override
   String get txDetailsCancelledUndelivered =>
       '这笔付款无法送达接收方，因此钱包已立即将其取消。没有发送任何资金，这些资金已恢复可用。';
 
   @override
-  String get txDetailsCancelledIncoming => '已取消。这笔付款不会到账。';
+  String get txDetailsCancelledIncoming => '已取消。如果发送方之后广播这笔付款，它仍会到账。';
 
   @override
   String get txDetailsFromBackup =>
@@ -736,7 +742,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      '发送方仍可能完成这笔付款。如果对方在你取消后完成，在你重新扫描之前它不会显示。';
+      '发送方可能已经广播了这笔付款。钱包会先询问节点，只取消网络中没有的付款。如果发送方之后广播，付款仍会到账。';
 
   @override
   String get txDetailsCancelSendBody => '取消这笔付款并解锁其资金？仅在接收方尚未完成时这样做。';
@@ -1368,6 +1374,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeNoticeSenderPosted => '发送方称付款已广播。';
+
+  @override
+  String homeNoticeSenderPostedAmount(String amount) {
+    return '发送方称 $amount 已广播。';
+  }
+
+  @override
   String get homeNoticeFinished => '付款已完成，正在等待确认。';
 
   @override
@@ -1615,7 +1629,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invoicesChecking => '正在检查账单';
 
   @override
-  String get invoicesEmpty => '没有待处理的账单。你信任的服务向你发送账单后，账单会显示在这里。未经你批准，不会支付任何款项。';
+  String get invoicesEmpty => '没有等待中的请求。你允许的已配对联系人请求付款时，请求会显示在这里，在你批准之前不会付款。';
 
   @override
   String get invoicesUnnamedService => '未命名的服务';
@@ -1640,15 +1654,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invoiceGone => '此账单已不再有效，未支付任何款项。';
 
   @override
-  String get invoiceReviewTitle => '查看账单';
-
-  @override
   String invoiceReviewAsks(String service) {
     return '$service 请你付款';
   }
 
   @override
-  String get invoiceReviewMessageLabel => '服务的留言';
+  String invoiceReviewMessageLabel(String name) {
+    return '$name 的留言';
+  }
 
   @override
   String get invoiceReviewNote => '钱包会加上网络手续费。在你批准之前不会支付任何款项。';
@@ -1717,6 +1730,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String invoiceDetailsConfirmed(String service) {
+    return '已付款。网络已确认这笔付给 $service 的付款。';
+  }
+
+  @override
   String invoiceDetailsReplyFailed(String service) {
     return '$service 尚未收到你的付款。点“重试”会再次发送，无需再次批准。';
   }
@@ -1745,30 +1763,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get receiveRequestTitle => '请求付款';
 
   @override
-  String get requestTitle => '请求付款';
-
-  @override
-  String get requestStepsIntro => '对方的钱包必须能接收账单。请求之前：';
-
-  @override
-  String get requestStepTrust => '1. 对方把下面你的地址添加到其信任的服务中。';
-
-  @override
-  String get requestStepAddress => '2. 对方把其账单地址给你。';
-
-  @override
-  String get requestYourAddress => '你的地址';
-
-  @override
-  String get requestPayerLabel => '对方的账单地址';
-
-  @override
-  String get requestPayerMissing => '粘贴或扫描对方的账单地址。';
-
-  @override
-  String get requestPayerOwn => '这是你自己的地址之一。请输入付款方给你的账单地址。';
-
-  @override
   String get requestMessageLabel => '给付款方的留言（可选）';
 
   @override
@@ -1778,18 +1772,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get requestButton => '请求';
 
   @override
-  String requestSentNotice(String payer) {
-    return '已向 $payer 发送请求。';
-  }
-
-  @override
   String get invoicesToPaySection => '待支付';
 
   @override
   String get invoicesNoneToPay => '没有待支付的账单。';
-
-  @override
-  String get invoicesSentSection => '你发出的请求';
 
   @override
   String get issuedPaid => '已支付';
@@ -1861,10 +1847,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get issuedDetailsBounced =>
       '付款方的钱包无法支付请求，已将这个请求退回，因此已撤回。没有支付任何款项。请让对方改为直接向你的地址付款，或使用付款文件。';
-
-  @override
-  String get requestPayerNoInvoices =>
-      '这个钱包之前退回过请求：它无法支付请求。请让对方改为直接向你的地址付款，或使用付款文件。';
 
   @override
   String get txStatusWaitingPayer => '等待付款方';
@@ -2485,9 +2467,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slateWrongPayment => '此回复属于另一笔付款。请打开接收方针对这笔付款返回的文件。';
 
   @override
-  String get slateInvoiceUnsupported => '暂不支持账单。';
-
-  @override
   String get slateNotTransactionFile => '该文件不是交易文件。';
 
   @override
@@ -2790,7 +2769,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodArtCaptionQr => '当面';
 
   @override
-  String get methodArtLabelQr => '二维码付款：一部手机上的码被身边的另一部手机扫描';
+  String get methodArtLabelQr => '直接 · 二维码付款：一部手机上的码被身边的另一部手机扫描';
 
   @override
   String get methodSendQrTitle => '给你身边的手机。';
@@ -2818,10 +2797,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '二维码付款会把付款显示成动态码，由另一部手机用摄像头扫描，回复也用同样方式接收。它只适用于并排的两部手机，两个钱包之间无需连接，二维码会在 40 秒后自动隐藏。会在发送和接收中加入二维码付款。';
 
   @override
-  String get advTransactionFiles => '交易文件';
+  String get advTransactionFiles => '文件传输';
 
   @override
-  String get advTransactionFilesHint => '在设置 › 交易中加入“文件”开关：用你自己传递的文件付款或收款。';
+  String get advTransactionFilesHint => '在设置 › 交易中加入“文件传输”：用你自己传递的文件付款或收款。';
 
   @override
   String get sendQrTitle => '二维码付款';
@@ -2928,9 +2907,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contactsNameLabel => '名称';
 
   @override
-  String get contactsAddressLabel => '地址';
-
-  @override
   String contactsDuplicate(String name) {
     return '此地址已保存为 $name。';
   }
@@ -2947,11 +2923,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String contactsUrlIncomplete(String example) {
     return '请输入完整的钱包 URL，例如 $example';
-  }
-
-  @override
-  String contactsAddressInvalid(String example) {
-    return '这不是有效的地址。地址格式类似 $example';
   }
 
   @override
@@ -3060,110 +3031,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionInvoices => '账单';
 
   @override
-  String get settingsInvoices => '账单地址和受信任的服务';
+  String get settingsInvoices => '账单';
 
   @override
-  String get settingsInvoicesSubtitle =>
-      '第二个地址，只用于账单，你信任的服务可以向它发送账单。其他人的消息一律丢弃；在你用 PIN 批准每张账单之前，不会支付任何款项。它与你的收款地址分开。';
-
-  @override
-  String get invoiceSettingsTitle => '账单';
-
-  @override
-  String get invoiceSettingsAddressTitle => '你的账单地址';
-
-  @override
-  String get invoiceSettingsAddressBody =>
-      '将此地址提供给你信任的服务，以便它向你发送账单。它与你的收款地址分开。';
-
-  @override
-  String get invoiceSettingsQrLabel => '你的账单地址二维码';
-
-  @override
-  String get invoiceSettingsAddressCopied => '已复制账单地址。';
-
-  @override
-  String get invoiceSettingsServicesTitle => '受信任的服务';
-
-  @override
-  String get invoiceSettingsNoServices => '还没有受信任的服务。其他人的账单永远不会到达你这里。';
-
-  @override
-  String get invoiceSettingsAddService => '添加服务';
-
-  @override
-  String invoiceSettingsRemoveTooltip(String name) {
-    return '移除 $name';
-  }
-
-  @override
-  String invoiceSettingsRemoveTitle(String name) {
-    return '移除 $name？';
-  }
-
-  @override
-  String get invoiceSettingsRemoveBody => '此服务将无法再向你发送账单。已完成的付款不受影响。';
-
-  @override
-  String get invoiceSettingsKeep => '保留';
-
-  @override
-  String get invoiceSettingsRemoveConfirm => '移除';
-
-  @override
-  String invoiceSettingsRemoved(String name) {
-    return '$name 无法再向你发送账单。';
-  }
-
-  @override
-  String get invoiceSettingsRotate => '获取新的账单地址';
-
-  @override
-  String get invoiceSettingsRotateHint => '当前地址将停止使用。';
-
-  @override
-  String get invoiceSettingsRotateTitle => '获取新的账单地址？';
-
-  @override
-  String get invoiceSettingsRotateBody => '你当前的账单地址将永久停止使用。每个向你发送账单的服务都需要新地址。';
-
-  @override
-  String get invoiceSettingsRotateConfirm => '获取新地址';
-
-  @override
-  String get invoiceSettingsRotated => '新的账单地址已就绪。请把它提供给你的服务。';
-
-  @override
-  String invoiceSettingsDropped(int count) {
-    return '本次会话丢弃（未知发件人）：$count';
-  }
-
-  @override
-  String get invoiceSettingsAddTitle => '添加受信任的服务';
-
-  @override
-  String get invoiceSettingsAddExplanation =>
-      '受信任的服务可以向你的账单地址发送账单；其他人的消息会被丢弃。在你用 PIN 或指纹批准每张账单之前，不会支付任何款项。';
-
-  @override
-  String get invoiceSettingsLabelLabel => '名称';
-
-  @override
-  String get invoiceSettingsLabelMissing => '请为服务命名。';
-
-  @override
-  String get invoiceSettingsServiceAddressLabel => '服务的 Epicbox 地址';
-
-  @override
-  String get invoiceSettingsAddressMissing => '粘贴或扫描服务显示的地址。';
-
-  @override
-  String get invoiceSettingsAddButton => '添加服务';
-
-  @override
-  String invoiceSettingsAdded(String name) {
-    return '$name 现在可以向你发送账单了。';
-  }
+  String get settingsInvoicesSubtitle => '谁可以请求你付款';
 
   @override
   String get settingsRescan => '重新核对余额';
@@ -3717,7 +3588,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get handshakeRelay => '中继';
 
   @override
-  String get handshakeFile => '文件';
+  String get handshakeFile => '文件传输';
 
   @override
   String get handshakeBack => '对方钱包把它发回中继。';
@@ -3891,7 +3762,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get receiveTabFile => '文件';
 
   @override
-  String get receiveTorAddressLabel => '你的链接';
+  String get receiveTorAddressLabel => '链接 · Tor 地址';
 
   @override
   String get receiveTorQrLabel => '你的 Tor 地址二维码';
@@ -4408,19 +4279,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contactsSendAction => '发送';
 
   @override
-  String get contactsEditAction => '编辑';
-
-  @override
-  String get contactsAddressHeading => '地址';
-
-  @override
   String get contactsNoteHeading => '备注';
 
   @override
   String get contactsShowCode => '显示二维码';
-
-  @override
-  String get contactsHideCode => '隐藏二维码';
 
   @override
   String contactsQrLabel(String name) {
@@ -4454,12 +4316,6 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$label，$_temp0';
   }
-
-  @override
-  String get invoicesToPayEmpty => '没有待付账单';
-
-  @override
-  String get invoicesToPayEmptyCaption => '你信任列表中的服务可以向此钱包开具账单。每张账单都在这里等待你批准。';
 
   @override
   String get invoicesSentEmpty => '没有已发送的请求';
@@ -4516,15 +4372,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invoicesEpicboxDown => '未连接';
 
   @override
-  String get invoicesSendRequest => '发送请求';
-
-  @override
   String invoicesRequestSummary(String payer, String amount) {
     return '将请求 $payer 支付 $amount。请求在 24 小时后到期。';
   }
-
-  @override
-  String get invoicesRequestHowTitle => '请求之前';
 
   @override
   String get netStatusNode => '节点';
@@ -4803,13 +4653,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodEpicbox => 'Epicbox';
 
   @override
-  String get methodDirectHttp => '链接付款 · HTTP';
+  String get methodDirectHttp => '链接 · HTTP';
 
   @override
-  String get methodDirectTor => '链接付款 · Tor';
+  String get methodDirectTor => '链接 · Tor';
 
   @override
-  String get methodFile => '文件';
+  String get methodFile => '文件传输';
+
+  @override
+  String get methodShortHttp => '链接 · HTTP';
+
+  @override
+  String get methodShortTor => '链接 · Tor';
+
+  @override
+  String get methodShortQr => '直接 · QR';
+
+  @override
+  String get methodShortFile => '直接 · 文件';
+
+  @override
+  String get methodGroupHttp => 'HTTP';
+
+  @override
+  String get methodGroupTor => 'Tor';
+
+  @override
+  String get methodDirectQr => '直接 · 二维码付款';
+
+  @override
+  String get methodDirectFile => '直接 · 文件传输';
+
+  @override
+  String get methodDirectFamily => '直接';
 
   @override
   String get methodArtCaptionEpicbox => 'Epicbox 服务器暂存';
@@ -4828,13 +4705,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'Epicbox：付款发送到 Epicbox 服务器，服务器暂存它，直到对方钱包上线';
 
   @override
-  String get methodArtLabelHttp => 'HTTP：付款直接发送到对方钱包，对方钱包必须处于打开状态';
+  String get methodArtLabelHttp => '链接 · HTTP：付款直接发送到对方钱包，对方钱包必须处于打开状态';
 
   @override
-  String get methodArtLabelTor => 'Tor：付款经由 Tor 网络直接发送到对方钱包';
+  String get methodArtLabelTor => '链接 · Tor：付款经由 Tor 网络直接发送到对方钱包';
 
   @override
-  String get methodArtLabelFile => '文件：交出交易文件，收回回复文件，然后由发送方完成';
+  String get methodArtLabelFile => '直接 · 文件传输：交出交易文件，收回回复文件，然后由发送方完成';
 
   @override
   String get methodSendEpicboxTitle => '对方可以不在线。';
@@ -4900,22 +4777,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendToHint => '地址或联系人';
 
   @override
-  String get sendSwitchedHttp => '经由 HTTP';
+  String get sendSwitchedHttp => '链接 · HTTP';
 
   @override
   String get sendSwitchedEpicbox => '经由 Epicbox';
 
   @override
-  String get sendSwitchedTorAnnounce => 'Tor 地址。方式已设为 Tor。';
+  String get sendSwitchedTorAnnounce => 'Tor 地址。方式已设为 链接 · Tor。';
 
   @override
-  String get sendSwitchedHttpAnnounce => 'HTTP 地址。方式已设为 HTTP。';
+  String get sendSwitchedHttpAnnounce => 'HTTP 地址。方式已设为 链接 · HTTP。';
 
   @override
   String get sendSwitchedEpicboxAnnounce => 'Epicbox 地址。方式已设为 Epicbox。';
 
   @override
-  String get sendReviewMethodHttp => 'HTTP，直达对方钱包';
+  String get sendReviewMethodHttp => '链接 · HTTP，直达对方钱包';
 
   @override
   String get sendCancelRuleEpicbox => '在等待对方期间可以取消。';
@@ -5127,221 +5004,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvAdvanced => '高级';
 
   @override
-  String get deskInvOneDevice => '请只在一台设备上使用账单。装有此钱包的另一台设备可能会收走本应给这台设备的付款。';
-
-  @override
   String get deskInvFailed => '操作未成功。没有任何更改；请重试。';
 
   @override
   String get deskInvHowItWorks => '账单如何运作';
 
   @override
-  String get deskInvAddressHint => 'es…@epicbox.epiccash.com';
-
-  @override
-  String get deskInvEpicboxAddress => 'Epicbox 地址';
-
-  @override
-  String get deskInvHelpTitle => '账单';
-
-  @override
-  String get deskInvHelpLede => '来自受信任发送方的账单，批准后才付款。';
-
-  @override
-  String get deskInvHelpFlowTitle => '账单如何运作';
-
-  @override
-  String get deskInvHelpFlowShort => '开单方把账单发到付款方的账单地址。付款方批准之前不会付款。';
-
-  @override
-  String get deskInvHelpFlowIntro => '账单是一项付款请求。**开单方**收款；**付款方**做决定。';
-
-  @override
-  String get deskInvHelpFlowStep1 => '开单方的钱包通过 Epicbox 服务器把账单发到付款方的**账单地址**。';
-
-  @override
-  String get deskInvHelpFlowStep2 =>
-      '付款方在 [[账单 › 支付|Invoices › Pay]] 中打开它，核对发送方、金额和留言，然后输入钱包密码，选择**批准并付款**。';
-
-  @override
-  String get deskInvHelpFlowStep3 => '付款方的钱包把付款发到开单方的**收款地址**。';
-
-  @override
-  String deskInvHelpFlowStep4(int confirmations) {
-    return '开单方的钱包完成这笔付款并广播到网络。$confirmations 个确认后即为最终状态。';
-  }
-
-  @override
-  String get deskInvHelpFlowNever =>
-      '未经批准不会付款，账单也绝不会给付款方的钱包增加资金。每张账单都有付款期限，最长 48 小时；过期后无法再付款。';
-
-  @override
-  String get deskInvHelpFlowIssued =>
-      '本钱包开具的账单在 [[账单 › 开具|Invoices › Issue]] 中。';
-
-  @override
-  String get deskInvHelpTrustTitle => '为什么只接受受信任的发送方';
-
-  @override
-  String get deskInvHelpTrustShort => '只有受信任列表中的发送方才能把账单放进收件箱。这可以挡住垃圾信息和假账单。';
-
-  @override
-  String get deskInvHelpTrustP1 =>
-      '钱包只在自己的账单地址接收账单，并且只接收受信任列表中的发送方（按发送方地址匹配）。其他一切在打开之前就被直接丢弃，不会出现在 [[账单 › 支付|Invoices › Pay]] 中。';
-
-  @override
-  String get deskInvHelpTrustP2 => '没有这个列表，任何知道账单地址的人都可以用垃圾信息或看似真实的账单塞满收件箱。';
-
-  @override
-  String get deskInvHelpTrustP3 =>
-      '信任只是允许发送方提出请求。受信任的发送方无法拿走任何东西：每张账单仍需**批准并付款**。';
-
-  @override
-  String get deskInvHelpTrustWhere1 =>
-      '在 [[设置 › 账单|Settings › Invoices]] 中信任发送方。';
-
-  @override
-  String get deskInvHelpTrustWhere2 => '或在 [[联系人|Contacts]] 中为联系人打开**信任其账单**。';
-
-  @override
-  String get deskInvHelpTrustWhere3 => '发送方可随时从列表中移除。之后它的新账单会被丢弃。';
-
-  @override
-  String get deskInvHelpAddrTitle => '为什么要单独的账单地址';
-
-  @override
-  String get deskInvHelpAddrShort => '账单到达自己的地址，与别人付款用的收款地址分开。';
-
-  @override
-  String get deskInvHelpAddrP1 =>
-      '钱包有两个 Epicbox 地址。[[接收|Receive]] 中的**收款地址**接收付款。**账单地址**只接收账单。';
-
-  @override
-  String get deskInvHelpAddrP2 => '分开之后，账单地址可以提供给服务或更换，而不会暴露或改变别人付款用的地址。';
-
-  @override
-  String get deskInvHelpAddrP3 => '账单地址不接收付款：发到它的付款会被丢弃。收款应使用收款地址。';
-
-  @override
-  String get deskInvHelpAddrWhere1 =>
-      '在 [[设置 › 账单|Settings › Invoices]] 中查找、复制账单地址或显示其二维码。';
-
-  @override
-  String get deskInvHelpAddrWhere2 => '**新的账单地址**会替换它。持有旧地址的服务在拿到新地址之前无法再发送账单。';
-
-  @override
-  String get deskInvHelpDiagramTitle => '账单的流转';
-
-  @override
-  String get deskInvHelpDiagramIssuer => '开单方';
-
-  @override
-  String get deskInvHelpDiagramPayer => '付款方';
-
-  @override
-  String get deskInvHelpDiagramIssues => '开具账单';
-
-  @override
-  String get deskInvHelpDiagramInvoice => '账单';
-
-  @override
-  String get deskInvHelpDiagramGate => '账单地址';
-
-  @override
-  String get deskInvHelpDiagramGateSub => '仅限受信任的发送方';
-
-  @override
-  String get deskInvHelpDiagramDropped => '其他发送方';
-
-  @override
-  String get deskInvHelpDiagramDroppedSub => '直接丢弃';
-
-  @override
-  String get deskInvHelpDiagramReview => '核对并批准';
-
-  @override
-  String get deskInvHelpDiagramReviewSub => '批准并付款';
-
-  @override
-  String get deskInvHelpDiagramPayment => '付款';
-
-  @override
-  String get deskInvHelpDiagramPayAddr => '收款地址';
-
-  @override
-  String get deskInvHelpDiagramPayAddrSub => '不是账单地址';
-
-  @override
-  String get deskInvHelpDiagramFinal => '完成并广播';
-
-  @override
-  String deskInvHelpDiagramFinalSub(int confirmations) {
-    return '$confirmations 个确认后即为最终状态';
-  }
-
-  @override
-  String get deskInvHelpDiagramSemantics =>
-      '开单方把账单发到付款方的账单地址，该地址只接受受信任的发送方并丢弃其他；付款方核对并批准；付款发到开单方的收款地址；开单方的钱包完成付款并广播到网络。';
-
-  @override
-  String get deskInvIssuerFormTitle => '开具账单';
-
-  @override
-  String get deskInvIssuerFirstTitle => '首次开具账单之前';
-
-  @override
-  String get deskInvIssuerYourAddress => '你的收款地址';
-
-  @override
-  String get deskInvIssuerMethod => '方式';
-
-  @override
-  String get deskInvIssuerEpicbox => 'Epicbox';
-
-  @override
-  String get deskInvIssuerFile => '文件';
-
-  @override
-  String get deskInvIssuerDirect => '链接';
-
-  @override
   String get deskInvIssuerSoon => '即将推出';
-
-  @override
-  String get deskInvIssuerPayer => '对方的账单地址';
-
-  @override
-  String get deskInvIssuerPayerHelp => '对方钱包在“设置 › 账单”中显示它。';
-
-  @override
-  String get deskInvIssuerPayerMissing => '粘贴对方的账单地址。';
-
-  @override
-  String get deskInvIssuerPayerInvalid => '这不是有效的 Epicbox 地址。';
-
-  @override
-  String get deskInvIssuerPayerOwn => '这是你自己的地址之一。请使用付款方提供的账单地址。';
-
-  @override
-  String get deskInvIssuerPayerHttp =>
-      '通过 Epicbox 的账单需要 Epicbox 地址，而不是 HTTP 或 Tor 地址。';
-
-  @override
-  String get deskInvIssuerContacts => '联系人';
-
-  @override
-  String get deskInvIssuerNoContacts => '还没有联系人有账单地址。请在“联系人”中添加。';
-
-  @override
-  String get deskInvIssuerNoInvoices =>
-      '该钱包曾退回过账单：它无法通过 Epicbox 支付账单。请改为发送账单文件，或请对方直接付款给你。';
-
-  @override
-  String get deskInvIssuerUseFile => '使用文件';
-
-  @override
-  String get deskInvIssuerUnknown =>
-      '只有 wallet-for-epic 和其他 LEPIC 钱包可以通过 Epicbox 支付账单。Epic GUI wallet 和 Stack Wallet 完全无法支付账单；epic-wallet 命令行可以支付账单文件。';
 
   @override
   String get deskInvIssuerAmount => '金额';
@@ -5378,21 +5047,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskInvIssuerIssue => '开具';
-
-  @override
   String get deskInvIssuerRelayDown => 'Epicbox 服务器无响应，暂时无法发出账单。';
 
   @override
-  String get deskInvIssuerFixFields => '请修正标红的字段。';
-
-  @override
   String get deskInvIssuerNotDelivered => '账单未到达 Epicbox 服务器。未发送任何内容。请重试。';
-
-  @override
-  String deskInvIssuerSent(String payer) {
-    return '已向 $payer 发送账单。';
-  }
 
   @override
   String get deskInvIssuerEmpty => '还没有开具账单。账单会让联系人或服务向你付款；它不花费任何资金。';
@@ -5492,20 +5150,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return '已送达 $payer 的账单地址。在对方批准之前不会付款。';
+    return '已送达 $payer 的信箱。在对方批准之前不会付款。';
   }
 
   @override
   String get deskInvIssuerCopySlate => '复制 Slate ID';
-
-  @override
-  String get deskInvIssuerStepsIntro => '对方的钱包必须支持账单。首次开具账单之前：';
-
-  @override
-  String get deskInvIssuerStepTrust => '1. 对方把你下面的收款地址加入受信任的发送方。';
-
-  @override
-  String get deskInvIssuerStepAddress => '2. 对方把其账单地址提供给你。';
 
   @override
   String get deskInvIssuerStepIssued => '已开具';
@@ -5558,26 +5207,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerNoMessage => '无留言';
 
   @override
-  String deskInvPayerDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '已忽略 $count 条来自不受信任发送方的消息。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvPayerTrustService => '信任服务…';
-
-  @override
-  String get deskInvPayerYourInvoiceAddress => '你的账单地址';
-
-  @override
   String get deskInvPayerEmptyTitle => '没有等待中的账单';
 
   @override
-  String get deskInvPayerEmptyText => '当你信任的服务向你开账单时，账单会显示在这里。在你批准之前不会付款。';
+  String get deskInvPayerEmptyText => '你允许的已配对联系人请求付款时，请求会显示在这里，在你批准之前不会付款。';
 
   @override
   String deskInvPayerNotDeliveredTitle(String service) {
@@ -5641,15 +5274,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerBalanceAfter => '付款后余额';
 
   @override
-  String get deskInvPayerMessageCaption => '由服务填写。你的钱包不会核实。';
+  String deskInvPayerMessageCaption(String name) {
+    return '由 $name 填写。你的钱包不会核实。';
+  }
 
   @override
   String get deskInvPayerPaysTo => '付款给';
-
-  @override
-  String deskInvPayerTrustedSince(String service, String date) {
-    return '$service，自 $date 起受信任';
-  }
 
   @override
   String get deskInvPayerExpires => '过期时间';
@@ -5790,127 +5420,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvSetTitle => '账单';
 
   @override
-  String get deskInvSetIntro => '你信任的服务会向此钱包的账单地址发送账单。在你批准每张账单之前不会付款。';
-
-  @override
-  String get deskInvSetAddressLabel => '账单地址';
-
-  @override
-  String get deskInvSetAddressWarning => '只提供给你信任的服务。此地址不接收付款。';
-
-  @override
-  String get deskInvSetCopy => '复制';
-
-  @override
-  String get deskInvSetCopied => '已复制账单地址。只提供给你信任的服务；此地址不接收付款。';
-
-  @override
-  String get deskInvSetQrShow => '显示二维码';
-
-  @override
-  String get deskInvSetQrHide => '隐藏二维码';
-
-  @override
-  String get deskInvSetQrLabel => '你的账单地址二维码';
-
-  @override
-  String deskInvSetIndex(int index) {
-    return '账单地址 $index';
-  }
-
-  @override
-  String get deskInvSetTrusted => '受信任的发送方';
-
-  @override
-  String get deskInvSetTrustedNone => '没有受信任的发送方。其他人的账单会被直接忽略，不会打开。';
-
-  @override
-  String deskInvSetSince(String date) {
-    return '自 $date 起受信任';
-  }
-
-  @override
-  String get deskInvSetContactTag => '联系人';
-
-  @override
-  String get deskInvSetRemove => '移除';
-
-  @override
-  String deskInvSetRemoveTitle(String name) {
-    return '不再信任 $name？';
-  }
-
-  @override
-  String deskInvSetRemoveBody(String name) {
-    return '$name 将无法再向你发送账单。已在等待的账单会保留，直到你处理或它们过期。';
-  }
-
-  @override
-  String deskInvSetRemoved(String name) {
-    return '$name 已无法再向你发送账单。';
-  }
-
-  @override
-  String get deskInvSetKeep => '保留';
-
-  @override
-  String get deskInvSetAdd => '信任发送方';
-
-  @override
-  String get deskInvSetAddBody => '受信任的发送方可以向此钱包的账单地址发送账单。在你用钱包密码批准每张账单之前不会付款。';
-
-  @override
-  String get deskInvSetName => '名称';
-
-  @override
-  String get deskInvSetNameMissing => '请为发送方命名。';
-
-  @override
-  String get deskInvSetSenderAddress => '对方的收款地址';
-
-  @override
-  String get deskInvSetSenderMissing => '粘贴服务显示的地址。';
-
-  @override
-  String get deskInvSetSenderInvalid => '这不是有效的 Epicbox 地址。';
-
-  @override
-  String get deskInvSetTrust => '信任';
-
-  @override
-  String deskInvSetAdded(String name) {
-    return '$name 现在可以向你发送账单。';
-  }
-
-  @override
-  String deskInvSetDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '已忽略 $count 条来自不受信任发送方的消息，未打开。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvSetRotate => '新的账单地址';
-
-  @override
-  String get deskInvSetRotateHint => '持有旧地址的服务将无法再向你发送账单。';
-
-  @override
-  String get deskInvSetRotateTitle => '生成新的账单地址？';
-
-  @override
-  String get deskInvSetRotateBody => '持有旧地址的服务将无法再向你发送账单。请把新地址提供给每个向你开账单的服务。';
-
-  @override
-  String get deskInvSetRotateConfirm => '生成新地址';
-
-  @override
-  String get deskInvSetRotated => '新的账单地址已就绪。请提供给你的服务。';
-
-  @override
   String get deskInvSetExpiry => '付款期限';
 
   @override
@@ -5922,34 +5431,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskInvSetCancel => '取消';
-
-  @override
-  String get deskInvSetContactSection => '账单';
-
-  @override
-  String get deskInvSetTheirInvoice => '对方的账单地址';
-
-  @override
-  String get deskInvSetTheirInvoiceNone => '未保存账单地址。请向对方索取，以便开具账单。';
-
-  @override
-  String get deskInvSetTrustedSwitch => '信任其账单';
-
-  @override
-  String get deskInvSetTrustedSwitchHelp => '允许此联系人向你开账单。在你批准账单之前不会付款。';
-
-  @override
-  String get deskInvSetIssueNeeds => '需要对方的账单地址。';
-
-  @override
-  String get deskInvSetShare => '分享账单地址';
-
-  @override
-  String get deskInvSetReceiveHint => '请联系人或服务向你付款。对方的钱包必须支持账单。';
-
-  @override
-  String get deskInvSetRestoredHint => '此钱包是用助记词恢复的？请重新把这个账单地址提供给服务方。';
+  String get deskInvSetReceiveHint => '请已配对的联系人付款，或将请求保存为文件。';
 
   @override
   String get serverSwitchRelayTitle => '更换 Epicbox 服务器？';
@@ -6023,7 +5505,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodSendDirectLine => '对方钱包必须处于打开状态。onion 地址经由 Tor。';
 
   @override
-  String get methodArtLabelDirect => '链接付款：付款直接发送到收款人的钱包，该钱包必须处于打开状态';
+  String get methodArtLabelDirect => '链接：付款直接发送到收款人的钱包，该钱包必须处于打开状态';
+
+  @override
+  String methodArtSpokenLink(String method) {
+    return '$method：付款直接发送到收款人的钱包，该钱包必须处于打开状态';
+  }
+
+  @override
+  String methodArtSpokenQr(String method) {
+    return '$method：一部手机上的码被身边的另一部手机扫描';
+  }
+
+  @override
+  String methodArtSpokenFile(String method) {
+    return '$method：交出交易文件，收回回复文件，然后由发送方完成';
+  }
 
   @override
   String get methodReceiveEpicboxShort => '钱包关闭时也可收款。';
@@ -6081,16 +5578,45 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      '网络活动经由 Tor 网络。Tor 隐藏钱包的互联网地址：每个连接都经过多个志愿者运营的中继，因此没有服务器能得知钱包所在。通知在 Tor 开启时关闭。';
+      '网络活动经由 Tor 网络。Tor 隐藏钱包的互联网地址：每个连接都经过多个志愿者运营的中继，因此没有服务器能得知钱包所在。通知在 Tor 开启时关闭。通过 Tor 地址收款由“交易”中的 链接 · Tor 开关控制。';
 
   @override
   String get receiveTabDirect => '链接';
 
   @override
-  String get receiveDirectNeedsTor => '链接收款需要 Tor。';
+  String get receiveDirectNeedsTor => '链接 · Tor 收款需要 Tor。';
 
   @override
   String get receiveDirectMeanwhile => '在此期间，发送方使用 Epicbox 地址。';
+
+  @override
+  String get receiveHttpTitle => '链接 · HTTP 地址';
+
+  @override
+  String get receiveHttpLanLine => '供此 Wi-Fi 网络中的钱包使用，本钱包保持打开时有效。';
+
+  @override
+  String get receiveHttpNoNetwork => '未连接 Wi-Fi 网络，没有可提供的地址。';
+
+  @override
+  String get receiveHttpOffWhileTor => 'Tor 开启时关闭。';
+
+  @override
+  String receiveHttpPortInUse(String port) {
+    return '端口 $port 已被其他程序占用。';
+  }
+
+  @override
+  String get receiveHttpFailed => '无法启动。';
+
+  @override
+  String get receiveHttpShowQr => '显示二维码';
+
+  @override
+  String get receiveHttpHideQr => '隐藏二维码';
+
+  @override
+  String get receiveHttpQrLabel => '链接 · HTTP 地址二维码';
 
   @override
   String get netStatusOverTor => '经由 Tor';
@@ -6893,7 +6419,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskRecvReceiving => '接收';
 
   @override
-  String get deskRecvNameFile => '文件';
+  String get deskRecvNameFile => '直接 · 文件传输';
 
   @override
   String deskRecvTurnOnFailed(String method) {
@@ -6991,10 +6517,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskRecvCheckSix => '念给别人核对时，请检查前六位和后六位字符。';
 
   @override
-  String get deskRecvHttpAddress => '链接付款 · HTTP 地址';
+  String get deskRecvHttpAddress => '链接 · HTTP 地址';
 
   @override
-  String get deskRecvCopyHttp => '复制 HTTP 地址';
+  String get deskRecvCopyHttp => '复制 链接 · HTTP 地址';
 
   @override
   String deskRecvHttpPublic(int port) {
@@ -7011,13 +6537,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskRecvHttpTorHint => '如需 Tor 地址，请在“设置 › 隐私”中开启 Tor。';
 
   @override
-  String get deskRecvDirectTor => '链接付款 · Tor 地址';
+  String get deskRecvDirectTor => '链接 · Tor 地址';
 
   @override
   String get deskRecvTorIntro => '本钱包打开时，经由 Tor 直接从另一个钱包接收。Tor 在“设置 › 隐私”中设置。';
 
   @override
-  String get deskRecvTorAddress => '链接付款 · Tor 地址';
+  String get deskRecvTorAddress => '链接 · Tor 地址';
 
   @override
   String get deskRecvCopyTor => '复制 Tor 地址';
@@ -7343,7 +6869,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSendEpicboxOffText =>
-      '开启 Epicbox 接收后才能通过 Epicbox 发送。在此期间可以用文件发送。';
+      '开启 Epicbox 接收后才能通过 Epicbox 发送。在此期间可以使用 直接 · 文件传输。';
 
   @override
   String get deskSendEpicboxTurnOn => '开启 Epicbox 接收';
@@ -7367,7 +6893,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendMethodDirect => '链接';
 
   @override
-  String get deskSendMethodFile => '文件';
+  String get deskSendMethodFile => '直接 · 文件';
 
   @override
   String get deskSendTo => '接收方';
@@ -7400,7 +6926,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendTurnOnTor => '开启 Tor';
 
   @override
-  String get deskSendHttpClearnet => '通过链接发送到 http(s) 地址时经由明网，而不是 Tor。';
+  String get deskSendHttpClearnet => '链接 · HTTP 经由明网，而不是 Tor。';
 
   @override
   String get deskSendClear => '清除';
@@ -7447,6 +6973,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSendHintSent => '已发送。如需再次发送，请输入新的金额和接收方。';
+
+  @override
+  String get deskSendHintQueued => '已排队。如需再次发送，请输入新的金额和接收方。';
 
   @override
   String get deskSendHintNode => '等待节点同步。';
@@ -7516,7 +7045,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendTagDirect => '链接';
 
   @override
-  String get deskSendTagFile => '文件';
+  String get deskSendTagFile => '直接 · 文件';
 
   @override
   String get deskSendTagEpicbox => '经由 Epicbox';
@@ -7525,7 +7054,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendSwitchedDirect => '链接地址。方式已设为链接。';
 
   @override
-  String get deskSendSwitchedFile => '文件地址。方式已设为文件。';
+  String get deskSendSwitchedFile => '文件地址。方式已设为 直接 · 文件。';
 
   @override
   String get deskSendSwitchedEpicbox => 'Epicbox 地址。方式已设为 Epicbox。';
@@ -7553,10 +7082,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendViaEpicbox => 'Epicbox（接收方可以不在线）';
 
   @override
-  String get deskSendViaDirect => '链接付款 · HTTP（对方钱包必须处于打开状态）';
+  String get deskSendViaDirect => '链接 · HTTP（对方钱包必须处于打开状态）';
 
   @override
-  String get deskSendViaTor => '链接付款 · Tor（对方钱包必须处于打开状态）';
+  String get deskSendViaTor => '链接 · Tor（对方钱包必须处于打开状态）';
 
   @override
   String get deskSendViaFile => '交易文件';
@@ -8008,15 +7537,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String deskConDeleted(String name) {
     return '已删除 $name';
   }
-
-  @override
-  String get deskConAddrEpicbox => 'Epicbox 地址';
-
-  @override
-  String get deskConAddrTor => '链接付款 · Tor 地址';
-
-  @override
-  String get deskConAddrHttp => '链接付款 · HTTP 地址';
 
   @override
   String get deskConNote => '备注';
@@ -8736,7 +8256,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOvFinalize => '完成交易';
 
   @override
-  String get deskTxMethodFile => '文件';
+  String get deskTxMethodFile => '直接 · 文件';
 
   @override
   String get deskTxMiningReward => '挖矿奖励';
@@ -9082,7 +8602,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskTxCancelIncomingBody(String amount, String who) {
-    return '来自 $who 的 $amount EPIC 将从你的余额中移除。钱包会先询问节点；如果这笔付款已在节点的交易池或区块中，则拒绝取消。如果发送方之后广播了它，款项仍可能到账。';
+    return '来自 $who 的 $amount EPIC 将从你的余额中移除。钱包会先询问节点；如果这笔付款已在节点的交易池或区块中，则拒绝取消。如果发送方之后广播，付款仍会到账。';
   }
 
   @override
@@ -9332,7 +8852,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskOnbRestorePasswordLead(int count) {
-    return '这 $count 个单词的助记词有效。请设置在这台电脑上解锁此钱包的密码。恢复完成后钱包会打开。';
+    return '这 $count 个单词的助记词有效。请设置在这台电脑上解锁此钱包的密码。';
   }
 
   @override
@@ -9953,7 +9473,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskRailOpenHttp => '打开链接 · HTTP 接收设置';
+  String get deskRailOpenHttp => '打开 链接 · HTTP 接收设置';
 
   @override
   String get deskRailTorNotInBuild => '此版本不含 Tor';
@@ -10220,13 +9740,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'Epicbox：付款发送到 Epicbox 服务器，由服务器暂存，直到接收方的钱包重新上线';
 
   @override
-  String get deskKitHeroLabelHttp => '链接付款 · HTTP：付款直接发送到接收方的钱包，对方钱包必须处于打开状态';
+  String get deskKitHeroLabelHttp => '链接 · HTTP：付款直接发送到对方钱包，对方钱包必须处于打开状态';
 
   @override
-  String get deskKitHeroLabelTor => '链接付款 · Tor：付款经由 Tor 网络直接发送到接收方的钱包';
+  String get deskKitHeroLabelTor => '链接 · Tor：付款经由 Tor 网络直接发送到对方钱包';
 
   @override
-  String get deskKitHeroLabelFile => '文件：交出一个交易文件，收回一个回复文件，然后由发送方完成交易';
+  String get deskKitHeroLabelFile => '直接 · 文件传输：交出交易文件，收回回复文件，然后由发送方完成';
 
   @override
   String get deskKitReachCheck => '检查';
@@ -10594,7 +10114,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskKitMethodTorStoppedDetail => 'Tor 已停止。';
 
   @override
-  String get deskKitMethodFiles => '文件';
+  String get deskKitMethodFiles => '直接 · 文件传输';
 
   @override
   String get deskKitChipOverTor => '经由 Tor';
@@ -12210,16 +11730,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetRecvListNote => '状态来自 status.btlabs.uk，每隔几分钟检查一次。';
 
   @override
-  String get deskSetRecvHttpTitle => '链接付款 · HTTP 接收';
+  String get deskSetRecvHttpTitle => '链接 · HTTP 接收';
 
   @override
-  String get deskSetRecvHttpText => '本钱包打开时，直接从另一个钱包接收。';
+  String get deskSetRecvHttpText => '本钱包打开时，直接从另一个钱包经此电脑的网址接收。';
 
   @override
   String get deskSetRecvHttpOffTitle => 'Tor 开启时关闭';
 
   @override
-  String get deskSetRecvHttpOffText => '链接付款会改为发送到本钱包的 Tor 地址。';
+  String get deskSetRecvHttpOffText => '直接来自另一个钱包的付款会改为发送到 链接 · Tor 地址。';
 
   @override
   String get deskSetRecvPrivacySettings => '隐私设置';
@@ -12859,7 +12379,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetHelpSender => '发送方';
 
   @override
-  String get deskSetHelpFile => '文件';
+  String get deskSetHelpFile => '文件传输';
 
   @override
   String get deskSetHelpRecipient => '接收方';
@@ -13334,7 +12854,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get advNetworkHint =>
-      '钱包如何连接网络。“标准”直接连接；Tor 可在“隐私与网络”中开启。“仅 Tor”从不直接连接：没有 Tor 时，钱包保持离线，并在主页上提示。“离线”只限这部手机和你的本地网络：如果你的网络中有节点，仍可向本地地址发送并使用文件；否则你看到的是上次看到的余额和记录。';
+      '钱包如何连接网络。“标准”直接连接；Tor 可在“隐私与网络”中开启。“仅 Tor”从不直接连接：没有 Tor 时，钱包保持离线，并在主页上提示。“离线”只限这部手机和你的本地网络：二维码付款和文件传输仍可通过正在使用的节点进行；如果你的网络中有节点，还可以向本地地址发送，余额也会刷新。';
 
   @override
   String get advOutputs => '输出';
@@ -13348,7 +12868,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get advTechnicalHint =>
-      '在付款详情中显示技术信息行：内核、slate ID、承诺和区块高度。在“账单”中显示地址轮换和被丢弃消息的数量。';
+      '在付款详情中显示技术信息行：内核、slate ID、承诺和区块高度。在“账单”设置中显示账单可付款的时长。';
 
   @override
   String get advSendOptions => '发送选项';
@@ -13362,7 +12882,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get advServerDetailsHint =>
-      '在服务器列表和状态卡片中显示主机、延迟、版本和区块高度，在“接收”中显示中继地址，并完整显示账单地址。';
+      '在服务器列表和状态卡片中显示主机、延迟、版本和区块高度，并在“接收”中显示中继地址。';
 
   @override
   String get advRecheckHeight => '从某个高度重新核对';
@@ -13387,14 +12907,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get advModeOffline => '离线';
 
   @override
-  String get advModeOfflineLine => '只限这部手机和你的本地网络。你网络中的节点仍可使用；其余一切会等到你切换回来。';
+  String get advModeOfflineLine =>
+      '只限这部手机和你的本地网络。二维码付款和文件传输仍可通过正在使用的节点进行；其余一切会等到你切换回来。';
 
   @override
   String get advTorOnlyNote => '“仅 Tor”会暂停通知：注册通知会暴露这部手机的地址。';
 
   @override
   String get advOfflineNote =>
-      '离线会暂停 Epicbox、Tor、状态检查和通知。如果你的本地网络中有节点，“重新核对余额”、文件以及向本地地址的链接发送仍可使用。节点自己的对等节点是节点本身的设置。';
+      '离线会暂停 Epicbox、Tor、状态检查和通知。二维码付款和文件传输仍可使用：它们通过正在使用的节点读取链并广播，公共节点也可以。如果你的本地网络中有节点，“重新核对余额”以及向本地地址的链接发送也可使用。节点自己的对等节点是节点本身的设置。';
 
   @override
   String get advReset => '再次全部隐藏';
@@ -13474,7 +12995,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetAdvNetworkHint =>
-      '钱包如何连接网络。“标准”直接连接；Tor 可在“隐私”中开启。“仅 Tor”从不直接连接：没有 Tor 时，钱包保持离线，并在侧边栏中提示。“离线”只限这台电脑和你的本地网络：如果这里或你的网络中有节点，仍可向本地地址发送、通过“链接”接收并使用文件；内置节点会继续运行，它的对等节点是节点本身的设置。';
+      '钱包如何连接网络。“标准”直接连接；Tor 可在“隐私”中开启。“仅 Tor”从不直接连接：没有 Tor 时，钱包保持离线，并在侧边栏中提示。“离线”只限这台电脑和你的本地网络：文件传输仍可通过正在使用的节点进行；如果这里或你的网络中有节点，还可以向本地地址发送并通过“链接”接收，余额也会刷新。内置节点会继续运行，它的对等节点是节点本身的设置。';
 
   @override
   String get deskSetAdvModeStandard => '标准';
@@ -13496,11 +13017,11 @@ class AppLocalizationsZh extends AppLocalizations {
       '只限这台电脑和你的本地网络。你的节点继续运行；它的对等节点是节点本身的设置。';
 
   @override
-  String get deskSetAdvTorOnlyNote => '“仅 Tor”会关闭 HTTP 接收：普通地址会暴露这台电脑。';
+  String get deskSetAdvTorOnlyNote => '“仅 Tor”会关闭 链接 · HTTP 接收：普通地址会暴露这台电脑。';
 
   @override
   String get deskSetAdvOfflineNote =>
-      'Epicbox、Tor 和状态检查会暂停。如果这台电脑上或你的网络中有节点，“重新核对余额”、文件以及向本地地址的“链接付款”仍可使用。';
+      'Epicbox、Tor 和状态检查会暂停。文件传输仍可通过正在使用的节点进行，公共节点也可以。如果这台电脑上或你的网络中有节点，“重新核对余额”以及向本地地址的“链接”发送也可使用。';
 
   @override
   String get deskSetAdvNotInBuild => '此版本不含';
@@ -13622,7 +13143,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slInUseSwitchFirst => '使用中。请先切换。';
 
   @override
-  String get slRestore => '恢复公共列表';
+  String get slRestore => '恢复已移除的服务器';
 
   @override
   String slRemovedCount(int count) {
@@ -13635,7 +13156,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get slRestored => '已恢复公共列表。';
+  String get slRestored => '已恢复已移除的服务器。';
 
   @override
   String get slRelayWarning => '切换会改变你的地址；发送方需要新地址。';
@@ -13713,13 +13234,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskNetOpenAdvanced => '打开“高级”';
 
   @override
-  String get deskNetSendFileHint => '交易文件仍然可用。';
+  String get deskNetSendFileHint => '文件传输仍然可用。';
 
   @override
   String get deskNetRecvOfflineText => '你的地址保持不变。离线模式关闭之前，什么都收不到。';
 
   @override
-  String get deskNetRecvWaitTorText => 'Tor 连接后才开始接收。交易文件仍然可用。';
+  String get deskNetRecvWaitTorText => 'Tor 连接后才开始接收。文件传输仍然可用。';
 
   @override
   String get deskNetCantReceive => '离线时无法接收。';
@@ -13755,24 +13276,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txMethodsHeader => '付款方式';
 
   @override
-  String get txAlwaysOn => '始终开启';
+  String get txFamilyLinkLine => '直接发送到对方钱包，前提是双方都已打开。';
 
   @override
-  String get txEpicboxHint => 'Epicbox 通过中继付款，所以对方的钱包不必打开。始终开启。';
+  String get txFamilyDirectLine => '当面传递，两个钱包之间无需连接。';
 
   @override
-  String get txDirectLine => '向 onion 和网址付款；通过这部手机的 Tor 地址收款。';
+  String get txLinkHttpLine => '向网址付款；从这个 Wi-Fi 网络收款。';
+
+  @override
+  String get txLinkHttpHint =>
+      '链接 · HTTP 通过网址直接向对方钱包付款，并为这部手机提供一个同一 Wi-Fi 网络中的钱包可以付款的地址。双方钱包都必须打开。它在传输途中不加密，无法从互联网或移动数据访问，Tor 开启时也会关闭。会在“发送”和“接收”中加入 链接 · HTTP。';
+
+  @override
+  String get txLinkTorLine => '向 onion 地址付款；通过这部手机的 Tor 地址收款。';
+
+  @override
+  String get txLinkTorHint =>
+      '链接 · Tor 通过 onion 地址直接向对方钱包付款，并为这部手机提供一个可收款的 Tor 地址。双方钱包都必须打开。需要 Tor：“隐私与网络”中的 Tor 开关让钱包的连接走 Tor；这个开关只负责开启地址。会在“发送”和“接收”中加入 链接 · Tor。';
+
+  @override
+  String get txLinkTorNeedsTor => '需要 Tor。请在“隐私与网络”中开启。';
+
+  @override
+  String get txLastMethodNotice => '至少保留一种付款方式开启。';
+
+  @override
+  String get txEpicboxHint =>
+      'Epicbox 通过中继付款，所以对方的钱包不必打开。关闭后，钱包不连接任何中继：没有 Epicbox 付款、账单或通知。其他方式仍可使用。';
+
+  @override
+  String get txDirectLine => '向网址和 onion 地址付款；直接从其他钱包收款。';
 
   @override
   String get txDirectHint =>
-      '“链接付款”通过 onion 或网址直接发送给对方钱包，并为这部手机提供一个可收款的 Tor 地址。对方的钱包必须打开，这边也一样。需要 Tor。会在“发送”和“接收”中加入“链接付款”。';
+      '“链接”通过网址或 onion 地址直接向对方钱包付款，这部手机也能以同样方式收款。双方钱包都必须打开。HTTP 在这个 Wi-Fi 网络中可用；Tor 需要 Tor。会在“发送”和“接收”中加入“链接”。';
 
   @override
   String get txFileLine => '用你自己传递的文件付款或收款。';
 
   @override
   String get txFileHint =>
-      '“文件”生成一个交易文件，你用任何方式（消息、邮件、数据线）交给对方，对方再回传一个。两个钱包之间不需要连接。会在“发送”和“接收”中加入“文件”。';
+      '“文件传输”生成一个交易文件，你用任何方式（消息、邮件、数据线）交给对方，对方再回传一个。两个钱包之间不需要连接。会在“发送”和“接收”中加入“文件传输”。';
 
   @override
   String get txStartHeader => '发送默认方式';
@@ -13825,6 +13370,67 @@ class AppLocalizationsZh extends AppLocalizations {
   String get netOfflineNoPeers => '你的节点没有对等节点：付款会留在它的交易池里，直到它重新连接。';
 
   @override
+  String get netOfflineNodeHint => '使用节点读取链并广播。为了最大限度的隐私，请使用本地节点。';
+
+  @override
+  String get netOfflineNodeLine => '使用节点';
+
+  @override
+  String get netBlockEpicboxOff => 'Epicbox 已在 设置 › 交易 中关闭。';
+
+  @override
+  String netBlockMethodOff(String method) {
+    return '$method 已在设置 › 交易中关闭。';
+  }
+
+  @override
+  String get txEpicboxLine => '通过中继付款或收款。对方的钱包可以处于关闭状态。';
+
+  @override
+  String get txEpicboxOffTitle => '关闭 Epicbox？';
+
+  @override
+  String txEpicboxOffPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔付款正在等待通过 Epicbox 的回复。Epicbox 再次开启后它们才会到达。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txEpicboxOffAction => '关闭';
+
+  @override
+  String get pushNoticeOffEpicbox => '通知已关闭：通知需要 Epicbox。';
+
+  @override
+  String get settingsPushNeedsEpicbox => '需要 Epicbox';
+
+  @override
+  String sendContactOnlyEpicbox(String name) {
+    return '$name 只有 Epicbox 地址。';
+  }
+
+  @override
+  String sendContactOnlyMethod(String name, String method) {
+    return '$name 只有 $method 的地址。';
+  }
+
+  @override
+  String get receiveEpicboxOffText => '发送方的付款会在中继等待，直到 Epicbox 再次开启。';
+
+  @override
+  String get receiveNoMethods => '没有开启任何收款方式';
+
+  @override
+  String get receiveNoMethodsBody => '请在 设置 › 交易 中开启一种。';
+
+  @override
+  String get receiveNoMethodsButton => '打开设置';
+
+  @override
   String get deskErrOfflineOnlyLocal => '离线：只能用本地地址。';
 
   @override
@@ -13843,18 +13449,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetTxMethods => '付款方式';
 
   @override
-  String get deskSetTxAlwaysOn => '始终开启';
-
-  @override
-  String get deskSetTxEpicboxHint => '通过 Epicbox 服务器付款和收款。大多数付款都走这条路，所以始终开启。';
+  String get deskSetTxEpicboxHint =>
+      '通过 Epicbox 服务器付款和收款。大多数付款都走这条路。关闭后，钱包不连接任何 Epicbox 服务器：没有 Epicbox 付款或账单。其他方式仍可使用。';
 
   @override
   String get deskSetTxDirectHint =>
-      '钱包对钱包直接付款和收款，通过 HTTP 或 Tor，中间没有服务器。仅在钱包打开时有效。会在“发送”中加入“链接付款”，并在“接收”中加入它的地址。';
+      '通过网址（http://host:3415）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效；Tor 开启时关闭。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。';
 
   @override
   String get deskSetTxFileHint =>
-      '通过传递交易文件付款和收款，无需网络。会在“发送”中加入“文件”，并在“接收”中加入文件步骤。';
+      '通过传递交易文件付款和收款，无需网络。会在“发送”中加入“文件传输”，并在“接收”中加入文件步骤。';
 
   @override
   String get deskSetTxSend => '发送';
@@ -13867,4 +13471,1889 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSendMethodHeader => '付款方式';
+
+  @override
+  String get sendRequestTitle => '付款请求';
+
+  @override
+  String get sendRequestCheck => '请检查金额，然后继续。';
+
+  @override
+  String get sendRequestDismiss => '关闭';
+
+  @override
+  String get sendAmountFromCode => '来自付款码';
+
+  @override
+  String sendAmountCodeAsked(String amount) {
+    return '付款码要求的金额为 $amount。';
+  }
+
+  @override
+  String get sendCodeAmountInvalid => '此码中的金额无效，已忽略。';
+
+  @override
+  String get sendCodeAmountTooLarge => '此码中的金额过大，已忽略。';
+
+  @override
+  String get sendCodeTooLong => '此码的一部分过长，已忽略。';
+
+  @override
+  String get payeeNameLabel => '收款方自称的名称（未验证）';
+
+  @override
+  String get payeeNoteLabel => '收款方的备注（未验证）';
+
+  @override
+  String get payeeUnverifiedTitle => '未验证';
+
+  @override
+  String get payeeUnverifiedHint => '名称和备注由制作此码的人写入，没有人核实。请核对地址和金额，而不是名称。';
+
+  @override
+  String get sendNoteFromCodeHelper => '来自付款码。对方也能看到。';
+
+  @override
+  String get sendOriginQr => '来自二维码';
+
+  @override
+  String get sendOriginLink => '来自链接';
+
+  @override
+  String get sendOriginPasted => '已粘贴';
+
+  @override
+  String get sendDirectHost => '主机';
+
+  @override
+  String get sendPlainHttpRow => '未加密（纯 HTTP）';
+
+  @override
+  String get scanNotEpicTitle => '不是 Epic 码';
+
+  @override
+  String get scanNotEpicBody => '这不是 Epic 地址，也不是付款码。';
+
+  @override
+  String get scanBadAddress => '此码中的地址无效。';
+
+  @override
+  String get scanWrongNetworkTitle => '其他网络';
+
+  @override
+  String get scanWrongNetworkBody => '此地址属于另一个 Epic 网络，此钱包无法向它付款。';
+
+  @override
+  String get scanSlateTextBody => '这是交易文件的文本，不是地址。';
+
+  @override
+  String get commonOpen => '打开';
+
+  @override
+  String get scanPairingTitle => '配对链接';
+
+  @override
+  String get scanPairingUnavailable => '此版本不支持配对。';
+
+  @override
+  String get scanCodeTextLabel => '扫描到的文本';
+
+  @override
+  String get scanCopied => '已复制';
+
+  @override
+  String get linkWaitingPairingNotice => '收到配对链接';
+
+  @override
+  String get linkWaitingNotice => '收到付款链接';
+
+  @override
+  String get linkFinishCurrentFirst => '请先完成当前付款。';
+
+  @override
+  String get deskSendToQrPayment => '这是二维码付款码，请用 Epic Cash Mobile 扫描。';
+
+  @override
+  String get deskSetRecvTorTitle => '链接 · Tor 接收';
+
+  @override
+  String get deskSetRecvTorText => '钱包打开时，直接从另一个钱包经本钱包的 Tor 地址接收。';
+
+  @override
+  String get deskSetTxTorHint =>
+      '通过 onion 地址、经由 Tor 在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效。需要 Tor：“隐私”中的 Tor 开关让钱包的连接走 Tor；这个开关只负责开启地址。会在“发送”中加入 链接 · Tor，并在“接收”中加入它的地址。';
+
+  @override
+  String get deskSetTxTorNeedsTor => 'Tor 已关闭。请在“隐私”中开启，才能通过 Tor 地址收款。';
+
+  @override
+  String get deskSetTxLastMethod => '至少保留一种付款方式开启。';
+
+  @override
+  String get deskRecvTorOffTitle => '链接 · Tor 收款需要 Tor。';
+
+  @override
+  String get deskRecvTorOffText =>
+      'Tor 开启时，Tor 地址才可用。Tor 是设置 › 隐私中的开关，它让钱包的连接走 Tor。';
+
+  @override
+  String get deskSetupSaveFailedTitle => '设置未保存';
+
+  @override
+  String deskSetupSaveFailedText(String reason) {
+    return '$reason。不保存时，钱包使用目前已存储的设置，之后可在“设置”中更改。';
+  }
+
+  @override
+  String get deskSetupSkipSave => '不保存并继续';
+
+  @override
+  String get deskSetupResumeLead => '上次设置未完成。钱包通过 Epic 节点读取区块链并发送交易。';
+
+  @override
+  String deskErrProofContactsMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已将 $count 个联系人与现有联系人合并',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsKnown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个联系人此前已保存',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已跳过 $count 个联系人：没有有效地址',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactAddressesLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个地址未添加：与已保存的联系人冲突',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskErrProofContactsUnreadable => '部分旧联系人无法读取：旧通讯录已损坏';
+
+  @override
+  String get deskErrProofContactsFailed => '联系人未全部保存：无法写入通讯录';
+
+  @override
+  String get deskTxStatusSenderPosted => '发送方称已广播';
+
+  @override
+  String get deskTxNowSenderPosted => '已签名并发回。发送方称已广播到网络；区块链确认后即完成。';
+
+  @override
+  String get deskImpWrongTypePasted => '粘贴的文本不是交易。请粘贴发送方提供的完整文本，或选择其文件。';
+
+  @override
+  String get pairTitle => '配对';
+
+  @override
+  String pairWithName(String name) {
+    return '与 $name 配对';
+  }
+
+  @override
+  String get pairLead => '与对方配对一次。之后两个钱包之间的付款文件和账单都会被密封：只有这两个钱包能读取。';
+
+  @override
+  String get pairInPerson => '当面';
+
+  @override
+  String get pairInPersonHint => '出示你的码并扫描对方的码';
+
+  @override
+  String get pairOnline => '在线';
+
+  @override
+  String get pairOnlineHint => '发送邀请链接，或念出配对词';
+
+  @override
+  String get pairOfflineHint => '你已离线。邀请和回复需手动传递。';
+
+  @override
+  String get pairEnter => '输入链接或词';
+
+  @override
+  String get pairEnterHint => '粘贴邀请链接，或输入收到的词';
+
+  @override
+  String get pairNotPaired => '未配对';
+
+  @override
+  String get pairNotPairedHint => '配对后可密封付款文件并允许账单。';
+
+  @override
+  String get pairInPersonTitle => '当面配对';
+
+  @override
+  String get pairShowMyCode => '出示我的码';
+
+  @override
+  String get pairScanTheirs => '扫描对方的码';
+
+  @override
+  String get pairShowCodeCaption => '让对方扫描此码，然后扫描对方的码。';
+
+  @override
+  String get pairScanCaption => '双方都要扫描。两个码都读取后会打开词语核对。';
+
+  @override
+  String get pairScanPrompt => '将相机对准对方的码';
+
+  @override
+  String get pairSeenAs => '对方看到你的名字';
+
+  @override
+  String get pairUseWords => '改用配对词';
+
+  @override
+  String get pairCameraDeniedTitle => '未允许使用相机';
+
+  @override
+  String get pairCameraDeniedBody => '允许相机以进行扫描，或改用配对词。';
+
+  @override
+  String get pairOpenSettings => '打开设置';
+
+  @override
+  String get pairWordsTitle => '配对词';
+
+  @override
+  String get pairWordsLead => '按此顺序念给对方。对方的钱包会根据这些词找到邀请。';
+
+  @override
+  String get pairWordsGoodFor => '10 分钟内有效';
+
+  @override
+  String get pairWordsLastMinute => '剩余不到一分钟';
+
+  @override
+  String get pairWordsFooter => '在邀请过期前，任何拥有这些词的人都能回应此邀请。之后请一起核对词语。';
+
+  @override
+  String get pairWordsNew => '新词';
+
+  @override
+  String get pairWordsCopy => '复制词';
+
+  @override
+  String get pairWordsExpiredTitle => '这些词已过期';
+
+  @override
+  String get pairWordsExpiredBody => '生成新的词并重新念出。';
+
+  @override
+  String get pairWordsNeedEpicbox => '配对词需要 Epicbox，因此现在不可用。';
+
+  @override
+  String pairWordsDesktopChip(String time) {
+    return '配对词：剩余 $time';
+  }
+
+  @override
+  String get pairEnterLead => '粘贴邀请链接，或输入收到的五个词。';
+
+  @override
+  String get pairEnterField => '邀请链接或词';
+
+  @override
+  String get pairEnterNotFound => '找不到与这些词对应的邀请。请检查，或索取新的词。';
+
+  @override
+  String get pairEnterTryAgain => '重试';
+
+  @override
+  String get pairEnterDesktopHint => '粘贴的链接或输入的词相当于在手机上扫描。';
+
+  @override
+  String get pairCardCopy => '复制我的配对链接';
+
+  @override
+  String get pairCardHint => '当面配对且没有摄像头：双方钱包各自在上方粘贴对方的配对链接。';
+
+  @override
+  String pairCardBackTitle(String name) {
+    return '现在把你的码交给 $name';
+  }
+
+  @override
+  String pairCardBackBody(String name) {
+    return '在 $name 的钱包中“输入链接或词”处粘贴此链接。然后一起核对词语。';
+  }
+
+  @override
+  String get pairEnterDesktopPlaceholder => '粘贴邀请链接，或输入五个词';
+
+  @override
+  String get pairOnlineTitle => '在线配对';
+
+  @override
+  String get pairOnlineLead => '通过你们已在使用的任何渠道发送邀请。对方的钱包打开邀请后即完成配对。';
+
+  @override
+  String get pairOnlineLeadByHand =>
+      '通过你们已在使用的任何渠道发送邀请。对方的回复会经同样的方式返回：将其粘贴到“输入链接或词”。';
+
+  @override
+  String get pairExpiresIn => '邀请过期时间';
+
+  @override
+  String get pairExpiry1h => '1 小时';
+
+  @override
+  String get pairExpiry24h => '24 小时';
+
+  @override
+  String get pairExpiry7d => '7 天';
+
+  @override
+  String get pairWhatTheyReceive => '对方收到的内容';
+
+  @override
+  String pairShareText(String name, String link, String date) {
+    return '$name 想与你配对 Epic Cash 钱包。过期时间：$date。\n\n在 Epic Cash 中打开：\n$link';
+  }
+
+  @override
+  String get pairShareWarning =>
+      '在邀请过期前，任何拥有此邀请的人都能以你的身份配对。只发送给你要配对的人，然后一起核对词语。';
+
+  @override
+  String get pairShareInvite => '分享邀请';
+
+  @override
+  String get pairCopyInvite => '复制邀请';
+
+  @override
+  String get pairUseWordsShort => '用配对词';
+
+  @override
+  String get pairInviteSentTitle => '邀请已发送';
+
+  @override
+  String pairInviteSentBody(String name) {
+    return '$name 的钱包打开邀请后即完成配对。你可以离开此页面；邀请会保留在“联系人 › 待处理邀请”中。';
+  }
+
+  @override
+  String get pairCancelInvite => '取消邀请';
+
+  @override
+  String pairCancelInviteTitle(String name) {
+    return '取消给 $name 的邀请？';
+  }
+
+  @override
+  String pairCancelInviteBody(String name) {
+    return '如果对方的钱包之后打开它，会看到“$name 已取消此邀请”。';
+  }
+
+  @override
+  String pairIncomingTitle(String name) {
+    return '与 $name 配对？';
+  }
+
+  @override
+  String get pairNameClaimed => '名字由对方选择 · 尚未核对';
+
+  @override
+  String get pairNameClaimedShort => '名字由对方选择';
+
+  @override
+  String pairCallsThemselves(String name) {
+    return '自称“$name”';
+  }
+
+  @override
+  String pairIncomingBody(String name) {
+    return '配对后，你与 $name 之间的付款文件和账单都会被密封。接下来你们一起核对词语。';
+  }
+
+  @override
+  String pairIncomingAllowInvoices(String name) {
+    return '允许 $name 请求付款';
+  }
+
+  @override
+  String get pairIncomingAllowHintDesktop => '核对词语后开启。没有钱包密码不会付款。';
+
+  @override
+  String get pairIncomingAllowHint => '核对词语后开启。没有你的 PIN 不会付款。';
+
+  @override
+  String get pairNotNow => '暂不';
+
+  @override
+  String pairWaitingTitle(String name) {
+    return '正在等待 $name 的钱包…';
+  }
+
+  @override
+  String get pairWaitingBody => '对方的钱包下次打开时会回复。你可以关闭此页面；配对会在后台继续，完成后会出现词语核对。';
+
+  @override
+  String get pairSendByHand => '手动发送';
+
+  @override
+  String get pairRelayUnreachableTitle => '无法连接中继';
+
+  @override
+  String get pairRelayUnreachableBody => '手动发送你的回复？';
+
+  @override
+  String get pairRelayUnreachableTor => '无法通过 Tor 连接中继。手动发送你的回复？';
+
+  @override
+  String get pairByHandTitle => '手动发送';
+
+  @override
+  String pairByHandLead(String name) {
+    return '通过任何渠道将此发回给 $name。对方的钱包打开后会完成配对。';
+  }
+
+  @override
+  String get pairByHandYourAnswer => '你的回复';
+
+  @override
+  String pairByHandFooter(String name) {
+    return '回复已针对 $name 的邀请密封。其他人无法读取，且只能使用一次。';
+  }
+
+  @override
+  String pairConfirmByHandLead(String name) {
+    return '将此发回给 $name。对方的钱包打开后会显示词语核对。';
+  }
+
+  @override
+  String get pairExpiredTitle => '此邀请已过期';
+
+  @override
+  String pairExpiredBody(String name) {
+    return '请向 $name 索取新的邀请。';
+  }
+
+  @override
+  String get pairUsedTitle => '此邀请已被使用';
+
+  @override
+  String get pairUsedBody => '请索取新的邀请。';
+
+  @override
+  String pairCancelledTitle(String name) {
+    return '$name 已取消此邀请';
+  }
+
+  @override
+  String get pairCancelledBody => '未保存任何内容。';
+
+  @override
+  String pairNoAnswerTitle(String name) {
+    return '$name 没有回复';
+  }
+
+  @override
+  String get pairNoAnswerBody => '邀请可能已被取消。请索取新的邀请，或当面配对。';
+
+  @override
+  String get pairChangedTitle => '此邀请在途中被更改';
+
+  @override
+  String pairChangedBody(String name) {
+    return '未保存任何内容。请重新配对，当面或使用 $name 的新邀请。';
+  }
+
+  @override
+  String get pairNewerTitle => '更新 Epic Cash 以打开此内容';
+
+  @override
+  String get pairNewerInviteBody => '此邀请由更新版本的钱包生成。';
+
+  @override
+  String get pairNewerFileBody => '此文件由更新版本的钱包密封。';
+
+  @override
+  String get pairCheckForUpdates => '检查更新';
+
+  @override
+  String pairSecondReplyTitle(String name) {
+    return '还有其他人回应了 $name 的邀请。请查看待处理邀请。';
+  }
+
+  @override
+  String get pairAnsweredSameInvite => '回应了同一邀请 · 未保存';
+
+  @override
+  String get sasTitle => '核对词语';
+
+  @override
+  String sasLead(String name) {
+    return '$name 的钱包显示相同的四个词。请通过电话或当面比较。';
+  }
+
+  @override
+  String sasLeadExchange(String name) {
+    return '$name 页面显示相同的四个词。比较后在双方确认。';
+  }
+
+  @override
+  String sasLeadRecheck(String name) {
+    return '$name 的钱包在“$name › 核对词语”中显示这些词。请通过电话或当面比较。';
+  }
+
+  @override
+  String get sasMatch => '一致';
+
+  @override
+  String get sasNoMatch => '不一致';
+
+  @override
+  String get sasSkip => '暂时跳过';
+
+  @override
+  String get sasLater => '稍后';
+
+  @override
+  String sasMatchedTitle(String name) {
+    return '$name 已验证';
+  }
+
+  @override
+  String sasMatchedBody(String name) {
+    return '从现在起，与 $name 的付款文件和账单都会被密封。';
+  }
+
+  @override
+  String get sasNoMatchTitle => '词语不一致';
+
+  @override
+  String get sasNoMatchBody => '可能有人在途中更改了邀请。不会保留任何内容。请重新配对，当面或使用新的邀请。';
+
+  @override
+  String get sasStopPairing => '停止配对';
+
+  @override
+  String sasSkippedTitle(String name) {
+    return '已与 $name 配对';
+  }
+
+  @override
+  String sasSkippedBody(String name) {
+    return '与 $name 的付款文件已密封。方便时请在 $name 的联系人页面核对词语；在此之前账单会等待。';
+  }
+
+  @override
+  String get sasCheckNow => '立即核对';
+
+  @override
+  String get sasAllowAfterMatch => '确认词语一致后开启。';
+
+  @override
+  String sasAllowInvoicesHint(String name) {
+    return '$name 的钱包可以请求你付款。没有你的 PIN 不会付款。';
+  }
+
+  @override
+  String get trustVerified => '已验证';
+
+  @override
+  String get trustPaired => '已配对，未验证';
+
+  @override
+  String get trustPairedShort => '已配对';
+
+  @override
+  String get trustKeysChanged => '密钥已更改';
+
+  @override
+  String get trustSealed => '已密封';
+
+  @override
+  String trustSealedFor(String name) {
+    return '为 $name 密封';
+  }
+
+  @override
+  String get trustAllowsInvoices => '允许账单';
+
+  @override
+  String get contactTitle => '联系人';
+
+  @override
+  String get contactAddresses => '地址';
+
+  @override
+  String get contactPairing => '配对';
+
+  @override
+  String contactWordsChecked(String date) {
+    return '词语核对于 $date';
+  }
+
+  @override
+  String get contactCheckAgain => '再次核对';
+
+  @override
+  String get contactCheckWordsAgain => '再次核对词语';
+
+  @override
+  String get contactSealPayments => '密封付款';
+
+  @override
+  String contactSealInfo(String name) {
+    return '与 $name 的付款和账单采用端到端加密。只有对方的钱包能读取。';
+  }
+
+  @override
+  String contactSealInfoMore(String name) {
+    return '关闭后，发给 $name 的付款文件为明文：拿到文件的任何人都能读取。仅当 $name 的钱包无法打开密封文件时才关闭。';
+  }
+
+  @override
+  String get contactAllowInvoices => '允许账单';
+
+  @override
+  String contactAllowInfoDesktop(String name) {
+    return '$name 的钱包可以向你发送付款请求。每个请求都在“账单”中等待你的批准和钱包密码。不会自动付款。';
+  }
+
+  @override
+  String contactAllowInfo(String name) {
+    return '$name 的钱包可以向你发送付款请求。每个请求都在“账单”中等待你的批准和 PIN。不会自动付款。';
+  }
+
+  @override
+  String get contactAllowInfoMore => '只能允许已验证的联系人：核对词语可排除被调换的邀请。';
+
+  @override
+  String get contactCheckWordsFirst => '请先核对词语';
+
+  @override
+  String get contactPausedUntilChecked => '核对词语前已暂停';
+
+  @override
+  String contactDeliveredVia(String relay) {
+    return '经 $relay 投递';
+  }
+
+  @override
+  String contactRelayDownTitle(String name) {
+    return '$name 的中继没有响应';
+  }
+
+  @override
+  String get contactRelayDownBody => '正在重试。请求和付款会等待其响应；不会丢失任何内容。';
+
+  @override
+  String get contactPausedEpicboxOff => 'Epicbox 关闭期间已暂停';
+
+  @override
+  String get contactPausedEpicboxOffBody => '密封文件仍可使用。';
+
+  @override
+  String get contactRemovePairing => '移除配对';
+
+  @override
+  String contactRemovePairingTitle(String name) {
+    return '移除与 $name 的配对？';
+  }
+
+  @override
+  String contactRemovePairingBody(String name) {
+    return '来自 $name 的密封付款和账单将停止。地址仍保留在你的联系人中。';
+  }
+
+  @override
+  String get contactKeep => '保留';
+
+  @override
+  String get contactRemove => '移除';
+
+  @override
+  String contactKeysChangedTitle(String name) {
+    return '$name 的密钥已更改';
+  }
+
+  @override
+  String get contactKeysChangedBody =>
+      '这可能表示对方现在使用了另一个钱包，或有其他人在使用这个名字。请再次核对词语。';
+
+  @override
+  String get contactKeysChangedStatus => '密封和账单已暂停';
+
+  @override
+  String get contactKeysChangedPaused => '密封和账单已暂停';
+
+  @override
+  String get contactKeepOldKeys => '保留旧密钥';
+
+  @override
+  String get contactUseNewKeys => '使用新密钥';
+
+  @override
+  String contactKeysBack(String name) {
+    return '$name 的密钥已恢复。';
+  }
+
+  @override
+  String get contactKeysBackBody => '对你来说没有任何变化。';
+
+  @override
+  String contactSealDegradedTitle(String name) {
+    return '上一笔给 $name 的付款为明文';
+  }
+
+  @override
+  String contactSealDegradedBody(String name) {
+    return '下一笔会询问密封还是明文。$name 的钱包以密封方式回复后，密封会自动重新开启。';
+  }
+
+  @override
+  String get addrField => '地址';
+
+  @override
+  String addrFieldTyped(String type) {
+    return '$type 地址';
+  }
+
+  @override
+  String get addrAddAnother => '添加另一个地址';
+
+  @override
+  String addrOneFree(String type) {
+    return '还有一种类型可用：$type。';
+  }
+
+  @override
+  String addrDuplicateType(String name, String type) {
+    return '$name 已有此类地址（$type）。';
+  }
+
+  @override
+  String get addrKeepOld => '保留旧的';
+
+  @override
+  String get addrReplace => '替换';
+
+  @override
+  String addrDesktopThird(String type) {
+    return '粘贴 $type 地址，或留空';
+  }
+
+  @override
+  String get addrDesktopRule => '每种类型一个地址。只有某种类型空缺时才显示第三个字段。';
+
+  @override
+  String get pendingTitle => '待处理邀请';
+
+  @override
+  String pendingRowHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个邀请等待回复',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pendingLink(String time) {
+    return '链接 · $time 后过期';
+  }
+
+  @override
+  String pendingWords(String time) {
+    return '配对词 · $time 后过期';
+  }
+
+  @override
+  String get pendingExpired => '已过期';
+
+  @override
+  String get pendingInviteAgain => '再次邀请';
+
+  @override
+  String pendingWaitingConfirm(String time) {
+    return '等待对方确认 · $time';
+  }
+
+  @override
+  String get pendingPairedCheck => '已配对 · 请核对词语';
+
+  @override
+  String get pendingEmpty => '没有等待中的邀请。邀请会显示在这里，直到对方的钱包回复。';
+
+  @override
+  String get pendingShareAgain => '再次分享';
+
+  @override
+  String get pendingShowWords => '显示配对词';
+
+  @override
+  String get pendingCopyLink => '复制链接';
+
+  @override
+  String get invSetTitle => '账单';
+
+  @override
+  String get invSetLead => '你允许的已配对联系人可以向你发送付款请求。每个请求都在“账单”中等待你的 PIN。';
+
+  @override
+  String get invSetPaired => '已配对联系人';
+
+  @override
+  String get invSetAllowed => '已允许';
+
+  @override
+  String get invSetOff => '关闭';
+
+  @override
+  String get invSetPairShop => '与商店或交易所配对';
+
+  @override
+  String get invSetEmpty => '还没有已配对的联系人。与商店、交易所或个人配对，核对词语，然后在这里允许其账单。';
+
+  @override
+  String get invSetPausedBody => '请求在中继上等待，Epicbox 重新开启后送达。';
+
+  @override
+  String invSetSwitchedOff(String name) {
+    return '来自 $name 的账单已关闭。';
+  }
+
+  @override
+  String invSetDeclinedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已拒绝 $count 个未处理的请求。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get invSetTimeToPay => '付款期限';
+
+  @override
+  String invSetTimeToPayHint(int hours) {
+    return '$hours 小时 · 账单可付款的时长';
+  }
+
+  @override
+  String get invoicesEmptyAction => '已配对联系人';
+
+  @override
+  String get reqTitle => '查看请求';
+
+  @override
+  String reqRequests(String name) {
+    return '$name 请求';
+  }
+
+  @override
+  String reqSealedSigned(String name) {
+    return '为此钱包密封并由 $name 签名';
+  }
+
+  @override
+  String get reqReference => '参考号';
+
+  @override
+  String reqPaidWaiting(String name) {
+    return '已付款。等待 $name 发布';
+  }
+
+  @override
+  String get reqPaidWaitingBodyPerson => '你的部分已完成。对方的钱包会完成并发布；此项会自动关闭。';
+
+  @override
+  String get reqPaidWaitingBody => '你的部分已完成。交易所会完成并发布；此项会自动关闭。';
+
+  @override
+  String get reqTlPaid => '已付款';
+
+  @override
+  String reqTlDelivered(String name) {
+    return '已送达 $name 的中继';
+  }
+
+  @override
+  String reqTlAnswerDelivered(String name) {
+    return '回复已送达 $name 的中继';
+  }
+
+  @override
+  String reqTlPosted(String name) {
+    return '已由 $name 发布';
+  }
+
+  @override
+  String get reqTlPostedHint => '通常在几分钟内';
+
+  @override
+  String get reqTlConfirming => '确认中';
+
+  @override
+  String reqTlConfirmingHint(int n, int total) {
+    return '$n / $total 次确认';
+  }
+
+  @override
+  String get reqTlConfirmed => '已确认';
+
+  @override
+  String reqTlWaiting(String time) {
+    return '已等待 $time';
+  }
+
+  @override
+  String reqNotPostedTitle(String name) {
+    return '$name 尚未发布';
+  }
+
+  @override
+  String get reqNotPostedBody => '“再次发送”会再次投递同一笔付款。它不会被支付两次。';
+
+  @override
+  String get reqSendAgain => '再次发送';
+
+  @override
+  String reqUnreachableTitle(String name) {
+    return '暂时无法联系 $name';
+  }
+
+  @override
+  String get reqUnreachableBody => '你的资金是安全的；如果未发布，资金会解锁。投递会持续重试。';
+
+  @override
+  String get reqRelayRetrying => '中继无响应 · 重试中';
+
+  @override
+  String reqWithdrewTitle(String name) {
+    return '$name 撤回了请求';
+  }
+
+  @override
+  String get reqWithdrewBody => '你的资金已解锁。未付款。';
+
+  @override
+  String reqWithdrewUnpaid(String name) {
+    return '$name 撤回了此请求';
+  }
+
+  @override
+  String reqTwoSame(String name, int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name 在 10 分钟内发送了 $count 个 $amount EPIC 的请求。全部付款？',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reqWithdrawalFrom(String name) {
+    return '来自 $name 的提现';
+  }
+
+  @override
+  String reqReceivedWaiting(String name) {
+    return '已收到。等待 $name 发布';
+  }
+
+  @override
+  String get reqReceivedWaitingBody => '无需操作。交易所会发布；之后会有确认。';
+
+  @override
+  String get reqNewTitle => '新请求';
+
+  @override
+  String get reqNewLead => '请已配对的联系人付款，或将请求保存为文件发给任何人。';
+
+  @override
+  String get reqNewLeadContacts => '请已配对的联系人付款。';
+
+  @override
+  String get reqNewTo => '收款对象';
+
+  @override
+  String get reqNewToHintContacts => '钱包可支付请求的已配对联系人。';
+
+  @override
+  String get reqNoPayersContacts => '还没有可支付请求的已配对联系人。请配对并核对词语。';
+
+  @override
+  String get reqNewToHint => '钱包可支付请求的已配对联系人。其他人：将请求保存为文件。';
+
+  @override
+  String get reqNewSaveFile => '保存为文件';
+
+  @override
+  String get reqNewSend => '发送请求';
+
+  @override
+  String sendViaMailbox(String name) {
+    return '通过 $name 的信箱发送';
+  }
+
+  @override
+  String sendViaMailboxHint(String relay) {
+    return '已密封。经 $relay 投递';
+  }
+
+  @override
+  String sendSealedTitle(String name) {
+    return '为 $name 密封';
+  }
+
+  @override
+  String sendSealedBody(String name) {
+    return '只有 $name 的钱包能打开此文件。可用任何方式发送，然后打开对方发回的文件。';
+  }
+
+  @override
+  String get sendSealOrPlainTitle => '密封此文件？';
+
+  @override
+  String sendSealOrPlainBody(String name) {
+    return '上一个发给 $name 的文件为明文。现在默认重新为密封。';
+  }
+
+  @override
+  String get sendSealedOption => '密封';
+
+  @override
+  String sendSealedOptionHint(String name) {
+    return '只有 $name 的钱包能读取';
+  }
+
+  @override
+  String get sendPlainOption => '明文';
+
+  @override
+  String get sendPlainOptionHint => '拿到文件的任何人都能读取';
+
+  @override
+  String sendCantOpenTitle(String name) {
+    return '$name 无法打开密封文件？';
+  }
+
+  @override
+  String get sendCantOpenBody => '“改为明文发送”会以不密封的方式重新发送同一笔付款。仍然只是一笔付款。';
+
+  @override
+  String get sendAsPlain => '改为明文发送';
+
+  @override
+  String get sendAsPlainTitle => '改为明文发送？';
+
+  @override
+  String get sendAsPlainBody =>
+      '文件不会被密封：拿到文件的任何人都能看到其中的金额和地址。这是同一笔付款，因此不会被支付两次。';
+
+  @override
+  String get sendKeepSealed => '保持密封';
+
+  @override
+  String get sendPlain => '明文发送';
+
+  @override
+  String sendNotHeardTitle(String name) {
+    return '$name 的钱包已 90 天没有消息';
+  }
+
+  @override
+  String sendNotHeardBody(String name) {
+    return '$name 需要 Epic Cash 才能打开此文件。';
+  }
+
+  @override
+  String get sendPlainShort => '明文发送';
+
+  @override
+  String get openSealedOtherTitle => '此内容是为另一个钱包或安装密封的';
+
+  @override
+  String get openSealedOtherBody => '无法在此打开。请让发送方重新发送。';
+
+  @override
+  String get openArrivedUnsealed => '此内容未密封送达。';
+
+  @override
+  String openArrivedUnsealedBody(String name) {
+    return '$name 以明文发送了此文件。';
+  }
+
+  @override
+  String noticePairingReplied(String name) {
+    return '$name 回复了你的邀请。请一起核对词语。';
+  }
+
+  @override
+  String noticePairingConfirmed(String name) {
+    return '已与 $name 配对。请一起核对词语。';
+  }
+
+  @override
+  String noticeRequest(String name, String amount) {
+    return '$name 请求 $amount EPIC。请在“账单”中查看。';
+  }
+
+  @override
+  String noticeWithdrawal(String amount, String name) {
+    return '已收到来自 $name 的 $amount EPIC。等待发布。';
+  }
+
+  @override
+  String noticeKeysChanged(String name) {
+    return '$name 的密钥已更改。付款前请再次核对词语。';
+  }
+
+  @override
+  String noticeKeyCheckRefused(String name) {
+    return '$name 已用新密钥配对。无法核对旧密钥：每天只能核对一次，今天已核对过。';
+  }
+
+  @override
+  String noticeRelayDown(String name) {
+    return '$name 的中继没有响应。正在重试。';
+  }
+
+  @override
+  String noticeWithdrew(String name) {
+    return '$name 撤回了请求。你的资金已解锁。';
+  }
+
+  @override
+  String get restoreUseContactsTitle => '在此设备上使用你的联系人？';
+
+  @override
+  String restoreUseContactsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '此备份中有 $count 个配对曾在另一台设备上使用。另一台设备应停止使用它们。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreUseHere => '在此使用';
+
+  @override
+  String restorePairingsOnOtherDevice(int count) {
+    return '$count · 在另一台设备上';
+  }
+
+  @override
+  String get pairInviteSentBodyAnyone =>
+      '对方的钱包打开邀请后即完成配对。你可以离开此页面；邀请会保留在“联系人 › 待处理邀请”中。';
+
+  @override
+  String get pairInvalidLink => '这不是配对链接';
+
+  @override
+  String get pairInvalidBody => '请检查是否复制了完整链接，或索取新的链接。';
+
+  @override
+  String get pairWrongNetworkBody => '它由另一网络上的钱包生成。钱包只能在同一网络中配对。';
+
+  @override
+  String get pairOwnCode => '这是你自己的码';
+
+  @override
+  String get pairOwnCodeBody => '请扫描另一部手机上的码。';
+
+  @override
+  String get pairUnnamedInvite => '公开邀请';
+
+  @override
+  String get pairSeenAsMissing => '请输入对方会看到的名字。';
+
+  @override
+  String get pairSeenAsTooLong => '请使用更短的名字。';
+
+  @override
+  String get pairSeenAsEdit => '更改对方看到的名字';
+
+  @override
+  String get pairCodeLabel => '你的配对码';
+
+  @override
+  String get pairWordsLabel => '你的配对词';
+
+  @override
+  String get pairWordsEnteredLabel => '已输入的词';
+
+  @override
+  String pairWordSlot(int n) {
+    return '第 $n 个词，未输入';
+  }
+
+  @override
+  String get pairSuggestions => '建议';
+
+  @override
+  String get pairCopied => '已复制';
+
+  @override
+  String get pairPaste => '粘贴';
+
+  @override
+  String get pairInPersonDone => '码已扫描';
+
+  @override
+  String get pairEpicboxOffNotice => 'Epicbox 关闭期间已暂停。邀请和回复需手动传递。';
+
+  @override
+  String get pairWaitingTitleShort => '配对';
+
+  @override
+  String get pairClosed => '关闭';
+
+  @override
+  String get sasWordsLabel => '四个词';
+
+  @override
+  String sasDialogTitle(String name) {
+    return '与 $name 核对词语';
+  }
+
+  @override
+  String get contactMore => '更多';
+
+  @override
+  String get contactEdit => '编辑';
+
+  @override
+  String get contactDelete => '删除联系人';
+
+  @override
+  String contactCopyAddress(String type) {
+    return '复制 $type 地址';
+  }
+
+  @override
+  String contactDeletePaired(String name) {
+    return '删除 $name 也会移除配对。来自该联系人的密封付款和账单将停止。';
+  }
+
+  @override
+  String get contactNoAddresses => '未保存地址。';
+
+  @override
+  String addrRemove(String type) {
+    return '移除 $type 地址';
+  }
+
+  @override
+  String get sendVia => '发送方式';
+
+  @override
+  String get invSetLeadDesktop => '你允许的已配对联系人可以向此钱包发送付款请求。每个请求都在“账单”中等待钱包密码。';
+
+  @override
+  String get invSetRowAllowed => '已验证 · 已允许';
+
+  @override
+  String get invSetRowOff => '已验证 · 已关闭';
+
+  @override
+  String get invSetRowCheckFirst => '已配对，未验证 · 请先核对词语';
+
+  @override
+  String invSetAllowFor(String name) {
+    return '允许来自 $name 的账单';
+  }
+
+  @override
+  String get reqNoPayers => '还没有可支付请求的已配对联系人。请配对并核对词语，或将请求保存为文件。';
+
+  @override
+  String get reqPickContact => '选择联系人';
+
+  @override
+  String get reqFileSaved => '请求已保存为文件';
+
+  @override
+  String reqSent(String name) {
+    return '请求已发送给 $name';
+  }
+
+  @override
+  String get reqFileTitle => '付款请求';
+
+  @override
+  String noticeOutboxStuck(String name) {
+    return '暂时无法联系 $name。你的资金是安全的。';
+  }
+
+  @override
+  String noticeTooMany(String name) {
+    return '$name 发送的请求过多。多余的已被丢弃。如果持续发生，请关闭其账单。';
+  }
+
+  @override
+  String get noticeOpen => '打开';
+
+  @override
+  String get noticeCheckWords => '核对词语';
+
+  @override
+  String get noticeView => '查看';
+
+  @override
+  String get restorePairings => '配对';
+
+  @override
+  String get pairingDesktopShowCodeLead => '让对方用手机扫描此码，或念出配对词。';
+
+  @override
+  String get pairingDesktopInviteLead => '通过你们已在使用的任何渠道发送邀请。对方的钱包打开邀请后即完成配对。';
+
+  @override
+  String get pairingInviteOnline => '在线邀请';
+
+  @override
+  String pairSaveContactTitle(String name) {
+    return '将 $name 保存到联系人？';
+  }
+
+  @override
+  String get pairSaveNewContact => '保存为新联系人';
+
+  @override
+  String pairAddToNamed(String name) {
+    return '添加到联系人 $name';
+  }
+
+  @override
+  String get pairAddToAContact => '添加到联系人';
+
+  @override
+  String pairSavedAs(String name) {
+    return '已保存为 $name。';
+  }
+
+  @override
+  String pairDurDays(int days, int hours) {
+    return '$days 天 $hours 小时';
+  }
+
+  @override
+  String pairDurHours(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String pairDurMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get pairDurUnderMinute => '不到一分钟';
+
+  @override
+  String get pairBack => '返回';
+
+  @override
+  String get pairNotInContacts => '不在联系人中';
+
+  @override
+  String get pairAddToContacts => '添加到联系人';
+
+  @override
+  String get helpPairingSection => '配对';
+
+  @override
+  String get helpPairingLede => '配对一次；与该联系人的付款文件和账单都会被密封。';
+
+  @override
+  String get helpPairWhatTitle => '什么是配对';
+
+  @override
+  String get helpPairWhatShort => '与对方配对一次；之后两个钱包之间的付款文件和账单都会被密封。';
+
+  @override
+  String get helpPairWhatP1 =>
+      '配对一次性地连接两个钱包：当面互相扫描对方的码，或在线使用邀请链接或五个配对词。每个钱包保存一把只为该联系人生成的密钥；这些都不会与 Epicbox 服务器共享。';
+
+  @override
+  String get helpPairWhatP2 =>
+      '配对后，发给该联系人的付款文件是**密封**的：只有对方的钱包能打开，途中也无法被更改或伪造。人与人之间通过 Epicbox 的付款照常进行。';
+
+  @override
+  String get helpPairWhatStep1 => '打开[[联系人|Contacts]]，选择**配对**。';
+
+  @override
+  String get helpPairWhatStep2 => '当面：出示你的码，扫描对方的码。在线：发送邀请，或念出配对词。';
+
+  @override
+  String get helpPairWhatStep3 => '一起核对词语，然后选择**一致**。';
+
+  @override
+  String get helpPairWhatP3 =>
+      '配对需要双方都使用 Epic Cash。未配对的联系人仍会收到普通付款文件和 Epicbox 付款。';
+
+  @override
+  String get helpPairWhyTitle => '为什么要核对词语';
+
+  @override
+  String get helpPairWhyShort => '这四个词证明配对到达了正确的钱包，而不是中间的某个人。';
+
+  @override
+  String get helpPairWhyP1 =>
+      '配对后，两个钱包都会显示相同的四个图片和名称。它们来自两个钱包的密钥，因此在途中被更改的配对会在两个屏幕上显示不同的词。';
+
+  @override
+  String get helpPairWhyP2 =>
+      '通过电话或当面比较，然后点按**一致**。联系人变为**已验证**。**暂时跳过**会保留为**已配对，未验证**：付款文件仍会密封，但在核对词语之前，该联系人不能发送账单。';
+
+  @override
+  String get helpPairWhyP3 => '如果词语不同，点按**不一致**。此端会丢弃该配对。请重新配对，当面或使用新的邀请。';
+
+  @override
+  String get helpPairWhyP4 => '这些词语的名称在所有语言中都保持英文，因此使用不同语言钱包的两个人也能核对。';
+
+  @override
+  String get helpPairWordsTitle => '配对词';
+
+  @override
+  String get helpPairWordsShort => '在无法扫描或粘贴时，五个带名称的图片可代替链接。';
+
+  @override
+  String get helpPairWordsP1 =>
+      '当一个钱包没有相机，或邀请无法以链接发送时，发出邀请的钱包会显示五个配对词。对方在**输入链接或词**中输入它们的名称；输入几个字母后，输入框会补全名称。这些词 10 分钟内有效。';
+
+  @override
+  String get helpPairWordsP2 =>
+      '这些词只用于找到邀请。拥有它们的人与收到链接的人处境相同，因此之后仍要像平常一样一起核对四个词。';
+
+  @override
+  String get helpPairWordsP3 => '配对词需要 Epicbox 服务器。Epicbox 关闭期间，请改为发送邀请链接。';
+
+  @override
+  String get helpPairInvTitle => '来自已配对联系人的账单';
+
+  @override
+  String get helpPairInvShortDesktop => '只有你允许的已验证联系人才能请求你付款。每个请求都会等待钱包密码。';
+
+  @override
+  String get helpPairInvShort => '只有你允许的已验证联系人才能请求你付款。每个请求都会等待你的 PIN。';
+
+  @override
+  String get helpPairInvP1 =>
+      '与你配对的商店、交易所或个人在你允许后可以发送付款请求：在联系人页面或[[设置 › 账单|Settings › Invoices]]中打开**允许账单**。此开关仅对已验证的联系人有效。';
+
+  @override
+  String get helpPairInvP2Desktop =>
+      '请求会显示在[[账单 › 支付|Invoices › Pay]]中，附有联系人的名字、金额和参考号。在你用钱包密码批准之前不会付款。请求绝不会向你的钱包加钱。';
+
+  @override
+  String get helpPairInvP2 =>
+      '请求会显示在[[账单 › 支付|Invoices › Pay]]中，附有联系人的名字、金额和参考号。在你用 PIN 批准之前不会付款。请求绝不会向你的钱包加钱。';
+
+  @override
+  String get helpPairInvP3 => '关闭开关立即生效：该联系人的新请求会被丢弃，未处理的请求会被拒绝。';
+
+  @override
+  String get helpPairInvP4 =>
+      '与你配对的交易所通过这种方式处理充值和提现。充值：交易所请求，你批准，交易所发布。提现：交易所发送付款，你的钱包自动回复，交易所发布。';
+
+  @override
+  String get helpPairRestoreTitle => '恢复会带来什么';
+
+  @override
+  String get helpPairRestoreShort =>
+      '有历史备份时，用恢复短语恢复会带回所有配对；没有备份时，重新配对会找到相同的密钥。';
+
+  @override
+  String get helpPairRestoreP1 =>
+      '有历史备份时，恢复会原样带回所有配对：相同的密钥、相同的“已验证”标记、相同的设置。联系人不会察觉任何变化。';
+
+  @override
+  String get helpPairRestoreP2 =>
+      '没有备份时，配对会从此钱包中消失，但密钥不会：它们来自恢复短语。与保留了配对的联系人重新配对，对方的钱包会找到相同的密钥。它会告诉对方密钥已恢复，联系人也会保留“已验证”标记。在此钱包上，“密封付款”和“允许账单”恢复为默认设置。';
+
+  @override
+  String get helpPairRestoreP3 =>
+      '只有当恢复短语不同时，联系人才会看到**密钥已更改**。这可能表示一个新钱包，或有其他人在使用这个名字。信任之前请再次核对词语。';
+
+  @override
+  String get helpPairRestoreP4 => '一次只在一台设备上使用配对。在第二台设备上恢复的备份会先询问，再在那里使用联系人。';
+
+  @override
+  String get pairNameForCode => '输入对方会看到的名字，你的码就会显示在这里。';
+
+  @override
+  String get pairYourNamePlaceholder => '你的名字';
+
+  @override
+  String get restoreDone => '历史已恢复。';
+
+  @override
+  String restoreDoneBody(int payments, int contacts, int pairings) {
+    return '已恢复 $payments 笔付款、$contacts 个联系人和 $pairings 个配对。';
+  }
+
+  @override
+  String get deskConPickForPairing => '配对将添加到你选择的联系人。';
+
+  @override
+  String txDetailsAcceptedAgoMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes 分钟前接受。',
+      zero: '刚刚接受。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours 小时前接受。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days 天前接受。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsCancelHold(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '如果发送方到时仍未广播，$minutes 分钟后可以取消。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txDetailsCancelOffered => '仅在付款始终未到账时取消：钱包会先检查网络。';
+
+  @override
+  String get txDetailsCancelWhileReported => '发送方报告已广播期间，不提供取消。';
+
+  @override
+  String get txDetailsCancelRefusedOnNetwork => '未取消：网络中已有这笔付款。区块链确认后即完成。';
+
+  @override
+  String get contactStar => '加星标';
+
+  @override
+  String get contactUnstar => '取消星标';
+
+  @override
+  String get contactStarred => '已加星标';
+
+  @override
+  String get contactsImport => '导入联系人';
+
+  @override
+  String get contactsExport => '导出联系人';
+
+  @override
+  String contactsExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已导出 $count 个联系人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportTitle => '导入联系人？';
+
+  @override
+  String contactsImportNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个新联系人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个已有联系人将补充地址或备注',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个已存在',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '跳过 $count 个：没有本钱包可发送的地址',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportOtherNet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '跳过 $count 个：其他网络的地址',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportKeeps => '已保存的联系人不会被更改。';
+
+  @override
+  String get contactsImportDo => '导入';
+
+  @override
+  String get contactsImportNothing => '没有可导入的内容。';
+
+  @override
+  String contactsImported(int added, int same) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '已添加 $added 个联系人',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      same,
+      locale: localeName,
+      other: '$same 个已存在',
+    );
+    return '$_temp0，$_temp1';
+  }
+
+  @override
+  String contactsImportedAdded(int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '已添加 $added 个联系人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportNotFile => '该文件不是联系人文件。';
+
+  @override
+  String get contactsImportDamaged => '无法读取该文件，文件可能已损坏。';
+
+  @override
+  String get contactsImportNewer => '该文件由更新版本的 Epic Cash 创建。请更新后再导入。';
+
+  @override
+  String get contactsImportEmpty => '该文件中没有联系人。';
+
+  @override
+  String get contactsImportAllOtherNet => '这些联系人属于其他网络，此处均无法使用。';
+
+  @override
+  String get expPairing => '配对';
+
+  @override
+  String get expPairingHint =>
+      '与常付款的人配对一次：之后两个钱包之间的付款文件和账单都会被密封，联系人显示为已配对。实验性：仍可能变化。';
+
+  @override
+  String get expInvoices => '账单';
+
+  @override
+  String get expInvoicesHint => '向已配对的联系人请求付款，并批准已配对联系人发来的账单。需要配对。实验性：仍可能变化。';
+
+  @override
+  String get expNeedsPairing => '账单需要配对：开启账单会开启配对，关闭配对会关闭账单。';
+
+  @override
+  String get expPairingOffTitle => '配对是实验性功能';
+
+  @override
+  String get expPairingOffBody => '可在 设置 › 高级 中开启。';
+
+  @override
+  String get expInvoicesOffTitle => '账单是实验性功能';
+
+  @override
+  String get expInvoicesOffBody => '可在 设置 › 高级 中开启。';
+
+  @override
+  String get expOpenAdvanced => '打开高级';
+
+  @override
+  String get contactNoAddressPaired => '付款通过配对进行';
+
+  @override
+  String get contactSendKeysChanged => '发送前请先核对词语。';
+
+  @override
+  String contactSendNoSealed(String name) {
+    return '$name 的钱包不接受通过配对的付款。请索要地址。';
+  }
+
+  @override
+  String sendRecipientPairing(String name) {
+    return '通过与 $name 的配对';
+  }
+
+  @override
+  String get sendClearRecipient => '清除收款方';
+
+  @override
+  String get sendQueuedEpicboxOff => 'Epicbox 已关闭。付款在此等待，Epicbox 重新开启后发出。';
+
+  @override
+  String get sendQueue => '排队付款';
+
+  @override
+  String get sendQueuedHeadline => '付款已排队';
+
+  @override
+  String sendQueuedBody(String name) {
+    return 'Epicbox 重新开启后发出。$name 的回复也经同一途径返回。';
+  }
+
+  @override
+  String txStatusWaitingFor(String name) {
+    return '等待 $name';
+  }
+
+  @override
+  String txStepSentMailbox(String name) {
+    return '已通过 $name 的信箱发送';
+  }
+
+  @override
+  String txStepAnswerFrom(String name) {
+    return '$name 的回复';
+  }
+
+  @override
+  String txStepCollecting(String name) {
+    return '正在查看 $name 的信箱';
+  }
+
+  @override
+  String deskTxStatusWaitingFor(String name) {
+    return '等待 $name 签名';
+  }
+
+  @override
+  String deskSendContactNoLink(String name) {
+    return '$name 没有 Link 地址。';
+  }
+
+  @override
+  String get reqToFile => '保存为文件发给任何人';
+
+  @override
+  String reqFileSummary(String amount) {
+    return '任何打开此文件的人都可以支付 $amount。回复会以文件形式返回。';
+  }
+
+  @override
+  String get reqSaveFile => '保存为文件';
+
+  @override
+  String get reqFileLead => '把此文件发给应付款的人。对方钱包会回复一个文件；在这里打开它即可完成。';
+
+  @override
+  String get reqByFile => '通过文件';
+
+  @override
+  String get reqToAnyone => '持有此文件的任何人';
+
+  @override
+  String get reqFileWaitingCard => '正在等待回复文件。可从“收款”打开，或直接点按该文件。';
+
+  @override
+  String get reqFromFileTitle => '来自文件的付款请求';
+
+  @override
+  String get reqFromFileWarn => '无法得知此请求是谁发出的。只有在你预期收到来自熟人的请求时才付款。';
+
+  @override
+  String get reqFileMessageLabel => '文件中的留言';
+
+  @override
+  String get reqApproveSaveAnswer => '批准并保存回复';
+
+  @override
+  String get reqNotNow => '暂不';
+
+  @override
+  String get reqAnswerTitle => '回复已保存';
+
+  @override
+  String get reqAnswerLead => '把此文件发回给请求方。对方会完成付款并广播。';
+
+  @override
+  String get reqFileAlreadyPaid => '此请求已付款。';
+
+  @override
+  String get reqFileEnded => '此请求已结束。';
+
+  @override
+  String slateIncomingRequestAnswer(String amount) {
+    return '对你 $amount 付款请求的回复。';
+  }
+
+  @override
+  String get reqAnswerUnknown => '这是对本钱包已不存在的请求的回复。';
+
+  @override
+  String get deskInvIssuerAnother => '再发一个请求';
+
+  @override
+  String get deskImpOpenAnother => '打开另一个文件';
+
+  @override
+  String get deskInvIssuerToAnyone => '开给持有此文件的任何人的账单';
 }

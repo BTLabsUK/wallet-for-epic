@@ -28,9 +28,6 @@
   "deskConDelete": "删除",
   "deskConNotDeleted": "未删除",
   "deskConDeleted": "已删除 {name}",
-  "deskConAddrEpicbox": "Epicbox 地址",
-  "deskConAddrTor": "链接付款 · Tor 地址",
-  "deskConAddrHttp": "链接付款 · HTTP 地址",
   "deskConNote": "备注",
   "deskConTxWith": "与 {name} 的交易",
   "deskConAllTx": "全部交易",
@@ -51,5 +48,6 @@
   "deskConDeleteTitle": "删除 {name}？",
   "deskConDeleteBody": "此联系人的地址和备注将从本钱包中移除。过去的交易仍保留在“活动”中。此操作无法撤销。",
   "deskConKeep": "保留联系人",
-  "deskConDeleteAction": "删除联系人"
+  "deskConDeleteAction": "删除联系人",
+  "deskConPickForPairing": "配对将添加到你选择的联系人。"
 }

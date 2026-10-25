@@ -11,10 +11,12 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../log.dart';
 import 'api.dart';
 import 'invoices.dart';
-import 'models.dart' show SelfSend;
+import 'models.dart' show ReceivedFile, SelfSend;
 import 'state.dart';
+import 'pairing_state.dart' show deskInvoicesOnProvider, deskInvoicesShownProvider;
 
 export 'invoices.dart';
 
@@ -37,7 +39,8 @@ class DeskInvoices extends Notifier<InvoiceBook?> {
     final api = ref.watch(deskApiProvider);
     final open = ref.watch(deskProvider.select((s) => s.account != null));
     ref.onDispose(_stop);
-    if (!api.supportsInvoices || !open) return null;
+    // Invoices off (Settings › Advanced): no book, so nothing of invoices shows or is checked.
+    if (!api.supportsInvoices || !ref.watch(deskInvoicesOnProvider) || !open) return null;
     _changes = api.changes().listen((_) => unawaited(load()));
     // The invoice address carries the relay: a switch moves the payments address, read again.
     ref.listen(deskProvider.select((s) => s.epicboxAddress), (before, now) {
@@ -98,27 +101,28 @@ class DeskInvoices extends Notifier<InvoiceBook?> {
     }
   }
 
-  Future<IssuedRequest> request(PaymentRequestDraft draft) => _then(_api.requestPayment(draft));
-  Future<void> withdraw(String slateId) => _then(_api.withdrawRequest(slateId));
-  Future<void> repost(String slateId) => _then(_api.repostRequest(slateId));
-  Future<void> cancelRequestPayment(String slateId) => _then(_api.cancelRequestPayment(slateId));
+  Future<IssuedRequest> request(PaymentRequestDraft draft) => _then('request', () => _api.requestPayment(draft));
+  Future<RequestFileMade> requestFile(int amount, String? message) => _then('requestFile', () => _api.requestFile(amount: amount, message: message));
+  Future<ReceivedFile> payFile(RequestFile file, String password) => _then('payRequestFile', () => _api.payRequestFile(file, password: password));
+  Future<void> withdraw(String slateId) => _then('withdraw', () => _api.withdrawRequest(slateId));
+  Future<void> repost(String slateId) => _then('repost', () => _api.repostRequest(slateId));
+  Future<void> cancelRequestPayment(String slateId) => _then('cancelRequestPayment', () => _api.cancelRequestPayment(slateId));
   Future<IncomingInvoice> pay(String slateId, {required int amount, required String password}) =>
-      _then(_api.payInvoice(slateId, amount: amount, password: password));
-  Future<IncomingInvoice> retry(String slateId) => _then(_api.retryInvoiceReply(slateId));
-  Future<void> decline(String slateId) => _then(_api.declineInvoice(slateId));
-  Future<void> cancelPayment(String slateId) => _then(_api.cancelInvoicePayment(slateId));
-  Future<SelfSend> spendToSelf(String slateId) => _then(_api.spendCancelledToSelf(slateId));
-  Future<String> rotate() => _then(_api.rotateInvoiceAddress());
-  Future<void> trust(String address, String label, {String? contactId}) => _then(_api.trustSender(address, label, contactId: contactId));
-  Future<void> untrust(String address) => _then(_api.untrustSender(address));
-  Future<void> setExpiry(Duration expiry) => _then(_api.setInvoiceExpiry(expiry));
-  Future<PeerCapability> capability(String address) => _api.peerCapability(address);
+      _then('pay', () => _api.payInvoice(slateId, amount: amount, password: password));
+  Future<IncomingInvoice> retry(String slateId) => _then('retry', () => _api.retryInvoiceReply(slateId));
+  Future<void> decline(String slateId) => _then('decline', () => _api.declineInvoice(slateId));
+  Future<void> cancelPayment(String slateId) => _then('cancelPayment', () => _api.cancelInvoicePayment(slateId));
+  Future<SelfSend> spendToSelf(String slateId) => _then('spendToSelf', () => _api.spendCancelledToSelf(slateId));
+  Future<void> setExpiry(Duration expiry) => _then('setExpiry', () => _api.setInvoiceExpiry(expiry));
 
   /// Runs [call], then reads the book again (and the wallet, for balance and Activity) whether
-  /// it worked or not.
-  Future<T> _then<T>(Future<T> call) async {
+  /// it worked or not. A failure is logged by its kind; the screens word it.
+  Future<T> _then<T>(String what, Future<T> Function() call) async {
     try {
-      return await call;
+      return await call();
+    } on Object catch (e) {
+      logWarn('invoices', '$what failed: ${deskFailureKind(e)}');
+      rethrow;
     } finally {
       await load();
       unawaited(ref.read(deskProvider.notifier).refresh());
@@ -128,11 +132,15 @@ class DeskInvoices extends Notifier<InvoiceBook?> {
 
 final deskInvoicesProvider = NotifierProvider<DeskInvoices, InvoiceBook?>(DeskInvoices.new);
 
+/// Payment requests work as files, both ways: Invoices is on and the core handles them
+/// (DESIGN §3). Off, "Save as a file for anyone" is absent.
+bool deskRequestFilesOn(WidgetRef ref) => ref.watch(deskInvoicesShownProvider) && ref.watch(deskApiProvider).supportsRequestFiles;
+
 /// The open wallet's invoice notices (paid, declined, expired, sent back, withdrawn); the shell
 /// shows each as a toast.
 final deskInvoiceNoticesProvider = StreamProvider<InvoiceNotice>((ref) {
   final api = ref.watch(deskApiProvider);
-  return api.supportsInvoices ? api.invoiceNotices() : const Stream.empty();
+  return api.supportsInvoices && ref.watch(deskInvoicesOnProvider) ? api.invoiceNotices() : const Stream.empty();
 });
 
 /// What the sidebar badge counts: invoices to answer and payments to settle.

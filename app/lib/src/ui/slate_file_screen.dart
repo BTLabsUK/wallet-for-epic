@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,17 +8,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_log.dart';
 import '../errors.dart';
 import '../l10n.dart';
+import '../pairing_providers.dart';
+import '../pairing_text.dart';
+import '../contacts.dart' show contactsProvider;
 import '../payment_prefs.dart';
 import '../providers.dart';
 import '../settings.dart';
 import '../slate_files.dart';
+import '../updater.dart' show updateProvider;
 import '../wallet_service.dart';
 import 'common.dart';
+import 'invoice_request_screen.dart' show requestFilesOn;
+import 'invoice_review_screen.dart' show RequestFileReviewScreen, requestFileRefusal;
+import 'pairing/pairing_parts.dart';
 import 'qr_scan_screen.dart';
 import 'qr_show_screen.dart';
 import 'scan_screen.dart' show offersQrPayment;
+import 'theme/brand.dart' show GlyphTile;
+import 'theme/protocol.dart' show EdgeCard;
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
+import 'pairing/experimental_off.dart';
 
 /// The [SlateFile.name] of payment text pasted on Receive.
 const String pastedSlateName = 'pasted';
@@ -28,6 +40,9 @@ const String scannedSlateName = 'scanned';
 const Key showReplyQrKey = ValueKey('slate-show-reply-qr');
 const Key scanAgainKey = ValueKey('slate-scan-again');
 
+/// The risk card of an answer to a request this wallet does not have, for tests.
+const Key requestAnswerUnknownKey = ValueKey('slate-request-answer-unknown');
+
 /// How many payment screens of a scanned QR code are open. Home then keeps its "on the way"
 /// notice to itself: the screen already says the payment is accepted, and the notice would
 /// cover its headline. A plain counter: a provider cannot change in a widget's life cycle.
@@ -36,6 +51,9 @@ int qrPaymentScreensOpen = 0;
 /// One transaction file: shows what it is, then signs it (a send to us) or finalizes it (the
 /// answer to our send). Opened from Receive (a file or pasted text), from Send's second step,
 /// and from files other apps hand to the wallet.
+/// The Check for updates button of a file sealed by a newer wallet, for tests.
+const Key slateCheckUpdatesKey = ValueKey('slate-check-updates');
+
 class SlateFileScreen extends ConsumerStatefulWidget {
   const SlateFileScreen({
     super.key,
@@ -79,6 +97,21 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   /// True until the core has read the file.
   bool _reading = true;
 
+  /// The paired contact a sealed file came from (RFC 3.4): the answer goes back sealed.
+  PairingRecord? _sealedFrom;
+
+  /// The sealed text as it came, acted on sealed ([PairingApi.receiveSealed],
+  /// [PairingApi.finalizeSealed]); and what it holds when the engine does not hand out the
+  /// slate inside.
+  String? _sealedText;
+  SlateInfo? _sealedInfo;
+
+  /// "This arrived unsealed" was said already.
+  bool _toldUnsealed = false;
+
+  /// Why a sealed file did not open: sealed for another wallet or install, or by a newer one.
+  PairingFailure? _sealFailure;
+
   @override
   void initState() {
     super.initState();
@@ -92,19 +125,64 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     super.dispose();
   }
 
+  /// Opens sealed text with the pairing engine (RFC 3.4), and tells a plain file from a paired
+  /// contact that seals ("This arrived unsealed"). False when a sealed file did not open.
+  Future<bool> _open() async {
+    final sealed = isSealedText(_file.json);
+    // A sealed file needs Pairing; off (Settings › Advanced) it says so and opens nothing. The
+    // settings are read first: the screen can open before they are loaded.
+    final settings = await ref.read(appSettingsProvider.future);
+    if (!mounted) return false;
+    final api = ref.read(pairingApiProvider);
+    if (sealed && !settings.advanced.pairingOn) {
+      if (mounted) unawaited(showExperimentalOffSheet(context, ref));
+      return false;
+    }
+    if (!api.supported) return true;
+    try {
+      final opened = await api.openSlate(_file.json);
+      final from = opened.pairingId == null ? null : await api.pairing(opened.pairingId!);
+      if (!mounted) return false;
+      if (sealed) {
+        _sealedText = _file.json;
+        _sealedFrom = from;
+        if (opened.slateJson case final json?) {
+          _file = SlateFile(name: _file.name, json: json);
+        } else {
+          _sealedInfo = SlateInfo(
+            slateId: opened.slateId ?? '',
+            amount: opened.amount ?? BigInt.zero,
+            fee: opened.fee ?? BigInt.zero,
+            stage: opened.stage ?? SlateStage.send,
+          );
+        }
+      } else if (from != null && from.seals) {
+        _tellUnsealed(from);
+      }
+      return true;
+    } catch (error) {
+      final failure = pairingFailureOf(error);
+      if (!sealed) return true;
+      if (mounted) setState(() => _sealFailure = failure ?? PairingFailure.invalid);
+      return false;
+    }
+  }
+
   Future<void> _read() async {
     SlateInfo? info;
     String Function(AppLocalizations l)? error;
+    if (!await _open()) {
+      if (mounted) setState(() => _reading = false);
+      return;
+    }
     try {
-      info = await ref
-          .read(walletServiceProvider)
-          .inspectSlate(json: _file.json);
+      info = _sealedInfo ?? await ref.read(walletServiceProvider).inspectSlate(json: _file.json);
       final expected = widget.expectedSlateId;
       if (expected != null && info.slateId != expected) {
         error = (l) =>
             widget.scanned ? l.slateWrongPaymentQr : l.slateWrongPayment;
-      } else if (info.stage == SlateStage.invoice) {
-        error = (l) => l.slateInvoiceUnsupported;
+      } else if (info.stage == SlateStage.request || info.stage == SlateStage.requestAnswer) {
+        error = await _requestProblem(info);
       }
     } catch (e) {
       error = e is WalletError
@@ -113,11 +191,75 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           : (l) => describeError(l, e);
     }
     if (!mounted) return;
+    if (_invoicesOff) {
+      setState(() => _reading = false);
+      unawaited(showExperimentalOffSheet(context, ref, invoices: true));
+      return;
+    }
+    if (error == null && info != null && info.stage == SlateStage.request) {
+      _toReview(info);
+      return;
+    }
     setState(() {
       _reading = false;
       _info = info;
       _error = error;
     });
+  }
+
+  /// Why a payment request file, or the answer to one, cannot be acted on here; null when it
+  /// can (DESIGN §3.3, §3.4). With Invoices off (Settings › Advanced) it opens nothing and the
+  /// screen says Invoices are experimental ([_invoicesOff]).
+  Future<String Function(AppLocalizations l)?> _requestProblem(SlateInfo info) async {
+    // The settings are read first: the screen can open before they are loaded.
+    final settings = await ref.read(appSettingsProvider.future);
+    if (!settings.advanced.invoicesOn) {
+      _invoicesOff = true;
+      return null;
+    }
+    if (!requestFilesOn(ref, listen: false)) return (AppLocalizations l) => l.slateNotTransactionFile;
+    if (info.stage == SlateStage.request) {
+      // A sealed request LEPIC does not hand the slate out of cannot be paid from here.
+      return _sealedText != null && _sealedInfo != null ? (AppLocalizations l) => l.slateNotTransactionFile : null;
+    }
+    final session = ref.read(sessionProvider);
+    if (session == null) return null;
+    final IssuedInvoice? issued;
+    try {
+      issued = await session.issuedInvoice(slateId: info.slateId);
+    } on WalletError catch (_) {
+      // Finishing says what is wrong, if anything.
+      return null;
+    }
+    if (issued == null) {
+      _answerUnknown = true;
+      return (AppLocalizations l) => l.reqAnswerUnknown;
+    }
+    return switch (issued.state) {
+      IssuedInvoiceState.waiting => null,
+      IssuedInvoiceState.paid => (AppLocalizations l) => l.reqFileAlreadyPaid,
+      _ => (AppLocalizations l) => l.reqFileEnded,
+    };
+  }
+
+  /// The answer names no request this wallet has: a risk card and Close, nothing to finish.
+  bool _answerUnknown = false;
+
+  /// A request file, or its answer, while Invoices is off: nothing opens.
+  bool _invoicesOff = false;
+
+  /// A payment request: the Review in its file form takes over this screen (DESIGN §3.3).
+  void _toReview(SlateInfo info) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<bool>(
+        builder: (_) => RequestFileReviewScreen(
+          json: _file.json,
+          info: info,
+          pairingId: _sealedText != null ? _sealedFrom?.id : null,
+          pasted: widget.pasted,
+        ),
+      ),
+    );
   }
 
   /// Runs one wallet action at a time, then refreshes home, even if this screen has closed,
@@ -140,18 +282,64 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     }
   }
 
+  /// "This arrived unsealed": a plain file from a paired contact that seals (SPEC 2.9).
+  void _tellUnsealed(PairingRecord from) {
+    if (_toldUnsealed || !mounted) return;
+    _toldUnsealed = true;
+    final l = context.l10n;
+    final name = pairingName(from, ref.read(contactsProvider).value ?? const []);
+    ref.read(noticeProvider.notifier).show('${l.openArrivedUnsealed} ${l.openArrivedUnsealedBody(name)}', level: NoticeLevel.info);
+  }
+
   Future<void> _sign() => _run((session) async {
+    // Sealed in, sealed back (RFC 9.2): the engine receives it and seals the answer to the
+    // sender when it can.
+    final sealedText = _sealedText;
+    if (sealedText != null) {
+      final reply = await session.pairing.receiveSealed(sealedText);
+      if (mounted) {
+        setState(() {
+          _response = ReceivedSlate(slateId: reply.slateId, json: reply.answer, repeated: reply.repeated);
+          _sealedAnswer = reply.sealed ? reply.answer : null;
+        });
+      }
+      return !reply.repeated;
+    }
     final response = await session.receiveSlate(slateJson: _file.json);
     if (mounted) setState(() => _response = response);
+    // A plain file can name its paired sender only once it is received.
+    if (ref.read(pairingSupportedProvider) && !_toldUnsealed) {
+      try {
+        final slate = await session.pairing.slateOf(response.slateId);
+        final from = slate == null ? null : await session.pairing.pairing(slate.pairingId);
+        if (from != null && from.seals) _tellUnsealed(from);
+      } on WalletError catch (_) {
+        // Only the notice is lost.
+      }
+    }
     return !response.repeated;
   });
+
+  /// The answer sealed for [_sealedFrom], when the payment came sealed.
+  String? _sealedAnswer;
 
   Future<void> _finalize() {
     final hold = ref.read(autoLockHoldProvider.notifier);
     return _run((session) async {
-      final tx = await hold.during(
-        () => session.finalizeAndPost(slateJson: _file.json),
-      );
+      final sealedText = _sealedText;
+      final answer = _info?.stage == SlateStage.requestAnswer;
+      final TxEntry tx;
+      try {
+        tx = await hold.during(
+          () => sealedText != null ? session.pairing.finalizeSealed(sealedText) : session.finalizeAndPost(slateJson: _file.json),
+        );
+      } catch (error) {
+        final refused = answer ? requestFileRefusal(error) : null;
+        if (refused == null) rethrow;
+        if (mounted) setState(() => _error = refused);
+        return false;
+      }
+      if (answer) ref.invalidate(issuedInvoicesProvider);
       if (mounted) setState(() => _posted = tx);
       return true;
     });
@@ -198,13 +386,13 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     final info = _info;
     final theme = Theme.of(context);
     final showQr = widget.scanned && offersQrPayment(ref);
-    // The reply goes by QR on a phone with File off; the file buttons need File on.
+    // The reply goes by QR Payment on a phone with File Transfer off; the file buttons need it on.
     final fileOn =
         (ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
                 (ref.watch(phonePaymentsProvider)
                     ? PaymentPrefs.phoneDefaults
                     : PaymentPrefs.defaults))
-            .file;
+            .directFile;
     final List<Widget> body;
     if (_posted case final posted? when posted.repostable) {
       body = [
@@ -230,7 +418,8 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
         ),
       ];
     } else if (_response case final response?) {
-      final name = responseFileName(info!.slateId);
+      // A sealed answer is its own file type (RFC 3.5).
+      final name = _sealedAnswer != null ? sealedFileName(info!.slateId) : responseFileName(info!.slateId);
       body = [
         _Headline(
           icon: Icons.check_circle,
@@ -253,14 +442,25 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
-            icon: const Icon(Icons.qr_code_2),
+            icon: const Icon(MethodIcons.qr),
             label: Text(l.qrShowReplyAsQr),
             onPressed: () =>
                 _showReply(response.json, info.amount, info.slateId),
           ),
           const SizedBox(height: 8),
         ],
-        if (!showQr || fileOn)
+        if (_sealedAnswer case final sealed? when _sealedFrom != null) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SealedBadge(name: pairingName(_sealedFrom!, ref.watch(contactsProvider).value ?? const [])),
+          ),
+          const SizedBox(height: 12),
+          SlateFileButtons(
+            name: name,
+            json: sealed,
+            copyable: widget.pasted,
+          ),
+        ] else if (!showQr || fileOn)
           SlateFileButtons(
             name: name,
             json: response.json,
@@ -281,8 +481,51 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           child: const Center(child: CircularProgressIndicator()),
         ),
       ];
+    } else if (_sealFailure case final failure?) {
+      // A sealed file that did not open here (RFC 3.4, SPEC 2.9).
+      body = [
+        PairEdgeNotice(
+          tone: failure == PairingFailure.newerVersion ? BadgeTone.info : BadgeTone.risk,
+          title: pairingFailureText(l, failure),
+          body: pairingFailureBody(l, failure, file: true),
+          actions: [
+            if (failure == PairingFailure.newerVersion)
+              FilledButton(
+                key: slateCheckUpdatesKey,
+                onPressed: () {
+                  ref.read(updateProvider.notifier).check();
+                  ref.read(noticeProvider.notifier).show(l.updateChecking, level: NoticeLevel.info);
+                },
+                child: Text(l.pairCheckForUpdates),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.pairClosed),
+        ),
+      ];
     } else if (info == null) {
       body = [];
+    } else if (_answerUnknown) {
+      body = [
+        EdgeCard(
+          key: requestAnswerUnknownKey,
+          edge: context.tokens.risk,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Semantics(liveRegion: true, child: Text(l.reqAnswerUnknown)),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.pairClosed),
+        ),
+      ];
     } else {
       final receiving = info.stage == SlateStage.send;
       // The other party's words: the sender's on a payment to us, the recipient's on an answer.
@@ -305,6 +548,8 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
         Text(
           receiving
               ? l.slateIncomingSend(epicExact(l, info.amount))
+              : info.stage == SlateStage.requestAnswer
+              ? l.slateIncomingRequestAnswer(epicExact(l, info.amount))
               : l.slateIncomingResponse(
                   epicExact(l, info.amount),
                   epicExact(l, info.fee),
@@ -324,6 +569,9 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           Text(
             receiving
                 ? l.txDetailsMessageFromSender
+                // A request's answer carries the issuer's own message: it is this wallet's.
+                : info.stage == SlateStage.requestAnswer
+                ? l.invoicesMessage
                 : l.txDetailsMessageFromRecipient,
             style: theme.textTheme.labelLarge,
           ),
@@ -342,12 +590,12 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     final error = _error;
     return SlotScaffold(
       appBar: AppBar(
-        title: Text(widget.scanned ? l.methodQr : l.slateFileTitle),
+        title: Text(widget.scanned ? MethodIcons.fullName(l, MethodKind.directQr) : l.slateFileTitle),
       ),
       body: ScreenBody(
         children: [
           ...body,
-          if (error != null) ...[
+          if (error != null && !_answerUnknown) ...[
             ErrorText(error(l)),
             // A scan that failed is not the end: read the code again.
             if (widget.scanned && !_busy && _response == null) ...[
@@ -373,6 +621,73 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A payment file the wallet made, ready to hand over (DESIGN §3.2, §3.3): a file tile, the
+/// title and what to do with the file, the file's name and amount, Save to device and Share.
+/// [badge] goes under the lead ("Sealed for Anna").
+class SlateFileResult extends StatelessWidget {
+  const SlateFileResult({
+    super.key,
+    required this.title,
+    required this.lead,
+    required this.fileName,
+    required this.amount,
+    required this.json,
+    this.copyable = false,
+    this.badge,
+  });
+
+  final String title;
+  final String lead;
+  final String fileName;
+  final BigInt amount;
+  final String json;
+  final bool copyable;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            GlyphTile(size: 48, child: Icon(Icons.description_outlined, color: t.accentText)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(title, style: theme.textTheme.titleMedium),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(lead, style: theme.textTheme.bodyMedium?.copyWith(color: t.dim)),
+        if (badge != null) ...[
+          const SizedBox(height: 8),
+          Align(alignment: AlignmentDirectional.centerStart, child: badge),
+        ],
+        const SizedBox(height: 12),
+        PairCard(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: Text(fileName, style: TextStyle(fontFamily: t.monoFamily), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            ListTile(leading: const Icon(Icons.payments_outlined), title: Text(epicExact(l, amount))),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SlateFileButtons(name: fileName, json: json, copyable: copyable),
+      ],
     );
   }
 }

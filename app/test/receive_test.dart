@@ -129,7 +129,8 @@ class _Harness {
   }
 
   /// Shows the Payment file tab.
-  Future<void> byFile(WidgetTester tester) => _tap(tester, find.text('File'));
+  Future<void> byFile(WidgetTester tester) =>
+      _tap(tester, find.descendant(of: find.byKey(receiveTabsKey), matching: find.byTooltip('Direct · File')));
 
   Future<void> listener(WidgetTester tester, ListenerEventKind kind) async {
     session.listenerEvents.add(ListenerEvent(kind: kind, message: 'x'));
@@ -185,15 +186,17 @@ void main() {
       expect(
         [
           for (final s in tabs.segments)
-            (
-              s.value,
-              ((s.label! as FittedBox).child! as Text).data,
-            ),
+            // The whole name: a long one wraps in two lines on the tab.
+            (s.value, s.tooltip),
         ],
-        [(ReceiveTab.epicbox, 'Epicbox'), (ReceiveTab.file, 'File')],
+        [(ReceiveTab.epicbox, 'Epicbox'), (ReceiveTab.file, 'Direct · File')],
       );
+      // The icon above the label, on every tab.
       expect(
-        [for (final s in tabs.segments) (s.icon! as Icon).icon],
+        [
+          for (final s in tabs.segments)
+            tester.widget<Icon>(find.descendant(of: find.byWidget(s.label!), matching: find.byType(Icon))).icon,
+        ],
         [EpicGlyphs.epicbox, Icons.description_outlined],
       );
       // Full width: as wide as the address card under it.
@@ -201,14 +204,12 @@ void main() {
         tester.getSize(find.byKey(receiveTabsKey)).width,
         tester.getSize(find.byKey(receiveAddressKey)).width,
       );
-      // Epicbox address: the card, the epicbox line, the code, the request, the help.
-      for (final key in [
-        receiveAddressKey,
-        receiveEpicboxKey,
-        receiveRequestKey,
-      ]) {
+      // Epicbox address: the card, the epicbox line, the code, the help. No request button:
+      // Invoices are off by default (Settings › Advanced › Experimental).
+      for (final key in [receiveAddressKey, receiveEpicboxKey]) {
         expect(find.byKey(key), findsOneWidget);
       }
+      expect(find.byKey(receiveRequestKey), findsNothing);
       expect(find.byType(MarkedQr), findsOneWidget);
       expect(find.text('Receive by payment file'), findsNothing);
       expect(find.text('How receiving works'), findsOneWidget);
@@ -508,7 +509,7 @@ void main() {
 
       await h.listener(tester, ListenerEventKind.connected);
       expect(find.text('Epicbox connected'), findsOneWidget);
-      expect(find.byIcon(Icons.mark_email_read_outlined), findsOneWidget);
+      expect(find.byIcon(EpicGlyphs.epicbox), findsWidgets);
       expect(find.text('Retry'), findsNothing);
 
       await h.listener(tester, ListenerEventKind.disconnected);
@@ -726,8 +727,8 @@ void main() {
         final h = _Harness();
         await h.pump(tester);
         await h.listener(tester, state);
-        for (final tab in ['Epicbox', 'File']) {
-          await _tap(tester, find.text(tab));
+        for (final tab in ['Epicbox', 'Direct · File']) {
+          await _tap(tester, find.descendant(of: find.byKey(receiveTabsKey), matching: find.byTooltip(tab)));
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

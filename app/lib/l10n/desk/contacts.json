@@ -139,18 +139,6 @@
       }
     }
   },
-  "deskConAddrEpicbox": "Epicbox address",
-  "@deskConAddrEpicbox": {
-    "description": "Label above the address in a contact's detail, for an Epicbox address."
-  },
-  "deskConAddrTor": "Link Payment · Tor address",
-  "@deskConAddrTor": {
-    "description": "Label above the address in a contact's detail, for a Tor address."
-  },
-  "deskConAddrHttp": "Link Payment · HTTP address",
-  "@deskConAddrHttp": {
-    "description": "Label above the address in a contact's detail, for an HTTP address."
-  },
   "deskConNote": "Note",
   "@deskConNote": {
     "description": "Label above the note in a contact's detail; also the label of the note field in the form."
@@ -246,5 +234,9 @@
   "deskConDeleteAction": "Delete contact",
   "@deskConDeleteAction": {
     "description": "Danger button in the delete dialog. Short."
+  },
+  "deskConPickForPairing": "The pairing is added to the contact you choose.",
+  "@deskConPickForPairing": {
+    "description": "Subtitle of the Choose contact dialog when it picks the contact a pairing is added to (Add to a contact), not a Send recipient."
   }
 }

@@ -249,6 +249,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txStatusWaitingSender => 'รอผู้ส่ง';
 
   @override
+  String get txStatusSenderPosted => 'ผู้ส่งแจ้งว่าส่งแล้ว';
+
+  @override
   String txStatusConfirming(int count, int target) {
     return 'กำลังยืนยัน $count/$target';
   }
@@ -555,6 +558,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'รับรายการนี้แล้ว รายการจะสำเร็จเมื่อผู้ส่งทำรายการให้เสร็จและเผยแพร่ไปยังเครือข่าย';
 
   @override
+  String get txDetailsSenderPosted =>
+      'ผู้ส่งแจ้งว่าส่งรายการนี้แล้ว รายการจะสำเร็จเมื่อบล็อกเชนยืนยัน';
+
+  @override
   String get txDetailsPublished =>
       'เผยแพร่ไปยังเครือข่ายแล้ว รอการยืนยันครั้งแรก';
 
@@ -639,22 +646,23 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelledNotOnChain =>
-      'รายการไม่เข้าสู่เครือข่ายภายใน 14 วัน กระเป๋าเงินจึงยกเลิก ตรวจสอบว่าผู้รับไม่ได้รับเงินก่อนส่งใหม่';
+      'รายการไม่เข้าสู่เครือข่ายทันเวลาและถูกยกเลิกแล้ว ตรวจสอบว่าผู้รับไม่ได้รับเงินก่อนส่งใหม่';
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'ผู้รับไม่ตอบภายใน 14 วัน กระเป๋าเงินจึงยกเลิก ไม่มีการชำระเงิน และยอดเงินกลับมาใช้ได้แล้ว';
+      'ผู้รับไม่ตอบภายใน 24 ชั่วโมง กระเป๋าเงินจึงยกเลิก ไม่มีการชำระเงิน และยอดเงินกลับมาใช้ได้แล้ว';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'ผู้รับตอบหลังครบกำหนด 14 วัน กระเป๋าเงินจึงยกเลิกแทนการทำรายการให้เสร็จ ไม่มีการชำระเงิน และยอดเงินกลับมาใช้ได้แล้ว';
+      'ผู้รับตอบหลังครบกำหนด 24 ชั่วโมง กระเป๋าเงินจึงยกเลิกแทนการทำรายการให้เสร็จ ไม่มีการชำระเงิน และยอดเงินกลับมาใช้ได้แล้ว';
 
   @override
   String get txDetailsCancelledUndelivered =>
       'ส่งถึงผู้รับไม่ได้ กระเป๋าเงินจึงยกเลิกทันที ไม่มีการส่งเงินออก และยอดเงินกลับมาใช้ได้แล้ว';
 
   @override
-  String get txDetailsCancelledIncoming => 'ยกเลิกแล้ว รายการนี้จะไม่เข้า';
+  String get txDetailsCancelledIncoming =>
+      'ยกเลิกแล้ว ถ้าผู้ส่งเผยแพร่ภายหลัง รายการจะยังเข้า';
 
   @override
   String get txDetailsFromBackup =>
@@ -757,7 +765,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      'ผู้ส่งอาจยังทำรายการนี้ให้เสร็จได้ ถ้าทำหลังจากยกเลิกแล้ว รายการจะไม่แสดงจนกว่าจะตรวจยอดใหม่';
+      'ผู้ส่งอาจเผยแพร่รายการนี้ไปแล้ว กระเป๋าเงินจะถามโหนดก่อนและยกเลิกเฉพาะรายการที่เครือข่ายยังไม่มี ถ้าผู้ส่งเผยแพร่ภายหลัง รายการจะยังเข้า';
 
   @override
   String get txDetailsCancelSendBody =>
@@ -1406,6 +1414,15 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get homeNoticeSenderPosted =>
+      'ผู้ส่งแจ้งว่าส่งรายการเข้าเครือข่ายแล้ว';
+
+  @override
+  String homeNoticeSenderPostedAmount(String amount) {
+    return 'ผู้ส่งแจ้งว่าส่ง $amount เข้าเครือข่ายแล้ว';
+  }
+
+  @override
   String get homeNoticeFinished => 'ทำรายการเสร็จแล้ว รอการยืนยัน';
 
   @override
@@ -1666,7 +1683,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get invoicesEmpty =>
-      'ไม่มีใบแจ้งหนี้รออยู่ เมื่อบริการที่คุณเชื่อถือเรียกเก็บเงิน ใบแจ้งหนี้จะแสดงที่นี่ และจะไม่มีการจ่ายจนกว่าคุณจะอนุมัติ';
+      'ไม่มีคำขอที่รออยู่ เมื่อผู้ติดต่อที่จับคู่และคุณอนุญาตขอให้ชำระเงิน คำขอจะแสดงที่นี่ และจะไม่มีการชำระจนกว่าคุณจะอนุมัติ';
 
   @override
   String get invoicesUnnamedService => 'บริการไม่มีชื่อ';
@@ -1691,15 +1708,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get invoiceGone => 'ใบแจ้งหนี้นี้ไม่เปิดอยู่แล้ว ไม่มีการจ่ายเงิน';
 
   @override
-  String get invoiceReviewTitle => 'ตรวจสอบใบแจ้งหนี้';
-
-  @override
   String invoiceReviewAsks(String service) {
     return '$service ขอให้คุณชำระ';
   }
 
   @override
-  String get invoiceReviewMessageLabel => 'ข้อความจากบริการ';
+  String invoiceReviewMessageLabel(String name) {
+    return 'ข้อความจาก $name';
+  }
 
   @override
   String get invoiceReviewNote =>
@@ -1771,6 +1787,11 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String invoiceDetailsConfirmed(String service) {
+    return 'ชำระแล้ว เครือข่ายยืนยันการชำระให้ $service แล้ว';
+  }
+
+  @override
   String invoiceDetailsReplyFailed(String service) {
     return '$service ยังไม่ได้รับการชำระเงิน ลองอีกครั้ง จะส่งซ้ำโดยไม่ต้องอนุมัติใหม่';
   }
@@ -1801,35 +1822,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get receiveRequestTitle => 'ขอรับเงิน';
 
   @override
-  String get requestTitle => 'ขอรับเงิน';
-
-  @override
-  String get requestStepsIntro =>
-      'กระเป๋าเงินของผู้จ่ายต้องรับใบแจ้งหนี้ได้ ก่อนขอรับเงิน:';
-
-  @override
-  String get requestStepTrust =>
-      '1. ผู้จ่ายเพิ่มที่อยู่ของคุณด้านล่างในบริการที่เชื่อถือ';
-
-  @override
-  String get requestStepAddress =>
-      '2. ผู้จ่ายให้ที่อยู่สำหรับใบแจ้งหนี้ของเขามา';
-
-  @override
-  String get requestYourAddress => 'ที่อยู่ของคุณ';
-
-  @override
-  String get requestPayerLabel => 'ที่อยู่สำหรับใบแจ้งหนี้ของผู้จ่าย';
-
-  @override
-  String get requestPayerMissing =>
-      'วางหรือสแกนที่อยู่สำหรับใบแจ้งหนี้ของผู้จ่าย';
-
-  @override
-  String get requestPayerOwn =>
-      'นี่คือที่อยู่ของคุณเอง ใส่ที่อยู่สำหรับใบแจ้งหนี้ที่ผู้จ่ายให้มา';
-
-  @override
   String get requestMessageLabel => 'ข้อความถึงผู้จ่าย (ไม่บังคับ)';
 
   @override
@@ -1839,18 +1831,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get requestButton => 'ขอรับเงิน';
 
   @override
-  String requestSentNotice(String payer) {
-    return 'ส่งคำขอถึง $payer แล้ว';
-  }
-
-  @override
   String get invoicesToPaySection => 'ต้องชำระ';
 
   @override
   String get invoicesNoneToPay => 'ไม่มีรายการต้องชำระ';
-
-  @override
-  String get invoicesSentSection => 'คำขอที่ส่งไป';
 
   @override
   String get issuedPaid => 'ชำระแล้ว';
@@ -1927,10 +1911,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get issuedDetailsBounced =>
       'กระเป๋าเงินของผู้จ่ายชำระคำขอไม่ได้และส่งคำขอนี้คืนมา จึงถูกเรียกคืน ไม่มีการจ่ายเงิน ขอให้เขาส่งเงินมาแทน ไปยังที่อยู่ของคุณหรือเป็นไฟล์รายการ';
-
-  @override
-  String get requestPayerNoInvoices =>
-      'กระเป๋าเงินนี้เคยส่งคำขอคืนมาแล้ว: ชำระคำขอไม่ได้ ขอให้เขาส่งเงินมาแทน ไปยังที่อยู่ของคุณหรือเป็นไฟล์รายการ';
 
   @override
   String get txStatusWaitingPayer => 'รอผู้จ่าย';
@@ -2575,9 +2555,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'คำตอบนี้เป็นของรายการอื่น เปิดไฟล์ที่ผู้รับส่งกลับมาสำหรับการส่งครั้งนี้';
 
   @override
-  String get slateInvoiceUnsupported => 'ยังไม่รองรับคำขอรับเงิน (ใบแจ้งหนี้)';
-
-  @override
   String get slateNotTransactionFile => 'ไฟล์นี้ไม่ใช่ไฟล์ธุรกรรม';
 
   @override
@@ -2891,7 +2868,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get methodArtLabelQr =>
-      'ชำระด้วย QR: โค้ดส่งจากโทรศัพท์เครื่องหนึ่งไปยังอีกเครื่องที่อยู่ข้างกัน';
+      'โดยตรง · ชำระด้วย QR: โค้ดส่งจากโทรศัพท์เครื่องหนึ่งไปยังอีกเครื่องที่อยู่ข้างกัน';
 
   @override
   String get methodSendQrTitle => 'สำหรับโทรศัพท์ที่อยู่ข้างคุณ';
@@ -2922,11 +2899,11 @@ class AppLocalizationsTh extends AppLocalizations {
       'ชำระด้วย QR แสดงรายการเป็นโค้ดเคลื่อนไหวที่โทรศัพท์อีกเครื่องสแกนด้วยกล้อง และรับคำตอบด้วยวิธีเดียวกัน ใช้ได้เฉพาะโทรศัพท์ที่อยู่ข้างกัน ไม่ต้องมีการเชื่อมต่อระหว่างกระเป๋าทั้งสอง และโค้ดจะซ่อนเองหลัง 40 วินาที เพิ่ม ชำระด้วย QR ในส่งและรับ';
 
   @override
-  String get advTransactionFiles => 'ไฟล์ธุรกรรม';
+  String get advTransactionFiles => 'โอนไฟล์';
 
   @override
   String get advTransactionFilesHint =>
-      'เพิ่มสวิตช์ไฟล์ใน ตั้งค่า › ธุรกรรม: จ่ายหรือรับเงินด้วยไฟล์ที่คุณส่งต่อเอง';
+      'เพิ่มโอนไฟล์ใน ตั้งค่า › ธุรกรรม: จ่ายหรือรับเงินด้วยไฟล์ที่คุณส่งต่อเอง';
 
   @override
   String get sendQrTitle => 'ชำระด้วย QR';
@@ -3036,9 +3013,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get contactsNameLabel => 'ชื่อ';
 
   @override
-  String get contactsAddressLabel => 'ที่อยู่';
-
-  @override
   String contactsDuplicate(String name) {
     return 'ที่อยู่นี้บันทึกไว้แล้วในชื่อ $name';
   }
@@ -3055,11 +3029,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String contactsUrlIncomplete(String example) {
     return 'ป้อน URL ของกระเป๋าแบบเต็ม เช่น $example';
-  }
-
-  @override
-  String contactsAddressInvalid(String example) {
-    return 'ที่อยู่ไม่ถูกต้อง ที่อยู่ควรมีลักษณะเช่น $example';
   }
 
   @override
@@ -3171,115 +3140,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsSectionInvoices => 'ใบแจ้งหนี้';
 
   @override
-  String get settingsInvoices => 'ที่อยู่ใบแจ้งหนี้และบริการที่เชื่อถือ';
+  String get settingsInvoices => 'ใบแจ้งหนี้';
 
   @override
-  String get settingsInvoicesSubtitle =>
-      'ที่อยู่ที่สองสำหรับใบแจ้งหนี้โดยเฉพาะ ให้บริการที่เชื่อถือส่งใบแจ้งหนี้มาได้ ข้อความจากคนอื่นจะถูกทิ้ง และจะไม่จ่ายอะไรจนกว่าคุณจะอนุมัติใบแจ้งหนี้แต่ละใบด้วย PIN ที่อยู่นี้แยกจากที่อยู่สำหรับรับชำระเงินของคุณ';
-
-  @override
-  String get invoiceSettingsTitle => 'ใบแจ้งหนี้';
-
-  @override
-  String get invoiceSettingsAddressTitle => 'ที่อยู่สำหรับใบแจ้งหนี้';
-
-  @override
-  String get invoiceSettingsAddressBody =>
-      'ให้ที่อยู่นี้กับบริการที่เชื่อถือ เพื่อให้ส่งใบแจ้งหนี้ได้ ที่อยู่นี้แยกจากที่อยู่สำหรับรับชำระเงินของคุณ';
-
-  @override
-  String get invoiceSettingsQrLabel => 'QR Code ของที่อยู่สำหรับใบแจ้งหนี้';
-
-  @override
-  String get invoiceSettingsAddressCopied =>
-      'คัดลอกที่อยู่สำหรับใบแจ้งหนี้แล้ว';
-
-  @override
-  String get invoiceSettingsServicesTitle => 'บริการที่เชื่อถือ';
-
-  @override
-  String get invoiceSettingsNoServices =>
-      'ยังไม่มีบริการที่เชื่อถือ ใบแจ้งหนี้จากผู้อื่นจะไม่ถึงคุณ';
-
-  @override
-  String get invoiceSettingsAddService => 'เพิ่มบริการ';
-
-  @override
-  String invoiceSettingsRemoveTooltip(String name) {
-    return 'ลบ $name';
-  }
-
-  @override
-  String invoiceSettingsRemoveTitle(String name) {
-    return 'ลบ $name ไหม?';
-  }
-
-  @override
-  String get invoiceSettingsRemoveBody =>
-      'บริการนี้จะส่งใบแจ้งหนี้ไม่ได้อีก การชำระที่ทำไปแล้วไม่ได้รับผลกระทบ';
-
-  @override
-  String get invoiceSettingsKeep => 'เก็บไว้';
-
-  @override
-  String get invoiceSettingsRemoveConfirm => 'ลบ';
-
-  @override
-  String invoiceSettingsRemoved(String name) {
-    return '$name ส่งใบแจ้งหนี้ไม่ได้อีกแล้ว';
-  }
-
-  @override
-  String get invoiceSettingsRotate => 'ขอที่อยู่ใบแจ้งหนี้ใหม่';
-
-  @override
-  String get invoiceSettingsRotateHint => 'ที่อยู่ปัจจุบันจะใช้ไม่ได้';
-
-  @override
-  String get invoiceSettingsRotateTitle => 'ขอที่อยู่ใบแจ้งหนี้ใหม่ไหม?';
-
-  @override
-  String get invoiceSettingsRotateBody =>
-      'ที่อยู่ใบแจ้งหนี้ปัจจุบันจะใช้ไม่ได้อีกถาวร ทุกบริการที่ส่งใบแจ้งหนี้ต้องใช้ที่อยู่ใหม่';
-
-  @override
-  String get invoiceSettingsRotateConfirm => 'ขอที่อยู่ใหม่';
-
-  @override
-  String get invoiceSettingsRotated =>
-      'ที่อยู่ใบแจ้งหนี้ใหม่พร้อมแล้ว ส่งให้บริการต่างๆ';
-
-  @override
-  String invoiceSettingsDropped(int count) {
-    return 'ข้อความจากผู้ส่งที่ไม่รู้จักที่ถูกทิ้งในรอบนี้: $count';
-  }
-
-  @override
-  String get invoiceSettingsAddTitle => 'เพิ่มบริการที่เชื่อถือ';
-
-  @override
-  String get invoiceSettingsAddExplanation =>
-      'บริการที่เชื่อถือส่งใบแจ้งหนี้มายังที่อยู่ใบแจ้งหนี้ได้ ข้อความจากผู้อื่นจะถูกทิ้ง ไม่มีการชำระใดๆ จนกว่าจะอนุมัติใบแจ้งหนี้แต่ละใบด้วย PIN หรือลายนิ้วมือ';
-
-  @override
-  String get invoiceSettingsLabelLabel => 'ชื่อ';
-
-  @override
-  String get invoiceSettingsLabelMissing => 'ตั้งชื่อบริการ';
-
-  @override
-  String get invoiceSettingsServiceAddressLabel => 'ที่อยู่ Epicbox ของบริการ';
-
-  @override
-  String get invoiceSettingsAddressMissing => 'วางหรือสแกนที่อยู่ที่บริการแสดง';
-
-  @override
-  String get invoiceSettingsAddButton => 'เพิ่มบริการ';
-
-  @override
-  String invoiceSettingsAdded(String name) {
-    return '$name ส่งใบแจ้งหนี้ได้แล้ว';
-  }
+  String get settingsInvoicesSubtitle => 'ใครขอให้คุณชำระเงินได้';
 
   @override
   String get settingsRescan => 'ตรวจยอดใหม่';
@@ -3849,7 +3713,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get handshakeRelay => 'เซิร์ฟเวอร์';
 
   @override
-  String get handshakeFile => 'ไฟล์';
+  String get handshakeFile => 'โอนไฟล์';
 
   @override
   String get handshakeBack => 'กระเป๋าของอีกฝ่ายส่งกลับไปยังเซิร์ฟเวอร์';
@@ -4031,7 +3895,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get receiveTabFile => 'ไฟล์';
 
   @override
-  String get receiveTorAddressLabel => 'ลิงก์ของคุณ';
+  String get receiveTorAddressLabel => 'ที่อยู่ ลิงก์ · Tor';
 
   @override
   String get receiveTorQrLabel => 'QR Code ของที่อยู่ Tor';
@@ -4566,19 +4430,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get contactsSendAction => 'ส่ง';
 
   @override
-  String get contactsEditAction => 'แก้ไข';
-
-  @override
-  String get contactsAddressHeading => 'ที่อยู่';
-
-  @override
   String get contactsNoteHeading => 'บันทึก';
 
   @override
   String get contactsShowCode => 'แสดง QR Code';
-
-  @override
-  String get contactsHideCode => 'ซ่อน QR Code';
 
   @override
   String contactsQrLabel(String name) {
@@ -4613,13 +4468,6 @@ class AppLocalizationsTh extends AppLocalizations {
     );
     return '$label, $_temp0';
   }
-
-  @override
-  String get invoicesToPayEmpty => 'ไม่มีใบแจ้งหนี้ที่ต้องชำระ';
-
-  @override
-  String get invoicesToPayEmptyCaption =>
-      'บริการในรายการที่เชื่อถือส่งใบแจ้งหนี้มายังกระเป๋านี้ได้ ใบแจ้งหนี้แต่ละใบจะรอการอนุมัติที่นี่';
 
   @override
   String get invoicesSentEmpty => 'ยังไม่ได้ส่งคำขอ';
@@ -4677,15 +4525,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get invoicesEpicboxDown => 'ไม่ได้เชื่อมต่อ';
 
   @override
-  String get invoicesSendRequest => 'ส่งคำขอ';
-
-  @override
   String invoicesRequestSummary(String payer, String amount) {
     return 'ขอให้ $payer ชำระ $amount คำขอจะหมดอายุใน 24 ชั่วโมง';
   }
-
-  @override
-  String get invoicesRequestHowTitle => 'ก่อนส่งคำขอ';
 
   @override
   String get netStatusNode => 'โหนด';
@@ -4967,13 +4809,40 @@ class AppLocalizationsTh extends AppLocalizations {
   String get methodEpicbox => 'Epicbox';
 
   @override
-  String get methodDirectHttp => 'จ่ายผ่านลิงก์ · HTTP';
+  String get methodDirectHttp => 'ลิงก์ · HTTP';
 
   @override
-  String get methodDirectTor => 'จ่ายผ่านลิงก์ · Tor';
+  String get methodDirectTor => 'ลิงก์ · Tor';
 
   @override
-  String get methodFile => 'ไฟล์';
+  String get methodFile => 'โอนไฟล์';
+
+  @override
+  String get methodShortHttp => 'ลิงก์ · HTTP';
+
+  @override
+  String get methodShortTor => 'ลิงก์ · Tor';
+
+  @override
+  String get methodShortQr => 'โดยตรง · QR';
+
+  @override
+  String get methodShortFile => 'โดยตรง · ไฟล์';
+
+  @override
+  String get methodGroupHttp => 'HTTP';
+
+  @override
+  String get methodGroupTor => 'Tor';
+
+  @override
+  String get methodDirectQr => 'โดยตรง · ชำระด้วย QR';
+
+  @override
+  String get methodDirectFile => 'โดยตรง · โอนไฟล์';
+
+  @override
+  String get methodDirectFamily => 'โดยตรง';
 
   @override
   String get methodArtCaptionEpicbox => 'เซิร์ฟเวอร์ Epicbox เก็บไว้ให้';
@@ -4993,15 +4862,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get methodArtLabelHttp =>
-      'HTTP: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
+      'ลิงก์ · HTTP: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
 
   @override
   String get methodArtLabelTor =>
-      'Tor: รายการจะไปถึงกระเป๋าของผู้รับโดยตรงผ่านเครือข่าย Tor';
+      'ลิงก์ · Tor: รายการจะไปถึงกระเป๋าของผู้รับโดยตรงผ่านเครือข่าย Tor';
 
   @override
   String get methodArtLabelFile =>
-      'ไฟล์: ส่งไฟล์ธุรกรรมไป รับไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
+      'โดยตรง · โอนไฟล์: ส่งไฟล์ธุรกรรมไป รับไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
 
   @override
   String get methodSendEpicboxTitle => 'ผู้รับออฟไลน์อยู่ก็ได้';
@@ -5073,24 +4942,25 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendToHint => 'ที่อยู่หรือผู้ติดต่อ';
 
   @override
-  String get sendSwitchedHttp => 'ผ่าน HTTP';
+  String get sendSwitchedHttp => 'ลิงก์ · HTTP';
 
   @override
   String get sendSwitchedEpicbox => 'ผ่าน Epicbox';
 
   @override
-  String get sendSwitchedTorAnnounce => 'ที่อยู่ Tor ตั้งวิธีส่งเป็น Tor แล้ว';
+  String get sendSwitchedTorAnnounce =>
+      'ที่อยู่ Tor ตั้งวิธีส่งเป็น ลิงก์ · Tor แล้ว';
 
   @override
   String get sendSwitchedHttpAnnounce =>
-      'ที่อยู่ HTTP ตั้งวิธีส่งเป็น HTTP แล้ว';
+      'ที่อยู่ HTTP ตั้งวิธีส่งเป็น ลิงก์ · HTTP แล้ว';
 
   @override
   String get sendSwitchedEpicboxAnnounce =>
       'ที่อยู่ Epicbox ตั้งวิธีส่งเป็น Epicbox แล้ว';
 
   @override
-  String get sendReviewMethodHttp => 'HTTP ส่งตรงถึงกระเป๋าผู้รับ';
+  String get sendReviewMethodHttp => 'ลิงก์ · HTTP ส่งตรงถึงกระเป๋าผู้รับ';
 
   @override
   String get sendCancelRuleEpicbox => 'ยกเลิกได้ระหว่างรอผู้รับ';
@@ -5308,238 +5178,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvAdvanced => 'ขั้นสูง';
 
   @override
-  String get deskInvOneDevice =>
-      'ใช้ใบแจ้งหนี้บนอุปกรณ์เดียวเท่านั้น อุปกรณ์อื่นที่มีกระเป๋าเดียวกันอาจรับการชำระที่ตั้งใจส่งมายังอุปกรณ์นี้';
-
-  @override
   String get deskInvFailed => 'ไม่สำเร็จ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง';
 
   @override
   String get deskInvHowItWorks => 'ใบแจ้งหนี้ทำงานอย่างไร';
 
   @override
-  String get deskInvAddressHint => 'es…@epicbox.epiccash.com';
-
-  @override
-  String get deskInvEpicboxAddress => 'ที่อยู่ Epicbox';
-
-  @override
-  String get deskInvHelpTitle => 'ใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpLede =>
-      'บิลจากผู้ส่งที่เชื่อถือ ชำระหลังอนุมัติเท่านั้น';
-
-  @override
-  String get deskInvHelpFlowTitle => 'ใบแจ้งหนี้ทำงานอย่างไร';
-
-  @override
-  String get deskInvHelpFlowShort =>
-      'ผู้ออกส่งใบแจ้งหนี้ไปยังที่อยู่สำหรับใบแจ้งหนี้ของผู้ชำระ ไม่มีการชำระใดๆ จนกว่าผู้ชำระจะอนุมัติ';
-
-  @override
-  String get deskInvHelpFlowIntro =>
-      'ใบแจ้งหนี้คือการขอให้ชำระเงิน **ผู้ออก** เป็นผู้รับเงิน **ผู้ชำระ** เป็นผู้ตัดสินใจ';
-
-  @override
-  String get deskInvHelpFlowStep1 =>
-      'กระเป๋าของผู้ออกส่งใบแจ้งหนี้ไปยัง **ที่อยู่สำหรับใบแจ้งหนี้** ของผู้ชำระผ่านเซิร์ฟเวอร์ Epicbox';
-
-  @override
-  String get deskInvHelpFlowStep2 =>
-      'ผู้ชำระเปิดใบแจ้งหนี้ใน [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] ตรวจผู้ส่ง จำนวน และข้อความ แล้วเลือก **อนุมัติและชำระ** ด้วยรหัสผ่านกระเป๋า';
-
-  @override
-  String get deskInvHelpFlowStep3 =>
-      'กระเป๋าของผู้ชำระส่งเงินไปยัง **ที่อยู่รับเงิน** ของผู้ออก';
-
-  @override
-  String deskInvHelpFlowStep4(int confirmations) {
-    return 'กระเป๋าของผู้ออกทำรายการให้เสร็จและส่งเข้าเครือข่าย หลังยืนยัน $confirmations ครั้ง รายการจะถือเป็นที่สุด';
-  }
-
-  @override
-  String get deskInvHelpFlowNever =>
-      'ไม่มีการชำระใดๆ หากไม่ได้อนุมัติ และใบแจ้งหนี้ไม่เคยเพิ่มเงินเข้ากระเป๋าของผู้ชำระ ใบแจ้งหนี้แต่ละใบมีเวลาชำระไม่เกิน 48 ชั่วโมง หลังจากนั้นจะชำระไม่ได้อีก';
-
-  @override
-  String get deskInvHelpFlowIssued =>
-      'ใบแจ้งหนี้ที่กระเป๋านี้ออกอยู่ใน [[ใบแจ้งหนี้ › ออก|Invoices › Issue]]';
-
-  @override
-  String get deskInvHelpTrustTitle => 'ทำไมรับเฉพาะผู้ส่งที่เชื่อถือ';
-
-  @override
-  String get deskInvHelpTrustShort =>
-      'เฉพาะผู้ส่งในรายการที่เชื่อถือเท่านั้นที่ส่งใบแจ้งหนี้เข้ามาได้ ช่วยกันสแปมและบิลปลอม';
-
-  @override
-  String get deskInvHelpTrustP1 =>
-      'กระเป๋ารับใบแจ้งหนี้เฉพาะที่ที่อยู่สำหรับใบแจ้งหนี้ และเฉพาะจากผู้ส่งในรายการที่เชื่อถือ โดยจับคู่จากที่อยู่ของผู้ส่ง สิ่งอื่นจะถูกทิ้งโดยไม่เปิดอ่าน และไม่แสดงใน [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]]';
-
-  @override
-  String get deskInvHelpTrustP2 =>
-      'หากไม่มีรายการนี้ ใครก็ตามที่รู้ที่อยู่สำหรับใบแจ้งหนี้อาจส่งสแปมหรือบิลที่ดูเหมือนจริงเข้ามาได้';
-
-  @override
-  String get deskInvHelpTrustP3 =>
-      'การเชื่อถือเพียงอนุญาตให้ผู้ส่งขอเงินได้ ผู้ส่งที่เชื่อถือไม่สามารถเอาเงินไปได้ ใบแจ้งหนี้ทุกใบยังต้องรอ **อนุมัติและชำระ**';
-
-  @override
-  String get deskInvHelpTrustWhere1 =>
-      'เพิ่มผู้ส่งที่เชื่อถือได้ใน [[การตั้งค่า › ใบแจ้งหนี้|Settings › Invoices]]';
-
-  @override
-  String get deskInvHelpTrustWhere2 =>
-      'หรือเปิด **เชื่อถือสำหรับใบแจ้งหนี้** ที่ผู้ติดต่อใน [[ผู้ติดต่อ|Contacts]]';
-
-  @override
-  String get deskInvHelpTrustWhere3 =>
-      'ลบผู้ส่งออกจากรายการได้ทุกเมื่อ ใบแจ้งหนี้ใหม่จากผู้ส่งนั้นจะถูกทิ้ง';
-
-  @override
-  String get deskInvHelpAddrTitle => 'ทำไมต้องมีที่อยู่สำหรับใบแจ้งหนี้แยก';
-
-  @override
-  String get deskInvHelpAddrShort =>
-      'ใบแจ้งหนี้เข้ามาที่ที่อยู่ของตัวเอง แยกจากที่อยู่รับเงินที่ผู้อื่นใช้ชำระ';
-
-  @override
-  String get deskInvHelpAddrP1 =>
-      'กระเป๋ามีที่อยู่ Epicbox สองที่อยู่ **ที่อยู่รับเงิน** ใน [[รับ|Receive]] ใช้รับเงิน **ที่อยู่สำหรับใบแจ้งหนี้** รับเฉพาะใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpAddrP2 =>
-      'การแยกกันทำให้ให้ที่อยู่สำหรับใบแจ้งหนี้กับบริการต่างๆ หรือเปลี่ยนใหม่ได้ โดยไม่เปิดเผยหรือเปลี่ยนที่อยู่ที่ผู้อื่นใช้ชำระ';
-
-  @override
-  String get deskInvHelpAddrP3 =>
-      'ที่อยู่สำหรับใบแจ้งหนี้ไม่รับเงิน เงินที่ส่งมาที่อยู่นี้จะถูกทิ้ง หากต้องการรับเงิน ให้ใช้ที่อยู่รับเงิน';
-
-  @override
-  String get deskInvHelpAddrWhere1 =>
-      'ดู คัดลอก หรือแสดงที่อยู่สำหรับใบแจ้งหนี้เป็น QR Code ได้ใน [[การตั้งค่า › ใบแจ้งหนี้|Settings › Invoices]]';
-
-  @override
-  String get deskInvHelpAddrWhere2 =>
-      '**ที่อยู่ใบแจ้งหนี้ใหม่** จะแทนที่อยู่เดิม บริการที่มีที่อยู่เดิมจะส่งใบแจ้งหนี้ไม่ได้จนกว่าจะได้ที่อยู่ใหม่';
-
-  @override
-  String get deskInvHelpDiagramTitle => 'เส้นทางของใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpDiagramIssuer => 'ผู้ออก';
-
-  @override
-  String get deskInvHelpDiagramPayer => 'ผู้ชำระ';
-
-  @override
-  String get deskInvHelpDiagramIssues => 'ออกใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpDiagramInvoice => 'ใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpDiagramGate => 'ที่อยู่ใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpDiagramGateSub => 'เฉพาะผู้ส่งที่เชื่อถือ';
-
-  @override
-  String get deskInvHelpDiagramDropped => 'ผู้ส่งอื่น';
-
-  @override
-  String get deskInvHelpDiagramDroppedSub => 'ทิ้งโดยไม่อ่าน';
-
-  @override
-  String get deskInvHelpDiagramReview => 'ตรวจสอบและอนุมัติ';
-
-  @override
-  String get deskInvHelpDiagramReviewSub => 'อนุมัติและชำระ';
-
-  @override
-  String get deskInvHelpDiagramPayment => 'การชำระ';
-
-  @override
-  String get deskInvHelpDiagramPayAddr => 'ที่อยู่รับเงิน';
-
-  @override
-  String get deskInvHelpDiagramPayAddrSub => 'ไม่ใช่ที่อยู่ใบแจ้งหนี้';
-
-  @override
-  String get deskInvHelpDiagramFinal => 'ทำรายการให้เสร็จและส่ง';
-
-  @override
-  String deskInvHelpDiagramFinalSub(int confirmations) {
-    return 'เป็นที่สุดหลังยืนยัน $confirmations ครั้ง';
-  }
-
-  @override
-  String get deskInvHelpDiagramSemantics =>
-      'ผู้ออกส่งใบแจ้งหนี้ไปยังที่อยู่สำหรับใบแจ้งหนี้ของผู้ชำระ ซึ่งรับเฉพาะผู้ส่งที่เชื่อถือและทิ้งที่เหลือ ผู้ชำระตรวจสอบและอนุมัติ เงินส่งไปยังที่อยู่รับเงินของผู้ออก กระเป๋าของผู้ออกทำรายการให้เสร็จและส่งเข้าเครือข่าย';
-
-  @override
-  String get deskInvIssuerFormTitle => 'ออกใบแจ้งหนี้';
-
-  @override
-  String get deskInvIssuerFirstTitle => 'ก่อนออกใบแจ้งหนี้ใบแรก';
-
-  @override
-  String get deskInvIssuerYourAddress => 'ที่อยู่รับเงินของคุณ';
-
-  @override
-  String get deskInvIssuerMethod => 'วิธีส่ง';
-
-  @override
-  String get deskInvIssuerEpicbox => 'Epicbox';
-
-  @override
-  String get deskInvIssuerFile => 'ไฟล์';
-
-  @override
-  String get deskInvIssuerDirect => 'ลิงก์';
-
-  @override
   String get deskInvIssuerSoon => 'เร็วๆ นี้';
-
-  @override
-  String get deskInvIssuerPayer => 'ที่อยู่ใบแจ้งหนี้ของผู้ชำระ';
-
-  @override
-  String get deskInvIssuerPayerHelp =>
-      'กระเป๋าของผู้ชำระแสดงที่อยู่นี้ใน การตั้งค่า › ใบแจ้งหนี้';
-
-  @override
-  String get deskInvIssuerPayerMissing => 'วางที่อยู่ใบแจ้งหนี้ของผู้ชำระ';
-
-  @override
-  String get deskInvIssuerPayerInvalid => 'ที่อยู่ Epicbox ไม่ถูกต้อง';
-
-  @override
-  String get deskInvIssuerPayerOwn =>
-      'นี่คือที่อยู่ของคุณเอง ใช้ที่อยู่ใบแจ้งหนี้ที่ผู้ชำระให้มา';
-
-  @override
-  String get deskInvIssuerPayerHttp =>
-      'ใบแจ้งหนี้ผ่าน Epicbox ต้องใช้ที่อยู่ Epicbox ไม่ใช่ที่อยู่ HTTP หรือ Tor';
-
-  @override
-  String get deskInvIssuerContacts => 'ผู้ติดต่อ';
-
-  @override
-  String get deskInvIssuerNoContacts =>
-      'ยังไม่มีผู้ติดต่อที่มีที่อยู่ใบแจ้งหนี้ เพิ่มได้ในผู้ติดต่อ';
-
-  @override
-  String get deskInvIssuerNoInvoices =>
-      'กระเป๋านี้เคยส่งใบแจ้งหนี้กลับมาแล้ว จึงชำระใบแจ้งหนี้ผ่าน Epicbox ไม่ได้ ส่งไฟล์ใบแจ้งหนี้แทน หรือขอให้ส่งเงินมาให้คุณ';
-
-  @override
-  String get deskInvIssuerUseFile => 'ใช้ไฟล์';
-
-  @override
-  String get deskInvIssuerUnknown =>
-      'เฉพาะ wallet-for-epic และกระเป๋า LEPIC อื่นๆ ที่ชำระใบแจ้งหนี้ผ่าน Epicbox ได้ Epic GUI wallet และ Stack Wallet ชำระใบแจ้งหนี้ไม่ได้เลย ส่วน epic-wallet แบบ command line ชำระไฟล์ใบแจ้งหนี้ได้';
 
   @override
   String get deskInvIssuerAmount => 'จำนวน';
@@ -5577,23 +5222,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskInvIssuerIssue => 'ออกใบแจ้งหนี้';
-
-  @override
   String get deskInvIssuerRelayDown =>
       'เซิร์ฟเวอร์ Epicbox ไม่ตอบสนอง จึงส่งใบแจ้งหนี้ไม่ได้ในขณะนี้';
 
   @override
-  String get deskInvIssuerFixFields => 'แก้ไขช่องที่มีเครื่องหมายสีแดง';
-
-  @override
   String get deskInvIssuerNotDelivered =>
       'ใบแจ้งหนี้ไปไม่ถึงเซิร์ฟเวอร์ Epicbox ไม่มีสิ่งใดถูกส่ง ลองอีกครั้ง';
-
-  @override
-  String deskInvIssuerSent(String payer) {
-    return 'ส่งใบแจ้งหนี้ถึง $payer แล้ว';
-  }
 
   @override
   String get deskInvIssuerEmpty =>
@@ -5698,23 +5332,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'ส่งถึงที่อยู่ใบแจ้งหนี้ของ $payer แล้ว ไม่มีการชำระใดๆ จนกว่าผู้ชำระจะอนุมัติ';
+    return 'ส่งถึงกล่องรับของ $payer แล้ว ไม่มีการชำระใดๆ จนกว่าผู้ชำระจะอนุมัติ';
   }
 
   @override
   String get deskInvIssuerCopySlate => 'คัดลอก Slate ID';
-
-  @override
-  String get deskInvIssuerStepsIntro =>
-      'กระเป๋าของผู้ชำระต้องรับใบแจ้งหนี้ได้ ก่อนใบแจ้งหนี้ใบแรก:';
-
-  @override
-  String get deskInvIssuerStepTrust =>
-      '1. ผู้ชำระเพิ่มที่อยู่รับเงินของคุณด้านล่างในรายการผู้ส่งที่เชื่อถือ';
-
-  @override
-  String get deskInvIssuerStepAddress =>
-      '2. ผู้ชำระให้ที่อยู่ใบแจ้งหนี้ของตนกับคุณ';
 
   @override
   String get deskInvIssuerStepIssued => 'ออกแล้ว';
@@ -5768,27 +5390,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayerNoMessage => 'ไม่มีข้อความ';
 
   @override
-  String deskInvPayerDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ข้อความ $count รายการจากผู้ส่งที่ไม่ได้เชื่อถือถูกละเว้น',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvPayerTrustService => 'เชื่อถือบริการ…';
-
-  @override
-  String get deskInvPayerYourInvoiceAddress => 'ที่อยู่ใบแจ้งหนี้ของคุณ';
-
-  @override
   String get deskInvPayerEmptyTitle => 'ไม่มีใบแจ้งหนี้รออยู่';
 
   @override
   String get deskInvPayerEmptyText =>
-      'เมื่อบริการที่เชื่อถือเรียกเก็บเงิน ใบแจ้งหนี้จะแสดงที่นี่ ไม่มีการชำระใดๆ จนกว่าคุณจะอนุมัติ';
+      'เมื่อผู้ติดต่อที่จับคู่และคุณอนุญาตขอให้ชำระเงิน คำขอจะแสดงที่นี่ และจะไม่มีการชำระจนกว่าคุณจะอนุมัติ';
 
   @override
   String deskInvPayerNotDeliveredTitle(String service) {
@@ -5855,16 +5461,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayerBalanceAfter => 'ยอดคงเหลือหลังชำระ';
 
   @override
-  String get deskInvPayerMessageCaption =>
-      'เขียนโดยบริการ กระเป๋าไม่ได้ตรวจสอบข้อความนี้';
+  String deskInvPayerMessageCaption(String name) {
+    return 'เขียนโดย $name กระเป๋าไม่ได้ตรวจสอบข้อความนี้';
+  }
 
   @override
   String get deskInvPayerPaysTo => 'ชำระไปที่';
-
-  @override
-  String deskInvPayerTrustedSince(String service, String date) {
-    return '$service เชื่อถือตั้งแต่ $date';
-  }
 
   @override
   String get deskInvPayerExpires => 'หมดอายุ';
@@ -6013,136 +5615,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvSetTitle => 'ใบแจ้งหนี้';
 
   @override
-  String get deskInvSetIntro =>
-      'บริการที่เชื่อถือเรียกเก็บเงินจากกระเป๋านี้ผ่านที่อยู่ใบแจ้งหนี้ ไม่มีการชำระใดๆ จนกว่าคุณจะอนุมัติแต่ละใบ';
-
-  @override
-  String get deskInvSetAddressLabel => 'ที่อยู่ใบแจ้งหนี้';
-
-  @override
-  String get deskInvSetAddressWarning =>
-      'ให้เฉพาะบริการที่เชื่อถือเท่านั้น ที่อยู่นี้ไม่รับเงิน';
-
-  @override
-  String get deskInvSetCopy => 'คัดลอก';
-
-  @override
-  String get deskInvSetCopied =>
-      'คัดลอกที่อยู่ใบแจ้งหนี้แล้ว ให้เฉพาะบริการที่เชื่อถือเท่านั้น ที่อยู่นี้ไม่รับเงิน';
-
-  @override
-  String get deskInvSetQrShow => 'แสดง QR';
-
-  @override
-  String get deskInvSetQrHide => 'ซ่อน QR';
-
-  @override
-  String get deskInvSetQrLabel => 'QR Code ของที่อยู่ใบแจ้งหนี้';
-
-  @override
-  String deskInvSetIndex(int index) {
-    return 'ที่อยู่ใบแจ้งหนี้ $index';
-  }
-
-  @override
-  String get deskInvSetTrusted => 'ผู้ส่งที่เชื่อถือ';
-
-  @override
-  String get deskInvSetTrustedNone =>
-      'ไม่มีผู้ส่งที่เชื่อถือ ใบแจ้งหนี้จากผู้อื่นจะถูกละเว้นโดยไม่อ่าน';
-
-  @override
-  String deskInvSetSince(String date) {
-    return 'เชื่อถือตั้งแต่ $date';
-  }
-
-  @override
-  String get deskInvSetContactTag => 'ผู้ติดต่อ';
-
-  @override
-  String get deskInvSetRemove => 'ลบ';
-
-  @override
-  String deskInvSetRemoveTitle(String name) {
-    return 'เลิกเชื่อถือ $name ไหม?';
-  }
-
-  @override
-  String deskInvSetRemoveBody(String name) {
-    return '$name จะส่งใบแจ้งหนี้ไม่ได้อีก ใบแจ้งหนี้ที่รออยู่จะยังอยู่จนกว่าคุณจะตอบหรือหมดอายุ';
-  }
-
-  @override
-  String deskInvSetRemoved(String name) {
-    return '$name ส่งใบแจ้งหนี้ไม่ได้อีกแล้ว';
-  }
-
-  @override
-  String get deskInvSetKeep => 'เก็บไว้';
-
-  @override
-  String get deskInvSetAdd => 'เพิ่มผู้ส่งที่เชื่อถือ';
-
-  @override
-  String get deskInvSetAddBody =>
-      'ผู้ส่งที่เชื่อถือเรียกเก็บเงินจากกระเป๋านี้ผ่านที่อยู่ใบแจ้งหนี้ได้ ไม่มีการชำระใดๆ จนกว่าคุณจะอนุมัติแต่ละใบด้วยรหัสผ่านกระเป๋า';
-
-  @override
-  String get deskInvSetName => 'ชื่อ';
-
-  @override
-  String get deskInvSetNameMissing => 'ตั้งชื่อผู้ส่ง';
-
-  @override
-  String get deskInvSetSenderAddress => 'ที่อยู่รับเงินของผู้ส่ง';
-
-  @override
-  String get deskInvSetSenderMissing => 'วางที่อยู่ที่บริการแสดง';
-
-  @override
-  String get deskInvSetSenderInvalid => 'ที่อยู่ Epicbox ไม่ถูกต้อง';
-
-  @override
-  String get deskInvSetTrust => 'เชื่อถือ';
-
-  @override
-  String deskInvSetAdded(String name) {
-    return '$name ส่งใบแจ้งหนี้ได้แล้ว';
-  }
-
-  @override
-  String deskInvSetDropped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ข้อความ $count รายการจากผู้ส่งที่ไม่ได้เชื่อถือถูกละเว้นโดยไม่อ่าน',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deskInvSetRotate => 'ที่อยู่ใบแจ้งหนี้ใหม่';
-
-  @override
-  String get deskInvSetRotateHint =>
-      'บริการที่มีที่อยู่เดิมจะส่งใบแจ้งหนี้ไม่ได้อีก';
-
-  @override
-  String get deskInvSetRotateTitle => 'สร้างที่อยู่ใบแจ้งหนี้ใหม่ไหม?';
-
-  @override
-  String get deskInvSetRotateBody =>
-      'บริการที่มีที่อยู่เดิมจะส่งใบแจ้งหนี้ไม่ได้อีก ให้ที่อยู่ใหม่กับทุกบริการที่เรียกเก็บเงินจากคุณ';
-
-  @override
-  String get deskInvSetRotateConfirm => 'สร้างที่อยู่ใหม่';
-
-  @override
-  String get deskInvSetRotated =>
-      'ที่อยู่ใบแจ้งหนี้ใหม่พร้อมแล้ว ส่งให้บริการต่างๆ';
-
-  @override
   String get deskInvSetExpiry => 'เวลาชำระ';
 
   @override
@@ -6155,38 +5627,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskInvSetCancel => 'ยกเลิก';
-
-  @override
-  String get deskInvSetContactSection => 'ใบแจ้งหนี้';
-
-  @override
-  String get deskInvSetTheirInvoice => 'ที่อยู่ใบแจ้งหนี้ของผู้ติดต่อ';
-
-  @override
-  String get deskInvSetTheirInvoiceNone =>
-      'ยังไม่ได้บันทึกที่อยู่ใบแจ้งหนี้ ขอที่อยู่จากผู้ติดต่อเพื่อออกใบแจ้งหนี้ให้';
-
-  @override
-  String get deskInvSetTrustedSwitch => 'เชื่อถือสำหรับใบแจ้งหนี้';
-
-  @override
-  String get deskInvSetTrustedSwitchHelp =>
-      'ให้ผู้ติดต่อนี้เรียกเก็บเงินได้ ไม่มีการชำระใดๆ จนกว่าคุณจะอนุมัติใบแจ้งหนี้';
-
-  @override
-  String get deskInvSetIssueNeeds => 'ต้องมีที่อยู่ใบแจ้งหนี้ของผู้ติดต่อ';
-
-  @override
-  String get deskInvSetShare => 'แชร์ที่อยู่ใบแจ้งหนี้';
-
-  @override
   String get deskInvSetReceiveHint =>
-      'ขอให้ผู้ติดต่อหรือบริการชำระเงินให้คุณ กระเป๋าของอีกฝ่ายต้องรับใบแจ้งหนี้ได้';
-
-  @override
-  String get deskInvSetRestoredHint =>
-      'กู้คืนกระเป๋านี้จากวลีกู้คืน? ให้ที่อยู่ใบแจ้งหนี้นี้กับบริการต่างๆ อีกครั้ง';
+      'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ หรือบันทึกคำขอเป็นไฟล์';
 
   @override
   String get serverSwitchRelayTitle => 'เปลี่ยนเซิร์ฟเวอร์ Epicbox ไหม?';
@@ -6262,7 +5704,22 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get methodArtLabelDirect =>
-      'จ่ายผ่านลิงก์: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
+      'ลิงก์: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
+
+  @override
+  String methodArtSpokenLink(String method) {
+    return '$method: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
+  }
+
+  @override
+  String methodArtSpokenQr(String method) {
+    return '$method: โค้ดส่งจากโทรศัพท์เครื่องหนึ่งไปยังอีกเครื่องที่อยู่ข้างกัน';
+  }
+
+  @override
+  String methodArtSpokenFile(String method) {
+    return '$method: ส่งไฟล์ธุรกรรมไป รับไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
+  }
 
   @override
   String get methodReceiveEpicboxShort => 'ใช้ได้แม้กระเป๋าปิดอยู่';
@@ -6321,16 +5778,47 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor ซึ่งซ่อนที่อยู่อินเทอร์เน็ตของกระเป๋า แต่ละการเชื่อมต่อผ่านเซิร์ฟเวอร์หลายจุดที่อาสาสมัครดูแล จึงไม่มีเซิร์ฟเวอร์ใดรู้ว่ากระเป๋าอยู่ที่ไหน การแจ้งเตือนจะปิดขณะเปิด Tor';
+      'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor ซึ่งซ่อนที่อยู่อินเทอร์เน็ตของกระเป๋า แต่ละการเชื่อมต่อผ่านเซิร์ฟเวอร์หลายจุดที่อาสาสมัครดูแล จึงไม่มีเซิร์ฟเวอร์ใดรู้ว่ากระเป๋าอยู่ที่ไหน การแจ้งเตือนจะปิดขณะเปิด Tor การรับเงินที่ที่อยู่ Tor ควบคุมด้วยสวิตช์ ลิงก์ · Tor ใน ธุรกรรม';
 
   @override
   String get receiveTabDirect => 'ลิงก์';
 
   @override
-  String get receiveDirectNeedsTor => 'การรับผ่านลิงก์ต้องใช้ Tor';
+  String get receiveDirectNeedsTor => 'การรับผ่าน ลิงก์ · Tor ต้องใช้ Tor';
 
   @override
   String get receiveDirectMeanwhile => 'ระหว่างนี้ผู้ส่งใช้ที่อยู่ Epicbox';
+
+  @override
+  String get receiveHttpTitle => 'ที่อยู่ ลิงก์ · HTTP';
+
+  @override
+  String get receiveHttpLanLine =>
+      'สำหรับกระเป๋าเงินในเครือข่าย Wi-Fi นี้ ขณะที่กระเป๋าเงินนี้เปิดอยู่';
+
+  @override
+  String get receiveHttpNoNetwork =>
+      'ไม่ได้เชื่อมต่อ Wi-Fi ไม่มีที่อยู่ให้ส่งต่อ';
+
+  @override
+  String get receiveHttpOffWhileTor => 'ปิดอยู่ขณะเปิด Tor';
+
+  @override
+  String receiveHttpPortInUse(String port) {
+    return 'พอร์ต $port ถูกใช้โดยโปรแกรมอื่น';
+  }
+
+  @override
+  String get receiveHttpFailed => 'เริ่มไม่ได้';
+
+  @override
+  String get receiveHttpShowQr => 'แสดง QR';
+
+  @override
+  String get receiveHttpHideQr => 'ซ่อน QR';
+
+  @override
+  String get receiveHttpQrLabel => 'QR Code ของที่อยู่ ลิงก์ · HTTP';
 
   @override
   String get netStatusOverTor => 'ผ่าน Tor';
@@ -7154,7 +6642,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskRecvReceiving => 'การรับเงิน';
 
   @override
-  String get deskRecvNameFile => 'ไฟล์';
+  String get deskRecvNameFile => 'โดยตรง · โอนไฟล์';
 
   @override
   String deskRecvTurnOnFailed(String method) {
@@ -7255,10 +6743,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'เวลาอ่านให้กัน ให้เทียบ 6 ตัวแรกและ 6 ตัวสุดท้าย';
 
   @override
-  String get deskRecvHttpAddress => 'ลิงก์ · ที่อยู่ HTTP';
+  String get deskRecvHttpAddress => 'ที่อยู่ ลิงก์ · HTTP';
 
   @override
-  String get deskRecvCopyHttp => 'คัดลอกที่อยู่ HTTP';
+  String get deskRecvCopyHttp => 'คัดลอกที่อยู่ ลิงก์ · HTTP';
 
   @override
   String deskRecvHttpPublic(int port) {
@@ -7278,14 +6766,14 @@ class AppLocalizationsTh extends AppLocalizations {
       'เปิด Tor ที่ การตั้งค่า › ความเป็นส่วนตัว เพื่อใช้ที่อยู่ Tor แทน';
 
   @override
-  String get deskRecvDirectTor => 'ลิงก์ · ที่อยู่ Tor';
+  String get deskRecvDirectTor => 'ที่อยู่ ลิงก์ · Tor';
 
   @override
   String get deskRecvTorIntro =>
       'ตรงจากกระเป๋าเงินอื่นผ่าน Tor ขณะที่กระเป๋าเงินนี้เปิดอยู่ ตั้งค่า Tor ได้ที่ การตั้งค่า › ความเป็นส่วนตัว';
 
   @override
-  String get deskRecvTorAddress => 'ลิงก์ · ที่อยู่ Tor';
+  String get deskRecvTorAddress => 'ที่อยู่ ลิงก์ · Tor';
 
   @override
   String get deskRecvCopyTor => 'คัดลอกที่อยู่ Tor';
@@ -7626,7 +7114,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendEpicboxOffText =>
-      'การส่งผ่าน Epicbox ใช้ได้เมื่อเปิดการรับผ่าน Epicbox ระหว่างนี้ส่งด้วยไฟล์ได้';
+      'การส่งผ่าน Epicbox ใช้ได้เมื่อเปิดการรับผ่าน Epicbox ระหว่างนี้ใช้ โดยตรง · โอนไฟล์ ได้';
 
   @override
   String get deskSendEpicboxTurnOn => 'เปิดการรับผ่าน Epicbox';
@@ -7651,7 +7139,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendMethodDirect => 'ลิงก์';
 
   @override
-  String get deskSendMethodFile => 'ไฟล์';
+  String get deskSendMethodFile => 'โดยตรง · ไฟล์';
 
   @override
   String get deskSendTo => 'ถึง';
@@ -7686,7 +7174,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendHttpClearnet =>
-      'การส่งผ่านลิงก์ไปที่อยู่ http(s) ผ่านอินเทอร์เน็ตปกติ ไม่ผ่าน Tor';
+      'ลิงก์ · HTTP ผ่านอินเทอร์เน็ตปกติ ไม่ผ่าน Tor';
 
   @override
   String get deskSendClear => 'ล้าง';
@@ -7736,6 +7224,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskSendHintSent =>
       'ส่งแล้ว ใส่จำนวนและผู้รับใหม่เพื่อส่งอีกครั้ง';
+
+  @override
+  String get deskSendHintQueued =>
+      'เข้าคิวแล้ว ใส่จำนวนและผู้รับใหม่เพื่อส่งอีกครั้ง';
 
   @override
   String get deskSendHintNode => 'รอโหนดซิงก์';
@@ -7807,7 +7299,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendTagDirect => 'ลิงก์';
 
   @override
-  String get deskSendTagFile => 'ไฟล์';
+  String get deskSendTagFile => 'โดยตรง · ไฟล์';
 
   @override
   String get deskSendTagEpicbox => 'ผ่าน Epicbox';
@@ -7817,7 +7309,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'ที่อยู่ลิงก์ ตั้งวิธีส่งเป็น ลิงก์ แล้ว';
 
   @override
-  String get deskSendSwitchedFile => 'ที่อยู่แบบไฟล์ ตั้งวิธีส่งเป็น ไฟล์ แล้ว';
+  String get deskSendSwitchedFile =>
+      'ที่อยู่แบบไฟล์ ตั้งวิธีส่งเป็น โดยตรง · ไฟล์ แล้ว';
 
   @override
   String get deskSendSwitchedEpicbox =>
@@ -7847,11 +7340,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendViaDirect =>
-      'จ่ายผ่านลิงก์ · HTTP (กระเป๋าเงินของผู้รับต้องเปิดอยู่)';
+      'ลิงก์ · HTTP (กระเป๋าเงินของผู้รับต้องเปิดอยู่)';
 
   @override
-  String get deskSendViaTor =>
-      'จ่ายผ่านลิงก์ · Tor (กระเป๋าเงินของผู้รับต้องเปิดอยู่)';
+  String get deskSendViaTor => 'ลิงก์ · Tor (กระเป๋าเงินของผู้รับต้องเปิดอยู่)';
 
   @override
   String get deskSendViaFile => 'ไฟล์ธุรกรรม';
@@ -8325,15 +7817,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskConDeleted(String name) {
     return 'ลบ $name แล้ว';
   }
-
-  @override
-  String get deskConAddrEpicbox => 'ที่อยู่ Epicbox';
-
-  @override
-  String get deskConAddrTor => 'ลิงก์ · ที่อยู่ Tor';
-
-  @override
-  String get deskConAddrHttp => 'ลิงก์ · ที่อยู่ HTTP';
 
   @override
   String get deskConNote => 'บันทึก';
@@ -9067,7 +8550,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOvFinalize => 'ทำให้เสร็จ';
 
   @override
-  String get deskTxMethodFile => 'ไฟล์';
+  String get deskTxMethodFile => 'โดยตรง · ไฟล์';
 
   @override
   String get deskTxMiningReward => 'รางวัลการขุด';
@@ -9419,7 +8902,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskTxCancelIncomingBody(String amount, String who) {
-    return '$amount EPIC จาก $who จะออกจากยอดคงเหลือ กระเป๋าเงินจะถามโหนดก่อน และไม่ยกเลิกถ้ารายการอยู่ใน pool ของโหนดหรืออยู่ในบล็อกแล้ว ถ้าผู้ส่งส่งเข้าเครือข่ายภายหลัง เงินอาจยังเข้า';
+    return '$amount EPIC จาก $who จะออกจากยอดคงเหลือ กระเป๋าเงินจะถามโหนดก่อน และไม่ยกเลิกถ้ารายการอยู่ใน pool ของโหนดหรืออยู่ในบล็อกแล้ว ถ้าผู้ส่งเผยแพร่ภายหลัง รายการจะยังเข้า';
   }
 
   @override
@@ -9678,7 +9161,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskOnbRestorePasswordLead(int count) {
-    return 'วลี $count คำถูกต้อง ตั้งรหัสผ่านที่ใช้ปลดล็อกกระเป๋าเงินนี้บนคอมพิวเตอร์นี้ กระเป๋าเงินจะเปิดเมื่อกู้คืนเสร็จ';
+    return 'วลี $count คำถูกต้อง ตั้งรหัสผ่านที่ใช้ปลดล็อกกระเป๋าเงินนี้บนคอมพิวเตอร์นี้';
   }
 
   @override
@@ -10323,7 +9806,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskRailOpenHttp => 'เปิดการรับ: จ่ายผ่านลิงก์ · HTTP';
+  String get deskRailOpenHttp => 'เปิดการรับ: ลิงก์ · HTTP';
 
   @override
   String get deskRailTorNotInBuild => 'ไม่มีในรุ่นนี้';
@@ -10601,15 +10084,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskKitHeroLabelHttp =>
-      'จ่ายผ่านลิงก์ · HTTP: รายการไปตรงถึงกระเป๋าเงินของผู้รับ ซึ่งต้องเปิดอยู่';
+      'ลิงก์ · HTTP: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
 
   @override
   String get deskKitHeroLabelTor =>
-      'จ่ายผ่านลิงก์ · Tor: รายการไปตรงถึงกระเป๋าเงินของผู้รับ ผ่านเครือข่าย Tor';
+      'ลิงก์ · Tor: รายการจะไปถึงกระเป๋าของผู้รับโดยตรงผ่านเครือข่าย Tor';
 
   @override
   String get deskKitHeroLabelFile =>
-      'ไฟล์: ส่งไฟล์ธุรกรรมไป ได้ไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
+      'โดยตรง · โอนไฟล์: ส่งไฟล์ธุรกรรมไป รับไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
 
   @override
   String get deskKitReachCheck => 'ตรวจ';
@@ -10982,7 +10465,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskKitMethodTorStoppedDetail => 'Tor หยุดแล้ว';
 
   @override
-  String get deskKitMethodFiles => 'ไฟล์';
+  String get deskKitMethodFiles => 'โดยตรง · โอนไฟล์';
 
   @override
   String get deskKitChipOverTor => 'ผ่าน Tor';
@@ -12645,18 +12128,18 @@ class AppLocalizationsTh extends AppLocalizations {
       'สถานะจาก status.btlabs.uk ตรวจทุกไม่กี่นาที';
 
   @override
-  String get deskSetRecvHttpTitle => 'จ่ายผ่านลิงก์ · HTTP: การรับ';
+  String get deskSetRecvHttpTitle => 'ลิงก์ · HTTP: การรับ';
 
   @override
   String get deskSetRecvHttpText =>
-      'ตรงจากกระเป๋าเงินอื่นขณะที่กระเป๋าเงินนี้เปิดอยู่';
+      'ตรงจากกระเป๋าเงินอื่นที่ที่อยู่เว็บของคอมพิวเตอร์เครื่องนี้ ขณะที่กระเป๋าเงินนี้เปิดอยู่';
 
   @override
   String get deskSetRecvHttpOffTitle => 'ปิดอยู่ขณะเปิด Tor';
 
   @override
   String get deskSetRecvHttpOffText =>
-      'รายการผ่านลิงก์จะเข้าที่ที่อยู่ Tor ของกระเป๋าเงินนี้แทน';
+      'รายการตรงจากกระเป๋าเงินอื่นจะเข้าที่ที่อยู่ ลิงก์ · Tor แทน';
 
   @override
   String get deskSetRecvPrivacySettings => 'การตั้งค่าความเป็นส่วนตัว';
@@ -13322,7 +12805,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetHelpSender => 'ผู้ส่ง';
 
   @override
-  String get deskSetHelpFile => 'ไฟล์';
+  String get deskSetHelpFile => 'โอนไฟล์';
 
   @override
   String get deskSetHelpRecipient => 'ผู้รับ';
@@ -13812,7 +13295,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advNetworkHint =>
-      'วิธีที่กระเป๋าเงินเชื่อมต่อเครือข่าย มาตรฐานเชื่อมต่อตรง เปิด Tor ได้ที่ ความเป็นส่วนตัวและเครือข่าย Tor เท่านั้นไม่เชื่อมต่อตรงเด็ดขาด ถ้าไม่มี Tor กระเป๋าเงินจะออฟไลน์และบอกที่หน้าแรก ออฟไลน์ใช้เฉพาะโทรศัพท์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ ถ้ามีโหนดในเครือข่ายของคุณ ยังส่งไปที่อยู่ในพื้นที่และใช้ไฟล์ได้ นอกนั้นคุณเห็นยอดและประวัติตามที่เห็นล่าสุด';
+      'วิธีที่กระเป๋าเงินเชื่อมต่อเครือข่าย มาตรฐานเชื่อมต่อตรง เปิด Tor ได้ที่ ความเป็นส่วนตัวและเครือข่าย Tor เท่านั้นไม่เชื่อมต่อตรงเด็ดขาด ถ้าไม่มี Tor กระเป๋าเงินจะออฟไลน์และบอกที่หน้าแรก ออฟไลน์ใช้เฉพาะโทรศัพท์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ ชำระด้วย QR และโอนไฟล์ยังใช้ได้ผ่านโหนดที่ใช้อยู่ ถ้ามีโหนดในเครือข่ายของคุณ ยังส่งไปที่อยู่ในพื้นที่ได้และยอดจะอัปเดต';
 
   @override
   String get advOutputs => 'เอาต์พุต';
@@ -13826,7 +13309,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advTechnicalHint =>
-      'แสดงแถวทางเทคนิคในรายละเอียดของรายการ ได้แก่ kernel, slate ID, commitment และความสูงบล็อก ใน ใบแจ้งหนี้ จะแสดงการหมุนเวียนที่อยู่และจำนวนข้อความที่ถูกทิ้ง';
+      'แสดงแถวทางเทคนิคในรายละเอียดของรายการ ได้แก่ kernel, slate ID, commitment และความสูงบล็อก ในการตั้งค่า ใบแจ้งหนี้ จะแสดงว่าใบแจ้งหนี้ชำระได้นานเท่าใด';
 
   @override
   String get advSendOptions => 'ตัวเลือกการส่ง';
@@ -13840,7 +13323,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advServerDetailsHint =>
-      'แสดงโฮสต์ เวลาตอบสนอง เวอร์ชัน และความสูงบล็อกในรายการเซิร์ฟเวอร์และการ์ดสถานะ แสดงที่อยู่รีเลย์ใน รับ และแสดงที่อยู่ใบแจ้งหนี้แบบเต็ม';
+      'แสดงโฮสต์ เวลาตอบสนอง เวอร์ชัน และความสูงบล็อกในรายการเซิร์ฟเวอร์และการ์ดสถานะ และแสดงที่อยู่รีเลย์ใน รับ';
 
   @override
   String get advRecheckHeight => 'ตรวจยอดใหม่จากบล็อกที่กำหนด';
@@ -13868,7 +13351,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advModeOfflineLine =>
-      'เฉพาะโทรศัพท์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ โหนดในเครือข่ายของคุณยังใช้ได้ ส่วนอย่างอื่นรอจนกว่าคุณจะสลับกลับ';
+      'เฉพาะโทรศัพท์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ ชำระด้วย QR และโอนไฟล์ยังใช้ได้ผ่านโหนดที่ใช้อยู่ ส่วนอย่างอื่นรอจนกว่าคุณจะสลับกลับ';
 
   @override
   String get advTorOnlyNote =>
@@ -13876,7 +13359,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advOfflineNote =>
-      'ออฟไลน์จะหยุด Epicbox, Tor, การตรวจสถานะ และการแจ้งเตือน ถ้ามีโหนดในเครือข่ายในพื้นที่ของคุณ ตรวจยอดใหม่ ไฟล์ และการส่งผ่านลิงก์ไปที่อยู่ในพื้นที่ยังใช้ได้ เพียร์ของโหนดเป็นการตั้งค่าของตัวโหนดเอง';
+      'ออฟไลน์จะหยุด Epicbox, Tor, การตรวจสถานะ และการแจ้งเตือน ชำระด้วย QR และโอนไฟล์ยังใช้ได้ โดยใช้โหนดที่ใช้อยู่เพื่ออ่านเชนและส่ง รวมถึงโหนดสาธารณะ ถ้ามีโหนดในเครือข่ายในพื้นที่ของคุณ ตรวจยอดใหม่และการส่งผ่านลิงก์ไปที่อยู่ในพื้นที่ก็ใช้ได้ด้วย เพียร์ของโหนดเป็นการตั้งค่าของตัวโหนดเอง';
 
   @override
   String get advReset => 'ซ่อนทั้งหมดอีกครั้ง';
@@ -13957,7 +13440,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAdvNetworkHint =>
-      'วิธีที่กระเป๋าเงินเชื่อมต่อเครือข่าย มาตรฐานเชื่อมต่อตรง เปิด Tor ได้ที่ ความเป็นส่วนตัว Tor เท่านั้นไม่เชื่อมต่อตรงเด็ดขาด ถ้าไม่มี Tor กระเป๋าเงินจะออฟไลน์และบอกที่แถบด้านข้าง ออฟไลน์ใช้เฉพาะคอมพิวเตอร์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ ถ้ามีโหนดที่นี่หรือในเครือข่ายของคุณ ยังส่งไปที่อยู่ในพื้นที่ รับผ่านลิงก์ และใช้ไฟล์ได้ โหนดในตัวทำงานต่อไป และเพียร์ของมันเป็นการตั้งค่าของตัวโหนดเอง';
+      'วิธีที่กระเป๋าเงินเชื่อมต่อเครือข่าย มาตรฐานเชื่อมต่อตรง เปิด Tor ได้ที่ ความเป็นส่วนตัว Tor เท่านั้นไม่เชื่อมต่อตรงเด็ดขาด ถ้าไม่มี Tor กระเป๋าเงินจะออฟไลน์และบอกที่แถบด้านข้าง ออฟไลน์ใช้เฉพาะคอมพิวเตอร์เครื่องนี้และเครือข่ายในพื้นที่ของคุณ โอนไฟล์ยังใช้ได้ผ่านโหนดที่ใช้อยู่ ถ้ามีโหนดที่นี่หรือในเครือข่ายของคุณ ยังส่งไปที่อยู่ในพื้นที่และรับผ่านลิงก์ได้ และยอดจะอัปเดต โหนดในตัวทำงานต่อไป และเพียร์ของมันเป็นการตั้งค่าของตัวโหนดเอง';
 
   @override
   String get deskSetAdvModeStandard => 'มาตรฐาน';
@@ -13982,11 +13465,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAdvTorOnlyNote =>
-      'Tor เท่านั้นจะปิดการรับผ่าน HTTP เพราะที่อยู่ธรรมดาจะเปิดเผยคอมพิวเตอร์เครื่องนี้';
+      'Tor เท่านั้นจะปิดการรับผ่าน ลิงก์ · HTTP เพราะที่อยู่ธรรมดาจะเปิดเผยคอมพิวเตอร์เครื่องนี้';
 
   @override
   String get deskSetAdvOfflineNote =>
-      'Epicbox, Tor และการตรวจสถานะหยุดชั่วคราว ถ้ามีโหนดบนคอมพิวเตอร์เครื่องนี้หรือในเครือข่ายของคุณ ตรวจยอดใหม่ ไฟล์ และลิงก์ไปที่อยู่ในพื้นที่ยังใช้ได้';
+      'Epicbox, Tor และการตรวจสถานะหยุดชั่วคราว โอนไฟล์ยังใช้ได้ผ่านโหนดที่ใช้อยู่ รวมถึงโหนดสาธารณะ ถ้ามีโหนดบนคอมพิวเตอร์เครื่องนี้หรือในเครือข่ายของคุณ ตรวจยอดใหม่และการส่งผ่านลิงก์ไปที่อยู่ในพื้นที่ก็ใช้ได้ด้วย';
 
   @override
   String get deskSetAdvNotInBuild => 'ไม่มีในรุ่นนี้';
@@ -14113,7 +13596,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get slInUseSwitchFirst => 'ใช้อยู่ ต้องเปลี่ยนก่อน';
 
   @override
-  String get slRestore => 'กู้คืนรายการสาธารณะ';
+  String get slRestore => 'กู้คืนเซิร์ฟเวอร์ที่นำออก';
 
   @override
   String slRemovedCount(int count) {
@@ -14126,7 +13609,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get slRestored => 'กู้คืนรายการสาธารณะแล้ว';
+  String get slRestored => 'กู้คืนเซิร์ฟเวอร์ที่นำออกแล้ว';
 
   @override
   String get slRelayWarning =>
@@ -14209,7 +13692,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskNetOpenAdvanced => 'เปิดขั้นสูง';
 
   @override
-  String get deskNetSendFileHint => 'ไฟล์ธุรกรรมยังใช้ได้';
+  String get deskNetSendFileHint => 'โอนไฟล์ยังใช้ได้';
 
   @override
   String get deskNetRecvOfflineText =>
@@ -14217,7 +13700,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskNetRecvWaitTorText =>
-      'การรับจะเริ่มเมื่อ Tor เชื่อมต่อ ไฟล์ธุรกรรมยังใช้ได้';
+      'การรับจะเริ่มเมื่อ Tor เชื่อมต่อ โอนไฟล์ยังใช้ได้';
 
   @override
   String get deskNetCantReceive => 'รับไม่ได้ตอนออฟไลน์';
@@ -14254,26 +13737,54 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txMethodsHeader => 'วิธีชำระเงิน';
 
   @override
-  String get txAlwaysOn => 'เปิดเสมอ';
+  String get txFamilyLinkLine =>
+      'ส่งตรงถึงกระเป๋าเงินอีกฝั่งขณะที่เปิดอยู่ทั้งสองฝั่ง';
+
+  @override
+  String get txFamilyDirectLine =>
+      'ส่งต่อกันเอง ไม่ต้องเชื่อมต่อระหว่างกระเป๋าเงิน';
+
+  @override
+  String get txLinkHttpLine =>
+      'จ่ายไปที่อยู่เว็บ รับเงินจากเครือข่าย Wi-Fi นี้';
+
+  @override
+  String get txLinkHttpHint =>
+      'ลิงก์ · HTTP จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) และให้โทรศัพท์เครื่องนี้มีที่อยู่ที่กระเป๋าเงินในเครือข่าย Wi-Fi เดียวกันจ่ายมาได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ไม่เข้ารหัสระหว่างทาง เข้าถึงจากอินเทอร์เน็ตหรือผ่านเน็ตมือถือไม่ได้ และจะปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และ รับ';
+
+  @override
+  String get txLinkTorLine =>
+      'จ่ายไปที่อยู่ onion รับเงินที่ที่อยู่ Tor ของโทรศัพท์เครื่องนี้';
+
+  @override
+  String get txLinkTorHint =>
+      'ลิงก์ · Tor จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่ onion และให้โทรศัพท์เครื่องนี้มีที่อยู่ Tor สำหรับรับเงิน ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ต้องใช้ Tor: สวิตช์ Tor ใน ความเป็นส่วนตัวและเครือข่ายส่งการเชื่อมต่อของกระเป๋าเงินผ่าน Tor สวิตช์นี้เพียงเปิดที่อยู่ เพิ่ม ลิงก์ · Tor ใน ส่ง และ รับ';
+
+  @override
+  String get txLinkTorNeedsTor =>
+      'ต้องใช้ Tor เปิดได้ที่ ความเป็นส่วนตัวและเครือข่าย';
+
+  @override
+  String get txLastMethodNotice => 'ต้องเปิดวิธีชำระเงินไว้อย่างน้อยหนึ่งวิธี';
 
   @override
   String get txEpicboxHint =>
-      'Epicbox จ่ายผ่านรีเลย์ กระเป๋าเงินอีกฝั่งจึงไม่ต้องเปิดอยู่ เปิดเสมอ';
+      'Epicbox จ่ายผ่านรีเลย์ กระเป๋าเงินอีกฝั่งจึงไม่ต้องเปิดอยู่ เมื่อปิด กระเป๋าเงินจะไม่เชื่อมต่อรีเลย์ใด ไม่มีการจ่ายผ่าน Epicbox ใบแจ้งหนี้ หรือการแจ้งเตือน วิธีอื่นยังใช้ได้';
 
   @override
   String get txDirectLine =>
-      'จ่ายไปที่อยู่ onion และเว็บ รับเงินที่ที่อยู่ Tor ของโทรศัพท์เครื่องนี้';
+      'จ่ายไปที่อยู่เว็บและ onion รับเงินตรงจากกระเป๋าเงินอื่น';
 
   @override
   String get txDirectHint =>
-      'ลิงก์ส่งไปยังกระเป๋าเงินอีกฝั่งโดยตรงที่ที่อยู่ onion หรือเว็บ และให้โทรศัพท์เครื่องนี้มีที่อยู่ Tor สำหรับรับเงิน กระเป๋าเงินอีกฝั่งต้องเปิดอยู่ และเครื่องนี้ก็เช่นกัน ต้องใช้ Tor เพิ่มลิงก์ใน ส่ง และ รับ';
+      'ลิงก์จ่ายตรงถึงกระเป๋าเงินอีกฝั่งที่ที่อยู่เว็บหรือ onion และให้โทรศัพท์เครื่องนี้รับเงินแบบเดียวกันได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง HTTP ใช้ได้ในเครือข่าย Wi-Fi นี้ Tor ต้องใช้ Tor เพิ่มลิงก์ใน ส่ง และ รับ';
 
   @override
   String get txFileLine => 'จ่ายหรือรับเงินด้วยไฟล์ที่คุณส่งต่อเอง';
 
   @override
   String get txFileHint =>
-      'ไฟล์สร้างไฟล์ธุรกรรมที่คุณส่งให้อีกฝ่ายด้วยวิธีใดก็ได้ (ข้อความ อีเมล สายเคเบิล) แล้วเขาส่งกลับมาหนึ่งไฟล์ ไม่ต้องมีการเชื่อมต่อระหว่างสองกระเป๋าเงิน เพิ่มไฟล์ใน ส่ง และ รับ';
+      'โอนไฟล์สร้างไฟล์ธุรกรรมที่คุณส่งให้อีกฝ่ายด้วยวิธีใดก็ได้ (ข้อความ อีเมล สายเคเบิล) แล้วเขาส่งกลับมาหนึ่งไฟล์ ไม่ต้องมีการเชื่อมต่อระหว่างสองกระเป๋าเงิน เพิ่มโอนไฟล์ใน ส่ง และ รับ';
 
   @override
   String get txStartHeader => 'การส่งเริ่มด้วย';
@@ -14330,6 +13841,72 @@ class AppLocalizationsTh extends AppLocalizations {
       'โหนดของคุณไม่มีเพียร์ รายการจะรออยู่ในพูลของโหนดจนกว่าจะเชื่อมต่อใหม่';
 
   @override
+  String get netOfflineNodeHint =>
+      'ใช้โหนดเพื่ออ่านเชนและส่ง หากต้องการความเป็นส่วนตัวสูงสุด ให้ใช้โหนดในพื้นที่';
+
+  @override
+  String get netOfflineNodeLine => 'ใช้โหนด';
+
+  @override
+  String get netBlockEpicboxOff => 'Epicbox ปิดอยู่ใน การตั้งค่า › ธุรกรรม';
+
+  @override
+  String netBlockMethodOff(String method) {
+    return '$method ปิดอยู่ใน ตั้งค่า › ธุรกรรม';
+  }
+
+  @override
+  String get txEpicboxLine =>
+      'จ่ายหรือรับเงินผ่านรีเลย์ กระเป๋าเงินอีกฝั่งปิดอยู่ได้';
+
+  @override
+  String get txEpicboxOffTitle => 'ปิด Epicbox หรือไม่';
+
+  @override
+  String txEpicboxOffPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'มี $count รายการกำลังรอการตอบกลับผ่าน Epicbox จะมาถึงเมื่อเปิด Epicbox อีกครั้ง',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txEpicboxOffAction => 'ปิด';
+
+  @override
+  String get pushNoticeOffEpicbox =>
+      'ปิดการแจ้งเตือนแล้ว การแจ้งเตือนต้องใช้ Epicbox';
+
+  @override
+  String get settingsPushNeedsEpicbox => 'ต้องใช้ Epicbox';
+
+  @override
+  String sendContactOnlyEpicbox(String name) {
+    return '$name มีเฉพาะที่อยู่ Epicbox';
+  }
+
+  @override
+  String sendContactOnlyMethod(String name, String method) {
+    return '$name มีเฉพาะที่อยู่สำหรับ $method';
+  }
+
+  @override
+  String get receiveEpicboxOffText =>
+      'รายการจากผู้ส่งจะรออยู่ที่รีเลย์จนกว่าจะเปิด Epicbox อีกครั้ง';
+
+  @override
+  String get receiveNoMethods => 'ไม่มีวิธีรับเงินที่เปิดอยู่';
+
+  @override
+  String get receiveNoMethodsBody => 'เปิดสักวิธีใน การตั้งค่า › ธุรกรรม';
+
+  @override
+  String get receiveNoMethodsButton => 'เปิดการตั้งค่า';
+
+  @override
   String get deskErrOfflineOnlyLocal => 'ออฟไลน์: เฉพาะที่อยู่ในพื้นที่';
 
   @override
@@ -14350,19 +13927,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetTxMethods => 'วิธีชำระเงิน';
 
   @override
-  String get deskSetTxAlwaysOn => 'เปิดเสมอ';
-
-  @override
   String get deskSetTxEpicboxHint =>
-      'จ่ายและรับเงินผ่านเซิร์ฟเวอร์ Epicbox การชำระเงินส่วนใหญ่ไปทางนี้ จึงเปิดเสมอ';
+      'จ่ายและรับเงินผ่านเซิร์ฟเวอร์ Epicbox การชำระเงินส่วนใหญ่ใช้ทางนี้ เมื่อปิด กระเป๋าเงินจะไม่เชื่อมต่อเซิร์ฟเวอร์ Epicbox ใด ไม่มีการจ่ายผ่าน Epicbox หรือใบแจ้งหนี้ วิธีอื่นยังใช้ได้';
 
   @override
   String get deskSetTxDirectHint =>
-      'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงิน ผ่าน HTTP หรือ Tor โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ เพิ่มลิงก์ใน ส่ง และเพิ่มที่อยู่ของมันใน รับ';
+      'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง และปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และที่อยู่ของมันใน รับ';
 
   @override
   String get deskSetTxFileHint =>
-      'จ่ายและรับเงินโดยส่งต่อไฟล์ธุรกรรม ไม่ต้องใช้เครือข่าย เพิ่มไฟล์ใน ส่ง และเพิ่มขั้นตอนเกี่ยวกับไฟล์ใน รับ';
+      'จ่ายและรับเงินโดยส่งต่อไฟล์ธุรกรรม ไม่ต้องใช้เครือข่าย เพิ่มโอนไฟล์ใน ส่ง และเพิ่มขั้นตอนเกี่ยวกับไฟล์ใน รับ';
 
   @override
   String get deskSetTxSend => 'ส่ง';
@@ -14376,4 +13950,1972 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendMethodHeader => 'วิธีชำระเงิน';
+
+  @override
+  String get sendRequestTitle => 'คำขอชำระเงิน';
+
+  @override
+  String get sendRequestCheck => 'ตรวจสอบจำนวนแล้วดำเนินการต่อ';
+
+  @override
+  String get sendRequestDismiss => 'ปิด';
+
+  @override
+  String get sendAmountFromCode => 'จำนวนตามโค้ด';
+
+  @override
+  String sendAmountCodeAsked(String amount) {
+    return 'โค้ดขอจำนวน $amount';
+  }
+
+  @override
+  String get sendCodeAmountInvalid => 'จำนวนในโค้ดนี้ไม่ถูกต้องและถูกข้ามไป';
+
+  @override
+  String get sendCodeAmountTooLarge => 'จำนวนในโค้ดนี้มากเกินไปและถูกข้ามไป';
+
+  @override
+  String get sendCodeTooLong => 'บางส่วนของโค้ดนี้ยาวเกินไปและถูกข้ามไป';
+
+  @override
+  String get payeeNameLabel => 'ชื่อที่ผู้รับเงินระบุ (ยังไม่ยืนยัน)';
+
+  @override
+  String get payeeNoteLabel => 'บันทึกจากผู้รับเงิน (ยังไม่ยืนยัน)';
+
+  @override
+  String get payeeUnverifiedTitle => 'ยังไม่ยืนยัน';
+
+  @override
+  String get payeeUnverifiedHint =>
+      'ชื่อและบันทึกถูกเขียนลงในโค้ดโดยผู้สร้างโค้ด ไม่มีใครตรวจสอบ ให้ตรวจสอบที่อยู่และจำนวน ไม่ใช่ชื่อ';
+
+  @override
+  String get sendNoteFromCodeHelper => 'มาจากโค้ด ผู้รับเห็นบันทึกนี้ด้วย';
+
+  @override
+  String get sendOriginQr => 'จาก QR Code';
+
+  @override
+  String get sendOriginLink => 'จากลิงก์';
+
+  @override
+  String get sendOriginPasted => 'วางมา';
+
+  @override
+  String get sendDirectHost => 'โฮสต์';
+
+  @override
+  String get sendPlainHttpRow => 'ไม่ได้เข้ารหัส (HTTP ธรรมดา)';
+
+  @override
+  String get scanNotEpicTitle => 'ไม่ใช่โค้ด Epic';
+
+  @override
+  String get scanNotEpicBody => 'นี่ไม่ใช่ที่อยู่ Epic หรือโค้ดชำระเงิน';
+
+  @override
+  String get scanBadAddress => 'ที่อยู่ในโค้ดนี้ไม่ถูกต้อง';
+
+  @override
+  String get scanWrongNetworkTitle => 'เครือข่ายอื่น';
+
+  @override
+  String get scanWrongNetworkBody =>
+      'ที่อยู่นี้เป็นของเครือข่าย Epic อื่น กระเป๋าเงินนี้จ่ายให้ไม่ได้';
+
+  @override
+  String get scanSlateTextBody => 'นี่คือข้อความของไฟล์ธุรกรรม ไม่ใช่ที่อยู่';
+
+  @override
+  String get commonOpen => 'เปิด';
+
+  @override
+  String get scanPairingTitle => 'ลิงก์จับคู่';
+
+  @override
+  String get scanPairingUnavailable => 'เวอร์ชันนี้ยังไม่รองรับการจับคู่';
+
+  @override
+  String get scanCodeTextLabel => 'ข้อความที่สแกนได้';
+
+  @override
+  String get scanCopied => 'คัดลอกแล้ว';
+
+  @override
+  String get linkWaitingPairingNotice => 'ได้รับลิงก์จับคู่';
+
+  @override
+  String get linkWaitingNotice => 'ได้รับลิงก์ชำระเงิน';
+
+  @override
+  String get linkFinishCurrentFirst => 'ทำรายการปัจจุบันให้เสร็จก่อน';
+
+  @override
+  String get deskSendToQrPayment =>
+      'โค้ดชำระด้วย QR ให้สแกนด้วย Epic Cash Mobile';
+
+  @override
+  String get deskSetRecvTorTitle => 'ลิงก์ · Tor: การรับ';
+
+  @override
+  String get deskSetRecvTorText =>
+      'ตรงจากกระเป๋าเงินอื่นที่ที่อยู่ Tor ของกระเป๋าเงินนี้ ขณะที่เปิดอยู่';
+
+  @override
+  String get deskSetTxTorHint =>
+      'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่ onion ผ่าน Tor โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง ต้องใช้ Tor: สวิตช์ Tor ใน ความเป็นส่วนตัว ส่งการเชื่อมต่อของกระเป๋าเงินผ่าน Tor สวิตช์นี้เพียงเปิดที่อยู่ เพิ่ม ลิงก์ · Tor ใน ส่ง และที่อยู่ของมันใน รับ';
+
+  @override
+  String get deskSetTxTorNeedsTor =>
+      'Tor ปิดอยู่ เปิดได้ที่ ความเป็นส่วนตัว เพื่อรับเงินที่ที่อยู่ Tor';
+
+  @override
+  String get deskSetTxLastMethod => 'ต้องเปิดวิธีชำระเงินไว้อย่างน้อยหนึ่งวิธี';
+
+  @override
+  String get deskRecvTorOffTitle => 'การรับผ่าน ลิงก์ · Tor ต้องใช้ Tor';
+
+  @override
+  String get deskRecvTorOffText =>
+      'ที่อยู่ Tor ใช้ได้ขณะเปิด Tor Tor คือสวิตช์ใน ตั้งค่า › ความเป็นส่วนตัว ซึ่งส่งการเชื่อมต่อของกระเป๋าเงินผ่าน Tor';
+
+  @override
+  String get deskSetupSaveFailedTitle => 'ไม่ได้บันทึกการตั้งค่า';
+
+  @override
+  String deskSetupSaveFailedText(String reason) {
+    return '$reason หากไม่บันทึก กระเป๋าเงินจะใช้การตั้งค่าที่เก็บไว้จนถึงตอนนี้ และเปลี่ยนได้ภายหลังในการตั้งค่า';
+  }
+
+  @override
+  String get deskSetupSkipSave => 'ดำเนินการต่อโดยไม่บันทึก';
+
+  @override
+  String get deskSetupResumeLead =>
+      'การตั้งค่าครั้งก่อนยังไม่เสร็จ กระเป๋าเงินอ่านบล็อกเชนและส่งธุรกรรมผ่านโหนด Epic';
+
+  @override
+  String deskErrProofContactsMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'รวมผู้ติดต่อ $count รายเข้ากับรายการที่มีอยู่',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsKnown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ผู้ติดต่อ $count รายบันทึกไว้แล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ข้ามผู้ติดต่อ $count ราย: ไม่มีที่อยู่ที่ใช้ได้',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskErrProofContactAddressesLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ไม่ได้เพิ่มที่อยู่ $count รายการ: ขัดกับผู้ติดต่อที่บันทึกไว้',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskErrProofContactsUnreadable =>
+      'อ่านผู้ติดต่อเดิมบางรายไม่ได้: สมุดที่อยู่เดิมเสียหาย';
+
+  @override
+  String get deskErrProofContactsFailed =>
+      'บันทึกผู้ติดต่อไม่ครบ: เขียนสมุดที่อยู่ไม่ได้';
+
+  @override
+  String get deskTxStatusSenderPosted => 'ผู้ส่งแจ้งว่าส่งแล้ว';
+
+  @override
+  String get deskTxNowSenderPosted =>
+      'ลงนามและส่งคืนแล้ว ผู้ส่งแจ้งว่าส่งเข้าเครือข่ายแล้ว รายการจะสำเร็จเมื่อบล็อกเชนยืนยัน';
+
+  @override
+  String get deskImpWrongTypePasted =>
+      'ข้อความที่วางไม่ใช่ธุรกรรม วางข้อความทั้งหมดที่ผู้ส่งให้มา หรือเลือกไฟล์ของผู้ส่ง';
+
+  @override
+  String get pairTitle => 'จับคู่';
+
+  @override
+  String pairWithName(String name) {
+    return 'จับคู่กับ $name';
+  }
+
+  @override
+  String get pairLead =>
+      'จับคู่กับอีกฝ่ายเพียงครั้งเดียว จากนั้นไฟล์การชำระเงินและใบแจ้งหนี้ระหว่างสองกระเป๋าเงินจะถูกปิดผนึก มีเพียงสองกระเป๋าเงินนี้ที่อ่านได้';
+
+  @override
+  String get pairInPerson => 'แบบพบตัว';
+
+  @override
+  String get pairInPersonHint => 'แสดงโค้ดของคุณและสแกนโค้ดของอีกฝ่าย';
+
+  @override
+  String get pairOnline => 'ออนไลน์';
+
+  @override
+  String get pairOnlineHint => 'ส่งลิงก์คำเชิญ หรืออ่านคำจับคู่ให้ฟัง';
+
+  @override
+  String get pairOfflineHint => 'คุณออฟไลน์อยู่ คำเชิญและคำตอบต้องส่งด้วยตนเอง';
+
+  @override
+  String get pairEnter => 'ใส่ลิงก์หรือคำ';
+
+  @override
+  String get pairEnterHint => 'วางลิงก์คำเชิญ หรือพิมพ์คำที่ได้รับ';
+
+  @override
+  String get pairNotPaired => 'ยังไม่จับคู่';
+
+  @override
+  String get pairNotPairedHint =>
+      'จับคู่เพื่อปิดผนึกไฟล์การชำระเงินและอนุญาตใบแจ้งหนี้';
+
+  @override
+  String get pairInPersonTitle => 'จับคู่แบบพบตัว';
+
+  @override
+  String get pairShowMyCode => 'แสดงโค้ดของฉัน';
+
+  @override
+  String get pairScanTheirs => 'สแกนโค้ดของอีกฝ่าย';
+
+  @override
+  String get pairShowCodeCaption =>
+      'ให้อีกฝ่ายสแกนโค้ดนี้ แล้วสแกนโค้ดของอีกฝ่าย';
+
+  @override
+  String get pairScanCaption =>
+      'สแกนทั้งสองฝ่าย การตรวจคำจะเปิดขึ้นเมื่ออ่านโค้ดครบทั้งสอง';
+
+  @override
+  String get pairScanPrompt => 'หันกล้องไปที่โค้ดของอีกฝ่าย';
+
+  @override
+  String get pairSeenAs => 'อีกฝ่ายจะเห็นคุณเป็น';
+
+  @override
+  String get pairUseWords => 'ใช้คำแทน';
+
+  @override
+  String get pairCameraDeniedTitle => 'ไม่ได้อนุญาตให้ใช้กล้อง';
+
+  @override
+  String get pairCameraDeniedBody => 'อนุญาตกล้องเพื่อสแกน หรือใช้คำแทน';
+
+  @override
+  String get pairOpenSettings => 'เปิดการตั้งค่า';
+
+  @override
+  String get pairWordsTitle => 'คำจับคู่';
+
+  @override
+  String get pairWordsLead =>
+      'อ่านคำเหล่านี้ให้อีกฝ่ายฟังตามลำดับ กระเป๋าเงินของอีกฝ่ายจะหาคำเชิญจากคำเหล่านี้';
+
+  @override
+  String get pairWordsGoodFor => 'ใช้ได้ 10 นาที';
+
+  @override
+  String get pairWordsLastMinute => 'เหลือไม่ถึงหนึ่งนาที';
+
+  @override
+  String get pairWordsFooter =>
+      'ใครก็ตามที่มีคำเหล่านี้ตอบคำเชิญนี้ได้จนกว่าจะหมดอายุ หลังจากนั้นให้ตรวจคำด้วยกัน';
+
+  @override
+  String get pairWordsNew => 'คำชุดใหม่';
+
+  @override
+  String get pairWordsCopy => 'คัดลอกคำ';
+
+  @override
+  String get pairWordsExpiredTitle => 'คำเหล่านี้หมดอายุแล้ว';
+
+  @override
+  String get pairWordsExpiredBody => 'สร้างชุดใหม่แล้วอ่านให้ฟังอีกครั้ง';
+
+  @override
+  String get pairWordsNeedEpicbox =>
+      'คำจับคู่ต้องใช้ Epicbox จึงไม่มีให้ใช้ตอนนี้';
+
+  @override
+  String pairWordsDesktopChip(String time) {
+    return 'คำ: เหลือ $time';
+  }
+
+  @override
+  String get pairEnterLead => 'วางลิงก์คำเชิญ หรือพิมพ์ห้าคำที่ได้รับ';
+
+  @override
+  String get pairEnterField => 'ลิงก์คำเชิญหรือคำ';
+
+  @override
+  String get pairEnterNotFound =>
+      'ไม่พบคำเชิญสำหรับคำเหล่านี้ ตรวจสอบอีกครั้ง หรือขอคำชุดใหม่';
+
+  @override
+  String get pairEnterTryAgain => 'ลองอีกครั้ง';
+
+  @override
+  String get pairEnterDesktopHint =>
+      'ลิงก์ที่วางหรือคำที่พิมพ์ใช้แทนการสแกนบนโทรศัพท์';
+
+  @override
+  String get pairCardCopy => 'คัดลอกลิงก์จับคู่ของฉัน';
+
+  @override
+  String get pairCardHint =>
+      'พบกันต่อหน้าโดยไม่มีกล้อง: กระเป๋าเงินแต่ละฝั่งวางลิงก์จับคู่ของอีกฝ่ายด้านบน';
+
+  @override
+  String pairCardBackTitle(String name) {
+    return 'ตอนนี้ส่งโค้ดของคุณให้ $name';
+  }
+
+  @override
+  String pairCardBackBody(String name) {
+    return 'วางลิงก์นี้ในช่อง ใส่ลิงก์หรือคำ ในกระเป๋าเงินของ $name จากนั้นตรวจคำด้วยกัน';
+  }
+
+  @override
+  String get pairEnterDesktopPlaceholder => 'วางลิงก์คำเชิญ หรือพิมพ์ห้าคำ';
+
+  @override
+  String get pairOnlineTitle => 'จับคู่ออนไลน์';
+
+  @override
+  String get pairOnlineLead =>
+      'ส่งคำเชิญผ่านช่องทางที่คุณใช้กับอีกฝ่ายอยู่แล้ว การจับคู่เสร็จเมื่อกระเป๋าเงินของอีกฝ่ายเปิดคำเชิญ';
+
+  @override
+  String get pairOnlineLeadByHand =>
+      'ส่งคำเชิญผ่านช่องทางที่คุณใช้กับอีกฝ่ายอยู่แล้ว คำตอบจะกลับมาทางเดียวกัน ให้วางไว้ที่ ใส่ลิงก์หรือคำ';
+
+  @override
+  String get pairExpiresIn => 'คำเชิญหมดอายุใน';
+
+  @override
+  String get pairExpiry1h => '1 ชั่วโมง';
+
+  @override
+  String get pairExpiry24h => '24 ชั่วโมง';
+
+  @override
+  String get pairExpiry7d => '7 วัน';
+
+  @override
+  String get pairWhatTheyReceive => 'สิ่งที่อีกฝ่ายได้รับ';
+
+  @override
+  String pairShareText(String name, String link, String date) {
+    return '$name ต้องการจับคู่กระเป๋าเงิน Epic Cash กับคุณ หมดอายุ $date\n\nเปิดใน Epic Cash:\n$link';
+  }
+
+  @override
+  String get pairShareWarning =>
+      'ใครก็ตามที่มีคำเชิญนี้จับคู่ในนามคุณได้จนกว่าจะหมดอายุ ส่งให้เฉพาะคนที่ตั้งใจเท่านั้น แล้วตรวจคำด้วยกัน';
+
+  @override
+  String get pairShareInvite => 'แชร์คำเชิญ';
+
+  @override
+  String get pairCopyInvite => 'คัดลอกคำเชิญ';
+
+  @override
+  String get pairUseWordsShort => 'ใช้คำ';
+
+  @override
+  String get pairInviteSentTitle => 'ส่งคำเชิญแล้ว';
+
+  @override
+  String pairInviteSentBody(String name) {
+    return 'การจับคู่เสร็จเมื่อกระเป๋าเงินของ $name เปิดคำเชิญ คุณออกจากหน้านี้ได้ คำเชิญจะอยู่ที่ ผู้ติดต่อ › คำเชิญที่รออยู่';
+  }
+
+  @override
+  String get pairCancelInvite => 'ยกเลิกคำเชิญ';
+
+  @override
+  String pairCancelInviteTitle(String name) {
+    return 'ยกเลิกคำเชิญถึง $name หรือไม่';
+  }
+
+  @override
+  String pairCancelInviteBody(String name) {
+    return 'หากกระเป๋าเงินของอีกฝ่ายเปิดภายหลัง จะเห็นว่า “$name ยกเลิกคำเชิญนี้แล้ว”';
+  }
+
+  @override
+  String pairIncomingTitle(String name) {
+    return 'จับคู่กับ $name หรือไม่';
+  }
+
+  @override
+  String get pairNameClaimed => 'ชื่อที่อีกฝ่ายเลือกเอง · ยังไม่ได้ตรวจ';
+
+  @override
+  String get pairNameClaimedShort => 'ชื่อที่อีกฝ่ายเลือกเอง';
+
+  @override
+  String pairCallsThemselves(String name) {
+    return 'เรียกตัวเองว่า “$name”';
+  }
+
+  @override
+  String pairIncomingBody(String name) {
+    return 'เมื่อจับคู่แล้ว ไฟล์การชำระเงินและใบแจ้งหนี้ระหว่างคุณกับ $name จะถูกปิดผนึก ขั้นต่อไปคือตรวจคำด้วยกัน';
+  }
+
+  @override
+  String pairIncomingAllowInvoices(String name) {
+    return 'อนุญาตให้ $name ขอให้ชำระเงิน';
+  }
+
+  @override
+  String get pairIncomingAllowHintDesktop =>
+      'เปิดใช้หลังจากคุณตรวจคำ ไม่มีการชำระใดๆ หากไม่มีรหัสผ่านกระเป๋าเงิน';
+
+  @override
+  String get pairIncomingAllowHint =>
+      'เปิดใช้หลังจากคุณตรวจคำ ไม่มีการชำระใดๆ หากไม่มี PIN ของคุณ';
+
+  @override
+  String get pairNotNow => 'ไว้ทีหลัง';
+
+  @override
+  String pairWaitingTitle(String name) {
+    return 'กำลังรอกระเป๋าเงินของ $name…';
+  }
+
+  @override
+  String get pairWaitingBody =>
+      'กระเป๋าเงินของอีกฝ่ายจะตอบเมื่อเปิดครั้งถัดไป คุณปิดหน้านี้ได้ การจับคู่ดำเนินต่อเบื้องหลัง และการตรวจคำจะปรากฏเมื่อเสร็จ';
+
+  @override
+  String get pairSendByHand => 'ส่งด้วยตนเอง';
+
+  @override
+  String get pairRelayUnreachableTitle => 'เชื่อมต่อรีเลย์ไม่ได้';
+
+  @override
+  String get pairRelayUnreachableBody => 'ส่งคำตอบด้วยตนเองหรือไม่';
+
+  @override
+  String get pairRelayUnreachableTor =>
+      'เชื่อมต่อรีเลย์ผ่าน Tor ไม่ได้ ส่งคำตอบด้วยตนเองหรือไม่';
+
+  @override
+  String get pairByHandTitle => 'ส่งด้วยตนเอง';
+
+  @override
+  String pairByHandLead(String name) {
+    return 'ส่งสิ่งนี้กลับไปยัง $name ทางช่องทางใดก็ได้ กระเป๋าเงินของอีกฝ่ายจะจับคู่ให้เสร็จเมื่อเปิด';
+  }
+
+  @override
+  String get pairByHandYourAnswer => 'คำตอบของคุณ';
+
+  @override
+  String pairByHandFooter(String name) {
+    return 'คำตอบถูกปิดผนึกสำหรับคำเชิญของ $name ไม่มีใครอื่นอ่านได้ และใช้ได้ครั้งเดียว';
+  }
+
+  @override
+  String pairConfirmByHandLead(String name) {
+    return 'ส่งสิ่งนี้กลับไปยัง $name กระเป๋าเงินของอีกฝ่ายจะแสดงการตรวจคำเมื่อเปิด';
+  }
+
+  @override
+  String get pairExpiredTitle => 'คำเชิญนี้หมดอายุแล้ว';
+
+  @override
+  String pairExpiredBody(String name) {
+    return 'ขอคำเชิญใหม่จาก $name';
+  }
+
+  @override
+  String get pairUsedTitle => 'คำเชิญนี้ถูกใช้แล้ว';
+
+  @override
+  String get pairUsedBody => 'ขอคำเชิญใหม่';
+
+  @override
+  String pairCancelledTitle(String name) {
+    return '$name ยกเลิกคำเชิญนี้แล้ว';
+  }
+
+  @override
+  String get pairCancelledBody => 'ไม่มีการบันทึกสิ่งใด';
+
+  @override
+  String pairNoAnswerTitle(String name) {
+    return 'ไม่มีคำตอบจาก $name';
+  }
+
+  @override
+  String get pairNoAnswerBody =>
+      'คำเชิญอาจถูกยกเลิก ขอคำเชิญใหม่ หรือจับคู่แบบพบตัว';
+
+  @override
+  String get pairChangedTitle => 'คำเชิญนี้ถูกเปลี่ยนระหว่างทาง';
+
+  @override
+  String pairChangedBody(String name) {
+    return 'ไม่มีการบันทึกสิ่งใด จับคู่อีกครั้งแบบพบตัว หรือด้วยคำเชิญใหม่จาก $name';
+  }
+
+  @override
+  String get pairNewerTitle => 'อัปเดต Epic Cash เพื่อเปิดสิ่งนี้';
+
+  @override
+  String get pairNewerInviteBody =>
+      'คำเชิญนี้สร้างโดยกระเป๋าเงินเวอร์ชันใหม่กว่า';
+
+  @override
+  String get pairNewerFileBody =>
+      'ไฟล์นี้ถูกปิดผนึกโดยกระเป๋าเงินเวอร์ชันใหม่กว่า';
+
+  @override
+  String get pairCheckForUpdates => 'ตรวจหาการอัปเดต';
+
+  @override
+  String pairSecondReplyTitle(String name) {
+    return 'มีคนอื่นตอบคำเชิญของ $name ด้วย ดูที่ คำเชิญที่รออยู่';
+  }
+
+  @override
+  String get pairAnsweredSameInvite => 'ตอบคำเชิญเดียวกัน · ไม่ได้บันทึก';
+
+  @override
+  String get sasTitle => 'ตรวจคำ';
+
+  @override
+  String sasLead(String name) {
+    return 'กระเป๋าเงินของ $name แสดงสี่คำเดียวกัน เปรียบเทียบทางโทรศัพท์หรือแบบพบตัว';
+  }
+
+  @override
+  String sasLeadExchange(String name) {
+    return 'หน้า $name แสดงสี่คำเดียวกัน เปรียบเทียบแล้วยืนยันทั้งสองฝั่ง';
+  }
+
+  @override
+  String sasLeadRecheck(String name) {
+    return 'กระเป๋าเงินของ $name แสดงคำเหล่านี้ที่ $name › ตรวจคำ เปรียบเทียบทางโทรศัพท์หรือแบบพบตัว';
+  }
+
+  @override
+  String get sasMatch => 'ตรงกัน';
+
+  @override
+  String get sasNoMatch => 'ไม่ตรงกัน';
+
+  @override
+  String get sasSkip => 'ข้ามไปก่อน';
+
+  @override
+  String get sasLater => 'ภายหลัง';
+
+  @override
+  String sasMatchedTitle(String name) {
+    return '$name ยืนยันแล้ว';
+  }
+
+  @override
+  String sasMatchedBody(String name) {
+    return 'นับจากนี้ ไฟล์การชำระเงินและใบแจ้งหนี้กับ $name จะถูกปิดผนึก';
+  }
+
+  @override
+  String get sasNoMatchTitle => 'คำไม่ตรงกัน';
+
+  @override
+  String get sasNoMatchBody =>
+      'อาจมีคนเปลี่ยนคำเชิญระหว่างทาง จะไม่เก็บสิ่งใดไว้ จับคู่อีกครั้งแบบพบตัว หรือด้วยคำเชิญใหม่';
+
+  @override
+  String get sasStopPairing => 'หยุดการจับคู่';
+
+  @override
+  String sasSkippedTitle(String name) {
+    return 'จับคู่กับ $name แล้ว';
+  }
+
+  @override
+  String sasSkippedBody(String name) {
+    return 'ไฟล์การชำระเงินกับ $name ถูกปิดผนึก ตรวจคำจากหน้าผู้ติดต่อของ $name เมื่อสะดวก ใบแจ้งหนี้จะรอจนกว่าจะตรวจ';
+  }
+
+  @override
+  String get sasCheckNow => 'ตรวจตอนนี้';
+
+  @override
+  String get sasAllowAfterMatch => 'เปิดใช้เมื่อคุณยืนยันว่าคำตรงกัน';
+
+  @override
+  String sasAllowInvoicesHint(String name) {
+    return 'กระเป๋าเงินของ $name ขอให้คุณชำระเงินได้ ไม่มีการชำระใดๆ หากไม่มี PIN ของคุณ';
+  }
+
+  @override
+  String get trustVerified => 'ยืนยันแล้ว';
+
+  @override
+  String get trustPaired => 'จับคู่แล้ว ยังไม่ยืนยัน';
+
+  @override
+  String get trustPairedShort => 'จับคู่แล้ว';
+
+  @override
+  String get trustKeysChanged => 'คีย์เปลี่ยน';
+
+  @override
+  String get trustSealed => 'ปิดผนึก';
+
+  @override
+  String trustSealedFor(String name) {
+    return 'ปิดผนึกสำหรับ $name';
+  }
+
+  @override
+  String get trustAllowsInvoices => 'อนุญาตใบแจ้งหนี้';
+
+  @override
+  String get contactTitle => 'ผู้ติดต่อ';
+
+  @override
+  String get contactAddresses => 'ที่อยู่';
+
+  @override
+  String get contactPairing => 'การจับคู่';
+
+  @override
+  String contactWordsChecked(String date) {
+    return 'ตรวจคำเมื่อ $date';
+  }
+
+  @override
+  String get contactCheckAgain => 'ตรวจอีกครั้ง';
+
+  @override
+  String get contactCheckWordsAgain => 'ตรวจคำอีกครั้ง';
+
+  @override
+  String get contactSealPayments => 'ปิดผนึกการชำระเงิน';
+
+  @override
+  String contactSealInfo(String name) {
+    return 'การชำระเงินและใบแจ้งหนี้กับ $name เข้ารหัสแบบต้นทางถึงปลายทาง มีเพียงกระเป๋าเงินของอีกฝ่ายที่อ่านได้';
+  }
+
+  @override
+  String contactSealInfoMore(String name) {
+    return 'เมื่อปิด ไฟล์การชำระเงินถึง $name จะไม่ปิดผนึก ใครที่ได้ไฟล์ก็อ่านได้ ปิดเฉพาะเมื่อกระเป๋าเงินของ $name เปิดไฟล์ที่ปิดผนึกไม่ได้';
+  }
+
+  @override
+  String get contactAllowInvoices => 'อนุญาตใบแจ้งหนี้';
+
+  @override
+  String contactAllowInfoDesktop(String name) {
+    return 'กระเป๋าเงินของ $name ส่งคำขอชำระเงินถึงคุณได้ แต่ละรายการรอที่ ใบแจ้งหนี้ ให้คุณอนุมัติและใส่รหัสผ่านกระเป๋าเงิน ไม่มีการชำระเอง';
+  }
+
+  @override
+  String contactAllowInfo(String name) {
+    return 'กระเป๋าเงินของ $name ส่งคำขอชำระเงินถึงคุณได้ แต่ละรายการรอที่ ใบแจ้งหนี้ ให้คุณอนุมัติและใส่ PIN ไม่มีการชำระเอง';
+  }
+
+  @override
+  String get contactAllowInfoMore =>
+      'อนุญาตได้เฉพาะผู้ติดต่อที่ยืนยันแล้ว การตรวจคำช่วยตัดโอกาสที่คำเชิญถูกสลับ';
+
+  @override
+  String get contactCheckWordsFirst => 'ตรวจคำก่อน';
+
+  @override
+  String get contactPausedUntilChecked => 'หยุดไว้จนกว่าคุณจะตรวจคำ';
+
+  @override
+  String contactDeliveredVia(String relay) {
+    return 'ส่งผ่าน $relay';
+  }
+
+  @override
+  String contactRelayDownTitle(String name) {
+    return 'รีเลย์ของ $name ไม่ตอบสนอง';
+  }
+
+  @override
+  String get contactRelayDownBody =>
+      'กำลังลองใหม่ คำขอและการชำระเงินจะรอจนกว่าจะตอบ ไม่มีสิ่งใดสูญหาย';
+
+  @override
+  String get contactPausedEpicboxOff => 'หยุดไว้ขณะปิด Epicbox';
+
+  @override
+  String get contactPausedEpicboxOffBody => 'ไฟล์ที่ปิดผนึกยังใช้ได้';
+
+  @override
+  String get contactRemovePairing => 'ลบการจับคู่';
+
+  @override
+  String contactRemovePairingTitle(String name) {
+    return 'ลบการจับคู่กับ $name หรือไม่';
+  }
+
+  @override
+  String contactRemovePairingBody(String name) {
+    return 'การชำระเงินและใบแจ้งหนี้ที่ปิดผนึกจาก $name จะหยุด ที่อยู่ยังอยู่ในผู้ติดต่อของคุณ';
+  }
+
+  @override
+  String get contactKeep => 'เก็บไว้';
+
+  @override
+  String get contactRemove => 'ลบ';
+
+  @override
+  String contactKeysChangedTitle(String name) {
+    return 'คีย์ของ $name เปลี่ยน';
+  }
+
+  @override
+  String get contactKeysChangedBody =>
+      'อาจหมายความว่าอีกฝ่ายใช้กระเป๋าเงินใบอื่นแล้ว หรือมีคนอื่นใช้ชื่อนี้ ตรวจคำอีกครั้ง';
+
+  @override
+  String get contactKeysChangedStatus => 'หยุดการปิดผนึกและใบแจ้งหนี้ไว้';
+
+  @override
+  String get contactKeysChangedPaused => 'หยุดการปิดผนึกและใบแจ้งหนี้ไว้';
+
+  @override
+  String get contactKeepOldKeys => 'ใช้คีย์เดิม';
+
+  @override
+  String get contactUseNewKeys => 'ใช้คีย์ใหม่';
+
+  @override
+  String contactKeysBack(String name) {
+    return 'คีย์ของ $name กลับมาแล้ว';
+  }
+
+  @override
+  String get contactKeysBackBody => 'ไม่มีอะไรเปลี่ยนสำหรับคุณ';
+
+  @override
+  String contactSealDegradedTitle(String name) {
+    return 'การชำระเงินครั้งล่าสุดถึง $name ไม่ได้ปิดผนึก';
+  }
+
+  @override
+  String contactSealDegradedBody(String name) {
+    return 'ครั้งถัดไปจะถามว่าปิดผนึกหรือไม่ การปิดผนึกจะเปิดเองอีกครั้งเมื่อกระเป๋าเงินของ $name ตอบแบบปิดผนึก';
+  }
+
+  @override
+  String get addrField => 'ที่อยู่';
+
+  @override
+  String addrFieldTyped(String type) {
+    return 'ที่อยู่ $type';
+  }
+
+  @override
+  String get addrAddAnother => 'เพิ่มที่อยู่อื่น';
+
+  @override
+  String addrOneFree(String type) {
+    return 'ยังเหลืออีกหนึ่งประเภท: $type';
+  }
+
+  @override
+  String addrDuplicateType(String name, String type) {
+    return '$name มีที่อยู่ประเภทนี้แล้ว ($type)';
+  }
+
+  @override
+  String get addrKeepOld => 'ใช้อันเดิม';
+
+  @override
+  String get addrReplace => 'แทนที่';
+
+  @override
+  String addrDesktopThird(String type) {
+    return 'วางที่อยู่ $type หรือเว้นว่างไว้';
+  }
+
+  @override
+  String get addrDesktopRule =>
+      'หนึ่งที่อยู่ต่อประเภท ช่องที่สามจะแสดงเฉพาะเมื่อยังมีประเภทว่าง';
+
+  @override
+  String get pendingTitle => 'คำเชิญที่รออยู่';
+
+  @override
+  String pendingRowHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'คำเชิญ $count รายการรอคำตอบ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pendingLink(String time) {
+    return 'ลิงก์ · หมดอายุใน $time';
+  }
+
+  @override
+  String pendingWords(String time) {
+    return 'คำจับคู่ · หมดอายุใน $time';
+  }
+
+  @override
+  String get pendingExpired => 'หมดอายุ';
+
+  @override
+  String get pendingInviteAgain => 'เชิญอีกครั้ง';
+
+  @override
+  String pendingWaitingConfirm(String time) {
+    return 'รออีกฝ่ายยืนยัน · $time';
+  }
+
+  @override
+  String get pendingPairedCheck => 'จับคู่แล้ว · ตรวจคำ';
+
+  @override
+  String get pendingEmpty =>
+      'ไม่มีคำเชิญที่รออยู่ คำเชิญจะแสดงที่นี่จนกว่ากระเป๋าเงินอีกฝ่ายจะตอบ';
+
+  @override
+  String get pendingShareAgain => 'แชร์อีกครั้ง';
+
+  @override
+  String get pendingShowWords => 'แสดงคำ';
+
+  @override
+  String get pendingCopyLink => 'คัดลอกลิงก์';
+
+  @override
+  String get invSetTitle => 'ใบแจ้งหนี้';
+
+  @override
+  String get invSetLead =>
+      'ผู้ติดต่อที่จับคู่แล้วซึ่งคุณอนุญาต ส่งคำขอชำระเงินถึงคุณได้ แต่ละรายการรอ PIN ของคุณที่ ใบแจ้งหนี้';
+
+  @override
+  String get invSetPaired => 'ผู้ติดต่อที่จับคู่แล้ว';
+
+  @override
+  String get invSetAllowed => 'อนุญาต';
+
+  @override
+  String get invSetOff => 'ปิด';
+
+  @override
+  String get invSetPairShop => 'จับคู่กับร้านค้าหรือศูนย์แลกเปลี่ยน';
+
+  @override
+  String get invSetEmpty =>
+      'ยังไม่มีผู้ติดต่อที่จับคู่ จับคู่กับร้านค้า ศูนย์แลกเปลี่ยน หรือบุคคล ตรวจคำ แล้วอนุญาตใบแจ้งหนี้ของอีกฝ่ายที่นี่';
+
+  @override
+  String get invSetPausedBody =>
+      'คำขอจะรออยู่บนรีเลย์ และมาถึงเมื่อเปิด Epicbox อีกครั้ง';
+
+  @override
+  String invSetSwitchedOff(String name) {
+    return 'ปิดใบแจ้งหนี้จาก $name แล้ว';
+  }
+
+  @override
+  String invSetDeclinedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ปฏิเสธคำขอที่ค้างอยู่ $count รายการแล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get invSetTimeToPay => 'ระยะเวลาชำระ';
+
+  @override
+  String invSetTimeToPayHint(int hours) {
+    return '$hours ชั่วโมง · ระยะเวลาที่ใบแจ้งหนี้ยังชำระได้';
+  }
+
+  @override
+  String get invoicesEmptyAction => 'ผู้ติดต่อที่จับคู่แล้ว';
+
+  @override
+  String get reqTitle => 'ตรวจสอบคำขอ';
+
+  @override
+  String reqRequests(String name) {
+    return '$name ขอ';
+  }
+
+  @override
+  String reqSealedSigned(String name) {
+    return 'ปิดผนึกสำหรับกระเป๋าเงินนี้และลงนามโดย $name';
+  }
+
+  @override
+  String get reqReference => 'เลขอ้างอิง';
+
+  @override
+  String reqPaidWaiting(String name) {
+    return 'ชำระแล้ว รอ $name ประกาศ';
+  }
+
+  @override
+  String get reqPaidWaitingBodyPerson =>
+      'ส่วนของคุณเสร็จแล้ว กระเป๋าเงินของอีกฝ่ายจะทำให้เสร็จและประกาศ รายการนี้จะปิดเอง';
+
+  @override
+  String get reqPaidWaitingBody =>
+      'ส่วนของคุณเสร็จแล้ว ศูนย์แลกเปลี่ยนจะทำให้เสร็จและประกาศ รายการนี้จะปิดเอง';
+
+  @override
+  String get reqTlPaid => 'ชำระแล้ว';
+
+  @override
+  String reqTlDelivered(String name) {
+    return 'ส่งถึงรีเลย์ของ $name แล้ว';
+  }
+
+  @override
+  String reqTlAnswerDelivered(String name) {
+    return 'ส่งคำตอบถึงรีเลย์ของ $name แล้ว';
+  }
+
+  @override
+  String reqTlPosted(String name) {
+    return 'ประกาศโดย $name';
+  }
+
+  @override
+  String get reqTlPostedHint => 'โดยปกติภายในไม่กี่นาที';
+
+  @override
+  String get reqTlConfirming => 'กำลังยืนยัน';
+
+  @override
+  String reqTlConfirmingHint(int n, int total) {
+    return 'ยืนยันแล้ว $n จาก $total ครั้ง';
+  }
+
+  @override
+  String get reqTlConfirmed => 'ยืนยันแล้ว';
+
+  @override
+  String reqTlWaiting(String time) {
+    return 'รอมา $time';
+  }
+
+  @override
+  String reqNotPostedTitle(String name) {
+    return '$name ยังไม่ได้ประกาศ';
+  }
+
+  @override
+  String get reqNotPostedBody =>
+      'ส่งอีกครั้งจะส่งการชำระเงินเดิมอีกรอบ ไม่สามารถชำระซ้ำสองครั้ง';
+
+  @override
+  String get reqSendAgain => 'ส่งอีกครั้ง';
+
+  @override
+  String reqUnreachableTitle(String name) {
+    return 'ยังติดต่อ $name ไม่ได้';
+  }
+
+  @override
+  String get reqUnreachableBody =>
+      'เงินของคุณปลอดภัย จะปลดล็อกหากไม่มีการประกาศ ระบบยังคงลองส่งต่อไป';
+
+  @override
+  String get reqRelayRetrying => 'รีเลย์ไม่ตอบสนอง · กำลังลองใหม่';
+
+  @override
+  String reqWithdrewTitle(String name) {
+    return '$name ถอนคำขอแล้ว';
+  }
+
+  @override
+  String get reqWithdrewBody => 'เงินของคุณปลดล็อกแล้ว ไม่มีการชำระใดๆ';
+
+  @override
+  String reqWithdrewUnpaid(String name) {
+    return '$name ถอนคำขอนี้แล้ว';
+  }
+
+  @override
+  String reqTwoSame(String name, int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$name ส่งคำขอ $amount EPIC จำนวน $count รายการภายใน 10 นาที ชำระทั้งหมดหรือไม่',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reqWithdrawalFrom(String name) {
+    return 'การถอนจาก $name';
+  }
+
+  @override
+  String reqReceivedWaiting(String name) {
+    return 'ได้รับแล้ว รอ $name ประกาศ';
+  }
+
+  @override
+  String get reqReceivedWaitingBody =>
+      'ไม่ต้องทำอะไร ศูนย์แลกเปลี่ยนจะประกาศ จากนั้นจะมีการยืนยันตามมา';
+
+  @override
+  String get reqNewTitle => 'คำขอใหม่';
+
+  @override
+  String get reqNewLead =>
+      'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ หรือบันทึกคำขอเป็นไฟล์สำหรับใครก็ได้';
+
+  @override
+  String get reqNewLeadContacts => 'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ';
+
+  @override
+  String get reqNewTo => 'ถึง';
+
+  @override
+  String get reqNewToHintContacts =>
+      'ผู้ติดต่อที่จับคู่แล้วซึ่งกระเป๋าเงินชำระคำขอได้';
+
+  @override
+  String get reqNoPayersContacts =>
+      'ยังไม่มีผู้ติดต่อที่จับคู่แล้วซึ่งชำระคำขอได้ จับคู่และตรวจคำกับอีกฝ่าย';
+
+  @override
+  String get reqNewToHint =>
+      'ผู้ติดต่อที่จับคู่แล้วซึ่งกระเป๋าเงินชำระคำขอได้ สำหรับคนอื่น ให้บันทึกคำขอเป็นไฟล์';
+
+  @override
+  String get reqNewSaveFile => 'บันทึกเป็นไฟล์';
+
+  @override
+  String get reqNewSend => 'ส่งคำขอ';
+
+  @override
+  String sendViaMailbox(String name) {
+    return 'ส่งผ่านกล่องรับของ $name';
+  }
+
+  @override
+  String sendViaMailboxHint(String relay) {
+    return 'ปิดผนึก ส่งผ่าน $relay';
+  }
+
+  @override
+  String sendSealedTitle(String name) {
+    return 'ปิดผนึกสำหรับ $name';
+  }
+
+  @override
+  String sendSealedBody(String name) {
+    return 'มีเพียงกระเป๋าเงินของ $name ที่เปิดไฟล์นี้ได้ ส่งด้วยวิธีใดก็ได้ แล้วเปิดไฟล์ที่อีกฝ่ายส่งกลับมา';
+  }
+
+  @override
+  String get sendSealOrPlainTitle => 'ปิดผนึกไฟล์นี้หรือไม่';
+
+  @override
+  String sendSealOrPlainBody(String name) {
+    return 'ไฟล์ล่าสุดถึง $name ไม่ได้ปิดผนึก ตอนนี้ค่าเริ่มต้นกลับเป็นปิดผนึก';
+  }
+
+  @override
+  String get sendSealedOption => 'ปิดผนึก';
+
+  @override
+  String sendSealedOptionHint(String name) {
+    return 'มีเพียงกระเป๋าเงินของ $name ที่อ่านได้';
+  }
+
+  @override
+  String get sendPlainOption => 'ไม่ปิดผนึก';
+
+  @override
+  String get sendPlainOptionHint => 'ใครที่มีไฟล์ก็อ่านได้';
+
+  @override
+  String sendCantOpenTitle(String name) {
+    return '$name เปิดไฟล์ที่ปิดผนึกไม่ได้หรือ';
+  }
+
+  @override
+  String get sendCantOpenBody =>
+      'ส่งแบบไม่ปิดผนึกจะส่งการชำระเงินเดิมอีกครั้งโดยไม่ปิดผนึก ยังคงเป็นการชำระเงินเดียว';
+
+  @override
+  String get sendAsPlain => 'ส่งแบบไม่ปิดผนึกแทน';
+
+  @override
+  String get sendAsPlainTitle => 'ส่งแบบไม่ปิดผนึกแทนหรือไม่';
+
+  @override
+  String get sendAsPlainBody =>
+      'ไฟล์จะไม่ถูกปิดผนึก ใครที่ได้ไฟล์จะอ่านจำนวนเงินและที่อยู่ในไฟล์ได้ เป็นการชำระเงินเดิม จึงชำระซ้ำสองครั้งไม่ได้';
+
+  @override
+  String get sendKeepSealed => 'คงการปิดผนึก';
+
+  @override
+  String get sendPlain => 'ส่งแบบไม่ปิดผนึก';
+
+  @override
+  String sendNotHeardTitle(String name) {
+    return 'ไม่มีข่าวจากกระเป๋าเงินของ $name มา 90 วัน';
+  }
+
+  @override
+  String sendNotHeardBody(String name) {
+    return '$name ต้องใช้ Epic Cash เพื่อเปิดไฟล์นี้';
+  }
+
+  @override
+  String get sendPlainShort => 'ส่งไม่ปิดผนึก';
+
+  @override
+  String get openSealedOtherTitle =>
+      'สิ่งนี้ปิดผนึกไว้สำหรับกระเป๋าเงินหรือการติดตั้งอื่น';
+
+  @override
+  String get openSealedOtherBody => 'เปิดที่นี่ไม่ได้ ขอให้ผู้ส่งส่งมาอีกครั้ง';
+
+  @override
+  String get openArrivedUnsealed => 'สิ่งนี้มาถึงโดยไม่ได้ปิดผนึก';
+
+  @override
+  String openArrivedUnsealedBody(String name) {
+    return '$name เลือกส่งไฟล์นี้แบบไม่ปิดผนึก';
+  }
+
+  @override
+  String noticePairingReplied(String name) {
+    return '$name ตอบคำเชิญของคุณแล้ว ตรวจคำด้วยกัน';
+  }
+
+  @override
+  String noticePairingConfirmed(String name) {
+    return 'จับคู่กับ $name แล้ว ตรวจคำด้วยกัน';
+  }
+
+  @override
+  String noticeRequest(String name, String amount) {
+    return '$name ขอ $amount EPIC ตรวจสอบได้ที่ ใบแจ้งหนี้';
+  }
+
+  @override
+  String noticeWithdrawal(String amount, String name) {
+    return 'ได้รับ $amount EPIC จาก $name รอการประกาศ';
+  }
+
+  @override
+  String noticeKeysChanged(String name) {
+    return 'คีย์ของ $name เปลี่ยน ตรวจคำอีกครั้งก่อนชำระ';
+  }
+
+  @override
+  String noticeKeyCheckRefused(String name) {
+    return '$name จับคู่ด้วยคีย์ใหม่แล้ว ตรวจคีย์เก่าไม่ได้ เพราะตรวจได้วันละครั้งและตรวจไปแล้ว';
+  }
+
+  @override
+  String noticeRelayDown(String name) {
+    return 'รีเลย์ของ $name ไม่ตอบสนอง กำลังลองใหม่';
+  }
+
+  @override
+  String noticeWithdrew(String name) {
+    return '$name ถอนคำขอแล้ว เงินของคุณปลดล็อกแล้ว';
+  }
+
+  @override
+  String get restoreUseContactsTitle => 'ใช้ผู้ติดต่อของคุณบนอุปกรณ์นี้หรือไม่';
+
+  @override
+  String restoreUseContactsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'การจับคู่ $count รายการในข้อมูลสำรองนี้เคยใช้บนอุปกรณ์อื่น อุปกรณ์อื่นของคุณควรหยุดใช้',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreUseHere => 'ใช้ที่นี่';
+
+  @override
+  String restorePairingsOnOtherDevice(int count) {
+    return '$count · บนอุปกรณ์อื่น';
+  }
+
+  @override
+  String get pairInviteSentBodyAnyone =>
+      'การจับคู่เสร็จเมื่อกระเป๋าเงินของอีกฝ่ายเปิดคำเชิญ คุณออกจากหน้านี้ได้ คำเชิญจะอยู่ที่ ผู้ติดต่อ › คำเชิญที่รออยู่';
+
+  @override
+  String get pairInvalidLink => 'นี่ไม่ใช่ลิงก์จับคู่';
+
+  @override
+  String get pairInvalidBody => 'ตรวจว่าคัดลอกลิงก์ครบทั้งหมด หรือขอลิงก์ใหม่';
+
+  @override
+  String get pairWrongNetworkBody =>
+      'สร้างโดยกระเป๋าเงินในเครือข่ายอื่น กระเป๋าเงินจับคู่กันได้เฉพาะในเครือข่ายเดียวกัน';
+
+  @override
+  String get pairOwnCode => 'นี่คือโค้ดของคุณเอง';
+
+  @override
+  String get pairOwnCodeBody => 'สแกนโค้ดบนโทรศัพท์อีกเครื่อง';
+
+  @override
+  String get pairUnnamedInvite => 'คำเชิญที่เปิดอยู่';
+
+  @override
+  String get pairSeenAsMissing => 'ใส่ชื่อที่อีกฝ่ายจะเห็น';
+
+  @override
+  String get pairSeenAsTooLong => 'ใช้ชื่อที่สั้นกว่านี้';
+
+  @override
+  String get pairSeenAsEdit => 'เปลี่ยนชื่อที่อีกฝ่ายจะเห็น';
+
+  @override
+  String get pairCodeLabel => 'โค้ดจับคู่ของคุณ';
+
+  @override
+  String get pairWordsLabel => 'คำจับคู่ของคุณ';
+
+  @override
+  String get pairWordsEnteredLabel => 'คำที่ใส่แล้ว';
+
+  @override
+  String pairWordSlot(int n) {
+    return 'คำที่ $n ยังไม่ได้ใส่';
+  }
+
+  @override
+  String get pairSuggestions => 'คำแนะนำ';
+
+  @override
+  String get pairCopied => 'คัดลอกแล้ว';
+
+  @override
+  String get pairPaste => 'วาง';
+
+  @override
+  String get pairInPersonDone => 'สแกนโค้ดแล้ว';
+
+  @override
+  String get pairEpicboxOffNotice =>
+      'หยุดไว้ขณะปิด Epicbox คำเชิญและคำตอบต้องส่งด้วยตนเอง';
+
+  @override
+  String get pairWaitingTitleShort => 'การจับคู่';
+
+  @override
+  String get pairClosed => 'ปิด';
+
+  @override
+  String get sasWordsLabel => 'สี่คำ';
+
+  @override
+  String sasDialogTitle(String name) {
+    return 'ตรวจคำกับ $name';
+  }
+
+  @override
+  String get contactMore => 'เพิ่มเติม';
+
+  @override
+  String get contactEdit => 'แก้ไข';
+
+  @override
+  String get contactDelete => 'ลบผู้ติดต่อ';
+
+  @override
+  String contactCopyAddress(String type) {
+    return 'คัดลอกที่อยู่ $type';
+  }
+
+  @override
+  String contactDeletePaired(String name) {
+    return 'การลบ $name จะลบการจับคู่ด้วย การชำระเงินและใบแจ้งหนี้ที่ปิดผนึกจากผู้ติดต่อนี้จะหยุด';
+  }
+
+  @override
+  String get contactNoAddresses => 'ไม่มีที่อยู่ที่บันทึกไว้';
+
+  @override
+  String addrRemove(String type) {
+    return 'ลบที่อยู่ $type';
+  }
+
+  @override
+  String get sendVia => 'ส่งผ่าน';
+
+  @override
+  String get invSetLeadDesktop =>
+      'ผู้ติดต่อที่จับคู่แล้วซึ่งคุณอนุญาต ส่งคำขอชำระเงินถึงกระเป๋าเงินนี้ได้ แต่ละรายการรอรหัสผ่านกระเป๋าเงินที่ ใบแจ้งหนี้';
+
+  @override
+  String get invSetRowAllowed => 'ยืนยันแล้ว · อนุญาต';
+
+  @override
+  String get invSetRowOff => 'ยืนยันแล้ว · ปิด';
+
+  @override
+  String get invSetRowCheckFirst => 'จับคู่แล้ว ยังไม่ยืนยัน · ตรวจคำก่อน';
+
+  @override
+  String invSetAllowFor(String name) {
+    return 'อนุญาตใบแจ้งหนี้จาก $name';
+  }
+
+  @override
+  String get reqNoPayers =>
+      'ยังไม่มีผู้ติดต่อที่จับคู่แล้วซึ่งชำระคำขอได้ จับคู่และตรวจคำกับอีกฝ่าย หรือบันทึกคำขอเป็นไฟล์';
+
+  @override
+  String get reqPickContact => 'เลือกผู้ติดต่อ';
+
+  @override
+  String get reqFileSaved => 'บันทึกคำขอเป็นไฟล์แล้ว';
+
+  @override
+  String reqSent(String name) {
+    return 'ส่งคำขอถึง $name แล้ว';
+  }
+
+  @override
+  String get reqFileTitle => 'คำขอชำระเงิน';
+
+  @override
+  String noticeOutboxStuck(String name) {
+    return 'ยังติดต่อ $name ไม่ได้ เงินของคุณปลอดภัย';
+  }
+
+  @override
+  String noticeTooMany(String name) {
+    return '$name ส่งคำขอมากเกินไป คำขอส่วนเกินถูกทิ้ง ปิดใบแจ้งหนี้ของผู้ติดต่อนี้หากยังเกิดขึ้นต่อ';
+  }
+
+  @override
+  String get noticeOpen => 'เปิด';
+
+  @override
+  String get noticeCheckWords => 'ตรวจคำ';
+
+  @override
+  String get noticeView => 'ดู';
+
+  @override
+  String get restorePairings => 'การจับคู่';
+
+  @override
+  String get pairingDesktopShowCodeLead =>
+      'ให้อีกฝ่ายสแกนโค้ดนี้ด้วยโทรศัพท์ หรืออ่านคำจับคู่ให้ฟัง';
+
+  @override
+  String get pairingDesktopInviteLead =>
+      'ส่งคำเชิญผ่านช่องทางที่คุณใช้กับอีกฝ่ายอยู่แล้ว การจับคู่เสร็จเมื่อกระเป๋าเงินของอีกฝ่ายเปิดคำเชิญ';
+
+  @override
+  String get pairingInviteOnline => 'เชิญออนไลน์';
+
+  @override
+  String pairSaveContactTitle(String name) {
+    return 'บันทึก $name ในผู้ติดต่อของคุณหรือไม่';
+  }
+
+  @override
+  String get pairSaveNewContact => 'บันทึกเป็นผู้ติดต่อใหม่';
+
+  @override
+  String pairAddToNamed(String name) {
+    return 'เพิ่มในผู้ติดต่อ $name';
+  }
+
+  @override
+  String get pairAddToAContact => 'เพิ่มในผู้ติดต่อ';
+
+  @override
+  String pairSavedAs(String name) {
+    return 'บันทึกเป็น $name แล้ว';
+  }
+
+  @override
+  String pairDurDays(int days, int hours) {
+    return '$days วัน $hours ชั่วโมง';
+  }
+
+  @override
+  String pairDurHours(int hours, int minutes) {
+    return '$hours ชั่วโมง $minutes นาที';
+  }
+
+  @override
+  String pairDurMinutes(int minutes) {
+    return '$minutes นาที';
+  }
+
+  @override
+  String get pairDurUnderMinute => 'ไม่ถึงหนึ่งนาที';
+
+  @override
+  String get pairBack => 'กลับ';
+
+  @override
+  String get pairNotInContacts => 'ไม่อยู่ในผู้ติดต่อ';
+
+  @override
+  String get pairAddToContacts => 'เพิ่มในผู้ติดต่อ';
+
+  @override
+  String get helpPairingSection => 'การจับคู่';
+
+  @override
+  String get helpPairingLede =>
+      'จับคู่ครั้งเดียว ไฟล์การชำระเงินและใบแจ้งหนี้กับผู้ติดต่อนั้นจะถูกปิดผนึก';
+
+  @override
+  String get helpPairWhatTitle => 'การจับคู่คืออะไร';
+
+  @override
+  String get helpPairWhatShort =>
+      'จับคู่กับอีกฝ่ายครั้งเดียว หลังจากนั้นไฟล์การชำระเงินและใบแจ้งหนี้ระหว่างสองกระเป๋าเงินจะถูกปิดผนึก';
+
+  @override
+  String get helpPairWhatP1 =>
+      'การจับคู่เชื่อมสองกระเป๋าเงินเพียงครั้งเดียว แบบพบตัวโดยสแกนโค้ดของกันและกัน หรือออนไลน์ด้วยลิงก์คำเชิญหรือคำจับคู่ห้าคำ แต่ละกระเป๋าเงินเก็บคีย์ที่สร้างขึ้นสำหรับผู้ติดต่อนั้นเท่านั้น และไม่มีข้อมูลใดส่งไปยังเซิร์ฟเวอร์ Epicbox';
+
+  @override
+  String get helpPairWhatP2 =>
+      'หลังจับคู่ ไฟล์การชำระเงินถึงผู้ติดต่อนั้นจะ**ปิดผนึก** มีเพียงกระเป๋าเงินของอีกฝ่ายที่เปิดได้ และไม่สามารถถูกเปลี่ยนหรือปลอมระหว่างทาง การชำระเงินผ่าน Epicbox ระหว่างบุคคลยังทำงานเหมือนเดิม';
+
+  @override
+  String get helpPairWhatStep1 =>
+      'เปิด [[ผู้ติดต่อ|Contacts]] แล้วเลือก **จับคู่**';
+
+  @override
+  String get helpPairWhatStep2 =>
+      'แบบพบตัว: แสดงโค้ดของคุณ สแกนโค้ดของอีกฝ่าย ออนไลน์: ส่งคำเชิญ หรืออ่านคำจับคู่ให้ฟัง';
+
+  @override
+  String get helpPairWhatStep3 => 'ตรวจคำด้วยกัน แล้วเลือก **ตรงกัน**';
+
+  @override
+  String get helpPairWhatP3 =>
+      'การจับคู่ต้องใช้ Epic Cash ทั้งสองฝั่ง ผู้ติดต่อที่ไม่ได้จับคู่ยังได้รับไฟล์การชำระเงินปกติและการชำระเงินผ่าน Epicbox';
+
+  @override
+  String get helpPairWhyTitle => 'ทำไมต้องตรวจคำ';
+
+  @override
+  String get helpPairWhyShort =>
+      'สี่คำนี้พิสูจน์ว่าการจับคู่ไปถึงกระเป๋าเงินที่ถูกต้อง ไม่ใช่คนที่อยู่ตรงกลาง';
+
+  @override
+  String get helpPairWhyP1 =>
+      'หลังจับคู่ ทั้งสองกระเป๋าเงินจะแสดงภาพและชื่อสี่รายการเดียวกัน ซึ่งมาจากคีย์ของทั้งสองกระเป๋าเงิน ดังนั้นการจับคู่ที่ถูกเปลี่ยนระหว่างทางจะแสดงคำต่างกันบนสองหน้าจอ';
+
+  @override
+  String get helpPairWhyP2 =>
+      'เปรียบเทียบทางโทรศัพท์หรือแบบพบตัว แล้วแตะ **ตรงกัน** ผู้ติดต่อจะเป็น **ยืนยันแล้ว** ส่วน **ข้ามไปก่อน** จะคงไว้เป็น **จับคู่แล้ว ยังไม่ยืนยัน** ไฟล์การชำระเงินยังปิดผนึก แต่ผู้ติดต่อจะส่งใบแจ้งหนี้ไม่ได้จนกว่าจะตรวจคำ';
+
+  @override
+  String get helpPairWhyP3 =>
+      'หากคำต่างกัน ให้แตะ **ไม่ตรงกัน** การจับคู่จะถูกทิ้งที่ฝั่งนี้ จับคู่อีกครั้งแบบพบตัว หรือด้วยคำเชิญใหม่';
+
+  @override
+  String get helpPairWhyP4 =>
+      'ชื่อของคำจะเป็นภาษาอังกฤษในทุกภาษา เพื่อให้คนสองคนที่ใช้กระเป๋าเงินคนละภาษายังเทียบกันได้';
+
+  @override
+  String get helpPairWordsTitle => 'คำจับคู่';
+
+  @override
+  String get helpPairWordsShort =>
+      'ภาพห้าภาพพร้อมชื่อใช้แทนลิงก์ได้เมื่อไม่มีอะไรให้สแกนหรือวาง';
+
+  @override
+  String get helpPairWordsP1 =>
+      'เมื่อกระเป๋าเงินหนึ่งไม่มีกล้อง หรือส่งคำเชิญเป็นลิงก์ไม่ได้ กระเป๋าเงินที่เชิญจะแสดงคำจับคู่ห้าคำ อีกฝ่ายพิมพ์ชื่อเหล่านั้นที่ **ใส่ลิงก์หรือคำ** ช่องจะเติมชื่อให้หลังพิมพ์ไม่กี่ตัวอักษร คำเหล่านี้ใช้ได้ 10 นาที';
+
+  @override
+  String get helpPairWordsP2 =>
+      'คำเหล่านี้ใช้หาคำเชิญเท่านั้น ใครที่มีคำเหล่านี้อยู่ในสถานะเดียวกับคนที่ได้รับลิงก์ หลังจากนั้นจึงต้องตรวจสี่คำด้วยกันตามปกติ';
+
+  @override
+  String get helpPairWordsP3 =>
+      'คำจับคู่ต้องใช้เซิร์ฟเวอร์ Epicbox ขณะปิด Epicbox ให้ส่งลิงก์คำเชิญแทน';
+
+  @override
+  String get helpPairInvTitle => 'ใบแจ้งหนี้จากผู้ติดต่อที่จับคู่แล้ว';
+
+  @override
+  String get helpPairInvShortDesktop =>
+      'มีเพียงผู้ติดต่อที่ยืนยันแล้วซึ่งคุณอนุญาตที่ขอให้คุณชำระเงินได้ แต่ละคำขอจะรอ รหัสผ่านกระเป๋าเงิน';
+
+  @override
+  String get helpPairInvShort =>
+      'มีเพียงผู้ติดต่อที่ยืนยันแล้วซึ่งคุณอนุญาตที่ขอให้คุณชำระเงินได้ แต่ละคำขอจะรอ PIN ของคุณ';
+
+  @override
+  String get helpPairInvP1 =>
+      'ร้านค้า ศูนย์แลกเปลี่ยน หรือบุคคลที่คุณจับคู่ด้วย ส่งคำขอชำระเงินได้หากคุณอนุญาต: **อนุญาตใบแจ้งหนี้** ที่หน้าผู้ติดต่อ หรือที่ [[การตั้งค่า › ใบแจ้งหนี้|Settings › Invoices]] สวิตช์นี้ใช้ได้เฉพาะผู้ติดต่อที่ยืนยันแล้ว';
+
+  @override
+  String get helpPairInvP2Desktop =>
+      'คำขอจะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวนเงิน และเลขอ้างอิง จะไม่มีการชำระจนกว่าคุณจะอนุมัติด้วยรหัสผ่านกระเป๋าเงิน คำขอไม่เคยเพิ่มเงินเข้ากระเป๋าเงินของคุณ';
+
+  @override
+  String get helpPairInvP2 =>
+      'คำขอจะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวนเงิน และเลขอ้างอิง จะไม่มีการชำระจนกว่าคุณจะอนุมัติด้วย PIN คำขอไม่เคยเพิ่มเงินเข้ากระเป๋าเงินของคุณ';
+
+  @override
+  String get helpPairInvP3 =>
+      'การปิดสวิตช์มีผลทันที คำขอใหม่จากผู้ติดต่อนั้นจะถูกทิ้ง และคำขอที่ค้างอยู่จะถูกปฏิเสธ';
+
+  @override
+  String get helpPairInvP4 =>
+      'ศูนย์แลกเปลี่ยนที่จับคู่กับคุณใช้วิธีนี้ในการฝากและถอน ฝาก: ศูนย์แลกเปลี่ยนขอ คุณอนุมัติ ศูนย์แลกเปลี่ยนประกาศ ถอน: ศูนย์แลกเปลี่ยนส่งการชำระเงิน กระเป๋าเงินของคุณตอบเอง ศูนย์แลกเปลี่ยนประกาศ';
+
+  @override
+  String get helpPairRestoreTitle => 'การกู้คืนทำอะไรบ้าง';
+
+  @override
+  String get helpPairRestoreShort =>
+      'การกู้คืนจากวลีกู้คืนพร้อมข้อมูลสำรองประวัติจะนำการจับคู่ทั้งหมดกลับมา หากไม่มีข้อมูลสำรอง การจับคู่ใหม่จะพบคีย์เดิม';
+
+  @override
+  String get helpPairRestoreP1 =>
+      'เมื่อมีข้อมูลสำรองประวัติ การกู้คืนจะนำการจับคู่ทั้งหมดกลับมาโดยไม่เปลี่ยน คีย์เดิม เครื่องหมายยืนยันแล้วเดิม การตั้งค่าเดิม ผู้ติดต่อจะไม่สังเกตเห็นอะไร';
+
+  @override
+  String get helpPairRestoreP2 =>
+      'หากไม่มีข้อมูลสำรอง การจับคู่จะหายไปจากกระเป๋าเงินนี้ แต่คีย์ไม่หาย เพราะมาจากวลีกู้คืน จับคู่อีกครั้งกับผู้ติดต่อที่ยังเก็บการจับคู่ไว้ แล้วกระเป๋าเงินของอีกฝ่ายจะพบคีย์เดิม และแจ้งว่าคีย์กลับมาแล้ว ผู้ติดต่อยังคงเครื่องหมายยืนยันแล้ว ในกระเป๋าเงินนี้ ปิดผนึกการชำระเงิน และ อนุญาตใบแจ้งหนี้ จะกลับเป็นค่าเริ่มต้น';
+
+  @override
+  String get helpPairRestoreP3 =>
+      'ผู้ติดต่อจะเห็น **คีย์เปลี่ยน** เฉพาะเมื่อวลีเป็นวลีอื่น ซึ่งอาจหมายถึงกระเป๋าเงินใบใหม่ หรือมีคนอื่นใช้ชื่อนี้ ตรวจคำอีกครั้งก่อนเชื่อถือ';
+
+  @override
+  String get helpPairRestoreP4 =>
+      'ใช้การจับคู่บนอุปกรณ์เดียวในแต่ละครั้ง ข้อมูลสำรองที่กู้คืนบนอุปกรณ์เครื่องที่สองจะถามก่อนใช้ผู้ติดต่อที่นั่น';
+
+  @override
+  String get pairNameForCode =>
+      'ใส่ชื่อที่อีกฝ่ายจะเห็น แล้วโค้ดของคุณจะแสดงที่นี่';
+
+  @override
+  String get pairYourNamePlaceholder => 'ชื่อของคุณ';
+
+  @override
+  String get restoreDone => 'กู้คืนประวัติแล้ว';
+
+  @override
+  String restoreDoneBody(int payments, int contacts, int pairings) {
+    return 'การชำระเงิน $payments รายการ ผู้ติดต่อ $contacts รายการ และการจับคู่ $pairings รายการกลับมาแล้ว';
+  }
+
+  @override
+  String get deskConPickForPairing =>
+      'การจับคู่จะเพิ่มไปยังผู้ติดต่อที่คุณเลือก';
+
+  @override
+  String txDetailsAcceptedAgoMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'รับเมื่อ $minutes นาทีที่แล้ว',
+      zero: 'รับเมื่อครู่นี้',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'รับเมื่อ $hours ชั่วโมงที่แล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsAcceptedAgoDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'รับเมื่อ $days วันที่แล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txDetailsCancelHold(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'ยกเลิกได้ในอีก $minutes นาที ถ้าผู้ส่งยังไม่เผยแพร่รายการ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txDetailsCancelOffered =>
+      'ยกเลิกเฉพาะเมื่อรายการไม่เข้าเลย กระเป๋าเงินจะตรวจสอบเครือข่ายก่อน';
+
+  @override
+  String get txDetailsCancelWhileReported =>
+      'ไม่มีตัวเลือกยกเลิกขณะที่ผู้ส่งรายงานว่าเผยแพร่แล้ว';
+
+  @override
+  String get txDetailsCancelRefusedOnNetwork =>
+      'ไม่ได้ยกเลิก เครือข่ายมีรายการนี้แล้ว รายการจะสำเร็จเมื่อบล็อกเชนยืนยัน';
+
+  @override
+  String get contactStar => 'ติดดาว';
+
+  @override
+  String get contactUnstar => 'เลิกติดดาว';
+
+  @override
+  String get contactStarred => 'ติดดาวแล้ว';
+
+  @override
+  String get contactsImport => 'นำเข้าผู้ติดต่อ';
+
+  @override
+  String get contactsExport => 'ส่งออกผู้ติดต่อ';
+
+  @override
+  String contactsExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ส่งออกผู้ติดต่อ $count รายแล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportTitle => 'นำเข้าผู้ติดต่อไหม';
+
+  @override
+  String contactsImportNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ผู้ติดต่อใหม่ $count ราย',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportMerged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ผู้ติดต่อที่มีอยู่ $count รายจะได้ที่อยู่หรือโน้ตเพิ่ม',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'มีอยู่แล้ว $count ราย',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ข้าม $count ราย: ไม่มีที่อยู่ที่กระเป๋าเงินนี้ส่งไปได้',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contactsImportOtherNet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ข้าม $count ราย: ที่อยู่ของเครือข่ายอื่น',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportKeeps => 'ผู้ติดต่อที่บันทึกไว้จะไม่ถูกเปลี่ยน';
+
+  @override
+  String get contactsImportDo => 'นำเข้า';
+
+  @override
+  String get contactsImportNothing => 'ไม่มีอะไรให้นำเข้า';
+
+  @override
+  String contactsImported(int added, int same) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'เพิ่มผู้ติดต่อ $added ราย',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      same,
+      locale: localeName,
+      other: 'มีอยู่แล้ว $same ราย',
+    );
+    return '$_temp0 $_temp1';
+  }
+
+  @override
+  String contactsImportedAdded(int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'เพิ่มผู้ติดต่อ $added รายแล้ว',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsImportNotFile => 'ไฟล์นี้ไม่ใช่ไฟล์ผู้ติดต่อ';
+
+  @override
+  String get contactsImportDamaged => 'อ่านไฟล์ไม่ได้ ไฟล์อาจเสียหาย';
+
+  @override
+  String get contactsImportNewer =>
+      'ไฟล์นี้สร้างจาก Epic Cash เวอร์ชันใหม่กว่า อัปเดตก่อนจึงจะนำเข้าได้';
+
+  @override
+  String get contactsImportEmpty => 'ไฟล์นี้ไม่มีผู้ติดต่อ';
+
+  @override
+  String get contactsImportAllOtherNet =>
+      'ผู้ติดต่อเหล่านี้เป็นของเครือข่ายอื่น ใช้ที่นี่ไม่ได้เลย';
+
+  @override
+  String get expPairing => 'การจับคู่';
+
+  @override
+  String get expPairingHint =>
+      'จับคู่ครั้งเดียวกับคนที่ชำระเงินกันบ่อย จากนั้นไฟล์การชำระเงินและใบแจ้งหนี้ระหว่างสองกระเป๋าเงินจะถูกปิดผนึก และผู้ติดต่อจะแสดงว่าจับคู่แล้ว เป็นฟีเจอร์ทดลอง: อาจยังเปลี่ยนแปลงได้';
+
+  @override
+  String get expInvoices => 'ใบแจ้งหนี้';
+
+  @override
+  String get expInvoicesHint =>
+      'ขอรับเงินจากผู้ติดต่อที่จับคู่แล้ว และอนุมัติใบแจ้งหนี้ที่ผู้ติดต่อที่จับคู่แล้วส่งมา ต้องเปิดการจับคู่ เป็นฟีเจอร์ทดลอง: อาจยังเปลี่ยนแปลงได้';
+
+  @override
+  String get expNeedsPairing =>
+      'ใบแจ้งหนี้ต้องใช้การจับคู่: เปิดใบแจ้งหนี้จะเปิดการจับคู่ด้วย ปิดการจับคู่จะปิดใบแจ้งหนี้ด้วย';
+
+  @override
+  String get expPairingOffTitle => 'การจับคู่เป็นฟีเจอร์ทดลอง';
+
+  @override
+  String get expPairingOffBody => 'เปิดได้ที่ การตั้งค่า › ขั้นสูง';
+
+  @override
+  String get expInvoicesOffTitle => 'ใบแจ้งหนี้เป็นฟีเจอร์ทดลอง';
+
+  @override
+  String get expInvoicesOffBody => 'เปิดได้ที่ การตั้งค่า › ขั้นสูง';
+
+  @override
+  String get expOpenAdvanced => 'เปิดขั้นสูง';
+
+  @override
+  String get contactNoAddressPaired => 'การชำระเงินผ่านการจับคู่';
+
+  @override
+  String get contactSendKeysChanged => 'ตรวจคำก่อนส่ง';
+
+  @override
+  String contactSendNoSealed(String name) {
+    return 'กระเป๋าของ $name ไม่รับการชำระเงินผ่านการจับคู่ ขอที่อยู่แทน';
+  }
+
+  @override
+  String sendRecipientPairing(String name) {
+    return 'ผ่านการจับคู่กับ $name';
+  }
+
+  @override
+  String get sendClearRecipient => 'ล้างผู้รับ';
+
+  @override
+  String get sendQueuedEpicboxOff =>
+      'Epicbox ปิดอยู่ การชำระเงินรออยู่ที่นี่และจะส่งออกเมื่อเปิด Epicbox อีกครั้ง';
+
+  @override
+  String get sendQueue => 'เข้าคิวการชำระเงิน';
+
+  @override
+  String get sendQueuedHeadline => 'การชำระเงินเข้าคิวแล้ว';
+
+  @override
+  String sendQueuedBody(String name) {
+    return 'จะส่งออกเมื่อเปิด Epicbox อีกครั้ง คำตอบของ $name จะกลับมาทางเดียวกัน';
+  }
+
+  @override
+  String txStatusWaitingFor(String name) {
+    return 'รอ $name';
+  }
+
+  @override
+  String txStepSentMailbox(String name) {
+    return 'ส่งผ่านกล่องรับของ $name แล้ว';
+  }
+
+  @override
+  String txStepAnswerFrom(String name) {
+    return 'คำตอบจาก $name';
+  }
+
+  @override
+  String txStepCollecting(String name) {
+    return 'กำลังตรวจกล่องรับของ $name';
+  }
+
+  @override
+  String deskTxStatusWaitingFor(String name) {
+    return 'รอ $name ลงนาม';
+  }
+
+  @override
+  String deskSendContactNoLink(String name) {
+    return '$name ไม่มีที่อยู่ Link';
+  }
+
+  @override
+  String get reqToFile => 'บันทึกเป็นไฟล์สำหรับใครก็ได้';
+
+  @override
+  String reqFileSummary(String amount) {
+    return 'ใครก็ตามที่เปิดไฟล์นี้ชำระ $amount ได้ คำตอบจะกลับมาเป็นไฟล์';
+  }
+
+  @override
+  String get reqSaveFile => 'บันทึกเป็นไฟล์';
+
+  @override
+  String get reqFileLead =>
+      'ส่งไฟล์นี้ให้คนที่ต้องชำระ กระเป๋าเงินของเขาจะตอบกลับเป็นไฟล์ เปิดไฟล์นั้นที่นี่เพื่อทำรายการให้เสร็จ';
+
+  @override
+  String get reqByFile => 'ผ่านไฟล์';
+
+  @override
+  String get reqToAnyone => 'ใครก็ได้ที่มีไฟล์';
+
+  @override
+  String get reqFileWaitingCard =>
+      'รอไฟล์ตอบกลับ เปิดได้จากรับเงินหรือแตะที่ไฟล์';
+
+  @override
+  String get reqFromFileTitle => 'คำขอชำระเงินจากไฟล์';
+
+  @override
+  String get reqFromFileWarn =>
+      'ไม่มีข้อมูลว่าใครสร้างคำขอนี้ ชำระเฉพาะเมื่อคุณรอคำขอนี้จากคนที่คุณรู้จัก';
+
+  @override
+  String get reqFileMessageLabel => 'ข้อความในไฟล์';
+
+  @override
+  String get reqApproveSaveAnswer => 'อนุมัติและบันทึกคำตอบ';
+
+  @override
+  String get reqNotNow => 'ไว้ทีหลัง';
+
+  @override
+  String get reqAnswerTitle => 'บันทึกคำตอบแล้ว';
+
+  @override
+  String get reqAnswerLead =>
+      'ส่งไฟล์นี้คืนให้คนที่ขอ เขาจะทำรายการให้เสร็จและส่งเข้าเครือข่าย';
+
+  @override
+  String get reqFileAlreadyPaid => 'คำขอนี้ชำระแล้ว';
+
+  @override
+  String get reqFileEnded => 'คำขอนี้สิ้นสุดแล้ว';
+
+  @override
+  String slateIncomingRequestAnswer(String amount) {
+    return 'คำตอบสำหรับคำขอชำระเงิน $amount ของคุณ';
+  }
+
+  @override
+  String get reqAnswerUnknown =>
+      'นี่เป็นคำตอบของคำขอที่กระเป๋าเงินนี้ไม่มีแล้ว';
+
+  @override
+  String get deskInvIssuerAnother => 'สร้างคำขออีกรายการ';
+
+  @override
+  String get deskImpOpenAnother => 'เปิดไฟล์อื่น';
+
+  @override
+  String get deskInvIssuerToAnyone => 'ใบแจ้งหนี้ถึงใครก็ได้ที่มีไฟล์';
 }

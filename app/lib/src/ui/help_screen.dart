@@ -13,6 +13,7 @@ import '../help/help_content.dart';
 import '../help/help_i18n.dart';
 import '../l10n.dart';
 import '../phone_tor.dart';
+import '../pairing_providers.dart' show pairingSupportedProvider;
 import '../providers.dart';
 import '../settings.dart';
 import 'common.dart';
@@ -32,19 +33,21 @@ import 'tour/phone_tour.dart';
 
 export '../help/help_content.dart' show HelpId;
 
-/// Days after which a send that was never completed cancels itself: the old core set a time
-/// to live of 20160 blocks, at one block a minute. The Send tracker's copy still quotes it.
-const int sendTtlDays = 14;
+/// Days after which a send that was never answered cancels itself: LEPIC gives every app send
+/// a limit of 1,440 blocks, a day at one block a minute, past which it neither finalizes nor
+/// posts it.
+const int sendTtlDays = 1;
 
 /// The key of the search field, for tests.
 const Key helpSearchKey = ValueKey('help-search');
 
 /// The topics this wallet shows in [lang], the help language: the shared set for the phone, the
-/// invoice topics when the wallet supports invoices, Tor only when the phone has it. A topic
+/// Pairing topics when the wallet pairs, Tor only when the phone has it. A topic
 /// [lang] has no translation of is English.
 List<HelpTopic> phoneHelpTopics(BuildContext context, WidgetRef ref, String lang) {
   final confirmations = confirmationsTargetOf(ref);
-  final invoices = ref.watch(sessionProvider)?.supportsInvoices ?? false;
+  // Pairing off (Settings › Advanced) reads as no pairing (pairingApiProvider).
+  final pairs = ref.watch(pairingSupportedProvider);
   final tor = ref.watch(phoneTorProvider.select(torShown));
   return [
     // The topics of a part Advanced hides go with it (Outputs).
@@ -52,19 +55,23 @@ List<HelpTopic> phoneHelpTopics(BuildContext context, WidgetRef ref, String lang
       localizedHelpTopics(lang, confirmations, platform: HelpPlatform.phone, tor: tor),
       AdvancedOptions.of(context),
     ),
-    if (invoices) ...invoiceHelpTopics(helpStrings(lang), confirmations, platform: HelpPlatform.phone),
+    if (pairs)
+      ...helpTopicsShown(
+        pairingHelpTopics(helpStrings(lang), platform: HelpPlatform.phone),
+        AdvancedOptions.of(context),
+      ),
   ];
 }
 
-/// The sections in [lang], in the order the index shows them: Invoices before "When something
+/// The sections in [lang], in the order the index shows them: Pairing before "When something
 /// goes wrong", and only when a topic uses it.
 List<HelpSection> _sectionsFor(List<HelpTopic> topics, String lang) {
   final l = helpStrings(lang);
   final used = topics.map((t) => t.section).toSet();
   final out = <HelpSection>[];
   for (final s in localizedHelpSections(lang)) {
-    if (s.id == 'trouble' && used.contains(invoiceHelpSection)) {
-      out.add((id: invoiceHelpSection, title: l.deskInvHelpTitle, lede: l.deskInvHelpLede, art: ''));
+    if (s.id == 'trouble' && used.contains(pairingHelpSection)) {
+      out.add((id: pairingHelpSection, title: l.helpPairingSection, lede: l.helpPairingLede, art: ''));
     }
     if (used.contains(s.id)) out.add(s);
   }
@@ -640,7 +647,7 @@ enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, sett
 const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   'Security': (HelpPhonePlace.security, {'Back up recovery phrase'}),
   'Privacy & network': (HelpPhonePlace.privacyNetwork, {'Tor Network', 'Node', 'Epicbox'}),
-  'Wallet': (HelpPhonePlace.wallet, {'Export history backup', 'Recheck balance', 'Invoice address and trusted services'}),
+  'Wallet': (HelpPhonePlace.wallet, {'Export history backup', 'Recheck balance', 'Invoices'}),
   'Transactions': (HelpPhonePlace.transactions, {'Send defaults'}),
   'Display': (HelpPhonePlace.display, <String>{}),
   'About': (HelpPhonePlace.about, <String>{}),
@@ -648,7 +655,7 @@ const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
 
 /// The sub-places of the screens Help names, under their first word.
 const _screenPlaces = <String, (HelpPhonePlace, Set<String>)>{
-  'Receive': (HelpPhonePlace.receive, {'File', 'QR Code'}),
+  'Receive': (HelpPhonePlace.receive, {'Direct · File', 'Direct · QR'}),
   'Send': (HelpPhonePlace.send, <String>{}),
   'Activity': (HelpPhonePlace.activity, <String>{}),
   'Outputs': (HelpPhonePlace.outputs, {'Manage outputs'}),
@@ -681,7 +688,12 @@ bool helpPlaceGoes(String place, {AdvancedPrefs? prefs}) {
   final to = helpPlaceDestination(place);
   if (to == null) return false;
   if (prefs == null) return true;
-  return to != HelpPhonePlace.outputs || prefs.has(AdvancedFeature.outputs);
+  return switch (to) {
+    HelpPhonePlace.outputs => prefs.has(AdvancedFeature.outputs),
+    // Invoices off (Settings › Advanced › Experimental): its places read as terms.
+    HelpPhonePlace.invoices => prefs.invoicesOn,
+    _ => !place.endsWith('› Invoices') || prefs.invoicesOn,
+  };
 }
 
 /// Goes to [place]: a shell tab closes Help; a screen or a Settings page opens over it.

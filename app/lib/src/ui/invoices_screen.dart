@@ -1,4 +1,4 @@
-/// Invoices from trusted services: home's entry with its badge, the list, and the
+/// Invoices from paired contacts the user allows (RFC 0002 11): home's entry with its badge, the list, and the
 /// notices for what the drains find. Paying is the review screen's, behind the PIN gate;
 /// nothing here pays. The list also holds the requests this wallet sent, and home's
 /// entry turns their events into notices.
@@ -12,12 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_log.dart';
 import '../contacts.dart';
 import '../errors.dart';
+import '../pairing_providers.dart';
 import '../l10n.dart';
 import '../providers.dart';
 import '../wallet_service.dart';
 import 'common.dart';
 import 'help_screen.dart' show HelpButton, HelpId;
 import 'invoice_request_screen.dart';
+import 'invoice_review_screen.dart';
 import 'invoice_rows.dart';
 import 'settings_invoices.dart';
 import 'theme/brand.dart';
@@ -50,15 +52,17 @@ String? invoiceMessageLine(String? message) {
   return '${String.fromCharCodes(chars.take(invoiceMessageMaxLength - 1))}…';
 }
 
-/// The service's name as the user gave it, matched on the sender's key. Never anything the
-/// invoice says about itself, and never the relay part of the address.
-String invoiceServiceName(
+/// The name of the contact whose pairing sent an invoice: the address-book name, else the
+/// name the contact chose. Never anything the invoice says about itself.
+String invoiceSenderName(
   AppLocalizations l,
-  List<TrustedService> services,
-  String senderAddress,
+  Iterable<PairingRecord> pairings,
+  Iterable<Contact> contacts,
+  String? pairingId,
 ) {
-  final label = serviceLabel(services, senderAddress)?.trim();
-  return label == null || label.isEmpty ? l.invoicesUnnamedService : label;
+  final r = pairings.where((p) => p.id == pairingId).firstOrNull;
+  final name = r == null ? '' : pairingName(r, contacts).trim();
+  return name.isEmpty ? l.invoicesUnnamedService : name;
 }
 
 /// `5 h 12 min left`, `12 min left`, or under a minute.
@@ -98,7 +102,7 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     super.initState();
     _lifecycle;
     ref.listenManual<WalletSession?>(
-      sessionProvider,
+      invoiceSessionProvider,
       (_, session) => _subscribe(session),
       fireImmediately: true,
     );
@@ -122,8 +126,8 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
   }
 
   Future<void> _drain() async {
-    final session = ref.read(sessionProvider);
-    if (!mounted || session == null || !session.supportsInvoices) return;
+    final session = ref.read(invoiceSessionProvider);
+    if (!mounted || session == null) return;
     try {
       await ref.read(pendingInvoicesProvider.notifier).refresh();
     } catch (_) {
@@ -140,9 +144,19 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
           level: level,
           action: open == null ? null : NoticeAction(l.homeNoticeView, open),
         );
+    // Who sent it, read before the list drops it.
+    final invoice = ref.read(pendingInvoicesProvider).value?.where((i) => i.slateId == event.slateId).firstOrNull;
+    switch (event.kind) {
+      // An open Invoices or Review screen shows it at once, not on its next visit: a new one
+      // listed, an ended one gone and its Approve off.
+      case InvoiceEventKind.received || InvoiceEventKind.withdrawn || InvoiceEventKind.expired || InvoiceEventKind.declined:
+        ref.read(pendingInvoicesProvider.notifier).reload().ignore();
+      default:
+        break;
+    }
     switch (event.kind) {
       case InvoiceEventKind.received:
-        view(l.invoiceNoticeReceived, NoticeLevel.info, _openInvoices);
+        view(l.invoiceNoticeReceived, NoticeLevel.info, () => _openInvoice(event.slateId));
       case InvoiceEventKind.posted:
         view(
           l.invoiceNoticePosted,
@@ -156,7 +170,16 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
             : await session.paidInvoice(slateId: event.slateId);
         if (!mounted) return;
         if (paid == null) {
-          view(l.invoiceNoticeWithdrawn, NoticeLevel.info, null);
+          // The sender by name, a person as much as a service.
+          view(
+            invoice == null
+                ? l.invoiceNoticeWithdrawn
+                : l.deskInvNoticeWithdrawn(
+                    invoiceSenderName(l, ref.read(pairingsProvider).value ?? const [], ref.read(contactsProvider).value ?? const [], invoice.pairingId),
+                  ),
+            NoticeLevel.info,
+            null,
+          );
         } else {
           // Cancel, which asks first, while the payment can still be cancelled; else the way
           // to its details.
@@ -187,6 +210,9 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         view(l.deskInvNoticeUnknownAnswer, NoticeLevel.warning, null);
       case InvoiceEventKind.receiveSuperseded:
         view(l.deskInvNoticeReceiveSuperseded, NoticeLevel.info, null);
+      // Not an invoice: home words it (paymentPostedProvider).
+      case InvoiceEventKind.paymentPosted:
+        break;
     }
   }
 
@@ -226,6 +252,7 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         final payer = payerName(
           ref.read(contactsProvider).value ?? const <Contact>[],
           event.payerAddress ?? '',
+          paired: event.pairingId == null ? null : ref.read(pairingNameProvider(event.pairingId!)),
         );
         notices.show(
           l.issuerNoticeBouncedFrom(payer),
@@ -240,6 +267,23 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     if (!mounted) return;
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const InvoicesScreen()));
+  }
+
+  /// The invoice [slateId] to review, from the fresh list; the list when it is not in it.
+  Future<void> _openInvoice(String slateId) async {
+    // The notice outlives home: a lock replaces it with the unlock screen.
+    if (!mounted) return;
+    List<PendingInvoice> list = const [];
+    try {
+      list = await ref.read(pendingInvoicesProvider.future);
+    } catch (_) {
+      // The list says why.
+    }
+    if (!mounted) return;
+    final invoice = list.where((i) => i.slateId == slateId).firstOrNull;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => invoice == null ? const InvoicesScreen() : InvoiceReviewScreen(invoice: invoice)),
+    );
   }
 
   /// The payment of [slateId] in home's list, reloaded once when the list lacks it.
@@ -314,8 +358,9 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionProvider);
-    if (session == null || !session.supportsInvoices) {
+    // Invoices off (Settings › Advanced) or none on this core: no entry, nothing drained.
+    final session = ref.watch(invoiceSessionProvider);
+    if (session == null) {
       return const SizedBox.shrink();
     }
     // Watched even when hidden: it is what drains the invoice address at start.
@@ -395,7 +440,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => const InvoiceRequestScreen()));
 
-  void _trustedServices() => Navigator.of(context).push(
+  void _pairedContacts() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => const InvoiceSettingsScreen()),
   );
 
@@ -404,8 +449,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final l = context.l10n;
     final t = context.tokens;
     final invoices = ref.watch(pendingInvoicesProvider);
-    final services =
-        ref.watch(trustedServicesProvider).value ?? const <TrustedService>[];
+    final pairings = ref.watch(pairingsProvider).value ?? const <PairingRecord>[];
     final now = ref.watch(invoiceClockProvider)();
     final hidden = amountDisplay(ref).hidden;
     final toPay = [
@@ -426,7 +470,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     Widget emptyState({
       required IconData icon,
       required String title,
-      required String caption,
+      required String? caption,
       required String action,
       required VoidCallback onAction,
     }) => EmptyState(
@@ -434,13 +478,15 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       message: title,
       action: Column(
         children: [
-          Text(
-            caption,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: t.dim),
-          ),
-          const SizedBox(height: 16),
+          if (caption != null) ...[
+            Text(
+              caption,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: t.dim),
+            ),
+            const SizedBox(height: 16),
+          ],
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: onAction,
@@ -454,17 +500,17 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       InvoicesSegment.toPay when invoices.hasValue && toPay.isEmpty => [
         emptyState(
           icon: Icons.receipt_long_outlined,
-          title: l.invoicesToPayEmpty,
-          caption: l.invoicesToPayEmptyCaption,
-          action: l.invoiceSettingsServicesTitle,
-          onAction: _trustedServices,
+          title: l.invoicesEmpty,
+          caption: null,
+          action: l.invoicesEmptyAction,
+          onAction: _pairedContacts,
         ),
       ],
       InvoicesSegment.toPay => [
         for (final invoice in toPay)
           InvoiceRow(
             invoice: invoice,
-            service: invoiceServiceName(l, services, invoice.senderAddress),
+            service: invoiceSenderName(l, pairings, contacts, invoice.pairingId),
             left: invoice.timeLeftAt(now),
             amount: shownEpic(l, invoice.amount, hidden: hidden),
           ),
@@ -482,7 +528,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         for (final request in requests)
           RequestRow(
             request: request,
-            payer: payerName(contacts, request.payerAddress),
+            payer: request.byFile
+                ? l.reqByFile
+                : payerName(
+                    contacts,
+                    request.payerAddress,
+                    paired: request.pairingId == null ? null : ref.watch(pairingNameProvider(request.pairingId!)),
+                  ),
             left: request.timeLeftAt(now),
             amount: shownEpic(l, request.amount, hidden: hidden),
           ),

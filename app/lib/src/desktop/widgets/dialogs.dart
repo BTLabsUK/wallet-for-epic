@@ -254,8 +254,11 @@ class EDrawer extends StatelessWidget {
   }
 }
 
-/// A toast at the bottom right: icon, title, one line. Use [showEToast].
-void showEToast(BuildContext context, String title, {String? text, ETone tone = ETone.ok}) {
+/// A toast at the bottom right: icon, title, one line. Use [showEToast]. [tone] has no default,
+/// so a failure never borrows the success tick: [ETone.risk] for errors, [ETone.warn] for refusals
+/// and cautions, [ETone.ok] or [ETone.gold] for done, [ETone.info] or [ETone.neutral] for notes.
+/// [action] is the next step (a button that closes the toast first); it stays longer.
+void showEToast(BuildContext context, String title, {String? text, required ETone tone, ({String label, VoidCallback run})? action}) {
   final c = context.dc;
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
@@ -264,7 +267,8 @@ void showEToast(BuildContext context, String title, {String? text, ETone tone = 
     ETone.risk => c.risk,
     ETone.warn => c.warn,
     ETone.info => c.info,
-    _ => c.accentText,
+    ETone.neutral => c.dim,
+    ETone.gold => c.accentText,
   };
   final shown = messenger.showSnackBar(
     SnackBar(
@@ -272,14 +276,23 @@ void showEToast(BuildContext context, String title, {String? text, ETone tone = 
       width: 380.u,
       backgroundColor: c.s4,
       elevation: 6,
-      duration: const Duration(seconds: 4),
+      duration: Duration(seconds: action == null ? 4 : 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Rad.sm),
         side: BorderSide(color: c.lineStrong),
       ),
       content: Row(
         children: [
-          Icon(tone == ETone.risk ? EIcons.error : EIcons.okCircle, size: Ctl.icon, color: color),
+          Icon(
+            switch (tone) {
+              ETone.risk => EIcons.error,
+              ETone.warn => EIcons.alert,
+              ETone.info || ETone.neutral => EIcons.info,
+              ETone.ok || ETone.gold => EIcons.okCircle,
+            },
+            size: Ctl.icon,
+            color: color,
+          ),
           SizedBox(width: Sp.x3),
           Expanded(
             child: Column(
@@ -298,6 +311,17 @@ void showEToast(BuildContext context, String title, {String? text, ETone tone = 
               ],
             ),
           ),
+          if (action != null) ...[
+            SizedBox(width: Sp.x3),
+            EButton(
+              label: action.label,
+              size: EBtnSize.sm,
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                action.run();
+              },
+            ),
+          ],
         ],
       ),
     ),
@@ -313,7 +337,9 @@ void showEToast(BuildContext context, String title, {String? text, ETone tone = 
   ProviderSubscription<DeskLocation>? sub;
   sub = container.listen(deskNavProvider, (prev, next) {
     if (prev?.route != next.route) {
-      shown.close();
+      // Every toast of the screen goes, the queued ones too: closing a queued one by its
+      // controller is not allowed.
+      messenger.clearSnackBars();
       sub?.close();
       sub = null;
     }

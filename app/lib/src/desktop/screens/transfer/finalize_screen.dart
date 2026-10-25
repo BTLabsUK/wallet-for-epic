@@ -1,21 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../network_gate.dart' show NetBlock;
+import '../../data/api.dart' show DeskWalletApi;
 import '../../data/files.dart';
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import 'file_panels.dart';
-import '../settings/settings_advanced.dart' show openAdvanced;
 
 /// Argument of the Finalize route: [done] opens on the posted transaction, [error] on a
 /// refused file.
 class FinalizeArgs {
-  const FinalizeArgs({this.done = false, this.error});
+  const FinalizeArgs({this.done = false, this.error, this.text});
 
   final bool done;
   final FinalizeError? error;
+
+  /// An answer's text pasted into Send: finalized at once, as a chosen file is.
+  final String? text;
 }
 
 /// Why a response file was not finalized.
@@ -40,6 +44,13 @@ enum FinalizeError {
   };
 }
 
+/// A refusal of a request's answer (DESIGN §3.4), shown in its own words.
+bool _requestRefusal(DeskError e) => {
+  englishStrings.reqAnswerUnknown,
+  englishStrings.reqFileEnded,
+  englishStrings.reqFileAlreadyPaid,
+}.contains(e.message);
+
 class FinalizeScreen extends ConsumerStatefulWidget {
   const FinalizeScreen({super.key, this.arg});
 
@@ -55,32 +66,52 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
   int _txId = 38;
   FinalizeError? _error;
 
+  /// The wallet's own reason, under a failed finalize (an answer to a request that ended).
+  DeskError? _detail;
+
+  /// The posted transaction, when it finished one of this wallet's requests.
+  Tx? _request;
+
   @override
   void initState() {
     super.initState();
     final a = widget.arg;
     _done = a is FinalizeArgs && a.done;
     if (a is FinalizeArgs) _error = a.error;
+    final text = a is FinalizeArgs ? a.text : null;
+    if (text != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_finalize((api) => api.finalizeText(text)));
+      });
+    }
   }
 
   Future<void> _pick() async {
     final files = ref.read(deskFilesProvider);
     final path = files == null ? 'invoice_0042.response.slate' : await files.pickSlate(title: context.l10n.deskFinPickTitle);
     if (path == null || !mounted) return;
+    await _finalize((api) => api.finalizeFile(path));
+  }
+
+  Future<void> _finalize(Future<Tx> Function(DeskWalletApi api) run) async {
     setState(() {
       _busy = true;
       _error = null;
+      _detail = null;
+      _request = null;
     });
     try {
-      final tx = await ref.read(deskApiProvider).finalizeFile(path);
+      final tx = await run(ref.read(deskApiProvider));
       if (!mounted) return;
       setState(() {
         _txId = tx.id;
         _done = true;
+        _request = tx.isInvoice && tx.direction == TxDirection.received ? tx : null;
       });
-      showEToast(context, context.l10n.deskFinPosted);
+      showEToast(context, context.l10n.deskFinPosted, tone: ETone.ok);
     } on DeskError catch (e) {
       if (mounted) {
+        _detail = e;
         setState(() => _error = switch (e.message) {
           'File not readable' => FinalizeError.unreadable, // l10n-ok: DeskError.message is the English key
           'Not a transaction file' => FinalizeError.wrongType, // l10n-ok
@@ -100,7 +131,8 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
     final nav = ref.read(deskNavProvider.notifier);
     final ts = context.ts;
     final l = context.l10n;
-    final block = ref.watch(deskFileBlockProvider);
+    // Offline on a node that is not local: the file still runs, through that node.
+    final offlineNode = ref.watch(deskOfflineUsesNodeProvider);
     return EPage(
       title: l.deskFinTitle,
       width: EPageWidth.narrow,
@@ -114,20 +146,21 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
             icon: EIcons.info,
           ),
           SizedBox(height: Sp.x5),
-          if (block != NetBlock.none) ...[
+          if (offlineNode) ...[
             ENotice(
-              key: const ValueKey('file-net-blocked'),
-              title: netBlockReason(l, block)!,
-              tone: ETone.warn,
-              icon: EIcons.lanOff,
-              actions: [EButton(label: l.deskNetOpenAdvanced, size: EBtnSize.inline, onPressed: () => openAdvanced(ref))],
+              key: const ValueKey('file-offline-node'),
+              title: l.advHomeOffline,
+              text: l.netOfflineNodeHint,
+              tone: ETone.info,
+              icon: EIcons.info,
             ),
             SizedBox(height: Sp.x5),
           ],
           if (_error != null) ...[
             ENotice(
               title: _error!.title(l),
-              text: _error!.text(l),
+              // A refused answer to a request says why in the request's words (DESIGN §3.4).
+              text: _error == FinalizeError.failed && _detail != null && _requestRefusal(_detail!) ? _detail!.text(l) : _error!.text(l),
               tone: ETone.risk,
               icon: EIcons.error,
               actions: [if (_error == FinalizeError.notPosted) EButton(label: l.deskFinTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _busy ? null : _pick)],
@@ -137,7 +170,9 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
           if (_done)
             ResultPanel(
               title: l.deskFinPosted,
-              text: l.deskFinPostedText,
+              text: _request == null
+                  ? l.deskFinPostedText
+                  : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${l.deskFinPostedText}',
               actions: [
                 EButton.primary(label: l.deskFinAnother, icon: EIcons.fileUp, onPressed: () => setState(() => _done = false)),
                 EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _txId)),
@@ -160,7 +195,7 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
               title: l.deskFinChoose,
               text: l.deskFinChooseText,
               buttonLabel: l.deskFinChooseFile,
-              onPick: block == NetBlock.none ? _pick : null,
+              onPick: _pick,
             ),
         ],
       ),

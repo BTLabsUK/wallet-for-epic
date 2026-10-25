@@ -280,12 +280,12 @@ void main() {
       final s = await openSession();
       expect(s.supportsInvoices, false);
       await expectLater(
-        s.invoiceAddress(),
+        s.drainInvoices(),
         throwsA(
           isA<WalletError>().having(
             (e) => e.message,
             'message',
-            invoicesUnsupported('invoiceAddress').message,
+            invoicesUnsupported('drainInvoices').message,
           ),
         ),
       );
@@ -606,10 +606,14 @@ void main() {
       expect(await s.contacts(), [saved]);
       await expectLater(
         s.saveContact(
-          contact: const Contact(id: '', name: '', address: ''),
+          contact: Contact(id: '', name: '', address: ''),
         ),
         throwsKind(WalletErrorKind.invalidArgument),
       );
+      await s.setFavouriteContact(id: saved.id, favourite: true);
+      expect(await s.favouriteContacts(), [saved.id]);
+      await s.setFavouriteContact(id: saved.id, favourite: false);
+      expect(await s.favouriteContacts(), isEmpty);
       await s.deleteContact(id: saved.id);
       expect(await s.contacts(), isEmpty);
     });
@@ -654,31 +658,10 @@ void main() {
 
     test('invoices the wallet pays', () async {
       final s = await openSession();
-      final index = session.invoiceHistory.invoiceIndex;
-      expect(
-        await s.invoiceAddress(),
-        FakeWalletSession.fakeInvoiceAddress(index),
-      );
-      expect(
-        await s.rotateInvoiceAddress(),
-        FakeWalletSession.fakeInvoiceAddress(index + 1),
-      );
-      expect(session.invoiceHistory.invoiceIndex, index + 1);
-      expect(await s.invoiceAddressIndex(), index + 1);
-      final added = await s.addTrustedService(
-        address: serviceAddress,
-        label: 'Shop',
-      );
-      expect(added.since, isNotNull, reason: 'the date it was trusted crosses too');
-      expect(
-        added,
-        TrustedService(address: serviceAddress, label: 'Shop', since: added.since),
-      );
-      expect(await s.trustedServices(), [added]);
-      await expectLater(
-        s.addTrustedService(address: 'bad', label: 'x'),
-        throwsKind(WalletErrorKind.invalidArgument),
-      );
+      // Invoices park only from a verified paired contact with Allow invoices on.
+      final shop = session.pairing.seedPaired(name: 'Shop', allowInvoices: true, paymentsAddress: serviceAddress);
+      expect((await s.pairing.pairingForContact('none')), isNull);
+      expect([for (final p in await s.pairing.pairings()) p.id], [shop.id]);
 
       final events = <InvoiceEvent>[];
       final sub = s.invoiceEvents().listen(events.add);
@@ -705,6 +688,7 @@ void main() {
           message: 'order 7',
           receivedAt: now,
           expiresAt: now.add(const Duration(hours: 24)),
+          pairingId: shop.id,
         ),
       );
       await expectLater(
@@ -734,6 +718,14 @@ void main() {
       expect(await s.paidInvoice(slateId: 'none'), isNull);
       await s.declineInvoice(slateId: 'inv2');
       expect(session.declinedInvoices, ['inv2']);
+      // A request read from a file: paid for its own amount only; the answer comes back.
+      final file = await session.pairing.requestFile(amount: BigInt.from(300));
+      await expectLater(
+        s.payRequestFile(slateJson: file.json, amount: BigInt.one),
+        throwsKind(WalletErrorKind.amountMismatch),
+      );
+      final answer = await s.payRequestFile(slateJson: file.json, amount: BigInt.from(300));
+      expect(answer, session.paidRequestFiles[file.slateId]);
       await settle();
       expect(events.map((e) => (e.kind, e.slateId)), [
         (InvoiceEventKind.received, 'inv1'),
@@ -742,8 +734,77 @@ void main() {
       ]);
       await sub.cancel();
 
-      await s.removeTrustedService(address: serviceAddress);
-      expect(await s.trustedServices(), isEmpty);
+      expect(await s.pairing.setAllowInvoices(shop.id, false), 0);
+      expect((await s.pairing.pairing(shop.id))!.allowInvoices, isFalse);
+    });
+
+    test('pairing crosses the wire, events too', () async {
+      final s = await openSession();
+      expect(s.pairing.supported, isTrue);
+      final events = <PairingEvent>[];
+      final sub = s.pairing.events().listen(events.add);
+      await settle();
+      final invite = await s.pairing.makeInvite(name: 'the owner', expiry: const Duration(hours: 24), label: 'Anna');
+      expect(invite.state, PairingState.pendingInvite);
+      expect(invite.inviteLink, isNotNull);
+      session.pairing.answerInvite(invite.id, name: 'Anna');
+      await settle();
+      expect(events.map((e) => e.kind), contains(PairingEventKind.replied));
+      final paired = (await s.pairing.pairing(invite.id))!;
+      expect(paired.state, PairingState.paired);
+      expect(paired.sas, hasLength(sasWordCount));
+      final verified = await s.pairing.checkWords(invite.id, PairingCheck.match);
+      expect(verified!.state, PairingState.verified);
+      expect((await s.pairing.setSeal(invite.id, false)).seal, SealMode.off);
+      expect(await s.pairing.setAllowInvoices(invite.id, true), 0);
+      await expectLater(
+        s.pairing.makeInvite(name: '', expiry: const Duration(hours: 1)),
+        throwsKind(WalletErrorKind.invalidArgument),
+      );
+      await s.pairing.removePairing(invite.id);
+      expect(await s.pairing.pairings(), isEmpty);
+      await sub.cancel();
+    });
+
+    test('every pairing call crosses, errors as the engine gave them', () async {
+      final s = await openSession();
+      final p = s.pairing;
+      // A refusal from the engine still crossed the channel; only its kind matters here.
+      Future<void> crossed(Future<Object?> Function() call) async {
+        try {
+          await call();
+        } on WalletError catch (_) {}
+      }
+
+      final anna = session.pairing.seedPaired(name: 'Anna', paymentsAddress: serviceAddress, contactId: 'c1');
+      await crossed(p.strays);
+      await crossed(() => p.removeStray('none'));
+      final invite = await p.makeInvite(name: 'the owner', expiry: const Duration(hours: 1));
+      await crossed(() => p.cancelInvite(invite.id));
+      await crossed(() => p.openReply('epiccash://pair-reply/1/x'));
+      await crossed(() => p.confirmLink(anna.id));
+      final preview = await p.openInvite(session.pairing.inviteLinkFrom(name: 'Tom'));
+      expect(preview.name, 'Tom');
+      await crossed(() => p.openWords(const ['a', 'b', 'c', 'd', 'e']));
+      final answered = await p.acceptInvite(token: preview.token, name: 'the owner');
+      await crossed(() => p.replyLink(answered.id));
+      await crossed(() => p.openConfirm('epiccash://pair-confirm/1/x'));
+      final card = await p.showCard(name: 'the owner');
+      await crossed(() => p.scanCard(cardId: card.id, text: session.pairing.cardLinkFrom('Ola')));
+      expect(await p.collect(), 0);
+      expect((await p.attach(anna.id, 'c2')).contactId, 'c2');
+      final changed = session.pairing.changeKeys(anna.id);
+      expect((await p.resolveKeysChanged(changed.id, KeysChoice.keepOld)).id, anna.id);
+      await crossed(() => p.requestPayment(id: anna.id, amount: BigInt.from(5)));
+      await crossed(() => p.requestFile(amount: BigInt.from(5)));
+      final sealed = await p.sealSlate(id: anna.id, slateJson: '{"id":"s1"}');
+      expect((await p.openSlate(sealed)).slateJson, '{"id":"s1"}');
+      await crossed(() => p.receiveSealed(sealed));
+      await crossed(() => p.finalizeSealed(sealed));
+      await crossed(() => p.sendViaMailbox(id: anna.id, amount: BigInt.from(5), minimumConfirmations: BigInt.from(10)));
+      await crossed(() => p.plainSlate('none'));
+      expect(await p.useImportedPairings(), 0);
+      expect(await p.slateOf('none'), isNull);
     });
 
     test('invoices the wallet issues', () async {
@@ -751,17 +812,15 @@ void main() {
       final events = <IssuerEvent>[];
       final sub = s.issuerEvents().listen(events.add);
       await settle();
-      final issued = await s.issueInvoice(
-        amount: BigInt.from(500),
-        address: payerAddress,
-        message: 'lunch',
-      );
+      // A request goes to a paired contact; the issued invoice is the wallet's either way.
+      final payer = session.pairing.seedPaired(name: 'Payer', paymentsAddress: payerAddress);
+      final issued = await s.pairing.requestPayment(id: payer.id, amount: BigInt.from(500), message: 'lunch');
       expect(issued.state, IssuedInvoiceState.waiting);
       expect(issued.message, 'lunch');
       expect(issued.issuedAt, now);
       expect(session.issuedRequests.single.to, payerAddress);
       await expectLater(
-        s.issueInvoice(amount: BigInt.zero, address: payerAddress),
+        s.pairing.requestPayment(id: payer.id, amount: BigInt.zero),
         throwsKind(WalletErrorKind.invalidArgument),
       );
       expect(await s.issuedInvoices(), [issued]);
@@ -775,16 +834,6 @@ void main() {
       );
       expect(await s.drainPayments(), const PaymentsDrainReport());
       expect(session.drainPaymentCalls, 1);
-      session.peerCapabilities[epicboxKey(payerAddress)] =
-          PeerCapability.noInvoices;
-      expect(
-        await s.peerCapability(address: payerAddress),
-        PeerCapability.noInvoices,
-      );
-      expect(
-        await s.peerCapability(address: serviceAddress),
-        PeerCapability.unknown,
-      );
       await settle();
       expect(events, [
         IssuerEvent(

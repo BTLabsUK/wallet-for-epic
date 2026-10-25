@@ -58,7 +58,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     try {
       await ref.read(deskProvider.notifier).useBuiltInNode(true);
     } on Object catch (e) {
-      if (mounted) showEToast(context, context.l10n.deskOvNodeNotStarted, text: deskErrorText(e, context.l10n));
+      if (mounted) showEToast(context, context.l10n.deskOvNodeNotStarted, text: deskErrorText(e, context.l10n), tone: ETone.risk);
     }
     if (mounted) setState(() => _restarting = false);
   }
@@ -299,6 +299,12 @@ class _BalancePanel extends ConsumerWidget {
     final l = context.l10n;
     final nav = ref.read(deskNavProvider.notifier);
     final b = balance;
+    // What senders report posted leaves Awaiting finalization for its own line, named as its
+    // rows are; it is still not in a block, so not in Total.
+    final reported = (ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[])
+        .where((t) => t.incoming && t.senderPosted)
+        .fold<int>(0, (sum, t) => sum + t.amount);
+    final posted = b == null ? 0 : reported.clamp(0, b.awaitingFinalization);
     final amount = b == null
         ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_Skeleton(width: 260.u, height: 40.u), SizedBox(height: Sp.x4), _Trace(width: 260.u)])
         : _BigAmount(nano: b.spendable, hidden: hidden, dim: updating);
@@ -342,9 +348,9 @@ class _BalancePanel extends ConsumerWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(l.deskOvAvailable, style: ts.bodyDim.copyWith(fontWeight: FontWeight.w500)),
-                        if (asOfBlock != null) ETag(l.deskOvAsOfBlock(_group(l, asOfBlock!)), tone: ETone.warn),
+                        if (asOfBlock != null) EBadge(l.deskOvAsOfBlock(_group(l, asOfBlock!)), tone: ETone.warn),
                         if (updating && asOfBlock == null) const _UpdatingTag(),
-                        if (offline) ETag(l.deskRailOffline, key: const ValueKey('overview-offline')),
+                        if (offline) EBadge(l.deskRailOffline, key: const ValueKey('overview-offline')),
                       ],
                     ),
                     SizedBox(height: 6.u),
@@ -396,7 +402,8 @@ class _BalancePanel extends ConsumerWidget {
                 (l.deskOvBreakTotal, b?.total, Icon(EIcons.wallet, size: Ctl.iconSm, color: c.dim)),
                 (l.deskOvBreakConfirming, b?.awaitingConfirmation, ERing(confirmations: 1, size: Ctl.iconSm)),
                 if (b == null || b.immature > 0) (l.deskOvBreakImmature, b?.immature, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
-                (l.deskOvBreakAwaiting, b?.awaitingFinalization, Icon(EIcons.pencil, size: Ctl.iconSm, color: c.dim)),
+                (l.deskOvBreakAwaiting, b == null ? null : b.awaitingFinalization - posted, Icon(EIcons.pencil, size: Ctl.iconSm, color: c.dim)),
+                if (posted > 0) (l.deskTxStatusSenderPosted, posted, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
                 (l.deskOvBreakLocked, b?.locked, Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim)),
               ];
               // Two columns on a narrow panel, one row otherwise.
@@ -451,26 +458,7 @@ class _UpdatingTag extends StatelessWidget {
   const _UpdatingTag();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    return Semantics(
-      liveRegion: true,
-      label: context.l10n.deskOvUpdating,
-      excludeSemantics: true,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: Sp.x2, vertical: 2),
-        decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(Rad.xs)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ESpinner(size: 10.u),
-            SizedBox(width: 6.u),
-            Text(context.l10n.deskOvUpdating, style: context.ts.caption),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EBadge(context.l10n.deskOvUpdating, busy: true, liveRegion: true);
 }
 
 /// The balance in Montserrat 44: whole part bright, fraction dim, unit in mono.

@@ -10,7 +10,9 @@ import 'dart:typed_data';
 
 
 import '../../advanced.dart' show NetworkMode;
+import '../../models.dart' show PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose;
 import '../../network_gate.dart';
+import '../../pairing_fake.dart';
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../seed_contacts.dart';
 import '../../slate_files.dart' show responseFileName, sendFileName;
@@ -27,6 +29,13 @@ part 'mock_invoices.dart';
 
 const _epicboxKey = 'esWnT8kBf3yXqPZ2r9cLhVd7JmK4uA6gYsN1pQeRtC5vD8xHwF2b';
 
+/// The prototype's pairings, by id: who is paired and how (SPEC 2.4's states).
+const mockAnnaPairing = 'p-anna';
+const mockNorthwindPairing = 'p-northwind';
+const mockCoffeePairing = 'p-coffee';
+const mockTomPairing = 'p-tom';
+const mockMartaPairing = 'p-marta';
+
 DateTime _ago({int days = 0, int hours = 0, int minutes = 0}) =>
     DateTime(2026, 10, 21, 14, 30).subtract(Duration(days: days, hours: hours, minutes: minutes));
 
@@ -38,6 +47,15 @@ ServerIcon mockServerIcon(String hash) => ServerIcon(
   hash: hash,
   urls: {for (final px in const [128, 256]) px: Uri.parse('https://status.btlabs.uk/api/v1/icons/$hash-$px.png')},
 );
+
+/// A test double that delegates to a [MockDeskWallet] (a recorder): the tour's prepare steps
+/// reach the mock behind it.
+abstract interface class MockBacked {
+  MockDeskWallet get mock;
+}
+
+/// The mock wallet behind [api], when there is one.
+MockDeskWallet? mockBehind(DeskWalletApi api) => api is MockDeskWallet ? api : (api is MockBacked ? (api as MockBacked).mock : null);
 
 class MockDeskWallet implements DeskWalletApi {
   MockDeskWallet({this.delay = const Duration(milliseconds: 350)});
@@ -55,13 +73,15 @@ class MockDeskWallet implements DeskWalletApi {
   int _nextId = 40;
 
   final List<Contact> _contacts = [
-    Contact(id: 'c1', name: 'Anna Kowalska', address: 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com', favourite: true, lastUsed: _ago(days: 1), hasPicture: true, invoiceAddress: _annaInvoice),
+    Contact(id: 'c1', name: 'Anna Kowalska', address: _annaAddr, http: 'https://pay.example.net:3415', favourite: true, lastUsed: _ago(days: 1), hasPicture: true),
     Contact(id: 'c2', name: 'Mining pool payouts', address: 'esZr8mQ2pVtW5kNcY7uLfB3hJd9gA4sXeR6oTnC1vK8xHwP2b@epicbox.epicnet.us', note: 'Weekly payouts', lastUsed: _ago(days: 3)),
     Contact(id: 'c3', name: 'Exchange deposit', address: 'esQa1nB7cVxZ3mL9kJ5hG2fD8sA6pP4iU1yT7rE3wQ9eR5tY@epicbox.epiccash.com', lastUsed: _ago(days: 12)),
-    Contact(id: 'c4', name: 'Tom', address: 'http://192.168.1.24:3415', note: 'Home server'),
-    Contact(id: 'c5', name: 'Merchant: Coffee', address: 'esP9o78uY7tR6eW5qA4sD3fG2hJ1kL9zX9cV8bN7mQ6wE5rT@epicbox.stackwallet.com'),
-    Contact(id: 'c6', name: 'Piotr Nowak', address: 'esPn4Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtK2s@epicbox.epicnet.us', note: 'Design work', invoiceAddress: _piotrInvoice),
-    Contact(id: 'c7', name: 'Ola Wiśniewska', note: 'Stock wallet', address: 'esQka2kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3x@epicbox.epiccash.com', invoiceAddress: _olaInvoice),
+    Contact(id: 'c4', name: 'Tom', address: 'http://192.168.1.24:3415', epicbox: _tomAddr, note: 'Home server'),
+    Contact(id: 'c5', name: 'Merchant: Coffee', address: _coffeeAddr),
+    Contact(id: 'c6', name: 'Piotr Nowak', address: 'esPn4Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtK2s@epicbox.epicnet.us', tor: 'mbkzvq3uyx7nqk2ahtr4oewl6jx5fdcpsy3givn2rw7bmkhq5ufk7uyd.onion', note: 'Design work'),
+    Contact(id: 'c7', name: 'Ola Wiśniewska', note: 'Stock wallet', address: _olaAddr),
+    Contact(id: 'c8', name: 'Northwind Exchange', address: _northwindAddr),
+    Contact(id: 'c9', name: 'Marta W.', address: 'esQka2Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3x@epicbox.epiccash.com'),
     // Seeded into every new wallet (spec 9).
     Contact(id: 'btlabs', name: btLabsContact.name, address: btLabsContact.address, note: btLabsContact.note),
   ];
@@ -150,6 +170,14 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<void> setSetupPending(String id, bool pending) async => pending ? _setupPending.add(id) : _setupPending.remove(id);
 
+  final Set<String> _setupRestored = {};
+
+  @override
+  Future<bool> setupRestored(String id) async => _setupRestored.contains(id);
+
+  @override
+  Future<void> setSetupRestored(String id) async => _setupRestored.add(id);
+
   @override
   Future<void> selectWallet(String id) async => _current = id;
 
@@ -225,7 +253,7 @@ class MockDeskWallet implements DeskWalletApi {
       throw const DeskError('The old password is short. Choose a new one of at least $minPasswordLength characters.', newPasswordNeeded: true);
     }
     final name = _oldWallets.where((w) => w.id == id).firstOrNull?.name ?? 'Backup 2024';
-    final entry = WalletEntry(id: 'imp-$id', name: name, folder: '~/.local/share/epic-wallet/wallets/imp-$id/mainnet', network: 'mainnet');
+    final entry = WalletEntry(id: 'imp-$id', name: name, folder: '~/.epic_cash_desktop/wallets/imp-$id/mainnet', network: 'mainnet');
     _wallets.add(entry);
     _current = entry.id;
     _imported.add(entry.id);
@@ -366,7 +394,7 @@ class MockDeskWallet implements DeskWalletApi {
     }
     final label = name.trim().isEmpty ? 'Wallet $n' : name.trim();
     final id = 'new-${_wallets.length}-${DateTime.now().microsecondsSinceEpoch}';
-    _wallets.add(WalletEntry(id: id, name: label, folder: '~/.local/share/epic-wallet/wallets/$id/mainnet', network: 'mainnet'));
+    _wallets.add(WalletEntry(id: id, name: label, folder: '~/.epic_cash_desktop/wallets/$id/mainnet', network: 'mainnet'));
     _current = id;
     return id;
   }
@@ -581,6 +609,9 @@ class MockDeskWallet implements DeskWalletApi {
   bool isEpicboxAddress(String to) => RegExp(r'^es[0-9A-Za-z]{38,58}(@[\w.-]+(:\d+)?)?$').hasMatch(to.trim());
 
   @override
+  bool epicboxAddressOtherChain(String to) => false;
+
+  @override
   Future<int> estimateFee(int amount) async {
     await _wait(0.4);
     return amount > _epic(500) ? _epic(0.012) : _epic(0.006);
@@ -622,6 +653,8 @@ class MockDeskWallet implements DeskWalletApi {
     );
     _txs.insert(0, tx);
     if (r.method == TxMethod.file) return SendFileReady(tx, sendFileName(tx.slateId));
+    // Through a pairing's mailbox: the prototype's pairing engine knows whom it went to.
+    if (r.pairingId case final id?) pairing.slates[tx.slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.payment);
     return SendDone(tx);
   }
 
@@ -634,7 +667,23 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
+  Future<ReceivedFile> receiveText(String text) => receiveFile('pasted');
+
+  @override
+  String network = 'mainnet';
+
+  @override
+  Future<void> useNetwork(String network) async => this.network = network;
+
+  @override
   Future<Tx> finalizeFile(String fileName) => _running(() => _finalize(fileName));
+
+  /// The tour's and tests' answer text names its stage as a slate does (`"sta":"S2"`).
+  @override
+  Future<bool> isResponseText(String text) async => RegExp(r'"sta"\s*:\s*"S[23]"').hasMatch(text);
+
+  @override
+  Future<Tx> finalizeText(String text) => _running(() => _finalize('pasted'));
 
   Future<Tx> _finalize(String fileName) async {
     await _wait(2);
@@ -687,7 +736,7 @@ class MockDeskWallet implements DeskWalletApi {
     final id = contact.id.isEmpty ? 'c${DateTime.now().microsecondsSinceEpoch}' : contact.id;
     _contacts.removeWhere((c) => c.id == id);
     _contacts.add(
-      Contact(id: id, name: contact.name, address: contact.address, note: contact.note, favourite: contact.favourite, lastUsed: contact.lastUsed, hasPicture: contact.hasPicture, invoiceAddress: contact.invoiceAddress),
+      Contact(id: id, name: contact.name, epicbox: contact.epicbox, http: contact.http, tor: contact.tor, note: contact.note, favourite: contact.favourite, lastUsed: contact.lastUsed, hasPicture: contact.hasPicture),
     );
     return id;
   }
@@ -700,6 +749,17 @@ class MockDeskWallet implements DeskWalletApi {
     // The network mode as the real wallet takes it: Tor only keeps the Tor switch on.
     final mode = netModeOf(settings.advanced.networkMode);
     NetGate.set(mode);
+    NetGate.setPayments(settings.payments);
+    NetGate.setExperimental(settings.advanced);
+    if (!settings.payments.epicbox) _listening = false;
+    // Link · HTTP is the one HTTP switch (the adapter): the listener follows it, on while
+    // Tor is off, off at once.
+    settings = settings.copyWith(directHttp: settings.payments.linkHttp, httpAutostart: settings.payments.linkHttp);
+    if (!settings.payments.linkHttp) {
+      _http = false;
+    } else if (!_settings.payments.linkHttp && !settings.tor) {
+      _http = true;
+    }
     _settings = mode == NetworkMode.torOnly ? settings.copyWith(torAutostart: true) : settings;
   }
 
@@ -753,19 +813,22 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<void> setEpicboxListening(bool on) async {
     await _wait(2);
+    if (on && !_settings.payments.epicbox) throw DeskError.l10n((l) => l.netBlockEpicboxOff);
     _listening = on;
   }
 
   @override
   Future<void> startAutostart() async {
-    if (_settings.epicboxAutostart) await setEpicboxListening(true);
-    if (_settings.httpAutostart && !_settings.torAutostart) await setHttpListening(true);
+    if (_settings.epicboxAutostart && _settings.payments.epicbox) await setEpicboxListening(true);
+    if (_settings.payments.linkHttp && !_settings.torAutostart) await setHttpListening(true);
     if (_settings.torAutostart) await setTor(true);
   }
 
   @override
   Future<void> setHttpListening(bool on) async {
     await _wait();
+    // As the adapter: Offline on a node that is not local refuses it.
+    if (on && NetGate.offline && !isLocalAddressUrl(_node)) throw DeskError.l10n((l) => l.deskShellOffline);
     // As the adapter: the clearnet listener stays off while Tor is on.
     _http = on && !_settings.tor;
   }
@@ -829,6 +892,13 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   bool get supportsInvoices => true;
 
+  /// Tests turn it off for a core like LEPIC's, which saves no request files.
+  @override
+  bool supportsRequestFiles = true;
+
+  @override
+  int get sessionRevision => 0;
+
   /// The prototype shows its other side's moves on the page itself.
   @override
   Stream<InvoiceNotice> invoiceNotices() => const Stream.empty();
@@ -853,6 +923,56 @@ class MockDeskWallet implements DeskWalletApi {
     final r = proto.request(draft);
     proto._changed();
     return r;
+  }
+
+  @override
+  Future<RequestFileMade> requestFile({required int amount, String? message}) async {
+    await _wait(0.8);
+    final r = proto.requestFile(amount, message);
+    proto._changed();
+    return RequestFileMade(slateId: r.slateId, json: '{"id":"${r.slateId}","sta":"I1","amt":"$amount"}'); // l10n-ok: a slate
+  }
+
+  /// The prototype's request file to pay: a file whose name or text says it is one
+  /// (`request` in the name, or `"sta":"I1"` in the text), from someone unnamed.
+  static const String mockRequestSlate = '9c8d7e6f-1a2b-4c3d-8e9f-0a1b2c3d4e5f'; // l10n-ok
+
+  /// What [readRequestFile] reads, for tests; null keeps the prototype's.
+  RequestFile? requestFileValue;
+
+  RequestFile _mockRequest(String source) =>
+      requestFileValue ??
+      RequestFile(
+        slateId: mockRequestSlate,
+        amount: _epic(12.5),
+        fee: _epic(0.007),
+        feeKnown: true,
+        message: 'Invoice 2026-118, two bags of beans', // l10n-ok: the other side's text
+        json: '{"id":"$mockRequestSlate","sta":"I1"}', // l10n-ok: a slate
+        source: source,
+        alreadyPaid: _paidRequests.contains(mockRequestSlate),
+      );
+
+  final Set<String> _paidRequests = {};
+
+  @override
+  Future<RequestFile?> readRequestFile(String path) async {
+    await _wait(0.4);
+    return path.contains('request') ? _mockRequest(path) : null; // l10n-ok
+  }
+
+  @override
+  Future<RequestFile?> readRequestText(String text) async =>
+      RegExp(r'"sta"\s*:\s*"I1"').hasMatch(text) ? _mockRequest('pasted') : null; // l10n-ok
+
+  @override
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password}) async {
+    await _wait(1.5);
+    if (password == 'wrong') throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
+    if (!_paidRequests.add(file.slateId)) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This request is already paid.'); // l10n-ok
+    final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice);
+    _txs.insert(0, tx);
+    return ReceivedFile(tx, responseFileName(file.slateId));
   }
 
   @override
@@ -914,26 +1034,40 @@ class MockDeskWallet implements DeskWalletApi {
     return SelfSend(txId: _nextId++, receivedTxId: _nextId++, amount: i.total - 700000, fee: 700000, inputCount: 1, outputCount: 1);
   }
 
+  /// The prototype's pairing engine: the fake that plays both sides, seeded with the contacts'
+  /// pairings. The Prototype panel and the tour drive its other side.
   @override
-  Future<String> rotateInvoiceAddress() async {
-    await _wait(0.8);
-    final a = proto.rotate();
-    proto._changed();
-    return a;
-  }
+  late final FakePairing pairing = _seedPairing(FakePairing());
 
-  @override
-  Future<void> trustSender(String address, String label, {String? contactId}) async {
-    await _wait(0.3);
-    proto.trust(address, label, contactId);
-    proto._changed();
-  }
-
-  @override
-  Future<void> untrustSender(String address) async {
-    await _wait(0.3);
-    proto.untrust(address);
-    proto._changed();
+  FakePairing _seedPairing(FakePairing p) {
+    p.clock = () => proto.now;
+    p.homeRelay = _epicbox;
+    p.seedPaired(id: mockAnnaPairing, name: 'Anna', contactId: 'c1', paymentsAddress: _annaAddr, verifiedAt: DateTime(2026, 10, 20));
+    p.seedPaired(
+      id: mockNorthwindPairing,
+      name: 'Northwind Exchange',
+      contactId: 'c8',
+      kind: PairingParty.exchange,
+      caps: const PairingCaps(issuesInvoices: true, sharedInbox: true, sendsWithdrawals: true),
+      allowInvoices: true,
+      paymentsAddress: _northwindAddr,
+      relay: 'relay.northwind.example',
+      verifiedAt: DateTime(2026, 10, 20),
+    );
+    p.seedPaired(
+      id: mockCoffeePairing,
+      name: 'Coffee Roasters',
+      contactId: 'c5',
+      kind: PairingParty.shop,
+      caps: const PairingCaps(issuesInvoices: true),
+      allowInvoices: true,
+      paymentsAddress: _coffeeAddr,
+      relay: 'epicbox.stackwallet.com',
+      verifiedAt: DateTime(2026, 9, 2),
+    );
+    p.seedPaired(id: mockTomPairing, name: 'Tom', contactId: 'c4', state: PairingState.paired, paymentsAddress: _tomAddr, seal: SealMode.degraded, checkSkipped: true);
+    p.seedPaired(id: mockMartaPairing, name: 'Marta', contactId: 'c9', state: PairingState.keysChanged, verifiedAt: DateTime(2026, 8, 30));
+    return p;
   }
 
   @override
@@ -944,16 +1078,36 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<PeerCapability> peerCapability(String address) async {
-    await _wait(0.2);
-    return proto.capability(address);
-  }
-
-  @override
   Future<List<String>> revealPhrase(String password) async {
     await _wait(2);
     if (password == 'wrong') throw StateError('Wrong password');
     return _words;
+  }
+
+  /// The id of [addSenderPostedDemo]'s payment.
+  static const senderPostedDemoId = 140;
+
+  /// For the tour: Anna's Epicbox payment, answered here, whose sender reports it posted
+  ///. Only its own shots add it, so the other shots keep their rows.
+  void addSenderPostedDemo() {
+    if (_txs.any((t) => t.id == senderPostedDemoId)) return;
+    _txs.insert(
+      0,
+      Tx(id: senderPostedDemoId, slateId: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(7.25), fee: 0, created: _ago(minutes: 4), counterparty: _contacts[0].address, contactName: 'Anna Kowalska', cancellable: true, transport: 'epicbox', senderPosted: true),
+    );
+  }
+
+  static const receiveHoldDemoId = 9141;
+  static const receiveOfferedDemoId = 9142;
+
+  /// For the tour: Anna's Epicbox payment, answered here [ago] (5 minutes: inside the Cancel
+  /// hold; 40: Cancel offered), waiting for its sender. Only its own shots add it.
+  void addReceiveCancelDemo({required int id, required Duration ago}) {
+    if (_txs.any((t) => t.id == id)) return;
+    _txs.insert(
+      0,
+      Tx(id: id, slateId: 'd2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(7.25), fee: 0, created: DateTime.now().subtract(ago), counterparty: _contacts[0].address, contactName: 'Anna Kowalska', cancellable: true, transport: 'epicbox'),
+    );
   }
 
   /// The history backup record the Backup rows and the reminder show; tours and tests set it.

@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../demo.dart';
 import '../../l10n.dart';
+import '../../pairing_providers.dart' show invoicesShownProvider;
 import '../../providers.dart';
 import '../../settings.dart';
 import '../contacts_screen.dart';
@@ -132,11 +133,13 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
     }
   }
 
-  /// Home idle: its route is the current one (no PIN screen, dialog or sheet over it).
+  /// Home idle: its route is the current one (no PIN screen, dialog or sheet over it) on the
+  /// Wallet tab. A payment link opened at unlock moved to Send: the link wins, and the tour
+  /// waits until Wallet shows again.
   void _tryStart() {
     if (!mounted) return;
     final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent) {
+    if (route == null || !route.isCurrent || ref.read(shellTabProvider) != ShellTab.wallet) {
       if (++_waits < 30) _timer = Timer(const Duration(seconds: 1), _tryStart);
       return;
     }
@@ -230,7 +233,7 @@ class _PhoneTourOverlayState extends ConsumerState<PhoneTourOverlay>
       widget.stepList ??
       debugPhoneTourSteps ??
       phoneTourSteps(
-        invoices: ref.read(sessionProvider)?.supportsInvoices ?? false,
+        invoices: ref.read(invoicesShownProvider),
       );
 
   /// The step being opened, and the one the card shows: they differ while the next screen

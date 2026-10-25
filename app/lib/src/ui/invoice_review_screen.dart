@@ -9,21 +9,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
+import '../contacts.dart' show contactsProvider;
 import '../errors.dart';
 import '../l10n.dart';
 import '../network_gate.dart';
+import '../pairing_providers.dart';
 import '../amount.dart';
 import '../providers.dart';
 import '../send_preflight.dart';
 import '../settings.dart';
+import '../slate_files.dart' show responseFileName, sealedFileName;
 import '../stall_retry.dart' show invoicePaymentStalled;
 import '../wallet_service.dart';
 import 'common.dart';
 import 'invoice_rows.dart';
 import 'invoices_screen.dart';
 import 'net_block.dart';
+import 'pairing/pairing_parts.dart';
 import 'pin.dart';
-import 'theme/brand.dart';
+import 'slate_file_screen.dart' show SlateFileResult;
+import 'theme/brand.dart' show GlyphTile;
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 
@@ -85,10 +90,11 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
       .read(noticeProvider.notifier)
       .show(text, level: level, tag: _invoiceTag(_invoice.slateId));
 
-  String _service() => invoiceServiceName(
+  String _service() => invoiceSenderName(
     context.l10n,
-    ref.read(trustedServicesProvider).value ?? const [],
-    _invoice.senderAddress,
+    ref.read(pairingsProvider).value ?? const [],
+    ref.read(contactsProvider).value ?? const [],
+    _invoice.pairingId,
   );
 
   Future<void> _approve() async {
@@ -204,9 +210,11 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final t = context.tokens;
-    final services =
-        ref.watch(trustedServicesProvider).value ?? const <TrustedService>[];
-    final service = invoiceServiceName(l, services, _invoice.senderAddress);
+    final pairing = _invoice.pairingId == null ? null : ref.watch(pairingByIdProvider(_invoice.pairingId!));
+    final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
+    final service = invoiceSenderName(l, ref.watch(pairingsProvider).value ?? const [], contacts, _invoice.pairingId);
+    // A name the contact chose, not the user's own, is marked as its claim.
+    final claimed = pairing != null && !contacts.any((c) => c.id == pairing.contactId);
     final pending = ref.watch(pendingInvoicesProvider).value;
     final now = ref.watch(invoiceClockProvider)();
     final unsent = _unsent;
@@ -292,8 +300,8 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
           );
 
     return SlotScaffold(
-      appBar: AppBar(title: Text(l.invoiceReviewTitle)),
-      idle: _busy ? SlotProgress(label: l.invoiceReviewTitle) : null,
+      appBar: AppBar(title: Text(l.reqTitle)),
+      idle: _busy ? SlotProgress(label: l.reqTitle) : null,
       body: ScreenBody(
         bottom: block == NetBlock.none
             ? bottom
@@ -303,13 +311,11 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
                 children: [NetBlockNote(block), bottom],
               ),
         children: [
-          // The service, by the user's own label; its key shortened, never the relay's name.
+          // The contact, by the user's own name for it; its key shortened, never the relay's
+          // name. Sealed: it came through the contact's mailbox, sealed and signed.
           Row(
             children: [
-              const GlyphTile(
-                size: 40,
-                child: Icon(Icons.receipt_long_outlined),
-              ),
+              PairAvatar(name: service, kind: pairing?.kind ?? PairingParty.person, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -318,16 +324,28 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
                     Semantics(
                       header: true,
                       child: Text(
-                        service,
+                        l.reqRequests(service),
                         style: theme.textTheme.titleMedium,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Text(
-                      _shortKey(_invoice.senderAddress),
-                      style: mono.copyWith(color: t.dim),
-                    ),
+                    if (pairing != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 2),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [const SealedBadge(), TrustBadge(pairing), if (claimed) const ClaimedNameBadge()],
+                        ),
+                      ),
+                    // A contact's request names the contact; its mailbox is never shown as an
+                    // address (RFC C-21).
+                    if (pairing == null)
+                      Text(
+                        _shortKey(_invoice.senderAddress),
+                        style: mono.copyWith(color: t.dim),
+                      ),
                   ],
                 ),
               ),
@@ -342,13 +360,30 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
             ),
           const SizedBox(height: 20),
           _Fact(label: l.invoicesExpires, child: expiry),
+          if (invoiceMessageLine(_invoice.reference) case final reference?)
+            // The contact's own words for it, as untrusted as the message.
+            _Fact(label: l.reqReference, child: Text(reference, maxLines: 2)),
           if (message != null)
             // Hostile text: plain, its controls and line breaks gone, never a link.
-            _Fact(label: l.invoicesMessage, child: Text(message, maxLines: 3)),
-          _Fact(
-            label: l.invoicesFrom,
-            child: _AddressText(_invoice.senderAddress, style: mono),
-          ),
+            _Fact(
+              label: l.invoicesMessage,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(
+                    l.deskInvPayerMessageCaption(service),
+                    style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+                  ),
+                ],
+              ),
+            ),
+          if (pairing == null)
+            _Fact(
+              label: l.invoicesFrom,
+              child: _AddressText(_invoice.senderAddress, style: mono),
+            ),
           if (unsent == null)
             _Fact(
               label: l.invoicesPaysFrom,
@@ -394,6 +429,297 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
                     Text(l.invoiceReplyFailedBody),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A refusal of a payment request file or its answer, worded for the screens (DESIGN §3.3,
+/// §3.4); null for any other failure. LEPIC ends an unpaid file request after its expiry.
+String Function(AppLocalizations l)? requestFileRefusal(Object error) => switch (error) {
+  WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (l) => l.reqFileAlreadyPaid,
+  WalletError(kind: WalletErrorKind.paymentExpired || WalletErrorKind.invoiceNotFound) => (l) => l.reqFileEnded,
+  _ => null,
+};
+
+/// The keys of the request file review, for tests.
+const Key requestFileWarnKey = ValueKey('request-file-warn');
+const Key requestFileApproveKey = ValueKey('request-file-approve');
+const Key requestFileNotNowKey = ValueKey('request-file-not-now');
+const Key requestFileMessageKey = ValueKey('request-file-message');
+
+/// A payment request opened from a file (DESIGN §3.3). The file is untrusted: nothing says
+/// who made it, so a warn card says so, unless a paired contact sealed it ([pairingId]); its
+/// message is cleaned plain text. Approve asks for the PIN, pays exactly the amount shown
+/// ([WalletSession.payRequestFile], which LEPIC checks against the signed one) and shows the
+/// answer file. Not now closes; nothing is paid, stored or sent.
+class RequestFileReviewScreen extends ConsumerStatefulWidget {
+  const RequestFileReviewScreen({
+    super.key,
+    required this.json,
+    required this.info,
+    this.pairingId,
+    this.pasted = false,
+  });
+
+  /// The request (I1) as plain slate JSON.
+  final String json;
+  final SlateInfo info;
+
+  /// The paired contact that sealed the file, or null when nothing names its maker.
+  final String? pairingId;
+
+  /// The text was pasted: the answer can be copied too.
+  final bool pasted;
+
+  @override
+  ConsumerState<RequestFileReviewScreen> createState() => _RequestFileReviewScreenState();
+}
+
+class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScreen> {
+  bool _busy = false;
+  PaidRequestFile? _paid;
+
+  /// The answer sealed for the paired contact that sent the request, when it seals.
+  String? _sealedAnswer;
+
+  /// Why it cannot be paid: already paid here, or ended. The screen is read-only then.
+  String Function(AppLocalizations l)? _refused;
+
+  SlateInfo get _info => widget.info;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPaid();
+  }
+
+  /// A request this wallet paid before opens read-only, as a second Review of a paid
+  /// invoice does; LEPIC refuses a second payment either way.
+  Future<void> _checkPaid() async {
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    try {
+      final txs = await session.transactions(refresh: false);
+      final paid = txs.any((t) => t.slateId == _info.slateId && t.kind == TxKind.sent);
+      if (paid && mounted) setState(() => _refused = (l) => l.reqFileAlreadyPaid);
+    } on WalletError catch (_) {
+      // Approve finds out instead.
+    }
+  }
+
+  Future<void> _approve() async {
+    final l = context.l10n;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final notices = ref.read(noticeProvider.notifier);
+    // The gate first, every time: nothing below runs without it.
+    if (!await _invoiceGate(context, ref) || !mounted) return;
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    setState(() => _busy = true);
+    try {
+      final paid = await ref
+          .read(autoLockHoldProvider.notifier)
+          .during(() => session.payRequestFile(slateJson: widget.json, amount: _info.amount));
+      container.invalidate(homeProvider);
+      logInfo('invoices', 'request file paid');
+      String? sealed;
+      final id = widget.pairingId;
+      if (id != null) {
+        try {
+          final r = await session.pairing.pairing(id);
+          if (r != null && r.seals) sealed = await session.pairing.sealSlate(id: id, slateJson: paid.json);
+        } on WalletError catch (error) {
+          // The plain answer works as well; only the seal is lost.
+          logWarn('invoices', 'request answer not sealed: ${error.kind.name}');
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _paid = paid;
+          _sealedAnswer = sealed;
+        });
+      }
+    } catch (error) {
+      final refused = requestFileRefusal(error);
+      if (refused != null) {
+        if (mounted) setState(() => _refused = refused);
+      } else {
+        notices.show(describeError(l, error), level: NoticeLevel.error);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
+    final pairing = widget.pairingId == null ? null : ref.watch(pairingByIdProvider(widget.pairingId!));
+    final paid = _paid;
+    if (paid != null) {
+      final sealed = _sealedAnswer;
+      final name = sealed != null ? sealedFileName(paid.slateId) : responseFileName(paid.slateId);
+      return SlotScaffold(
+        appBar: AppBar(title: Text(l.reqTitle)),
+        body: ScreenBody(
+          children: [
+            SlateFileResult(
+              title: l.reqAnswerTitle,
+              lead: l.reqAnswerLead,
+              fileName: name,
+              amount: paid.amount,
+              json: sealed ?? paid.json,
+              copyable: widget.pasted,
+              badge: sealed != null && pairing != null ? SealedBadge(name: pairingName(pairing, contacts)) : null,
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.commonDone),
+            ),
+          ],
+        ),
+      );
+    }
+    final service = invoiceSenderName(l, ref.watch(pairingsProvider).value ?? const [], contacts, widget.pairingId);
+    final claimed = pairing != null && !contacts.any((c) => c.id == pairing.contactId);
+    final display = amountDisplay(ref);
+    final spendable = ref.watch(homeProvider).value?.summary.spendable;
+    final refused = _refused;
+    final short = refused == null && spendable != null && _info.amount > spendable ? _info.amount - spendable : null;
+    final fiat = approxFiat(l, _info.amount, (hidden: false, price: display.price, currency: display.currency));
+    // The issuer's words, unchecked: the first message an I1 carries is the issuer's.
+    final message = invoiceMessageLine(
+      messageBy(_info.messages, SlateRole.receiver) ?? _info.messages.firstOrNull?.text,
+    );
+
+    return SlotScaffold(
+      appBar: AppBar(title: Text(l.reqTitle)),
+      idle: _busy ? SlotProgress(label: l.reqTitle) : null,
+      body: ScreenBody(
+        bottom: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (refused == null)
+              BusyButton(
+                key: requestFileApproveKey,
+                label: l.reqApproveSaveAnswer,
+                busy: _busy,
+                onPressed: !_busy && short == null ? _approve : null,
+              ),
+            TextButton(
+              key: requestFileNotNowKey,
+              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: Text(refused == null ? l.reqNotNow : l.pairClosed),
+            ),
+          ],
+        ),
+        children: [
+          if (pairing != null)
+            // Sealed by a paired contact: the sender is known, as on a contact's request.
+            Row(
+              children: [
+                PairAvatar(name: service, kind: pairing.kind, size: 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          l.reqRequests(service),
+                          style: theme.textTheme.titleMedium,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 2),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [const SealedBadge(), TrustBadge(pairing), if (claimed) const ClaimedNameBadge()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            Row(
+              children: [
+                GlyphTile(size: 48, child: Icon(Icons.description_outlined, color: t.accentText)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(l.reqFromFileTitle, style: theme.textTheme.titleMedium),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            EdgeCard(
+              key: requestFileWarnKey,
+              edge: t.warn,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(l.reqFromFileWarn),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          _ReviewAmount(amount: _info.amount),
+          if (fiat != null) Text(fiat, style: theme.textTheme.titleMedium?.copyWith(color: t.dim)),
+          const SizedBox(height: 20),
+          if (message != null)
+            // Hostile text: plain, its controls and line breaks gone, never a link.
+            _Fact(
+              label: l.reqFileMessageLabel,
+              child: Text(message, key: requestFileMessageKey, maxLines: 3, overflow: TextOverflow.ellipsis),
+            ),
+          if (refused == null)
+            _Fact(
+              label: l.invoicesPaysFrom,
+              child: Text(
+                l.invoicesAvailable(spendable == null ? '…' : shownEpic(l, spendable, hidden: display.hidden)),
+              ),
+            ),
+          if (refused == null) ...[
+            const SizedBox(height: 8),
+            // Nothing goes over the relay: the answer is a file.
+            const _Checks(epicbox: false),
+          ],
+          if (short != null) ...[
+            const SizedBox(height: 16),
+            EdgeCard(
+              edge: t.risk,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Semantics(liveRegion: true, child: Text(l.invoicesShort(epicExact(l, short)))),
+              ),
+            ),
+          ],
+          if (refused != null) ...[
+            const SizedBox(height: 16),
+            EdgeCard(
+              edge: t.dim,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Semantics(liveRegion: true, child: Text(refused(l))),
               ),
             ),
           ],
@@ -522,7 +848,10 @@ class _AddressText extends StatelessWidget {
 /// What paying needs, checked as the review opens: the node answers, and the epicbox
 /// listener is connected, as Send's review does. They inform; nothing here blocks Approve.
 class _Checks extends ConsumerWidget {
-  const _Checks();
+  const _Checks({this.epicbox = true});
+
+  /// Whether the Epicbox line shows: not for a request file, whose answer is a file.
+  final bool epicbox;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -574,13 +903,16 @@ class _Checks extends ConsumerWidget {
           ),
           _ => check(l.invoicesCheckNode, ok, l.invoicesNodeOk),
         },
-        listener.connected
-            ? check(l.invoicesCheckEpicbox, ok, l.invoicesEpicboxOk)
-            : check(
-                l.invoicesCheckEpicbox,
-                Icon(Icons.sync_problem, size: 18, color: t.warn),
-                l.invoicesEpicboxDown,
-              ),
+        if (!epicbox)
+          const SizedBox.shrink()
+        else if (listener.connected)
+          check(l.invoicesCheckEpicbox, ok, l.invoicesEpicboxOk)
+        else
+          check(
+            l.invoicesCheckEpicbox,
+            Icon(Icons.sync_problem, size: 18, color: t.warn),
+            l.invoicesEpicboxDown,
+          ),
       ],
     );
   }
@@ -660,10 +992,14 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final t = context.tokens;
-    final services =
-        ref.watch(trustedServicesProvider).value ?? const <TrustedService>[];
-    final service = invoiceServiceName(l, services, paid.senderAddress);
+    final service = invoiceSenderName(
+      l,
+      ref.watch(pairingsProvider).value ?? const [],
+      ref.watch(contactsProvider).value ?? const [],
+      paid.pairingId,
+    );
     final message = invoiceMessageLine(paid.message);
+    final tip = ref.watch(homeProvider).value?.summary.lastConfirmedHeight;
 
     Widget warning(String text, Widget? action) => EdgeCard(
       edge: t.warn,
@@ -690,7 +1026,36 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
     );
 
     final now = ref.watch(clockProvider)();
-    final status = switch (paid.status) {
+    // A paired contact's request: the states of SPEC 2.8 in the contact's own words.
+    final paired = paid.pairingId != null;
+    final age = now.difference(DateTime.fromMillisecondsSinceEpoch(widget.tx.createdAtUnix * 1000));
+    final Widget? pairedState = !paired
+        ? null
+        : switch (paid.status) {
+            InvoiceStatus.replied when invoicePaymentStalled(widget.tx, now) || age > const Duration(hours: 2) && txConfirmations(widget.tx, tip) == null =>
+              PairEdgeNotice(
+                tone: BadgeTone.warn,
+                title: l.reqNotPostedTitle(service),
+                body: l.reqNotPostedBody,
+                actions: [FilledButton(onPressed: _busy ? null : () => _retry(paid, service), child: Text(l.reqSendAgain))],
+              ),
+            InvoiceStatus.replyFailed when age > const Duration(hours: 24) =>
+              PairEdgeNotice(tone: BadgeTone.warn, title: l.reqUnreachableTitle(service), body: l.reqUnreachableBody),
+            InvoiceStatus.withdrawn when widget.tx.status == TxStatus.cancelled =>
+              PairEdgeNotice(tone: BadgeTone.info, title: l.reqWithdrewTitle(service), body: l.reqWithdrewBody),
+            _ => null,
+          };
+    // Confirmed on the network: done, whatever the contact last reported.
+    final status = widget.tx.status == TxStatus.confirmed
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_circle_outline, color: t.ok, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.invoiceDetailsConfirmed(service))),
+            ],
+          )
+        : pairedState ?? switch (paid.status) {
       // Still not on the network a while after paying, though the wallet sent the reply again
       // by itself (stall_retry.dart): Stalled, with Send again.
       InvoiceStatus.replied when invoicePaymentStalled(widget.tx, now) => warning(
@@ -768,7 +1133,7 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                l.invoiceReviewMessageLabel,
+                l.invoiceReviewMessageLabel(service),
                 style: theme.textTheme.labelLarge,
               ),
               // Hostile text: one plain line, never a link.
@@ -780,8 +1145,66 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
               ),
             ),
           status,
+          // A paired contact's request: where the payment is on its way (SPEC 2.8).
+          if (paid.pairingId != null) ...[
+            const SizedBox(height: 12),
+            if (paid.status == InvoiceStatus.replied && txConfirmations(widget.tx, tip) == null) ...[
+              PairEdgeNotice(
+                tone: BadgeTone.info,
+                title: l.reqPaidWaiting(service),
+                // A person's wallet posts it, not "the exchange".
+                body: (ref.watch(pairingByIdProvider(paid.pairingId!))?.kind ?? PairingParty.exchange) == PairingParty.person
+                    ? l.reqPaidWaitingBodyPerson
+                    : l.reqPaidWaitingBody,
+              ),
+              const SizedBox(height: 12),
+            ],
+            RequestTimeline(paid: paid, tx: widget.tx, name: service, tip: tip, target: confirmationsTargetOf(ref)),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// A paid request's way (SPEC 2.8): Paid, delivered to the contact's relay, posted by the
+/// contact, then the confirmations. The current step says what the wallet waits for.
+class RequestTimeline extends StatelessWidget {
+  const RequestTimeline({super.key, required this.paid, required this.tx, required this.name, required this.tip, required this.target});
+
+  final PaidInvoice paid;
+  final TxEntry tx;
+  final String name;
+  final BigInt? tip;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final delivered = paid.status != InvoiceStatus.replyFailed;
+    final confirmations = txConfirmations(tx, tip);
+    final posted = paid.status == InvoiceStatus.posted || confirmations != null;
+    final confirmed = confirmations != null && confirmations >= target;
+    return StatusTimeline(
+      steps: [
+        TimelineStep(l.reqTlPaid, TimelineState.done),
+        TimelineStep(
+          l.reqTlDelivered(name),
+          delivered ? TimelineState.done : TimelineState.current,
+          detail: delivered ? null : l.reqRelayRetrying,
+        ),
+        TimelineStep(
+          l.reqTlPosted(name),
+          posted ? TimelineState.done : (delivered ? TimelineState.current : TimelineState.todo),
+          detail: !posted && delivered ? l.reqTlPostedHint : null,
+        ),
+        if (confirmed)
+          TimelineStep(l.reqTlConfirmed, TimelineState.done)
+        else if (confirmations != null)
+          TimelineStep(l.reqTlConfirming, TimelineState.current, detail: l.reqTlConfirmingHint(confirmations, target))
+        else
+          TimelineStep(l.reqTlConfirmed, TimelineState.todo),
+      ],
     );
   }
 }

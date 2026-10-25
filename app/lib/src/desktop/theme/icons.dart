@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../ui/method_icons.dart';
+
+export '../../ui/method_icons.dart';
 import '../../ui/status_icons.dart';
 
 /// The desktop icon set: one outlined Material symbol per meaning, named as the Electron
@@ -12,11 +15,14 @@ abstract final class EIcons {
   static const contacts = Icons.people_outline;
   static const settings = Icons.settings_outlined;
 
-  // Invoices: a request this wallet sends, an invoice it pays, the invoice address, trust.
+  // Invoices: a request this wallet sends, an invoice it pays; pairing trust (one drawing
+  // with the phone's).
   static const request = Icons.request_quote_outlined;
   static const invoice = Icons.receipt_long_outlined;
-  static const invoiceAddress = Icons.mark_email_unread_outlined;
-  static const trusted = Icons.verified_user_outlined;
+  static const trusted = EpicGlyphs.verified;
+  static const paired = EpicGlyphs.paired;
+  static const keysChanged = EpicGlyphs.keysChanged;
+  static const sealed = EpicGlyphs.sealed;
   static const prototype = Icons.science_outlined;
   static const lock = Icons.lock_outline;
   static const lockOpen = Icons.lock_open_outlined;
@@ -31,18 +37,18 @@ abstract final class EIcons {
   static const chevronLeft = Icons.chevron_left;
   static const arrowLeft = Icons.arrow_back;
   static const search = Icons.search;
-  static const file = Icons.description_outlined;
+  static const file = MethodIcons.file;
   static const fileUp = Icons.upload_file_outlined;
   static const fileDown = Icons.file_download_outlined;
-  static const qr = Icons.qr_code_2;
+  static const qr = MethodIcons.qr;
   static const server = EpicGlyphs.node;
   static const node = EpicGlyphs.node;
   static const antenna = Icons.cell_tower;
   // One glyph per receive/send method, shared with the phone.
-  static const epicbox = EpicGlyphs.epicbox;
-  static const http = EpicGlyphs.http;
-  static const tor = EpicGlyphs.tor;
-  static const link = EpicGlyphs.link;
+  static const epicbox = MethodIcons.epicbox;
+  static const http = MethodIcons.http;
+  static const tor = MethodIcons.tor;
+  static const link = MethodIcons.link;
   static const refresh = Icons.refresh;
   static const info = Icons.info_outline;
   static const alert = Icons.warning_amber_outlined;
@@ -66,6 +72,7 @@ abstract final class EIcons {
   static const trash = Icons.delete_outline;
   static const web = Icons.public;
   static const keyboard = Icons.keyboard_outlined;
+  static const words = Icons.abc;
   static const wallet = Icons.account_balance_wallet_outlined;
   static const coins = Icons.toll_outlined;
   static const split = Icons.call_split;

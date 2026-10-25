@@ -8,13 +8,15 @@ import 'errors.dart';
 import 'l10n.dart' show englishStrings;
 import 'network.dart';
 import 'phone_tor.dart';
+import 'scan/scan_checks.dart' show CodeOrigin;
+import 'scan/scan_router.dart' show PaymentRequest;
 import 'tor_phone.dart' show phoneTorState;
 import 'tor_routes.dart';
 import 'secret_store.dart';
 import 'advanced.dart' show NetworkMode;
 import 'net/node_peers.dart';
 import 'network_gate.dart';
-import 'settings.dart' show clockProvider, networkModeProvider;
+import 'settings.dart' show appSettingsProvider, clockProvider, networkModeProvider;
 import 'stall_retry.dart';
 import 'vault.dart';
 import 'wallet_backend.dart' as backend;
@@ -22,6 +24,7 @@ import 'wallet_service.dart';
 
 export 'models.dart' show defaultMinimumConfirmations;
 import 'phrase_clipboard.dart';
+import 'pairing_providers.dart' show invoiceSessionProvider;
 
 final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
 
@@ -471,7 +474,32 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     ref.invalidateSelf();
     await future;
   }
+
+  /// Reads the list again from the wallet's own files, keeping the balance, so what LEPIC
+  /// recorded without a refresh (a sender's posted report) shows at once. Nothing while a load
+  /// runs: that one reads the list itself.
+  Future<void> relist() async {
+    final shown = state.value;
+    final session = shown?.session;
+    if (state.isLoading || shown == null || session == null) return;
+    final transactions = await session.transactions(refresh: false);
+    if (!ref.mounted || state.isLoading || !identical(state.value?.session, session)) return;
+    final now = state.requireValue;
+    state = AsyncData(
+      HomeData(
+        summary: now.summary,
+        transactions: transactions,
+        syncing: now.syncing,
+        session: session,
+      ),
+    );
+  }
 }
+
+/// Whether home is refreshing against the node: a reload, or the background refresh after a
+/// local first load.
+bool homeRefreshing(AsyncValue<HomeData> home) =>
+    home.isLoading || (home.value?.syncing ?? false);
 
 /// The relay the open wallet uses, as [walletConfigProvider] names it. Own addresses carry the
 /// relay, so a provider of one watches this: a live switch reads the address again.
@@ -686,6 +714,13 @@ class ListenerNotifier extends Notifier<ListenerState> {
       unawaited(session.stopListener().catchError((Object _) {}));
       return const ListenerState(offline: true, status: 'Offline mode');
     }
+    // Epicbox off (Settings › Transactions): the same, and the header shows Epicbox as off.
+    // Settings not read yet count as on (the default), so their arrival does not restart the
+    // listener that just started.
+    if (ref.watch(appSettingsProvider.select((s) => s.value?.payments.epicbox ?? true)) == false) {
+      unawaited(session.stopListener().catchError((Object _) {}));
+      return const ListenerState(stopped: true, status: 'Epicbox off');
+    }
     // Android reports the network that is up as soon as this listens; only with a drop seen
     // before is a returning network a reason to reconnect.
     final network = ref.watch(networkChangesProvider).listen((available) {
@@ -895,6 +930,62 @@ class ListenerNotifier extends Notifier<ListenerState> {
   }
 }
 
+/// The latest report from the sender of an incoming Epicbox payment that it posted the
+/// transaction (LEPIC's `paymentPosted`); home words it as a notice. Advisory: the payment
+/// counts once the chain confirms it. Each report shows on its row at once
+/// ([HomeNotifier.relist]) and asks for one chain check, home's refresh against the node: at
+/// once when none runs, else once after the running one ends, however many reports came
+/// meanwhile. Never a second refresh beside a running one, and never a listener or a drain:
+/// the report only comes from one, which Epicbox off ([NetGate.epicboxOff]) already refuses.
+final paymentPostedProvider =
+    NotifierProvider<PaymentPostedNotifier, InvoiceEvent?>(
+      PaymentPostedNotifier.new,
+    );
+
+class PaymentPostedNotifier extends Notifier<InvoiceEvent?> {
+  /// Waits for the running refresh to end, while a check is owed.
+  ProviderSubscription<AsyncValue<HomeData>>? _owed;
+
+  @override
+  InvoiceEvent? build() {
+    final session = ref.watch(sessionProvider);
+    ref.onDispose(() => _owed?.close());
+    if (session == null) return null;
+    final events = session
+        .invoiceEvents()
+        .where((e) => e.kind == InvoiceEventKind.paymentPosted)
+        .listen((e) => unawaited(_onPosted(e)), onError: (_) {});
+    ref.onDispose(events.cancel);
+    return null;
+  }
+
+  Future<void> _onPosted(InvoiceEvent event) async {
+    logInfo('home', 'sender reports a payment posted');
+    try {
+      await ref.read(homeProvider.notifier).relist();
+    } catch (error) {
+      logInfo('home', 'list not read: ${error.runtimeType}');
+    }
+    if (!ref.mounted) return;
+    _checkChain();
+    state = event;
+  }
+
+  void _checkChain() {
+    if (!homeRefreshing(ref.read(homeProvider))) {
+      ref.invalidate(homeProvider);
+      return;
+    }
+    if (_owed != null) return;
+    _owed = ref.listen<AsyncValue<HomeData>>(homeProvider, (_, home) {
+      if (homeRefreshing(home)) return;
+      _owed?.close();
+      _owed = null;
+      ref.invalidate(homeProvider);
+    });
+  }
+}
+
 /// The three tabs of the wallet shell, left to right.
 enum ShellTab { send, wallet, receive }
 
@@ -914,8 +1005,16 @@ class ShellTabNotifier extends Notifier<ShellTab> {
 }
 
 /// A recipient handed to the Send tab, from a scanned QR code or Send again. [id] tells two
-/// hand-offs of the same text apart.
-typedef RecipientHandoff = ({int id, String text});
+/// hand-offs of the same text apart. A payment code ([request]) also brings an amount, a note
+/// and where it came from ([origin]); it only fills the form. [pairingId] is a paired contact
+/// with no address, paid through its mailbox; [text] is empty then.
+typedef RecipientHandoff = ({
+  int id,
+  String text,
+  PaymentRequest? request,
+  CodeOrigin? origin,
+  String? pairingId,
+});
 
 /// The latest [RecipientHandoff], until the Send form that took it is cleared.
 final sendRecipientProvider =
@@ -932,7 +1031,22 @@ class SendRecipientNotifier extends Notifier<RecipientHandoff?> {
     return null;
   }
 
-  void hand(String text) => state = (id: _next++, text: text);
+  /// Hands over [text] as the recipient; [origin] when it came from a scan, paste or link.
+  void hand(String text, {CodeOrigin? origin}) =>
+      state = (id: _next++, text: text, request: null, origin: origin, pairingId: null);
+
+  /// Hands over the pairing [pairingId] as the recipient: a contact with no address.
+  void handPairing(String pairingId) =>
+      state = (id: _next++, text: '', request: null, origin: null, pairingId: pairingId);
+
+  /// Hands over a payment code: Send fills the address, the amount and the note.
+  void handRequest(PaymentRequest request, CodeOrigin origin) => state = (
+    id: _next++,
+    text: request.recipient.address,
+    request: request,
+    origin: origin,
+    pairingId: null,
+  );
 
   void clear() => state = null;
 }
@@ -947,13 +1061,10 @@ final invoiceClockProvider = Provider<DateTime Function()>(
 );
 
 /// The open wallet when it handles invoices, else null.
-WalletSession? _invoiceSession(Ref ref) {
-  final session = ref.watch(sessionProvider);
-  return session != null && session.supportsInvoices ? session : null;
-}
+WalletSession? _invoiceSession(Ref ref) => ref.watch(invoiceSessionProvider);
 
-/// Pending invoices of the open wallet, oldest first. The first read drains the invoice
-/// address, and so does [PendingInvoicesNotifier.refresh] (pull to refresh, opening the
+/// Pending invoices of the open wallet, oldest first. The first read collects the paired
+/// contacts' mailboxes, and so does [PendingInvoicesNotifier.refresh] (pull to refresh, opening the
 /// screen, app start); nothing listens on it in the background. An invoice drops out of the
 /// list when its time runs out.
 final pendingInvoicesProvider =
@@ -976,9 +1087,6 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
     }
     final report = await session.drainInvoices();
     if (!ref.mounted) return const [];
-    if (report.dropped > 0) {
-      ref.read(droppedInvoiceMessagesProvider.notifier).add(report.dropped);
-    }
     // A receipt or a withdrawal changes what a paid invoice's details show.
     if (report.notices > 0) ref.invalidate(paidInvoiceProvider);
     return _unexpired(await session.pendingInvoices());
@@ -1010,6 +1118,15 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
     await future;
   }
 
+  /// Reads the wallet's waiting invoices again without a drain: one that arrived another way
+  /// (a paired contact's mailbox) or a drain's own event.
+  Future<void> reload() async {
+    final session = _invoiceSession(ref);
+    if (session == null || !state.hasValue) return;
+    final fresh = await session.pendingInvoices();
+    if (ref.mounted) state = AsyncData(_unexpired(fresh));
+  }
+
   /// Takes an invoice the user paid or declined off the list, without another drain.
   void answered(String slateId) {
     final shown = state.value;
@@ -1025,82 +1142,6 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
 final pendingInvoiceCountProvider = Provider.autoDispose<int>(
   (ref) => ref.watch(pendingInvoicesProvider).value?.length ?? 0,
 );
-
-/// Messages the drains of this session dropped unread (senders not on the list, notices from
-/// anyone but the invoice's service). Shown under Advanced only; the user is never told.
-final droppedInvoiceMessagesProvider =
-    NotifierProvider<DroppedInvoiceMessagesNotifier, int>(
-      DroppedInvoiceMessagesNotifier.new,
-    );
-
-class DroppedInvoiceMessagesNotifier extends Notifier<int> {
-  @override
-  int build() {
-    ref.watch(sessionProvider);
-    return 0;
-  }
-
-  void add(int dropped) => state += dropped;
-}
-
-/// The invoice address the user hands to services, or null without invoices.
-final invoiceAddressProvider = FutureProvider.autoDispose<String?>((ref) {
-  _watchRelay(ref);
-  final session = _invoiceSession(ref);
-  return session?.invoiceAddress();
-});
-
-/// Moves to a new invoice address. The old one is abandoned: services need the new one.
-Future<String> rotateInvoiceAddress(WidgetRef ref) async {
-  final session = ref.read(sessionProvider);
-  if (session == null) throw StateError('Wallet is locked');
-  final address = await session.rotateInvoiceAddress();
-  logInfo('invoices', 'invoice address rotated');
-  ref.invalidate(invoiceAddressProvider);
-  return address;
-}
-
-/// Trusted services with the user's labels from `wfe_meta.json`.
-final trustedServicesProvider =
-    AsyncNotifierProvider.autoDispose<
-      TrustedServicesNotifier,
-      List<TrustedService>
-    >(TrustedServicesNotifier.new);
-
-class TrustedServicesNotifier extends AsyncNotifier<List<TrustedService>> {
-  @override
-  Future<List<TrustedService>> build() async {
-    final session = _invoiceSession(ref);
-    if (session == null) return const [];
-    return session.trustedServices();
-  }
-
-  WalletSession get _session =>
-      _invoiceSession(ref) ?? (throw StateError('No wallet with invoices'));
-
-  /// Allows the service at [address] under [label]. Throws [WalletError] for an address that
-  /// is not an epicbox address.
-  Future<TrustedService> add({
-    required String address,
-    required String label,
-  }) async {
-    final added = await _session.addTrustedService(
-      address: address,
-      label: label,
-    );
-    logInfo('invoices', 'trusted service added');
-    ref.invalidateSelf();
-    await future;
-    return added;
-  }
-
-  Future<void> remove(String address) async {
-    await _session.removeTrustedService(address: address);
-    logInfo('invoices', 'trusted service removed');
-    ref.invalidateSelf();
-    await future;
-  }
-}
 
 /// The invoice behind the transaction with that slate id, once paid, or null. Reloads when
 /// a receipt or a withdrawal for it arrives: LEPIC reports those as events, which may come
@@ -1149,23 +1190,6 @@ class IssuedInvoicesNotifier extends AsyncNotifier<List<IssuedInvoice>> {
   WalletSession get _session =>
       _invoiceSession(ref) ?? (throw StateError('No wallet with invoices'));
 
-  /// Asks the payer at [address] for [amount]. Throws [WalletError] for an address that
-  /// cannot take it, or when the relay did not.
-  Future<IssuedInvoice> issue({
-    required BigInt amount,
-    required String address,
-    String? message,
-  }) async {
-    final issued = await _session.issueInvoice(
-      amount: amount,
-      address: address,
-      message: message,
-    );
-    ref.invalidateSelf();
-    await future;
-    return issued;
-  }
-
   /// Withdraws a waiting request. The user confirms first.
   Future<IssuedInvoice> withdraw(String slateId) async {
     final withdrawn = await _session.withdrawInvoice(slateId: slateId);
@@ -1188,24 +1212,6 @@ final issuedInvoiceProvider = FutureProvider.autoDispose
           .listen((_) => ref.invalidateSelf(), onError: (_) {});
       ref.onDispose(events.cancel);
       return session.issuedInvoice(slateId: slateId);
-    });
-
-/// What the open wallet learned about the payer at that invoice address, for the request
-/// form's warning. [PeerCapability.unknown] without invoices or when the wallet cannot say;
-/// the warning is advice, so a failure only leaves it out.
-final peerCapabilityProvider = FutureProvider.autoDispose
-    .family<PeerCapability, String>((ref, address) async {
-      final session = _invoiceSession(ref);
-      if (session == null) return PeerCapability.unknown;
-      try {
-        return await session.peerCapability(address: address);
-      } catch (error) {
-        logWarn(
-          'invoices',
-          'peer capability unknown: ${describeError(englishStrings, error)}',
-        );
-        return PeerCapability.unknown;
-      }
     });
 
 /// An issuer event for a notice. [id] tells two equal events apart.
@@ -1261,7 +1267,7 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
   Future<void> drain() async {
     if (!ref.mounted || _running) return;
     final session = ref.read(sessionProvider);
-    if (session == null || !session.supportsInvoices || NetGate.offline) return;
+    if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.offline) return;
     _running = true;
     try {
       final report = await session.drainPayments();

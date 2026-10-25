@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
+import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, deskPairingNameProvider, deskPairingSlateProvider, deskPairsProvider;
 import '../../data/method_names.dart';
 import '../../widgets/kit.dart';
 import '../invoices/invoice_parts.dart' show payStateWord, requestStateWord;
@@ -54,6 +55,32 @@ FoundTexts foundTexts(AppLocalizations l, Tx t) {
   };
 }
 
+/// The paired contact a payment went to or came from through its mailbox (RFC 9.1: no
+/// address), by name, or null. The core's link ([Tx.pairingId]) names it at every state, both
+/// ways; without one, rows ask only for a send still waiting for its answer, as each ask reads
+/// the wallet's payments, and [any] asks for any such send (the detail pane).
+String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
+  if (t.isInvoice || t.fromBackup || !ref.watch(deskPairsProvider)) return null;
+  if (t.pairingId case final id?) {
+    final name = ref.watch(deskPairingNameProvider(id));
+    return name.isEmpty ? null : name;
+  }
+  if (t.incoming || t.counterparty != null || t.slateId.isEmpty) return null;
+  if (!any && t.state != TxState.waitingRecipient) return null;
+  final pairingId = ref.watch(deskPairingSlateProvider(t.slateId)).value?.pairingId;
+  if (pairingId == null) return null;
+  final name = ref.watch(deskPairingNameProvider(pairingId));
+  return name.isEmpty ? null : name;
+}
+
+/// [statusOf], with "Waiting for Anna to sign" for a send through [mailbox]'s mailbox, and
+/// "Waiting for Anna" for a payment from it: Anna's wallet finalizes by itself, no file. While
+/// Epicbox is off ([paused]) a send waits in the outbox, and the row says that instead.
+(String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false}) =>
+    mailbox != null && t.state == TxState.waitingRecipient && !t.undelivered && !t.senderPosted
+    ? (t.incoming ? l.txStatusWaitingFor(mailbox) : (paused ? l.contactPausedEpicboxOff : l.deskTxStatusWaitingFor(mailbox)), ETone.warn)
+    : statusOf(l, t);
+
 /// What a row is called: the user's label, else [whoOf].
 String titleOf(AppLocalizations l, Tx t) => t.labelText ?? whoOf(l, t);
 
@@ -89,6 +116,8 @@ IconData iconOf(Tx t) => switch (t.method) {
     ? (l.deskTxStatusImmature, ETone.warn)
     : switch (t.state) {
         TxState.waitingRecipient when t.undelivered => (l.deskTxStatusUndelivered, ETone.warn),
+        // The sender's word, not the chain's: in progress, never Received before a block.
+        TxState.waitingRecipient when t.incoming && t.senderPosted => (l.deskTxStatusSenderPosted, ETone.info),
         TxState.waitingRecipient => (
           t.incoming ? l.deskTxStatusWaitingSender : (t.method == TxMethod.file ? l.deskTxStatusWaitingResponseFile : l.deskTxStatusWaitingRecipient),
           ETone.warn,
@@ -251,7 +280,7 @@ class TxStateMark extends StatelessWidget {
     if (tx.fromBackup) return Icon(EIcons.archive, size: size * 0.75, color: c.dim);
     return switch (tx.state) {
       TxState.cancelled => ERing(confirmations: 0, size: size, off: true),
-      TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: c.warn),
+      TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: tx.senderPosted ? c.info : c.warn),
       TxState.posted => ERing(confirmations: 0, size: size),
       _ => ERing(confirmations: tx.confirmations, needed: tx.confirmationsNeeded, size: size),
     };
@@ -350,7 +379,10 @@ class _TxRowState extends ConsumerState<TxRow> {
     final c = context.dc;
     final ts = context.ts;
     final t = widget.tx;
-    final (word, tone) = invoiceStatusOf(context, ref, t) ?? statusOf(context.l10n, t);
+    final mailbox = deskTxMailboxName(ref, t);
+    final (word, tone) =
+        invoiceStatusOf(context, ref, t) ??
+        statusWithMailbox(context.l10n, t, mailbox, paused: mailbox != null && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff);
     final toneColor = switch (tone) {
       ETone.ok => c.dim,
       ETone.warn => c.warn,
@@ -363,7 +395,8 @@ class _TxRowState extends ConsumerState<TxRow> {
     final editing = widget.labelEditable && ref.watch(txLabelEditingProvider) == _site;
     final labelled = t.labelText != null && widget.title == null;
     final restoredMethod = restoredMethodOf(l, t);
-    final method = t.foundByScan ? foundTexts(l, t).line : (t.fromBackup ? l.deskTxFromBackup : methodOf(l, t));
+    // Through a pairing's mailbox: Epicbox, though LEPIC keeps it as an export.
+    final method = t.foundByScan ? foundTexts(l, t).line : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodLabel(l, TxMethod.epicbox) : methodOf(l, t)));
     final extra = t.message ?? (DeskFeatures.paymentProofs && t.hasProof ? l.deskTxPaymentProof : null);
     // A label takes the title; who it replaced moves to the second line so nothing is lost.
     final replaced = labelled && whoNamesSomeone(t) ? (t.contactName ?? shortAddress(t.counterparty!, compact: t.method != TxMethod.file)) : null;
@@ -387,7 +420,7 @@ class _TxRowState extends ConsumerState<TxRow> {
     } else if (widget.title == null && whoIsAddress(t) && !t.isInvoice) {
       name = EShortAddress(t.counterparty!, style: ts.mono(size: 12.5, weight: FontWeight.w500));
     } else {
-      name = Text(widget.title ?? invoiceTitleOf(context, t) ?? whoOf(l, t), maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle);
+      name = Text(widget.title ?? invoiceTitleOf(context, t) ?? mailbox ?? whoOf(l, t), maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle);
     }
     final titleLine = editing
         ? TxLabelField(

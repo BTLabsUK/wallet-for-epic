@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/shots.dart';
 import '../../data/invoice_state.dart';
+import '../../../models.dart' show PairingState;
+import '../../../sas_table.dart';
 import '../../data/mock_wallet.dart';
+import '../../data/pairing_state.dart' show deskPairingsProvider;
+import '../pairing/pair_screens.dart' show DeskPairedSaveDialog, showDeskCheckWordsFor;
 import '../../widgets/kit.dart';
-import '../settings/settings_invoices.dart' show TrustSenderDialog;
 import '../wallet/contacts_screen.dart' show ContactsArgs;
 
 InvoiceProto _proto(ProviderContainer c) => (c.read(deskApiProvider) as MockDeskWallet).proto;
@@ -75,17 +78,68 @@ final List<DeskShot> invoiceActShotsCore = [
 
 /// Settings › Invoices, Contacts and Receive.
 final List<DeskShot> invoiceSetShotsCore = [
-  _settings('inv-set-01-settings', 'Settings › Invoices (own tab): invoice address, trusted senders'),
+  _settings('inv-set-01-settings', 'Settings › Invoices (own tab): paired contacts with Allow invoices'),
   _settings('inv-set-01b-settings-1920', 'Settings › Invoices at 1920', width: 1920, height: 1080),
   _settings('inv-set-01c-settings-900', 'Settings › Invoices at 900 (rail)', width: 900, height: 900),
-  _settings(
-    'inv-set-02-trust-dialog-error',
-    'Trust a sender: address refused',
-    dialog: (ctx) => showEDialog<void>(ctx, builder: (_) => const TrustSenderDialog(name: 'Bike shop', address: 'http://shop.example', submitted: true)),
+  const DeskShot(id: 'inv-set-03-contact-verified', title: 'Contact: verified pairing, two addresses', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c1')),
+  const DeskShot(id: 'inv-set-04-contact-not-paired', title: 'Contact: not paired', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c3')),
+  const DeskShot(id: 'inv-set-05-contact-edit', title: 'Contact form: one address per kind', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c6', editing: true)),
+  const DeskShot(id: 'inv-set-07-contact-keys-changed', title: 'Contact: keys changed', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c9')),
+  const DeskShot(id: 'inv-set-08-contact-exchange', title: 'Contact: an exchange, invoices allowed', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c8')),
+  const DeskShot(id: 'pair-01-pair', title: 'Contacts › Pair: show my code, enter link or words, invite online', route: DeskRoute.pair),
+  DeskShot(
+    id: 'pair-02-pending',
+    title: 'Contacts › Pending invites: a link, unnamed words, an answer waiting with Remove',
+    route: DeskRoute.pairPending,
+    prepare: (c, _) async {
+      final p = (c.read(deskApiProvider) as MockDeskWallet).pairing..clock = DateTime.now;
+      await p.makeInvite(name: 'the owner', expiry: const Duration(hours: 24), label: 'Tom');
+      await p.makeInvite(name: 'the owner', expiry: const Duration(minutes: 10), words: true);
+      final preview = await p.openInvite(p.inviteLinkFrom(name: 'Ola'));
+      await p.acceptInvite(token: preview.token, name: 'the owner');
+      c.invalidate(deskPairingsProvider);
+    },
   ),
-  const DeskShot(id: 'inv-set-03-contact-trusted', title: 'Contact: trusted for invoices, with invoice address', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c1')),
-  const DeskShot(id: 'inv-set-04-contact-no-invoice', title: 'Contact without invoice address: Issue an invoice disabled', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c3')),
-  const DeskShot(id: 'inv-set-05-contact-edit', title: 'Contact form with their invoice address', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c6', editing: true)),
+  // A re-pair after a restore: the result offers the contact of its name first.
+  DeskShot(
+    id: 'pair-04-result-add-to',
+    title: 'The words-check result of a pairing in no contact: Add to Anna Kowalska first',
+    route: DeskRoute.pair,
+    prepare: (c, _) async {
+      (c.read(deskApiProvider) as MockDeskWallet).pairing.seedPaired(id: 'p-anna-new', name: 'Anna Kowalska', state: PairingState.verified);
+      c.invalidate(deskPairingsProvider);
+    },
+    dialog: (ctx) => showEDialog<void>(ctx, builder: (_) => const DeskPairedSaveDialog(pairingId: 'p-anna-new', verified: true)),
+  ),
+  // A contact with all three kinds of address: the list row shows their tags.
+  DeskShot(
+    id: 'pair-05-contacts-three-addresses',
+    title: 'Contacts: a contact with Epicbox, Link · HTTP and Link · Tor addresses',
+    route: DeskRoute.contacts,
+    prepare: (c, _) async {
+      await c.read(deskProvider.notifier).saveContact(
+        Contact(
+          id: '',
+          name: 'Floo C',
+          address: 'esFc7Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtK2s@epicbox.epicnet.us',
+          http: 'https://floo.example.net:3415',
+          tor: 'mbkzvq3uyx7nqk2ahtr4oewl6jx5fdcpsy3givn2rw7bmkhq5ufk7uyd.onion',
+        ),
+      );
+    },
+  ),
+  // The words check with the table's longest names: each one whole (acceptance).
+  DeskShot(
+    id: 'pair-03-check-words',
+    title: 'The words check dialog, the longest names',
+    route: DeskRoute.pair,
+    prepare: (c, _) async {
+      final longest = ([...sasTable]..sort((a, b) => b.name.length.compareTo(a.name.length))).take(4).toList();
+      (c.read(deskApiProvider) as MockDeskWallet).pairing.seedPaired(id: 'p-long-words', name: 'Northwind', state: PairingState.paired, sas: longest);
+      c.invalidate(deskPairingsProvider);
+    },
+    dialog: (ctx) => showDeskCheckWordsFor(ctx, 'p-long-words'),
+  ),
   const DeskShot(id: 'inv-set-03b-contact-1920', title: 'Contact at 1920', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c1'), width: 1920, height: 1080),
   const DeskShot(id: 'inv-set-06-receive', title: 'Receive: Issue an invoice beside the Epicbox address', route: DeskRoute.receive),
 ];

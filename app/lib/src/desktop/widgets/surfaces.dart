@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
+
+export '../../ui/badge.dart';
 
 import '../desk_l10n.dart';
 import '../../log.dart' show logWarn;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
+import '../../ui/badge.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
 import 'motion.dart';
@@ -157,9 +161,10 @@ class ESectionHead extends StatelessWidget {
   }
 }
 
-/// [ok] green for done and working, [warn] amber, [risk] red, [info] blue for in progress,
-/// [gold] for a brand highlight and the sent direction (DeskColors.txSent), [neutral] for the rest.
-enum ETone { neutral, ok, warn, risk, info, gold }
+/// The badge's tone, used by the dots and notices too: [BadgeTone.ok] green for done and
+/// working, warn amber, risk red, info blue for in progress, gold for a brand highlight and the
+/// sent direction (DeskColors.txSent), neutral for the rest.
+typedef ETone = BadgeTone;
 
 extension on ETone {
   (Color fg, Color bg) colors(DeskColors c) => switch (this) {
@@ -170,47 +175,6 @@ extension on ETone {
     ETone.info => (c.info, c.infoSoft),
     ETone.gold => (c.accentText, c.accentSoft),
   };
-}
-
-/// A 22 px tag: state words in lists and headers.
-class ETag extends StatelessWidget {
-  const ETag(this.label, {super.key, this.tone = ETone.neutral, this.icon, this.mono = false});
-
-  final String label;
-  final ETone tone;
-  final IconData? icon;
-  final bool mono;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final (fg, bg) = tone.colors(c);
-    return Container(
-      height: 22.u,
-      padding: EdgeInsets.symmetric(horizontal: Sp.x2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Rad.xs),
-        border: Border.all(color: tone == ETone.neutral ? c.lineStrong : fg.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 14.u, color: fg), SizedBox(width: Sp.x1)],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: mono
-                  ? context.ts.mono(size: Fs.xs, color: fg, weight: FontWeight.w500)
-                  : TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: fg),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A status dot: shape and colour, never colour alone (filled ok, ring warn, cross risk).
@@ -247,10 +211,14 @@ class ENotice extends StatelessWidget {
     this.icon,
     this.actions = const [],
     this.actionsBelow = false,
+    this.textColor,
   });
 
   final String title;
   final String? text;
+
+  /// The text's colour when it is not the usual one (a payment request's dropped parts).
+  final Color? textColor;
   final ETone tone;
   final IconData? icon;
   final List<Widget> actions;
@@ -295,7 +263,7 @@ class ENotice extends StatelessWidget {
                 Text(title, style: ts.strong),
                 if (text != null) ...[
                   const SizedBox(height: 2),
-                  Text(text!, style: ts.small),
+                  Text(text!, style: textColor == null ? ts.small : ts.small.copyWith(color: textColor)),
                 ],
                 if (actionsBelow && actions.isNotEmpty) ...[
                   SizedBox(height: Sp.x3),
@@ -578,7 +546,7 @@ class ESetGroup extends StatelessWidget {
 /// A settings row: title and one line on the left, the control on the right; [stacked] puts
 /// the control under the text (wide controls such as a combobox).
 class ESetRow extends StatelessWidget {
-  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.control, this.stacked = false, this.below});
+  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.badge});
 
   /// Null when the group's title already names the row: the text is then the row's head.
   final String? title;
@@ -597,13 +565,24 @@ class ESetRow extends StatelessWidget {
   final Widget? control;
   final bool stacked;
 
+  /// For a control sized to its words (it is no [ERowControl]): beside the words while both
+  /// fit on one line, under them when a narrow window, big text or long words leave no room.
+  final bool wrap;
+
   /// Extra content under the row (status line, expanded options).
   final Widget? below;
+
+  /// A glyph before the words (a payment method's icon), 18 u, in the dim colour.
+  final IconData? leading;
+
+  /// A badge before [text] (a trust state, as the contact shows it).
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
     final ts = context.ts;
-    final words = Column(
+    final c = context.dc;
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -617,15 +596,34 @@ class ESetRow extends StatelessWidget {
               EInfoHint(hint!, title: hintTitle, icon: hintIcon),
             ],
           ),
-        if (text != null) ...[
+        if (this.text != null) ...[
           if (title != null) const SizedBox(height: 2),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 560.u),
-            child: Text(text!, style: title == null ? ts.bodyDim : ts.small),
+            child: badge == null
+                ? Text(this.text!, style: title == null ? ts.bodyDim : ts.small)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      badge!,
+                      SizedBox(width: Sp.x2),
+                      Flexible(child: Text(this.text!, style: title == null ? ts.bodyDim : ts.small)),
+                    ],
+                  ),
           ),
         ],
       ],
     );
+    final words = leading == null
+        ? text
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(padding: EdgeInsets.only(top: 1.u), child: Icon(leading, size: 18.u, color: c.dim)),
+              SizedBox(width: Sp.x3),
+              Expanded(child: text),
+            ],
+          );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x4),
       child: Column(
@@ -634,7 +632,9 @@ class ESetRow extends StatelessWidget {
           if (stacked || control == null) ...[
             words,
             if (control != null) ...[SizedBox(height: Sp.x3), control!],
-          ] else
+          ] else if (wrap)
+            _WrapRow(gap: Sp.x6, runGap: Sp.x3, minWords: 160.u, children: [words, control!])
+          else
             Row(
               children: [
                 Expanded(child: words),
@@ -651,6 +651,125 @@ class ESetRow extends StatelessWidget {
 
 /// The info icon that carries an explanation: a tooltip on hover and on keyboard focus, and
 /// the text itself for a screen reader. Settings rows use it so the main view shows labels only.
+/// [ESetRow.wrap]'s layout: the control at its own width at the right with the words in the
+/// rest, while that leaves the words [minWords]; otherwise the control under the words.
+class _WrapRow extends MultiChildRenderObjectWidget {
+  const _WrapRow({required this.gap, required this.runGap, required this.minWords, required super.children});
+
+  final double gap;
+  final double runGap;
+  final double minWords;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWrapRow(gap, runGap, minWords);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderWrapRow renderObject) => renderObject
+    ..gap = gap
+    ..runGap = runGap
+    ..minWords = minWords;
+}
+
+class _WrapRowData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderWrapRow extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _WrapRowData>, RenderBoxContainerDefaultsMixin<RenderBox, _WrapRowData> {
+  _RenderWrapRow(this._gap, this._runGap, this._minWords);
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  double _runGap;
+  set runGap(double v) {
+    if (v == _runGap) return;
+    _runGap = v;
+    markNeedsLayout();
+  }
+
+  double _minWords;
+  set minWords(double v) {
+    if (v == _minWords) return;
+    _minWords = v;
+    markNeedsLayout();
+  }
+
+  RenderBox get _words => firstChild!;
+  RenderBox get _control => lastChild!;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _WrapRowData) child.parentData = _WrapRowData();
+  }
+
+  bool _fits(double width, double control) => control + _gap + _minWords <= width;
+
+  @override
+  double computeMinIntrinsicWidth(double height) => [_words.getMinIntrinsicWidth(height), _control.getMinIntrinsicWidth(height)].reduce((a, b) => a > b ? a : b);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _words.getMaxIntrinsicWidth(height) + _gap + _control.getMaxIntrinsicWidth(height);
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height(width, (b, w) => b.getMinIntrinsicHeight(w));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height(width, (b, w) => b.getMaxIntrinsicHeight(w));
+
+  double _height(double width, double Function(RenderBox, double) h) {
+    final cw = _control.getMaxIntrinsicWidth(double.infinity);
+    if (_fits(width, cw)) {
+      final a = h(_words, width - cw - _gap);
+      final b = h(_control, cw);
+      return a > b ? a : b;
+    }
+    return h(_words, width) + _runGap + h(_control, width);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final width = constraints.maxWidth;
+    final c = _control.getDryLayout(BoxConstraints(maxWidth: width));
+    if (_fits(width, c.width)) {
+      final w = _words.getDryLayout(BoxConstraints.tightFor(width: width - c.width - _gap));
+      return constraints.constrain(Size(width, w.height > c.height ? w.height : c.height));
+    }
+    final w = _words.getDryLayout(BoxConstraints.tightFor(width: width));
+    return constraints.constrain(Size(width, w.height + _runGap + c.height));
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    _control.layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
+    final c = _control.size;
+    final wd = _words.parentData! as _WrapRowData;
+    final cd = _control.parentData! as _WrapRowData;
+    if (_fits(width, c.width)) {
+      // On one line, both centred on it, as the plain row does.
+      _words.layout(BoxConstraints.tightFor(width: width - c.width - _gap), parentUsesSize: true);
+      final h = _words.size.height > c.height ? _words.size.height : c.height;
+      wd.offset = Offset(0, (h - _words.size.height) / 2);
+      cd.offset = Offset(width - c.width, (h - c.height) / 2);
+      size = constraints.constrain(Size(width, h));
+    } else {
+      _words.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      wd.offset = Offset.zero;
+      cd.offset = Offset(0, _words.size.height + _runGap);
+      size = constraints.constrain(Size(width, _words.size.height + _runGap + c.height));
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+}
+
 class EInfoHint extends StatefulWidget {
   const EInfoHint(this.text, {super.key, this.title, this.icon});
 

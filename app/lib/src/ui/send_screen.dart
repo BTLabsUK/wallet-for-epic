@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'status_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -9,8 +8,11 @@ import 'package:intl/intl.dart' show NumberFormat;
 import '../app_log.dart';
 import '../amount.dart';
 import '../contacts.dart';
+import '../pairing_providers.dart'
+    show PairNet, contactPairingProvider, pairNetProvider, pairingApiProvider, pairingByIdProvider, pairingName, pairingNameProvider, pairingSupportedProvider, pairingsProvider;
 import '../demo.dart' show demoModeProvider;
 import '../errors.dart';
+import '../initials.dart';
 import '../l10n.dart';
 import '../network.dart';
 import '../network_gate.dart';
@@ -18,6 +20,10 @@ import '../payment_prefs.dart';
 import '../phone_tor.dart';
 import '../price.dart';
 import '../providers.dart';
+import '../scan/incoming_link.dart' show linkBusyProvider;
+import '../scan/scan_checks.dart';
+import '../scan/scan_router.dart';
+import '../scan/scan_text.dart' show directHostOf;
 import '../send_preflight.dart';
 import '../settings.dart';
 import '../smart_outputs.dart' show planSessionSend;
@@ -36,17 +42,23 @@ import 'home_parts.dart' show outputsShown;
 import 'help_screen.dart';
 import 'method_names.dart';
 import 'method_strip.dart';
+import 'pairing/pair_check.dart' show CheckWordsScreen;
+import 'pairing/pairing_parts.dart';
+import 'pairing/send_pairing.dart';
+import 'status_icons.dart';
 import 'net_block.dart';
 import 'payment_gate.dart';
 import 'pin.dart' show askPin;
 import 'qr_scan_screen.dart';
+import 'payment_code_ui.dart';
 import 'qr_show_screen.dart';
+import 'scan_route.dart';
 import 'scan_screen.dart';
 import 'shell_header.dart' show comingIn;
 import 'send_tracker.dart';
 import 'slate_file_screen.dart';
 import 'theme/brand.dart';
-import 'theme/protocol.dart' show TimelineState, TimelineStep;
+import 'theme/protocol.dart' show EdgeCard, TimelineState, TimelineStep;
 import 'theme/advanced.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
@@ -166,6 +178,11 @@ const Key sendTryAgainKey = ValueKey('send-try-again');
 const Key sendUnknownRelayKey = ValueKey('send-unknown-relay');
 const Key sendCancelPaymentKey = ValueKey('send-cancel-payment');
 
+/// The review's card that a mailbox payment waits while Epicbox is off, and the tracker's
+/// "Payment queued", for tests.
+const Key sendQueuedCardKey = ValueKey('send-queued-card');
+const Key sendQueuedHeadlineKey = ValueKey('send-queued-headline');
+
 /// Send's method selector, and the tag beside the To label after the method followed the
 /// address, for tests.
 const Key sendMethodsKey = ValueKey('send-methods');
@@ -205,6 +222,13 @@ const Key sendTurnOffTorKey = ValueKey('send-turn-off-tor');
 
 /// The tag beside To that says whether the payment goes over Tor, for tests.
 const Key sendTorTagKey = ValueKey('send-tor-tag');
+
+/// Keys of the sealed file route (SPEC 2.9), for tests.
+const Key sendSealedOptionKey = ValueKey('send-sealed-option');
+const Key sendPlainOptionKey = ValueKey('send-plain-option');
+const Key sendPlainShortKey = ValueKey('send-plain-short');
+const Key sendAsPlainKey = ValueKey('send-as-plain');
+const Key sendAsPlainConfirmKey = ValueKey('send-as-plain-confirm');
 
 /// The payment Send's tracker is showing, while it shows one, so home does not repeat the
 /// tracker's news in a notice.
@@ -256,12 +280,20 @@ class _Sent {
     required this.to,
     this.reviewedFee,
     this.noteSaved = true,
+    this.pairingId,
+    this.queued = false,
   });
 
   /// The payment as the send returned it; the tracker follows it in [homeProvider].
   final TxEntry tx;
   final BigInt amount;
   final Recipient to;
+
+  /// Sent through the mailbox of this pairing (a contact with no address; [to] is empty).
+  final String? pairingId;
+
+  /// Made while Epicbox was off: it waits in the outbox until Epicbox is on again.
+  final bool queued;
 
   /// The fee the review showed, to compare with the one charged.
   final BigInt? reviewedFee;
@@ -391,6 +423,64 @@ class _SendViewState extends ConsumerState<SendView> {
   /// A recipient handed over while the tracker or a file screen shows, for the next form.
   String? _laterRecipient;
 
+  /// Where [_laterRecipient] came from (a scan or link), for the next form's review.
+  CodeOrigin? _laterOrigin;
+
+  /// A payment code handed over meanwhile, for the next form.
+  ({PaymentRequest request, CodeOrigin origin})? _laterRequest;
+
+  /// The payment code that filled this form, and where it came from. Its note and name are
+  /// the payee's claims; they show only while the To field still holds the code's address.
+  PaymentRequest? _request;
+  CodeOrigin? _origin;
+
+  /// The code's banner is open; × closes it for this code.
+  bool _requestBanner = false;
+
+  /// [_request] while the To field still holds its address, else null.
+  PaymentRequest? get _activeRequest {
+    final request = _request;
+    if (request == null) return null;
+    return parseRecipient(_recipient.text).address == _requestAddress
+        ? request
+        : null;
+  }
+
+  /// The address the code filled in (the code's own, or its Direct one), or a scanned, pasted
+  /// or linked address alone; [_origin] says where from while the To field still holds it.
+  String? _requestAddress;
+
+  /// Where the address in the To field came from, while it is still that address.
+  CodeOrigin? get _activeOrigin =>
+      _requestAddress != null &&
+          parseRecipient(_recipient.text).address == _requestAddress
+      ? _origin
+      : null;
+
+  /// The To field moved off the code's address: the code's amount and note go too, unless
+  /// the user changed them, and so do its banner and payee block.
+  void _leaveRequest() {
+    final address = _requestAddress;
+    if (address == null ||
+        parseRecipient(_recipient.text).address == address) {
+      return;
+    }
+    final request = _request;
+    if (request != null) {
+      final amount = request.amount;
+      if (amount != null && _parsedAmount == amount && !_fiatEntry) {
+        _amount.clear();
+        _parsedAmount = null;
+        _estimate = null;
+      }
+      if (request.note != null && _note.text == request.note) _note.clear();
+    }
+    _request = null;
+    _origin = null;
+    _requestAddress = null;
+    _requestBanner = false;
+  }
+
   Slate? _slate;
   _Sent? _sent;
 
@@ -407,16 +497,38 @@ class _SendViewState extends ConsumerState<SendView> {
     super.initState();
     _recipientFocus.addListener(_recipientFocusChanged);
     final handoff = ref.read(sendRecipientProvider);
-    if (handoff != null) {
+    if (handoff != null && handoff.pairingId != null) {
       _handoff = handoff.id;
-      final to = parseRecipient(handoff.text);
+      _pairingTo = handoff.pairingId;
+    } else if (handoff != null) {
+      _handoff = handoff.id;
+      final request = handoff.request;
+      final to = parseRecipient(
+        request == null
+            ? handoff.text
+            : _requestRecipient(request).address,
+      );
       _recipient.text = to.address;
       _lastTo = to.address;
       if (recipientShaped(to)) _method = methodForRecipient(to.kind);
+      if (request != null) {
+        // The amount is written in the user's number format, which needs the locale.
+        final origin = handoff.origin ?? CodeOrigin.qr;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _applyRequest(request, origin);
+        });
+      } else {
+        _origin = handoff.origin;
+        _requestAddress = handoff.origin == null ? null : to.address;
+      }
     }
+    ref.listenManual(
+      appSettingsProvider.select((s) => s.value?.payments),
+      (_, payments) => _paymentsChanged(payments),
+    );
     // Settings › Transactions: the method Send starts on. A recipient handed over wins; the
     // settings load on their own, so a form still untouched takes them when they arrive.
-    if (handoff == null || !recipientShaped(parseRecipient(handoff.text))) {
+    if (handoff == null || (handoff.pairingId == null && !recipientShaped(parseRecipient(handoff.text)))) {
       _startOn(ref.read(appSettingsProvider).value?.payments.startMethod);
       if (!_startApplied) {
         ref.listenManual(
@@ -425,6 +537,7 @@ class _SendViewState extends ConsumerState<SendView> {
             if (start == null || _startApplied || !mounted) return;
             if (_stage != SendStage.recipient ||
                 _recipient.text.isNotEmpty ||
+                _pairingTo != null ||
                 _method != TransferMethod.epicbox) {
               return;
             }
@@ -437,19 +550,47 @@ class _SendViewState extends ConsumerState<SendView> {
 
   bool _startApplied = false;
 
+  /// A method switched off in Settings › Transactions while Send is open: an idle form moves to
+  /// the method Send starts on now, as after a restart. An address in To keeps its method,
+  /// with the note that it is off.
+  void _paymentsChanged(PaymentPrefs? payments) {
+    if (payments == null || !mounted || _holdsPayment || _formOffered(payments)) return;
+    setState(() {
+      _stage = SendStage.recipient;
+      _viaQr = false;
+      _method = TransferMethod.epicbox;
+      _error = null;
+      _startOn(payments.startMethod);
+    });
+  }
+
+  /// Whether the method the idle form shows is still on in [payments].
+  bool _formOffered(PaymentPrefs payments) {
+    if (_stage == SendStage.fileAmount) {
+      return payments.offers(_viaQr ? MethodKind.directQr : MethodKind.directFile);
+    }
+    if (_stage != SendStage.recipient) return true;
+    if (_pairingTo != null || recipientShaped(parseRecipient(_recipient.text))) return true;
+    return switch (_method) {
+      TransferMethod.epicbox => payments.epicbox,
+      TransferMethod.direct => payments.offersFamily(MethodFamily.link),
+      _ => true,
+    };
+  }
+
   /// Opens the form on [start], the method Settings › Transactions chose (null: not loaded).
-  void _startOn(PayMethod? start) {
+  void _startOn(MethodKind? start) {
     if (start == null) return;
     _startApplied = true;
     switch (start) {
-      case PayMethod.direct:
+      case MethodKind.linkHttp || MethodKind.linkTor:
         _method = TransferMethod.direct;
-      case PayMethod.file:
+      case MethodKind.directFile:
         _stage = SendStage.fileAmount;
-      case PayMethod.qr:
+      case MethodKind.directQr:
         _stage = SendStage.fileAmount;
         _viaQr = true;
-      case PayMethod.epicbox:
+      case MethodKind.epicbox:
         break;
     }
   }
@@ -482,6 +623,8 @@ class _SendViewState extends ConsumerState<SendView> {
   /// only a problem with [required], when the user tries to go on.
   String? _recipientProblem(String text, {bool required = false}) {
     final l = context.l10n;
+    // A pairing recipient has no address to check: its card says whether it can be paid.
+    if (_pairingTo != null) return null;
     if (text.trim().isEmpty) return required ? l.sendAddressMissing : null;
     final to = parseRecipient(text);
     // A whole address of another kind has moved the method already; text that does not fit
@@ -519,7 +662,62 @@ class _SendViewState extends ConsumerState<SendView> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim();
     if (text == null || text.isEmpty || !mounted) return;
+    _openText(text, CodeOrigin.paste);
+  }
+
+  /// A scanned or pasted text: a payment code fills the form, an address the To field, and
+  /// anything the router knows elsewhere goes there. Plain text that is none of these (a name,
+  /// half an address) lands in the To field as before, where its own check speaks.
+  /// [typedOver] is the To text before the code was typed or pasted into the field: a code
+  /// that opens a sheet puts it back, so the field never keeps the code behind the sheet.
+  void _openText(String text, CodeOrigin origin, {String? typedOver}) {
+    final l = context.l10n;
+    final code = classifyFor(ref.read(walletServiceProvider), text);
+    switch (code) {
+      case PaymentRequest() when requestCarriesMore(code):
+        _applyRequest(code, origin);
+      case PaymentRequest(:final recipient) || ScannedAddress(:final recipient):
+        // A code with a second address fills the one whose method is on.
+        final to = code is PaymentRequest ? _requestRecipient(code) : recipient;
+        _setRecipient(to.address, origin: origin);
+      case UnknownCode(reason: UnknownReason.notEpic)
+          when origin == CodeOrigin.paste && !looksLikeCode(text):
+        _setRecipient(text);
+      // A pasted code that is no payment: the text stays in the field, to be read and edited.
+      case WrongNetwork() when origin == CodeOrigin.paste:
+        _pastedWithError(text, l.scanWrongNetworkBody);
+      case UnknownCode(:final reason)
+          when origin == CodeOrigin.paste:
+        _pastedWithError(
+          text,
+          reason == UnknownReason.badAddress
+              ? l.scanBadAddress
+              : l.scanNotEpicBody,
+        );
+      default:
+        if (typedOver != null) {
+          setState(() {
+            _recipient.text = typedOver;
+            _lastTo = typedOver;
+            _recipientError = null;
+          });
+        }
+        unawaited(
+          openScannedCode(
+            context,
+            ref,
+            code,
+            origin: origin,
+            scanAgain: origin == CodeOrigin.qr ? _scan : null,
+          ),
+        );
+    }
+  }
+
+  /// Puts a pasted [text] that cannot be paid in the To field, with [problem] under it.
+  void _pastedWithError(String text, String problem) {
     _setRecipient(text);
+    setState(() => _recipientError = problem);
   }
 
   /// Whether the wallet can pay [to] as it is: the checksum, chain and host hold.
@@ -550,6 +748,25 @@ class _SendViewState extends ConsumerState<SendView> {
   /// no route.
   TorWay _wayOf(TorRoute? route, [TorState? state]) =>
       route == null ? TorWay.clearnet : torWay(route, state ?? _torState);
+
+  /// The code's name and note, unverified, after a [gapBefore] gap; nothing without a code.
+  /// The name is left out when a saved contact for the address has that name already.
+  List<Widget> _payeeClaims({required double gapBefore}) {
+    final request = _activeRequest;
+    if (request == null || (request.label == null && request.note == null)) {
+      return const [];
+    }
+    final contact = _contactName(parseRecipient(_recipient.text).address);
+    final label = request.label;
+    final sameName =
+        label != null &&
+        contact != null &&
+        contact.trim().toLowerCase() == label.trim().toLowerCase();
+    return [
+      SizedBox(height: gapBefore),
+      PayeeClaims(name: sameName ? null : label, note: request.note),
+    ];
+  }
 
   /// The method follows the address (desktop spec 8.4): a whole address of another kind, or
   /// any address that was pasted, scanned or picked ([forced], or one change adding 8 or more
@@ -600,7 +817,76 @@ class _SendViewState extends ConsumerState<SendView> {
 
   Future<void> _scan() async {
     final text = await ref.read(qrScannerProvider).scan(context);
-    if (text != null && mounted) _setRecipient(text);
+    if (text != null && mounted) _openText(text, CodeOrigin.qr);
+  }
+
+  PaymentPrefs get _payments => sendPayments(ref);
+
+  /// The address a payment code fills in, picked by which methods are on
+  /// ([PaymentRequest.recipientFor]).
+  Recipient _requestRecipient(PaymentRequest request) =>
+      request.recipientFor(_payments.offers);
+
+  /// Fills the form from a payment code: the address, the amount and the note. Nothing is
+  /// sent; every field stays editable and the review and PIN still come first.
+  void _applyRequest(PaymentRequest request, CodeOrigin origin) {
+    if (_holdsPayment) {
+      _laterRequest = (request: request, origin: origin);
+      _laterRecipient = null;
+      _laterPairing = null;
+      return;
+    }
+    if (_stage == SendStage.fileAmount) {
+      _viaQr = false;
+      _stage = SendStage.recipient;
+    }
+    _setRecipient(_requestRecipient(request).address);
+    setState(() => _fillFromRequest(request, origin));
+    if (_amount.text.isNotEmpty) _onAmountChanged(_amount.text);
+    // The router checked the address; the amount is the one thing left to check. After the
+    // next build, which works out what the network mode allows for the method the code set.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _request != request) return;
+      if (_stage == SendStage.recipient &&
+          _recipientError == null &&
+          _block == NetBlock.none) {
+        _toAmount(focus: false);
+      }
+    });
+  }
+
+  /// A payment is under way or held here: a send runs, waits for its tracker or a file, or
+  /// a refused send keeps its payment. A new recipient waits for the next form.
+  bool get _holdsPayment =>
+      _busy ||
+      _stage == SendStage.sent ||
+      _stage == SendStage.fileMade ||
+      _stage == SendStage.fileSent ||
+      _sendFailed;
+
+  /// The amount and note fields from [request]. Call inside setState or initState.
+  void _fillFromRequest(PaymentRequest request, CodeOrigin? origin) {
+    final previousNote = _request?.note;
+    if (previousNote != null && _note.text == previousNote) _note.clear();
+    _request = request;
+    _origin = origin;
+    _requestAddress = parseRecipient(_requestRecipient(request).address).address;
+    _requestBanner = true;
+    _fiatEntry = false;
+    _maxUsed = false;
+    final amount = request.amount;
+    _amount.text = amount == null
+        ? ''
+        : localDecimal(context.l10n, formatEpic(amount));
+    _parsedAmount = amount;
+    _amountError = null;
+    _estimate = null;
+    final note = request.note;
+    // The note travels in the payment, signed, up to its byte limit; a longer one shows only
+    // in the payee block, never cut. Prefilled, its tile stays folded and shows it.
+    if (note != null && utf8Length(note) <= slateMessageMaxBytes) {
+      _note.text = note;
+    }
   }
 
   Future<void> _pickContact() async {
@@ -609,20 +895,75 @@ class _SendViewState extends ConsumerState<SendView> {
         builder: (_) => const ContactsScreen(pick: true),
       ),
     );
-    if (contact != null && mounted) _setRecipient(contact.address);
+    if (contact == null || !mounted) return;
+    _useContact(contact);
   }
 
+  /// The pairing a contact with no address is paid through, when the wallet pairs.
+  PairingRecord? _pairingOnly(Contact contact, {bool watch = false}) {
+    if (contact.addresses.isNotEmpty) return null;
+    if (!(watch ? ref.watch(pairingSupportedProvider) : ref.read(pairingSupportedProvider))) return null;
+    return watch ? ref.watch(contactPairingProvider(contact.id)) : ref.read(contactPairingProvider(contact.id));
+  }
+
+  /// [contact] as the recipient: its address whose method is on, or its pairing.
+  void _useContact(Contact contact) {
+    if (_pairingOnly(contact) case final pairing?) {
+      _setPairing(pairing.id);
+      return;
+    }
+    _setRecipient(contactSendAddress(contact, _payments.offers));
+  }
+
+  /// The recipient is the pairing [id], a contact with no address: its card takes the To
+  /// field's place and the payment goes through its mailbox. Over a payment in progress, the
+  /// next form takes it.
+  void _setPairing(String id) {
+    if (_holdsPayment) {
+      _laterPairing = id;
+      _laterRecipient = null;
+      _laterRequest = null;
+      return;
+    }
+    _closeChecks();
+    _tagTimer?.cancel();
+    setState(() {
+      _recipient.clear();
+      _lastTo = '';
+      _leaveRequest();
+      _pairingTo = id;
+      _viaMailbox = false;
+      _plainHttpOk = false;
+      _method = TransferMethod.epicbox;
+      _viaQr = false;
+      _switchedTo = null;
+      _tagOn = false;
+      // Not held (above): the amount, the review or the file route go back to the recipient.
+      _stage = SendStage.recipient;
+      _recipientError = null;
+      _error = null;
+    });
+  }
+
+  /// × on the pairing card: back to the empty To field.
+  void _clearPairing() => setState(() {
+    _pairingTo = null;
+    _recipientError = null;
+    _error = null;
+  });
+
   /// Fills the recipient and checks it at once, as after a paste.
-  void _setRecipient(String text) {
-    if (_stage == SendStage.sent ||
-        _stage == SendStage.fileMade ||
-        _stage == SendStage.fileSent ||
-        _sendFailed) {
+  void _setRecipient(String text, {CodeOrigin? origin}) {
+    if (_holdsPayment) {
       // Not over a payment in progress, or one a refused send holds: the next form takes
       // it, so Send again cannot make a second payment meanwhile.
       _laterRecipient = text;
+      _laterOrigin = origin;
+      _laterRequest = null;
+      _laterPairing = null;
       return;
     }
+    _pairingTo = null;
     _recipient.text = parseRecipient(text).address;
     _plainHttpOk = false;
     if (_stage == SendStage.amount || _stage == SendStage.review) {
@@ -630,6 +971,11 @@ class _SendViewState extends ConsumerState<SendView> {
       _stage = SendStage.recipient;
     }
     setState(() {
+      _leaveRequest();
+      if (origin != null) {
+        _origin = origin;
+        _requestAddress = _recipient.text;
+      }
       _followAddress(_recipient.text, forced: true);
       _recipientError = _recipientProblem(_recipient.text);
       _error = null;
@@ -642,14 +988,16 @@ class _SendViewState extends ConsumerState<SendView> {
     ),
   );
 
-  void _toAmount() {
+  /// On to the amount; [focus] puts the cursor there (not for a code, whose amount is read
+  /// first, with the keyboard down).
+  void _toAmount({bool focus = true}) {
     final problem = _recipientProblem(_recipient.text, required: true);
     setState(() {
       _recipientError = problem;
       _error = null;
       if (problem == null) _stage = SendStage.amount;
     });
-    if (problem == null) _amountFocus.requestFocus();
+    if (problem == null && focus) _amountFocus.requestFocus();
   }
 
   void _toRecipient() {
@@ -666,6 +1014,7 @@ class _SendViewState extends ConsumerState<SendView> {
     _closeChecks();
     setState(() {
       _viaQr = qr;
+      _filePlain = false;
       _stage = SendStage.fileAmount;
       _error = null;
       _sendFailed = false;
@@ -885,8 +1234,11 @@ class _SendViewState extends ConsumerState<SendView> {
     _checks = null;
   }
 
-  EpicboxRelay? get _relay =>
-      recipientRelay(parseRecipient(_recipient.text).address);
+  /// The recipient's relay for the review's check; none for a pairing recipient, whose
+  /// mailbox payment LEPIC holds in its outbox until the relay takes it.
+  EpicboxRelay? get _relay => _pairingTo != null
+      ? null
+      : recipientRelay(parseRecipient(_recipient.text).address);
 
   /// Asks the wallet for the fee again (outputs may have changed since the last estimate)
   /// while [sendPreflightProvider] checks the node and epicbox, then shows the review.
@@ -996,7 +1348,21 @@ class _SendViewState extends ConsumerState<SendView> {
     return ok == true && mounted;
   }
 
+  /// Sends the reviewed payment. A payment link that comes meanwhile is dropped, so it cannot
+  /// change what the user is confirming.
   Future<void> _send() async {
+    // A second tap while the first one's dialogs show: that send holds the flag.
+    if (_asking) return;
+    final busy = ref.read(linkBusyProvider.notifier);
+    busy.set(true);
+    try {
+      await _sendReviewed();
+    } finally {
+      busy.set(false);
+    }
+  }
+
+  Future<void> _sendReviewed() async {
     final reviewed = _estimate;
     // A second tap can land on the old button after the first send already finished.
     if (reviewed == null || _stage != SendStage.review) return;
@@ -1030,6 +1396,15 @@ class _SendViewState extends ConsumerState<SendView> {
     final amount = reviewed.amount;
     final options = _sendOptions;
     final note = _noteText;
+    // Through the paired contact's mailbox, sealed (RFC 9.1): a contact with no address, or
+    // one whose switch the user turned on. Read now: the screen may be gone after the await.
+    final pairingTo = _pairingTo;
+    final mailbox = pairingTo != null
+        ? _toPairing(watch: false)
+        : (_viaMailbox ? sendPairingFor(ref, to.address, watch: false) : null);
+    if (pairingTo != null && mailbox == null) return;
+    final pairingApi = ref.read(pairingApiProvider);
+    final queued = _queues(watch: false);
     return _run((session) async {
       // What the wallet held before, to tell the payment a failed send leaves behind.
       final minimum = ref.read(countedConfirmationsProvider);
@@ -1043,13 +1418,21 @@ class _SendViewState extends ConsumerState<SendView> {
       final TxEntry tx;
       try {
         tx = await hold.during(
-          () => session.sendEpicbox(
-            amount: amount,
-            minimumConfirmations: ref.read(countedConfirmationsProvider),
-            address: to.address,
-            message: note.isEmpty ? null : note,
-            options: options,
-          ),
+          () => mailbox != null
+              ? pairingApi.sendViaMailbox(
+                  id: mailbox.id,
+                  amount: amount,
+                  minimumConfirmations: ref.read(countedConfirmationsProvider),
+                  message: note.isEmpty ? null : note,
+                  options: options,
+                )
+              : session.sendEpicbox(
+                  amount: amount,
+                  minimumConfirmations: ref.read(countedConfirmationsProvider),
+                  address: to.address,
+                  message: note.isEmpty ? null : note,
+                  options: options,
+                ),
         );
       } on WalletError catch (error) {
         if (error.kind != WalletErrorKind.transportFailed) rethrow;
@@ -1114,6 +1497,8 @@ class _SendViewState extends ConsumerState<SendView> {
             to: to,
             reviewedFee: reviewed.fee,
             noteSaved: noteSaved,
+            pairingId: pairingTo,
+            queued: queued,
           );
           _stage = SendStage.sent;
         });
@@ -1535,10 +1920,16 @@ class _SendViewState extends ConsumerState<SendView> {
           );
         }
       }
+      // Sealed for the paired contact (RFC 9.2): only its wallet opens the file.
+      final sealFor = _filePlain ? null : _fileSealTarget(watch: false);
+      final sealed = sealFor == null ? null : await session.pairing.sealSlate(id: sealFor.id, slateJson: slate.json);
       container.invalidate(homeProvider);
       if (mounted) {
         setState(() {
           _slate = slate;
+          _sealedText = sealed;
+          _sealedFor = sealed == null ? null : sealFor;
+          _plainCopy = null;
           _stage = SendStage.fileMade;
         });
         // The QR way goes on to the code at once; the step under it waits for the reply.
@@ -1640,12 +2031,23 @@ class _SendViewState extends ConsumerState<SendView> {
   void _done() {
     ref.read(trackedSendProvider.notifier).track(null);
     final later = _laterRecipient;
+    final laterOrigin = _laterOrigin;
+    final laterRequest = _laterRequest;
+    final laterPairing = _laterPairing;
     // The shell clears the handoff for a fresh form; one that came meanwhile goes to it.
     final handoff = ref.read(sendRecipientProvider.notifier);
     widget.onDone();
-    if (later != null) {
+    if (laterPairing != null) {
+      _laterPairing = null;
+      handoff.handPairing(laterPairing);
+    } else if (laterRequest != null) {
+      _laterRequest = null;
       _laterRecipient = null;
-      handoff.hand(later);
+      handoff.handRequest(laterRequest.request, laterRequest.origin);
+    } else if (later != null) {
+      _laterRecipient = null;
+      _laterOrigin = null;
+      handoff.hand(later, origin: laterOrigin);
     }
   }
 
@@ -1657,10 +2059,88 @@ class _SendViewState extends ConsumerState<SendView> {
 
   /// What it allows the File method: Offline stops making a file too (it asks the node),
   /// unless the node is local.
-  NetBlock _fileBlock = NetBlock.none;
-
-  /// What it allows finishing a file (finalize and post, which reach only the node).
+  /// What the network mode allows finishing and posting a file or QR Payment, which reach
+  /// only the node: Tor only waits for tor; Offline lets them use the node in use. Making a
+  /// file waits for nothing (LEPIC asks the node for its tip, which Offline allows too).
   NetBlock _postBlock = NetBlock.none;
+
+  /// Offline on a node that is not local: the file steps carry [OfflineNodeNote].
+  bool _offlineNode = false;
+
+  /// Send through the paired contact's mailbox instead of its payments address (RFC 9.1).
+  bool _viaMailbox = false;
+
+  /// A paired contact with no address, paid through its mailbox (DESIGN 1.2): the pairing's
+  /// id. Its card takes the To field's place; the To text stays empty.
+  String? _pairingTo;
+
+  /// A pairing handed over while a payment is held, for the next form.
+  String? _laterPairing;
+
+  /// [_pairingTo]'s record, watched in a build; null without one, or once it is removed.
+  PairingRecord? _toPairing({bool watch = true}) {
+    final id = _pairingTo;
+    if (id == null) return null;
+    return watch ? ref.watch(pairingByIdProvider(id)) : ref.read(pairingByIdProvider(id));
+  }
+
+  /// The name of the pairing [id]: its contact's, else the one it chose.
+  String _pairingNameOf(String id, {bool watch = true}) =>
+      watch ? ref.watch(pairingNameProvider(id)) : ref.read(pairingNameProvider(id));
+
+  /// A mailbox payment made now waits in the outbox: Epicbox is off (LEPIC queues it).
+  bool _queues({bool watch = true}) =>
+      _pairingTo != null && (watch ? ref.watch(pairNetProvider) : ref.read(pairNetProvider)) == PairNet.epicboxOff;
+
+  /// The file route seals for the paired contact the recipient belongs to (SPEC 2.9) unless
+  /// the user chose plain ("Seal this file?", or Send plain from the 90-day hint).
+  bool _filePlain = false;
+
+  /// The file made, sealed for [_sealedFor]; and its plain copy once "Send as plain instead"
+  /// was confirmed (the same payment, unsealed).
+  String? _sealedText;
+  PairingRecord? _sealedFor;
+  String? _plainCopy;
+
+  /// The paired contact a file to the recipient is sealed for, or null: the QR way, a
+  /// recipient not paired, or Seal payments off.
+  PairingRecord? _fileSealTarget({bool watch = true}) {
+    if (_viaQr) return null;
+    final r = _pairingTo != null ? _toPairing(watch: watch) : sendPairingFor(ref, _recipient.text.trim(), watch: watch);
+    return r != null && r.seals ? r : null;
+  }
+
+  /// The payment method the form sends by now: Epicbox, or for a Link send the Link method
+  /// the address picks (Link · HTTP or Link · Tor); null while a Link send has no address yet,
+  /// and for the file routes (their gate is [_postBlock]).
+  MethodKind? get _sendMethod {
+    if (_method == TransferMethod.epicbox) return MethodKind.epicbox;
+    if (_method != TransferMethod.direct || _recipient.text.trim().isEmpty) return null;
+    final kind = parseRecipient(_recipient.text).kind;
+    return kind == RecipientKind.epicbox ? null : MethodKind.ofRecipient(kind);
+  }
+
+  /// The method the form sends by is off in Settings › Transactions: its reason, then, when
+  /// the recipient is a saved contact whose one address is of that kind, that the contact
+  /// can be paid only that way. Null for any other [note].
+  String? _methodOffLine(NetBlock note) {
+    final m = _sendMethod;
+    if (m == null || (note != NetBlock.epicboxOff && note != NetBlock.methodOff)) return null;
+    final l = context.l10n;
+    final reason = methodOffReason(l, m);
+    final contact = contactFor(
+      ref.watch(contactsProvider).value ?? const <Contact>[],
+      parseRecipient(_recipient.text).address,
+    );
+    // A contact with another address is not "only" this way: pick it again for the address
+    // whose method is on.
+    if (contact == null || contact.kinds.length > 1) return reason;
+    final name = contact.name;
+    final only = m == MethodKind.epicbox
+        ? l.sendContactOnlyEpicbox(name)
+        : l.sendContactOnlyMethod(name, MethodIcons.fullName(l, m));
+    return '$reason $only';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1668,9 +2148,21 @@ class _SendViewState extends ConsumerState<SendView> {
     // any other) and the File method run.
     final localNode = ref.watch(localNodeProvider);
     final direct = _method == TransferMethod.direct && parseRecipient(_recipient.text).kind != RecipientKind.tor;
-    _block = watchNetBlock(context, ref, localNode: localNode && direct);
-    _fileBlock = fileBlockFor(AdvancedOptions.of(context).networkMode, localNode: localNode);
-    _postBlock = watchNetBlock(context, ref, localNode: localNode);
+    // A method off in Settings › Transactions holds the send too: Epicbox, or the Link method
+    // the address picks (a pasted onion with Link · Tor off says so, never a silent refusal).
+    // A pairing recipient's payment waits in the outbox while Epicbox is off ("Queue
+    // payment"); Offline and Tor still hold it.
+    _block = watchNetBlock(context, ref, localNode: localNode && direct, method: _pairingTo != null ? null : _sendMethod);
+    // The pairing went (removed elsewhere): back to the To field.
+    if (_pairingTo != null && _toPairing() == null && ref.watch(pairingsProvider).hasValue && !_holdsPayment) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pairingTo != null && _toPairing(watch: false) == null) _clearPairing();
+      });
+    }
+    // A file or QR Payment is made, finalized and posted through the node in use, which
+    // Offline allows on any node (the note under the button says so).
+    _postBlock = watchNetBlock(context, ref, localNode: true);
+    _offlineNode = watchOfflineUsesNode(context, ref);
     // An estimate made against the old balance is stale: coins that confirmed may cover it
     // now, or a send elsewhere may have spent them.
     ref.listen(homeProvider.select((home) => home.value?.summary.spendable), (
@@ -1693,7 +2185,14 @@ class _SendViewState extends ConsumerState<SendView> {
     ref.listen(sendRecipientProvider, (_, handoff) {
       if (handoff == null || handoff.id == _handoff) return;
       _handoff = handoff.id;
-      _setRecipient(handoff.text);
+      final request = handoff.request;
+      if (handoff.pairingId case final id?) {
+        _setPairing(id);
+      } else if (request != null) {
+        _applyRequest(request, handoff.origin ?? CodeOrigin.qr);
+      } else {
+        _setRecipient(handoff.text, origin: handoff.origin);
+      }
     });
 
     // Keeps the listener running while Send shows, as home does, so the review's check sees
@@ -1728,7 +2227,7 @@ class _SendViewState extends ConsumerState<SendView> {
     final note = switch (_stage) {
       SendStage.recipient || SendStage.amount => _block,
       SendStage.review when !_sendFailed => _block,
-      SendStage.fileAmount => _fileBlock,
+      // Making a file needs no connection of its own (Tor only without tor makes it too).
       SendStage.fileMade => _postBlock,
       _ => NetBlock.none,
     };
@@ -1737,16 +2236,20 @@ class _SendViewState extends ConsumerState<SendView> {
         note == NetBlock.none &&
         (_stage == SendStage.review || _stage == SendStage.fileMade) &&
         ref.watch(offlineNodePeersProvider).value == 0;
+    // Offline on a node that is not local: the file steps say the node is used.
+    final offlineNode = _offlineNode && note == NetBlock.none && (_stage == SendStage.fileAmount || _stage == SendStage.fileMade);
     return ScreenBody(
-      bottom: note != NetBlock.none || noPeers
+      bottom: note != NetBlock.none || noPeers || offlineNode
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (noPeers)
                   NetBlockNote(NetBlock.none, key: offlineNoPeersKey, line: context.l10n.netOfflineNoPeers)
+                else if (offlineNode)
+                  const OfflineNodeNote()
                 else
-                  NetBlockNote(note),
+                  NetBlockNote(note, line: _methodOffLine(note)),
                 bottom,
               ],
             )
@@ -1757,9 +2260,18 @@ class _SendViewState extends ConsumerState<SendView> {
 
   Widget _emptyState(BuildContext context) {
     final demo = ref.watch(demoModeProvider);
+    final request = _activeRequest;
     return CenteredScroll(
       child: CenteredBody(
         children: [
+          // A code or link that came in still shows it did; the form takes it once coins arrive.
+          if (request != null)
+            RequestBanner(
+              open: _requestBanner,
+              origin: _origin ?? CodeOrigin.qr,
+              problems: request.problems,
+              onDismiss: () => setState(() => _requestBanner = false),
+            ),
           PhoneTourTarget(
             id: 'tour-send-empty',
             child: EmptyState(
@@ -1849,8 +2361,9 @@ class _SendViewState extends ConsumerState<SendView> {
     return contactNameFor(contacts, address);
   }
 
-  /// Epicbox, Direct and File, one segment each, icon over label. Tor is not a method: the
-  /// one Tor switch (Settings › Privacy) changes how Epicbox and Direct connect.
+  /// Epicbox, Link, Direct · QR and Direct · File, one segment each, icon over label. Link is
+  /// the family: the address picks Link · HTTP or Link · Tor. Tor is not a method: the one Tor
+  /// switch (Settings › Privacy) changes how Epicbox and Link connect.
   Widget _methodSelector(BuildContext context, TransferMethod selected) {
     final l = context.l10n;
     final labelStyle = Theme.of(context).textTheme.labelMedium;
@@ -1874,7 +2387,7 @@ class _SendViewState extends ConsumerState<SendView> {
       ),
     );
     // Settings › Transactions says which methods are offered; the method in use stays
-    // whatever the switch says (a pasted onion picks Direct; a file send, the failed-Epicbox
+    // whatever the switch says (a pasted onion picks Link; a file send, the failed-Epicbox
     // file fallback and a file waiting for its reply keep File).
     final payments =
         ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
@@ -1885,13 +2398,19 @@ class _SendViewState extends ConsumerState<SendView> {
       ref.watch(homeProvider.select((h) => h.value?.transactions)),
     );
     final segments = [
-      segment(TransferMethod.epicbox, EpicGlyphs.epicbox, l.methodEpicbox),
-      if (selected == TransferMethod.direct || payments.direct)
-        segment(TransferMethod.direct, EpicGlyphs.link, l.methodDirect),
-      if (selected == TransferMethod.qr || (payments.qr && offersQrPayment(ref)))
-        segment(TransferMethod.qr, Icons.qr_code_2, l.methodQrChip),
-      if (selected == TransferMethod.file || payments.file || filePending)
-        segment(TransferMethod.file, Icons.description_outlined, l.methodFile),
+      // Epicbox off (Settings › Transactions) hides it too; a pasted Epicbox address brings it
+      // back for this send, where the note says it is off.
+      if (selected == TransferMethod.epicbox || payments.epicbox || _pairingTo != null)
+        segment(TransferMethod.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
+      // Link · HTTP and Link · Tor both off hide it; a pasted http or onion address brings it
+      // back for this send, where the note names the method that is off.
+      // A pairing recipient has no Link address.
+      if (selected == TransferMethod.direct || (payments.offersFamily(MethodFamily.link) && _pairingTo == null))
+        segment(TransferMethod.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
+      if (selected == TransferMethod.qr || (payments.directQr && offersQrPayment(ref)))
+        segment(TransferMethod.qr, MethodIcons.of(MethodKind.directQr), MethodIcons.shortName(l, MethodKind.directQr)),
+      if (selected == TransferMethod.file || payments.directFile || filePending)
+        segment(TransferMethod.file, MethodIcons.of(MethodKind.directFile), MethodIcons.shortName(l, MethodKind.directFile)),
     ];
     if (segments.length == 1) return const SizedBox.shrink();
     return PhoneTourTarget(
@@ -1956,6 +2475,29 @@ class _SendViewState extends ConsumerState<SendView> {
     final matches = _nameMatches(text);
     final shape = sendAddressShape(l, _method);
     final way = _wayOf(_toRoute);
+    final pairing = _toPairing();
+    if (pairing != null) {
+      final name = _pairingNameOf(pairing.id);
+      return [
+        _header(context, l.sendStepMethod, step: 1),
+        ..._methodHead(context, _method),
+        Semantics(
+          label: l.sendToLabel,
+          container: true,
+          child: PairingRecipientCard(pairing: pairing, name: name, onClear: _clearPairing),
+        ),
+        const SizedBox(height: 8),
+        SendPairingMailbox(
+          pairing: pairing,
+          name: name,
+          onCheck: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: pairing.id, recheck: true)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        _recipientButtons(scan),
+      ];
+    }
     return [
       _header(context, l.sendStepMethod, step: 1),
       ..._methodHead(context, _method),
@@ -1974,12 +2516,21 @@ class _SendViewState extends ConsumerState<SendView> {
         textInputAction: TextInputAction.next,
         onEditingComplete: _toAmount,
         style: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily),
-        onChanged: (text) => setState(() {
-          _followAddress(text);
-          _recipientError = null;
-          _error = null;
-          _plainHttpOk = false;
-        }),
+        onChanged: (text) {
+          if (text.length - _lastTo.length >= 8 && looksLikeCode(text)) {
+            final before = _lastTo;
+            _lastTo = text;
+            _openText(text.trim(), CodeOrigin.paste, typedOver: before);
+            return;
+          }
+          setState(() {
+            _followAddress(text);
+            _recipientError = null;
+            _error = null;
+            _plainHttpOk = false;
+            _leaveRequest();
+          });
+        },
         decoration: InputDecoration(
           label: Row(
             mainAxisSize: MainAxisSize.min,
@@ -2008,7 +2559,20 @@ class _SendViewState extends ConsumerState<SendView> {
       ),
       if (_tagOn && _switchedTo != null)
         _SwitchAnnouncement(method: _switchedTo!),
-      _TorNotice(way: way),
+      _TorNotice(way: way, onion: parseRecipient(_recipient.text).kind == RecipientKind.tor),
+      // A saved contact: Send via its other addresses; paired, its trust and the seal.
+      if (valid)
+        SendPairingLine(
+          address: to.address,
+          epicbox: _method == TransferMethod.epicbox,
+          viaMailbox: _viaMailbox,
+          onViaMailbox: (on) => setState(() => _viaMailbox = on),
+          onAddress: (address) => setState(() {
+            _recipient.text = address;
+            _followAddress(address);
+            _recipientError = null;
+          }),
+        ),
       if (text.isEmpty && shape != null)
         Row(
           children: [
@@ -2032,36 +2596,7 @@ class _SendViewState extends ConsumerState<SendView> {
             ),
           ],
         ),
-      Wrap(
-        spacing: 8,
-        children: [
-          Tooltip(
-            message: l.commonPaste,
-            child: TextButton.icon(
-              icon: const Icon(Icons.content_paste),
-              label: Text(l.commonPaste),
-              onPressed: _paste,
-            ),
-          ),
-          if (scan)
-            Tooltip(
-              message: l.scanQrTooltip,
-              child: TextButton.icon(
-                icon: const Icon(Icons.qr_code_scanner),
-                label: Text(l.sendScanButton),
-                onPressed: _scan,
-              ),
-            ),
-          Tooltip(
-            message: l.sendChooseContactTooltip,
-            child: TextButton.icon(
-              icon: const Icon(Icons.contacts),
-              label: Text(l.sendContactsButton),
-              onPressed: _pickContact,
-            ),
-          ),
-        ],
-      ),
+      _recipientButtons(scan),
       if (valid) ...[
         const SizedBox(height: 8),
         RecipientCard(
@@ -2071,6 +2606,7 @@ class _SendViewState extends ConsumerState<SendView> {
               ? () => _saveContact(to.address)
               : null,
         ),
+        ..._payeeClaims(gapBefore: 8),
       ],
       if (matches.isNotEmpty) ...[
         const SizedBox(height: 8),
@@ -2081,9 +2617,11 @@ class _SendViewState extends ConsumerState<SendView> {
         const SizedBox(height: 4),
         for (final contact in matches)
           _RecentRow(
-            address: contact.address,
+            address: contactSendAddress(contact, _payments.offers),
             name: contact.name,
-            onTap: () => _setRecipient(contact.address),
+            // A contact with no address: through its pairing, never an empty address.
+            subtitle: _pairingOnly(contact, watch: true) == null ? null : l.sendRecipientPairing(contact.name),
+            onTap: () => _useContact(contact),
           ),
       ],
       if (text.isEmpty && recent.isNotEmpty) ...[
@@ -2106,9 +2644,50 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
+  /// Paste, Scan (where the phone scans) and Contacts under the recipient.
+  Widget _recipientButtons(bool scan) {
+    final l = context.l10n;
+    return Wrap(
+      spacing: 8,
+      children: [
+        Tooltip(
+          message: l.commonPaste,
+          child: TextButton.icon(
+            icon: const Icon(Icons.content_paste),
+            label: Text(l.commonPaste),
+            onPressed: _paste,
+          ),
+        ),
+        if (scan)
+          Tooltip(
+            message: l.scanQrTooltip,
+            child: TextButton.icon(
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text(l.sendScanButton),
+              onPressed: _scan,
+            ),
+          ),
+        Tooltip(
+          message: l.sendChooseContactTooltip,
+          child: TextButton.icon(
+            icon: const Icon(Icons.contacts),
+            label: Text(l.sendContactsButton),
+            onPressed: _pickContact,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A pairing recipient can be paid while paired or verified and its wallet opens sealed
+  /// messages; keys that changed meanwhile hold Continue until the words are checked.
+  bool get _hasRecipient => _pairingTo != null
+      ? _toPairing()?.paysByMailbox ?? false
+      : _recipient.text.trim().isNotEmpty;
+
   Widget _recipientAction() => BusyButton(
     label: context.l10n.commonContinue,
-    onPressed: _recipient.text.trim().isEmpty || _block != NetBlock.none
+    onPressed: !_hasRecipient || _block != NetBlock.none
         ? null
         : _toAmount,
   );
@@ -2129,6 +2708,16 @@ class _SendViewState extends ConsumerState<SendView> {
       amountHelper = _fiatEntry
           ? '≈ ${epicExact(l, amount)}'
           : '≈ ${localDigits(l, fiatText(amount, price, currency))}';
+    }
+    // A code's amount: "Requested by the code" while the field holds it, what it asked for
+    // once changed.
+    final asked = file ? null : _activeRequest?.amount;
+    final fromCode = asked != null && amount == asked;
+    if (asked != null) {
+      final marker = fromCode
+          ? l.sendAmountFromCode
+          : l.sendAmountCodeAsked(epicExact(l, asked));
+      amountHelper = amountHelper == null ? marker : '$marker · $amountHelper';
     }
     // Why nothing is available yet, in the header's words.
     final held = [
@@ -2167,6 +2756,10 @@ class _SendViewState extends ConsumerState<SendView> {
           floatingLabelAlignment: FloatingLabelAlignment.center,
           hintText: '0',
           helperText: amountHelper,
+          helperStyle: fromCode
+              ? theme.textTheme.bodySmall?.copyWith(color: t.info)
+              : null,
+          helperMaxLines: 2,
           error: _amountError == null ? null : LiveFieldError(_amountError!),
         ),
       ),
@@ -2225,7 +2818,24 @@ class _SendViewState extends ConsumerState<SendView> {
         _strategyPicker(context),
       const SizedBox(height: 12),
       Divider(color: t.line, height: 1),
-      if (!_noteOpen)
+      if (!_noteOpen && _note.text.isNotEmpty)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          minTileHeight: 56,
+          title: Text(l.sendNoteLabel, style: theme.textTheme.bodyMedium),
+          subtitle: Text(
+            _note.text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+          ),
+          trailing: Icon(Icons.edit_outlined, color: t.dim),
+          onTap: () {
+            setState(() => _noteOpen = true);
+            _noteFocus.requestFocus();
+          },
+        )
+      else if (!_noteOpen)
         ListTile(
           contentPadding: EdgeInsets.zero,
           minTileHeight: 56,
@@ -2263,7 +2873,11 @@ class _SendViewState extends ConsumerState<SendView> {
             onSubmitted: (_) => _submitAmount(file: file),
             decoration: InputDecoration(
               labelText: l.sendNoteLabel,
-              helperText: l.sendNoteHelper,
+              helperText:
+                  _activeRequest?.note != null &&
+                      _note.text == _activeRequest?.note
+                  ? l.sendNoteFromCodeHelper
+                  : l.sendNoteHelper,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -2289,13 +2903,28 @@ class _SendViewState extends ConsumerState<SendView> {
   List<Widget> _amountStep(BuildContext context) {
     final l = context.l10n;
     final address = parseRecipient(_recipient.text).address;
+    final request = _activeRequest;
     return [
       _header(context, l.sendStepAmount, step: 2, onBack: _toRecipient),
+      if (request != null)
+        RequestBanner(
+          open: _requestBanner,
+          origin: _origin ?? CodeOrigin.qr,
+          problems: request.problems,
+          onDismiss: () => setState(() => _requestBanner = false),
+        ),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: _ToChip(address: address, name: _contactName(address)),
+        child: _ToChip(
+          address: address,
+          name: _pairingTo == null ? _contactName(address) : _pairingNameOf(_pairingTo!),
+        ),
       ),
-      _TorNotice(way: _wayOf(sendRoute(parseRecipient(_recipient.text)))),
+      _TorNotice(
+        way: _wayOf(sendRoute(parseRecipient(_recipient.text))),
+        onion: parseRecipient(_recipient.text).kind == RecipientKind.tor,
+      ),
+      ..._payeeClaims(gapBefore: 12),
       const SizedBox(height: 20),
       ..._amountFields(context, file: false),
     ];
@@ -2329,6 +2958,8 @@ class _SendViewState extends ConsumerState<SendView> {
     final currency =
         ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
     final to = parseRecipient(_recipient.text);
+    final pairing = _toPairing();
+    final queued = _queues();
     final checks = ref.watch(sendPreflightProvider(_relay));
     final overTor = to.kind == RecipientKind.tor;
     final overHttp = to.kind == RecipientKind.http;
@@ -2350,8 +2981,9 @@ class _SendViewState extends ConsumerState<SendView> {
             )
           : l.sendTorNotReached(sendTtlDays);
     } else {
-      // The relay is named: a mistyped domain is the usual reason it never answers.
-      final relayName = _relay?.label ?? '';
+      // The relay is named: a mistyped domain is the usual reason it never answers. A
+      // pairing's mailbox is on the contact's own relay.
+      final relayName = _pairingTo != null ? (_toPairing()?.homeRelay ?? '') : (_relay?.label ?? '');
       failed = _nothingStored
           ? l.sendRelayDown(relayName)
           : _undelivered == null
@@ -2366,7 +2998,34 @@ class _SendViewState extends ConsumerState<SendView> {
         step: 3,
         onBack: _sendFailed ? null : _backToAmount,
       ),
-      RecipientCard(address: to.address, name: _contactName(to.address)),
+      if (_activeOrigin case final origin?) ...[
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OriginPill(origin: origin),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (pairing != null) ...[
+        // The mailbox is never shown as an address.
+        PairingRecipientCard(pairing: pairing, name: _pairingNameOf(pairing.id)),
+        const SizedBox(height: 8),
+        SendPairingMailbox(
+          pairing: pairing,
+          name: _pairingNameOf(pairing.id),
+          onCheck: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: pairing.id, recheck: true)),
+          ),
+        ),
+      ] else
+        RecipientCard(
+          address: to.address,
+          name: _contactName(to.address),
+          host: _activeOrigin != null && to.kind != RecipientKind.epicbox
+              ? directHostOf(to.address)
+              : null,
+        ),
+      ..._payeeClaims(gapBefore: 12),
       const SizedBox(height: 20),
       Text(
         epicExact(l, estimate.amount),
@@ -2388,6 +3047,18 @@ class _SendViewState extends ConsumerState<SendView> {
         },
         mono: false,
       ),
+      if (to.kind == RecipientKind.http && plainHttpToOtherDevice(to.address))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber, size: 18, color: t.warn),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.sendPlainHttpRow)),
+            ],
+          ),
+        ),
       _Row(label: l.sendNetworkFee, value: epicExact(l, estimate.fee)),
       // Strategy All is a consolidating send: its change is one output, never split.
       if (_sendOptions?.strategy == SelectionStrategy.all &&
@@ -2435,6 +3106,7 @@ class _SendViewState extends ConsumerState<SendView> {
         tor: tor,
         http: overHttp,
         way: way,
+        queued: queued,
       ),
       // An address whose relay the app does not know may be mistyped: a warning, not a block.
       if (checks.unknownRelay case final unknown? when !_sendFailed) ...[
@@ -2456,6 +3128,25 @@ class _SendViewState extends ConsumerState<SendView> {
             : l.sendCancelRuleDirect,
         style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
       ),
+      // Epicbox off: the mailbox payment waits in the outbox until it is on again.
+      if (queued && !_sendFailed) ...[
+        const SizedBox(height: 12),
+        EdgeCard(
+          key: sendQueuedCardKey,
+          edge: t.info,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 20, color: t.info),
+                const SizedBox(width: 10),
+                Expanded(child: Text(l.sendQueuedEpicboxOff, style: theme.textTheme.bodyMedium)),
+              ],
+            ),
+          ),
+        ),
+      ],
     ];
   }
 
@@ -2466,8 +3157,10 @@ class _SendViewState extends ConsumerState<SendView> {
     // Without a node answer the send could not be built or posted, and a connection that
     // waits for Tor or needs it does not go.
     final way = _wayOf(sendRoute(parseRecipient(_recipient.text)));
+    // A pairing whose keys changed meanwhile holds the send until the words are checked.
+    final pairs = _pairingTo == null || (_toPairing()?.paysByMailbox ?? false);
     final canSend =
-        checks.ready && !_busy && torGoes(way) && _block == NetBlock.none;
+        checks.ready && !_busy && torGoes(way) && _block == NetBlock.none && pairs;
     final amount = epicExact(l, _estimate!.amount);
     final quiet = TextButton.styleFrom(minimumSize: const Size.fromHeight(44));
     return Column(
@@ -2553,7 +3246,7 @@ class _SendViewState extends ConsumerState<SendView> {
           ),
         ] else ...[
           BusyButton(
-            label: l.sendReviewSendButton(amount),
+            label: _queues() ? l.sendQueue : l.sendReviewSendButton(amount),
             busy: _busy,
             onPressed: canSend ? _send : null,
           ),
@@ -2591,15 +3284,18 @@ class _SendViewState extends ConsumerState<SendView> {
       // sent twice.
       return [NotPostedNotice(tx: live)];
     }
-    final name = _contactName(sent.to.address);
+    final pairingId = sent.pairingId;
+    final name = pairingId != null ? _pairingNameOf(pairingId) : _contactName(sent.to.address);
     final who = name ?? shortAddress(sent.to.address);
     final at = sendTrackerStep(track);
     final confirmations = txConfirmations(live, tip) ?? 0;
+    final sentLabel = name == null
+        ? l.sendTrackSent
+        : pairingId != null
+        ? l.txStepSentMailbox(name)
+        : l.sendTrackSentTo(name);
     final labels = <(String done, String now)>[
-      (
-        name == null ? l.sendTrackSent : l.sendTrackSentTo(name),
-        name == null ? l.sendTrackSent : l.sendTrackSentTo(name),
-      ),
+      (sentLabel, sentLabel),
       (
         name == null ? l.sendTrackSigned : l.sendTrackSignedBy(name),
         name == null ? l.sendTrackWaiting : l.sendTrackWaitingFor(name),
@@ -2607,18 +3303,26 @@ class _SendViewState extends ConsumerState<SendView> {
       (l.sendTrackOnNetwork, l.sendTrackOnNetwork),
       (l.sendTrackConfirmed, l.txStatusConfirming(confirmations, target)),
     ];
+    final waiting = track == SendTrack.waitingRecipient;
+    // Queued while Epicbox is off: it waits in the outbox, so the send itself is still the
+    // step under way, as the payment's detail shows it.
+    final queued = pairingId != null && waiting && ref.watch(pairNetProvider) == PairNet.epicboxOff;
     final steps = [
       for (final (i, (done, now)) in labels.indexed)
-        TimelineStep(
-          i == at ? now : done,
-          i < at
-              ? TimelineState.done
-              : i == at
-              ? TimelineState.current
-              : TimelineState.todo,
-        ),
+        if (queued && i == 0)
+          TimelineStep(sentLabel, TimelineState.current, detail: l.contactPausedEpicboxOff)
+        else if (queued && i == 1)
+          TimelineStep(done, TimelineState.todo)
+        else
+          TimelineStep(
+            i == at ? now : done,
+            i < at
+                ? TimelineState.done
+                : i == at
+                ? TimelineState.current
+                : TimelineState.todo,
+          ),
     ];
-    final waiting = track == SendTrack.waitingRecipient;
     final unknown = name == null;
     // Over HTTP or Tor their wallet took it in the exchange itself: past cancelling, and
     // waiting only for a block.
@@ -2651,6 +3355,20 @@ class _SendViewState extends ConsumerState<SendView> {
         ),
       ),
       const SizedBox(height: 24),
+      // Made while Epicbox was off: it waits in the outbox.
+      if (sent.queued && name != null && waiting) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            l.sendQueuedHeadline,
+            key: sendQueuedHeadlineKey,
+            style: theme.textTheme.titleMedium?.copyWith(color: t.text),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(l.sendQueuedBody(name), style: theme.textTheme.bodyMedium?.copyWith(color: t.dim)),
+        const SizedBox(height: 16),
+      ],
       if (delivered) ...[
         Semantics(
           liveRegion: true,
@@ -2733,7 +3451,7 @@ class _SendViewState extends ConsumerState<SendView> {
     return [
       _header(
         context,
-        _viaQr ? l.sendQrTitle : l.sendFileTitle,
+        _viaQr ? MethodIcons.fullName(l, MethodKind.directQr) : l.sendFileTitle,
         onBack: _toRecipient,
         extra: _viaQr
             ? null
@@ -2747,6 +3465,7 @@ class _SendViewState extends ConsumerState<SendView> {
               ),
       ),
       ..._methodHead(context, _viaQr ? TransferMethod.qr : TransferMethod.file),
+      ..._sealChoice(context),
       ..._amountFields(context, file: true),
       const SizedBox(height: 12),
       Text(
@@ -2759,7 +3478,7 @@ class _SendViewState extends ConsumerState<SendView> {
   Widget _fileAmountAction() => BusyButton(
     label: _viaQr ? context.l10n.sendMakeQr : context.l10n.sendMakeFile,
     busy: _busy,
-    onPressed: _amountReady && _fileBlock == NetBlock.none ? _createFile : null,
+    onPressed: _amountReady ? _createFile : null,
   );
 
   /// The file route's three steps, [at] the current one (3 when all are done).
@@ -2816,7 +3535,7 @@ class _SendViewState extends ConsumerState<SendView> {
     if (_viaQr) {
       // The code has its own screen; this step is where the send waits for the reply.
       return [
-        _header(context, l.sendQrTitle),
+        _header(context, MethodIcons.fullName(l, MethodKind.directQr)),
         _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
         Semantics(
           liveRegion: true,
@@ -2843,6 +3562,11 @@ class _SendViewState extends ConsumerState<SendView> {
         ),
       ];
     }
+    final sealed = _sealedText;
+    final sealedFor = _sealedFor;
+    if (sealed != null && sealedFor != null && _plainCopy == null) {
+      return _sealedFileStep(context, slate, sealed, sealedFor);
+    }
     return [
       _header(context, l.sendFileTitle),
       _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
@@ -2851,7 +3575,7 @@ class _SendViewState extends ConsumerState<SendView> {
         style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
       ),
       const SizedBox(height: 12),
-      SlateFileButtons(name: name, json: slate.json),
+      SlateFileButtons(name: name, json: _plainCopy ?? slate.json),
       const SizedBox(height: 8),
       // The text itself is a detail for those who copy it by hand.
       ExpansionTile(
@@ -2881,6 +3605,152 @@ class _SendViewState extends ConsumerState<SendView> {
         child: Text(l.commonDone),
       ),
     ];
+  }
+
+  /// The file route to a paired contact (SPEC 2.9): "Sealed for Anna"; after a plain file
+  /// went to it, "Seal this file?" with Sealed preselected; and after 90 days without a sealed
+  /// message from it, a hint that offers Send plain.
+  List<Widget> _sealChoice(BuildContext context) {
+    final target = _fileSealTarget();
+    if (target == null) return const [];
+    final l = context.l10n;
+    final name = pairingName(target, ref.watch(contactsProvider).value ?? const <Contact>[]);
+    final quiet = target.lastSealedIn == null ||
+        DateTime.now().difference(target.lastSealedIn!) > sealQuietFor;
+    final degraded = target.seal == SealMode.degraded;
+    return [
+      if (degraded)
+        PairCard(
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.sendSealOrPlainTitle, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(l.sendSealOrPlainBody(name), style: TextStyle(color: context.tokens.dim)),
+                ],
+              ),
+            ),
+            RadioGroup<bool>(
+              groupValue: _filePlain,
+              onChanged: (v) => setState(() => _filePlain = v ?? false),
+              child: Column(
+                children: [
+                  RadioListTile<bool>(
+                    key: sendSealedOptionKey,
+                    value: false,
+                    title: Text(l.sendSealedOption),
+                    subtitle: Text(l.sendSealedOptionHint(name)),
+                  ),
+                  RadioListTile<bool>(
+                    key: sendPlainOptionKey,
+                    value: true,
+                    title: Text(l.sendPlainOption),
+                    subtitle: Text(l.sendPlainOptionHint),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        )
+      else
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _filePlain ? EBadge(l.sendPlainOption) : SealedBadge(name: name),
+        ),
+      // The chooser asks the same question already.
+      if (quiet && !_filePlain && !degraded) ...[
+        const SizedBox(height: 8),
+        PairEdgeNotice(
+          tone: BadgeTone.info,
+          title: l.sendNotHeardTitle(name),
+          body: l.sendNotHeardBody(name),
+          actions: [
+            TextButton(
+              key: sendPlainShortKey,
+              onPressed: () => setState(() => _filePlain = true),
+              child: Text(l.sendPlainShort),
+            ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 12),
+    ];
+  }
+
+  /// The file sealed for [r] (SPEC 2.9): the lock tile, "Sealed for Anna", the file and the
+  /// amount, Save file and Share; then, for a contact whose wallet does not answer, "Send as
+  /// plain instead", which asks first.
+  List<Widget> _sealedFileStep(BuildContext context, Slate slate, String sealed, PairingRecord r) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final name = pairingName(r, ref.watch(contactsProvider).value ?? const <Contact>[]);
+    final file = sealedFileName(slate.slateId);
+    return [
+      _header(context, l.sendFileTitle),
+      _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
+      Row(
+        children: [
+          GlyphTile(size: 48, child: Icon(EpicGlyphs.sealed, color: t.accentText)),
+          const SizedBox(width: 12),
+          Expanded(child: Text(l.sendSealedTitle(name), style: theme.textTheme.titleMedium)),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Text(l.sendSealedBody(name), style: theme.textTheme.bodyMedium?.copyWith(color: t.dim)),
+      const SizedBox(height: 12),
+      PairCard(
+        children: [
+          ListTile(title: Text(file, style: TextStyle(fontFamily: t.monoFamily)), leading: const Icon(Icons.description_outlined)),
+          ListTile(title: Text(epicExact(l, _parsedAmount ?? BigInt.zero)), leading: const Icon(Icons.north_east)),
+        ],
+      ),
+      const SizedBox(height: 12),
+      SlateFileButtons(name: file, json: sealed),
+      const SizedBox(height: 16),
+      PairEdgeNotice(
+        tone: BadgeTone.warn,
+        title: l.sendCantOpenTitle(name),
+        body: l.sendCantOpenBody,
+        actions: [
+          OutlinedButton(
+            key: sendAsPlainKey,
+            onPressed: _busy ? null : () => _sendAsPlain(slate),
+            child: Text(l.sendAsPlain),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: _done,
+        child: Text(l.commonDone),
+      ),
+    ];
+  }
+
+  /// "Send as plain instead" (RFC 9.3): asks first, then hands over the same payment unsealed.
+  Future<void> _sendAsPlain(Slate slate) async {
+    final l = context.l10n;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.sendAsPlainTitle),
+        content: Text(l.sendAsPlainBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.sendKeepSealed)),
+          FilledButton(key: sendAsPlainConfirmKey, onPressed: () => Navigator.pop(context, true), child: Text(l.sendPlain)),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _run((session) async {
+      final plain = await session.pairing.plainSlate('s:${slate.slateId}');
+      if (mounted) setState(() => _plainCopy = plain);
+    });
   }
 
   Widget _openReplyAction() {
@@ -2922,7 +3792,7 @@ class _SendViewState extends ConsumerState<SendView> {
       return [NotPostedNotice(tx: posted)];
     }
     return [
-      _header(context, _viaQr ? l.sendQrTitle : l.sendFileTitle),
+      _header(context, _viaQr ? MethodIcons.fullName(l, MethodKind.directQr) : l.sendFileTitle),
       _fileSteps(context, 3, _parsedAmount ?? BigInt.zero, posted: posted),
     ];
   }
@@ -2937,11 +3807,16 @@ class RecipientCard extends StatelessWidget {
     required this.address,
     this.name,
     this.onSave,
+    this.host,
   });
 
   final String address;
   final String? name;
   final VoidCallback? onSave;
+
+  /// The host of a Direct address that came from a code, on its own line above the address,
+  /// so the place the payment goes is plain to see.
+  final String? host;
 
   @override
   Widget build(BuildContext context) {
@@ -2985,6 +3860,22 @@ class RecipientCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
+                    if (host case final host?) ...[
+                      Text(
+                        l.sendDirectHost,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: t.dim,
+                        ),
+                      ),
+                      Text(
+                        host,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFamily: t.monoFamily,
+                          color: t.text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     AddressEnds(address: address),
                   ],
                 ),
@@ -3052,47 +3943,6 @@ class AddressEnds extends StatelessWidget {
   }
 }
 
-/// A small rounded tag in the accent: [icon] and a short [text], cut short when the row is
-/// narrow.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text, this.muted = false});
-
-  final IconData icon;
-  final String text;
-
-  /// Dim instead of the accent: a fact, not something the user gains.
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final ink = muted ? t.dim : t.accentText;
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(6, 2, 8, 2),
-      decoration: BoxDecoration(
-        color: muted ? t.surfaceHi : t.accentSoft,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: ink),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// "Direct address" / "Via Epicbox" beside the To label for 3 s after the address moved the
 /// method: fades in over 120 ms and out over 200 ms (at once with reduced motion), and is read
 /// out once as "Direct address. Method set to Direct."
@@ -3112,8 +3962,8 @@ class _SwitchTag extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     if (method == null) return const SizedBox.shrink();
     final (icon, text) = switch (method) {
-      TransferMethod.direct => (EpicGlyphs.link, l.sendSwitchedDirect),
-      _ => (EpicGlyphs.epicbox, l.sendSwitchedEpicbox),
+      TransferMethod.direct => (MethodIcons.family(MethodFamily.link), l.sendSwitchedDirect),
+      _ => (MethodIcons.of(MethodKind.epicbox), l.sendSwitchedEpicbox),
     };
     // The text field merges its label: [_SwitchAnnouncement] says it out loud.
     return ExcludeSemantics(
@@ -3125,7 +3975,7 @@ class _SwitchTag extends StatelessWidget {
             : shown
             ? const Duration(milliseconds: 120)
             : _switchTagFade,
-        child: _Pill(icon: icon, text: text),
+        child: EBadge(text, icon: icon, tone: BadgeTone.gold),
       ),
     );
   }
@@ -3171,16 +4021,13 @@ class _TorTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final (text, muted) = switch (way) {
-      TorWay.overTor => (l.sendOverTor, false),
-      TorWay.wait => (l.torWaiting, true),
-      _ => (l.torNotOverTor, true),
+    final text = switch (way) {
+      TorWay.overTor => l.sendOverTor,
+      TorWay.wait => l.torWaiting,
+      _ => l.torNotOverTor,
     };
     // Read with the field's label: "To, Over Tor".
-    return KeyedSubtree(
-      key: sendTorTagKey,
-      child: _Pill(icon: torIcon, text: text, muted: muted),
-    );
+    return KeyedSubtree(key: sendTorTagKey, child: EBadge.tor(text, way: way));
   }
 }
 
@@ -3188,9 +4035,12 @@ class _TorTag extends StatelessWidget {
 /// Tor." with Turn on Tor, which keeps the form), or Tor on but not connected ("Tor is not
 /// connected." with Retry and Turn Tor off). Nothing falls back to the clearnet.
 class _TorNotice extends ConsumerWidget {
-  const _TorNotice({required this.way});
+  const _TorNotice({required this.way, this.onion = false});
 
   final TorWay way;
+
+  /// To holds an onion: a Link · Tor payment, whose own switch comes before Tor.
+  final bool onion;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -3203,6 +4053,10 @@ class _TorNotice extends ConsumerWidget {
     if (!available || (way != TorWay.needsTor && way != TorWay.blocked)) {
       return const SizedBox.shrink();
     }
+    // Offline: Tor never runs there; the form's Offline line gives the reason.
+    if (watchNetBlock(context, ref) == NetBlock.offline) return const SizedBox.shrink();
+    // Link · Tor switched off: the form's off line comes first, Tor alone would not send it.
+    if (onion && watchNetBlock(context, ref, method: MethodKind.linkTor) == NetBlock.methodOff) return const SizedBox.shrink();
     final tor = ref.read(phoneTorProvider.notifier);
     final blocked = way == TorWay.blocked;
     final quiet = TextButton.styleFrom(minimumSize: const Size(48, 44));
@@ -3268,7 +4122,7 @@ class _TorPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _Pill(icon: torIcon, text: context.l10n.sendOverTor);
+      EBadge.tor(context.l10n.sendOverTor, way: TorWay.overTor);
 }
 
 /// A round tile with the contact's initial, or a person for a new recipient.
@@ -3280,7 +4134,8 @@ class _Initial extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final name = this.name?.trim();
+    // Its first letter: brackets, punctuation and emoji never show.
+    final letter = nameInitials(name ?? '', count: 1);
     return ExcludeSemantics(
       child: Container(
         width: 40,
@@ -3291,10 +4146,10 @@ class _Initial extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: t.lineStrong),
         ),
-        child: name == null || name.isEmpty
+        child: letter.isEmpty
             ? Icon(Icons.person_outline, size: 20, color: t.dim)
             : Text(
-                name.characters.first.toUpperCase(),
+                letter,
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(color: t.text),
               ),
@@ -3341,10 +4196,13 @@ class _ToChip extends StatelessWidget {
 
 /// One recent recipient: their name where known, else the short address.
 class _RecentRow extends StatelessWidget {
-  const _RecentRow({required this.address, this.name, required this.onTap});
+  const _RecentRow({required this.address, this.name, this.subtitle, required this.onTap});
 
   final String address;
   final String? name;
+
+  /// Words in place of the short address (a contact paid through its pairing).
+  final String? subtitle;
   final VoidCallback onTap;
 
   @override
@@ -3363,6 +4221,8 @@ class _RecentRow extends StatelessWidget {
       ),
       subtitle: name == null
           ? null
+          : subtitle != null
+          ? Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: t.dim))
           : Text(
               shortAddress(address),
               maxLines: 1,
@@ -3389,7 +4249,12 @@ class _ReadyLine extends ConsumerWidget {
     this.tor,
     this.http = false,
     this.way = TorWay.clearnet,
+    this.queued = false,
   });
+
+  /// A mailbox payment waits in the outbox while Epicbox is off: the listener being down is
+  /// expected then, and the review's card says what happens.
+  final bool queued;
 
   /// How the payment's connection goes with the Tor switch as it is.
   final TorWay way;
@@ -3487,7 +4352,7 @@ class _ReadyLine extends ConsumerWidget {
         t.dim,
         null,
       ),
-      _ when checks.listener == CheckOutcome.failed => (
+      _ when checks.listener == CheckOutcome.failed && !queued => (
         Icon(Icons.sync, size: 18, color: t.dim),
         l.sendListenerDown,
         t.dim,

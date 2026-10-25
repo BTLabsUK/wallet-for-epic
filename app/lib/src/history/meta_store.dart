@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../log.dart';
+import '../recipient.dart';
 import '../wallet_service.dart';
 
 const String metaFileName = 'wfe_meta.json';
@@ -120,38 +121,62 @@ void _put(Map<String, Object?> out, String key, Object? value) {
   if (value != null) out[key] = value;
 }
 
+/// A contact as the file keeps it. [address] is the first of its addresses (Epicbox, Tor,
+/// HTTP), as the old core wrote it; a contact with several also writes [epicbox], [http] and
+/// [tor]. A record with none of them reads [address] by its shape.
 class ContactRec {
+  /// [address] goes into the field of its kind, as for [Contact].
   ContactRec({
     required this.id,
     required this.name,
-    required this.address,
+    String? address,
+    String? epicbox,
+    String? http,
+    String? tor,
     this.note,
-    this.invoiceAddress,
-  });
+  }) : epicbox = epicbox ?? _kindOf(address, RecipientKind.epicbox),
+       http = http ?? _kindOf(address, RecipientKind.http),
+       tor = tor ?? _kindOf(address, RecipientKind.tor);
+
+  static String? _kindOf(String? address, RecipientKind kind) =>
+      address == null || address.trim().isEmpty || parseRecipient(address).kind != kind ? null : address;
 
   factory ContactRec.fromJson(Object? json) {
     final m = asObject(json, 'contact');
+    final address = _optStr(m['address'], 'contact address') ?? '';
+    final epicbox = _optStr(m['epicbox'], 'contact epicbox address');
+    final http = _optStr(m['http'], 'contact http address');
+    final tor = _optStr(m['tor'], 'contact tor address');
+    final byKind = epicbox != null || http != null || tor != null;
+    final kind = address.trim().isEmpty ? null : parseRecipient(address).kind;
     return ContactRec(
       id: _str(m['id'], 'contact id'),
       name: _str(m['name'], 'contact name'),
-      address: _str(m['address'], 'contact address'),
+      epicbox: byKind ? epicbox : (kind == RecipientKind.epicbox ? address : null),
+      http: byKind ? http : (kind == RecipientKind.http ? address : null),
+      tor: byKind ? tor : (kind == RecipientKind.tor ? address : null),
       note: _optStr(m['note'], 'contact note'),
-      invoiceAddress: _optStr(m['invoice_address'], 'contact invoice address'),
     );
   }
 
   String id;
   String name;
-  String address;
+  String? epicbox;
+  String? http;
+  String? tor;
   String? note;
 
-  /// Written only when set, so a file without it stays as the old core wrote it.
-  String? invoiceAddress;
+  String get address => epicbox ?? tor ?? http ?? '';
 
   Map<String, Object?> toJson() {
     final out = <String, Object?>{'id': id, 'name': name, 'address': address};
+    // One address stays as the old core wrote it; with several, each in its kind's field.
+    if ([epicbox, http, tor].nonNulls.length > 1) {
+      _put(out, 'epicbox', epicbox);
+      _put(out, 'http', http);
+      _put(out, 'tor', tor);
+    }
     _put(out, 'note', note);
-    _put(out, 'invoice_address', invoiceAddress);
     return out;
   }
 }
@@ -581,13 +606,12 @@ class Meta {
     Map<String, BigInt>? kernelHeights,
     Map<String, BigInt>? blockTimeMisses,
     this.cacheNode,
-    Map<String, String>? serviceLabels,
-    this.invoiceIndex,
     Map<String, PaidInvoiceRec>? paidInvoices,
     Map<String, IssuedInvoiceRec>? issuedInvoices,
     Map<String, ManualRec>? manual,
+    Iterable<String>? favourites,
   }) : manual = SplayTreeMap.of(manual ?? const {}),
-       serviceLabels = SplayTreeMap.of(serviceLabels ?? const {}),
+       favourites = SplayTreeSet.of(favourites ?? const []),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
        issuedInvoices = SplayTreeMap.of(issuedInvoices ?? const {}),
        notes = SplayTreeMap.of(notes ?? const {}),
@@ -635,16 +659,12 @@ class Meta {
         ),
       ),
       cacheNode: _optStr(m['cache_node'], 'cache_node'),
-      serviceLabels: map('service_labels')
-          .map((k, v) => MapEntry(k, _str(v, 'service label'))),
-      invoiceIndex: m['invoice_index'] == null
-          ? null
-          : _u32(m['invoice_index'], 'invoice_index'),
       paidInvoices: map('paid_invoices')
           .map((k, v) => MapEntry(k, PaidInvoiceRec.fromJson(v))),
       issuedInvoices: map('issued_invoices')
           .map((k, v) => MapEntry(k, IssuedInvoiceRec.fromJson(v))),
       manual: map('manual').map((k, v) => MapEntry(k, ManualRec.fromJson(v))),
+      favourites: [for (final v in list('favourites')) _str(v, 'favourite')],
     );
   }
 
@@ -661,7 +681,7 @@ class Meta {
   final SplayTreeMap<String, String> notes;
 
   /// What the user entered beyond notes (labels; sender and method of restored rows), by
-  /// transaction key. Written only when not empty, as [serviceLabels].
+  /// transaction key. Written only when not empty, as [paidInvoices].
   final SplayTreeMap<String, ManualRec> manual;
   final List<ContactRec> contacts;
 
@@ -675,22 +695,18 @@ class Meta {
   final SplayTreeMap<String, BigInt> blockTimeMisses;
   final String? cacheNode;
 
-  /// The user's labels of trusted invoice services, by the full epicbox address. The wallet
-  /// keeps the addresses; only these names are the app's. Written only when not empty, so a
-  /// file without invoices stays as the old core wrote it.
-  final SplayTreeMap<String, String> serviceLabels;
-
-  /// The address index of the current invoice address (1 or higher), which the seed does not
-  /// hold. Null until the first rotation: the wallet starts at 1.
-  int? invoiceIndex;
-
-  /// Invoices the user approved, by slate id. Written only when not empty, as
-  /// [serviceLabels]. Not part of a history file: they describe this install's replies.
+  /// Invoices the user approved, by slate id. Written only when not empty, so a file
+  /// without invoices stays as the old core wrote it. Not part of a history file: they describe this install's replies.
   final SplayTreeMap<String, PaidInvoiceRec> paidInvoices;
 
   /// Invoices this wallet issued, by slate id. Written only when not empty, and not part of
   /// a history file, as [paidInvoices].
   final SplayTreeMap<String, IssuedInvoiceRec> issuedInvoices;
+
+  /// Ids of the contacts this wallet starred. The address book is shared by every wallet on
+  /// the device; the star is this wallet's, as on the desktop. Written only when not empty, and
+  /// not part of a history file.
+  final SplayTreeSet<String> favourites;
 
   /// The block time at [height], when cached and known.
   int? blockTime(BigInt height) {
@@ -718,8 +734,6 @@ class Meta {
       };
     }
     _put(out, 'cache_node', cacheNode);
-    if (serviceLabels.isNotEmpty) out['service_labels'] = {...serviceLabels};
-    _put(out, 'invoice_index', invoiceIndex);
     if (paidInvoices.isNotEmpty) {
       out['paid_invoices'] = {
         for (final e in paidInvoices.entries) e.key: e.value.toJson(),
@@ -733,6 +747,7 @@ class Meta {
     if (manual.isNotEmpty) {
       out['manual'] = {for (final e in manual.entries) e.key: e.value.toJson()};
     }
+    if (favourites.isNotEmpty) out['favourites'] = [...favourites];
     return out;
   }
 

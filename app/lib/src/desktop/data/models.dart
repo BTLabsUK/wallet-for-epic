@@ -15,6 +15,7 @@ import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../settings.dart' show autoLockDefault;
 import '../../smart_outputs.dart' show smartOutputsDefault;
 import '../../ui/send_screen.dart' show normalizeAmountText;
+import '../../recipient.dart' show RecipientKind, parseRecipient;
 import '../../relay_directory.dart' show ServerIcon;
 
 export '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, SendOptions, txLabelMaxLength, txTransports;
@@ -264,6 +265,7 @@ class Tx {
     this.notPosted = false,
     this.undelivered = false,
     this.confirmedAt,
+    this.startedAt,
     this.detail,
     this.flow = TxFlow.payment,
     this.toSelf = false,
@@ -273,6 +275,8 @@ class Tx {
     this.note,
     this.manualFields = const {},
     this.manualEditedAt,
+    this.senderPosted = false,
+    this.pairingId,
   });
 
   final int id;
@@ -352,7 +356,20 @@ class Tx {
   /// An Epicbox, HTTP or Tor send no attempt has delivered: [DeskWalletApi.resendTx] sends
   /// it again. Never set for the send being made right now.
   final bool undelivered;
+
+  /// An incoming Epicbox payment still waiting for its sender, whose sender reports it posted
+  /// the transaction, under an hour ago (the core's `senderReportsPosted`). The sender's word
+  /// only: never shown as received before the chain confirms it.
+  final bool senderPosted;
+
+  /// The pairing the payment was exchanged with (the core's `TxEntry.pairingId`): it
+  /// went through the contact's mailbox, or as a file sealed to it; null for any other.
+  final String? pairingId;
   final DateTime? confirmedAt;
+
+  /// When this wallet made or took in the slate; [created] becomes the block's time once it
+  /// confirms. Null: [created].
+  final DateTime? startedAt;
 
   /// Why the state is what it is, when that is not obvious: where an imported transaction came
   /// from, or what the blockchain says against the older wallet.
@@ -414,6 +431,7 @@ class Tx {
       notPosted: notPosted,
       undelivered: undelivered,
       confirmedAt: confirmedAt,
+      startedAt: startedAt,
       detail: detail,
       flow: flow,
       toSelf: toSelf,
@@ -423,6 +441,8 @@ class Tx {
       note: n,
       manualFields: manual,
       manualEditedAt: manual.isEmpty ? null : (editedAtUnix == null ? manualEditedAt : DateTime.fromMillisecondsSinceEpoch(editedAtUnix * 1000)),
+      senderPosted: senderPosted,
+      pairingId: pairingId,
     );
   }
 
@@ -435,22 +455,35 @@ class Tx {
 /// Which scan found an output with no record: the one after a restore, or a later one.
 enum FoundDuring { restore, rescan }
 
+/// An address book entry: at most one address of each kind (RFC 0002 17.2), never a list.
+/// [address], given to the constructor, goes into the field of its kind; an explicit
+/// [epicbox], [http] or [tor] wins over it.
 @immutable
 class Contact {
-  const Contact({
+  Contact({
     required this.id,
     required this.name,
-    required this.address,
+    String? address,
+    String? epicbox,
+    String? http,
+    String? tor,
     this.note,
     this.favourite = false,
     this.lastUsed,
     this.hasPicture = false,
-    this.invoiceAddress,
-  });
+  }) : epicbox = _blank(epicbox) ?? _ofKind(address, RecipientKind.epicbox),
+       http = _blank(http) ?? _ofKind(address, RecipientKind.http),
+       tor = _blank(tor) ?? _ofKind(address, RecipientKind.tor);
+
+  static String? _blank(String? s) => s == null || s.trim().isEmpty ? null : s;
+
+  static String? _ofKind(String? address, RecipientKind kind) {
+    if (_blank(address) == null) return null;
+    return parseRecipient(address!).kind == kind ? address : null;
+  }
 
   final String id;
   final String name;
-  final String address;
   final String? note;
   final bool favourite;
   final DateTime? lastUsed;
@@ -458,9 +491,45 @@ class Contact {
   /// A picture was added for the contact (the mock draws a placeholder).
   final bool hasPicture;
 
-  /// Their invoice address, where requests to them go (`invoices.dart`); null when not known.
-  /// Whether they may send this wallet invoices is the trusted list's, by [address]'s key.
-  final String? invoiceAddress;
+  /// `<key>@<relay>`.
+  final String? epicbox;
+
+  /// The wallet URL.
+  final String? http;
+
+  /// `<56 characters>.onion`.
+  final String? tor;
+
+
+  /// The address Send uses when nothing else says: Epicbox, else Tor, else HTTP.
+  String get address => epicbox ?? tor ?? http ?? '';
+
+  /// Every address, Epicbox, HTTP, Tor.
+  List<String> get addresses => [?epicbox, ?http, ?tor];
+
+  String? addressOf(RecipientKind kind) => switch (kind) {
+    RecipientKind.epicbox => epicbox,
+    RecipientKind.http => http,
+    RecipientKind.tor => tor,
+  };
+
+  /// The kinds this contact has an address of, Epicbox, HTTP, Tor.
+  List<RecipientKind> get kinds => [
+    for (final k in const [RecipientKind.epicbox, RecipientKind.http, RecipientKind.tor])
+      if (addressOf(k) != null) k,
+  ];
+
+  Contact copyWith({bool? favourite, DateTime? lastUsed}) => Contact(
+    id: id,
+    name: name,
+    epicbox: epicbox,
+    http: http,
+    tor: tor,
+    note: note,
+    favourite: favourite ?? this.favourite,
+    lastUsed: lastUsed ?? this.lastUsed,
+    hasPicture: hasPicture,
+  );
 }
 
 enum ServiceHealth { ok, slow, down, off, checking }
@@ -537,6 +606,7 @@ class ServiceStatus {
     this.torSlowStart = false,
     this.epicboxViaTor = false,
     this.syncProgress,
+    this.scanning = false,
     this.lastUpdate,
     this.notice,
   });
@@ -586,6 +656,10 @@ class ServiceStatus {
 
   /// 0..1 while the wallet scans; null when idle.
   final double? syncProgress;
+
+  /// A chain scan runs: the first one after a restore, or Recheck balance. Auto-lock waits for
+  /// it, or an idle computer would stop a restore at every lock and never finish it.
+  final bool scanning;
   final DateTime? lastUpdate;
 
   /// A one-line state the wallet is in, e.g. a database being rebuilt; null when none.
@@ -679,6 +753,8 @@ class HistoryImport {
     this.conflicts = const [],
     this.applied = true,
     this.replaced = 0,
+    this.pairingsAdded = 0,
+    this.pairingsOtherDevice = 0,
   });
 
   /// Payments already here that got details back.
@@ -701,7 +777,12 @@ class HistoryImport {
   /// Fields the user chose the file's value for.
   final int replaced;
 
-  bool get nothingNew => merged == 0 && added == 0 && contactsAdded == 0 && replaced == 0;
+  /// Pairings the file brought back (RFC 10.5); of those, the ones used on another device,
+  /// which wait for the user to take them over here (RFC 9.5).
+  final int pairingsAdded;
+  final int pairingsOtherDevice;
+
+  bool get nothingNew => merged == 0 && added == 0 && contactsAdded == 0 && replaced == 0 && pairingsAdded == 0;
 }
 
 /// Why a history backup file was refused.
@@ -833,9 +914,14 @@ class DeskSettings {
     this.useStatusSite = true,
     this.advanced = AdvancedPrefs.none,
     this.payments = PaymentPrefs.defaults,
+    this.pairingSeenAs = '',
   });
 
   final ThemeChoice theme;
+
+  /// The name other wallets see when this one pairs ("They will see you as"), as the phone
+  /// keeps it; empty until the user gave one.
+  final String pairingSeenAs;
 
   /// Interface scale in percent, one of [deskScales]: text and layout together.
   final int scale;
@@ -918,6 +1004,7 @@ class DeskSettings {
     bool? useStatusSite,
     AdvancedPrefs? advanced,
     PaymentPrefs? payments,
+    String? pairingSeenAs,
   }) => DeskSettings(
     theme: theme ?? this.theme,
     scale: scale ?? this.scale,
@@ -940,16 +1027,21 @@ class DeskSettings {
     useStatusSite: useStatusSite ?? this.useStatusSite,
     payments: payments ?? this.payments,
     advanced: advanced ?? this.advanced,
+    pairingSeenAs: pairingSeenAs ?? this.pairingSeenAs,
   );
 }
 
 /// What Send hands over.
 @immutable
 class SendRequest {
-  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options});
+  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId});
 
   final TxMethod method;
   final int amount;
+
+  /// An Epicbox send through the mailbox of this pairing (RFC 9.1): a contact with no
+  /// address, [to] null.
+  final String? pairingId;
 
   /// Address or URL; null for a file send.
   final String? to;

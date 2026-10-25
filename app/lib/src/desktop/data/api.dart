@@ -5,6 +5,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../../pairing_api.dart';
+
 import 'http_address.dart';
 import 'invoices.dart';
 import 'models.dart';
@@ -19,6 +21,11 @@ abstract interface class DeskWalletApi {
   /// wallet goes to the setup first, also after the app was closed halfway.
   Future<bool> setupPending(String id);
   Future<void> setSetupPending(String id, bool pending);
+
+  /// Whether wallet [id]'s pending setup came from a restore: a setup resumed after a restart
+  /// says "Wallet restored." again, not "New wallet added.".
+  Future<bool> setupRestored(String id);
+  Future<void> setSetupRestored(String id);
 
   /// Picks the wallet [unlock] opens next (Unlock's Wallet select). The open one stays open.
   Future<void> selectWallet(String id);
@@ -78,6 +85,15 @@ abstract interface class DeskWalletApi {
   /// the first one on this computer, or one more in the list,
   /// which becomes the selected one. Passwords under [minPasswordLength] are refused.
   Future<List<String>> createWallet({String name = '', required String password});
+
+  /// The network wallets are listed, made and restored on (`mainnet`, `floonet`, `usernet`):
+  /// mainnet, unless a build with [DeskFeatures.testNetworks] chose another on Welcome.
+  String get network;
+
+  /// Welcome › Advanced › Network ([DeskFeatures.testNetworks]): lists, makes and restores
+  /// wallets of [network] from now on, with its node and Epicbox defaults, and starts on it
+  /// next time. Only while no wallet is open.
+  Future<void> useNetwork(String network);
 
   /// Whether [words] is a recovery phrase: 12, 15, 18, 21 or 24 words of the list whose check
   /// bits match. Answers at once; the restore grid calls it after every change.
@@ -147,6 +163,10 @@ abstract interface class DeskWalletApi {
   /// `@server`.
   bool isEpicboxAddress(String to);
 
+  /// An Epicbox address of the other chain (a floonet address in a mainnet wallet, or back):
+  /// the scan router's WrongNetwork. Needs `@server`.
+  bool epicboxAddressOtherChain(String to);
+
   // Acting.
   Future<int> estimateFee(int amount);
 
@@ -187,7 +207,31 @@ abstract interface class DeskWalletApi {
   Future<void> resendTx(int id);
   Future<SendResult> send(SendRequest request);
   Future<ReceivedFile> receiveFile(String fileName);
+
+  /// Signs a transaction file's [text] pasted into Send (slate JSON or a slatepack), as
+  /// [receiveFile] does a file; the answer goes into the app's files folder.
+  Future<ReceivedFile> receiveText(String text);
   Future<Tx> finalizeFile(String fileName);
+
+  /// What the transaction file at [path] holds when it is a payment request for this wallet
+  /// to pay (DESIGN §3.3), read without touching the wallet; null for any other file, which
+  /// [receiveFile] signs as before. Throws as [receiveFile] does when it cannot be read.
+  Future<RequestFile?> readRequestFile(String path);
+
+  /// [readRequestFile] for a transaction file's [text] pasted into Send.
+  Future<RequestFile?> readRequestText(String text);
+
+  /// Pays the payment request [file] after checking [password] (the only caller is its
+  /// Review's Approve) for its own amount, and writes the answer beside the file, or in the
+  /// app's files folder. Throws an [InvoiceError] as [payInvoice] does.
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password});
+
+  /// A transaction file's [text] pasted into Send is an answer to one of this wallet's sends
+  /// (the response to finalize), not a send to sign. False when it cannot be read.
+  Future<bool> isResponseText(String text);
+
+  /// Finalizes and posts the answer [text] pasted into Send, as [finalizeFile] does a file.
+  Future<Tx> finalizeText(String text);
   Future<void> cancelTx(int id);
   Future<String> exportProof(int id);
   /// Adds (empty id) or replaces [contact] and returns its id. Only stores: an address is never checked over the network.
@@ -305,23 +349,35 @@ abstract interface class DeskWalletApi {
   // Everything shows only when [supportsInvoices].
   bool get supportsInvoices;
 
+  /// A request can be saved as a payment file (the session's `supportsRequestFiles`).
+  bool get supportsRequestFiles;
+
+  /// Moves on every wallet session that opens: an unlock, and a node or Epicbox change, which
+  /// reopens the wallet. What holds on to the session's parts ([pairing]) follows it.
+  int get sessionRevision;
+
   /// What the wallet learned of invoices by itself (paid, declined, expired, sent back,
   /// withdrawn), for a notice; the open wallet's only.
   Stream<InvoiceNotice> invoiceNotices();
 
-  /// Requests sent, invoices received, the invoice address and the trusted list, as stored.
+  /// Requests sent and invoices received, as stored.
   Future<InvoiceBook> invoices();
 
-  /// Drains the invoice address (invoices from trusted senders are parked, others ignored
-  /// unread) and the payments address (payments for requests are finalized and posted), then
+  /// Collects the paired contacts' mailboxes (invoices from contacts the user allows are
+  /// parked, others dropped unread) and the payments address (payments for requests are finalized and posted), then
   /// sweeps expired ones. Throws a [DeskError] when the relay could not be reached; the stored
   /// lists stay as they were.
   Future<InvoiceBook> checkInvoices();
 
-  /// Sends the payer at [PaymentRequestDraft.payerAddress] (their invoice address) a request.
+  /// Sends the paired contact [PaymentRequestDraft.pairingId] a request through its mailbox.
   /// Nothing leaves the wallet, so no password. A request the relay did not take is cancelled at
   /// once and throws a [DeskError]: nothing was sent.
   Future<IssuedRequest> requestPayment(PaymentRequestDraft draft);
+
+  /// Saves a request for [amount] as a payment file for anyone (DESIGN §3.2): the request
+  /// waits in Requests sent, and the answer file comes back through Finalize. Nothing leaves
+  /// the wallet, so no password. Only when [supportsRequestFiles].
+  Future<RequestFileMade> requestFile({required int amount, String? message});
 
   /// Withdraws a waiting request; a LEPIC payer is told.
   Future<void> withdrawRequest(String slateId);
@@ -335,7 +391,7 @@ abstract interface class DeskWalletApi {
   Future<void> cancelRequestPayment(String slateId);
 
   /// Pays a waiting invoice: checks [password], signs for the invoice's own [amount] and sends
-  /// the reply to the sender's stored address. The only caller is Review's Approve. A reply
+  /// the reply to the contact's mailbox. The only caller is Review's Approve. A reply
   /// that did not reach the relay comes back as [PayState.notDelivered], stored and locked.
   Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String password});
 
@@ -354,17 +410,9 @@ abstract interface class DeskWalletApi {
   /// password, as a consolidate does. Throws a [DeskError] when it did not go out.
   Future<SelfSend> spendCancelledToSelf(String slateId);
 
-  /// Moves to the next invoice address; senders holding the old one can no longer bill.
-  Future<String> rotateInvoiceAddress();
-
-  /// Lets the payments address [address] send invoices, under [label].
-  Future<void> trustSender(String address, String label, {String? contactId});
-
-  /// Stops [address] (matched on the key) from sending invoices. Waiting ones stay.
-  Future<void> untrustSender(String address);
-
   Future<void> setInvoiceExpiry(Duration expiry);
 
-  /// What the wallet learned of the payer at [address].
-  Future<PeerCapability> peerCapability(String address);
+  /// Pairing (RFC 0002) of the open wallet: [PairingApi.supported] false while locked or on a
+  /// core without it. The types are the core's (`models.dart`), shared with the phone.
+  PairingApi get pairing;
 }

@@ -28,9 +28,6 @@
   "deskConDelete": "Удалить",
   "deskConNotDeleted": "Не удалено",
   "deskConDeleted": "Контакт «{name}» удалён",
-  "deskConAddrEpicbox": "Адрес Epicbox",
-  "deskConAddrTor": "Ссылка · адрес Tor",
-  "deskConAddrHttp": "Ссылка · адрес HTTP",
   "deskConNote": "Заметка",
   "deskConTxWith": "Транзакции с контактом «{name}»",
   "deskConAllTx": "Все транзакции",
@@ -51,5 +48,6 @@
   "deskConDeleteTitle": "Удалить контакт «{name}»?",
   "deskConDeleteBody": "Адрес и заметка контакта будут удалены из этого кошелька. Прошлые транзакции останутся в «Активности». Это нельзя отменить.",
   "deskConKeep": "Оставить",
-  "deskConDeleteAction": "Удалить контакт"
+  "deskConDeleteAction": "Удалить контакт",
+  "deskConPickForPairing": "Сопряжение будет добавлено к выбранному контакту."
 }

@@ -27,6 +27,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/experimental.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider, pairingOnProvider;
 
 const String _pin = '123456';
 
@@ -38,7 +40,6 @@ String _address(String c, [String relay = 'epicbox.epiccash.com']) =>
 
 /// The service the user trusts as "My Exchange", on a relay whose name says something else.
 final String _shop = _address('S', 'binance.example.com');
-final String _other = _address('T');
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -96,7 +97,7 @@ class _Harness {
 
   DateTime now = DateTime(2026, 10, 5, 12);
   final session = FakeWalletSession(summary: _summary);
-  final store = MemorySecretStore();
+  final store = MemorySecretStore()..values[phoneAdvancedPrefsKey] = phoneExperimentalOn;
   final bio = MemoryBiometricStore();
   late final service = FakeWalletService(session: session);
 
@@ -117,15 +118,15 @@ class _Harness {
     validatedWithNode: true,
   );
 
-  /// Trusts the shop as "My Exchange" and relays one invoice from it.
+  /// Pairs the shop as "My Exchange" with Allow invoices on and relays one invoice from it.
   Future<void> invoice({
     String slateId = 'inv-1',
     num amount = 8,
     String? message = 'Order 1042',
     Duration expiresIn = const Duration(hours: 24),
   }) async {
-    if (session.allowlist.isEmpty) {
-      await session.addTrustedService(address: _shop, label: 'My Exchange');
+    if (session.pairing.records.isEmpty) {
+      session.pairing.seedPaired(name: 'My Exchange', kind: PairingParty.exchange, allowInvoices: true, paymentsAddress: _shop);
     }
     session.relayInvoice(
       from: _shop,
@@ -154,6 +155,9 @@ class _Harness {
         overrides: [
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
+          // On from the first frame, before the stored settings load.
+          pairingOnProvider.overrideWithValue(true),
+          invoicesOnProvider.overrideWithValue(true),
           biometricStoreProvider.overrideWithValue(bio),
           updatePlatformProvider.overrideWithValue(null),
           priceSourceProvider.overrideWithValue(_NoPrice()),
@@ -180,7 +184,7 @@ class _Harness {
     await pump(tester, const InvoicesScreen());
     await tester.tap(find.text('My Exchange'));
     await tester.pumpAndSettle();
-    expect(find.text(_l.invoiceReviewTitle), findsOneWidget);
+    expect(find.text(_l.reqTitle), findsOneWidget);
   }
 
   /// Taps Approve and answers the PIN dialog with [pin], or cancels it when null.
@@ -315,6 +319,49 @@ void main() {
       },
     );
 
+    testWidgets('an invoice arriving while Invoices is open: listed at once, View opens it', (tester) async {
+      final h = _Harness();
+      // Paired before: only the invoice is new.
+      h.session.pairing.seedPaired(name: 'My Exchange', kind: PairingParty.exchange, allowInvoices: true, paymentsAddress: _shop);
+      await h.pump(tester, const HomeScreen());
+      await tester.tap(_invoicesTile);
+      await tester.pumpAndSettle();
+      expect(find.text('My Exchange'), findsNothing);
+      // It arrives another way than this screen's drain (a contact's mailbox), with its event.
+      await h.invoice(slateId: 'late');
+      await tester.runAsync(() => h.session.drainInvoices());
+      await tester.pumpAndSettle();
+      expect(find.text('My Exchange'), findsOneWidget, reason: 'the open list shows it');
+      expect(_notice(tester), _l.invoiceNoticeReceived);
+      await tester.tap(find.text(_l.homeNoticeView));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.reqTitle), findsOneWidget, reason: 'View opens that invoice');
+    });
+
+    testWidgets('withdrawn while Review is open: Approve off, the notice names the person, the list drops it', (tester) async {
+      final h = _Harness();
+      h.session.pairing.seedPaired(name: 'Anna', allowInvoices: true, paymentsAddress: _shop);
+      await h.invoice(slateId: 'w1');
+      await h.pump(tester, const HomeScreen());
+      await tester.tap(_invoicesTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Anna'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.reqTitle), findsOneWidget);
+      // The withdrawal comes by another drain than this screen's, with its event.
+      h.session.relayNotice(from: _shop, kind: InvoiceEventKind.withdrawn, slateId: 'w1');
+      await tester.runAsync(() => h.session.drainInvoices());
+      await tester.pumpAndSettle();
+      expect(find.text(_l.invoiceGone), findsOneWidget);
+      expect(_notice(tester), _l.deskInvNoticeWithdrawn('Anna'));
+      await tester.tap(find.text(_l.invoiceApprove));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.invoicePinReason), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Anna'), findsNothing, reason: 'the open list dropped it');
+    });
+
     testWidgets('opens the list', (tester) async {
       final h = _Harness();
       await h.invoice();
@@ -332,9 +379,8 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester, const InvoicesScreen());
-      expect(find.text(_l.invoicesToPayEmpty), findsOneWidget);
-      expect(find.text(_l.invoicesToPayEmptyCaption), findsOneWidget);
-      await tester.tap(find.text(_l.invoiceSettingsServicesTitle));
+      expect(find.text(_l.invoicesEmpty), findsOneWidget);
+      await tester.tap(find.text(_l.invoicesEmptyAction));
       await tester.pumpAndSettle();
       expect(find.byType(InvoiceSettingsScreen), findsOneWidget);
       await tester.pageBack();
@@ -348,7 +394,7 @@ void main() {
       expect(find.text(_l.invoicesNewRequest), findsNWidgets(2));
       await tester.tap(find.byKey(invoicesNewRequestKey));
       await tester.pumpAndSettle();
-      expect(find.text(_l.requestTitle), findsOneWidget);
+      expect(find.text(_l.reqNewTitle), findsOneWidget);
     });
 
     testWidgets('counts each segment', (tester) async {
@@ -395,7 +441,7 @@ void main() {
       // The message's first line follows the time left.
       expect(_rich('Order 1042'), findsNWidgets(2));
       expect(find.textContaining('binance'), findsNothing);
-      expect(find.text(_l.invoicesToPayEmpty), findsNothing);
+      expect(find.text(_l.invoicesEmpty), findsNothing);
     });
 
     testWidgets('drains when opened and on pull to refresh', (tester) async {
@@ -422,22 +468,7 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
       await tester.pumpAndSettle();
       expect(find.text('My Exchange'), findsNothing);
-      expect(find.text(_l.invoicesToPayEmpty), findsOneWidget);
-    });
-
-    testWidgets('names a service with a lost label without the invoice', (
-      tester,
-    ) async {
-      final h = _Harness();
-      h.session.allowlist.add(_other);
-      h.session.relayInvoice(
-        from: _other,
-        slateId: 'x',
-        amount: _epic(1),
-        message: 'From Binance support',
-      );
-      await h.pump(tester, const InvoicesScreen());
-      expect(find.text(_l.invoicesUnnamedService), findsOneWidget);
+      expect(find.text(_l.invoicesEmpty), findsOneWidget);
     });
   });
 
@@ -452,18 +483,18 @@ void main() {
           'and on and on and on and on and on and on and on and on';
       await h.invoice(message: hostile);
       await h.review(tester);
-      expect(find.text('My Exchange'), findsOneWidget);
+      expect(find.text(_l.reqRequests('My Exchange')), findsOneWidget);
       final amount = tester.widget<Text>(find.byKey(invoiceReviewAmountKey));
       expect(amount.data, formatEpic(_epic(8), grouped: true));
       expect(amount.style?.fontSize, 34);
-      // The relay's name only inside the full address under From, never as a name.
+      // A contact's request names the contact: no mailbox address, no relay name (RFC C-21).
       expect(
         find.byWidgetPredicate(
           (w) => w is Text && (w.data ?? '').contains('binance.example'),
         ),
         findsNothing,
       );
-      expect(find.text(_l.invoicesFrom), findsOneWidget);
+      expect(find.text(_l.invoicesFrom), findsNothing);
       final line = invoiceMessageLine(hostile)!;
       expect(line, isNot(contains('\n')));
       expect(line, isNot(contains('\u202E')));
@@ -471,6 +502,8 @@ void main() {
       final shown = tester.widget<Text>(find.text(line));
       expect(shown.data, isNot(contains('\n')));
       expect(shown.maxLines, 3);
+      // Attributed to its author, never shown as the wallet's own words.
+      expect(find.text(_l.deskInvPayerMessageCaption('My Exchange')), findsOneWidget);
       // Plain text: no link, no gesture on it.
       expect(shown.textSpan, isNull);
       expect(
@@ -553,7 +586,7 @@ void main() {
         await h.review(tester);
         await h.approve(tester, pin: null);
         expect(h.session.invoicePayments, 0);
-        expect(find.text(_l.invoiceReviewTitle), findsOneWidget);
+        expect(find.text(_l.reqTitle), findsOneWidget);
         await h.approve(tester, pin: '000000');
         expect(
           find.text(_l.invoicePinReason),
@@ -581,8 +614,8 @@ void main() {
           _epic(8) + h.session.fee,
         );
         expect(_notice(tester), _l.invoicePaidNotice('My Exchange'));
-        expect(find.text(_l.invoiceReviewTitle), findsNothing);
-        expect(find.text(_l.invoicesToPayEmpty), findsOneWidget);
+        expect(find.text(_l.reqTitle), findsNothing);
+        expect(find.text(_l.invoicesEmpty), findsOneWidget);
       },
     );
 
@@ -643,7 +676,7 @@ void main() {
       expect(h.session.deliveredReplies, ['inv-1']);
       expect(h.session.invoicePayments, 1, reason: 'approved once');
       expect(_notice(tester), _l.invoicePaidNotice('My Exchange'));
-      expect(find.text(_l.invoiceReviewTitle), findsNothing);
+      expect(find.text(_l.reqTitle), findsNothing);
     });
 
     testWidgets('decline confirms, tells the service and pays nothing', (
@@ -665,7 +698,7 @@ void main() {
       expect(h.session.declinedInvoices, ['inv-1']);
       expect(h.session.invoicePayments, 0);
       expect(_notice(tester), _l.invoiceDeclinedNotice);
-      expect(find.text(_l.invoicesToPayEmpty), findsOneWidget);
+      expect(find.text(_l.invoicesEmpty), findsOneWidget);
     });
 
     testWidgets('an invoice withdrawn while open can no longer be answered', (
@@ -735,13 +768,30 @@ void main() {
       tall: true,
     );
 
+    testWidgets('a paired person\'s request just paid: its own card and steps, no generic Waiting card, no Cancel yet', (tester) async {
+      final h = _Harness();
+      h.session.pairing.seedPaired(name: 'Floo C', kind: PairingParty.person, allowInvoices: true, paymentsAddress: _shop);
+      await h.invoice();
+      await h.session.drainInvoices();
+      await h.session.payInvoice(slateId: 'inv-1', amount: _epic(8));
+      await details(tester, h);
+      expect(find.text(_l.reqPaidWaiting('Floo C')), findsOneWidget);
+      expect(find.text(_l.reqPaidWaitingBodyPerson), findsOneWidget, reason: 'a person, not "the exchange"');
+      expect(find.text(_l.reqTlPaid), findsOneWidget);
+      expect(find.byType(TxStatusChip), findsNothing, reason: 'the request block says where it stands');
+      expect(find.text(_l.txDetailsWaitingEpicbox), findsNothing);
+      expect(find.text(_l.txDetailsCancelPayment), findsNothing, reason: 'Cancel comes once its time runs out');
+      // Named by its pairing, never by the mailbox it was paid to.
+      expect(find.descendant(of: find.byType(AppBar), matching: find.textContaining('Floo C')), findsOneWidget);
+    });
+
     testWidgets('show the service and message, waiting for the receipt', (
       tester,
     ) async {
       final h = await paid(tester);
       await details(tester, h);
       expect(find.text(_l.invoiceDetailsSection), findsOneWidget);
-      expect(find.text('My Exchange'), findsOneWidget);
+      expect(find.text('My Exchange'), findsWidgets, reason: 'the block, and the title names it');
       expect(find.text('Order 1042'), findsOneWidget);
       expect(
         find.text(_l.invoiceDetailsReplied('My Exchange')),

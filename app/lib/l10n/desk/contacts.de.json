@@ -28,9 +28,6 @@
   "deskConDelete": "Löschen",
   "deskConNotDeleted": "Nicht gelöscht",
   "deskConDeleted": "{name} wurde gelöscht",
-  "deskConAddrEpicbox": "Epicbox-Adresse",
-  "deskConAddrTor": "Link-Zahlung · Tor-Adresse",
-  "deskConAddrHttp": "Link-Zahlung · HTTP-Adresse",
   "deskConNote": "Notiz",
   "deskConTxWith": "Transaktionen mit {name}",
   "deskConAllTx": "Alle Transaktionen",
@@ -51,5 +48,6 @@
   "deskConDeleteTitle": "{name} löschen?",
   "deskConDeleteBody": "Adresse und Notiz des Kontakts werden aus dieser Wallet entfernt. Frühere Transaktionen bleiben unter Aktivität. Das lässt sich nicht rückgängig machen.",
   "deskConKeep": "Kontakt behalten",
-  "deskConDeleteAction": "Kontakt löschen"
+  "deskConDeleteAction": "Kontakt löschen",
+  "deskConPickForPairing": "Die Kopplung kommt zu dem Kontakt, den Sie wählen."
 }

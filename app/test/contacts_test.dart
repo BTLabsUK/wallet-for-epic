@@ -1,4 +1,5 @@
-// The phone's Contacts screen and contact sheet (spec §3), against FakeWalletSession.
+// The phone's Contacts screen and contact page (spec §3, pairing SPEC 2.5), against
+// FakeWalletSession.
 
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -6,9 +7,10 @@ import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/push.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/ui/common.dart';
-import 'package:epic_wallet/src/ui/contact_sheet.dart';
+import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
+import 'package:epic_wallet/src/ui/status_icons.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -143,9 +145,9 @@ void main() {
 
   test('the tag says how the address is reached', () {
     expect(contactTag(_l, _alice), 'Epicbox');
-    expect(contactTag(_l, _onion), 'Link Payment · Tor');
-    expect(contactTag(_l, 'http://${'t' * 55}d.onion'), 'Link Payment · Tor');
-    expect(contactTag(_l, _http), 'Link Payment · HTTP');
+    expect(contactTag(_l, _onion), 'Link · Tor');
+    expect(contactTag(_l, 'http://${'t' * 55}d.onion'), 'Link · Tor');
+    expect(contactTag(_l, _http), 'Link · HTTP');
   });
 
   group('list', () {
@@ -172,8 +174,11 @@ void main() {
       expect(find.byTooltip(_l.contactsAdd), findsOneWidget);
       expect(find.text('BB'), findsOneWidget);
       expect(find.text('AL'), findsOneWidget);
+      // Not paired: the method badge after the name (SPEC 2.1).
+      expect(find.byIcon(EpicGlyphs.epicbox), findsNWidgets(2));
+      expect(find.byIcon(EpicGlyphs.tor), findsOneWidget);
       expect(find.text('Epicbox'), findsNWidgets(2));
-      expect(find.text('Link Payment · Tor'), findsOneWidget);
+      expect(find.text('Link · Tor'), findsOneWidget);
       expect(
         find.textContaining(
           shortAddress(_bob).split('@').first,
@@ -247,14 +252,14 @@ void main() {
     });
   });
 
-  group('sheet', () {
+  group('page', () {
     Future<_Harness> open(WidgetTester tester) async {
       final h = _Harness();
       await h.add('Alice Smith', _alice, note: 'Coffee club');
       await h.pump(tester, const ContactsScreen());
       await tester.tap(find.text('Alice Smith'));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(ContactPage), findsOneWidget);
       return h;
     }
 
@@ -262,52 +267,44 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      // Short on the page; in full under Show code.
       expect(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(ContactPage),
           matching: find.textContaining('a' * 50, findRichText: true),
         ),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('Coffee club'), findsNWidgets(2));
+      expect(find.text('Coffee club'), findsOneWidget);
+      expect(find.text(_l.contactAddresses), findsOneWidget);
       expect(find.byType(MarkedQr), findsNothing);
       await tester.tap(find.text(_l.contactsShowCode));
       await tester.pumpAndSettle();
       expect(find.byType(MarkedQr), findsOneWidget);
-      await tester.tap(find.text(_l.contactsHideCode));
-      await tester.pumpAndSettle();
-      expect(find.byType(MarkedQr), findsNothing);
+      expect(find.textContaining('a' * 50, findRichText: true), findsWidgets);
     });
 
-    testWidgets('on a phone the actions sit above the navigation bar, 48 dp tall', (
+    testWidgets('on a phone Send sits above the navigation bar, 48 dp tall', (
       tester,
     ) async {
-      // A 24 dp status bar and a 48 dp navigation bar on the harness's 360 × 780 dp phone.
       tester.view.padding = const FakeViewPadding(top: 24 * 3, bottom: 48 * 3);
       tester.view.viewPadding = const FakeViewPadding(top: 24 * 3, bottom: 48 * 3);
       await open(tester);
       final limit = tester.view.physicalSize.height / tester.view.devicePixelRatio - 48;
-      for (final key in [contactSheetSendKey, contactSheetEditKey, contactSheetDeleteKey]) {
-        final rect = tester.getRect(find.byKey(key));
-        expect(rect.height, greaterThanOrEqualTo(48), reason: '$key');
-        expect(rect.bottom, lessThanOrEqualTo(limit), reason: '$key under the bar');
-        final hit = tester.hitTestOnBinding(rect.center);
-        expect(
-          hit.path.map((e) => e.target),
-          contains(tester.renderObject(find.byKey(key))),
-          reason: '$key is covered',
-        );
-      }
+      final rect = tester.getRect(find.byKey(contactPageSendKey));
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.bottom, lessThanOrEqualTo(limit));
+      expect(tester.getRect(find.byKey(contactPageEditKey)).height, greaterThanOrEqualTo(48));
     });
 
     testWidgets('Send hands the address to the Send tab', (tester) async {
       final h = await open(tester);
-      await tester.tap(find.byKey(contactSheetSendKey));
+      await tester.tap(find.byKey(contactPageSendKey));
       await tester.pumpAndSettle();
       final c = h.container(tester);
       expect(c.read(shellTabProvider), ShellTab.send);
       expect(c.read(sendRecipientProvider)?.text, _alice);
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(ContactPage), findsNothing);
     });
 
     for (final (name, address) in [('http', _http), ('onion', _onion)]) {
@@ -315,7 +312,7 @@ void main() {
         final h = _Harness();
         await h.pump(tester, const ContactEditScreen());
         await tester.enterText(find.widgetWithText(TextField, _l.contactsNameLabel), 'Dan');
-        await tester.enterText(find.widgetWithText(TextField, _l.contactsAddressLabel), address);
+        await tester.enterText(find.widgetWithText(TextField, _l.addrField), address);
         await tester.tap(find.text(_l.contactsSave));
         await tester.pumpAndSettle();
         expect(find.textContaining('not a valid'), findsNothing);
@@ -325,25 +322,29 @@ void main() {
 
     testWidgets('Edit opens the edit screen', (tester) async {
       await open(tester);
-      await tester.tap(find.byKey(contactSheetEditKey));
+      await tester.tap(find.byKey(contactPageEditKey));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
       expect(find.text(_l.contactsEditTitle), findsOneWidget);
     });
 
+    Future<void> delete(WidgetTester tester) async {
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageDeleteKey));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('Delete asks first; Cancel keeps it', (tester) async {
       final h = await open(tester);
-      await tester.tap(find.byKey(contactSheetDeleteKey));
-      await tester.pumpAndSettle();
+      await delete(tester);
       expect(find.text(_l.contactsDeleteTitle('Alice Smith')), findsOneWidget);
       expect(find.text(_l.contactsDeleteConfirmBody), findsOneWidget);
       await tester.tap(find.text(_l.commonCancel));
       await tester.pumpAndSettle();
       expect(h.session.contactsValue, hasLength(1));
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(ContactPage), findsOneWidget);
 
-      await tester.tap(find.byKey(contactSheetDeleteKey));
-      await tester.pumpAndSettle();
+      await delete(tester);
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -352,7 +353,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(h.session.contactsValue, isEmpty);
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(ContactPage), findsNothing);
       expect(find.text(_l.contactsEmptyTitle), findsOneWidget);
     });
   });

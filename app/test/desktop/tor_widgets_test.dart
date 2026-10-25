@@ -76,6 +76,13 @@ void main() {
 
   group('Send to an onion', () {
     testWidgets('Tor off: Turn on Tor, then the send goes over Tor', (tester) async {
+      // Link · Tor on in Settings › Transactions, so the one thing missing is Tor itself.
+      await tester.runAsync(() async {
+        final n = container.read(deskProvider.notifier);
+        await n.refresh();
+        final s = container.read(deskProvider).settings;
+        await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkTor: true)));
+      });
       await show(tester, const SendScreen(arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '1')));
       // Under Link, an onion needs Tor.
       expect(find.text('Needs Tor'), findsOneWidget);
@@ -85,7 +92,7 @@ void main() {
       expect(find.text('Needs Tor'), findsNothing);
       await tester.tap(find.text('Review send'));
       await tester.pumpAndSettle();
-      expect(find.text('Link Payment · Tor (their wallet must be open)'), findsOneWidget);
+      expect(find.text('Link · Tor (their wallet must be open)'), findsOneWidget);
       await enterReviewPassword(tester);
       await tester.tap(find.text('Send 1.0000 EPIC'));
       await tester.pumpAndSettle();
@@ -98,7 +105,9 @@ void main() {
       await tester.enterText(find.byType(EditableText).first, _onion);
       await tester.pumpAndSettle();
       expect(tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).value, TxMethod.http);
-      expect(find.widgetWithText(EButton, 'Turn on Tor'), findsOneWidget);
+      // Link · Tor is off here: that comes first, before Tor (Tor alone would not send it).
+      expect(find.textContaining('Link · Tor'), findsWidgets);
+      expect(find.widgetWithText(EButton, 'Turn on Tor'), findsNothing);
     }, skip: _skip);
   });
 }

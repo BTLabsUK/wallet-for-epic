@@ -1,5 +1,5 @@
 {
-  "deskTxMethodFile": "File",
+  "deskTxMethodFile": "Direct · File",
   "@deskTxMethodFile": {
     "description": "Transaction method name for a payment made with a file (not Epicbox, HTTP or Tor). Table cell and detail value; one short word."
   },
@@ -94,6 +94,10 @@
   "deskTxStatusWaitingSender": "Waiting for sender to finalize",
   "@deskTxStatusWaitingSender": {
     "description": "Status of an incoming payment that waits for the sender to finalize it. Narrow status column."
+  },
+  "deskTxStatusSenderPosted": "Sender reports posted",
+  "@deskTxStatusSenderPosted": {
+    "description": "Status of an incoming Epicbox payment whose sender reports that it posted the transaction. The sender's word only: never say received or paid before the blockchain confirms it. Narrow status column."
   },
   "deskTxStatusWaitingResponseFile": "Waiting for the response file",
   "@deskTxStatusWaitingResponseFile": {
@@ -270,6 +274,10 @@
   "deskTxNowWaitingSender": "Signed and returned. Waiting for the sender to finalize.",
   "@deskTxNowWaitingSender": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back."
+  },
+  "deskTxNowSenderPosted": "Signed and returned. The sender reports it posted this payment; it completes when the blockchain confirms it.",
+  "@deskTxNowSenderPosted": {
+    "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
   },
   "deskTxNowWaitingResponseFile": "Waiting for the response file. Finalize when it arrives.",
   "@deskTxNowWaitingResponseFile": {
@@ -523,7 +531,7 @@
   "@deskTxCancelOutgoingTitle": {
     "description": "Title of the dialog that asks before cancelling an outgoing payment."
   },
-  "deskTxCancelIncomingBody": "{amount} EPIC from {who} leaves your balance. The wallet asks the node first and refuses if the payment is already in the node’s pool or a block. If the sender posts it later, it may still arrive.",
+  "deskTxCancelIncomingBody": "{amount} EPIC from {who} leaves your balance. The wallet asks the node first and refuses if the payment is already in the node’s pool or a block. If the sender posts it later, it still arrives.",
   "@deskTxCancelIncomingBody": {
     "description": "Body of the dialog that asks before cancelling an incoming payment.",
     "placeholders": {

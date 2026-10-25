@@ -61,6 +61,8 @@ void main() {
     const allowed = {
       'lib/src/vault.dart',
       'lib/src/history/meta_store.dart',
+      // The shared address book's file, opened only by LepicWalletService like the store above.
+      'lib/src/contact_store.dart',
       'lib/src/updater.dart',
       'lib/src/ui/feedback_screen.dart',
       // gzip for the sealed report, sent only from the feedback screen above.
@@ -71,6 +73,10 @@ void main() {
       // reaches them, and it never runs there (http.dart takes http_web.dart).
       'lib/src/net/tor_net.dart',
       'lib/src/net/socks.dart',
+      // Platform.isAndroid behind !kIsWeb: the web keeps the bundled Thai fallback.
+      'lib/src/ui/theme/fonts.dart',
+      // The phone's LAN listener reads its interfaces behind kIsWeb; the web has no listener.
+      'lib/src/phone_http.dart',
     };
     final withIo = {
       for (final MapEntry(key: file, value: uris) in _webGraph().entries)

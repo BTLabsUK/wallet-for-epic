@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../amount.dart';
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
+import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
 import '../price.dart';
 import '../providers.dart';
 import '../settings.dart';
@@ -17,12 +18,14 @@ import '../wallet_service.dart';
 import 'home_screen.dart';
 import 'launch_screen.dart';
 import 'notices.dart';
+import 'badge.dart';
 import 'theme/brand.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
 import 'tx_label.dart';
 
+export 'badge.dart';
 export 'notices.dart';
 
 /// Replaces the whole navigation stack with the shell of the open wallet, on its Wallet tab.
@@ -38,11 +41,14 @@ void goHome(BuildContext context) {
 }
 
 /// Shows [tab] of the wallet shell and closes every screen over it. With [recipient] (a
-/// scanned code, Send again), the Send form takes it as the recipient.
-void showShellTab(BuildContext context, ShellTab tab, {String? recipient}) {
+/// scanned code, Send again), the Send form takes it as the recipient; with [pairingTo], the
+/// paired contact with no address, paid through its mailbox.
+void showShellTab(BuildContext context, ShellTab tab, {String? recipient, String? pairingTo}) {
   final container = ProviderScope.containerOf(context, listen: false);
   if (recipient != null) {
     container.read(sendRecipientProvider.notifier).hand(recipient);
+  } else if (pairingTo != null) {
+    container.read(sendRecipientProvider.notifier).handPairing(pairingTo);
   }
   container.read(shellTabProvider.notifier).go(tab);
   Navigator.of(context).popUntil((route) => route.isFirst);
@@ -678,18 +684,29 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
   };
 }
 
-/// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …
+/// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …; `Waiting for Anna` for a
+/// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]),
+/// and for a send to it while Epicbox is off ([paused]) that it waits in the outbox.
 String txStatusLabel(
   AppLocalizations l,
   TxEntry tx,
   BigInt? tip, {
   int? target,
   DateTime? now,
+  String? pairedWith,
+  bool paused = false,
 }) => switch (txPhase(tx, tip, target: target)) {
   TxPhase.waitingRecipient when tx.undelivered => l.txStatusNotDelivered,
   TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) =>
     l.txStatusStalled,
+  TxPhase.waitingRecipient when pairedWith != null && paused => l.contactPausedEpicboxOff,
+  TxPhase.waitingRecipient when pairedWith != null => l.txStatusWaitingFor(pairedWith),
   TxPhase.waitingRecipient => l.txStatusWaitingRecipient,
+  // The sender's word, not the chain's: never Received before a block.
+  TxPhase.waitingSender when now != null && senderReportsPosted(tx, now: now) =>
+    l.txStatusSenderPosted,
+  // Through the sender's pairing: its wallet finalizes by itself, so it is the one awaited.
+  TxPhase.waitingSender when pairedWith != null => l.txStatusWaitingFor(pairedWith),
   TxPhase.waitingSender => l.txStatusWaitingSender,
   TxPhase.waitingPayer => l.txStatusWaitingPayer,
   // Finished, but the node refused it: not on the network until it is posted again.
@@ -743,7 +760,11 @@ class TxStatusLine extends ConsumerWidget {
     final theme = Theme.of(context);
     final target = confirmationsTargetOf(ref);
     final phase = txPhase(tx, tip, target: target);
-    final (icon, color) = txStatusMark(context, phase);
+    final now = ref.watch(clockProvider)();
+    // The sender reports it posted: still waiting, but under way, so in the info colour.
+    final reported = phase == TxPhase.waitingSender && senderReportsPosted(tx, now: now);
+    final (icon, mark) = txStatusMark(context, phase);
+    final color = reported ? t.info : mark;
     final base = theme.textTheme.bodySmall?.copyWith(
       color: t.dim,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -764,9 +785,11 @@ class TxStatusLine extends ConsumerWidget {
                     tx,
                     tip,
                     target: target,
-                    now: ref.watch(clockProvider)(),
+                    now: now,
+                    pairedWith: txMailboxName(ref, tx),
+                    paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
                   ),
-                  style: phase == TxPhase.confirming
+                  style: phase == TxPhase.confirming || reported
                       ? base?.copyWith(color: t.info)
                       : base,
                 ),
@@ -792,11 +815,17 @@ class TxStatusLine extends ConsumerWidget {
 /// A payment's progress for [StatusTimeline], or null where a timeline would add nothing to
 /// the status text: cancelled payments, backup records, mining rewards, restored or imported
 /// rows. The current step names what the wallet waits for ("Waiting for recipient").
+///
+/// A payment through a paired contact's [mailbox] names it (DESIGN 1.2): "Sent through Anna's
+/// mailbox" with its relay (or, paused while Epicbox is off, still current: it waits in the
+/// outbox), then "Answer from Anna", "Checking Anna's mailbox" while it is awaited.
 List<TimelineStep>? txTimeline(
   AppLocalizations l,
   TxEntry tx,
   BigInt? tip, {
   int? target,
+  DateTime? now,
+  ({String name, String relay, bool paused})? mailbox,
 }) {
   if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase) return null;
   final phase = txPhase(tx, tip, target: target);
@@ -837,9 +866,14 @@ List<TimelineStep>? txTimeline(
       _ => null,
     };
   } else {
+    final reported = now != null && senderReportsPosted(tx, now: now);
     steps = [
       (l.txStepArrived, l.txStepArrived, l.txStepArrived),
-      (l.txStepSenderFinished, l.txStatusWaitingSender, l.txStepSenderFinished),
+      (
+        l.txStepSenderFinished,
+        reported ? l.txStatusSenderPosted : l.txStatusWaitingSender,
+        l.txStepSenderFinished,
+      ),
       (l.txStepConfirmed, confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
     ];
@@ -851,6 +885,30 @@ List<TimelineStep>? txTimeline(
     };
   }
   if (at == null) return null;
+  if (mailbox != null && _outgoingKind(tx)) {
+    final (:name, :relay, :paused) = mailbox;
+    final queued = paused && at == 1;
+    final answer = l.txStepAnswerFrom(name);
+    return [
+      TimelineStep(
+        l.txStepSentMailbox(name),
+        queued ? TimelineState.current : TimelineState.done,
+        detail: queued ? l.contactPausedEpicboxOff : (relay.isEmpty ? null : l.contactDeliveredVia(relay)),
+      ),
+      if (queued)
+        TimelineStep(answer, TimelineState.todo)
+      else if (at == 1)
+        TimelineStep(answer, TimelineState.current, detail: l.txStepCollecting(name))
+      else
+        TimelineStep(answer, TimelineState.done),
+      for (final (i, (done, now, todo)) in steps.indexed.skip(2))
+        i < at
+            ? TimelineStep(done, TimelineState.done)
+            : i == at
+            ? TimelineStep(now, TimelineState.current)
+            : TimelineStep(todo, TimelineState.todo),
+    ];
+  }
   return [
     for (final (i, (done, now, todo)) in steps.indexed)
       i < at
@@ -892,7 +950,52 @@ String? contactName(WidgetRef ref, String? address) {
   return contacts == null ? null : contactNameFor(contacts, address);
 }
 
-/// The small rounded label with a transaction's status.
+/// The name of [tx]'s other side: the saved contact of its address, else the pairing it was
+/// exchanged with ([TxEntry.pairingId]: a payment through a contact's mailbox has no address,
+/// and a request's counterparty is the contact's mailbox, which no address-book entry holds,
+///), else, for a payment of a paired contact's request, that pairing's name.
+String? txPartyName(WidgetRef ref, TxEntry tx) {
+  final saved = contactName(ref, tx.counterparty);
+  if (saved != null) return saved;
+  final linked = txPairingName(ref, tx);
+  final slate = tx.slateId;
+  if (linked != null || slate == null || !txAmount(tx).outgoing) return linked;
+  if (tx.flow != TxFlow.invoice) return txMailboxName(ref, tx);
+  final pairingId = ref.watch(paidInvoiceProvider(slate)).value?.pairingId;
+  if (pairingId == null) return null;
+  final name = ref.watch(pairingNameProvider(pairingId));
+  return name.isEmpty ? null : name;
+}
+
+/// The name of the pairing [tx] was exchanged with ([TxEntry.pairingId]), or null; nothing
+/// while Pairing is off.
+String? txPairingName(WidgetRef ref, TxEntry tx) {
+  final id = tx.pairingId;
+  if (id == null || !ref.watch(pairingSupportedProvider)) return null;
+  final name = ref.watch(pairingNameProvider(id));
+  return name.isEmpty ? null : name;
+}
+
+/// The paired contact a payment went to or came from through its mailbox (RFC 9.1, a payment
+/// with no address), by name, or null. LEPIC's link ([TxEntry.pairingId]) names it at every
+/// state, both ways; without one (a core that does not tell), lists ask only for a send still
+/// waiting for its answer, as each ask reads the wallet's payments, and [any] asks for any
+/// such send (one detail page).
+String? txMailboxName(WidgetRef ref, TxEntry tx, {bool any = false}) {
+  if (tx.pairingId != null) return txPairingName(ref, tx);
+  final slate = tx.slateId;
+  if (slate == null || tx.counterparty != null || tx.kind != TxKind.sent) return null;
+  if (!any && tx.status != TxStatus.awaitingRecipient) return null;
+  if (!ref.watch(pairingSupportedProvider)) return null;
+  final pairingId = ref.watch(pairingSlateProvider(slate)).value?.pairingId;
+  if (pairingId == null) return null;
+  final name = ref.watch(pairingNameProvider(pairingId));
+  return name.isEmpty ? null : name;
+}
+
+/// The badge with a transaction's status: warn while it waits for the other side, info while
+/// it confirms or its sender reports it posted (the icon beside it shows the progress, so no
+/// spinner), neutral once it is over (completed, from a backup, cancelled).
 class TxStatusChip extends ConsumerWidget {
   const TxStatusChip({super.key, required this.tx, required this.tip});
 
@@ -901,51 +1004,28 @@ class TxStatusChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
     final target = confirmationsTargetOf(ref);
-    final (Color bg, Color fg) = switch (txPhase(tx, tip, target: target)) {
+    final now = ref.watch(clockProvider)();
+    final tone = switch (txPhase(tx, tip, target: target)) {
+      TxPhase.waitingSender when senderReportsPosted(tx, now: now) => BadgeTone.info,
       TxPhase.waitingRecipient ||
       TxPhase.waitingSender ||
-      TxPhase.waitingPayer => (
-        colors.tertiaryContainer,
-        colors.onTertiaryContainer,
-      ),
-      TxPhase.confirming => (
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
-      ),
-      TxPhase.completed || TxPhase.fromBackup => (
-        colors.surfaceContainerHighest,
-        colors.onSurfaceVariant,
-      ),
-      // Cancelled is over, not wrong: the same neutral chip as a completed payment.
-      TxPhase.cancelled => (
-        colors.surfaceContainerHighest,
-        colors.onSurfaceVariant,
-      ),
+      TxPhase.waitingPayer => BadgeTone.warn,
+      TxPhase.confirming => BadgeTone.info,
+      // Cancelled is over, not wrong: the same neutral badge as a completed payment.
+      TxPhase.completed || TxPhase.fromBackup || TxPhase.cancelled => BadgeTone.neutral,
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
+    return EBadge(
+      txStatusLabel(
+        context.l10n,
+        tx,
+        tip,
+        target: target,
+        now: now,
+        pairedWith: txMailboxName(ref, tx),
+        paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(
-          txStatusLabel(
-            context.l10n,
-            tx,
-            tip,
-            target: target,
-            now: ref.watch(clockProvider)(),
-          ),
-          // Tabular digits, so the chip keeps its width while confirmations come in.
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: fg,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
+      tone: tone,
     );
   }
 }
@@ -1448,7 +1528,8 @@ String txSpokenLabel(
   }
   // English lower-cases the chip's word mid-sentence; other languages keep it, since German
   // nouns stay capitalised and Chinese has no case.
-  final spokenStatus = l.localeName == 'en' ? status.toLowerCase() : status;
+  // Only the first letter: a name in it keeps its case ("waiting for Anna").
+  final spokenStatus = l.localeName == 'en' && status.isNotEmpty ? status[0].toLowerCase() + status.substring(1) : status;
   final sentence = l.txSpokenRow(what, spokenStatus, date);
   final named = label?.trim() ?? '';
   return named.isEmpty ? sentence : l.txSpokenLabelled(named, sentence);
@@ -1472,7 +1553,7 @@ class TxTile extends ConsumerWidget {
         ? null
         : approxFiat(l, amount, display, short: true);
     final theme = Theme.of(context);
-    final name = contactName(ref, tx.counterparty);
+    final name = txPartyName(ref, tx);
     final title = txTitle(
       l,
       tx,
@@ -1517,6 +1598,8 @@ class TxTile extends ConsumerWidget {
                 tip,
                 target: confirmationsTargetOf(ref),
                 now: now,
+                pairedWith: txMailboxName(ref, tx),
+                    paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
               ),
               hidden: display.hidden,
               label: tx.label,

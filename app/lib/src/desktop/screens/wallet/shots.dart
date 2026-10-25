@@ -1,12 +1,19 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../contact_store.dart' show ContactFields;
+import '../../../contacts_file.dart' show encodeContactsFile;
 import '../../app/shots.dart';
+import '../../data/history_files.dart';
 import '../../data/mock_wallet.dart';
 import '../../widgets/kit.dart';
 import '../settings/backup.dart' show historyBackupProvider;
 import 'activity_screen.dart';
 import 'contacts_screen.dart';
+import 'contacts_transfer.dart' show deskImportContacts;
 import 'outputs_dialogs.dart';
 import 'outputs_screen.dart';
 import 'overview_screen.dart';
@@ -17,6 +24,24 @@ import 'tx_label.dart';
 Tx _tx(BuildContext context, int id) {
   final container = ProviderScope.containerOf(context);
   return container.read(deskProvider).txs!.firstWhere((t) => t.id == id);
+}
+
+/// Adds the mock's payment whose sender reports it posted, and shows it.
+Future<void> _senderPosted(ProviderContainer c, BuildContext _) async {
+  mockBehind(c.read(deskApiProvider))?.addSenderPostedDemo();
+  await c.read(deskProvider.notifier).refresh();
+}
+
+/// Adds the mock's incoming payment inside its Cancel hold (5 minutes after this wallet
+/// signed), or past it (40 minutes), and shows it.
+Future<void> _receiveHold(ProviderContainer c, BuildContext _) async {
+  mockBehind(c.read(deskApiProvider))?.addReceiveCancelDemo(id: MockDeskWallet.receiveHoldDemoId, ago: const Duration(minutes: 5));
+  await c.read(deskProvider.notifier).refresh();
+}
+
+Future<void> _receiveOffered(ProviderContainer c, BuildContext _) async {
+  mockBehind(c.read(deskApiProvider))?.addReceiveCancelDemo(id: MockDeskWallet.receiveOfferedDemoId, ago: const Duration(minutes: 40));
+  await c.read(deskProvider.notifier).refresh();
 }
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
@@ -72,6 +97,36 @@ final List<DeskShot> walletShots = [
     prepare: (c, _) async => c.read(txLabelEditingProvider.notifier).open(c.read(deskProvider).txs!.firstWhere((t) => t.id == 35).key, txLabelDetailPlace),
   ),
   const DeskShot(id: '12j-tx-detail-restored-details', title: 'Transaction detail, restored with details', route: DeskRoute.activity, arg: 103),
+  DeskShot(id: '11j-activity-sender-posted', title: 'Activity, an incoming payment whose sender reports it posted', route: DeskRoute.activity, arg: const ActivityArgs(), prepare: _senderPosted),
+  DeskShot(
+    id: '12k-tx-detail-sender-posted',
+    title: 'Transaction detail, the sender reports it posted',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.senderPostedDemoId,
+    prepare: _senderPosted,
+  ),
+  DeskShot(
+    id: '12l-tx-detail-receive-cancel-hold',
+    title: 'Transaction detail, an incoming payment inside its Cancel hold',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.receiveHoldDemoId,
+    prepare: _receiveHold,
+  ),
+  DeskShot(
+    id: '12m-tx-detail-receive-cancel-offered',
+    title: 'Transaction detail, an incoming payment whose Cancel is offered',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.receiveOfferedDemoId,
+    prepare: _receiveOffered,
+  ),
+  DeskShot(
+    id: '35c-dlg-cancel-receive',
+    title: 'Cancel an incoming payment',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.receiveOfferedDemoId,
+    prepare: _receiveOffered,
+    dialog: (c) => showCancelTxDialog(c, _tx(c, MockDeskWallet.receiveOfferedDemoId)),
+  ),
   DeskShot(id: '35d-dlg-tx-details-add', title: 'Add details to a restored payment', route: DeskRoute.activity, arg: 102, dialog: (c) => showTxDetailsDialog(c, _tx(c, 102))),
   DeskShot(id: '35e-dlg-tx-details-edit', title: 'Edit details of a restored payment', route: DeskRoute.activity, arg: 103, dialog: (c) => showTxDetailsDialog(c, _tx(c, 103))),
   const DeskShot(id: '12-tx-detail', title: 'Transaction detail', route: DeskRoute.activity, arg: 36),
@@ -123,6 +178,13 @@ final List<DeskShot> walletShots = [
     arg: ContactsArgs(selectedId: 'c1'),
   ),
   const DeskShot(id: '21d-contacts-loading', title: 'Contacts, loading', route: DeskRoute.contacts, arg: ContactsArgs(loading: true)),
+  DeskShot(
+    id: '21e-dlg-contacts-import',
+    title: 'Import contacts, what it does',
+    route: DeskRoute.contacts,
+    prepare: (c, _) async => _contactsFile(c),
+    dialog: deskImportContacts,
+  ),
   const DeskShot(id: '37-add-contact', title: 'New contact', route: DeskRoute.contacts, arg: ContactsArgs(adding: true)),
   const DeskShot(
     id: '37b-edit-contact',
@@ -176,3 +238,22 @@ final List<Output> _afterSplit = [
   for (var i = 0; i < 4; i++) _out(20 + i, 289.1805375, OutputStatus.unconfirmed, 0, 0, i == 0 ? 45 : 44, finalizing: true),
 ];
 final Balance _afterSplitBalance = _bal(0, confirming: 25, locked: 1156.73215, finalizing: 1169.22215);
+
+/// The next Import contacts picks a file with Anna (gaining a Tor address), a new contact, one
+/// already here and a floonet one.
+void _contactsFile(ProviderContainer c) {
+  final book = c.read(deskProvider).contacts!;
+  String epicbox(String id) => book.firstWhere((x) => x.id == id).epicbox!;
+  final file = encodeContactsFile(
+    [
+      ContactFields(name: 'Anna', epicbox: epicbox('c1'), tor: '${'q' * 55}d.onion'), // l10n-ok
+      ContactFields(name: 'Exchange deposit', epicbox: epicbox('c3')), // l10n-ok
+      const ContactFields(name: 'Lena Fischer', epicbox: 'esLf4Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtK2s@epicbox.epiccash.com'), // l10n-ok
+      const ContactFields(name: 'Test', epicbox: 'zz1234@flooepicbox.btlabs.uk'), // l10n-ok
+    ],
+    network: c.read(deskApiProvider).network,
+    now: DateTime(2026, 10, 25),
+  );
+  final files = c.read(deskHistoryFilesProvider);
+  if (files is MockDeskHistoryFiles) files.picks.add((name: 'epic-cash-contacts-2026-10-25.json', bytes: Uint8List.fromList(utf8.encode(file)))); // l10n-ok
+}

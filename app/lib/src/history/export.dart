@@ -49,11 +49,23 @@ class HistoryPayload {
     this.lastConfirmedHeight,
     List<Record>? txs,
     List<ContactRec>? contacts,
-    Map<String, String>? serviceLabels,
-    this.invoiceIndex,
+    this.pairings,
   }) : txs = txs ?? [],
-       contacts = contacts ?? [],
-       serviceLabels = serviceLabels ?? {};
+       contacts = contacts ?? [];
+
+  /// This payload with [pairings], the core's pairing backup.
+  HistoryPayload withPairings(Map<String, Object?>? pairings) => HistoryPayload(
+    format: format,
+    version: version,
+    chain: chain,
+    walletFp: walletFp,
+    exportedAtUnix: exportedAtUnix,
+    appVersion: appVersion,
+    lastConfirmedHeight: lastConfirmedHeight,
+    txs: txs,
+    contacts: contacts,
+    pairings: pairings,
+  );
 
   /// Reads a payload as serde reads it. Throws [MetaFormatException] for a wrong shape.
   factory HistoryPayload.fromJson(Object? json) {
@@ -75,13 +87,9 @@ class HistoryPayload {
     if (height != null && (height is! int || height < 0)) {
       throw const MetaFormatException('last_confirmed_height');
     }
-    final index = m['invoice_index'];
-    if (index != null && (index is! int || index < 1 || index > 0xffffffff)) {
-      throw const MetaFormatException('invoice_index');
-    }
-    final labels = m['service_labels'] == null
-        ? const <String, Object?>{}
-        : asObject(m['service_labels'], 'service_labels');
+    final pairings = m['pairings'] == null
+        ? null
+        : asObject(m['pairings'], 'pairings');
     return HistoryPayload(
       format: str('format'),
       version: version,
@@ -92,13 +100,7 @@ class HistoryPayload {
       lastConfirmedHeight: height == null ? null : BigInt.from(height as int),
       txs: [for (final r in list('txs')) Record.fromJson(r)],
       contacts: [for (final c in list('contacts')) ContactRec.fromJson(c)],
-      serviceLabels: labels.map(
-        (k, v) => MapEntry(
-          k,
-          v is String ? v : throw const MetaFormatException('service label'),
-        ),
-      ),
-      invoiceIndex: index as int?,
+      pairings: pairings,
     );
   }
 
@@ -116,14 +118,11 @@ class HistoryPayload {
   final List<Record> txs;
   final List<ContactRec> contacts;
 
-  /// The user's labels of trusted invoice services, by address ([Meta.serviceLabels]).
-  final Map<String, String> serviceLabels;
+  /// The wallet's pairing backup (RFC 0002 10.5): the core's own versioned object, carried
+  /// as it is. Null when the wallet has no pairings or its core none.
+  final Map<String, Object?>? pairings;
 
-  /// The current invoice address index ([Meta.invoiceIndex]), so a restore with this file
-  /// keeps the address services were given. Null when the wallet never rotated.
-  final int? invoiceIndex;
-
-  // The invoice fields only when set, so a file without invoices stays as the old core wrote it.
+  // The pairings only when set, so a file without them stays as the old core wrote it.
   Map<String, Object?> toJson() => {
     'format': format,
     'version': version,
@@ -134,8 +133,7 @@ class HistoryPayload {
     'last_confirmed_height': lastConfirmedHeight,
     'txs': [for (final r in txs) r.toJson()],
     'contacts': [for (final c in contacts) c.toJson()],
-    if (serviceLabels.isNotEmpty) 'service_labels': {...serviceLabels},
-    'invoice_index': ?invoiceIndex,
+    'pairings': ?pairings,
   };
 
   List<int> encode() => utf8.encode(encodeJson(toJson()));
@@ -253,15 +251,15 @@ const String csvHeader =
 
 
 /// The method as the CSV names it, in English like the rest of the file: `Epicbox`,
-/// `Link Payment · HTTP`, `Link Payment · Tor` or `File` for the transports LEPIC names `epicbox`, `http`,
+/// `Link · HTTP`, `Link · Tor` or `Direct · File Transfer` for the transports LEPIC names `epicbox`, `http`,
 /// `tor` and `file`; empty when the transport is not known. A name this app does not know stays
 /// as it is.
 String methodWord(String? transport) => switch (transport) {
   null => '',
   'epicbox' => 'Epicbox',
-  'http' => 'Link Payment · HTTP',
-  'tor' => 'Link Payment · Tor',
-  'file' => 'File',
+  'http' => 'Link · HTTP',
+  'tor' => 'Link · Tor',
+  'file' => 'Direct · File Transfer',
   final other => other,
 };
 
@@ -283,7 +281,9 @@ String historyCsv(List<TxEntry> txs, BigInt? tip) {
           csvField(tx.kernelExcess ?? '', text: false),
           csvField(tx.blockHeight?.toString() ?? '', text: false),
           csvField(tx.label ?? '', text: true),
-          csvField(methodWord(tx.transport), text: false),
+          // Through a pairing's mailbox: Epicbox, though LEPIC keeps it with no address, as a
+          // file exchange until its answer is in.
+          csvField(methodWord(tx.pairingId != null && tx.counterparty == null ? 'epicbox' : tx.transport), text: false),
           csvField(
             [
               for (final f in ManualField.values)

@@ -80,7 +80,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       if (tor) await wallet.setTor(true);
-      await container.read(deskProvider.notifier).refresh();
+      final n = container.read(deskProvider.notifier);
+      await n.refresh();
+      // Link · Tor on (Settings › Transactions): a send to an onion is about Tor, not an
+      // off method.
+      final s = container.read(deskProvider).settings;
+      await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkHttp: true, linkTor: true)));
     });
     wallet.torCalls.clear();
     await tester.pumpWidget(
@@ -156,11 +161,11 @@ void main() {
   testWidgets('Link http(s) with Tor on: sendable, "Not over Tor", sent over http', (tester) async {
     await show(tester, const SendArgs(method: TxMethod.http, recipient: _https, amount: '5'));
     expect(chip('Not over Tor'), findsOneWidget);
-    expect(find.text('Link to http(s) addresses goes over the clearnet, not Tor.'), findsOneWidget);
+    expect(find.text('Link · HTTP goes over the clearnet, not Tor.'), findsOneWidget);
     expect(review(tester).label, 'Review send');
     await tester.tap(find.text('Review send'));
     await tester.pumpAndSettle();
-    expect(find.text('Link Payment · HTTP (their wallet must be open)'), findsOneWidget);
+    expect(find.text('Link · HTTP (their wallet must be open)'), findsOneWidget);
     await enterReviewPassword(tester);
     await tester.tap(find.textContaining('Send 5'));
     await tester.pumpAndSettle();
@@ -171,7 +176,7 @@ void main() {
   testWidgets('Link onion with Tor on: "Over Tor", sent over Tor', (tester) async {
     await show(tester, const SendArgs(method: TxMethod.http, recipient: _onion, amount: '1'));
     expect(chip('Over Tor'), findsOneWidget);
-    expect(find.text('Link to http(s) addresses goes over the clearnet, not Tor.'), findsNothing);
+    expect(find.text('Link · HTTP goes over the clearnet, not Tor.'), findsNothing);
     expect(review(tester).onPressed, isNotNull);
   });
 
@@ -180,7 +185,7 @@ void main() {
     expect(find.text('Needs Tor'), findsOneWidget);
     expect(chip('Not over Tor'), findsOneWidget);
     expect(review(tester).onPressed, isNull);
-    expect(find.text('Link to http(s) addresses goes over the clearnet, not Tor.'), findsNothing);
+    expect(find.text('Link · HTTP goes over the clearnet, not Tor.'), findsNothing);
     await tester.tap(find.widgetWithText(EButton, 'Turn on Tor'));
     await tester.pumpAndSettle();
     expect(wallet.torCalls, [true]);

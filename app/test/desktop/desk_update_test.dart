@@ -538,11 +538,18 @@ Future<void> main(List<String> a) async {
 
     test('the installer script waits for the app and opens it again for that run only', () {
       final iss = File('windows/installer/epic_wallet.iss').readAsStringSync();
-      expect(iss, contains('#define AppMutexName "Local\\com.blacktyger.EpicWallet.single"'));
-      expect(File('windows/runner/main.cpp').readAsStringSync(), contains('L"Local\\\\com.blacktyger.EpicWallet.single"'));
+      expect(iss, contains('#define AppMutexName "Local\\uk.btlabs.epiccash.desktop.single"'));
+      expect(File('windows/runner/main.cpp').readAsStringSync(), contains('L"Local\\\\uk.btlabs.epiccash.desktop.single"'));
       expect(iss, contains("ExpandConstant('{param:UPDATEFROMAPP|0}') = '1'"));
-      expect(iss, contains("CheckForMutexes('{#AppMutexName}')"));
+      // A running 26.10.15 or older holds the mutex under the old id: Setup waits for it too.
+      expect(iss, contains('#define OldAppMutexName "Local\\com.blacktyger.EpicWallet.single"'));
+      expect(iss, contains('AppMutex={#AppMutexName},{#OldAppMutexName}'));
+      expect(iss, contains("CheckForMutexes('{#AppMutexName},{#OldAppMutexName}')"));
       expect(iss, contains('Flags: nowait; Check: FromApp'));
+      // An uninstall leaves no empty app folder and no window key; the data folder stays.
+      expect(iss, contains('Type: dirifempty; Name: "{app}"'));
+      expect(iss, contains(r'Root: HKCU; Subkey: "Software\BT Labs\Epic Cash Desktop"; Flags: uninsdeletekey'));
+      expect(iss, isNot(contains('.epic_cash_desktop"; Flags')));
       expect(iss, contains('if FromApp and not InstallDone'), reason: 'a failed or cancelled install opens the app again');
     });
 

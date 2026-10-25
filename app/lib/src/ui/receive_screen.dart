@@ -16,6 +16,7 @@ import '../l10n.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
+import '../pairing_providers.dart' show invoicesShownProvider, pairingSupportedProvider;
 import '../providers.dart';
 import '../settings.dart';
 import '../slate_files.dart';
@@ -30,6 +31,7 @@ import 'help_screen.dart';
 import 'invoice_request_screen.dart' show InvoiceRequestScreen;
 import 'method_strip.dart';
 import 'payment_gate.dart';
+import 'receive_http_card.dart';
 import 'settings_screen.dart';
 import 'status.dart' show EpicboxState;
 import 'qr_scan_screen.dart';
@@ -43,9 +45,10 @@ import 'theme/tokens.dart';
 import 'tor_ui.dart';
 import 'tour/tour_target.dart';
 
-/// Receive's ways of receiving, one tab each: Epicbox first and by default, Direct (the onion
-/// address, over Tor) where the app has Tor, a code scanned from the phone next to this one (QR),
-/// and a payment file.
+/// Receive's ways of receiving, one tab each: Epicbox first and by default, Link (the
+/// Link · Tor onion address where the app has Tor, and the Link · HTTP address for this Wi-Fi
+/// network), a code scanned from the phone next to this one (Direct · QR) and a payment file
+/// (Direct · File).
 enum ReceiveTab { epicbox, direct, qr, file }
 
 /// Which of Receive's tabs shows. Kept while the app runs, across tab changes and rebuilds;
@@ -70,17 +73,59 @@ const Key receiveTabsKey = ValueKey('receive-tabs');
 /// scrolls.
 const double receiveQrMaxSize = 240, receiveQrMinSize = 112;
 
-/// Receiving: epicbox payments arrive by themselves while connected; with Tor on, other
-/// wallets reach this one Direct at its onion address while the app is open; a payment file
-/// or its text can still be accepted by hand. There is no HTTP receive, because a phone cannot
-/// accept connections.
+/// Receiving: epicbox payments arrive by themselves while connected; with Link · Tor and Tor
+/// on, other wallets reach this one at its onion address while the app is open; with
+/// Link · HTTP on, wallets on this Wi-Fi network reach it at its HTTP address; a payment file
+/// or its text can still be accepted by hand.
 ///
 /// The Receive tab's content: a choice at the top with Send's look, then on Epicbox the
 /// address (tap to copy, Share inside), the epicbox line, the QR code, and the demo's test
-/// coins and requesting a payment when the wallet handles invoices; on Direct the onion
-/// address in the same card, Tor's state and the QR code, or with Tor off a Turn on Tor; on
-/// File the file card. Help ends all three. The QR code takes the room left, so the Epicbox
-/// tab fits a phone without scrolling. The Direct tab exists only where the app has Tor.
+/// coins and requesting a payment when the wallet handles invoices; on Link, stacked, the
+/// onion address in the same card, Tor's state and the QR code (or with Tor off a Turn on
+/// Tor) while Link · Tor is on, and the Link · HTTP card ([ReceiveHttpCard]) while
+/// Link · HTTP is on; on File the file card. Help ends them all. The QR code takes the room
+/// left, so the Epicbox tab fits a phone without scrolling.
+/// Room on each side of a method tab's label.
+const double _tabPad = 4;
+
+/// The labels of a row of method tabs at one size: each on one line where it fits [width],
+/// else broken at its " · " (family on one line, option on the next); when a line still does
+/// not fit, one smaller size for all of them, never a size per tab.
+({List<String> texts, double size}) fitTabLabels(
+  BuildContext context,
+  List<String> labels, {
+  required double width,
+  required TextStyle style,
+}) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final direction = Directionality.of(context);
+  double widthOf(String line) {
+    final painter = TextPainter(
+      text: TextSpan(text: line, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final w = painter.width;
+    painter.dispose();
+    return w;
+  }
+
+  var scale = 1.0;
+  final texts = <String>[];
+  for (final label in labels) {
+    final lines = widthOf(label) > width && label.contains(' · ')
+        ? label.split(' · ')
+        : [label];
+    texts.add(lines.join('\n'));
+    for (final line in lines) {
+      final w = widthOf(line);
+      if (w > width && width > 0) scale = math.min(scale, width / w);
+    }
+  }
+  return (texts: texts, size: (style.fontSize ?? 12) * scale);
+}
+
 class ReceiveView extends ConsumerWidget {
   const ReceiveView({super.key});
 
@@ -97,14 +142,19 @@ class ReceiveView extends ConsumerWidget {
     final filePending = hasPendingFileSend(
       ref.watch(homeProvider.select((h) => h.value?.transactions)),
     );
-    if (tab == ReceiveTab.direct && !torAvailable) tab = ReceiveTab.epicbox;
     final torState = phoneTorState(ref.watch(phoneTorProvider));
+    // Link: the Tor part where the app has Tor and Link · Tor is on (the tab in use keeps it,
+    // as Tor's own state did before the split); the HTTP card while Link · HTTP is on.
+    final linkTor = torAvailable && (payments.linkTor || (tab == ReceiveTab.direct && !payments.linkHttp));
+    final linkHttp = payments.linkHttp;
+    if (tab == ReceiveTab.direct && !linkTor && !linkHttp) tab = ReceiveTab.epicbox;
     // Offline: the addresses stay to hand out, with a line that nothing arrives meanwhile.
     final offline = watchNetBlock(context, ref) == NetBlock.offline;
     final offlineNote = NetBlockNote(NetBlock.offline, line: l.receiveOfflineLine);
     final address = ref.watch(addressProvider);
     final demo = ref.watch(demoModeProvider);
-    final invoices = ref.watch(sessionProvider)?.supportsInvoices ?? false;
+    // Requests go to paired contacts or into a file, both through pairing (RFC 0002).
+    final invoices = ref.watch(invoicesShownProvider) && ref.watch(pairingSupportedProvider);
     final help = Center(
       child: TextButton.icon(
         icon: const Icon(Icons.help_outline),
@@ -112,64 +162,93 @@ class ReceiveView extends ConsumerWidget {
         onPressed: () => openHelp(context, HelpId.receive),
       ),
     );
+    ({ReceiveTab value, IconData icon, String label}) segment(ReceiveTab value, IconData icon, String label) =>
+        (value: value, icon: icon, label: label);
     // With Epicbox alone there is nothing to choose: the strip names it.
-    final tabSegments = <ButtonSegment<ReceiveTab>>[
-        ButtonSegment(
-          value: ReceiveTab.epicbox,
-          icon: const Icon(EpicGlyphs.epicbox),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(l.receiveTabEpicbox, maxLines: 1),
-          ),
-        ),
-        // Settings › Transactions says which are offered; Tor receiving on (or starting, or
-        // failed) keeps Direct, and so does the tab in use.
-        if (torAvailable &&
-            (tab == ReceiveTab.direct ||
-                torState != TorState.off ||
-                payments.direct))
-          ButtonSegment(
-            value: ReceiveTab.direct,
-            icon: const Icon(EpicGlyphs.link),
-            label: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(l.receiveTabDirect, maxLines: 1),
-            ),
-          ),
+    final tabSegments = <({ReceiveTab value, IconData icon, String label})>[
+        // Epicbox off (Settings › Transactions): no address to hand out, no tab.
+        if (payments.epicbox)
+          segment(ReceiveTab.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
+        // Settings › Transactions says which are offered: Link while either Link method is.
+        if (linkTor || linkHttp)
+          segment(ReceiveTab.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
         // QR is the phone next to this one: offered where the camera works.
-        if (tab == ReceiveTab.qr || (payments.qr && offersQrPayment(ref)))
-          ButtonSegment(
-            value: ReceiveTab.qr,
-            icon: const Icon(Icons.qr_code_2),
-            label: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(l.receiveTabQr, maxLines: 1),
-            ),
-          ),
+        if (tab == ReceiveTab.qr || (payments.directQr && offersQrPayment(ref)))
+          segment(ReceiveTab.qr, MethodIcons.of(MethodKind.directQr), MethodIcons.shortName(l, MethodKind.directQr)),
         // The tab in use and a file send waiting for its reply keep File.
-        if (tab == ReceiveTab.file || payments.file || filePending)
-          ButtonSegment(
-            value: ReceiveTab.file,
-            icon: const Icon(Icons.description_outlined),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(l.receiveTabFile, maxLines: 1),
+        if (tab == ReceiveTab.file || payments.directFile || filePending)
+          segment(ReceiveTab.file, MethodIcons.of(MethodKind.directFile), MethodIcons.shortName(l, MethodKind.directFile)),
+    ];
+    // Every method off: nothing to show but the way to Settings.
+    if (tabSegments.isEmpty) {
+      return CenteredScroll(
+        child: EmptyState(
+          key: receiveNoMethodsKey,
+          icon: const Icon(Icons.call_received),
+          message: '${l.receiveNoMethods}. ${l.receiveNoMethodsBody}',
+          action: FilledButton.tonal(
+            onPressed: () => openSettingsSection(context, SettingsSection.transactions),
+            child: Text(l.receiveNoMethodsButton),
           ),
         ),
-    ];
+      );
+    }
+    // The tab in use went off: the first that is on.
+    if (!tabSegments.any((s) => s.value == tab)) tab = tabSegments.first.value;
     final Widget tabs = tabSegments.length == 1
         ? const SizedBox.shrink()
-        : SegmentedButton<ReceiveTab>(
-            key: receiveTabsKey,
-            segments: tabSegments,
-            selected: {tab},
-            showSelectedIcon: false,
-            expandedInsets: EdgeInsets.zero,
-            style: const ButtonStyle(
-              minimumSize: WidgetStatePropertyAll(Size(0, 44)),
-            ),
-            onSelectionChanged: (selected) =>
-                ref.read(receiveTabProvider.notifier).choose(selected.first),
+        : LayoutBuilder(
+            builder: (context, box) {
+              // Icon above the label, every label at one size: the selected tab changes
+              // colour (the button's own, accent when selected) and weight, never size. Measured
+              // at the heavier weight. Room per tab: its share, less the padding and dividers.
+              final style = Theme.of(context).textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w600);
+              final fit = fitTabLabels(
+                context,
+                [for (final s in tabSegments) s.label],
+                width: box.maxWidth / tabSegments.length - 2 * _tabPad - 2,
+                style: style,
+              );
+              return SegmentedButton<ReceiveTab>(
+                key: receiveTabsKey,
+                segments: [
+                  for (final (i, s) in tabSegments.indexed)
+                    ButtonSegment(
+                      value: s.value,
+                      tooltip: s.label,
+                      label: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(s.icon, size: 18),
+                          const SizedBox(height: 2),
+                          Text(
+                            fit.texts[i],
+                            maxLines: 2,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            // No colour here: the button's selected and unselected colours.
+                            style: TextStyle(
+                              fontSize: fit.size,
+                              fontWeight: s.value == tab ? FontWeight.w600 : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                selected: {tab},
+                showSelectedIcon: false,
+                expandedInsets: EdgeInsets.zero,
+                style: const ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+                  padding: WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: _tabPad, vertical: 6),
+                  ),
+                ),
+                onSelectionChanged: (selected) =>
+                    ref.read(receiveTabProvider.notifier).choose(selected.first),
+              );
+            },
           );
     Widget column(List<Widget> children) => Column(
       mainAxisSize: MainAxisSize.min,
@@ -225,15 +304,31 @@ class ReceiveView extends ConsumerWidget {
       ]);
       code = null;
       below = const SizedBox.shrink();
-    } else if (tab == ReceiveTab.direct && torState == TorState.off && !offline) {
-      // No Direct receiving without Tor: the phone accepts no other connection.
+    } else if (tab == ReceiveTab.direct && !linkTor) {
+      // Link · HTTP alone: its card.
       above = column([
         strip,
-        const _DirectNeedsTor(),
+        const ReceiveHttpCard(),
+        const SizedBox(height: 8),
+        help,
+      ]);
+      code = null;
+      below = const SizedBox.shrink();
+    } else if (tab == ReceiveTab.direct && torState == TorState.off) {
+      // No Link · Tor receiving without Tor, and no onion to hand out: Tor never runs in
+      // Offline either. Link · HTTP's card under it while that is on.
+      above = column([
+        strip,
+        _DirectNeedsTor(epicbox: payments.epicbox, offline: offline),
+        if (offline) offlineNote,
         const SizedBox(height: 8),
       ]);
       code = null;
-      below = column([const SizedBox(height: 8), help]);
+      below = column([
+        if (linkHttp) ...[const SizedBox(height: 8), const ReceiveHttpCard()],
+        const SizedBox(height: 8),
+        help,
+      ]);
     } else if (tab == ReceiveTab.direct) {
       final onion = ref.watch(phoneTorProvider.select((s) => s.onion));
       // The code stays, scannable and the same address, but dimmed until the address is
@@ -284,7 +379,11 @@ class ReceiveView extends ConsumerWidget {
                 ),
               ),
             );
-      below = column([const SizedBox(height: 8), help]);
+      below = column([
+        if (linkHttp) ...[const SizedBox(height: 8), const ReceiveHttpCard()],
+        const SizedBox(height: 8),
+        help,
+      ]);
     } else {
       above = column([
         strip,
@@ -351,6 +450,9 @@ class ReceiveView extends ConsumerWidget {
                 child: _ReceivePage(
                   height: math.max(0, viewport.maxHeight - 2 * padding),
                   leastCode: receiveQrMinSize + _AddressQr.frame,
+                  // Link's cards without a code start under the tabs: centred they left a
+                  // band of empty page above the tip.
+                  centre: tab != ReceiveTab.direct || code != null,
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -378,21 +480,26 @@ class _ReceivePage extends MultiChildRenderObjectWidget {
   const _ReceivePage({
     required this.height,
     required this.leastCode,
+    this.centre = true,
     required super.children,
   });
 
   final double height;
   final double leastCode;
 
+  /// The part under the tabs centred in the room left; else at the top.
+  final bool centre;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderReceivePage(height, leastCode);
+      _RenderReceivePage(height, leastCode, centre);
 
   @override
   void updateRenderObject(BuildContext context, _RenderReceivePage render) {
     render
       ..height = height
-      ..leastCode = leastCode;
+      ..leastCode = leastCode
+      ..centre = centre;
   }
 }
 
@@ -402,7 +509,14 @@ class _RenderReceivePage extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _ReceivePageData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _ReceivePageData> {
-  _RenderReceivePage(this._height, this._leastCode);
+  _RenderReceivePage(this._height, this._leastCode, this._centre);
+
+  bool _centre;
+  set centre(bool value) {
+    if (value == _centre) return;
+    _centre = value;
+    markNeedsLayout();
+  }
 
   double _height;
   set height(double value) {
@@ -462,7 +576,7 @@ class _RenderReceivePage extends RenderBox
     size = constraints.constrain(Size(width, math.max(_height, used)));
     // The tabs stay at the top; the rest is centred in the room under them.
     final head = children.first;
-    var y = head.size.height + (size.height - used) / 2;
+    var y = head.size.height + (_centre ? (size.height - used) / 2 : 0);
     (head.parentData! as _ReceivePageData).offset = Offset.zero;
     for (final child in children.skip(1)) {
       (child.parentData! as _ReceivePageData).offset = Offset(
@@ -656,9 +770,9 @@ class _EpicboxLine extends ConsumerWidget {
     final offline = epicbox == null || epicbox == EpicboxState.offline;
     final (IconData icon, String word, Color color) =
         epicbox == EpicboxState.online
-        ? (Icons.mark_email_read_outlined, l.statusEpicboxOnline, t.ok)
+        ? (EpicGlyphs.epicbox, l.statusEpicboxOnline, t.ok)
         : offline
-        ? (Icons.unsubscribe_outlined, l.statusEpicboxOffline, t.risk)
+        ? (EpicGlyphs.epicbox, l.statusEpicboxOffline, t.risk)
         : (EpicGlyphs.epicbox, l.statusEpicboxConnecting, t.dim);
     final config = ref.watch(walletConfigProvider);
     return Column(
@@ -712,13 +826,20 @@ class _EpicboxLine extends ConsumerWidget {
   }
 }
 
-/// The key of Turn on Tor on Receive's Direct tab, for tests.
+/// The key of Turn on Tor on Receive's Link tab, for tests.
 const Key receiveTurnOnTorKey = ValueKey('receive-turn-on-tor');
 
-/// Receive's Direct tab with Tor off: Direct receiving needs Tor, the Epicbox address works
-/// meanwhile, and Turn on Tor (the one switch, as in Settings › Privacy).
+/// Receive's Link tab with Link · Tor on and Tor off: Link · Tor receiving needs Tor, the
+/// Epicbox address works meanwhile (while [epicbox] is on), and Turn on Tor (the one switch,
+/// as in Settings › Privacy).
 class _DirectNeedsTor extends ConsumerWidget {
-  const _DirectNeedsTor();
+  const _DirectNeedsTor({required this.epicbox, this.offline = false});
+
+  final bool epicbox;
+
+  /// Offline mode: Tor does not run and nothing arrives, so no way to turn it on here and no
+  /// pointer to the Epicbox address; the offline line follows.
+  final bool offline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -733,27 +854,32 @@ class _DirectNeedsTor extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge,
         ),
-        const SizedBox(height: 4),
-        Text(
-          l.receiveDirectMeanwhile,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          key: receiveTurnOnTorKey,
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
-          icon: const Icon(torIcon),
-          label: Text(l.torTurnOn),
-          onPressed: () =>
-              ref.read(phoneTorProvider.notifier).setReceiving(true),
-        ),
-        TextButton(
-          key: torSettingsLinkKey,
-          style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-          onPressed: () => openPrivacySettings(context),
-          child: Text(l.torSettingsLink),
-        ),
+        if (epicbox && !offline) ...[
+          const SizedBox(height: 4),
+          Text(
+            l.receiveDirectMeanwhile,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim),
+          ),
+        ],
+        if (!offline) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            key: receiveTurnOnTorKey,
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
+            icon: const Icon(torIcon),
+            label: Text(l.torTurnOn),
+            onPressed: () =>
+                ref.read(phoneTorProvider.notifier).setReceiving(true),
+          ),
+          TextButton(
+            key: torSettingsLinkKey,
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            onPressed: () => openPrivacySettings(context),
+            child: Text(l.torSettingsLink),
+          ),
+        ] else
+          const SizedBox(height: 8),
       ],
     );
   }
@@ -844,12 +970,9 @@ class _QrCard extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
-    // Scanning a payment asks the node to sign, like opening a file: Offline stops it, with
-    // the reason, unless the node is local.
-    final block = fileBlockFor(
-      AdvancedOptions.of(context).networkMode,
-      localNode: ref.watch(localNodeProvider),
-    );
+    // Scanning a payment asks the node to sign, like opening a file: Offline lets it use the
+    // node in use, and says so when that node is not local.
+    final offlineNode = watchOfflineUsesNode(context, ref);
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -891,14 +1014,12 @@ class _QrCard extends ConsumerWidget {
               ),
               icon: const Icon(Icons.qr_code_scanner),
               label: Text(l.qrScanPayment),
-              onPressed: block != NetBlock.none
-                  ? null
-                  : () => scanSlateQr(context, ref),
+              onPressed: () => scanSlateQr(context, ref),
             ),
-            if (block != NetBlock.none)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: NetBlockNote(block),
+            if (offlineNode)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: OfflineNodeNote(),
               ),
           ],
         ),
@@ -916,9 +1037,9 @@ class _FileCard extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
-    // Opening or pasting a file asks the node: Offline stops it, with the reason, unless the
-    // node is local.
-    final block = fileBlockFor(AdvancedOptions.of(context).networkMode, localNode: ref.watch(localNodeProvider));
+    // Opening or pasting a file asks the node: Offline lets it use the node in use, and says
+    // so when that node is not local.
+    final offlineNode = watchOfflineUsesNode(context, ref);
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -966,9 +1087,7 @@ class _FileCard extends ConsumerWidget {
                       ),
                       icon: const Icon(Icons.file_open_outlined),
                       label: Text(l.receiveFileOpen),
-                      onPressed: block != NetBlock.none
-                          ? null
-                          : () => openSlateFile(context, ref),
+                      onPressed: () => openSlateFile(context, ref),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -979,18 +1098,16 @@ class _FileCard extends ConsumerWidget {
                       ),
                       icon: const Icon(Icons.content_paste),
                       label: Text(l.commonPaste),
-                      onPressed: block != NetBlock.none
-                          ? null
-                          : () => pasteSlate(context, ref),
+                      onPressed: () => pasteSlate(context, ref),
                     ),
                   ),
                 ],
               ),
             ),
-            if (block != NetBlock.none)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, right: 12),
-                child: NetBlockNote(block),
+            if (offlineNode)
+              const Padding(
+                padding: EdgeInsets.only(top: 4, right: 12),
+                child: OfflineNodeNote(),
               ),
           ],
         ),
@@ -1001,6 +1118,9 @@ class _FileCard extends ConsumerWidget {
 
 /// The key of the Scan payment QR button of Receive's file card, for tests.
 const Key receiveScanQrKey = ValueKey('receive-scan-qr');
+
+/// The key of Receive's empty state when every method is off, for tests.
+const Key receiveNoMethodsKey = ValueKey('receive-no-methods');
 
 /// The key of Receive's request button, for tests.
 const Key receiveRequestKey = ValueKey('receive-request');
@@ -1052,11 +1172,15 @@ Future<void> pasteSlate(BuildContext context, WidgetRef ref) async {
 
 /// Reads an animated payment QR with the camera and opens what it carried in
 /// [SlateFileScreen], as pasted text would be. "Open a file instead" on the camera screen
-/// runs the file picker.
-Future<void> scanSlateQr(BuildContext context, WidgetRef ref) async {
+/// runs the file picker. [first] is a part Home's scan already read.
+Future<void> scanSlateQr(
+  BuildContext context,
+  WidgetRef ref, {
+  String? first,
+}) async {
   final notice = ref.read(noticeProvider.notifier);
   final l = context.l10n;
-  final result = await scanQrSlate(context, QrScanKind.payment);
+  final result = await scanQrSlate(context, QrScanKind.payment, first: first);
   if (!context.mounted) return;
   switch (result) {
     case QrScanned(:final json):
@@ -1280,24 +1404,7 @@ class ShareCard extends StatelessWidget {
                 ),
                 if (network != null) ...[
                   const SizedBox(height: 14),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.accentSoft,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        network,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: t.accentText,
-                        ),
-                      ),
-                    ),
-                  ),
+                  Center(child: EBadge(network, tone: BadgeTone.warn)),
                 ],
               ],
             ),

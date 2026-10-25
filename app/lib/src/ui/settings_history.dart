@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors.dart';
 import '../l10n.dart';
+import '../pairing_providers.dart' show pairingsProvider;
 import '../providers.dart';
 import '../settings.dart';
 import '../slate_files.dart';
@@ -189,14 +190,18 @@ Future<void> _tell(BuildContext context, String title, String message) =>
 enum _Destination { device, share }
 
 /// Offers "Save to device", and "Share" where the platform can, then hands the file over.
-/// Returns true once it was saved or shared.
-Future<bool> _handOver(
+/// Returns true once it was saved or shared. [saveDialogTitle] titles the system save dialog
+/// (the history backup's by default); [doneNotice], when given, is the success notice after a
+/// save or a share instead of the file name saved after a save only. Also used for contacts files.
+Future<bool> handOverFile(
   BuildContext context,
   WidgetRef ref, {
   required String name,
   required Uint8List bytes,
   required String title,
   String? note,
+  String? saveDialogTitle,
+  String? doneNotice,
 }) async {
   final l = context.l10n;
   final files = ref.read(historyFilesProvider);
@@ -250,13 +255,15 @@ Future<bool> _handOver(
           _Destination.device => files.save(
             name: name,
             bytes: bytes,
-            dialogTitle: l.historyBackupSaveDialogTitle,
+            dialogTitle: saveDialogTitle ?? l.historyBackupSaveDialogTitle,
           ),
           _Destination.share => files.share(name: name, bytes: bytes),
         },
       );
-  // The share sheet is its own confirmation; a save into a folder is silent otherwise.
-  if (done && destination == _Destination.device && context.mounted) {
+  if (done && doneNotice != null && context.mounted) {
+    _say(context, doneNotice, level: NoticeLevel.success);
+  } else if (done && destination == _Destination.device && context.mounted) {
+    // The share sheet is its own confirmation; a save into a folder is silent otherwise.
     _say(context, l.historyBackupSaved(name), level: NoticeLevel.success);
   }
   return done;
@@ -280,7 +287,7 @@ Future<bool> exportHistoryBackup(BuildContext context, WidgetRef ref) async {
       ref.read(clockProvider)(),
       'wfeh',
     );
-    final saved = await _handOver(
+    final saved = await handOverFile(
       context,
       ref,
       name: name,
@@ -342,7 +349,7 @@ Future<bool> exportHistoryCsv(BuildContext context, WidgetRef ref) async {
       ref.read(clockProvider)(),
       'csv',
     );
-    final saved = await _handOver(
+    final saved = await handOverFile(
       context,
       ref,
       name: name,
@@ -382,13 +389,43 @@ Future<bool> importHistoryBackup(BuildContext context, WidgetRef ref) async {
     }
     ref.invalidate(homeProvider);
     if (context.mounted) {
+      // The total, and how many of them were in use on another device.
+      final other = report.pairingsOtherDevice;
+      final pairings = report.pairingsAdded == 0
+          ? null
+          : '${l.restorePairings}: ${other == 0 ? report.pairingsAdded : other == report.pairingsAdded ? l.restorePairingsOnOtherDevice(other) : '${report.pairingsAdded}, ${l.restorePairingsOnOtherDevice(other)}'}';
       await _tell(
         context,
         l.historyBackupImportedTitle,
-        report.replaced > 0
-            ? '${describeImport(l, report)} ${l.histImportedReplaced(report.replaced)}'
-            : describeImport(l, report),
+        [
+          describeImport(l, report),
+          if (report.replaced > 0) l.histImportedReplaced(report.replaced),
+          ?pairings,
+        ].join(' '),
       );
+    }
+    // A restore that brought pairings back says what came back (SPEC 2.12).
+    if (report.pairingsAdded > 0 && context.mounted) {
+      ref.read(noticeProvider.notifier).show(
+        '${l.restoreDone} ${l.restoreDoneBody(report.merged + report.added, report.contactsAdded, report.pairingsAdded)}',
+        level: NoticeLevel.success,
+      );
+    }
+    // Pairings used on another device wait until the user takes them over here (RFC 9.5).
+    if (report.pairingsOtherDevice > 0 && context.mounted) {
+      final use = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l.restoreUseContactsTitle),
+          content: Text(l.restoreUseContactsBody(report.pairingsOtherDevice)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.pairNotNow)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.restoreUseHere)),
+          ],
+        ),
+      );
+      if (use == true) await session.pairing.useImportedPairings();
+      ref.invalidate(pairingsProvider);
     }
     return true;
   } catch (error) {

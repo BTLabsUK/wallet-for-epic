@@ -7,7 +7,7 @@
   "@deskRecvReceiving": {
     "description": "Label before the method icons in the Receive page header, and before the on/off switch of each receiving method."
   },
-  "deskRecvNameFile": "File",
+  "deskRecvNameFile": "Direct · File Transfer",
   "@deskRecvNameFile": {
     "description": "Name of the file method (transaction files) when read out in a screen reader line such as \"File off\"."
   },
@@ -182,11 +182,11 @@
   "@deskRecvCheckSix": {
     "description": "Caption under the Epicbox address on Receive."
   },
-  "deskRecvHttpAddress": "Link Payment · HTTP address",
+  "deskRecvHttpAddress": "Link · HTTP address",
   "@deskRecvHttpAddress": {
     "description": "Title of the HTTP panel on Receive and of its QR code."
   },
-  "deskRecvCopyHttp": "Copy HTTP address",
+  "deskRecvCopyHttp": "Copy Link · HTTP address",
   "@deskRecvCopyHttp": {
     "description": "Label of the copy button next to the HTTP address."
   },
@@ -211,7 +211,7 @@
   "@deskRecvHttpTorHint": {
     "description": "Caption at the bottom of the HTTP panel on Receive."
   },
-  "deskRecvDirectTor": "Link Payment · Tor address",
+  "deskRecvDirectTor": "Link · Tor address",
   "@deskRecvDirectTor": {
     "description": "Title of the Tor panel on Receive."
   },
@@ -219,7 +219,7 @@
   "@deskRecvTorIntro": {
     "description": "Intro text of the Tor panel on Receive."
   },
-  "deskRecvTorAddress": "Link Payment · Tor address",
+  "deskRecvTorAddress": "Link · Tor address",
   "@deskRecvTorAddress": {
     "description": "Title of the QR code of the Tor address on Receive."
   },
@@ -264,5 +264,13 @@
         "example": "Epicbox address"
       }
     }
+  },
+  "deskRecvTorOffTitle": "Link · Tor receiving needs Tor.",
+  "@deskRecvTorOffTitle": {
+    "description": "Notice on Receive while Link · Tor is on (Settings › Transactions) and Tor (Settings › Privacy) is off: no Tor address until Tor runs."
+  },
+  "deskRecvTorOffText": "The Tor address works while Tor is on. Tor is Settings › Privacy’s switch; it routes the wallet’s connections through Tor.",
+  "@deskRecvTorOffText": {
+    "description": "Second line of the Link · Tor needs Tor notice on Receive. Buttons: Turn on Tor, Settings (opens Privacy)."
   }
 }

@@ -31,6 +31,7 @@ class DeskState {
     this.epicboxAddress,
     this.wallets,
     this.oldHistory = const [],
+    this.session = 0,
   });
 
   final WalletAccount? account;
@@ -46,6 +47,9 @@ class DeskState {
 
   /// What the old wallet's history waits for the user to choose ("Details differ").
   final List<ImportConflict> oldHistory;
+
+  /// The open wallet session's [DeskWalletApi.sessionRevision], as of the last unlock or reopen.
+  final int session;
 
   /// File sends waiting for the recipient's response: the Activity badge.
   int get pendingFiles =>
@@ -63,6 +67,7 @@ class DeskState {
     String? epicboxAddress,
     List<WalletEntry>? wallets,
     List<ImportConflict>? oldHistory,
+    int? session,
   }) => DeskState(
     account: account ?? this.account,
     balance: balance ?? this.balance,
@@ -75,6 +80,7 @@ class DeskState {
     epicboxAddress: epicboxAddress ?? this.epicboxAddress,
     wallets: wallets ?? this.wallets,
     oldHistory: oldHistory ?? this.oldHistory,
+    session: session ?? this.session,
   );
 }
 
@@ -113,11 +119,14 @@ class DeskController extends Notifier<DeskState> {
     _statusPoll = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_loadStatus()));
     // The reach, port, autostart and Tor are the opened wallet's own: read them from it.
     final own = await api.settings();
-    final http = DeskFeatures.httpDirect && own.httpAutostart;
+    final http = DeskFeatures.httpDirect && own.payments.linkHttp;
+    // The method switches are the wallet's view too (app-wide, read at its unlock), so a
+    // container that has not loaded settings yet does not write defaults over them.
     final s = state.settings.copyWith(
+      payments: own.payments,
       publicMode: own.publicMode,
       httpPort: own.httpPort,
-      httpAutostart: own.httpAutostart,
+      httpAutostart: http,
       epicboxAutostart: own.epicboxAutostart,
       torAutostart: own.torAutostart,
       directHttp: http,
@@ -310,10 +319,15 @@ class DeskController extends Notifier<DeskState> {
       }
       rethrow;
     }
-    // The address carries the relay: it changes with the switch.
+    // The address carries the relay: it changes with the switch. A locked wallet (first-run
+    // Setup, before Unlock) has no address yet: the change was only stored.
     final status = await api.status();
+    if (state.account == null) {
+      state = state.copyWith(status: status);
+      return;
+    }
     final address = await api.epicboxAddress();
-    state = state.copyWith(status: status, epicboxAddress: address);
+    state = state.copyWith(status: status, epicboxAddress: address, session: api.sessionRevision);
   }
 
   /// Starts or stops receiving (Receive › Start listener / Stop receiving). Transitional: the
@@ -332,13 +346,26 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(status: status);
   }
 
-  /// The HTTP listener switch (Settings › Transactions, Receive's Turn on / Turn off / Try again):
-  /// saved as [DeskSettings.directHttp] and the listener started or stopped with it.
+  /// The Link · HTTP switch (Settings › Transactions; Receive's Try again): the one switch
+  /// for HTTP receiving, saved as `payments.linkHttp` (the listener runs now and at unlock
+  /// while it is on) and the listener started or stopped with it.
   Future<void> setHttp(bool on) async {
-    final s = state.settings.copyWith(directHttp: on);
+    final was = state.settings;
+    final s = was.copyWith(
+      payments: was.payments.copyWith(linkHttp: on),
+      directHttp: on,
+      httpAutostart: on,
+    );
     state = state.copyWith(settings: s);
     await api.saveSettings(s);
-    await api.setHttpListening(on);
+    try {
+      await api.setHttpListening(on);
+    } on Object {
+      // Refused (Offline on a node that is not local): the switch shows it stayed off.
+      state = state.copyWith(settings: was);
+      await api.saveSettings(was);
+      rethrow;
+    }
     final status = await api.status();
     state = state.copyWith(status: status);
   }
@@ -429,6 +456,18 @@ class DeskController extends Notifier<DeskState> {
     await api.deleteContact(id);
     final contacts = await api.contacts();
     state = state.copyWith(contacts: contacts);
+  }
+
+  /// Saves [contacts] (an import: new ones with an empty id, saved ones with what they gain)
+  /// and reloads the list once, also when a save fails part way.
+  Future<void> saveContacts(Iterable<Contact> contacts) async {
+    try {
+      for (final c in contacts) {
+        await api.saveContact(c);
+      }
+    } finally {
+      state = state.copyWith(contacts: await api.contacts());
+    }
   }
 }
 

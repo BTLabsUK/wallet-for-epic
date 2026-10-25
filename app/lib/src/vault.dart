@@ -264,8 +264,11 @@ class WalletVault {
   }
 
   Future<void> disableBiometrics(Chain chain) async {
+    final was = await biometricsEnabled(chain);
     await store.delete(_key(chain, 'pinBiometrics'));
-    await biometrics.delete(_key(chain, 'pin'));
+    // Only a copy that was stored is deleted: opening the biometric store can show the
+    // system prompt, and a new wallet whose owner said "Not now" must never see one.
+    if (was) await biometrics.delete(_key(chain, 'pin'));
   }
 
   /// The biometric copy of the PIN. Null if biometrics are off, the prompt was dismissed, or
@@ -287,6 +290,12 @@ class WalletVault {
   Future<WalletSession?> unlockWithBiometrics(WalletConfig config) async {
     final pin = await readBiometricPin(config.chain);
     if (pin == null) return null;
+    return unlockWithBiometricPin(config, pin);
+  }
+
+  /// Opens the wallet with [pin], read by [readBiometricPin]. A copy that no longer opens
+  /// turns biometrics off and throws [PinRejected].
+  Future<WalletSession> unlockWithBiometricPin(WalletConfig config, String pin) async {
     try {
       return await unlock(config, pin);
     } on PinRejected {
