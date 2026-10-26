@@ -441,7 +441,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorHistoryOtherWallet =>
-      'Этот файл истории относится к другому кошельку.';
+      'Этот файл принадлежит другому кошельку. Открыть его может только кошелёк, восстановленный по той же фразе восстановления.';
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
@@ -774,6 +774,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txDetailsNotConfirmedYet => 'Пока не подтверждено';
 
   @override
+  String get txWaitNoNewBlock => 'Ожидание следующего блока.';
+
+  @override
+  String get txWaitNotInBlock =>
+      'Пока не в блоке. Платёж, возможно, ещё на пути в сеть.';
+
+  @override
   String get txDetailsStuckBody =>
       'Сеть ещё не приняла этот платёж. Повторная отправка безопасна: один и тот же платёж не может пройти дважды.';
 
@@ -816,7 +823,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsCancelSendBody =>
-      'Отменить этот платёж и разблокировать его средства? Делайте это, только если получатель его не завершил.';
+      'Кошелёк получателя не может завершить этот платёж без вашего. Отмена освобождает ваши монеты.';
 
   @override
   String get txDetailsCancelKeep => 'Оставить';
@@ -1024,6 +1031,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get historyBackupSaveDialogTitle => 'Сохранить историю платежей';
 
   @override
+  String get importWarnTitle => 'Перед импортом';
+
+  @override
+  String get importWarnEarly => 'Это ранняя версия нового приложения.';
+
+  @override
+  String get importWarnReads =>
+      'Импорт только читает ваши старые кошельки и файлы; он никогда не удаляет и не изменяет их.';
+
+  @override
+  String get importWarnBackup =>
+      'Прежде чем продолжить, убедитесь, что у вас есть резервная копия каждого кошелька: его фраза восстановления и, если вы их храните, файлы кошелька.';
+
+  @override
+  String get importWarnRisk =>
+      'Вы импортируете на свой риск; мы не несём ответственности за какие-либо потери.';
+
+  @override
+  String get importWarnAck => 'У меня есть резервная копия каждого кошелька';
+
+  @override
   String get historyBackupOpenDialogTitle => 'Открыть резервную копию истории';
 
   @override
@@ -1054,7 +1082,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyBackupExportNote =>
-      'Резервная копия истории содержит платежи на текущий момент. После новых платежей экспортируйте её снова.';
+      'Копия содержит всё на текущий момент. После новых платежей или изменений экспортируйте её снова.';
 
   @override
   String get historyBackupCsvTitle => 'Экспорт в CSV';
@@ -1067,7 +1095,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get historyBackupCsvConfirm => 'Экспортировать CSV';
 
   @override
-  String get historyBackupImportedTitle => 'История импортирована';
+  String get historyBackupImportedTitle => 'Копия импортирована';
 
   @override
   String historyBackupImportFailed(String reason) {
@@ -1077,358 +1105,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get historyBackupImportNothingNew =>
       'В резервной копии нет ничего нового.';
-
-  @override
-  String historyBackupImportMerged(int merged) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportAdded(int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedAdded(int merged, int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportSkipped(int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedSkipped(int merged, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportAddedSkipped(int added, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkipped(
-    int merged,
-    int added,
-    int skipped,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportContacts(int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedContacts(int merged, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportAddedContacts(int added, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedContacts(
-    int merged,
-    int added,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportSkippedContacts(int skipped, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedSkippedContacts(
-    int merged,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportAddedSkippedContacts(
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkippedContacts(
-    int merged,
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged платежа дополнены данными из копии',
-      many: '$merged платежей дополнены данными из копии',
-      few: '$merged платежа дополнены данными из копии',
-      one: '$merged платёж дополнен данными из копии',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '$added старых платежа добавлены',
-      many: '$added старых платежей добавлены',
-      few: '$added старых платежа добавлены',
-      one: '$added старый платёж добавлен',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped записи уже были в кошельке',
-      many: '$skipped записей уже были в кошельке',
-      few: '$skipped записи уже были в кошельке',
-      one: '$skipped запись уже была в кошельке',
-    );
-    String _temp3 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '$contacts контакта добавлены',
-      many: '$contacts контактов добавлены',
-      few: '$contacts контакта добавлены',
-      one: '$contacts контакт добавлен',
-    );
-    return '$_temp0, $_temp1, $_temp2, $_temp3.';
-  }
 
   @override
   String get homeLockTooltip => 'Заблокировать кошелёк';
@@ -1750,6 +1426,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get statusEpicboxOffline => 'Epicbox не подключён';
 
   @override
+  String get statusEpicboxBlocked => 'Epicbox заблокирован';
+
+  @override
+  String epicboxBlockedBody(String host) {
+    return 'Эта сеть блокирует $host. Причиной может быть сетевой фильтр. Попробуйте другой сервер Epicbox или частный DNS-сервер.';
+  }
+
+  @override
+  String epicboxSwitchTo(String host) {
+    return 'Переключиться на $host';
+  }
+
+  @override
+  String get netStatusBlocked => 'Заблокирован';
+
+  @override
   String statusNodeTestNetwork(String network) {
     return '$network, тестовые монеты';
   }
@@ -2026,7 +1718,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String issuedWithdrawBody(String payer) {
-    return '$payer больше не сможет его оплатить. Это нельзя отменить.';
+    return '$payer больше не сможет его оплатить. Ничего не оплачено, монеты не перемещаются. Это нельзя отменить.';
   }
 
   @override
@@ -2332,7 +2024,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restorePhraseLabel => 'Фраза восстановления';
 
   @override
-  String get restorePhraseHelper => 'Все слова (от 12 до 24) через пробел.';
+  String get restorePhraseHelper =>
+      'Все слова (12, 15, 18, 21 или 24) через пробел.';
 
   @override
   String get restoreStartHeading => 'Начало сканирования';
@@ -2388,8 +2081,88 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreOpenWallet => 'Открыть кошелёк';
 
   @override
-  String get restoreRescanLater =>
-      'Полное повторное сканирование можно запустить позже в настройках.';
+  String get restoreUnfinishedTitle => 'Восстановление не завершено';
+
+  @override
+  String get restoreUnfinishedRunning =>
+      'Поиск средств этого кошелька с блока 0. Получение и отправка станут доступны после завершения.';
+
+  @override
+  String get restoreUnfinishedOffline =>
+      'Сканирование продолжится, когда офлайн-режим будет выключен.';
+
+  @override
+  String get restoreUnfinishedFailed =>
+      'Сканирование остановилось и будет повторено автоматически. Получение и отправка недоступны, пока оно не завершится.';
+
+  @override
+  String get errorRestoreScanRequired =>
+      'Восстановление не завершено. Получение и отправка станут доступны, когда закончится сканирование, показанное на главном экране.';
+
+  @override
+  String get restoreScanStop => 'Остановить';
+
+  @override
+  String get restoreScanScreenOn => 'Экран не гаснет, пока идёт сканирование.';
+
+  @override
+  String get restoreScanStopped =>
+      'Остановлено. Получение и отправка станут доступны только после завершения этого сканирования; оно продолжится с главного экрана.';
+
+  @override
+  String get restoreScanUnfinished =>
+      'Сканирование остановилось раньше конца. Получение и отправка станут доступны только после его завершения: повторите здесь или откройте кошелёк, и оно продолжится с главного экрана.';
+
+  @override
+  String get restoreFinishOnHome =>
+      'Средства после выбранного начала найдены. Сканирование с блока 0 завершает восстановление на главном экране; получение и отправка станут доступны после его окончания.';
+
+  @override
+  String get unlockDatabaseRebuilt =>
+      'База данных кошелька была повреждена и создана заново по фразе. Сканирование возвращает средства; детали платежей, заметки и метки вернутся только из резервной копии истории.';
+
+  @override
+  String get restoreRebuiltImportText =>
+      'Резервная копия истории возвращает историю платежей, контакты, счета и настройки.';
+
+  @override
+  String get restoreReplaceLead =>
+      'Фраза восстанавливает кошелёк вместо кошелька на этом телефоне. Ничего не меняется, пока фраза не проверена и замена не подтверждена.';
+
+  @override
+  String get restoreReplacePinReason =>
+      'Введите PIN-код, чтобы заменить этот кошелёк. Восстановленный кошелёк сохранит этот PIN-код.';
+
+  @override
+  String restorePhraseUnknownWord(int position, String word) {
+    return 'Слова $position («$word») нет в списке слов.';
+  }
+
+  @override
+  String restorePhraseWordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'В этой фразе $count слова. Во фразе восстановления 12, 15, 18, 21 или 24 слова.',
+      many:
+          'В этой фразе $count слов. Во фразе восстановления 12, 15, 18, 21 или 24 слова.',
+      few:
+          'В этой фразе $count слова. Во фразе восстановления 12, 15, 18, 21 или 24 слова.',
+      one:
+          'В этой фразе $count слово. Во фразе восстановления 12, 15, 18, 21 или 24 слова.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restorePhraseChecksum =>
+      'Все слова есть в списке, но фраза не сходится. Одно слово неверно или стоит не на своём месте.';
+
+  @override
+  String deleteFailedNotice(String error) {
+    return 'Кошелёк не удалён. $error Разблокируйте его и повторите попытку в настройках.';
+  }
 
   @override
   String get restoreDoneIconLabel => 'Готово';
@@ -2399,7 +2172,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      'В блокчейне хранится ваш баланс, но не получатели платежей, комиссии и заметки. Если вы экспортировали резервную копию истории из этого кошелька, импортируйте её сейчас, чтобы вернуть их. Это файл .wfeh, который вы отправили или сохранили вне старого телефона.';
+      'Фраза восстановления вернула баланс. Резервная копия истории возвращает историю платежей, контакты, счета и настройки этого кошелька. Если вы её экспортировали, импортируйте сейчас: это файл, который вы отправили или сохранили вне старого телефона.';
 
   @override
   String get restoreImportButton => 'Импортировать резервную копию истории';
@@ -2424,7 +2197,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsRestoreReplaces =>
-      'Восстановление по фразе заменяет этот кошелёк: сначала он будет удалён, затем вводится фраза восстанавливаемого кошелька.';
+      'Этот кошелёк будет удалён, и его место займёт кошелёк введённой фразы, с тем же PIN-кодом.';
 
   @override
   String get firstRunSecuring => 'Защищаем кошелёк…';
@@ -3114,11 +2887,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Примите платёж, затем покажите свой ответ так же.';
 
   @override
-  String get receiveQrTitle => 'Рядом с отправителем?';
+  String get receiveQrTitle => 'Рядом с другим телефоном?';
 
   @override
   String get receiveQrBody =>
-      'Отсканируйте код на телефоне отправителя, примите платёж и покажите свой ответ.';
+      'Отсканируйте платёж с их экрана и покажите свой ответ, или запросите сумму и покажите её кодом для сканирования.';
 
   @override
   String get txQrLine =>
@@ -5287,10 +5060,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Обычный HTTP к другому устройству. Любой на пути может прочитать транзакцию. Адрес https:// зашифрован.';
 
   @override
-  String get sendCancelPossibleWhileWaiting =>
-      'Возможно, пока платёж ждёт получателя.';
-
-  @override
   String get receiveEpicboxCaption =>
       'Читая его вслух, сверьте первые шесть и последние шесть символов.';
 
@@ -5595,7 +5364,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String deskInvIssuerWithdrawBody(String payer) {
-    return '$payer больше не сможет его оплатить.';
+    return '$payer больше не сможет его оплатить. Ничего не оплачено, монеты не перемещаются.';
   }
 
   @override
@@ -6152,7 +5921,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsNotificationsHint =>
-      'Сообщает, когда приходит платёж или счёт, пока приложение закрыто. Использует Epicbox BT Labs и сервис уведомлений Google; сообщение лишь будит приложение и не содержит ни суммы, ни отправителя, ни адреса. Выключено, пока включён Tor: регистрация раскрыла бы адрес телефона.';
+      'Экспериментально: может измениться или давать сбои. Сообщает, когда приходит платёж или счёт, пока приложение закрыто. Использует Epicbox BT Labs и сервис уведомлений Google; сообщение лишь будит приложение и не содержит ни суммы, ни отправителя, ни адреса. Выключено, пока включён Tor: регистрация раскрыла бы адрес телефона.';
 
   @override
   String get settingsPushPaused => 'Приостановлено, пока включён Tor';
@@ -6184,10 +5953,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pushNoticeOff => 'Уведомления выключены';
-
-  @override
-  String get pushNoticeAvailable =>
-      'Уведомления доступны в Настройки › Дополнительно.';
 
   @override
   String get torWayOver => 'Через Tor';
@@ -6483,7 +6248,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrProofHistoryOld =>
-      'Историю Epic Wallet 5.3 и старше прочитать нельзя; баланс восстановит сканирование';
+      'История в старом формате базы данных не читается; баланс восстанавливает сканирование';
 
   @override
   String get deskErrProofHistoryBusy =>
@@ -9396,7 +9161,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '$amount EPIC для $who. Заблокированная сумма вернётся в баланс. Если получатель уже завершил платёж, он всё равно может подтвердиться.';
+    return '$amount EPIC для $who. Кошелёк получателя не может завершить платёж без вашего: заблокированная сумма вернётся в баланс.';
   }
 
   @override
@@ -9784,7 +9549,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOnbSameNote =>
-      '«Открыть его» запросит пароль этого кошелька. «Отмена» оставит фразу в полях.';
+      '«Открыть его» запросит пароль этого кошелька. «Новый пароль» заменит его по этой фразе. «Отмена» оставит фразу в полях.';
 
   @override
   String get deskOnbSameOpen => 'Открыть его';
@@ -11245,7 +11010,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupExportHint =>
-      'Платежи с подробностями и контакты — в файле, который открывает только кошелёк с этой фразой восстановления. Одна фраза возвращает баланс, но не записи.';
+      'История платежей, контакты, счета и настройки в файле, который откроет только кошелёк с этой фразой восстановления. Сама фраза возвращает баланс, но не их.';
 
   @override
   String get deskSetBackupExporting => 'Экспорт…';
@@ -11258,7 +11023,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupImportHint =>
-      'Добавляет резервную копию этого кошелька в «Активность». Ничего не удаляется; повторный импорт того же файла ничего не меняет.';
+      'Возвращает из копии историю платежей, контакты, счета и настройки этого кошелька. Ничего не удаляется; тот же файл дважды ничего не меняет.';
 
   @override
   String get deskSetBackupImportButton => 'Импорт…';
@@ -11305,31 +11070,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupInFileSub =>
-      'Кто кому платил, комиссии, заметки, ID слейтов';
+      'Кто кому платил, комиссии, заметки и метки; счета; настройки';
 
   @override
   String get deskSetBackupNotIn => 'Не входит';
 
   @override
-  String get deskSetBackupNotInValue => 'Ключи, фраза восстановления, пароль';
+  String get deskSetBackupNotInValue => 'Фраза восстановления, ключи, пароль';
 
   @override
   String get deskSetBackupOpensWith => 'Откроет';
 
   @override
   String get deskSetBackupOpensWithValue =>
-      'Этот кошелёк или восстановленный по его фразе';
+      'Этот кошелёк или кошелёк, восстановленный по его фразе восстановления';
 
   @override
   String get deskSetBackupFile => 'Файл';
 
   @override
   String get deskSetBackupFileNote =>
-      'Файл содержит платежи на текущий момент. После новых платежей экспортируйте снова.';
+      'Файл содержит всё на текущий момент. После новых платежей или изменений экспортируйте его снова.';
 
   @override
   String get deskSetBackupExportDesc =>
-      'Файл с платежами этого кошелька, их подробностями и контактами. Открыть его может только кошелёк с той же фразой восстановления.';
+      'Файл с историей платежей, контактами, счетами и настройками этого кошелька. Сам по себе он кошелёк не восстановит: сначала восстановите по фразе восстановления, затем импортируйте этот файл.';
 
   @override
   String get deskSetBackupSaved => 'Сохранено';
@@ -11352,29 +11117,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupOpenDialogTitle => 'Открыть резервную копию истории';
-
-  @override
-  String get deskSetBackupDetailsRestored => 'Подробности восстановлены';
-
-  @override
-  String get deskSetBackupDetailsRestoredSub =>
-      'Платежам, которые уже здесь, вернулись контрагент, комиссия или заметка';
-
-  @override
-  String get deskSetBackupOlderAdded => 'Добавлены старые платежи';
-
-  @override
-  String get deskSetBackupOlderAddedSub =>
-      'Их больше не было в списке; показаны как «Из резервной копии»';
-
-  @override
-  String get deskSetBackupContactsAdded => 'Добавлены контакты';
-
-  @override
-  String get deskSetBackupAlreadyHere => 'Уже здесь';
-
-  @override
-  String get deskSetBackupUnchanged => 'Без изменений';
 
   @override
   String get deskSetBackupNothingNew => 'Ничего нового';
@@ -11400,14 +11142,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupBringsBackValue =>
-      'Кто кому платил, комиссии и заметки платежей, которые уже здесь; старые платежи, пропавшие из списка; контакты';
+      'Детали и заметки платежей, старые платежи, которых нет в списке, контакты, счета и настройки';
 
   @override
   String get deskSetBackupNeeds => 'Нужен';
 
   @override
   String deskSetBackupNeedsValue(String network) {
-    return 'Файл из этого кошелька (та же фраза восстановления), сеть $network';
+    return 'Файл этого кошелька (та же фраза восстановления), сеть $network. Сначала восстановите кошелёк по его фразе.';
   }
 
   @override
@@ -11422,7 +11164,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupImportDesc =>
-      'Добавляет резервную копию истории этого кошелька в «Активность». Ничего не удаляется, и повторный импорт того же файла ничего не меняет.';
+      'Возвращает историю платежей, контакты, счета и настройки этого кошелька. Ничего не удаляется, и тот же файл дважды ничего не меняет.';
 
   @override
   String get deskSetBackupSaveCsvDialogTitle => 'Сохранить платежи в CSV';
@@ -13535,11 +13277,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrOldLinks =>
-      'В папке этого кошелька есть ссылки; скопируйте её вручную или восстановите кошелёк по фразе восстановления.';
+      'В папке этого кошелька есть ссылки, поэтому он не импортируется. Восстановите его по фразе восстановления.';
 
   @override
   String get deskErrOldIncomplete =>
-      'Папку этого кошелька не удалось прочитать полностью; скопируйте её вручную или восстановите кошелёк по фразе восстановления.';
+      'Папку этого кошелька не удалось прочитать полностью, поэтому он не импортируется. Восстановите его по фразе восстановления.';
 
   @override
   String get deskErrOldSeedTooLarge =>
@@ -14781,9 +14523,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskSetupSkipSave => 'Продолжить без сохранения';
-
-  @override
   String get deskSetupResumeLead =>
       'Настройка в прошлый раз не была завершена. Кошелёк читает блокчейн и отправляет платежи через узел Epic.';
 
@@ -15138,6 +14877,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pairRelayUnreachableTor =>
       'Ретранслятор недоступен через Tor. Отправить ответ вручную?';
+
+  @override
+  String get pairNoRelay =>
+      'Ни один ретранслятор для сопряжения недоступен. Сопрягите кошельки по ссылке-приглашению.';
+
+  @override
+  String get pairRelaysBlocked =>
+      'Эта сеть блокирует ретрансляторы для сопряжения. Причиной может быть сетевой фильтр. Сопрягите кошельки по ссылке-приглашению.';
 
   @override
   String get pairByHandTitle => 'Отправить вручную';
@@ -16290,14 +16037,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairYourNamePlaceholder => 'Ваше имя';
 
   @override
-  String get restoreDone => 'История восстановлена.';
-
-  @override
-  String restoreDoneBody(int payments, int contacts, int pairings) {
-    return 'Вернулись платежи: $payments, контакты: $contacts и сопряжения: $pairings.';
-  }
-
-  @override
   String get deskConPickForPairing =>
       'Сопряжение будет добавлено к выбранному контакту.';
 
@@ -16699,4 +16438,670 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskInvIssuerToAnyone => 'Счёт для любого, у кого есть файл';
+
+  @override
+  String deskOnbImportRelayTitle(String name) {
+    return 'Сервер Epicbox для $name';
+  }
+
+  @override
+  String deskOnbImportRelayLead(String old) {
+    return 'Старое приложение принимало через $old. Все, кто сохранил адрес этого кошелька, отправляют туда.';
+  }
+
+  @override
+  String deskOnbImportRelayKeep(String old) {
+    return 'Оставить $old';
+  }
+
+  @override
+  String get deskOnbImportRelayKeepHint =>
+      'Адрес не меняется. Сервер добавляется в список Epicbox и используется для этого кошелька.';
+
+  @override
+  String deskOnbImportRelayApp(String current) {
+    return 'Использовать $current';
+  }
+
+  @override
+  String get deskOnbImportRelayAppHint =>
+      'Адрес изменится. Тем, у кого старый адрес, нужен новый; платежи на старый адрес не придут.';
+
+  @override
+  String get deskOnbImportUnlockOld => 'Разблокировка старым паролем.';
+
+  @override
+  String get deskOnbImportUnlockNew =>
+      'Разблокировка новым паролем, выбранным здесь.';
+
+  @override
+  String get deskOnbWelcomeOtherApps =>
+      'Из Stack Wallet или Epic Pay: восстановите по фразе восстановления.';
+
+  @override
+  String get deskOnbImportCloseFirstWindows =>
+      'Закройте старый Epic Wallet перед импортом. В Windows нельзя проверить, запущен ли он ещё.';
+
+  @override
+  String get deskSetRecvEpicboxOwnHint =>
+      'У этого кошелька свой сервер Epicbox, сохранённый из старого приложения. Изменение здесь касается только этого кошелька.';
+
+  @override
+  String get deskErrRestoreScanRequired =>
+      'Восстановление не завершено. Получение и отправка станут доступны, когда закончится сканирование блокчейна.';
+
+  @override
+  String get deskSetupSkip => 'Пропустить настройку';
+
+  @override
+  String get deskOvRestoreTitle => 'Восстановление не завершено';
+
+  @override
+  String get deskOvRestoreRunning =>
+      'Поиск средств этого кошелька в блокчейне с первого блока. Полученные EPIC появляются по мере нахождения; получение и отправка станут доступны после завершения сканирования.';
+
+  @override
+  String deskOvRestoreAfterHeight(String height) {
+    return 'Средства после блока $height уже найдены. Более ранние блоки ещё проверяются; получение и отправка станут доступны после завершения.';
+  }
+
+  @override
+  String get deskOvRestoreWaiting => 'Сканирование ждёт сети.';
+
+  @override
+  String get deskOvRestoreFailed =>
+      'Сканирование остановилось раньше конца. Получение и отправка недоступны, пока оно не завершится.';
+
+  @override
+  String get deskOvRestoreProgress => 'Ход сканирования после восстановления';
+
+  @override
+  String get deskSetRescanRestoreRunning =>
+      'Идёт сканирование после восстановления: блокчейн читается с первого блока. Сверка баланса станет доступна после его завершения.';
+
+  @override
+  String get deskSetRescanStartHeading => 'Откуда начать';
+
+  @override
+  String get deskSetRescanRecent => 'Последние блоки';
+
+  @override
+  String get deskSetRescanRecentHint =>
+      'С 100 блоков до последнего просканированного. Достаточно после неудачной отправки или когда баланс выглядит неверно.';
+
+  @override
+  String get deskSetRescanFromHeight => 'С высоты блока';
+
+  @override
+  String get deskSetRescanHeightInvalid => 'Введите высоту блока от 1.';
+
+  @override
+  String get deskSetRescanWholeChain => 'Весь блокчейн';
+
+  @override
+  String get deskSetRescanWholeChainHint =>
+      'С первого блока. Находит всё, но занимает много времени. Также завершает незаконченное восстановление.';
+
+  @override
+  String get deskOnbForgotLink => 'Забыли пароль?';
+
+  @override
+  String get deskOnbForgotTitle => 'Новый пароль';
+
+  @override
+  String deskOnbForgotLead(String name) {
+    return 'Фраза восстановления кошелька $name заменяет его пароль. История, заметки и метки сохраняются; сканирование не нужно.';
+  }
+
+  @override
+  String get deskOnbForgotPasswordLead =>
+      'Фраза верна. Выберите новый пароль, который разблокирует этот кошелёк на этом компьютере.';
+
+  @override
+  String get deskOnbForgotSet => 'Установить пароль';
+
+  @override
+  String deskOnbForgotOtherWallet(String name) {
+    return 'Эта фраза принадлежит другому кошельку, а не $name. Ничего не изменено.';
+  }
+
+  @override
+  String get deskOnbSameNewPassword => 'Новый пароль';
+
+  @override
+  String get deskSetupSkipKeeps =>
+      'Пропуск оставляет настройки узла и Epicbox как есть.';
+
+  @override
+  String deskSetupMarkNotCleared(String reason) {
+    return 'Не удалось отметить настройку как завершённую: $reason. Она может открыться снова при следующем запуске; «Пропустить настройку» закрывает её.';
+  }
+
+  @override
+  String get deskOvRestoredImportTitle => 'Вернуть историю и настройки?';
+
+  @override
+  String get deskOvRestoredImportBody =>
+      'Фраза восстановления вернула баланс. Резервная копия истории, экспортированная из этого кошелька, возвращает историю платежей, контакты, счета и настройки: это файл, сохранённый вне старого компьютера.';
+
+  @override
+  String get deskOvRestoredImportButton =>
+      'Импортировать резервную копию истории';
+
+  @override
+  String get deskOvRestoredImportLater =>
+      'Позже: Настройки › Этот кошелёк › Резервная копия.';
+
+  @override
+  String get deskOnbRestoreNameLabel => 'Имя кошелька (необязательно)';
+
+  @override
+  String deskOnbRestoreNameHelp(int number) {
+    return 'Отображается на экране разблокировки и в боковой панели. Без имени кошелёк называется «Wallet $number».';
+  }
+
+  @override
+  String get deskOnbForgotNoCheck =>
+      'Ничто в файлах этого кошелька не может подтвердить фразу, поэтому пароль остаётся прежним.';
+
+  @override
+  String deskOnbForgotRestoreHint(String name) {
+    return 'Вместо этого восстановите его по фразе: $name уйдёт из списка, а его файлы останутся на этом компьютере.';
+  }
+
+  @override
+  String get deskOnbForgotRestoreInstead => 'Восстановить по фразе';
+
+  @override
+  String get qrShowTitleRequest => 'Запрос на оплату';
+
+  @override
+  String qrShowSubRequest(String amount) {
+    return '$amount с телефона рядом с вами';
+  }
+
+  @override
+  String get qrHiddenBodyRequest =>
+      'Тот, кто его отсканирует, сможет оплатить этот запрос. Показывайте его только тому, кто платит.';
+
+  @override
+  String get qrStatusRequestHidden => 'Покажите это тому, кто платит.';
+
+  @override
+  String get qrStatusRequestShowing =>
+      'Ждём, пока они отсканируют и одобрят. Затем отсканируйте их ответ.';
+
+  @override
+  String qrSemanticsRequest(String state) {
+    return 'QR-код запроса на оплату, $state';
+  }
+
+  @override
+  String qrShowSubPaid(String amount) {
+    return 'Тому, кто запросил $amount';
+  }
+
+  @override
+  String get qrHiddenBodyPaid =>
+      'Покажите его телефону, который запросил платёж. Использовать его сможет только тот кошелёк.';
+
+  @override
+  String get qrStatusPaidHidden => 'Покажите это тому, кто запросил.';
+
+  @override
+  String get qrStatusPaidShowing =>
+      'Ждём, пока они отсканируют и отправят его в сеть.';
+
+  @override
+  String get qrStatusPaid => 'Оплачено.';
+
+  @override
+  String get reqToQr => 'Показать как QR телефону рядом';
+
+  @override
+  String reqQrSummary(String amount) {
+    return 'Тот, кто отсканирует код, сможет оплатить $amount. Отсканируйте здесь их ответ, чтобы завершить. Запрос истекает через 24 ч.';
+  }
+
+  @override
+  String get reqShowQr => 'Показать как QR';
+
+  @override
+  String get receiveQrRequest => 'Запросить сумму';
+
+  @override
+  String get reqQrPaidTitle => 'Оплачено';
+
+  @override
+  String reqQrPaidHeadline(String amount) {
+    return '$amount оплачено и отправлено в сеть.';
+  }
+
+  @override
+  String get reqQrNew => 'Новый запрос';
+
+  @override
+  String get reqQrAlreadyPaid =>
+      'Этот запрос уже оплачен. С этого телефона ничего не списано: его платёж остаётся на удержании, пока его не отменят в Активности или он не истечёт через день.';
+
+  @override
+  String get reqFromQrTitle => 'Запрос на оплату из QR-кода';
+
+  @override
+  String get reqFromQrWarn =>
+      'Не от сопряжённого контакта. Ничто в коде не говорит, кто его создал: платите только человеку или магазину перед вами и проверьте сумму.';
+
+  @override
+  String get reqQrMessageLabel => 'Сообщение в коде';
+
+  @override
+  String get reqApproveShowAnswer => 'Одобрить и показать ответ';
+
+  @override
+  String get reqQrAnswerTitle => 'Одобрено';
+
+  @override
+  String get reqQrAnswerLead =>
+      'Тот, кто запросил, сканирует ответ и отправляет платёж в сеть. До тех пор он ждёт в Активности как «Ждёт получателя».';
+
+  @override
+  String get reqExpired =>
+      'Этот запрос истёк. Попросите новый. Ничего не оплачено.';
+
+  @override
+  String get reqOtherChain =>
+      'Этот запрос принадлежит другой сети Epic, или его срок не подходит этой сети. Ничего не оплачено.';
+
+  @override
+  String get reqQrOpenNote =>
+      'Открыт в Счета › Отправленные 24 ч, затем истекает.';
+
+  @override
+  String get reqQrWrongReply =>
+      'Этот ответ относится к другому запросу. Отсканируйте ответ на этот.';
+
+  @override
+  String get backupFileHolds =>
+      'Этот файл содержит историю платежей, контакты, счета и настройки этого кошелька.';
+
+  @override
+  String get backupFileNoPhrase =>
+      'Он не содержит фразу восстановления и сам по себе не восстановит кошелёк.';
+
+  @override
+  String get backupFileRestoreOrder =>
+      'Чтобы восстановить: сначала введите фразу восстановления, затем импортируйте этот файл.';
+
+  @override
+  String get backupImportLead =>
+      'Возвращает историю платежей, контакты, счета и настройки этого кошелька. Сначала восстановите кошелёк по его фразе восстановления.';
+
+  @override
+  String backupRestoredSummary(String items) {
+    return 'Восстановлено: $items.';
+  }
+
+  @override
+  String get backupListSeparator => ', ';
+
+  @override
+  String get backupListLastSeparator => ' и ';
+
+  @override
+  String backupRestoredPayments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n платежа',
+      many: '$n платежей',
+      few: '$n платежа',
+      one: '$n платёж',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredNotes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n заметки',
+      many: '$n заметок',
+      few: '$n заметки',
+      one: '$n заметка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredLabels(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n метки',
+      many: '$n меток',
+      few: '$n метки',
+      one: '$n метка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredContacts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n контакта',
+      many: '$n контактов',
+      few: '$n контакта',
+      one: '$n контакт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredStars(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n избранных контакта',
+      many: '$n избранных контактов',
+      few: '$n избранных контакта',
+      one: '$n избранный контакт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredPairings(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n сопряжения',
+      many: '$n сопряжений',
+      few: '$n сопряжения',
+      one: '$n сопряжение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredInvoices(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n счёта',
+      many: '$n счетов',
+      few: '$n счёта',
+      one: '$n счёт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupRestoredSettings => 'настройки';
+
+  @override
+  String get backupRestoredWalletName => 'название кошелька';
+
+  @override
+  String backupRestoredAlreadyHere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n записи уже были здесь.',
+      many: '$n записей уже были здесь.',
+      few: '$n записи уже были здесь.',
+      one: '$n запись уже была здесь.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupSettingsTitle => 'Использовать настройки из этой копии?';
+
+  @override
+  String backupSettingsBody(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n настройки здесь отличаются от копии.',
+      many: '$n настроек здесь отличаются от копии.',
+      few: '$n настройки здесь отличаются от копии.',
+      one: '$n настройка здесь отличается от копии.',
+    );
+    return '$_temp0 Остальное из копии уже импортировано.';
+  }
+
+  @override
+  String get backupSettingsUseBackup => 'Из копии';
+
+  @override
+  String get backupSettingsKeepMine => 'Оставить мои';
+
+  @override
+  String get backupFromOtherWallet =>
+      'Этот файл принадлежит другому кошельку. Открыть его может только кошелёк, восстановленный по той же фразе восстановления.';
+
+  @override
+  String get deskEpicboxBlockedWord => 'Заблокирован';
+
+  @override
+  String deskEpicboxBlockedText(String host) {
+    return 'Эта сеть блокирует $host. Причиной может быть сетевой фильтр. Попробуйте другой сервер Epicbox или частный DNS-сервер.';
+  }
+
+  @override
+  String deskEpicboxBlockedSwitch(String host) {
+    return 'Переключиться на $host';
+  }
+
+  @override
+  String get deskSlotNow => 'Сейчас';
+
+  @override
+  String get deskSlotHelp => 'Справка';
+
+  @override
+  String get deskSlotOffline => 'Режим офлайн';
+
+  @override
+  String get deskSlotOfflineDetail => 'ничего не отправляется и не принимается';
+
+  @override
+  String get deskSlotScanning => 'Сканирование цепочки';
+
+  @override
+  String get deskSlotScanWaits => 'Сканирование ждёт сети';
+
+  @override
+  String get deskSlotScanStopped => 'Сканирование остановлено';
+
+  @override
+  String get deskSlotTryAgain => 'Повторить';
+
+  @override
+  String get deskSlotSending => 'Отправка платежа';
+
+  @override
+  String get deskSlotPaymentOut => 'Платёж в пути';
+
+  @override
+  String get deskSlotPaymentIn => 'Платёж поступает';
+
+  @override
+  String get deskSlotPaymentsOut => 'Платежи в пути';
+
+  @override
+  String get deskSlotPaymentsMoving => 'Платежи в пути';
+
+  @override
+  String deskSlotOf(String done, String needed) {
+    return '$done из $needed';
+  }
+
+  @override
+  String get deskSlotWaitingBlock => 'ждёт блока';
+
+  @override
+  String get deskSlotRequests => 'Новые запросы';
+
+  @override
+  String get deskSlotNodeStarting => 'Запуск локального узла';
+
+  @override
+  String get deskSlotNodeSyncing => 'Синхронизация локального узла';
+
+  @override
+  String deskSlotUpdateDot(String version) {
+    return 'Доступно обновление, $version. Показывает обновление.';
+  }
+
+  @override
+  String get deskSlotOpenAdvanced => 'Открыть «Дополнительно»';
+
+  @override
+  String get deskSlotOpenRecheck => 'Открыть «Сверка баланса»';
+
+  @override
+  String get deskSlotOpenSend => 'Открыть «Отправить»';
+
+  @override
+  String get deskSlotOpenActivity => 'Открыть в «Активности»';
+
+  @override
+  String get deskSlotOpenInvoices => 'Открыть «Счета»';
+
+  @override
+  String deskBarMenu(String app) {
+    return 'Меню $app';
+  }
+
+  @override
+  String get deskBarLock => 'Заблокировать кошелёк';
+
+  @override
+  String get deskBarShortcuts => 'Сочетания клавиш';
+
+  @override
+  String deskBarAbout(String app) {
+    return 'О программе $app';
+  }
+
+  @override
+  String get deskBarQuit => 'Выйти';
+
+  @override
+  String get deskBarWalletsHere => 'Кошельки на этом компьютере';
+
+  @override
+  String get deskBarAddWallet => 'Добавить кошелёк';
+
+  @override
+  String get deskBarWalletSettings => 'Настройки кошелька';
+
+  @override
+  String get deskBarStatus => 'Состояние подключений';
+
+  @override
+  String get deskBarMinimise => 'Свернуть';
+
+  @override
+  String get deskBarMaximise => 'Развернуть';
+
+  @override
+  String get deskBarRestore => 'Восстановить';
+
+  @override
+  String get deskBarClose => 'Закрыть';
+
+  @override
+  String get deskBarSendRunningTitle => 'Идёт отправка';
+
+  @override
+  String get deskBarSendRunningBody =>
+      'Если закрыть сейчас, исход платежа останется неизвестным. Кошелёк может закрыться сам, когда отправка завершится.';
+
+  @override
+  String get deskBarKeepOpen => 'Не закрывать';
+
+  @override
+  String get deskBarCloseAfterSend => 'Закрыть после отправки';
+
+  @override
+  String get deskBarClosesAfterSend => 'Закроется после отправки';
+
+  @override
+  String get deskBarClosing => 'Закрытие';
+
+  @override
+  String get deskBarKeyBack => 'Назад';
+
+  @override
+  String get deskBarKeyForward => 'Вперёд';
+
+  @override
+  String get deskBarKeyClose => 'Закрыть меню или окно';
+
+  @override
+  String get deskBarKeySubmit => 'Выполнить основное действие формы';
+
+  @override
+  String get deskBarKeyList => 'Этот список';
+
+  @override
+  String get deskBarCopyBuild => 'Скопировать сведения о сборке';
+
+  @override
+  String get deskBarBuildCopied => 'Сведения о сборке скопированы';
+
+  @override
+  String deskBarBuildTip(String version, String commit) {
+    return 'Версия $version, коммит $commit. Щелчок копирует сведения о сборке.';
+  }
+
+  @override
+  String deskBarBuildTipRebuild(String version, String rebuild, String commit) {
+    return 'Версия $version, пересборка $rebuild, коммит $commit. Щелчок копирует сведения о сборке.';
+  }
+
+  @override
+  String deskBarBuildTipDev(String version) {
+    return 'Версия $version. Сборка для разработки. Щелчок копирует сведения о сборке.';
+  }
+
+  @override
+  String get deskBarKeyMenu => 'Открыть меню приложения';
+
+  @override
+  String get txDetailsCancelRequestBody =>
+      'Другая сторона хранит ваш подписанный платёж и ещё может его отправить, пока эти монеты не будут потрачены снова. Отмена освобождает ваши монеты здесь.';
+
+  @override
+  String get cancelMoreInHelp => 'Подробнее в справке';
+
+  @override
+  String get cancelNoteSendWaiting =>
+      'Ещё не отправлено в сеть: отмена освобождает ваши монеты.';
+
+  @override
+  String get cancelNoteNotPosted =>
+      'Ещё не в сети: отмена освобождает ваши монеты. Кошелёк сначала проверяет сеть.';
+
+  @override
+  String get cancelNoteDirectFailed =>
+      'До получателя ничего не дошло: отмена освобождает ваши монеты.';
+
+  @override
+  String get cancelNoteRequestPaid =>
+      'Другая сторона хранит ваш подписанный платёж и ещё может его отправить. Отмена освобождает ваши монеты здесь.';
+
+  @override
+  String get cancelNoteRequestWithdraw =>
+      'Ничего не оплачено: отзыв не перемещает монеты.';
+
+  @override
+  String deskTxCancelNotPostedBody(String amount, String who) {
+    return '$amount EPIC для $who. Оба кошелька его подписали, но сеть его не приняла. Кошелёк сначала спрашивает узел и отказывает, если платёж уже в сети; иначе заблокированная сумма вернётся в баланс.';
+  }
 }

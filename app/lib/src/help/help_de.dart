@@ -10,6 +10,7 @@ const List<HelpSection> helpSectionsDe = [
   (id: 'safety', title: 'Die Wallet schützen', lede: 'Die Wiederherstellungsphrase ist Sicherung und Schlüssel zugleich.', art: 'help-safety'),
   (id: 'network', title: 'Nodes und Epicbox', lede: 'Womit sich die Wallet verbindet, und Tor.', art: 'help-network'),
   (id: 'trouble', title: 'Wenn etwas nicht klappt', lede: 'Die üblichen Ursachen und was zu tun ist.', art: 'help-trouble'),
+  (id: 'maintenance', title: 'Wartung', lede: 'Alte Wallet-Ordner und die Ordner früherer Versionen.', art: 'help-maintenance'),
 ];
 
 List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform, bool tor = true}) {
@@ -55,7 +56,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         const HelpBlock.ol(['Öffnen Sie [[Senden|Send]] und fügen Sie die Adresse des Empfängers ein oder wählen Sie einen Kontakt.', 'Geben Sie den Betrag ein. Die Gebühr wird vor dem Senden angezeigt.', 'Drücken Sie **Zahlung prüfen**, kontrollieren Sie alles und drücken Sie dann **… EPIC senden**.']),
         const HelpBlock.p('Jetzt muss die Wallet des Empfängers antworten (siehe „Warum braucht eine Transaktion beide Seiten?“). Über Epicbox muss der Empfänger nicht gerade online sein: Die Zahlung wartet, bis seine Wallet geöffnet wird. Bis dahin sind die verwendeten Outputs gesperrt, damit sie nicht doppelt ausgegeben werden.'),
         HelpBlock.p('Kommt die Antwort zurück, schließt die Wallet die Transaktion ab und sendet sie von selbst ins Netzwerk. Ab der $confirmations. Bestätigung ist sie endgültig.'),
-        HelpBlock.p('**Keine Antwort?** Nach einigen Minuten zeigt der Status „Wartet auf den Empfänger“. Bitten Sie den Empfänger, seine Wallet zu öffnen. Kommt die Antwort nie, stornieren Sie die Zahlung unter $cancelPlace, um die Outputs freizugeben. Eine Zahlung wird nie von selbst storniert.'),
+        HelpBlock.p('**Keine Antwort?** Nach einigen Minuten zeigt der Status „Wartet auf den Empfänger“. Bitten Sie den Empfänger, seine Wallet zu öffnen. Kommt die Antwort nie, stornieren Sie die Zahlung unter $cancelPlace, um die Outputs freizugeben. Eine Zahlung, die niemand beantwortet, wird nach etwa einem Tag von selbst storniert.'),
         if (phone)
           const HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine Epicbox-Adresse braucht außerdem einen antwortenden Epicbox-Server; eine direkte Adresse (http oder .onion) braucht die Wallet des Empfängers, geöffnet und in diesem Moment erreichbar.')
         else
@@ -219,12 +220,25 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Die Wiederherstellungsphrase holt alles zurück, was auf der Blockchain steht, also das Guthaben.'),
         HelpBlock.p('**Zum Wiederherstellen** auf einem neuen ${phone ? 'Smartphone' : 'Computer'} oder nach einem Verlust: Öffnen Sie $restorePlace, geben Sie die Wörter ein und wählen Sie ${phone ? 'eine PIN' : 'ein Passwort'}. Wenn die Wallet geöffnet wird, durchsucht sie die Blockchain nach ihren Outputs. Das Guthaben erscheint nach diesem ersten Scan; die gefundenen Zahlungen sind als **Wiederhergestelltes Guthaben** gekennzeichnet.'),
-        HelpBlock.p('**Was eine Wiederherstellung nicht zurückholt:** was nie auf der Blockchain stand, etwa wer was bezahlt hat, Transaktionsnachrichten, Kontakte und Wallet-Namen. Eine Verlaufssicherung bewahrt die Zahlungsdetails und Kontakte: $historyBackupPlace.${phone ? ' Bewahren Sie die Sicherungsdatei außerhalb des Smartphones auf, zum Beispiel in einer E-Mail oder einem Cloud-Speicher.' : ''}'),
+        HelpBlock.p('**Was eine Wiederherstellung nicht zurückholt:** was nie auf der Blockchain stand, etwa wer was bezahlt hat, Notizen und Bezeichnungen, Kontakte, Rechnungen, Einstellungen und Wallet-Namen. Eine Verlaufssicherung bewahrt sie: $historyBackupPlace.${phone ? ' Bewahren Sie die Sicherungsdatei außerhalb des Smartphones auf, zum Beispiel in einer E-Mail oder einem Cloud-Speicher.' : ''}'),
+        const HelpBlock.p('**Die Verlaufssicherung ist nicht die Wiederherstellungsphrase.** Sie enthält keine Wörter und kann die Wallet allein nicht wiederherstellen. Zum Wiederherstellen: zuerst die Wiederherstellungsphrase eingeben, dann die Sicherung importieren; die Wallet bietet das direkt nach der Wiederherstellung an.'),
         HelpBlock.p('**Guthaben sieht falsch aus?** Starten Sie $recheckPlace. Dabei wird die ganze Blockchain erneut nach den Outputs dieser Wallet durchsucht.'),
         if (!phone)
           const HelpBlock.p('**Die Dateien der Wallet** liegen unter [[Einstellungen › Diese Wallet › Wallet-Ordner|Settings › This wallet › Wallet folder]]. Bewahren Sie die Wiederherstellungsphrase auch mit einer Kopie davon auf: Sie hilft, wenn die Dateien verloren gehen.'),
       ],
       id: HelpId.backup,
+    ),
+    const HelpTopic(
+      'safety',
+      'Bevor Sie importieren',
+      'Der Import liest ältere Wallets und Dateien nur. Sichern Sie zuerst jede Wallet; Sie importieren auf eigenes Risiko.',
+      [
+        HelpBlock.p('Dies ist eine frühe Version einer neuen App.'),
+        HelpBlock.p('Der Import liest Ihre alten Wallets und Dateien nur; er löscht oder ändert sie nie.'),
+        HelpBlock.p('Stellen Sie vor dem Fortfahren sicher, dass Sie von jeder Wallet eine Sicherung haben: ihre Wiederherstellungsphrase und, falls Sie sie aufbewahren, ihre Wallet-Dateien.'),
+        HelpBlock.p('Sie importieren auf eigenes Risiko; für Verluste wird keine Verantwortung übernommen.'),
+      ],
+      id: HelpId.importWarning,
     ),
     HelpTopic(
       'network',
@@ -375,5 +389,47 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.trouble,
     ),
+    HelpTopic(
+      'trouble',
+      'Eine Zahlung stornieren',
+      'Wann Stornieren sicher ist, wann nicht, und was mit den Coins geschieht.',
+      [
+        const HelpBlock.h('Senden', anchor: HelpAnchor.sending),
+        const HelpBlock.p('Eine Zahlung, die Sie senden, wartet auf die Antwort der anderen Wallet. Solange sie wartet, ist Stornieren sicher: Ohne Ihre Wallet kann nichts ins Netzwerk gelangen, und die Coins gehören sofort wieder Ihnen. Die andere Wallet zeigt die Zahlung vielleicht noch als wartend, kann sie aber nicht abschließen.'),
+        const HelpBlock.p('Sobald die Antwort da ist, schließt Ihre Wallet die Zahlung ab und sendet sie in einem Schritt ins Netzwerk. Eine gesendete Zahlung lässt sich nicht stornieren, rückgängig machen oder erstatten; nur der Empfänger kann sie zurückzahlen. Hat das Netzwerk sie abgelehnt, bietet die Wallet an, sie erneut zu senden oder zu stornieren. Dieses Stornieren fragt zuerst das Netzwerk und geht nur weiter, wenn das Netzwerk die Zahlung nicht hat.'),
+        const HelpBlock.p('Eine Zahlung, die unbeantwortet bleibt, storniert sich nach etwa einem Tag (1.440 Blöcken) von selbst, und die Coins sind wieder frei. Das gilt für Epicbox-, Link- und Direkt-Zahlungen gleichermaßen: Stornieren ist sicher, bis die Antwort der anderen Seite in Ihrer Wallet ist.'),
+        HelpBlock.p('**Eine Zahlung scheint festzuhängen.** Meist ist die andere Wallet offline. Warten Sie, oder stornieren Sie sie unter $cancelPlace und senden Sie neu; eine stornierte Zahlung kann später nicht mehr durchgehen.'),
+        const HelpBlock.h('Empfangen', anchor: HelpAnchor.receiving),
+        const HelpBlock.p('Kommt eine Zahlung an, antwortet Ihre Wallet sofort, und nichts von Ihnen ist gesperrt. Von da an schließt die Wallet des Absenders sie ab und sendet sie ins Netzwerk, meist innerhalb von Minuten. Darum bleibt Stornieren 15 Minuten lang aus dem Weg, und länger, solange der Absender meldet, dass er gesendet hat.'),
+        const HelpBlock.p('Danach ist Stornieren ein Aufräumen für eine Zahlung, die der Absender nie gesendet hat. Es ist nicht sicher: Die Wallet fragt zuerst das Netzwerk und lehnt ab, wenn die Zahlung schon dort ist. Eine stornierte Zahlung bleibt im Blick. Sendet der Absender sie später doch, kommt sie trotzdem an und erscheint als empfangen.'),
+        const HelpBlock.h('Zahlungsanforderungen (experimentell)', anchor: HelpAnchor.requests),
+        const HelpBlock.p('Eine Anforderung, die Sie gesendet haben, hält keine Coins, bis sie bezahlt ist. Ziehen Sie sie vorher jederzeit zurück: Der Zahler kann sie dann nicht mehr bezahlen, und nichts bewegt sich. Eine Anforderung, die niemand bezahlt, läuft nach 24 Stunden ab. Eine als QR-Code gezeigte Anforderung kann einmal bezahlt werden; ein zweiter Scan wird abgelehnt, es wird also nichts doppelt bezahlt.'),
+        if (phone)
+          const HelpBlock.p('Eine Anforderung, die Sie bezahlt haben, ist umgekehrt: Die andere Seite hält Ihre signierte Zahlung und schließt sie ab. Stornieren kommt, wenn ihre Zeit abläuft, etwa einen Tag nach dem Bezahlen, oder früher, wenn die andere Seite sie zurückzieht. Stornieren gibt die Coins hier frei, aber die andere Seite könnte die Zahlung noch senden, bis diese Coins wieder ausgegeben sind.')
+        else
+          const HelpBlock.p('Eine Anforderung, die Sie bezahlt haben, ist umgekehrt: Die andere Seite hält Ihre signierte Zahlung und schließt sie ab. Stornieren kommt, wenn ihre Zeit abläuft, etwa einen Tag nach dem Bezahlen, oder früher, wenn die andere Seite sie zurückzieht. Stornieren gibt die Coins hier frei, aber die andere Seite könnte die Zahlung noch senden, bis diese Coins wieder ausgegeben sind. Sie an sich selbst zu senden, was mit dem Stornieren angeboten wird, macht es endgültig.'),
+      ],
+      id: HelpId.cancel,
+    ),
+    if (!phone)
+      const HelpTopic(
+        'maintenance',
+        'Alte Wallet-Ordner aufräumen',
+        '„Aus der Liste entfernen“ lässt den Ordner der Wallet auf der Festplatte. Löschen Sie ihn von Hand, mit notierter Wiederherstellungsphrase oder wenn die Wallet nicht mehr gebraucht wird.',
+        [
+          HelpBlock.p('**Aus der Liste entfernen** unter [[Einstellungen › Alle Wallets|Settings › All wallets]] nimmt eine Wallet aus der Liste, lässt ihren Ordner aber auf der Festplatte, und die Seite bietet sie unter **Aus der Liste entfernt** wieder an. Um den Ordner loszuwerden, löschen Sie ihn von Hand.'),
+          HelpBlock.p('**Wer einen Wallet-Ordner ohne seine Wiederherstellungsphrase löscht, verliert die EPIC darin.** Prüfen Sie zuerst die Wörter, oder stellen Sie sicher, dass die Wallet leer ist und nicht mehr gebraucht wird.'),
+          HelpBlock.ol([
+            'Öffnen Sie den Datenordner: mit **Ordner öffnen** neben [[Einstellungen › Diese Wallet › App-Dateien|Settings › This wallet › App files]], oder **.epic_cash_desktop** in Ihrem Benutzerordner (unter Windows **C:\\Users\\<Name>\\.epic_cash_desktop**).',
+            'Öffnen Sie **wallets**. Jede hinzugefügte Wallet hat einen eigenen Ordner mit einer langen Kennung als Namen; der Ordner der ersten Wallet heißt **mainnet**.',
+            'Zum Unterscheiden öffnen Sie einen Kennungsordner, darin den Ordner **mainnet**, und lesen **WALLET.txt**: Dort steht der Name der Wallet.',
+            'Stellen Sie sicher, dass Sie die Wiederherstellungsphrase dieser Wallet notiert haben oder dass sie keine EPIC enthält, die Sie behalten möchten.',
+            'Schließen Sie Epic Cash Desktop.',
+            'Löschen Sie nur diesen einen Kennungsordner. Lassen Sie **mainnet**, **wallets.json** und alles andere, wie es ist.',
+          ]),
+          HelpBlock.p('**Ordner früherer Versionen.** Versionen vor 26.10.16 hielten ihre Daten unter Linux in **~/.local/share/com.blacktyger.epicwallet** und unter Windows in **%APPDATA%\\com.blacktyger\\EpicWallet**. Sobald jede Wallet von dort in dieser App wiederhergestellt ist und ihr Guthaben zeigt, kann auch dieser alte Ordner weg.'),
+        ],
+        id: HelpId.cleanup,
+      ),
   ];
 }

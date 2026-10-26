@@ -7,8 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../demo.dart' show devNetworksProvider;
-import '../../ui/theme/brand.dart' show BrandLockup, BrandVariant, EpicMark;
+import '../../ui/theme/brand.dart' show BrandLockup, BrandVariant;
 import '../desk_l10n.dart';
 import '../data/desk_node.dart' show nodeHost;
 import '../data/desk_update.dart' show deskAppVersion, deskUpdateAutoProvider, deskUpdateProvider;
@@ -21,15 +20,16 @@ import '../screens/invoices/proto_panel.dart' show ProtoButton;
 import '../screens/pairing/pair_screens.dart' show showDeskCheckWords;
 import '../data/lepic_desk_wallet.dart' show deskErrorText;
 import '../screens/settings/history_conflicts.dart' show showHistoryConflicts;
-import '../screens/settings/prefs.dart';
 import '../screens/settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../widgets/kit.dart';
 import 'desk_app.dart' show deskNavigatorKey;
 import 'desk_failover.dart';
 import 'rail.dart';
 import 'screens.dart';
+import 'close_guard.dart';
+import 'now_slot.dart';
+import 'title_bar.dart' show showDeskShortcuts;
 import 'tour.dart';
-import 'update_notice.dart';
 
 export 'rail.dart' show ServiceRows;
 
@@ -96,6 +96,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
   /// Ctrl+L / ⌘L locks, Ctrl+Q / ⌘Q quits, wherever the focus is (6.1.6 app menu).
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent || !mounted) return false;
+    if (_onQuestion(e)) return true;
     final hw = HardwareKeyboard.instance;
     if (!(hw.isControlPressed || hw.isMetaPressed) || hw.isShiftPressed || hw.isAltPressed) return false;
     if (e.logicalKey == LogicalKeyboardKey.keyL) {
@@ -103,10 +104,19 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       return true;
     }
     if (e.logicalKey == LogicalKeyboardKey.keyQ) {
-      quitWallet(context, ref);
+      unawaited(deskClose(ref));
       return true;
     }
     return false;
+  }
+
+  /// ? outside a text field lists the keyboard shortcuts.
+  bool _onQuestion(KeyEvent e) {
+    if (e.character != '?') return false;
+    final hw = HardwareKeyboard.instance;
+    if (hw.isControlPressed || hw.isMetaPressed || hw.isAltPressed || deskTextFocused() || ref.read(deskTourProvider).open) return false;
+    unawaited(showDeskShortcuts());
+    return true;
   }
 
   bool _askingOld = false;
@@ -350,8 +360,9 @@ class DeskLocking extends Notifier<bool> {
 
 final deskLockingProvider = NotifierProvider<DeskLocking, bool>(DeskLocking.new);
 
-/// Lock: back to the unlock screen, the wallet closed.
-Future<void> lockWallet(WidgetRef ref) async {
+/// Lock: back to the unlock screen, the wallet closed. [then] is Unlock's argument (an
+/// `UnlockPick` to have another wallet selected).
+Future<void> lockWallet(WidgetRef ref, {Object? then}) async {
   if (ref.read(deskLockingProvider)) return;
   ref.read(deskLockingProvider.notifier).set(true);
   // A payment under way is never ended by the lock: the lock waits for it.
@@ -365,21 +376,11 @@ Future<void> lockWallet(WidgetRef ref) async {
   // Nothing of the wallet stays over the unlock screen: open dialogs and the tour go.
   deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
   ref.read(deskTourProvider.notifier).close();
-  ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock);
+  ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, then);
 }
 
-/// Quit (the app menu's Ctrl+Q): locks, then closes the app. The mock only locks.
-Future<void> quitWallet(BuildContext context, WidgetRef ref) async {
-  final quit = ref.read(deskQuitProvider);
-  // Quitting mid-send would leave the payment's outcome unknown.
-  if (ref.read(deskProvider.notifier).sending > 0) {
-    showEToast(context, context.l10n.deskShellNotQuitTitle, text: context.l10n.deskShellNotQuitBody, tone: ETone.warn);
-    return;
-  }
-  if (quit == null) showEToast(context, context.l10n.deskShellLockedTitle, text: context.l10n.deskShellLockedBody, tone: ETone.info);
-  await lockWallet(ref);
-  await quit?.call();
-}
+/// Quit (Ctrl+Q, the app menu): the one close rule of close_guard.dart.
+Future<void> quitWallet(WidgetRef ref) => deskClose(ref);
 
 /// Switch wallet: locks, then the unlock screen offers the other wallets.
 Future<void> switchWallet(WidgetRef ref) => lockWallet(ref);
@@ -393,22 +394,11 @@ class _Sidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.dc;
-    final ts = context.ts;
     final nav = ref.read(deskNavProvider.notifier);
     final pending = ref.watch(deskProvider.select((s) => s.pendingFiles));
     final invoices = ref.watch(deskInvoicesShownProvider);
     final toPay = ref.watch(deskInvoiceBadgeProvider);
-    final account = ref.watch(deskProvider.select((s) => s.account));
-    final label = ref.watch(settingsPrefsProvider.select((p) => p.walletLabel));
-    final wallets = ref.watch(deskProvider.select((s) => s.wallets));
-    final locking = ref.watch(deskLockingProvider);
-    final canSwitch = DeskFeatures.multiWallet && (wallets ?? const []).length > 1;
-    final name = account?.id != null || (label ?? '').isEmpty ? (account?.name ?? '') : label!;
     final l = context.l10n;
-    final lockLabel = l.deskShellLockWallet(deskKeys('L'));
-    final lockButton = locking
-        ? SizedBox.square(dimension: Ctl.inline, child: Center(child: ESpinner(size: Ctl.iconSm)))
-        : EIconButton(icon: EIcons.lock, label: lockLabel, size: compact ? EBtnSize.sm : EBtnSize.inline, onPressed: () => lockWallet(ref));
     return Semantics(
       container: true,
       label: l.deskShellMainNav,
@@ -418,31 +408,8 @@ class _Sidebar extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: Ctl.topbar,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 0 : Sp.x5),
-                child: Row(
-                  mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-                  children: [
-                    // The version is in About and the support report; here a tooltip.
-                    if (compact)
-                      Tooltip(message: '$appName $deskVersion', child: EpicMark(size: 24.u, color: c.accent))
-                    else
-                      Flexible(
-                        child: Tooltip(
-                          message: l.deskShellVersion(deskVersion),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: BrandLockup(variant: BrandVariant.desktop, size: 28.u, textRatio: 0.56),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            // The brand is in the title bar's part above (title_bar.dart).
+            SizedBox(height: Sp.x2),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
@@ -485,89 +452,9 @@ class _Sidebar extends ConsumerWidget {
                 ),
               ),
             ),
-            Container(
-              padding: EdgeInsets.all(Sp.x3),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DeskUpdateNotice(compact: compact),
-                  ServiceRows(compact: compact),
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: Sp.x2),
-                    child: Divider(height: 1, thickness: 1, color: c.line),
-                  ),
-                  if (compact) ...[
-                    Center(child: lockButton),
-                    SizedBox(height: Sp.x2),
-                    _RailVersion(),
-                  ] else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Tooltip(
-                            message: l.deskShellOpenWalletSettings,
-                            child: Semantics(
-                              button: true,
-                              label: l.deskShellOpenWalletSettingsNamed(name),
-                              excludeSemantics: true,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(Rad.sm),
-                                onTap: () => nav.go(DeskRoute.settingsAccount),
-                                child: Padding(
-                                  padding: EdgeInsets.all(Sp.x1),
-                                  child: Row(
-                                    children: [
-                                      EAvatar(name),
-                                      SizedBox(width: Sp.x3),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(name, style: ts.body.copyWith(fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
-                                            if (ref.watch(devNetworksProvider)) Text(account?.network ?? '', style: ts.caption),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (canSwitch)
-                          EIconButton(
-                            icon: EIcons.swap,
-                            label: l.deskShellSwitchWallet,
-                            size: EBtnSize.inline,
-                            onPressed: locking ? null : () => switchWallet(ref),
-                          ),
-                        SizedBox(width: Sp.x1),
-                        lockButton,
-                      ],
-                    ),
-                  if (!compact) ...[
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: Sp.x2),
-                      child: Divider(height: 1, thickness: 1, color: c.line),
-                    ),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          // "Wallet by {maker}": the maker's name is dimmer, wherever the language puts it.
-                          for (final (i, part) in l.deskShellWalletBy('\u0000').split('\u0000').indexed) ...[
-                            if (i > 0) TextSpan(text: 'BT Labs', style: TextStyle(color: c.dim)), // l10n-ok: company name
-                            TextSpan(text: part),
-                          ],
-                        ],
-                      ),
-                      style: ts.caption,
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            // What goes on now, else Help · Report a problem (now_slot.dart). The wallet, the
+            // status and Lock are in the title bar.
+            NowSlot(compact: compact),
           ],
         ),
       ),
@@ -661,27 +548,6 @@ class _PhoneNav extends ConsumerWidget {
         destinations: [
           for (final (s, _, icon) in items)
             NavigationDestination(icon: Icon(icon), label: deskNavLabel(context.l10n, s)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The version and build under the compact rail's lock button, on two lines to fit its width.
-class _RailVersion extends StatelessWidget {
-  const _RailVersion();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.ts.caption.copyWith(fontSize: 10.u, height: 1.2);
-    return Semantics(
-      container: true,
-      label: context.l10n.deskShellVersion(deskVersion),
-      excludeSemantics: true,
-      child: Column(
-        children: [
-          Text(deskAppVersion, style: style, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-          if (appBuildId.isNotEmpty) Text(appBuildId, style: style, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
         ],
       ),
     );

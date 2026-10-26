@@ -188,6 +188,11 @@ class DeskController extends Notifier<DeskState> {
   /// Unlock or Welcome after.
   Future<void> removeWallet(String id, WalletRemoval mode, {String? password}) async {
     final open = state.account != null && state.account?.id == id;
+    // The password is checked before anything locks: a typo stays in the Delete dialog (R5).
+    if (open && mode == WalletRemoval.delete) {
+      if (password == null || password.isEmpty) throw DeskError.l10n((l) => l.deskErrEnterPassword);
+      if (!await api.checkPassword(password)) throw DeskError.l10n((l) => l.deskErrWrongPassword, wrongPassword: true);
+    }
     try {
       await api.removeWallet(id, mode, password: password);
     } finally {
@@ -294,8 +299,15 @@ class DeskController extends Notifier<DeskState> {
   /// say so, and the next save of any setting carries it.
   void holdTourSeen() => state = state.copyWith(settings: state.settings.copyWith(tourSeen: true));
 
+  /// The import warning was acknowledged: held here so a later save of any setting carries it.
+  void holdImportWarningSeen() => state = state.copyWith(settings: state.settings.copyWith(importWarningSeen: true));
+
   /// [DeskSettings.tourSeen] once true stays true: a copy without it is older than the tour.
-  DeskSettings _keepTourSeen(DeskSettings s) => state.settings.tourSeen && !s.tourSeen ? s.copyWith(tourSeen: true) : s;
+  DeskSettings _keepTourSeen(DeskSettings s) {
+    if (state.settings.tourSeen && !s.tourSeen) s = s.copyWith(tourSeen: true);
+    if (state.settings.importWarningSeen && !s.importWarningSeen) s = s.copyWith(importWarningSeen: true);
+    return s;
+  }
 
   Future<void> useNode(String url) => _reopening(() => api.useNode(url));
 
@@ -389,18 +401,11 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(nodes: nodes);
   }
 
-  /// Sends in flight: Quit waits for them.
-  int get sending => _sending;
-  int _sending = 0;
+  /// Sends in flight: closing the app waits for them ([deskSendingProvider]).
+  int get sending => ref.read(deskSendingProvider);
 
   Future<SendResult> send(SendRequest r) async {
-    _sending++;
-    final SendResult result;
-    try {
-      result = await api.send(r);
-    } finally {
-      _sending--;
-    }
+    final result = await ref.read(deskSendingProvider.notifier).during(() => api.send(r));
     // The lists catch up; a failure here does not change what happened to the payment.
     try {
       final txs = await api.transactions();
@@ -512,6 +517,24 @@ class DeskClosed extends Notifier<String?> {
 }
 
 final deskClosedProvider = NotifierProvider<DeskClosed, String?>(DeskClosed.new);
+
+/// Payments on their way out of this wallet (Send, paying an invoice): closing waits for them.
+class DeskSending extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  /// Runs [send], counted while it runs.
+  Future<T> during<T>(Future<T> Function() send) async {
+    state++;
+    try {
+      return await send();
+    } finally {
+      state--;
+    }
+  }
+}
+
+final deskSendingProvider = NotifierProvider<DeskSending, int>(DeskSending.new);
 
 /// Ends the app (Ctrl+Q) after the wallet is locked; null in the mock, which only locks.
 final deskQuitProvider = Provider<Future<void> Function()?>((ref) => null);

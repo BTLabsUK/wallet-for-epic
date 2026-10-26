@@ -48,20 +48,26 @@ import '../../net/http.dart' show NetError, httpGet;
 import '../../net/tor_net.dart';
 import '../../net/tor_switch.dart';
 import '../../tor_routes.dart';
+import '../../relay_block.dart';
 import '../../relay_directory.dart';
 import '../../secret_store_api.dart';
+import '../../backup_settings.dart' show mergeServerLists;
+import '../../server_list.dart' show ServerKind, ServerList;
+import '../../server_list_store.dart' show builtInRelaysFor;
 import '../../seed_contacts.dart';
 import '../../stall_retry.dart' show StallRetry, invoicePaymentStalled;
 import '../../slate_files.dart' show decodeSlateFile, responseFileName, sendFileName, uniqueFileName;
 import '../../tor_location.dart';
 import '../../updater.dart' show updateStateKey;
 import '../../wallet_registry.dart' as reg;
+import '../../watch_mode.dart' show BlockWait, BlockWatch, TipPacer, WatchPace, listPace, postingNow, watchTipEvery;
 import '../../history/export.dart' show historyCsv, historyDamaged, historyNewer, historyOtherWallet;
 import '../../settings.dart' show HistoryExportSnapshot;
 import '../../wallet_service.dart' as core;
 import 'addresses.dart';
 import 'api.dart';
 import 'backup_reminder.dart';
+import 'backup_settings_desk.dart';
 import 'desk_store.dart';
 import 'desk_update.dart' show deskAppVersion;
 import 'features.dart';
@@ -134,9 +140,12 @@ String deskErrorText(Object error, [AppLocalizations? l]) {
     core.WalletErrorKind.invoiceAlreadyPaid => l.deskErrInvoicePaid,
     core.WalletErrorKind.invoiceLockedAboveTip => l.deskErrInvoiceLocked,
     core.WalletErrorKind.invoiceChanged => l.deskErrInvoiceChanged,
+    core.WalletErrorKind.invoiceNotForThisChain => l.reqOtherChain,
     core.WalletErrorKind.invalidArgument => detail == core.sendUnbuildable ? l.deskErrSendUnbuildable : detail == core.nothingToConsolidate ? l.deskErrNothingToConsolidate : detail.isEmpty ? l.deskErrNotAccepted : l.deskErrNotAcceptedDetail(detail),
     core.WalletErrorKind.io => detail.isEmpty ? l.deskErrDisk : l.deskErrDiskDetail(detail),
     core.WalletErrorKind.pairingFailed => pairingFailureText(l, core.pairingFailureOf(error) ?? core.PairingFailure.invalid),
+    core.WalletErrorKind.restoreScanRequired => l.deskErrRestoreScanRequired,
+    core.WalletErrorKind.phraseMismatch => l.deskOnbForgotOtherWallet(l.deskOnbUnlockThisWallet),
     core.WalletErrorKind.other => detail.isEmpty ? l.deskErrSomethingWrong : detail,
   };
 }
@@ -172,6 +181,7 @@ class LepicDeskWallet implements DeskWalletApi {
     this._settings = const DeskSettings(),
     BigInt? minimumConfirmations,
     this.nodePoll = const Duration(seconds: 30),
+    this.watchPoll = watchTipEvery,
     this.nodeTimeout = const Duration(seconds: 15),
     this.nodeTorTimeout = const Duration(seconds: 90),
     this.torNodeGrace = const Duration(minutes: 2),
@@ -299,6 +309,11 @@ class LepicDeskWallet implements DeskWalletApi {
     return counted != null && counted > BigInt.zero ? counted : _minConfFallback;
   }
   final Duration nodePoll;
+
+  /// How often the node is asked instead while a payment can move with the next block
+  /// (watch_mode.dart).
+  final Duration watchPoll;
+  late final TipPacer _tipPace = TipPacer(normal: nodePoll, watch: watchPoll);
   final Duration nodeTimeout;
 
   /// How long a node may take over Tor: LEPIC's own node timeout there, as a first onion
@@ -418,6 +433,18 @@ class LepicDeskWallet implements DeskWalletApi {
   /// does not turn that back into Online.
   bool _nodeNotReady = false;
   ServiceHealth _epicboxHealth = ServiceHealth.off;
+
+  /// Counts the listener's refused handshakes (relay_block.dart); [_epicboxBlocked] once the
+  /// network is shown to block the relay. Steady until a connection, a stop or a switch of relay
+  /// ([_clearBlocked]); the listener keeps trying by itself.
+  final RelayBlockWatch _blockWatch = RelayBlockWatch();
+  bool _epicboxBlocked = false;
+
+  /// The relay to offer while blocked ([relayInstead]); null when none is left.
+  EpicboxRelay? _blockedInstead;
+
+  /// Relays this network blocked since the wallet opened: never offered again.
+  final Set<EpicboxRelay> _blockedRelays = {};
   double? _syncProgress;
   DateTime? _lastUpdate;
   String? _notice;
@@ -527,7 +554,22 @@ class LepicDeskWallet implements DeskWalletApi {
       ? deskEpicboxes
       : [EpicboxServer(domain: preset.epicboxDomain, port: preset.epicboxPort, health: ServiceHealth.checking)];
 
-  Future<EpicboxRelay> _relay() async {
+  /// The open wallet's Epicbox server ([_relayOf]); the app's while locked.
+  Future<EpicboxRelay> _relay() => _relayOf(_openEntry);
+
+  /// The Epicbox server of [entry]: its own when it has one ([_ownRelay]), else the app's.
+  Future<EpicboxRelay> _relayOf(reg.WalletEntry? entry) async => await _ownRelay(entry) ?? await _appRelay();
+
+  /// The wallet's own Epicbox server (meta `epicbox`): an imported wallet that kept the older
+  /// app's server, so its address stays the same. Null: it uses the app's.
+  Future<EpicboxRelay?> _ownRelay(reg.WalletEntry? entry) async {
+    if (entry == null) return null;
+    final own = (await _meta(_metaKey(entry.walletId)))['epicbox'];
+    return own is String ? EpicboxRelay.parse(own) : null;
+  }
+
+  /// The app's Epicbox server, for every wallet without its own.
+  Future<EpicboxRelay> _appRelay() async {
     await (_relaySettled ??= _settleRelay());
     final saved = await _secrets.read(_relayKey);
     return (saved == null ? null : EpicboxRelay.parse(saved)) ??
@@ -580,7 +622,7 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<core.WalletConfig> _configOf(reg.WalletEntry? entry, {String? nodeUrl, EpicboxRelay? relay}) async => preset.config(
     dataDir: entry == null || entry.isLegacy ? await _walletDir(preset.chain) : await _addedDir(entry),
     nodeUrl: nodeUrl ?? await _nodeUrl(),
-    relay: relay ?? await _relay(),
+    relay: relay ?? await _relayOf(entry),
     walletId: entry?.walletId,
   );
 
@@ -729,14 +771,32 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   Future<bool> setupPending(String id) async {
     final e = await _entry(id);
-    return (await _meta(_metaKey(e.walletId)))['setupPending'] == true;
+    if ((await _meta(_metaKey(e.walletId)))['setupPending'] != true) return false;
+    return !File(await _setupDoneFile(e)).existsSync();
   }
 
   @override
   Future<void> setSetupPending(String id, bool pending) async {
     final e = await _entry(id);
-    await _setMeta({'setupPending': pending}, _metaKey(e.walletId));
+    final done = File(await _setupDoneFile(e));
+    if (pending && done.existsSync()) await done.delete();
+    try {
+      await _setMeta({'setupPending': pending}, _metaKey(e.walletId));
+    } on Object catch (error) {
+      if (pending) rethrow;
+      // The store refused (R11): a file in the wallet's folder says the setup was done or
+      // skipped, so a store that keeps failing does not bring Setup back at every start.
+      logWarn('desk', 'setup mark not cleared in the store: ${error.runtimeType}; noted in the wallet folder');
+      await done.writeAsString('', flush: true);
+    }
   }
+
+  /// [setupPending]'s second answer, when the store could not clear the mark (R11).
+  Future<String> _setupDoneFile(reg.WalletEntry e) async =>
+      '${e.isLegacy ? (await _configOf(null)).dataDir : e.dataDir}${Platform.pathSeparator}$setupDoneFileName';
+
+  /// The file [_setupDoneFile] writes into the wallet's folder.
+  static const setupDoneFileName = 'SETUP-DONE';
 
   @override
   Future<bool> setupRestored(String id) async {
@@ -815,6 +875,8 @@ class LepicDeskWallet implements DeskWalletApi {
           }
           await _store.delete(DeskStore.torKeyOf(entry.walletId));
           await _store.delete(DeskStore.outputsKeyOf(entry.walletId));
+          await _store.delete(DeskStore.autostartKeyOf(entry.walletId));
+          await _removeWalletTxt(config.dataDir, legacy: entry.isLegacy);
       }
     } on reg.WalletRegistryException catch (e) {
       throw _listError(e);
@@ -825,6 +887,21 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     if (_selectedId == id) _selectedId = null;
     logInfo('desk', 'wallet ${mode == WalletRemoval.list ? 'removed from the list' : 'deleted'}');
+  }
+
+  /// WALLET.txt is the app's own file in a deleted wallet's folder ([writeWalletTxt]): it goes
+  /// too, then the folders the registry kept for it, each only while empty (R19).
+  Future<void> _removeWalletTxt(String dir, {required bool legacy}) async {
+    try {
+      for (final name in ['WALLET.txt', 'WALLET.txt.tmp', setupDoneFileName]) {
+        final f = File('$dir${Platform.pathSeparator}$name');
+        if (!FileSystemEntity.isLinkSync(f.path) && f.existsSync()) await f.delete();
+      }
+      await Directory(dir).delete(); // only when empty
+      if (!legacy) await Directory(dir).parent.delete();
+    } on FileSystemException {
+      // Not empty (wallet_data, other files) or already gone.
+    }
   }
 
   /// Deletes [id] once the core has let go of its folder: a closed session and a stopped scan
@@ -963,7 +1040,8 @@ class LepicDeskWallet implements DeskWalletApi {
       // scan brings the funds back.
       logWarn('desk', 'wallet database damaged; rebuilding');
       _notice = deskStrings.deskErrDbDamaged;
-      await _setMeta({'scanPending': true}, metaKey);
+      // A rebuild scans the whole chain: never from a start height kept since a restore (R21).
+      await _setMeta({'scanPending': true, 'scanFrom': null, 'historyOffer': true}, metaKey);
       try {
         session = await _service.open(config: config, password: password);
       } on core.WalletError catch (e2) {
@@ -973,6 +1051,12 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     _session = session;
     _sessionRevision++;
+    // Every unlock asks the core whether a restore's scan is still owed, also for a wallet whose
+    // app was closed before the scan-due note was written (R6).
+    _restoreFailed = false;
+    _restoreUnfinished = false;
+    _dueAfterHeight = null;
+    _restoreDue = await _restoreFlag(session) || (await _meta(metaKey))['scanPending'] == true;
     await _routeEpicbox(session);
     if (!NetGate.offline) unawaited(_resendUndelivered(session));
     _config = config;
@@ -1001,6 +1085,7 @@ class LepicDeskWallet implements DeskWalletApi {
     if (_settings.torAutostart && await _findTor() != null) await _expectTor(session);
     await _setMeta({'opened': DateTime.now().millisecondsSinceEpoch ~/ 1000});
     await _seedContacts();
+    if (entry.walletFingerprint == null) await _keepWalletFingerprint(entry, session);
     try {
       if (_registry != null) _openEntry = await (await _registry!).markOpened(entry.id);
     } on Object catch (e) {
@@ -1019,7 +1104,7 @@ class LepicDeskWallet implements DeskWalletApi {
       unawaited(_loadLocal());
       return;
     }
-    _poll = Timer.periodic(nodePoll, (_) => unawaited(_checkTip()));
+    _poll = Timer.periodic(_tipPace.step, (_) => _tipTick());
     unawaited(_checkTip());
     unawaited(sync());
     if (!NetGate.epicboxOff) _startInvoices();
@@ -1152,6 +1237,8 @@ class LepicDeskWallet implements DeskWalletApi {
     _stall = StallRetry();
     _syncProgress = null;
     _epicboxHealth = ServiceHealth.off;
+    _clearBlocked();
+    _blockedRelays.clear();
     session?.dispose();
   }
 
@@ -1180,7 +1267,13 @@ class LepicDeskWallet implements DeskWalletApi {
     Future<void> save() async {
       if (!keep) return;
       await _secrets.write(_nodeKey, nodeUrl);
-      await _secrets.write(_relayKey, relay.label);
+      // A wallet with its own Epicbox server keeps the choice to itself; the app's stays.
+      final open = _openEntry;
+      if (await _ownRelay(open) != null) {
+        await _setMeta({'epicbox': relay.label}, _metaKey(open!.walletId));
+      } else {
+        await _secrets.write(_relayKey, relay.label);
+      }
     }
 
     final password = _password;
@@ -1249,7 +1342,7 @@ class LepicDeskWallet implements DeskWalletApi {
       throw UnsupportedError('the phrase comes from createWallet');
 
   void _checkPassword(String password) {
-    if (password.length < minPasswordLength) {
+    if (!passwordLongEnough(password)) {
       throw DeskError.l10n((l) => l.deskErrPasswordShort(minPasswordLength));
     }
   }
@@ -1271,24 +1364,34 @@ class LepicDeskWallet implements DeskWalletApi {
   /// [ownEntry]: always a new entry, never the first wallet's folder (imports).
   /// [fingerprintOf]: the phrase fingerprint of the made wallet, kept in its list entry
   /// ([reg.WalletEntry.phraseFingerprint]) so a later restore of the same phrase finds it.
+  /// [walletFingerprintOf]: the core's fingerprint ([reg.WalletEntry.walletFingerprint]).
   Future<T> _make<T>(
     String name,
     Map<String, Object?> meta,
     Future<T> Function(core.WalletConfig config) create, {
     bool ownEntry = false,
     String Function(T result)? fingerprintOf,
+    String? Function(T result)? walletFingerprintOf,
   }) async {
     final entry = await _newWallet(name, ownEntry: ownEntry);
     final config = await _configOf(entry);
+    final label = name.trim().isEmpty ? null : name.trim();
+    final metaKey = _metaKey(entry?.walletId);
+    // Written before the core makes the wallet: an app closed halfway still finds the scan
+    // due at the next unlock (R6).
+    await _store.writeJson(metaKey, {'name': label, 'created': DateTime.now().millisecondsSinceEpoch ~/ 1000, ...meta});
     final T result;
     try {
       result = await create(config);
     } on Object {
-      if (entry != null) await _unlist(entry);
+      if (entry != null) {
+        await _unlist(entry);
+      } else {
+        await _unmakeFirst(config);
+      }
+      await _store.delete(metaKey);
       rethrow;
     }
-    final label = name.trim().isEmpty ? null : name.trim();
-    await _store.writeJson(_metaKey(entry?.walletId), {'name': label, 'created': DateTime.now().millisecondsSinceEpoch ~/ 1000, ...meta});
     var listed = entry;
     if (entry == null) {
       try {
@@ -1304,12 +1407,26 @@ class LepicDeskWallet implements DeskWalletApi {
       try {
         final r = await registry();
         if (fingerprintOf != null) await r.setPhraseFingerprint(listed.id, fingerprintOf(result));
+        final wallet = walletFingerprintOf?.call(result);
+        if (wallet != null) await r.setWalletFingerprint(listed.id, wallet);
         await r.setLastUsed(listed.id);
       } on Object catch (e) {
         logWarn('desk', 'wallet list not saved: ${e.runtimeType}');
       }
     }
     return result;
+  }
+
+  /// Takes back what the core wrote for a first wallet it did not finish making (a vault
+  /// without its database, say), so the next start does not take it for a wallet (R37). Only
+  /// the first wallet's folder, which held no wallet before ([_newWallet]).
+  Future<void> _unmakeFirst(core.WalletConfig config) async {
+    try {
+      await _service.deleteWallet(config: config);
+      logInfo('desk', 'half-made first wallet removed');
+    } on Object catch (e) {
+      logWarn('desk', 'half-made first wallet not removed: ${e.runtimeType}');
+    }
   }
 
   /// Takes back an entry whose wallet was not made: the entry, a half-made `lepic` folder
@@ -1345,9 +1462,20 @@ class LepicDeskWallet implements DeskWalletApi {
         } finally {
           session.dispose();
         }
-      }, fingerprintOf: (words) => phraseFingerprint(words.join(' ')));
+      }, fingerprintOf: (words) => phraseFingerprint(words.join(' ')), walletFingerprintOf: (words) => _walletFingerprint(words.join(' ')));
     } on core.WalletError catch (e) {
       throw _deskError(e);
+    }
+  }
+
+  /// A wallet made before the list kept the core's fingerprint, or an import from before:
+  /// kept now, so a restore of its phrase finds it (R15). A failure is logged only.
+  Future<void> _keepWalletFingerprint(reg.WalletEntry entry, core.WalletSession session) async {
+    try {
+      final fp = await session.fingerprint();
+      await (await registry()).setWalletFingerprint(entry.id, fp);
+    } on Object catch (e) {
+      logWarn('desk', 'wallet fingerprint not kept: ${e.runtimeType}');
     }
   }
 
@@ -1357,12 +1485,27 @@ class LepicDeskWallet implements DeskWalletApi {
 
   String _mnemonicOf(List<String> phrase) => phrase.map((w) => w.trim().toLowerCase()).join(' ');
 
-  /// The listed wallet of this network whose kept fingerprint is [mnemonic]'s. Wallets
-  /// made before the app kept one (no [reg.WalletEntry.phraseFingerprint]) are never matched:
-  /// the wallet core has no way to derive their address from a phrase without making a store.
+  /// The core's fingerprint of [mnemonic] on this network; null when the core cannot give one.
+  String? _walletFingerprint(String mnemonic) {
+    try {
+      return _service.walletFingerprint(mnemonic: mnemonic, chain: preset.chain);
+    } on core.WalletError catch (e) {
+      logWarn('desk', 'wallet fingerprint not derived: ${e.kind.name}');
+      return null;
+    }
+  }
+
+  /// The listed wallet of this network that is [mnemonic]'s (R15): the same core
+  /// fingerprint ([reg.WalletEntry.walletFingerprint], kept for created, restored and imported
+  /// wallets, and for older ones at their next unlock), or for an entry with only that, the
+  /// same phrase fingerprint. A wallet never unlocked since it was made before either is kept
+  /// is not matched.
   Future<WalletEntry?> _sameWallet(String mnemonic) async {
     final fp = phraseFingerprint(mnemonic);
-    final same = (await _wallets()).where((e) => e.phraseFingerprint == fp).firstOrNull;
+    final wallet = _walletFingerprint(mnemonic);
+    final same = (await _wallets())
+        .where((e) => (wallet != null && e.walletFingerprint == wallet) || e.phraseFingerprint == fp)
+        .firstOrNull;
     if (same == null) return null;
     return (await wallets()).where((w) => w.id == same.id).firstOrNull;
   }
@@ -1375,6 +1518,63 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   @override
+  Future<bool?> phraseIsOf(String id, List<String> phrase) async {
+    final entry = await _entry(id);
+    final mnemonic = _mnemonicOf(phrase);
+    final wallet = entry.walletFingerprint;
+    if (wallet != null) return wallet == _walletFingerprint(mnemonic);
+    final kept = entry.phraseFingerprint;
+    return kept == null ? null : kept == phraseFingerprint(mnemonic);
+  }
+
+  @override
+  Future<void> resetPassword(String id, {required List<String> phrase, required String newPassword}) async {
+    _checkPassword(newPassword);
+    final mnemonic = _mnemonicOf(phrase);
+    if (!_service.validateMnemonic(phrase: mnemonic)) throw DeskError.l10n((l) => l.deskErrPhraseInvalid, wrongPhrase: true);
+    final entry = await _entry(id);
+    if (_session != null && _openEntry?.id == id) await lock();
+    final config = await _configOf(entry);
+    logInfo('desk', 'password reset asked');
+    final until = DateTime.now().add(deleteWaitAtMost);
+    while (true) {
+      try {
+        await _service.resetPassword(config: config, mnemonic: mnemonic, newPassword: newPassword);
+        break;
+      } on core.WalletError catch (e) {
+        // A wallet just locked is let go by the core a moment later.
+        if (e.kind == core.WalletErrorKind.walletBusy && DateTime.now().isBefore(until)) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
+        logWarn('desk', 'password reset: ${e.kind.name}');
+        throw switch (e.kind) {
+          core.WalletErrorKind.invalidArgument => DeskError.l10n((l) => l.deskErrPasswordShort(minPasswordLength)),
+          // Nothing in the wallet's files can confirm the phrase (no database a wallet used, or a
+          // damaged one): the way out is a restore from the phrase.
+          core.WalletErrorKind.walletNotFound => DeskError.l10n((l) => '${l.deskOnbForgotNoCheck} ${l.deskOnbForgotRestoreHint(entry.label)}', resetUnverifiable: true),
+          core.WalletErrorKind.damagedDatabase => DeskError.l10n((l) => l.deskErrDbDamagedDetail(l.deskOnbForgotRestoreHint(entry.label)), resetUnverifiable: true),
+          core.WalletErrorKind.phraseMismatch => DeskError.l10n((l) => l.deskOnbForgotOtherWallet(entry.label), wrongPhrase: true),
+          core.WalletErrorKind.invalidMnemonic => DeskError.l10n((l) => l.deskErrPhraseInvalid, wrongPhrase: true),
+          _ => _deskError(e),
+        };
+      }
+    }
+    logInfo('desk', 'password reset');
+    await _remember.forget(id);
+    _selectedId = id;
+    // The core checked the phrase against this wallet: a wallet made before the app kept
+    // fingerprints gets one now, so a restore of the same phrase finds it.
+    if (entry.phraseFingerprint == null) {
+      try {
+        await (await registry()).setPhraseFingerprint(id, phraseFingerprint(mnemonic));
+      } on Object catch (e) {
+        logWarn('desk', 'wallet list not saved: ${e.runtimeType}');
+      }
+    }
+  }
+
+  @override
   Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight}) async {
     _checkPassword(password);
     final mnemonic = _mnemonicOf(phrase);
@@ -1383,10 +1583,10 @@ class LepicDeskWallet implements DeskWalletApi {
     if (same != null) throw DeskError.l10n((l) => l.deskErrAlreadyHere(same.name), sameWallet: same);
     try {
       // The scan runs after unlock, in the background, with its progress in the status.
-      await _make(name, {'scanPending': true, if (startHeight != null) 'scanFrom': startHeight.toInt()}, (config) async {
+      await _make(name, {'scanPending': true, 'historyOffer': true, if (startHeight != null) 'scanFrom': startHeight.toInt()}, (config) async {
         final session = await _service.create(config: config, mnemonic: mnemonic, password: password);
         session.dispose();
-      }, fingerprintOf: (_) => phraseFingerprint(mnemonic));
+      }, fingerprintOf: (_) => phraseFingerprint(mnemonic), walletFingerprintOf: (_) => _walletFingerprint(mnemonic));
     } on core.WalletError catch (e) {
       throw _deskError(e);
     }
@@ -1513,13 +1713,15 @@ class LepicDeskWallet implements DeskWalletApi {
     } on FormatException {
       throw DeskError.l10n((l) => l.deskErrNotSeedFile);
     }
-    final name = _importName(w.displayLabel);
     final fingerprint = sha256.convert(bytes).toString();
     final held = (await _inAppSeeds())[fingerprint];
     if (held != null) throw DeskError.l10n((l) => l.deskErrAlreadyInApp(held));
-    // What the older app kept beside the wallet: contacts, node, Epicbox server. Read only.
+    // What the older app kept beside the wallet: its name, contacts, node, Epicbox server.
+    // Read only.
     final profile = await gui.readGuiImport(_legacyRoots(), w);
-    final global = await gui.readGuiGlobal(_legacyRoots());
+    final global = await gui.readGuiGlobal(w);
+    final name = _importName(profile.label ?? w.displayLabel);
+    String? walletFp;
     core.LegacyHistoryImport? history;
     var contacts = const ContactImport();
     reg.WalletEntry? made;
@@ -1529,12 +1731,18 @@ class LepicDeskWallet implements DeskWalletApi {
       await _make(name, {'scanPending': true, 'seedFingerprint': fingerprint, 'importedFrom': w.path}, (config) async {
         final session = await _service.importWalletSeed(config: config, seedFile: seed, seedPassword: oldPassword, password: next);
         try {
+          // The same keys restored or imported before (another seed file of the same phrase):
+          // that wallet is the one to use, not a second copy (R15).
+          walletFp = await _fingerprintOf(session);
+          final fp = walletFp;
+          final twin = fp == null ? null : (await _inList())?.where((e) => e.walletFingerprint == fp).firstOrNull;
+          if (twin != null) throw DeskError.l10n((l) => l.deskErrAlreadyInApp(twin.label));
           history = await _importHistory(session, w.path);
           contacts = await _importContacts(session, profile);
         } finally {
           session.dispose();
         }
-      }, ownEntry: true);
+      }, ownEntry: true, walletFingerprintOf: (_) => walletFp);
       made = (await registry()).byId(_selectedId ?? '');
     } on core.WalletError catch (e) {
       if (e.kind == core.WalletErrorKind.wrongPassword) throw DeskError.l10n((l) => l.deskErrWrongOldPassword, wrongPassword: true);
@@ -1551,21 +1759,76 @@ class LepicDeskWallet implements DeskWalletApi {
     final unchanged = await legacy.folderHash(walletData) == before;
     if (!unchanged) logWarn('desk', 'import: the old folder changed during the import');
     logInfo('desk', 'import: wallet made');
-    final relay = await _relay();
+    // R12: the older app's Epicbox server is part of the old address. Kept for this wallet
+    // unless the Done step's choice says otherwise (keepOldRelay).
+    final relay = await _appRelay();
     final box = profile.epicboxDomain;
+    final old = box == null ? null : EpicboxRelay(host: box, port: profile.epicboxPort ?? 443);
+    final otherRelay = old != null && old.label != relay.label;
+    if (otherRelay) {
+      _oldRelays[made.id] = old.label;
+      await keepOldRelay(made.id, keep: true);
+    }
     return ImportedWallet(
       id: made.id,
       name: made.label,
+      oldRelay: otherRelay ? old.label : null,
+      appRelay: relay.label,
+      newPassword: newPassword != null,
       proof: [
         ImportProof.l10n((l) => l.deskErrProofSeedRead),
         ImportProof.l10n((l) => l.deskErrProofWalletCreated),
         _historyProof(done),
         ...contacts.proof(),
         for (final n in nodes) ImportProof.l10n((l) => l.deskErrProofNode(n.label)),
-        if (box != null && box != relay.host) ImportProof.l10n((l) => l.deskErrProofEpicbox(box, relay.host)),
         unchanged ? ImportProof.l10n((l) => l.deskErrProofFolderUnchanged) : ImportProof.l10n((l) => l.deskErrProofFolderChanged, ok: false),
       ],
     );
+  }
+
+  /// The older app's Epicbox server of each wallet this run imported, by list id.
+  final Map<String, String> _oldRelays = {};
+
+  /// Servers the import put in the Epicbox list (taken out again by "Use" or Cancel).
+  final Set<String> _relaysListed = {};
+
+  /// The core's fingerprint of [session]'s wallet; null when the core cannot give one.
+  Future<String?> _fingerprintOf(core.WalletSession session) async {
+    try {
+      return await session.fingerprint();
+    } on core.WalletError catch (e) {
+      logWarn('desk', 'wallet fingerprint not read: ${e.kind.name}');
+      return null;
+    }
+  }
+
+  @override
+  Future<void> keepOldRelay(String id, {required bool keep}) async {
+    final old = _oldRelays[id];
+    final entry = (await registry()).byId(id);
+    if (old == null || entry == null) return;
+    await _setMeta({'epicbox': keep ? old : null}, _metaKey(entry.walletId));
+    logInfo('desk', keep ? 'import: keeps the older Epicbox server' : "import: uses the app's Epicbox server");
+    if (keep) {
+      if (await _listRelay(old)) _relaysListed.add(old);
+    } else if (_relaysListed.remove(old)) {
+      await _unlistRelay(old);
+    }
+  }
+
+  /// Puts [label] in the Epicbox list; false when it was listed already.
+  Future<bool> _listRelay(String label) async {
+    const kind = ServerKind.relay;
+    final list = await _store.serverList(kind, _chain) ??
+        const ServerList().absorb(kind, [for (final b in _builtInBoxes) EpicboxRelay(host: b.domain, port: b.port).label]);
+    if (list.has(kind, label)) return false;
+    await _store.saveServerList(kind, _chain, list.add(kind, label));
+    return true;
+  }
+
+  Future<void> _unlistRelay(String label) async {
+    final list = await _store.serverList(ServerKind.relay, _chain);
+    if (list != null) await _store.saveServerList(ServerKind.relay, _chain, list.remove(ServerKind.relay, label).list);
   }
 
   /// The old wallet's history, or null when the core failed; a failure never fails the import.
@@ -1660,6 +1923,10 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       if (_selectedId == id) _selectedId = null;
     }
+    for (final label in [..._relaysListed]) {
+      _relaysListed.remove(label);
+      await _unlistRelay(label);
+    }
   }
 
   // ---- Background work.
@@ -1691,31 +1958,58 @@ class LepicDeskWallet implements DeskWalletApi {
     _syncError = null;
     _changed();
     try {
-      // The scan due since a restore or a rebuilt database; not while Recheck balance scans.
+      // The scan due since a restore or a rebuilt database (the core's flag, or the note the
+      // app wrote before the core made the wallet); not while Recheck balance scans.
       final due = await _meta(key);
       if (_session != session) return;
-      if (!_rescanning && due['scanPending'] == true) {
-        var finished = false;
-        _scanningDue = true;
-        try {
-          // A restore from a block height (Restore's start height) scans from there.
-          final from = due['scanFrom'];
-          await for (final p in session.scan(startHeight: from is int ? BigInt.from(from) : null)) {
-            if (_session != session) return;
-            finished = finished || p.finished;
-            if (p.percent != null) _syncProgress = p.percent! / 200;
-            _changed();
+      _restoreDue = await _restoreFlag(session) || due['scanPending'] == true;
+      if (_session != session) return;
+      if (!_rescanning && _restoreDue && !_restoreUnfinished) {
+        // A restore from a block height (Restore's start height) scans from there once; while
+        // the core's flag stays, the scan with no height (from block 0, resuming a stopped one)
+        // follows by itself. A rebuild never reuses the height ([_scanEnded]).
+        final from = due['scanFrom'];
+        var start = from is int ? BigInt.from(from) : null;
+        _restoreFailed = false;
+        while (true) {
+          var finished = false;
+          _scanningDue = true;
+          _duePercent = null;
+          _changed();
+          try {
+            await for (final p in session.scan(startHeight: start)) {
+              if (_session != session) return;
+              finished = finished || p.finished;
+              if (p.percent != null) {
+                _syncProgress = p.percent! / 200;
+                _duePercent = p.percent;
+              }
+              _changed();
+            }
+          } on core.WalletError catch (e) {
+            if (e.kind != core.WalletErrorKind.walletBusy) {
+              _restoreFailed = true;
+              rethrow;
+            }
+            logInfo('desk', 'due scan skipped: a scan is already running');
+          } finally {
+            _scanningDue = false;
           }
-        } on core.WalletError catch (e) {
-          if (e.kind != core.WalletErrorKind.walletBusy) rethrow;
-          logInfo('desk', 'due scan skipped: a scan is already running');
-        } finally {
-          _scanningDue = false;
-        }
-        // A scan stopped before its end stays due.
-        if (finished) {
-          await _setMeta({'scanPending': false, 'scanFrom': null}, key);
-          _notice = null;
+          if (_session != session) return;
+          // A scan stopped before its end stays due.
+          if (!finished) break;
+          await _scanEnded(session, key);
+          if (_session != session || !_restoreDue) break;
+          if (start == null) {
+            // The core still owes the scan from block 0 after one ran to its end: no loop of
+            // whole-chain scans; the restore state offers Try again.
+            logWarn('desk', 'restore scan finished, the core still wants one');
+            _restoreUnfinished = true;
+            break;
+          }
+          // The funds after the typed height are in; the earlier blocks come now.
+          _dueAfterHeight = start.toInt();
+          start = null;
         }
       }
       // Locked meanwhile: the session is gone, and a call on it would fail outside any catch.
@@ -1758,6 +2052,8 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   Future<void> syncNow() async {
     if (_session == null) throw DeskError.l10n((l) => l.deskErrWalletLocked);
+    // Also the restore state's Try again: the scan the core still owes runs once more.
+    _restoreUnfinished = false;
     await sync();
     final e = _syncError;
     if (e != null) throw e;
@@ -1809,6 +2105,29 @@ class LepicDeskWallet implements DeskWalletApi {
     await _reload();
   }
 
+  /// How closely the list is watched now (watch_mode.dart).
+  WatchPace _pace() => listPace(
+    _entries ?? const <core.TxEntry>[],
+    now: DateTime.now(),
+    tip: BigInt.from(_tip),
+    minConfirmations: _minConf.toInt(),
+    steps: _blockWaits,
+  );
+
+  /// The wait notes last shown, so a window that passes with no block (and so no sync) still
+  /// shows its note.
+  int? _waitsShown;
+
+  void _tipTick() {
+    final entries = _entries;
+    if (entries != null) _blockWaits.saw(entries, BigInt.from(_tip));
+    if (_tipPace.tick(_pace())) unawaited(_checkTip());
+    if (entries == null) return;
+    final waits = Object.hashAll(entries.map(_waitOf));
+    if (_waitsShown != null && waits != _waitsShown) _changed();
+    _waitsShown = waits;
+  }
+
   Future<void> _checkTip() async {
     final config = _config;
     if (config == null || _tipBusy || _nodeOff) return;
@@ -1819,6 +2138,8 @@ class LepicDeskWallet implements DeskWalletApi {
       final tip = await _nodeTip(config);
       if (tip == null) return;
       _nodeReachedAt = DateTime.now();
+      // Back after failing: the payments it refused meanwhile are posted again at once.
+      if (_tipPace.answered()) _stall.nodeBack();
       final h = tip.height.toInt();
       final grew = h > _tip;
       _tip = h;
@@ -1835,9 +2156,15 @@ class LepicDeskWallet implements DeskWalletApi {
         _changed();
       }
       // A new block: confirmations move, payments may have landed.
-      if (grew && _summary != null) unawaited(sync());
+      if (grew && _summary != null) {
+        unawaited(sync());
+      } else if ((_entries ?? const <core.TxEntry>[]).any((e) => postingNow(e, DateTime.now(), _blockWaits))) {
+        // Being posted: read the list again, so "Not on the network" does not wait for a block.
+        unawaited(_reload());
+      }
       unawaited(_retryStalled());
     } on Object catch (e) {
+      _tipPace.failed();
       final why = e is core.WalletError ? e.kind.name : e.runtimeType;
       if (overTor && _torGrace()) {
         logInfo('desk', 'node check over Tor failed: $why; not counted while tor settles or the node syncs');
@@ -1977,6 +2304,19 @@ class LepicDeskWallet implements DeskWalletApi {
     ];
   }
 
+  /// The desktop keeps a wallet's stars itself ([_favouritesKey]); a history backup carries the
+  /// session's, so the session is given these first, for an export to seal and an import to add to.
+  Future<void> _starsToSession(core.WalletSession session) async {
+    final mine = await _favourites();
+    final theirs = (await session.favouriteContacts()).toSet();
+    for (final id in mine.difference(theirs)) {
+      await session.setFavouriteContact(id: id, favourite: true);
+    }
+    for (final id in theirs.difference(mine)) {
+      await session.setFavouriteContact(id: id, favourite: false);
+    }
+  }
+
   Future<Set<String>> _favourites() async {
     final j = await _store.readJson(_favouritesKey);
     return j is List ? {for (final v in j) '$v'} : <String>{};
@@ -1995,6 +2335,7 @@ class LepicDeskWallet implements DeskWalletApi {
       nodeHeight: _tip,
       epicbox: box,
       epicboxHealth: _epicboxHealth,
+      epicboxOwn: config != null && await _ownRelay(_openEntry) != null,
       httpListener: _httpHealth,
       httpProblem: _httpHealth == ServiceHealth.down ? _httpProblem : null,
       httpProblemPort: _httpHealth == ServiceHealth.down && _httpProblem != null ? _httpPort : null,
@@ -2004,12 +2345,15 @@ class LepicDeskWallet implements DeskWalletApi {
       torCanSend: _torCanSend,
       torIncluded: await _findTor() != null,
       epicboxViaTor: _epicboxOverTor && _settings.tor && await _findTor() != null,
+      epicboxBlocked: _epicboxBlocked && _epicboxHealth == ServiceHealth.down,
+      epicboxInstead: _epicboxBlocked && _epicboxHealth == ServiceHealth.down ? _blockedInstead : null,
       torSlowStart: _torHealth == ServiceHealth.checking &&
           !_torCanSend &&
           _torStartedAt != null &&
           DateTime.now().difference(_torStartedAt!) >= torRetryAfter,
       syncProgress: _syncProgress,
       scanning: _scanningDue || _rescanning,
+      restoreScan: _restoreView,
       lastUpdate: _lastUpdate,
       notice: _notice,
     );
@@ -3072,7 +3416,7 @@ class LepicDeskWallet implements DeskWalletApi {
         final tor = _torFeature && (now == NetworkMode.torOnly || (before?.tor ?? _settings.torAutostart));
         if (tor) _settings = _settings.copyWith(tor: true);
         _poll?.cancel();
-        _poll = Timer.periodic(nodePoll, (_) => unawaited(_checkTip()));
+        _poll = Timer.periodic(_tipPace.step, (_) => _tipTick());
         if (before == null) {
           // Opened while Offline: as an unlock would have started it.
           _startInvoices();
@@ -3353,13 +3697,16 @@ class LepicDeskWallet implements DeskWalletApi {
         switch (e.kind) {
           case core.ListenerEventKind.connected:
             _epicboxHealth = ServiceHealth.ok;
+            _clearBlocked();
           case core.ListenerEventKind.disconnected:
             _epicboxHealth = ServiceHealth.down;
+            _relayMaybeBlocked(e.reason ?? e.message);
           case core.ListenerEventKind.received || core.ListenerEventKind.finalized || core.ListenerEventKind.expired:
             unawaited(_reload());
           case core.ListenerEventKind.stopped:
             _epicboxHealth = ServiceHealth.off;
             _listener = null;
+            _clearBlocked();
           case core.ListenerEventKind.repeated || core.ListenerEventKind.error || core.ListenerEventKind.delayed:
             logInfo('desk', 'listener ${e.kind.name}');
         }
@@ -3369,9 +3716,50 @@ class LepicDeskWallet implements DeskWalletApi {
         logWarn('desk', 'listener ended: ${e is core.WalletError ? e.kind.name : e.runtimeType}');
         _epicboxHealth = ServiceHealth.down;
         _listener = null;
+        _clearBlocked();
         _changed();
       },
     );
+  }
+
+  /// One failed connection of the Epicbox listener, with its [reason]. Only a direct connection
+  /// counts: over Tor the network never sees the relay's name, so "this network blocks it"
+  /// would be wrong. Once blocked it stays so until [_clearBlocked]; the health stays down, so
+  /// the line does not flip between Connecting and Not answering.
+  void _relayMaybeBlocked(String? reason) {
+    if (_epicboxOverTor && _settings.tor) return _clearBlocked();
+    if (_epicboxBlocked || !_blockWatch.failed(reason)) return;
+    final c = _config;
+    if (c == null) return;
+    final blocked = EpicboxRelay(host: c.epicboxDomain, port: c.epicboxPort);
+    _epicboxBlocked = true;
+    _blockedInstead = null;
+    _blockedRelays.add(blocked);
+    logInfo('desk', 'epicbox relay blocked by the network');
+    unawaited(_offerInstead(blocked));
+  }
+
+  void _clearBlocked() {
+    _blockWatch.reset();
+    _epicboxBlocked = false;
+    _blockedInstead = null;
+  }
+
+  /// Sets [_blockedInstead]: the first other relay the monitor saw up, else the first built-in
+  /// it did not list; the monitor not answering leaves only the built-in ones.
+  Future<void> _offerInstead(EpicboxRelay blocked) async {
+    List<RelayStatus>? listed;
+    final dir = relayDirectory;
+    if (dir != null && preset.statusChain != null && statusSite.on) {
+      try {
+        listed = await dir.relays(preset.statusChain!).timeout(nodeTimeout);
+      } on Object catch (e) {
+        logWarn('desk', 'epicbox instead: ${e.runtimeType}');
+      }
+    }
+    if (!_epicboxBlocked) return;
+    _blockedInstead = relayInstead(blocked, mergePublicRelays(listed, builtIn: builtInRelaysFor(preset)), skip: _blockedRelays);
+    _changed();
   }
 
   @override
@@ -3466,6 +3854,7 @@ class LepicDeskWallet implements DeskWalletApi {
     // Tor only keeps Epicbox on tor: off would let it go direct.
     if (!on && NetGate.torOnly) return;
     _epicboxOverTor = on;
+    _clearBlocked();
     await _session?.setEpicboxOverTor(on);
     _changed();
   }
@@ -3494,6 +3883,7 @@ class LepicDeskWallet implements DeskWalletApi {
     if (!on && NetGate.torOnly) throw DeskError.l10n((l) => l.deskSetAdvModeTorOnlyText);
     if (on && NetGate.offline) throw DeskError.l10n((l) => l.deskShellOffline);
     _settings = _settings.copyWith(tor: on);
+    _clearBlocked();
     await _store.saveTorOn(_openEntry?.walletId, on);
     logInfo('desk', 'tor ${on ? 'on' : 'off'}');
     if (!on) {
@@ -3714,6 +4104,7 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     await sub.cancel();
     _epicboxHealth = ServiceHealth.off;
+    _clearBlocked();
     _changed();
   }
 
@@ -3722,11 +4113,58 @@ class LepicDeskWallet implements DeskWalletApi {
 
   /// The scan due since a restore runs ([_sync]).
   bool _scanningDue = false;
+
+  /// The open wallet still owes the scan a restore or a rebuilt database needs: the core's
+  /// flag ([core.WalletSession.restoreScanRequired]) or the app's scan-due note. Read at every
+  /// unlock and after every scan.
+  bool _restoreDue = false;
+
+  /// How far the due scan running now is, and the height a restore scanned from before it.
+  int? _duePercent;
+  int? _dueAfterHeight;
+
+  /// The due scan stopped with an error; Try again ([syncNow]) runs it again.
+  bool _restoreFailed = false;
+
+  /// A scan with no height ran to its end and the core still wants one: not run again by
+  /// itself this session (a loop of whole-chain scans), only by Try again.
+  bool _restoreUnfinished = false;
+
+  /// The core's restore flag; false when the core cannot say (the scan-due note still counts).
+  Future<bool> _restoreFlag(core.WalletSession session) async {
+    try {
+      return await session.restoreScanRequired();
+    } on core.WalletError catch (e) {
+      logWarn('desk', 'restore flag: ${e.kind.name}');
+      return false;
+    }
+  }
+
+  /// After any scan that ran to its end (the due scan, a Recheck): the scan-due note and the
+  /// start height go (R21: a height is used once, by the restore that typed it), and the core
+  /// says whether the scan from block 0 is still owed.
+  Future<void> _scanEnded(core.WalletSession session, String key) async {
+    await _setMeta({'scanPending': false, 'scanFrom': null}, key);
+    _notice = null;
+    _restoreDue = await _restoreFlag(session);
+    if (!_restoreDue) _dueAfterHeight = null;
+  }
+
+  /// [ServiceStatus.restoreScan].
+  RestoreScan? get _restoreView {
+    if (_session == null) return null;
+    if (_scanningDue) return RestoreScan(RestoreScanState.running, percent: _duePercent, fromHeight: _dueAfterHeight);
+    if (!_restoreDue) return null;
+    if (_nodeOff) return const RestoreScan(RestoreScanState.waiting, offline: true);
+    if (_restoreFailed && _nodeHealth == ServiceHealth.down) return const RestoreScan(RestoreScanState.waiting);
+    if (_restoreFailed || _restoreUnfinished) return const RestoreScan(RestoreScanState.failed);
+    return RestoreScan(RestoreScanState.running, fromHeight: _dueAfterHeight);
+  }
   bool _rescanStopAsked = false;
   Completer<void>? _rescanEnded;
 
   @override
-  Stream<ScanStep> rescan({bool deleteUnconfirmed = false}) async* {
+  Stream<ScanStep> rescan({bool deleteUnconfirmed = false, BigInt? startHeight}) async* {
     // Recheck balance asks the node: Offline only a local one.
     if (_nodeOff) throw DeskError.l10n((l) => l.deskShellOffline);
     // Admitted like [_running]: the checks and the count follow each other with no await.
@@ -3756,7 +4194,7 @@ class LepicDeskWallet implements DeskWalletApi {
     // A scan counts as a running operation: the fallback waits for it.
     _busy++;
     try {
-      await for (final p in session.scan(deleteUnconfirmed: deleteUnconfirmed)) {
+      await for (final p in session.scan(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed)) {
         finished = finished || p.finished;
         final r = p.result;
         yield ScanStep(
@@ -3777,10 +4215,12 @@ class LepicDeskWallet implements DeskWalletApi {
       _opEnded();
       if (!ended.isCompleted) ended.complete();
     }
-    // A stopped scan leaves a due scan due; either way the balance is read again.
-    if (finished) {
-      await _setMeta({'scanPending': false}, key);
-      _notice = null;
+    // A stopped scan leaves a due scan due; either way the balance is read again (and the
+    // scan from block 0 a restore still owes runs then by itself).
+    if (finished && _session == session) {
+      await _scanEnded(session, key);
+      _restoreUnfinished = false;
+      _restoreFailed = false;
     }
     logInfo('desk', finished ? 'rescan finished' : 'rescan stopped');
     // The scan itself ended; a sync that breaks afterwards is not a failed scan.
@@ -3840,6 +4280,9 @@ class LepicDeskWallet implements DeskWalletApi {
   // are the shared ones (`history/`, the core session), so a phone file opens here and back.
 
   @override
+  Future<void> dismissHistoryImportOffer() => _setMeta({'historyOffer': false});
+
+  @override
   Future<HistoryBackupState> historyBackupState() async {
     final session = _open;
     final txs = await session.transactions(refresh: false);
@@ -3857,6 +4300,7 @@ class LepicDeskWallet implements DeskWalletApi {
       await _setMeta({'historyReminderFirstSeenAt': firstSeenAt});
     }
     return HistoryBackupState(
+      importOffer: meta['historyOffer'] == true,
       lastExport: exportedAt == null ? null : DateTime.fromMillisecondsSinceEpoch(exportedAt * 1000),
       unbacked: unbacked,
       reminder: deskPaymentsNotInBackup(
@@ -3875,8 +4319,17 @@ class LepicDeskWallet implements DeskWalletApi {
 
   @override
   Future<Uint8List> exportHistory() async {
+    final session = _open;
+    Map<String, Object?>? settings;
     try {
-      return await _open.exportHistory();
+      settings = (await backupSettings()).mine;
+    } on Object catch (e) {
+      // The history matters more: the file goes without settings.
+      logWarn('desk', 'backup settings not read: ${e.runtimeType}');
+    }
+    try {
+      await _starsToSession(session);
+      return await session.exportHistory(walletName: _openEntry?.label, settings: settings);
     } on core.WalletError catch (e) {
       logWarn('desk', 'history export: ${e.kind.name}');
       throw _deskError(e);
@@ -3901,12 +4354,21 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<HistoryImport> importHistory(Uint8List data, {Map<String, bool>? useBackup}) async {
     if (data.length > maxDeskHistoryBytes) throw HistoryFileError.l10n(HistoryFileProblem.tooLarge, (l) => l.deskErrHistTooLarge);
     try {
-      final r = await _open.importHistory(data: data, useBackup: useBackup);
+      final session = _open;
+      await _starsToSession(session);
+      final r = await session.importHistory(data: data, useBackup: useBackup);
       if (!r.applied) {
         logInfo('desk', 'history import waits for ${r.conflicts.length} choices');
         return HistoryImport(conflicts: r.conflicts, applied: false);
       }
+      // The file's stars, which the session put in its archive, join this wallet's.
+      final stars = await _favourites();
+      final before = stars.length;
+      stars.addAll(await session.favouriteContacts());
+      if (stars.length != before && _session == session) await _store.writeJson(_favouritesKey, stars.toList());
       logInfo('desk', 'history imported: ${r.merged} merged, ${r.added} added, ${r.contactsAdded} contacts, ${r.replaced} replaced');
+      // A restored wallet's offer to import is answered (R13).
+      await _setMeta({'historyOffer': false});
       await _reload();
       return HistoryImport(
         merged: r.merged,
@@ -3916,6 +4378,13 @@ class LepicDeskWallet implements DeskWalletApi {
         replaced: r.replaced,
         pairingsAdded: r.pairingsAdded,
         pairingsOtherDevice: r.pairingsOtherDevice,
+        notesAdded: r.notesAdded,
+        labelsAdded: r.labelsAdded,
+        detailsAdded: r.detailsAdded,
+        invoicesAdded: r.invoicesAdded,
+        starsAdded: r.starsAdded,
+        walletName: r.walletName,
+        settings: r.settings,
       );
     } on core.WalletError catch (e) {
       logWarn('desk', 'history import refused: ${e.kind.name}');
@@ -3941,6 +4410,107 @@ class LepicDeskWallet implements DeskWalletApi {
       throw _deskError(e);
     }
     await _reload();
+  }
+
+  @override
+  Future<DeskBackupSettings> backupSettings() async {
+    final entry = _openEntry;
+    final node = await _builtInOn() ? await _secrets.read(_beforeBuiltInKey) : await _nodeUrl();
+    final ownNodes = <NodeServer>[
+      if (await _store.readJson(DeskStore.nodesKey) case final List list)
+        for (final o in list.whereType<Map<String, dynamic>>())
+          if (o['url'] is String) NodeServer(url: o['url'] as String, label: o['label'] is String ? o['label'] as String : '', own: true),
+    ];
+    final secs = (await _meta())[_invoiceExpiryKey];
+    final expiry = secs is int && secs > 0 ? Duration(seconds: secs > maxInvoiceExpiry.inSeconds ? maxInvoiceExpiry.inSeconds : secs) : defaultInvoiceExpiry;
+    final autostart = await _store.autostart(entry?.walletId);
+    final first = _builtInBoxes.first;
+    return DeskBackupSettings(
+      chain: _chain,
+      mine: deskBackupMap(
+        _settings.copyWith(epicboxAutostart: autostart.epicbox, torAutostart: autostart.tor),
+        chain: _chain,
+        outputs: await _store.outputPrefs(entry?.walletId),
+        node: node,
+        relay: (await _relay()).label,
+        nodeList: await _store.serverList(ServerKind.node, _chain) ?? const ServerList(),
+        relayList: await _store.serverList(ServerKind.relay, _chain) ?? const ServerList(),
+        ownNodes: ownNodes,
+        invoiceExpiry: expiry,
+        seedsDeleted: [
+          for (final e in (await _seedRecords()).entries)
+            if (e.value['deleted'] == true) e.key,
+        ],
+        ownRelay: (await _ownRelay(entry))?.label,
+      ),
+      defaults: deskBackupMap(
+        const DeskSettings(),
+        chain: _chain,
+        outputs: const OutputPrefs(),
+        node: preset.nodeUrl,
+        relay: EpicboxRelay(host: first.domain, port: first.port).label,
+        nodeList: const ServerList(),
+        relayList: const ServerList(),
+        ownNodes: const [],
+        invoiceExpiry: defaultInvoiceExpiry,
+        seedsDeleted: const [],
+      ),
+    );
+  }
+
+  @override
+  Future<void> restoreBackupItems({ServerList? nodeList, ServerList? relayList, ({String? relay})? ownRelay, List<String>? seedsDeleted}) async {
+    for (final (kind, list) in [(ServerKind.node, nodeList), (ServerKind.relay, relayList)]) {
+      if (list == null) continue;
+      final now = await _store.serverList(kind, _chain) ?? const ServerList();
+      final next = mergeServerLists(kind, now, list);
+      if (next != now) await _store.saveServerList(kind, _chain, next);
+    }
+    final entry = _openEntry;
+    if (ownRelay != null && entry != null) {
+      final relay = ownRelay.relay == null ? null : EpicboxRelay.parse(ownRelay.relay!);
+      await _setMeta({'epicbox': relay?.label}, _metaKey(entry.walletId));
+    }
+    final session = _session;
+    if (seedsDeleted == null || seedsDeleted.isEmpty || session == null) return;
+    final key = _metaKey(entry?.walletId);
+    final gone = <String>[];
+    await _seedLocked(() async {
+      if (_session != session) return;
+      final seeds = await _seedRecords(key);
+      final stored = {for (final c in await session.contacts()) c.id: c};
+      var changed = false;
+      for (final id in seedsDeleted) {
+        // Only the contacts the app ships with have records.
+        final seed = bundledSeedContacts.where((c) => c.id == id).firstOrNull;
+        final rec = seeds[id];
+        if (seed == null || rec?['deleted'] == true) continue;
+        if (rec == null) {
+          seeds[id] = {..._seedRecord('', seed), 'contact': null, 'deleted': true};
+        } else {
+          // Deleted again only when it is still as the app wrote it: an edit makes it the user's.
+          final c = stored[rec['contact']];
+          final untouched = c != null &&
+              c.address == rec['address'] &&
+              (!rec.containsKey('name') || c.name == rec['name']) &&
+              (!rec.containsKey('note') || c.note == rec['note']);
+          if (untouched) {
+            await session.deleteContact(id: c.id);
+            gone.add(c.id);
+          }
+          seeds[id] = {...rec, 'deleted': true};
+        }
+        changed = true;
+      }
+      if (changed && _session == session) await _setMeta({'seeds': seeds}, key);
+    });
+    if (gone.isNotEmpty) {
+      final favourites = await _favourites();
+      final before = favourites.length;
+      favourites.removeAll(gone);
+      if (favourites.length != before && _session == session) await _store.writeJson(_favouritesKey, favourites.toList());
+    }
+    _changed();
   }
 
   @override
@@ -4283,9 +4853,14 @@ class LepicDeskWallet implements DeskWalletApi {
       );
     }
 
+    // A request a history backup brought back has no local id: its row is found by slate id,
+    // with the id Activity gives it ([_txs]).
     final sent = [
       for (final r in await session.issuedInvoices())
-        _request(r, entries.where((e) => e.id == r.txId).firstOrNull, people, minConf: minConf, pairings: pairings),
+        if (r.txId != null)
+          _request(r, entries.where((e) => e.id == r.txId).firstOrNull, people, minConf: minConf, pairings: pairings)
+        else if (entries.indexWhere((e) => e.source != core.TxSource.wallet && e.slateId == r.slateId && e.isRequest) case final i when i >= 0)
+          _request(r, entries[i], people, minConf: minConf, pairings: pairings, fallbackId: entries[i].id ?? -1 - i),
     ];
 
     return InvoiceBook(
@@ -4311,11 +4886,12 @@ class LepicDeskWallet implements DeskWalletApi {
     List<Contact> people, {
     required int minConf,
     List<core.PairingRecord> pairings = const [],
+    int fallbackId = -1,
   }) {
-    final tx = e == null ? null : deskTx(e, tip: _tip, minConf: minConf, fallbackId: -1);
+    final tx = e == null ? null : deskTx(e, tip: _tip, minConf: minConf, fallbackId: fallbackId);
     return IssuedRequest(
       slateId: r.slateId,
-      txId: r.txId,
+      txId: r.txId ?? fallbackId,
       payerAddress: r.payerAddress,
       payerName: _pairedName(pairings, people, r.pairingId) ?? _contactFor(people, r.payerAddress)?.name,
       amount: r.amount.toInt(),
@@ -4579,12 +5155,21 @@ class LepicDeskWallet implements DeskWalletApi {
     _changed();
   }
 
-  List<Tx> _txs() => [
-    for (final (i, e) in (_entries ?? const <core.TxEntry>[]).indexed) deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i),
-  ];
+  /// The tip each payment waiting for a block was first seen at, for its wait note.
+  final BlockWatch _blockWaits = BlockWatch();
+
+  BlockWait _waitOf(core.TxEntry e) => _blockWaits.waitOf(e, now: DateTime.now(), tip: BigInt.from(_tip));
+
+  List<Tx> _txs() {
+    final entries = _entries ?? const <core.TxEntry>[];
+    _blockWaits.saw(entries, BigInt.from(_tip));
+    return [
+      for (final (i, e) in entries.indexed) deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, wait: _waitOf(e)),
+    ];
+  }
 
   Tx _txFor(core.TxEntry e) =>
-      _txs().where((t) => t.id == e.id && e.id != null).firstOrNull ?? deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1);
+      _txs().where((t) => t.id == e.id && e.id != null).firstOrNull ?? deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1, wait: _waitOf(e));
 
   /// Stops background work for good (the app is closing).
   Future<void> dispose() async {
@@ -4644,7 +5229,7 @@ Output deskOutput(core.WalletOutput o, {required int minConf}) {
 
 /// One history row as the desktop UI shows it. [tip] is the node's height, for confirmations.
 /// Rows without a local id (imported, restored) get [fallbackId], below 0.
-Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int fallbackId, String? contactName, DateTime? now}) {
+Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int fallbackId, String? contactName, DateTime? now, BlockWait wait = BlockWait.none}) {
   final sent = e.kind == core.TxKind.sent || e.kind == core.TxKind.sentCancelled;
   final fee = e.fee?.toInt() ?? 0;
   final height = e.blockHeight?.toInt();
@@ -4655,6 +5240,10 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     // A request nobody paid yet is not on its way to the chain: it waits for the payer, as the
     // mock keeps it (read "posted" in its technical details).
     core.TxStatus.awaitingConfirmation when e.awaitingPayer => TxState.waitingRecipient,
+    // One a history backup brought back still open: never paid as far as anyone here knows,
+    // so an asked amount, not a payment on its way.
+    core.TxStatus.awaitingConfirmation when e.isRequest && height == null && e.source != core.TxSource.wallet =>
+      TxState.waitingRecipient,
     // A payment answered here waits for its sender to finalize and post it: not on the network
     // yet (it read "Waiting for a block"). A paid request is this wallet's to post, so posted.
     core.TxStatus.awaitingConfirmation when height == null && e.kind == core.TxKind.received && !e.isRequest => TxState.waitingRecipient,
@@ -4718,6 +5307,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     detail: e.statusDetail,
     senderPosted: core.senderReportsPosted(e, now: now ?? DateTime.now()),
     pairingId: e.pairingId,
+    blockWait: wait,
   );
 }
 

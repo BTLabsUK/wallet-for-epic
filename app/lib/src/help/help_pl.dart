@@ -10,6 +10,7 @@ const List<HelpSection> helpSectionsPl = [
   (id: 'safety', title: 'Bezpieczeństwo portfela', lede: 'Fraza odzyskiwania to kopia zapasowa i klucz.', art: 'help-safety'),
   (id: 'network', title: 'Węzły i Epicbox', lede: 'Z czym łączy się portfel, oraz Tor.', art: 'help-network'),
   (id: 'trouble', title: 'Gdy coś nie działa', lede: 'Typowe przyczyny i co zrobić.', art: 'help-trouble'),
+  (id: 'maintenance', title: 'Konserwacja', lede: 'Stare foldery portfeli i foldery wcześniejszych wersji.', art: 'help-maintenance'),
 ];
 
 List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform, bool tor = true}) {
@@ -55,7 +56,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         const HelpBlock.ol(['Otwórz [[Wyślij|Send]] i wklej adres odbiorcy lub wybierz kontakt.', 'Wpisz kwotę. Opłata jest widoczna przed wysłaniem.', 'Naciśnij **Sprawdź wysyłkę**, sprawdź dane, potem **Wyślij … EPIC**.']),
         const HelpBlock.p('Teraz musi odpowiedzieć portfel odbiorcy (zobacz „Dlaczego transakcja wymaga obu stron?”). Przez Epicbox odbiorca nie musi być teraz online: płatność poczeka, aż jego portfel się otworzy. W tym czasie użyte wyjścia są zablokowane, więc nie da się ich wydać dwa razy.'),
         HelpBlock.p('Gdy odpowiedź wróci, portfel sam zakończy transakcję i wyśle ją do sieci. Staje się ostateczna po osiągnięciu wymaganej liczby potwierdzeń ($confirmations).'),
-        HelpBlock.p('**Brak odpowiedzi?** Po kilku minutach stan zmienia się na „Czeka na odbiorcę”. Poproś odbiorcę, by otworzył portfel. Jeśli odpowiedź nigdy nie przyjdzie, anuluj płatność w $cancelPlace, aby odblokować wyjścia. Płatność nigdy nie jest anulowana sama.'),
+        HelpBlock.p('**Brak odpowiedzi?** Po kilku minutach stan zmienia się na „Czeka na odbiorcę”. Poproś odbiorcę, by otworzył portfel. Jeśli odpowiedź nigdy nie przyjdzie, anuluj płatność w $cancelPlace, aby odblokować wyjścia. Płatność, na którą nikt nie odpowie, anuluje się sama po około jednym dniu.'),
         if (phone)
           const HelpBlock.p('Wysyłanie wymaga zsynchronizowanego węzła. Adres Epicbox wymaga też odpowiadającego serwera Epicbox; adres bezpośredni (http lub .onion) wymaga, by portfel odbiorcy był w tej chwili otwarty i osiągalny.')
         else
@@ -219,12 +220,25 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Fraza odzyskiwania przywraca wszystko, co jest w łańcuchu bloków, czyli saldo.'),
         HelpBlock.p('**Aby przywrócić** portfel na nowym ${phone ? 'telefonie' : 'komputerze'} lub po utracie: otwórz $restorePlace, wpisz słowa i wybierz ${phone ? 'PIN' : 'hasło'}. Po otwarciu portfel skanuje łańcuch bloków w poszukiwaniu swoich wyjść. Saldo pojawi się po tym pierwszym skanowaniu; znalezione płatności są oznaczone jako **Odzyskane środki**.'),
-        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu bloków, np. kto komu zapłacił, wiadomości transakcji, kontaktów i nazw portfeli. Kopia historii zachowuje szczegóły płatności i kontakty: $historyBackupPlace.${phone ? ' Trzymaj plik kopii poza telefonem, na przykład w e-mailu lub w chmurze.' : ''}'),
+        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu bloków, np. kto komu zapłacił, notatek i etykiet, kontaktów, faktur, ustawień i nazw portfeli. Kopia historii je zachowuje: $historyBackupPlace.${phone ? ' Trzymaj plik kopii poza telefonem, na przykład w e-mailu lub w chmurze.' : ''}'),
+        const HelpBlock.p('**Kopia historii to nie fraza odzyskiwania.** Nie zawiera słów i sama nie przywróci portfela. Aby przywrócić: najpierw wpisz frazę odzyskiwania, potem zaimportuj kopię; portfel zaproponuje to zaraz po przywróceniu.'),
         HelpBlock.p('**Saldo wygląda na błędne?** Uruchom $recheckPlace. Portfel jeszcze raz przeszukuje cały łańcuch bloków w poszukiwaniu swoich wyjść.'),
         if (!phone)
           const HelpBlock.p('**Pliki portfela** są w [[Ustawienia › Ten portfel › Folder portfela|Settings › This wallet › Wallet folder]]. Zachowaj frazę odzyskiwania nawet przy ich kopii: zadziała, gdy pliki zginą.'),
       ],
       id: HelpId.backup,
+    ),
+    const HelpTopic(
+      'safety',
+      'Zanim zaimportujesz',
+      'Import tylko odczytuje starsze portfele i pliki. Najpierw zrób kopię zapasową każdego portfela; importujesz na własne ryzyko.',
+      [
+        HelpBlock.p('To wczesna wersja nowej aplikacji.'),
+        HelpBlock.p('Import tylko odczytuje twoje stare portfele i pliki; nigdy ich nie usuwa ani nie zmienia.'),
+        HelpBlock.p('Zanim przejdziesz dalej, upewnij się, że masz kopię zapasową każdego portfela: jego frazę odzyskiwania oraz pliki portfela, jeśli je przechowujesz.'),
+        HelpBlock.p('Importujesz na własne ryzyko, a odpowiedzialność za ewentualne straty spoczywa na tobie.'),
+      ],
+      id: HelpId.importWarning,
     ),
     HelpTopic(
       'network',
@@ -375,5 +389,47 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.trouble,
     ),
+    HelpTopic(
+      'trouble',
+      'Anulowanie płatności',
+      'Kiedy anulowanie jest pewne, kiedy nie, i co dzieje się z monetami.',
+      [
+        const HelpBlock.h('Wysyłanie', anchor: HelpAnchor.sending),
+        const HelpBlock.p('Wysłana płatność czeka na odpowiedź drugiego portfela. Dopóki czeka, anulowanie jest pewne: bez twojego portfela nic nie trafi do sieci, a monety od razu znów są twoje. Drugi portfel może nadal pokazywać płatność jako oczekującą, ale nie może jej dokończyć.'),
+        const HelpBlock.p('Gdy odpowiedź wróci, twój portfel kończy płatność i wysyła ją do sieci w jednym kroku. Wysłanej płatności nie da się anulować, cofnąć ani zwrócić; tylko odbiorca może ją odesłać. Jeśli sieć ją odrzuciła, portfel proponuje wysłać ją ponownie albo anulować. To anulowanie najpierw pyta sieć i idzie dalej tylko wtedy, gdy sieć nie ma tej płatności.'),
+        const HelpBlock.p('Płatność, która pozostaje bez odpowiedzi, anuluje się sama po około jednym dniu (1 440 blokach), a monety znów są wolne. Dotyczy to tak samo płatności Epicbox, Link i Bezpośrednio: anulowanie jest pewne, dopóki odpowiedź drugiej strony nie trafi do twojego portfela.'),
+        HelpBlock.p('**Płatność wygląda na zablokowaną.** Zwykle drugi portfel jest offline. Poczekaj albo anuluj ją w $cancelPlace i wyślij ponownie; anulowana płatność nie przejdzie później.'),
+        const HelpBlock.h('Odbieranie', anchor: HelpAnchor.receiving),
+        const HelpBlock.p('Gdy płatność przychodzi, twój portfel odpowiada od razu i nic twojego nie jest blokowane. Od tej chwili portfel nadawcy kończy ją i wysyła do sieci, zwykle w ciągu minut, więc anulowanie schodzi z drogi na 15 minut, a dłużej, gdy nadawca zgłasza, że wysłał.'),
+        const HelpBlock.p('Potem anulowanie to porządki po płatności, której nadawca nigdy nie wysłał. Nie jest pewne: portfel najpierw pyta sieć i odmawia, gdy płatność już tam jest. Anulowana płatność pozostaje pod obserwacją. Jeśli nadawca wyśle ją później, i tak dotrze i pokaże się jako odebrana.'),
+        const HelpBlock.h('Prośby o płatność (eksperymentalne)', anchor: HelpAnchor.requests),
+        const HelpBlock.p('Wysłana prośba nie trzyma żadnych monet, dopóki nie zostanie zapłacona. Do tego czasu możesz ją wycofać w każdej chwili: płacący nie może już jej zapłacić i nic się nie przenosi. Prośba, której nikt nie zapłaci, wygasa po 24 godzinach. Prośbę pokazaną jako kod QR można zapłacić raz; drugi skan jest odrzucany, więc nic nie jest płacone dwa razy.'),
+        if (phone)
+          const HelpBlock.p('Zapłacona przez ciebie prośba działa odwrotnie: druga strona ma twoją podpisaną płatność i ją kończy. Anulowanie pojawia się, gdy minie jej czas, około dnia po zapłacie, albo wcześniej, gdy druga strona ją wycofa. Anulowanie uwalnia monety tutaj, ale druga strona wciąż może wysłać płatność, dopóki te monety nie zostaną ponownie wydane.')
+        else
+          const HelpBlock.p('Zapłacona przez ciebie prośba działa odwrotnie: druga strona ma twoją podpisaną płatność i ją kończy. Anulowanie pojawia się, gdy minie jej czas, około dnia po zapłacie, albo wcześniej, gdy druga strona ją wycofa. Anulowanie uwalnia monety tutaj, ale druga strona wciąż może wysłać płatność, dopóki te monety nie zostaną ponownie wydane. Wysłanie ich do siebie, proponowane razem z anulowaniem, czyni je ostatecznym.'),
+      ],
+      id: HelpId.cancel,
+    ),
+    if (!phone)
+      const HelpTopic(
+        'maintenance',
+        'Porządkowanie starych folderów portfeli',
+        '„Usuń z listy” zostawia folder portfela na dysku. Usuń go ręcznie, mając zapisaną frazę odzyskiwania lub gdy portfel nie jest już potrzebny.',
+        [
+          HelpBlock.p('**Usuń z listy** w [[Ustawienia › Wszystkie portfele|Settings › All wallets]] zdejmuje portfel z listy, ale zostawia jego folder na dysku, a strona proponuje go ponownie w grupie **Usunięte z listy**. Aby pozbyć się folderu, usuń go ręcznie.'),
+          HelpBlock.p('**Usunięcie folderu portfela bez jego frazy odzyskiwania oznacza utratę EPIC, które zawiera.** Najpierw sprawdź słowa albo upewnij się, że portfel jest pusty i już niepotrzebny.'),
+          HelpBlock.ol([
+            'Otwórz folder danych: przyciskiem **Otwórz folder** obok [[Ustawienia › Ten portfel › Pliki aplikacji|Settings › This wallet › App files]] albo wchodząc do **.epic_cash_desktop** w swoim folderze domowym (w Windows **C:\\Users\\<nazwa>\\.epic_cash_desktop**).',
+            'Otwórz **wallets**. Każdy dodany portfel ma własny folder o nazwie będącej długim identyfikatorem; folder pierwszego portfela nazywa się **mainnet**.',
+            'Aby je rozróżnić, otwórz folder identyfikatora, w nim folder **mainnet**, i przeczytaj **WALLET.txt**: podaje nazwę portfela.',
+            'Upewnij się, że masz zapisaną frazę odzyskiwania tego portfela albo że nie ma w nim EPIC, które chcesz zachować.',
+            'Zamknij Epic Cash Desktop.',
+            'Usuń tylko ten jeden folder identyfikatora. Zostaw **mainnet**, **wallets.json** i całą resztę bez zmian.',
+          ]),
+          HelpBlock.p('**Foldery wcześniejszych wersji.** Wersje sprzed 26.10.16 trzymały dane w **~/.local/share/com.blacktyger.epicwallet** w Linuksie i w **%APPDATA%\\com.blacktyger\\EpicWallet** w Windows. Gdy każdy portfel stamtąd zostanie odtworzony w tej aplikacji i pokaże saldo, ten stary folder też można usunąć.'),
+        ],
+        id: HelpId.cleanup,
+      ),
   ];
 }

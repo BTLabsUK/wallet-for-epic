@@ -9,6 +9,8 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/app/tour.dart';
 import 'package:epic_wallet/src/desktop/data/api.dart';
+import 'package:epic_wallet/src/desktop/data/backup_settings_desk.dart' show DeskBackupSettings;
+import 'package:epic_wallet/src/server_list.dart' show ServerList;
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
@@ -146,6 +148,11 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<WalletEntry?> walletWithPhrase(List<String> words) => _r('walletWithPhrase', () => _m.walletWithPhrase(words));
   @override
+  Future<bool?> phraseIsOf(String id, List<String> phrase) => _r('phraseIsOf', () => _m.phraseIsOf(id, phrase));
+  @override
+  Future<void> resetPassword(String id, {required List<String> phrase, required String newPassword}) =>
+      _r('resetPassword', () => _m.resetPassword(id, phrase: phrase, newPassword: newPassword));
+  @override
   Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight}) =>
       _r('restoreWallet', () => _m.restoreWallet(name: name, password: password, phrase: phrase, startHeight: startHeight));
   @override
@@ -157,6 +164,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<ImportedWallet> importOldWallet(String id, {required String oldPassword, String? newPassword}) =>
       _r('importOldWallet', () => _m.importOldWallet(id, oldPassword: oldPassword, newPassword: newPassword));
+  @override
+  Future<void> keepOldRelay(String id, {required bool keep}) => _r('keepOldRelay', () => _m.keepOldRelay(id, keep: keep));
   @override
   Future<void> cancelImport() => _r('cancelImport', _m.cancelImport);
   @override
@@ -268,7 +277,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<void> syncNow() => _r('syncNow', _m.syncNow);
   @override
-  Stream<ScanStep> rescan({bool deleteUnconfirmed = false}) => _r('rescan', () => _m.rescan(deleteUnconfirmed: deleteUnconfirmed));
+  Stream<ScanStep> rescan({bool deleteUnconfirmed = false, BigInt? startHeight}) => _r('rescan', () => _m.rescan(deleteUnconfirmed: deleteUnconfirmed, startHeight: startHeight));
   @override
   Future<void> stopRescan() => _r('stopRescan', _m.stopRescan);
   @override
@@ -286,6 +295,11 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<HistoryImport> importHistory(Uint8List data, {Map<String, bool>? useBackup}) => _r('importHistory', () => _m.importHistory(data, useBackup: useBackup));
   @override
+  Future<DeskBackupSettings> backupSettings() => _m.backupSettings();
+  @override
+  Future<void> restoreBackupItems({ServerList? nodeList, ServerList? relayList, ({String? relay})? ownRelay, List<String>? seedsDeleted}) =>
+      _r('restoreBackupItems', () => _m.restoreBackupItems(nodeList: nodeList, relayList: relayList, ownRelay: ownRelay, seedsDeleted: seedsDeleted));
+  @override
   List<ImportConflict> get oldHistoryConflicts => _m.oldHistoryConflicts;
   @override
   Future<void> resolveOldHistory(Map<String, bool>? useOldWallet) => _r('resolveOldHistory', () => _m.resolveOldHistory(useOldWallet));
@@ -298,6 +312,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<void> markHistoryExported(DateTime when) => _r('markHistoryExported', () => _m.markHistoryExported(when));
   @override
   Future<void> dismissHistoryReminder(DateTime when) => _r('dismissHistoryReminder', () => _m.dismissHistoryReminder(when));
+  @override
+  Future<void> dismissHistoryImportOffer() => _r('dismissHistoryImportOffer', _m.dismissHistoryImportOffer);
 
   // Invoices: hidden in the sweep (the prototype's screens have their own shots).
   @override

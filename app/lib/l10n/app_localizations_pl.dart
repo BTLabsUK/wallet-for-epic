@@ -440,7 +440,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errorHistoryOtherWallet =>
-      'Ten plik historii należy do innego portfela.';
+      'Ten plik należy do innego portfela. Otworzy go tylko portfel przywrócony z tej samej frazy odzyskiwania.';
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
@@ -777,6 +777,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get txDetailsNotConfirmedYet => 'Jeszcze niepotwierdzona';
 
   @override
+  String get txWaitNoNewBlock => 'Oczekiwanie na wykopanie kolejnego bloku.';
+
+  @override
+  String get txWaitNotInBlock =>
+      'Jeszcze nie w bloku. Płatność może być wciąż w drodze do sieci.';
+
+  @override
   String get txDetailsStuckBody =>
       'Sieć jeszcze nie przyjęła tej płatności. Ponowne rozgłoszenie jest bezpieczne. Ta sama płatność nie może przejść dwa razy.';
 
@@ -819,7 +826,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsCancelSendBody =>
-      'Anulować tę płatność i odblokować jej środki? Zrób to tylko wtedy, gdy odbiorca jej nie sfinalizował.';
+      'Portfel odbiorcy nie może dokończyć tej płatności bez twojego. Anulowanie uwalnia twoje monety.';
 
   @override
   String get txDetailsCancelKeep => 'Zachowaj';
@@ -1026,6 +1033,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get historyBackupSaveDialogTitle => 'Zapisz historię płatności';
 
   @override
+  String get importWarnTitle => 'Zanim zaimportujesz';
+
+  @override
+  String get importWarnEarly => 'To wczesna wersja nowej aplikacji.';
+
+  @override
+  String get importWarnReads =>
+      'Import tylko odczytuje twoje stare portfele i pliki; nigdy ich nie usuwa ani nie zmienia.';
+
+  @override
+  String get importWarnBackup =>
+      'Zanim przejdziesz dalej, upewnij się, że masz kopię zapasową każdego portfela: jego frazę odzyskiwania oraz pliki portfela, jeśli je przechowujesz.';
+
+  @override
+  String get importWarnRisk =>
+      'Importujesz na własne ryzyko; nie bierzemy odpowiedzialności za żadne straty.';
+
+  @override
+  String get importWarnAck => 'Mam kopię zapasową każdego portfela';
+
+  @override
   String get historyBackupOpenDialogTitle => 'Otwórz kopię historii';
 
   @override
@@ -1056,7 +1084,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get historyBackupExportNote =>
-      'Kopia historii obejmuje płatności do tej chwili. Po nowych płatnościach wyeksportuj ją ponownie.';
+      'Kopia obejmuje wszystko do tej chwili. Po nowych płatnościach lub zmianach wyeksportuj ją ponownie.';
 
   @override
   String get historyBackupCsvTitle => 'Eksportuj CSV';
@@ -1069,7 +1097,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get historyBackupCsvConfirm => 'Eksportuj CSV';
 
   @override
-  String get historyBackupImportedTitle => 'Zaimportowano historię';
+  String get historyBackupImportedTitle => 'Zaimportowano kopię';
 
   @override
   String historyBackupImportFailed(String reason) {
@@ -1079,358 +1107,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get historyBackupImportNothingNew =>
       'Kopia nie zawierała niczego nowego.';
-
-  @override
-  String historyBackupImportMerged(int merged) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportAdded(int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'Dodano $added starszych płatności',
-      many: 'Dodano $added starszych płatności',
-      few: 'Dodano $added starsze płatności',
-      one: 'Dodano $added starszą płatność',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedAdded(int merged, int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'dodano $added starszych płatności',
-      many: 'dodano $added starszych płatności',
-      few: 'dodano $added starsze płatności',
-      one: 'dodano $added starszą płatność',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportSkipped(int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedSkipped(int merged, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportAddedSkipped(int added, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'Dodano $added starszych płatności',
-      many: 'Dodano $added starszych płatności',
-      few: 'Dodano $added starsze płatności',
-      one: 'Dodano $added starszą płatność',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkipped(
-    int merged,
-    int added,
-    int skipped,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'dodano $added starszych płatności',
-      many: 'dodano $added starszych płatności',
-      few: 'dodano $added starsze płatności',
-      one: 'dodano $added starszą płatność',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportContacts(int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'Dodano $contacts kontaktu',
-      many: 'Dodano $contacts kontaktów',
-      few: 'Dodano $contacts kontakty',
-      one: 'Dodano $contacts kontakt',
-    );
-    return '$_temp0.';
-  }
-
-  @override
-  String historyBackupImportMergedContacts(int merged, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportAddedContacts(int added, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'Dodano $added starszych płatności',
-      many: 'Dodano $added starszych płatności',
-      few: 'Dodano $added starsze płatności',
-      one: 'Dodano $added starszą płatność',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedContacts(
-    int merged,
-    int added,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'dodano $added starszych płatności',
-      many: 'dodano $added starszych płatności',
-      few: 'dodano $added starsze płatności',
-      one: 'dodano $added starszą płatność',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportSkippedContacts(int skipped, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1.';
-  }
-
-  @override
-  String historyBackupImportMergedSkippedContacts(
-    int merged,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportAddedSkippedContacts(
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'Dodano $added starszych płatności',
-      many: 'Dodano $added starszych płatności',
-      few: 'Dodano $added starsze płatności',
-      one: 'Dodano $added starszą płatność',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1, $_temp2.';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkippedContacts(
-    int merged,
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: 'Uzupełniono szczegóły $merged płatności',
-      many: 'Uzupełniono szczegóły $merged płatności',
-      few: 'Uzupełniono szczegóły $merged płatności',
-      one: 'Uzupełniono szczegóły $merged płatności',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: 'dodano $added starszych płatności',
-      many: 'dodano $added starszych płatności',
-      few: 'dodano $added starsze płatności',
-      one: 'dodano $added starszą płatność',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped wpisu już istniało',
-      many: '$skipped wpisów już istniało',
-      few: '$skipped wpisy już istniały',
-      one: '$skipped wpis już istniał',
-    );
-    String _temp3 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: 'dodano $contacts kontaktu',
-      many: 'dodano $contacts kontaktów',
-      few: 'dodano $contacts kontakty',
-      one: 'dodano $contacts kontakt',
-    );
-    return '$_temp0, $_temp1, $_temp2, $_temp3.';
-  }
 
   @override
   String get homeLockTooltip => 'Zablokuj portfel';
@@ -1760,6 +1436,22 @@ class AppLocalizationsPl extends AppLocalizations {
   String get statusEpicboxOffline => 'Epicbox niepołączony';
 
   @override
+  String get statusEpicboxBlocked => 'Epicbox zablokowany';
+
+  @override
+  String epicboxBlockedBody(String host) {
+    return 'Ta sieć blokuje $host. Przyczyną może być filtr sieciowy. Spróbuj innego serwera Epicbox lub prywatnego DNS.';
+  }
+
+  @override
+  String epicboxSwitchTo(String host) {
+    return 'Przełącz na $host';
+  }
+
+  @override
+  String get netStatusBlocked => 'Zablokowany';
+
+  @override
   String statusNodeTestNetwork(String network) {
     return '$network, monety testowe';
   }
@@ -2038,7 +1730,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String issuedWithdrawBody(String payer) {
-    return '$payer nie może już jej zapłacić. Tego nie można cofnąć.';
+    return '$payer nie może już jej zapłacić. Nic nie zapłacono, więc żadne monety się nie przenoszą. Tego nie można cofnąć.';
   }
 
   @override
@@ -2344,7 +2036,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get restorePhraseHelper =>
-      'Wszystkie słowa (od 12 do 24) oddzielone spacjami.';
+      'Wszystkie słowa (12, 15, 18, 21 lub 24) oddzielone spacjami.';
 
   @override
   String get restoreStartHeading => 'Początek skanowania';
@@ -2400,8 +2092,89 @@ class AppLocalizationsPl extends AppLocalizations {
   String get restoreOpenWallet => 'Otwórz portfel';
 
   @override
-  String get restoreRescanLater =>
-      'Pełne ponowne skanowanie możesz później uruchomić w Ustawieniach.';
+  String get restoreUnfinishedTitle => 'Przywracanie nieukończone';
+
+  @override
+  String get restoreUnfinishedRunning =>
+      'Wyszukiwanie środków tego portfela od bloku 0. Odbieranie i wysyłanie będą dostępne, gdy to się zakończy.';
+
+  @override
+  String get restoreUnfinishedOffline =>
+      'Skanowanie będzie kontynuowane po wyłączeniu trybu offline.';
+
+  @override
+  String get restoreUnfinishedFailed =>
+      'Skanowanie zatrzymało się i zostanie automatycznie powtórzone. Odbieranie i wysyłanie pozostają niedostępne, dopóki się nie zakończy.';
+
+  @override
+  String get errorRestoreScanRequired =>
+      'Przywracanie nieukończone. Odbieranie i wysyłanie będą dostępne, gdy skanowanie widoczne na ekranie głównym się zakończy.';
+
+  @override
+  String get restoreScanStop => 'Zatrzymaj';
+
+  @override
+  String get restoreScanScreenOn =>
+      'Ekran pozostaje włączony podczas skanowania.';
+
+  @override
+  String get restoreScanStopped =>
+      'Zatrzymano. Odbieranie i wysyłanie będą dostępne dopiero po zakończeniu tego skanowania; będzie ono kontynuowane z ekranu głównego.';
+
+  @override
+  String get restoreScanUnfinished =>
+      'Skanowanie zatrzymało się przed końcem. Odbieranie i wysyłanie będą dostępne dopiero po jego zakończeniu: spróbuj ponownie tutaj albo otwórz portfel, a będzie kontynuowane z ekranu głównego.';
+
+  @override
+  String get restoreFinishOnHome =>
+      'Środki od wybranego początku zostały znalezione. Skanowanie od bloku 0 kończy teraz przywracanie na ekranie głównym; odbieranie i wysyłanie będą dostępne, gdy się zakończy.';
+
+  @override
+  String get unlockDatabaseRebuilt =>
+      'Baza danych portfela była uszkodzona i została odbudowana z frazy. Skanowanie przywraca środki; szczegóły płatności, notatki i etykiety wracają tylko z kopii historii.';
+
+  @override
+  String get restoreRebuiltImportText =>
+      'Kopia historii przywraca historię płatności, kontakty, faktury i ustawienia.';
+
+  @override
+  String get restoreReplaceLead =>
+      'Fraza przywraca portfel w miejsce portfela na tym telefonie. Nic się nie zmienia, zanim fraza nie zostanie sprawdzona, a zamiana potwierdzona.';
+
+  @override
+  String get restoreReplacePinReason =>
+      'Wpisz PIN, aby zastąpić ten portfel. Przywrócony portfel zachowa ten PIN.';
+
+  @override
+  String restorePhraseUnknownWord(int position, String word) {
+    return 'Słowo $position, „$word”, nie występuje na liście słów.';
+  }
+
+  @override
+  String restorePhraseWordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Ta fraza ma $count słowa. Fraza odzyskiwania ma 12, 15, 18, 21 lub 24 słowa.',
+      many:
+          'Ta fraza ma $count słów. Fraza odzyskiwania ma 12, 15, 18, 21 lub 24 słowa.',
+      few:
+          'Ta fraza ma $count słowa. Fraza odzyskiwania ma 12, 15, 18, 21 lub 24 słowa.',
+      one:
+          'Ta fraza ma $count słowo. Fraza odzyskiwania ma 12, 15, 18, 21 lub 24 słowa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restorePhraseChecksum =>
+      'Każde słowo jest na liście słów, ale fraza się nie zgadza. Jedno słowo jest błędne albo w złym miejscu.';
+
+  @override
+  String deleteFailedNotice(String error) {
+    return 'Portfel nie został usunięty. $error Odblokuj go i spróbuj ponownie w Ustawieniach.';
+  }
 
   @override
   String get restoreDoneIconLabel => 'Gotowe';
@@ -2411,7 +2184,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      'Łańcuch bloków przechowuje saldo, ale nie odbiorców płatności, opłaty ani notatki. Jeśli z tego portfela eksportowano kopię historii, zaimportuj ją teraz, aby je odzyskać. To plik .wfeh udostępniony lub zapisany poza starym telefonem.';
+      'Fraza odzyskiwania przywróciła saldo. Kopia historii przywraca historię płatności, kontakty, faktury i ustawienia tego portfela. Jeśli ją wyeksportowano, zaimportuj ją teraz: to plik udostępniony lub zapisany poza starym telefonem.';
 
   @override
   String get restoreImportButton => 'Importuj kopię historii';
@@ -2437,7 +2210,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsRestoreReplaces =>
-      'Przywrócenie z frazy zastępuje ten portfel: najpierw zostanie usunięty, potem wpisuje się frazę portfela do przywrócenia.';
+      'Ten portfel zostanie usunięty, a jego miejsce zajmie portfel z wpisanej frazy, z tym samym PIN-em.';
 
   @override
   String get firstRunSecuring => 'Zabezpieczanie portfela…';
@@ -3138,11 +2911,11 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przyjmij płatność, potem pokaż swoją odpowiedź w ten sam sposób.';
 
   @override
-  String get receiveQrTitle => 'Stoisz obok nadawcy?';
+  String get receiveQrTitle => 'Stoisz obok drugiego telefonu?';
 
   @override
   String get receiveQrBody =>
-      'Zeskanuj kod na telefonie nadawcy, przyjmij płatność i pokaż swoją odpowiedź.';
+      'Zeskanuj płatność z ich ekranu i pokaż swoją odpowiedź, albo poproś o kwotę i pokaż ją jako kod do zeskanowania.';
 
   @override
   String get txQrLine =>
@@ -5310,10 +5083,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zwykłe HTTP do innego urządzenia. Każdy po drodze może odczytać transakcję. Adres https:// jest szyfrowany.';
 
   @override
-  String get sendCancelPossibleWhileWaiting =>
-      'Możliwe, dopóki płatność czeka na odbiorcę.';
-
-  @override
   String get receiveEpicboxCaption =>
       'Czytając go na głos, sprawdź pierwsze sześć i ostatnie sześć znaków.';
 
@@ -5618,7 +5387,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskInvIssuerWithdrawBody(String payer) {
-    return '$payer nie może już jej zapłacić.';
+    return '$payer nie może już jej zapłacić. Nic nie zapłacono, więc żadne monety się nie przenoszą.';
   }
 
   @override
@@ -6178,7 +5947,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsNotificationsHint =>
-      'Informuje, gdy przychodzi płatność lub faktura, kiedy aplikacja jest zamknięta. Korzysta z Epicboxa BT Labs i usługi powiadomień Google; wiadomość tylko budzi aplikację i nie zawiera kwoty, nadawcy ani adresu. Wyłączone, gdy Tor jest włączony, bo rejestracja zdradziłaby adres telefonu.';
+      'Eksperymentalne: może się zmienić lub zawodzić. Informuje, gdy przychodzi płatność lub faktura, kiedy aplikacja jest zamknięta. Korzysta z Epicboxa BT Labs i usługi powiadomień Google; wiadomość tylko budzi aplikację i nie zawiera kwoty, nadawcy ani adresu. Wyłączone, gdy Tor jest włączony, bo rejestracja zdradziłaby adres telefonu.';
 
   @override
   String get settingsPushPaused => 'Wstrzymane, gdy Tor jest włączony';
@@ -6210,10 +5979,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get pushNoticeOff => 'Powiadomienia wyłączone';
-
-  @override
-  String get pushNoticeAvailable =>
-      'Powiadomienia są w Ustawieniach › Zaawansowane.';
 
   @override
   String get torWayOver => 'Przez Tor';
@@ -6511,7 +6276,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskErrProofHistoryOld =>
-      'Historii z Epic Wallet 5.3 lub starszego nie da się odczytać; skanowanie odtworzy saldo';
+      'Historia jest w starszym formacie bazy danych i nie da się jej odczytać; skanowanie przywraca saldo';
 
   @override
   String get deskErrProofHistoryBusy =>
@@ -9429,7 +9194,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '$amount EPIC do $who. Zablokowana kwota wróci do salda. Jeśli odbiorca już ją sfinalizował, może jednak zostać potwierdzona.';
+    return '$amount EPIC do $who. Portfel odbiorcy nie może jej dokończyć bez twojego: zablokowana kwota wraca do salda.';
   }
 
   @override
@@ -9818,7 +9583,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskOnbSameNote =>
-      'Otwórz poprosi o hasło tego portfela. Anuluj zostawi frazę w polach.';
+      'Otwórz poprosi o hasło tego portfela. Ustaw nowe hasło zastąpi je tą frazą. Anuluj zostawi frazę w polach.';
 
   @override
   String get deskOnbSameOpen => 'Otwórz';
@@ -11279,7 +11044,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupExportHint =>
-      'Płatności ze szczegółami i kontakty, w pliku, który otworzy tylko portfel z tą frazą odzyskiwania. Sama fraza przywraca saldo, ale nie zapisy.';
+      'Historia płatności, kontakty, faktury i ustawienia, w pliku, który otworzy tylko portfel z tą frazą odzyskiwania. Sama fraza przywraca saldo, nie te dane.';
 
   @override
   String get deskSetBackupExporting => 'Eksportowanie…';
@@ -11292,7 +11057,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupImportHint =>
-      'Scala kopię tego portfela z Aktywnością. Nic nie jest usuwane; ten sam plik drugi raz niczego nie zmienia.';
+      'Przywraca z kopii historię płatności, kontakty, faktury i ustawienia tego portfela. Nic nie jest usuwane; ten sam plik dwa razy niczego nie zmienia.';
 
   @override
   String get deskSetBackupImportButton => 'Importuj…';
@@ -11339,31 +11104,31 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupInFileSub =>
-      'Kto komu zapłacił, opłaty, notatki, ID slate';
+      'Kto komu zapłacił, opłaty, notatki i etykiety; faktury; ustawienia';
 
   @override
   String get deskSetBackupNotIn => 'Poza plikiem';
 
   @override
-  String get deskSetBackupNotInValue => 'Klucze, fraza odzyskiwania, hasło';
+  String get deskSetBackupNotInValue => 'Fraza odzyskiwania, klucze, hasło';
 
   @override
   String get deskSetBackupOpensWith => 'Otwiera go';
 
   @override
   String get deskSetBackupOpensWithValue =>
-      'Ten portfel lub portfel przywrócony z jego frazy';
+      'Ten portfel lub portfel przywrócony z jego frazy odzyskiwania';
 
   @override
   String get deskSetBackupFile => 'Plik';
 
   @override
   String get deskSetBackupFileNote =>
-      'Plik zawiera płatności do tej chwili. Po nowych płatnościach wyeksportuj go ponownie.';
+      'Plik obejmuje wszystko do tej chwili. Po nowych płatnościach lub zmianach wyeksportuj go ponownie.';
 
   @override
   String get deskSetBackupExportDesc =>
-      'Plik z płatnościami tego portfela, ich szczegółami i kontaktami. Otworzy go tylko portfel z tą samą frazą odzyskiwania.';
+      'Plik z historią płatności, kontaktami, fakturami i ustawieniami tego portfela. Sam nie przywróci portfela: najpierw przywróć go z frazy odzyskiwania, potem zaimportuj ten plik.';
 
   @override
   String get deskSetBackupSaved => 'Zapisano';
@@ -11386,29 +11151,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupOpenDialogTitle => 'Otwórz kopię historii';
-
-  @override
-  String get deskSetBackupDetailsRestored => 'Przywrócone szczegóły';
-
-  @override
-  String get deskSetBackupDetailsRestoredSub =>
-      'Płatności, które już tu są, odzyskały drugą stronę, opłatę lub notatkę';
-
-  @override
-  String get deskSetBackupOlderAdded => 'Dodane starsze płatności';
-
-  @override
-  String get deskSetBackupOlderAddedSub =>
-      'Nie było ich już na liście; widoczne jako Z kopii';
-
-  @override
-  String get deskSetBackupContactsAdded => 'Dodane kontakty';
-
-  @override
-  String get deskSetBackupAlreadyHere => 'Już były';
-
-  @override
-  String get deskSetBackupUnchanged => 'Bez zmian';
 
   @override
   String get deskSetBackupNothingNew => 'Nic nowego';
@@ -11434,14 +11176,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupBringsBackValue =>
-      'Kto komu zapłacił, opłaty i notatki płatności, które już tu są; starsze płatności, których lista nie ma; kontakty';
+      'Szczegóły i notatki płatności, starsze płatności, których brakuje na liście, kontakty, faktury i ustawienia';
 
   @override
   String get deskSetBackupNeeds => 'Wymaga';
 
   @override
   String deskSetBackupNeedsValue(String network) {
-    return 'Pliku z tego portfela (ta sama fraza odzyskiwania), z sieci $network';
+    return 'Plik z tego portfela (ta sama fraza odzyskiwania), w sieci $network. Najpierw przywróć portfel z jego frazy.';
   }
 
   @override
@@ -11456,7 +11198,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetBackupImportDesc =>
-      'Scala kopię historii tego portfela z Aktywnością. Nic nie jest usuwane, a ten sam plik drugi raz niczego nie zmienia.';
+      'Przywraca historię płatności, kontakty, faktury i ustawienia tego portfela. Nic nie jest usuwane, a ten sam plik dwa razy niczego nie zmienia.';
 
   @override
   String get deskSetBackupSaveCsvDialogTitle => 'Zapisz płatności jako CSV';
@@ -13573,11 +13315,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskErrOldLinks =>
-      'Folder tego portfela zawiera dowiązania; skopiuj go ręcznie albo przywróć portfel z frazy odzyskiwania.';
+      'Folder tego portfela zawiera dowiązania, więc nie zostanie zaimportowany. Przywróć portfel z frazy odzyskiwania.';
 
   @override
   String get deskErrOldIncomplete =>
-      'Nie udało się odczytać całego folderu tego portfela; skopiuj go ręcznie albo przywróć portfel z frazy odzyskiwania.';
+      'Folderu tego portfela nie udało się odczytać w całości, więc nie zostanie zaimportowany. Przywróć portfel z frazy odzyskiwania.';
 
   @override
   String get deskErrOldSeedTooLarge =>
@@ -14819,9 +14561,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get deskSetupSkipSave => 'Kontynuuj bez zapisywania';
-
-  @override
   String get deskSetupResumeLead =>
       'Konfiguracja nie została ostatnio dokończona. Portfel czyta łańcuch i wysyła płatności przez węzeł Epic.';
 
@@ -15176,6 +14915,14 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get pairRelayUnreachableTor =>
       'Brak połączenia z przekaźnikiem przez Tor. Wysłać odpowiedź ręcznie?';
+
+  @override
+  String get pairNoRelay =>
+      'Brak połączenia z żadnym przekaźnikiem parowania. Sparuj zamiast tego linkiem z zaproszeniem.';
+
+  @override
+  String get pairRelaysBlocked =>
+      'Ta sieć blokuje przekaźniki parowania. Przyczyną może być filtr sieciowy. Sparuj zamiast tego linkiem z zaproszeniem.';
 
   @override
   String get pairByHandTitle => 'Wyślij ręcznie';
@@ -16331,14 +16078,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get pairYourNamePlaceholder => 'Twoje imię';
 
   @override
-  String get restoreDone => 'Historia przywrócona.';
-
-  @override
-  String restoreDoneBody(int payments, int contacts, int pairings) {
-    return 'Wróciły płatności: $payments, kontakty: $contacts i parowania: $pairings.';
-  }
-
-  @override
   String get deskConPickForPairing =>
       'Parowanie zostanie dodane do wybranego kontaktu.';
 
@@ -16738,4 +16477,668 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskInvIssuerToAnyone => 'Faktura dla każdego, kto ma plik';
+
+  @override
+  String deskOnbImportRelayTitle(String name) {
+    return 'Serwer Epicbox dla $name';
+  }
+
+  @override
+  String deskOnbImportRelayLead(String old) {
+    return 'Starsza aplikacja odbierała przez $old. Każdy, kto zapisał adres tego portfela, wysyła właśnie tam.';
+  }
+
+  @override
+  String deskOnbImportRelayKeep(String old) {
+    return 'Zachowaj $old';
+  }
+
+  @override
+  String get deskOnbImportRelayKeepHint =>
+      'Adres się nie zmienia. Serwer zostanie dodany do listy Epicbox i używany dla tego portfela.';
+
+  @override
+  String deskOnbImportRelayApp(String current) {
+    return 'Użyj $current';
+  }
+
+  @override
+  String get deskOnbImportRelayAppHint =>
+      'Adres się zmieni. Osoby ze starym adresem potrzebują nowego; płatności wysłane na stary adres nie dotrą.';
+
+  @override
+  String get deskOnbImportUnlockOld => 'Odblokuj starym hasłem.';
+
+  @override
+  String get deskOnbImportUnlockNew => 'Odblokuj nowym hasłem wybranym tutaj.';
+
+  @override
+  String get deskOnbWelcomeOtherApps =>
+      'Ze Stack Wallet lub Epic Pay: przywróć z frazy odzyskiwania.';
+
+  @override
+  String get deskOnbImportCloseFirstWindows =>
+      'Zamknij starszy Epic Wallet przed importem. W systemie Windows nie da się sprawdzić, czy nadal działa.';
+
+  @override
+  String get deskSetRecvEpicboxOwnHint =>
+      'Ten portfel ma własny serwer Epicbox, zachowany ze starszej aplikacji. Zmiana tutaj dotyczy tylko tego portfela.';
+
+  @override
+  String get deskErrRestoreScanRequired =>
+      'Przywracanie nieukończone. Odbieranie i wysyłanie będą dostępne, gdy skanowanie łańcucha się zakończy.';
+
+  @override
+  String get deskSetupSkip => 'Pomiń konfigurację';
+
+  @override
+  String get deskOvRestoreTitle => 'Przywracanie nieukończone';
+
+  @override
+  String get deskOvRestoreRunning =>
+      'Wyszukiwanie środków tego portfela w łańcuchu od pierwszego bloku. Odebrane EPIC pojawiają się w miarę znajdowania; odbieranie i wysyłanie będą dostępne, gdy skanowanie się zakończy.';
+
+  @override
+  String deskOvRestoreAfterHeight(String height) {
+    return 'Środki od bloku $height są już widoczne. Wcześniejsze bloki są jeszcze sprawdzane; odbieranie i wysyłanie będą dostępne, gdy to się zakończy.';
+  }
+
+  @override
+  String get deskOvRestoreWaiting => 'Skanowanie czeka na sieć.';
+
+  @override
+  String get deskOvRestoreFailed =>
+      'Skanowanie zatrzymało się przed końcem. Odbieranie i wysyłanie pozostają niedostępne, dopóki się nie zakończy.';
+
+  @override
+  String get deskOvRestoreProgress => 'Postęp skanowania po przywróceniu';
+
+  @override
+  String get deskSetRescanRestoreRunning =>
+      'Trwa skanowanie po przywróceniu: łańcuch jest odczytywany od pierwszego bloku. Sprawdź saldo będzie dostępne, gdy się zakończy.';
+
+  @override
+  String get deskSetRescanStartHeading => 'Od czego zacząć';
+
+  @override
+  String get deskSetRescanRecent => 'Ostatnie bloki';
+
+  @override
+  String get deskSetRescanRecentHint =>
+      'Od 100 bloków przed ostatnim przeskanowanym. Wystarcza po nieudanej płatności lub gdy saldo wygląda źle.';
+
+  @override
+  String get deskSetRescanFromHeight => 'Od wysokości bloku';
+
+  @override
+  String get deskSetRescanHeightInvalid =>
+      'Wpisz wysokość bloku 1 lub większą.';
+
+  @override
+  String get deskSetRescanWholeChain => 'Cały łańcuch';
+
+  @override
+  String get deskSetRescanWholeChainHint =>
+      'Od pierwszego bloku. Znajduje wszystko i trwa długo. Kończy też nieukończone przywracanie.';
+
+  @override
+  String get deskOnbForgotLink => 'Nie pamiętasz hasła?';
+
+  @override
+  String get deskOnbForgotTitle => 'Ustaw nowe hasło';
+
+  @override
+  String deskOnbForgotLead(String name) {
+    return 'Fraza odzyskiwania portfela $name zastępuje jego hasło. Historia, notatki i etykiety zostają; skanowanie nie jest potrzebne.';
+  }
+
+  @override
+  String get deskOnbForgotPasswordLead =>
+      'Fraza się zgadza. Wybierz nowe hasło, które odblokuje ten portfel na tym komputerze.';
+
+  @override
+  String get deskOnbForgotSet => 'Ustaw hasło';
+
+  @override
+  String deskOnbForgotOtherWallet(String name) {
+    return 'Ta fraza należy do innego portfela, nie do $name. Nic nie zmieniono.';
+  }
+
+  @override
+  String get deskOnbSameNewPassword => 'Ustaw nowe hasło';
+
+  @override
+  String get deskSetupSkipKeeps =>
+      'Pominięcie zachowuje obecne ustawienia węzła i Epicbox.';
+
+  @override
+  String deskSetupMarkNotCleared(String reason) {
+    return 'Nie udało się zapisać, że konfiguracja jest ukończona: $reason. Może otworzyć się ponownie przy następnym uruchomieniu; „Pomiń konfigurację” ją zamyka.';
+  }
+
+  @override
+  String get deskOvRestoredImportTitle => 'Przywrócić historię i ustawienia?';
+
+  @override
+  String get deskOvRestoredImportBody =>
+      'Fraza odzyskiwania przywróciła saldo. Kopia historii wyeksportowana z tego portfela przywraca historię płatności, kontakty, faktury i ustawienia: to plik zapisany poza starym komputerem.';
+
+  @override
+  String get deskOvRestoredImportButton => 'Importuj kopię historii';
+
+  @override
+  String get deskOvRestoredImportLater =>
+      'Później w Ustawienia › Ten portfel › Kopia zapasowa.';
+
+  @override
+  String get deskOnbRestoreNameLabel => 'Nazwa portfela (opcjonalnie)';
+
+  @override
+  String deskOnbRestoreNameHelp(int number) {
+    return 'Widoczna na ekranie odblokowania i na pasku bocznym. Bez nazwy portfel nazywa się „Wallet $number”.';
+  }
+
+  @override
+  String get deskOnbForgotNoCheck =>
+      'Nic w plikach tego portfela nie potwierdzi frazy, więc hasło zostaje.';
+
+  @override
+  String deskOnbForgotRestoreHint(String name) {
+    return 'Zamiast tego przywróć go z frazy: $name znika z listy, a jego pliki zostają na tym komputerze.';
+  }
+
+  @override
+  String get deskOnbForgotRestoreInstead => 'Przywróć z frazy';
+
+  @override
+  String get qrShowTitleRequest => 'Prośba o płatność';
+
+  @override
+  String qrShowSubRequest(String amount) {
+    return '$amount od telefonu obok ciebie';
+  }
+
+  @override
+  String get qrHiddenBodyRequest =>
+      'Kto go zeskanuje, może opłacić tę prośbę. Pokaż go tylko osobie, która płaci.';
+
+  @override
+  String get qrStatusRequestHidden => 'Pokaż to osobie, która płaci.';
+
+  @override
+  String get qrStatusRequestShowing =>
+      'Czekam, aż zeskanują i zatwierdzą. Potem zeskanuj ich odpowiedź.';
+
+  @override
+  String qrSemanticsRequest(String state) {
+    return 'Kod QR prośby o płatność, $state';
+  }
+
+  @override
+  String qrShowSubPaid(String amount) {
+    return 'Dla osoby, która prosiła o $amount';
+  }
+
+  @override
+  String get qrHiddenBodyPaid =>
+      'Pokaż go telefonowi, który prosił o płatność. Tylko ten portfel może go użyć.';
+
+  @override
+  String get qrStatusPaidHidden => 'Pokaż to osobie, która prosiła.';
+
+  @override
+  String get qrStatusPaidShowing => 'Czekam, aż zeskanują i wyślą do sieci.';
+
+  @override
+  String get qrStatusPaid => 'Zapłacono.';
+
+  @override
+  String get reqToQr => 'Pokaż jako QR telefonowi obok';
+
+  @override
+  String reqQrSummary(String amount) {
+    return 'Kto zeskanuje kod, może zapłacić $amount. Zeskanuj tu ich odpowiedź, by dokończyć. Prośba wygasa za 24 h.';
+  }
+
+  @override
+  String get reqShowQr => 'Pokaż jako QR';
+
+  @override
+  String get receiveQrRequest => 'Poproś o kwotę';
+
+  @override
+  String get reqQrPaidTitle => 'Zapłacono';
+
+  @override
+  String reqQrPaidHeadline(String amount) {
+    return '$amount zapłacone i wysłane do sieci.';
+  }
+
+  @override
+  String get reqQrNew => 'Nowa prośba';
+
+  @override
+  String get reqQrAlreadyPaid =>
+      'Ta prośba jest już opłacona. Z tego telefonu nic nie pobrano: jego płatność pozostaje wstrzymana, dopóki nie zostanie anulowana w Aktywności albo nie wygaśnie po dniu.';
+
+  @override
+  String get reqFromQrTitle => 'Prośba o płatność z kodu QR';
+
+  @override
+  String get reqFromQrWarn =>
+      'Nie od sparowanego kontaktu. Nic w kodzie nie wskazuje, kto go utworzył: zapłać tylko osobie lub sklepowi przed tobą i sprawdź kwotę.';
+
+  @override
+  String get reqQrMessageLabel => 'Wiadomość w kodzie';
+
+  @override
+  String get reqApproveShowAnswer => 'Zatwierdź i pokaż odpowiedź';
+
+  @override
+  String get reqQrAnswerTitle => 'Zatwierdzono';
+
+  @override
+  String get reqQrAnswerLead =>
+      'Osoba, która prosiła, skanuje odpowiedź i wysyła płatność do sieci. Do tego czasu płatność czeka w Aktywności jako „Czeka na odbiorcę”.';
+
+  @override
+  String get reqExpired =>
+      'Ta prośba wygasła. Poproś o nową. Nic nie zostało zapłacone.';
+
+  @override
+  String get reqOtherChain =>
+      'Ta prośba należy do innej sieci Epic albo jej termin nie pasuje do tej sieci. Nic nie zostało zapłacone.';
+
+  @override
+  String get reqQrOpenNote =>
+      'Otwarta w Faktury › Wysłane przez 24 h, potem wygasa.';
+
+  @override
+  String get reqQrWrongReply =>
+      'Ta odpowiedź dotyczy innej prośby. Zeskanuj odpowiedź na tę.';
+
+  @override
+  String get backupFileHolds =>
+      'Ten plik zawiera historię płatności, kontakty, faktury i ustawienia tego portfela.';
+
+  @override
+  String get backupFileNoPhrase =>
+      'Nie zawiera frazy odzyskiwania i sam nie przywróci portfela.';
+
+  @override
+  String get backupFileRestoreOrder =>
+      'Aby przywrócić: najpierw wpisz frazę odzyskiwania, potem zaimportuj ten plik.';
+
+  @override
+  String get backupImportLead =>
+      'Przywraca historię płatności, kontakty, faktury i ustawienia tego portfela. Najpierw przywróć portfel z jego frazy odzyskiwania.';
+
+  @override
+  String backupRestoredSummary(String items) {
+    return 'Przywrócono: $items.';
+  }
+
+  @override
+  String get backupListSeparator => ', ';
+
+  @override
+  String get backupListLastSeparator => ' i ';
+
+  @override
+  String backupRestoredPayments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n płatności',
+      many: '$n płatności',
+      few: '$n płatności',
+      one: '$n płatność',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredNotes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n notatki',
+      many: '$n notatek',
+      few: '$n notatki',
+      one: '$n notatkę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredLabels(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n etykiety',
+      many: '$n etykiet',
+      few: '$n etykiety',
+      one: '$n etykietę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredContacts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n kontaktu',
+      many: '$n kontaktów',
+      few: '$n kontakty',
+      one: '$n kontakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredStars(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n kontaktu z gwiazdką',
+      many: '$n kontaktów z gwiazdką',
+      few: '$n kontakty z gwiazdką',
+      one: '$n kontakt z gwiazdką',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredPairings(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parowania',
+      many: '$n parowań',
+      few: '$n parowania',
+      one: '$n parowanie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredInvoices(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n faktury',
+      many: '$n faktur',
+      few: '$n faktury',
+      one: '$n fakturę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupRestoredSettings => 'ustawienia';
+
+  @override
+  String get backupRestoredWalletName => 'nazwę portfela';
+
+  @override
+  String backupRestoredAlreadyHere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n wpisu już istniało.',
+      many: '$n wpisów już istniało.',
+      few: '$n wpisy już istniały.',
+      one: '$n wpis już istniał.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupSettingsTitle => 'Użyć ustawień z tej kopii?';
+
+  @override
+  String backupSettingsBody(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ustawienia tutaj różni się od kopii.',
+      many: '$n ustawień tutaj różni się od kopii.',
+      few: '$n ustawienia tutaj różnią się od kopii.',
+      one: '$n ustawienie tutaj różni się od kopii.',
+    );
+    return '$_temp0 Reszta kopii jest już zaimportowana.';
+  }
+
+  @override
+  String get backupSettingsUseBackup => 'Z kopii';
+
+  @override
+  String get backupSettingsKeepMine => 'Zachowaj moje';
+
+  @override
+  String get backupFromOtherWallet =>
+      'Ten plik należy do innego portfela. Otworzy go tylko portfel przywrócony z tej samej frazy odzyskiwania.';
+
+  @override
+  String get deskEpicboxBlockedWord => 'Zablokowany';
+
+  @override
+  String deskEpicboxBlockedText(String host) {
+    return 'Ta sieć blokuje $host. Przyczyną może być filtr sieciowy. Spróbuj innego serwera Epicbox lub prywatnego DNS.';
+  }
+
+  @override
+  String deskEpicboxBlockedSwitch(String host) {
+    return 'Przełącz na $host';
+  }
+
+  @override
+  String get deskSlotNow => 'Teraz';
+
+  @override
+  String get deskSlotHelp => 'Pomoc';
+
+  @override
+  String get deskSlotOffline => 'Tryb offline';
+
+  @override
+  String get deskSlotOfflineDetail => 'nic nie jest wysyłane ani odbierane';
+
+  @override
+  String get deskSlotScanning => 'Skanowanie łańcucha';
+
+  @override
+  String get deskSlotScanWaits => 'Skanowanie czeka na sieć';
+
+  @override
+  String get deskSlotScanStopped => 'Skanowanie zatrzymane';
+
+  @override
+  String get deskSlotTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get deskSlotSending => 'Wysyłanie płatności';
+
+  @override
+  String get deskSlotPaymentOut => 'Płatność w drodze';
+
+  @override
+  String get deskSlotPaymentIn => 'Płatność nadchodzi';
+
+  @override
+  String get deskSlotPaymentsOut => 'Płatności w drodze';
+
+  @override
+  String get deskSlotPaymentsMoving => 'Płatności w toku';
+
+  @override
+  String deskSlotOf(String done, String needed) {
+    return '$done z $needed';
+  }
+
+  @override
+  String get deskSlotWaitingBlock => 'czeka na blok';
+
+  @override
+  String get deskSlotRequests => 'Nowe żądania';
+
+  @override
+  String get deskSlotNodeStarting => 'Uruchamianie węzła lokalnego';
+
+  @override
+  String get deskSlotNodeSyncing => 'Synchronizacja węzła lokalnego';
+
+  @override
+  String deskSlotUpdateDot(String version) {
+    return 'Dostępna aktualizacja, $version. Pokazuje aktualizację.';
+  }
+
+  @override
+  String get deskSlotOpenAdvanced => 'Otwórz ustawienia zaawansowane';
+
+  @override
+  String get deskSlotOpenRecheck => 'Otwórz Sprawdź saldo';
+
+  @override
+  String get deskSlotOpenSend => 'Otwórz Wyślij';
+
+  @override
+  String get deskSlotOpenActivity => 'Otwórz w Aktywności';
+
+  @override
+  String get deskSlotOpenInvoices => 'Otwórz Faktury';
+
+  @override
+  String deskBarMenu(String app) {
+    return 'Menu $app';
+  }
+
+  @override
+  String get deskBarLock => 'Zablokuj portfel';
+
+  @override
+  String get deskBarShortcuts => 'Skróty klawiszowe';
+
+  @override
+  String deskBarAbout(String app) {
+    return 'O aplikacji $app';
+  }
+
+  @override
+  String get deskBarQuit => 'Zakończ';
+
+  @override
+  String get deskBarWalletsHere => 'Portfele na tym komputerze';
+
+  @override
+  String get deskBarAddWallet => 'Dodaj portfel';
+
+  @override
+  String get deskBarWalletSettings => 'Ustawienia portfela';
+
+  @override
+  String get deskBarStatus => 'Stan połączeń';
+
+  @override
+  String get deskBarMinimise => 'Minimalizuj';
+
+  @override
+  String get deskBarMaximise => 'Maksymalizuj';
+
+  @override
+  String get deskBarRestore => 'Przywróć';
+
+  @override
+  String get deskBarClose => 'Zamknij';
+
+  @override
+  String get deskBarSendRunningTitle => 'Trwa wysyłka';
+
+  @override
+  String get deskBarSendRunningBody =>
+      'Zamknięcie teraz zostawiłoby wynik płatności nieznany. Portfel może zamknąć się sam, gdy wysyłka się zakończy.';
+
+  @override
+  String get deskBarKeepOpen => 'Nie zamykaj';
+
+  @override
+  String get deskBarCloseAfterSend => 'Zamknij po zakończeniu';
+
+  @override
+  String get deskBarClosesAfterSend => 'Zamknie się po zakończeniu wysyłki';
+
+  @override
+  String get deskBarClosing => 'Zamykanie';
+
+  @override
+  String get deskBarKeyBack => 'Wstecz';
+
+  @override
+  String get deskBarKeyForward => 'Dalej';
+
+  @override
+  String get deskBarKeyClose => 'Zamknij menu lub okno';
+
+  @override
+  String get deskBarKeySubmit => 'Wykonaj główną akcję formularza';
+
+  @override
+  String get deskBarKeyList => 'Ta lista';
+
+  @override
+  String get deskBarCopyBuild => 'Kopiuj informacje o wersji';
+
+  @override
+  String get deskBarBuildCopied => 'Skopiowano informacje o wersji';
+
+  @override
+  String deskBarBuildTip(String version, String commit) {
+    return 'Wersja $version, commit $commit. Kliknięcie kopiuje informacje o wersji.';
+  }
+
+  @override
+  String deskBarBuildTipRebuild(String version, String rebuild, String commit) {
+    return 'Wersja $version, przebudowa $rebuild, commit $commit. Kliknięcie kopiuje informacje o wersji.';
+  }
+
+  @override
+  String deskBarBuildTipDev(String version) {
+    return 'Wersja $version. Wersja deweloperska. Kliknięcie kopiuje informacje o wersji.';
+  }
+
+  @override
+  String get deskBarKeyMenu => 'Otwórz menu aplikacji';
+
+  @override
+  String get txDetailsCancelRequestBody =>
+      'Druga strona ma twoją podpisaną płatność i wciąż może ją wysłać, dopóki te monety nie zostaną ponownie wydane. Anulowanie uwalnia twoje monety tutaj.';
+
+  @override
+  String get cancelMoreInHelp => 'Więcej w Pomocy';
+
+  @override
+  String get cancelNoteSendWaiting =>
+      'Jeszcze nie wysłano do sieci: anulowanie uwalnia twoje monety.';
+
+  @override
+  String get cancelNoteNotPosted =>
+      'Jeszcze nie w sieci: anulowanie uwalnia twoje monety. Portfel najpierw sprawdza sieć.';
+
+  @override
+  String get cancelNoteDirectFailed =>
+      'Nic nie dotarło do odbiorcy: anulowanie uwalnia twoje monety.';
+
+  @override
+  String get cancelNoteRequestPaid =>
+      'Druga strona ma twoją podpisaną płatność i wciąż może ją wysłać. Anulowanie uwalnia twoje monety tutaj.';
+
+  @override
+  String get cancelNoteRequestWithdraw =>
+      'Nic nie zapłacono: wycofanie nie przenosi żadnych monet.';
+
+  @override
+  String deskTxCancelNotPostedBody(String amount, String who) {
+    return '$amount EPIC do $who. Oba portfele ją podpisały, ale sieć jej nie przyjęła. Portfel najpierw pyta węzeł i odmawia, jeśli sieć ją ma; inaczej zablokowana kwota wraca do salda.';
+  }
 }

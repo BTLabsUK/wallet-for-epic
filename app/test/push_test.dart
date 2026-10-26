@@ -859,6 +859,31 @@ void main() {
     );
   });
 
+  // R17: a deleted wallet's address stops getting pushes.
+  group('delete', () {
+    testWidgets('before the delete: unregister and drop the token; the switch stays', (
+      tester,
+    ) async {
+      final h = _Harness(wanted: true);
+      await h.pump(tester);
+      h.posts.clear();
+      await h.controller.beforeDelete();
+      await h.settle(tester);
+      expect(h.postActions, ['unregister']);
+      expect(h.order, contains('deleteToken'));
+      expect(h.wantedNow, isTrue, reason: 'the next wallet registers again');
+      expect(h.container.read(pushControllerProvider), isFalse);
+    });
+
+    testWidgets('not wanted: nothing is sent', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.controller.beforeDelete();
+      await h.settle(tester);
+      expect(h.posts, isEmpty);
+    });
+  });
+
   group('the switch', () {
     testWidgets('off, Tor off: unregister, drop the token, say so', (
       tester,
@@ -948,49 +973,6 @@ void main() {
       expect(await h.controller.turnOn(), isFalse);
       expect(h.wantedNow, isFalse);
       expect(h.posts, isEmpty);
-    });
-  });
-
-  group('the reminder', () {
-    testWidgets('once, after a minute; not again once saved', (tester) async {
-      final h = _Harness();
-      await h.pump(tester);
-      h.listenForNotes();
-      await tester.pump(const Duration(seconds: 59));
-      expect(h.notes, isEmpty);
-      await tester.pump(const Duration(seconds: 2));
-      await h.settle(tester);
-      expect(h.notes, [PushNote.available]);
-      expect(h.store.values[pushHintShownKey], 'true');
-
-      // A new run: the flag is saved, so it never comes.
-      final again = _Harness();
-      again.store.values[pushHintShownKey] = 'true';
-      await again.pump(tester);
-      again.listenForNotes();
-      await tester.pump(const Duration(seconds: 90));
-      await again.settle(tester);
-      expect(again.notes, isEmpty);
-    });
-
-    testWidgets('never when they are on', (tester) async {
-      final h = _Harness(wanted: true);
-      await h.pump(tester);
-      h.listenForNotes();
-      await tester.pump(const Duration(seconds: 90));
-      await h.settle(tester);
-      expect(h.notes, isEmpty);
-      expect(h.store.values[pushHintShownKey], isNull);
-    });
-
-    testWidgets('never while Tor is on', (tester) async {
-      final h = _Harness(torSaved: true);
-      await h.pump(tester);
-      h.listenForNotes();
-      await tester.pump(const Duration(seconds: 90));
-      await h.settle(tester);
-      expect(h.notes, isEmpty);
-      expect(h.store.values[pushHintShownKey], isNull);
     });
   });
 }

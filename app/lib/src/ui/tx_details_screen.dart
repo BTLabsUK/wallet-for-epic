@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../help/help_content.dart' show HelpAnchor;
+import 'cancel_note.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors.dart';
@@ -12,6 +14,7 @@ import '../send_preflight.dart' show recipientRelay;
 import '../settings.dart';
 import '../wallet_service.dart';
 import '../stall_retry.dart' show invoicePaymentStalled;
+import '../watch_mode.dart' show BlockWait;
 import 'common.dart';
 import 'contacts_screen.dart' show ContactEditScreen;
 import 'invoice_request_screen.dart' show IssuedInvoiceBlock;
@@ -120,6 +123,7 @@ String txExplanation(
   DateTime? now,
   int? target,
   bool mailbox = false,
+  BlockWait wait = BlockWait.none,
 }) {
   final n = txConfirmations(tx, tip);
   final height = tx.blockHeight;
@@ -141,6 +145,11 @@ String txExplanation(
     TxPhase.waitingRecipient when mailbox || _isEpicboxAddress(tx.counterparty) =>
       l.txDetailsWaitingEpicbox,
     TxPhase.waitingRecipient => l.txDetailsWaitingRecipient,
+    // Past its watch window and still in no block: why, in one calm line.
+    TxPhase.waitingSender || TxPhase.confirming when height == null && wait == BlockWait.noNewBlock =>
+      l.txWaitNoNewBlock,
+    TxPhase.waitingSender || TxPhase.confirming when height == null && wait == BlockWait.notInBlock =>
+      l.txWaitNotInBlock,
     TxPhase.waitingSender when now != null && senderReportsPosted(tx, now: now) =>
       l.txDetailsSenderPosted,
     TxPhase.waitingSender => l.txDetailsWaitingSender,
@@ -226,6 +235,7 @@ const Key txDetailsMoreKey = ValueKey('tx-details-more');
 /// The receive's Cancel, once its hold is over, and the line that stands in for it before.
 const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
 const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
+const Key txDetailsCancelNoteKey = ValueKey('tx-details-cancel-note');
 
 /// Everything known about one transaction, with its note, contact and cancel.
 class TxDetailsScreen extends ConsumerStatefulWidget {
@@ -486,14 +496,27 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final id = tx.id;
     if (id == null) return;
     final receive = !txAmount(tx).outgoing;
+    // A request this wallet paid: the issuer holds a copy it can finish, so the words differ.
+    final paidRequest = !receive && tx.slateId != null && ref.read(paidInvoiceProvider(tx.slateId!)).value != null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         final l = context.l10n;
+        final theme = Theme.of(context);
         return AlertDialog(
           title: Text(l.txDetailsCancelTitle),
-          content: Text(
-            receive ? l.txDetailsCancelReceiveBody : l.txDetailsCancelSendBody,
+          content: CancelNote(
+            text: receive
+                ? l.txDetailsCancelReceiveBody
+                : paidRequest
+                ? l.txDetailsCancelRequestBody
+                : l.txDetailsCancelSendBody,
+            anchor: receive
+                ? HelpAnchor.receiving
+                : paidRequest
+                ? HelpAnchor.requests
+                : HelpAnchor.sending,
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           actions: [
             TextButton(
@@ -590,6 +613,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         : approxFiat(l, amount, display);
     final ttl = ttlLine(l, tx, tip);
     final now = ref.watch(clockProvider)();
+    final wait = tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(tx, now: now, tip: tip);
     final stuck = isStuck(tx);
     final url = chain == null ? null : explorerUrl(chain, tx);
     final fee = tx.fee;
@@ -686,7 +710,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   if (!ownSteps) ...[
                     TxStatusChip(tx: tx, tip: tip),
                     const SizedBox(height: 8),
-                    Text(txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null)),
+                    Text(txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null, wait: wait)),
                     // Waiting for a paired contact's answer: its relay silent, or its keys
                     // changed meanwhile.
                     if (mailboxWaiting && mailboxPairing != null && mailboxPairing.state == PairingState.keysChanged) ...[
@@ -793,31 +817,28 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                             ),
                     ),
                     const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        outgoing
-                            ? l.sendCancelPossibleWhileWaiting
-                            : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelOffered}',
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                    // What this Cancel does, with the way to the Help topic (CancelNote).
+                    CancelNote(
+                      key: txDetailsCancelNoteKey,
+                      text: outgoing
+                          ? (paidInvoice != null ? l.cancelNoteRequestPaid : l.cancelNoteSendWaiting)
+                          : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelOffered}',
+                      anchor: outgoing
+                          ? (paidInvoice != null ? HelpAnchor.requests : HelpAnchor.sending)
+                          : HelpAnchor.receiving,
+                      alignment: WrapAlignment.end,
                     ),
                   ],
                   // Inside the hold, or while the sender reports it posted: no button, the
                   // line says when Cancel comes (receiveCancelHold).
                   if (cancelHeld) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      incoming.senderReportsPosted
+                    CancelNote(
+                      key: txDetailsCancelHoldKey,
+                      text: incoming.senderReportsPosted
                           ? l.txDetailsCancelWhileReported
                           : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelHold(incoming.holdMinutesLeft)}',
-                      key: txDetailsCancelHoldKey,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      anchor: HelpAnchor.receiving,
                     ),
                   ],
                 ],

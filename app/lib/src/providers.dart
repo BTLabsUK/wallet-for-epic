@@ -16,8 +16,10 @@ import 'secret_store.dart';
 import 'advanced.dart' show NetworkMode;
 import 'net/node_peers.dart';
 import 'network_gate.dart';
+import 'relay_block.dart';
 import 'settings.dart' show appSettingsProvider, clockProvider, networkModeProvider;
 import 'stall_retry.dart';
+import 'watch_mode.dart' show BlockWatch;
 import 'vault.dart';
 import 'wallet_backend.dart' as backend;
 import 'wallet_service.dart';
@@ -303,6 +305,13 @@ final homeProvider = AsyncNotifierProvider.autoDispose<HomeNotifier, HomeData>(
   HomeNotifier.new,
 );
 
+/// The tip each payment of the open wallet waiting for a block was first seen at, for the note
+/// in its details once its watch window passed ([BlockWatch]), kept across reloads.
+final blockWatchProvider = Provider<BlockWatch>((ref) {
+  ref.watch(sessionProvider);
+  return BlockWatch();
+});
+
 /// The automatic reposts and resends of the open wallet ([StallRetry]), kept across reloads.
 final stallRetryProvider = Provider<StallRetry>((ref) {
   ref.watch(sessionProvider);
@@ -361,6 +370,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     }
     if (summary == null) throw StateError('Refresh ended without balances');
     final transactions = await session.transactions(refresh: false);
+    ref.read(blockWatchProvider).saw(transactions, summary.lastConfirmedHeight, now: ref.read(clockProvider)());
     // Heights and dates for history rows come afterwards, so they never hold up the balance.
     Future<void>.delayed(Duration.zero, () => _enrich(session));
     unawaited(_retryStalled(session, transactions));
@@ -560,6 +570,7 @@ class ScanState {
     this.message,
     this.error,
     this.done = false,
+    this.stopped = false,
   });
 
   final bool running;
@@ -571,6 +582,10 @@ class ScanState {
 
   /// The last scan finished without an error.
   final bool done;
+
+  /// The last scan was stopped ([ScanNotifier.stop]) before it finished. Its pages stay: the
+  /// next scan with the same start goes on from there.
+  final bool stopped;
 }
 
 /// A scan of the chain for the open wallet's outputs, with its latest progress.
@@ -579,10 +594,24 @@ final scanProvider = NotifierProvider<ScanNotifier, ScanState>(
 );
 
 class ScanNotifier extends Notifier<ScanState> {
+  /// [stop] was asked for the running scan.
+  bool _stopping = false;
+
   @override
   ScanState build() {
     ref.watch(sessionProvider);
+    _stopping = false;
     return const ScanState();
+  }
+
+  /// Stops the running scan at its next page; [run] then answers false with
+  /// [ScanState.stopped].
+  void stop() {
+    final session = ref.read(sessionProvider);
+    if (session == null || !state.running) return;
+    _stopping = true;
+    logInfo('scan', 'stop asked');
+    session.cancelScan();
   }
 
   /// Scans from [startHeight] until the core closes the stream. Returns true on success.
@@ -594,8 +623,11 @@ class ScanNotifier extends Notifier<ScanState> {
       state = const ScanState(error: NetBlocked(NetworkMode.offline, 'scan'));
       return false;
     }
+    _stopping = false;
     state = const ScanState(running: true);
-    logInfo('scan', 'started from ${startHeight ?? 'the last scanned block'}');
+    // No start height: the core starts at block 0 while the restore is unfinished, otherwise
+    // shortly before the last scanned block.
+    logInfo('scan', 'started from ${startHeight ?? 'the core\'s default (block 0 while the restore is unfinished)'}');
     // The core ends every scan with a `finished` event; on failure its message starts with
     // "Scan failed:" and the stream then closes with the error as well, which wins.
     Object? failure;
@@ -621,6 +653,12 @@ class ScanNotifier extends Notifier<ScanState> {
     if (!ref.mounted) return false;
     // Balances as the scan left them: the restore's Home and Outputs read zero before it.
     ref.invalidate(homeProvider);
+    if (_stopping) {
+      _stopping = false;
+      logInfo('scan', 'stopped');
+      state = const ScanState(stopped: true);
+      return false;
+    }
     if (failure != null) {
       logWarn('scan', 'failed: ${describeError(englishStrings, failure)}');
       state = ScanState(error: failure);
@@ -639,6 +677,7 @@ class ListenerState {
     this.status,
     this.last,
     this.offline = false,
+    this.blocked = false,
   });
 
   /// Subscribed at the relay, so incoming payments and responses arrive.
@@ -658,6 +697,10 @@ class ListenerState {
 
   /// The latest payment event (received, finalized or failed), for a one-off notice.
   final ListenerEvent? last;
+
+  /// Not connected because this network blocks the relay: its TLS handshake is refused with
+  /// an alert, attempt after attempt (relay_block.dart). Only for a direct connection.
+  final bool blocked;
 }
 
 /// Runs the epicbox listener while a wallet is open, and refreshes balances when it receives or
@@ -696,6 +739,13 @@ class ListenerNotifier extends Notifier<ListenerState> {
   /// Self-heal restarts since the listener was last connected: each doubles the next wait.
   int _heals = 0;
 
+  /// Counts refused handshakes in a row, for [ListenerState.blocked].
+  final RelayBlockWatch _block = RelayBlockWatch();
+
+  /// The relays this network blocked while the wallet was open, so another is offered next
+  /// (relay_block_phone.dart).
+  final Set<EpicboxRelay> blockedRelays = {};
+
   static const String _connecting = 'Connecting to the epicbox relay…';
 
   @override
@@ -707,6 +757,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
       _healTimer?.cancel();
       _healTimer = null;
       _heals = 0;
+      _block.reset();
     });
     if (session == null) return const ListenerState();
     // Offline: nothing listens; leaving it rebuilds this, which starts the listener again.
@@ -744,7 +795,9 @@ class ListenerNotifier extends Notifier<ListenerState> {
   void _heal(ListenerState now) {
     // Armed only by a listener that said it is down (lost or stopped): one still making its
     // first connection is LEPIC's to finish, and says "disconnected" when that attempt fails.
-    if (now.connected || now.offline || !(now.lost || now.stopped)) {
+    // A blocked relay is not healed: a restart changes nothing but the status, which would
+    // flip to connecting and back; LEPIC keeps trying and connects once the block goes.
+    if (now.connected || now.offline || now.blocked || !(now.lost || now.stopped)) {
       _healTimer?.cancel();
       _healTimer = null;
       if (now.connected) _heals = 0;
@@ -757,7 +810,9 @@ class ListenerNotifier extends Notifier<ListenerState> {
       _healTimer = null;
       if (!ref.mounted) return;
       final state = this.state;
-      if (state.connected || state.offline || !(state.lost || state.stopped)) return;
+      if (state.connected || state.offline || state.blocked || !(state.lost || state.stopped)) {
+        return;
+      }
       // A connection held for Tor while it starts is not down: it waits as long as tor does.
       final torWait =
           ref.exists(phoneTorProvider) &&
@@ -785,6 +840,8 @@ class ListenerNotifier extends Notifier<ListenerState> {
   Future<void> wake(String why) async {
     if (!_down || state.stopped || state.offline) return;
     if (state.connected && why != 'network') return;
+    // Blocked here stays blocked on a resume; another network may not block it.
+    if (state.blocked && why != 'network') return;
     logInfo('listener', 'reconnect on $why');
     await restart();
   }
@@ -848,6 +905,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
     final old = _events;
     final ended = _ended;
     _events = null;
+    _block.reset();
     state = ListenerState(status: _connecting, last: state.last);
     logInfo('listener', 'restart');
     try {
@@ -877,11 +935,33 @@ class ListenerNotifier extends Notifier<ListenerState> {
     _listen(session);
   }
 
+  /// One failed connection, with LEPIC's [reason]: whether this network now blocks the relay
+  /// ([RelayBlockWatch]). Over Tor it is not this network's doing, so never.
+  bool _blockedBy(String reason) {
+    final overTor =
+        ref.exists(phoneTorProvider) &&
+        torWay(TorRoute.epicbox, phoneTorState(ref.read(phoneTorProvider))) ==
+            TorWay.overTor;
+    if (overTor) {
+      _block.reset();
+      return false;
+    }
+    final was = state.blocked;
+    if (!_block.failed(reason)) return false;
+    final config = ref.read(walletConfigProvider);
+    if (config != null) {
+      blockedRelays.add(EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort));
+    }
+    if (!was) logWarn('listener', 'this network blocks the relay (refused handshake): $reason');
+    return true;
+  }
+
   void _onEvent(ListenerEvent event) {
     switch (event.kind) {
       case ListenerEventKind.connected:
         if (!state.connected) logInfo('listener', 'epicbox subscribed');
         _down = false;
+        _block.reset();
         state = ListenerState(connected: true, last: state.last);
       case ListenerEventKind.disconnected:
         // LEPIC sends one per failed attempt, between its backoff waits.
@@ -897,6 +977,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
         _down = true;
         state = ListenerState(
           lost: true,
+          blocked: _blockedBy(reason),
           status: 'Reconnecting to the relay: ${event.message}',
           last: state.last,
         );
@@ -917,6 +998,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
           connected: state.connected,
           lost: state.lost,
           stopped: state.stopped,
+          blocked: state.blocked,
           status: state.status,
           last: event,
         );

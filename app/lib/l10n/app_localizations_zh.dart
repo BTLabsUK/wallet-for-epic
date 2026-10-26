@@ -413,7 +413,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorHistoryDamaged => '此交易记录备份已损坏。';
 
   @override
-  String get errorHistoryOtherWallet => '此交易记录备份属于另一个钱包。';
+  String get errorHistoryOtherWallet => '此文件属于另一个钱包。只有用同一助记词恢复的钱包才能打开它。';
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
@@ -707,6 +707,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsNotConfirmedYet => '尚未确认';
 
   @override
+  String get txWaitNoNewBlock => '正在等待下一个区块被挖出。';
+
+  @override
+  String get txWaitNotInBlock => '尚未进入区块，可能仍在发往网络的途中。';
+
+  @override
   String get txDetailsStuckBody => '网络尚未接受这笔付款。重新广播是安全的，同一笔付款不会被执行两次。';
 
   @override
@@ -745,7 +751,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '发送方可能已经广播了这笔付款。钱包会先询问节点，只取消网络中没有的付款。如果发送方之后广播，付款仍会到账。';
 
   @override
-  String get txDetailsCancelSendBody => '取消这笔付款并解锁其资金？仅在接收方尚未完成时这样做。';
+  String get txDetailsCancelSendBody => '没有你的钱包，接收方的钱包无法完成这笔付款。取消会释放你的币。';
 
   @override
   String get txDetailsCancelKeep => '保留';
@@ -946,6 +952,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyBackupSaveDialogTitle => '保存交易记录';
 
   @override
+  String get importWarnTitle => '导入之前';
+
+  @override
+  String get importWarnEarly => '这是一个新应用的早期版本。';
+
+  @override
+  String get importWarnReads => '导入只会读取你的旧钱包和文件，绝不会删除或更改它们。';
+
+  @override
+  String get importWarnBackup => '继续之前，请确认每个钱包都有备份：它的助记词，以及你保留的钱包文件。';
+
+  @override
+  String get importWarnRisk => '导入的风险由你自行承担，我们对任何损失不负责任。';
+
+  @override
+  String get importWarnAck => '每个钱包我都有备份';
+
+  @override
   String get historyBackupOpenDialogTitle => '打开交易记录备份';
 
   @override
@@ -972,7 +996,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyBackupExportTitle => '导出交易记录备份';
 
   @override
-  String get historyBackupExportNote => '交易记录备份包含截至目前的付款。有新付款后请重新导出。';
+  String get historyBackupExportNote => '备份包含截至目前的全部内容。有新付款或更改后请重新导出。';
 
   @override
   String get historyBackupCsvTitle => '导出 CSV';
@@ -985,7 +1009,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyBackupCsvConfirm => '导出 CSV';
 
   @override
-  String get historyBackupImportedTitle => '已导入交易记录备份';
+  String get historyBackupImportedTitle => '已导入备份';
 
   @override
   String historyBackupImportFailed(String reason) {
@@ -994,262 +1018,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get historyBackupImportNothingNew => '备份中没有新内容。';
-
-  @override
-  String historyBackupImportMerged(int merged) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    return '$_temp0。';
-  }
-
-  @override
-  String historyBackupImportAdded(int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    return '$_temp0。';
-  }
-
-  @override
-  String historyBackupImportMergedAdded(int merged, int added) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportSkipped(int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    return '$_temp0。';
-  }
-
-  @override
-  String historyBackupImportMergedSkipped(int merged, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportAddedSkipped(int added, int skipped) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkipped(
-    int merged,
-    int added,
-    int skipped,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    return '$_temp0，$_temp1，$_temp2。';
-  }
-
-  @override
-  String historyBackupImportContacts(int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0。';
-  }
-
-  @override
-  String historyBackupImportMergedContacts(int merged, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportAddedContacts(int added, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportMergedAddedContacts(
-    int merged,
-    int added,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1，$_temp2。';
-  }
-
-  @override
-  String historyBackupImportSkippedContacts(int skipped, int contacts) {
-    String _temp0 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1。';
-  }
-
-  @override
-  String historyBackupImportMergedSkippedContacts(
-    int merged,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1，$_temp2。';
-  }
-
-  @override
-  String historyBackupImportAddedSkippedContacts(
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1，$_temp2。';
-  }
-
-  @override
-  String historyBackupImportMergedAddedSkippedContacts(
-    int merged,
-    int added,
-    int skipped,
-    int contacts,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      merged,
-      locale: localeName,
-      other: '$merged 笔付款已恢复详情',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      added,
-      locale: localeName,
-      other: '已添加 $added 笔较早的付款',
-    );
-    String _temp2 = intl.Intl.pluralLogic(
-      skipped,
-      locale: localeName,
-      other: '$skipped 条记录已存在',
-    );
-    String _temp3 = intl.Intl.pluralLogic(
-      contacts,
-      locale: localeName,
-      other: '已添加 $contacts 个联系人',
-    );
-    return '$_temp0，$_temp1，$_temp2，$_temp3。';
-  }
 
   @override
   String get homeLockTooltip => '锁定钱包';
@@ -1545,6 +1313,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statusEpicboxOffline => 'Epicbox 未连接';
 
   @override
+  String get statusEpicboxBlocked => 'Epicbox 被拦截';
+
+  @override
+  String epicboxBlockedBody(String host) {
+    return '此网络拦截了 $host。可能是网络过滤所致。请尝试其他 Epicbox 服务器或专用 DNS。';
+  }
+
+  @override
+  String epicboxSwitchTo(String host) {
+    return '切换到 $host';
+  }
+
+  @override
+  String get netStatusBlocked => '被拦截';
+
+  @override
   String statusNodeTestNetwork(String network) {
     return '$network，测试币';
   }
@@ -1797,7 +1581,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String issuedWithdrawBody(String payer) {
-    return '$payer 将无法再支付它。此操作无法撤销。';
+    return '$payer 将无法再支付它。尚未支付任何款项，因此没有币被移动。此操作无法撤销。';
   }
 
   @override
@@ -2074,7 +1858,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restorePhraseLabel => '助记词';
 
   @override
-  String get restorePhraseHelper => '全部单词（12 至 24 个），以空格分隔。';
+  String get restorePhraseHelper => '全部单词（12、15、18、21 或 24 个），以空格分隔。';
 
   @override
   String get restoreStartHeading => '从何处开始扫描';
@@ -2127,7 +1911,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreOpenWallet => '打开钱包';
 
   @override
-  String get restoreRescanLater => '你之后可以在“设置”中进行完整的重新扫描。';
+  String get restoreUnfinishedTitle => '恢复尚未完成';
+
+  @override
+  String get restoreUnfinishedRunning => '正在从区块 0 开始查找此钱包的资金。完成后即可接收和发送。';
+
+  @override
+  String get restoreUnfinishedOffline => '关闭离线模式后扫描会继续。';
+
+  @override
+  String get restoreUnfinishedFailed => '扫描已中断，将自动重试。扫描完成前无法接收和发送。';
+
+  @override
+  String get errorRestoreScanRequired => '恢复尚未完成。主页上显示的扫描结束后即可接收和发送。';
+
+  @override
+  String get restoreScanStop => '停止';
+
+  @override
+  String get restoreScanScreenOn => '扫描期间屏幕保持常亮。';
+
+  @override
+  String get restoreScanStopped => '已停止。要等此扫描完成后才能接收和发送；扫描会在主页继续。';
+
+  @override
+  String get restoreScanUnfinished =>
+      '扫描在结束前中断。要等它完成后才能接收和发送：可在此重试，或打开钱包，扫描会在主页继续。';
+
+  @override
+  String get restoreFinishOnHome =>
+      '已找到所选起点之后的资金。现在从区块 0 开始的扫描会在主页完成恢复，结束后即可接收和发送。';
+
+  @override
+  String get unlockDatabaseRebuilt =>
+      '钱包数据库已损坏，并已根据助记词重建。扫描会找回资金；付款详情、备注和标签只能从交易记录备份中找回。';
+
+  @override
+  String get restoreRebuiltImportText => '交易记录备份可找回交易记录、联系人、账单和设置。';
+
+  @override
+  String get restoreReplaceLead =>
+      '此助记词恢复的钱包将取代这部手机上的钱包。在助记词核对无误并确认替换之前，不会有任何更改。';
+
+  @override
+  String get restoreReplacePinReason => '输入 PIN 码以替换此钱包。恢复后的钱包沿用此 PIN 码。';
+
+  @override
+  String restorePhraseUnknownWord(int position, String word) {
+    return '第 $position 个单词“$word”不在词表中。';
+  }
+
+  @override
+  String restorePhraseWordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '此助记词有 $count 个单词。助记词应为 12、15、18、21 或 24 个单词。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restorePhraseChecksum => '每个单词都在词表中，但助记词校验不通过。有单词错误或顺序不对。';
+
+  @override
+  String deleteFailedNotice(String error) {
+    return '钱包未删除。$error请解锁后在“设置”中重试。';
+  }
 
   @override
   String get restoreDoneIconLabel => '完成';
@@ -2137,7 +1987,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      '区块链上保存着你的余额，但不包含付款对象、手续费和备注。如果你曾从这个钱包导出交易记录备份，现在导入即可找回这些信息。它就是你分享或保存到旧手机以外的 .wfeh 文件。';
+      '助记词已找回余额。交易记录备份可找回这个钱包的交易记录、联系人、账单和设置。如果你曾导出过，现在就导入：它就是你分享或保存到旧手机以外的那个文件。';
 
   @override
   String get restoreImportButton => '导入交易记录备份';
@@ -2161,7 +2011,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get firstRunRestore => '用助记词恢复';
 
   @override
-  String get settingsRestoreReplaces => '用助记词恢复会替换此钱包：先删除此钱包，然后输入要恢复的钱包的助记词。';
+  String get settingsRestoreReplaces => '此钱包将被删除，由所输入助记词对应的钱包取代，PIN 码保持不变。';
 
   @override
   String get firstRunSecuring => '正在保护你的钱包…';
@@ -2790,10 +2640,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodReceiveQrLine => '接受付款，再用同样的方式显示你的回复。';
 
   @override
-  String get receiveQrTitle => '就在发送方身边？';
+  String get receiveQrTitle => '就在对方手机旁边？';
 
   @override
-  String get receiveQrBody => '扫描发送方手机上的二维码，接受付款，再显示你的回复。';
+  String get receiveQrBody => '扫描对方屏幕上的付款并显示你的回复，或者请求一个金额，显示成二维码让对方扫描。';
 
   @override
   String get txQrLine => '面对面付款或收款，用屏幕上的二维码。';
@@ -4832,9 +4682,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '以明文 HTTP 发送到另一台设备。途中任何人都能读取这笔交易。https:// 地址是加密的。';
 
   @override
-  String get sendCancelPossibleWhileWaiting => '在付款等待对方期间可以操作。';
-
-  @override
   String get receiveEpicboxCaption => '念出地址时，核对前六位和后六位字符。';
 
   @override
@@ -5112,7 +4959,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskInvIssuerWithdrawBody(String payer) {
-    return '$payer 将无法再支付它。';
+    return '$payer 将无法再支付它。尚未支付任何款项，因此没有币被移动。';
   }
 
   @override
@@ -5638,7 +5485,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsNotificationsHint =>
-      '在应用关闭时，有付款或账单到达会通知你。使用 BT Labs 的 Epicbox 和 Google 的通知服务；消息只用来唤醒应用，不含金额、发送方或地址。Tor 开启时关闭，因为注册会暴露手机的地址。';
+      '实验性功能：可能变化或出错。在应用关闭时，有付款或账单到达会通知你。使用 BT Labs 的 Epicbox 和 Google 的通知服务；消息只用来唤醒应用，不含金额、发送方或地址。Tor 开启时关闭，因为注册会暴露手机的地址。';
 
   @override
   String get settingsPushPaused => 'Tor 开启时已暂停';
@@ -5667,9 +5514,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pushNoticeOff => '通知已关闭';
-
-  @override
-  String get pushNoticeAvailable => '通知可在设置 › 高级中开启。';
 
   @override
   String get torWayOver => '经由 Tor';
@@ -5938,8 +5782,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskErrProofHistoryNone => '旧文件夹中没有交易记录；扫描会恢复余额';
 
   @override
-  String get deskErrProofHistoryOld =>
-      '无法读取 Epic Wallet 5.3 及更早版本的交易记录；扫描会恢复余额';
+  String get deskErrProofHistoryOld => '交易记录为旧版数据库格式，无法读取；扫描会恢复余额';
 
   @override
   String get deskErrProofHistoryBusy => '交易记录未导入：旧钱包正在运行。下次解锁时会导入';
@@ -8619,7 +8462,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '发往 $who 的 $amount EPIC。锁定的金额会退回余额。如果接收方已经完成了这笔交易，它仍可能被确认。';
+    return '发往 $who 的 $amount EPIC。没有你的钱包，接收方的钱包无法完成它：锁定的金额会退回余额。';
   }
 
   @override
@@ -8965,7 +8808,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOnbSameWallet => '钱包';
 
   @override
-  String get deskOnbSameNote => '“打开”会要求输入该钱包的密码。“取消”会把助记词保留在输入框中。';
+  String get deskOnbSameNote =>
+      '“打开”会要求输入该钱包的密码。“设置新密码”会用此助记词替换密码。“取消”会把助记词保留在输入框中。';
 
   @override
   String get deskOnbSameOpen => '打开';
@@ -10328,7 +10172,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetBackupExportHint =>
-      '包含付款及其详情和联系人，只有使用同一助记词的钱包才能打开此文件。仅凭助记词只能恢复余额，无法恢复这些记录。';
+      '交易记录、联系人、账单和设置，存在只有持这个助记词的钱包才能打开的文件里。助记词本身只找回余额，找不回这些。';
 
   @override
   String get deskSetBackupExporting => '正在导出…';
@@ -10341,7 +10185,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetBackupImportHint =>
-      '把本钱包的备份合并到“活动”中。不会删除任何内容；同一文件导入两次不会有变化。';
+      '从备份找回这个钱包的交易记录、联系人、账单和设置。不会删除任何内容；同一文件导入两次不会有变化。';
 
   @override
   String get deskSetBackupImportButton => '导入…';
@@ -10380,28 +10224,29 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskSetBackupInFileSub => '谁付了什么、手续费、备注、Slate ID';
+  String get deskSetBackupInFileSub => '谁付了什么、手续费、备注和标签；账单；设置';
 
   @override
   String get deskSetBackupNotIn => '不包含';
 
   @override
-  String get deskSetBackupNotInValue => '密钥、助记词、密码';
+  String get deskSetBackupNotInValue => '助记词、密钥、密码';
 
   @override
   String get deskSetBackupOpensWith => '可打开的钱包';
 
   @override
-  String get deskSetBackupOpensWithValue => '本钱包，或用其助记词恢复的钱包';
+  String get deskSetBackupOpensWithValue => '这个钱包，或用它的助记词恢复的钱包';
 
   @override
   String get deskSetBackupFile => '文件';
 
   @override
-  String get deskSetBackupFileNote => '文件包含截至目前的付款。有新付款后请再次导出。';
+  String get deskSetBackupFileNote => '文件包含截至目前的全部内容。有新付款或更改后请重新导出。';
 
   @override
-  String get deskSetBackupExportDesc => '包含本钱包的付款、详情和联系人的文件。只有使用同一助记词的钱包才能打开它。';
+  String get deskSetBackupExportDesc =>
+      '包含这个钱包的交易记录、联系人、账单和设置的文件。它无法单独恢复钱包：先用助记词恢复，再导入此文件。';
 
   @override
   String get deskSetBackupSaved => '已保存';
@@ -10426,27 +10271,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetBackupOpenDialogTitle => '打开交易记录备份';
 
   @override
-  String get deskSetBackupDetailsRestored => '已恢复详情';
-
-  @override
-  String get deskSetBackupDetailsRestoredSub => '已有的付款找回了对方、手续费或备注';
-
-  @override
-  String get deskSetBackupOlderAdded => '已添加较早的付款';
-
-  @override
-  String get deskSetBackupOlderAddedSub => '已不在列表中；显示为“来自备份”';
-
-  @override
-  String get deskSetBackupContactsAdded => '已添加联系人';
-
-  @override
-  String get deskSetBackupAlreadyHere => '已存在';
-
-  @override
-  String get deskSetBackupUnchanged => '未改动';
-
-  @override
   String get deskSetBackupNothingNew => '没有新内容';
 
   @override
@@ -10469,14 +10293,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetBackupBringsBack => '可找回';
 
   @override
-  String get deskSetBackupBringsBackValue => '已有付款的付款人、手续费和备注；列表中丢失的较早付款；联系人';
+  String get deskSetBackupBringsBackValue => '付款详情和备注、列表中丢失的较早付款、联系人、账单和设置';
 
   @override
   String get deskSetBackupNeeds => '需要';
 
   @override
   String deskSetBackupNeedsValue(String network) {
-    return '来自本钱包（同一助记词）的文件，网络为 $network';
+    return '这个钱包（同一助记词）在$network上导出的文件。请先用助记词恢复钱包。';
   }
 
   @override
@@ -10490,7 +10314,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetBackupImportDesc =>
-      '把本钱包的交易记录备份合并到“活动”中。不会删除任何内容，同一文件导入两次也不会有变化。';
+      '找回这个钱包的交易记录、联系人、账单和设置。不会删除任何内容，同一文件导入两次也不会有变化。';
 
   @override
   String get deskSetBackupSaveCsvDialogTitle => '将付款保存为 CSV';
@@ -12473,10 +12297,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskTxThisWallet => '此钱包';
 
   @override
-  String get deskErrOldLinks => '此钱包的文件夹中含有链接；请手动复制它，或用助记词恢复。';
+  String get deskErrOldLinks => '此钱包的文件夹中含有链接，因此不会导入。请用助记词恢复。';
 
   @override
-  String get deskErrOldIncomplete => '无法完整读取此钱包的文件夹；请手动复制它，或用助记词恢复。';
+  String get deskErrOldIncomplete => '无法完整读取此钱包的文件夹，因此不会导入。请用助记词恢复。';
 
   @override
   String get deskErrOldSeedTooLarge => 'wallet.seed 文件太大，不可能是钱包种子文件。';
@@ -13617,9 +13441,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskSetupSkipSave => '不保存并继续';
-
-  @override
   String get deskSetupResumeLead => '上次设置未完成。钱包通过 Epic 节点读取区块链并发送交易。';
 
   @override
@@ -13935,6 +13756,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pairRelayUnreachableTor => '无法通过 Tor 连接中继。手动发送你的回复？';
+
+  @override
+  String get pairNoRelay => '无法连接任何配对中继。请改用邀请链接配对。';
+
+  @override
+  String get pairRelaysBlocked => '此网络拦截了配对中继。可能是网络过滤所致。请改用邀请链接配对。';
 
   @override
   String get pairByHandTitle => '手动发送';
@@ -15021,14 +14848,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairYourNamePlaceholder => '你的名字';
 
   @override
-  String get restoreDone => '历史已恢复。';
-
-  @override
-  String restoreDoneBody(int payments, int contacts, int pairings) {
-    return '已恢复 $payments 笔付款、$contacts 个联系人和 $pairings 个配对。';
-  }
-
-  @override
   String get deskConPickForPairing => '配对将添加到你选择的联系人。';
 
   @override
@@ -15368,4 +15187,610 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskInvIssuerToAnyone => '开给持有此文件的任何人的账单';
+
+  @override
+  String deskOnbImportRelayTitle(String name) {
+    return '$name 的 Epicbox 服务器';
+  }
+
+  @override
+  String deskOnbImportRelayLead(String old) {
+    return '旧应用通过 $old 接收。保存了此钱包地址的人会发送到那里。';
+  }
+
+  @override
+  String deskOnbImportRelayKeep(String old) {
+    return '保留 $old';
+  }
+
+  @override
+  String get deskOnbImportRelayKeepHint => '地址保持不变。该服务器会加入 Epicbox 列表并用于此钱包。';
+
+  @override
+  String deskOnbImportRelayApp(String current) {
+    return '使用 $current';
+  }
+
+  @override
+  String get deskOnbImportRelayAppHint => '地址会改变。持有旧地址的发送方需要新地址；发到旧地址的付款不会到达。';
+
+  @override
+  String get deskOnbImportUnlockOld => '用旧密码解锁。';
+
+  @override
+  String get deskOnbImportUnlockNew => '用在此设置的新密码解锁。';
+
+  @override
+  String get deskOnbWelcomeOtherApps => '来自 Stack Wallet 或 Epic Pay：请用助记词恢复。';
+
+  @override
+  String get deskOnbImportCloseFirstWindows =>
+      '导入前请先关闭旧版 Epic Wallet。在 Windows 上无法检查它是否仍在运行。';
+
+  @override
+  String get deskSetRecvEpicboxOwnHint =>
+      '此钱包有自己的 Epicbox 服务器，保留自旧应用。此处的更改只适用于此钱包。';
+
+  @override
+  String get deskErrRestoreScanRequired => '恢复尚未完成。区块链扫描结束后即可接收和发送。';
+
+  @override
+  String get deskSetupSkip => '跳过设置';
+
+  @override
+  String get deskOvRestoreTitle => '恢复尚未完成';
+
+  @override
+  String get deskOvRestoreRunning =>
+      '正在从第一个区块开始在链上查找此钱包的资金。已收到的 EPIC 会随查找逐步显示；扫描完成后即可接收和发送。';
+
+  @override
+  String deskOvRestoreAfterHeight(String height) {
+    return '区块 $height 之后的资金已找到。更早的区块仍在检查中，完成后即可接收和发送。';
+  }
+
+  @override
+  String get deskOvRestoreWaiting => '扫描正在等待网络。';
+
+  @override
+  String get deskOvRestoreFailed => '扫描在结束前中断。扫描完成前无法接收和发送。';
+
+  @override
+  String get deskOvRestoreProgress => '恢复扫描进度';
+
+  @override
+  String get deskSetRescanRestoreRunning =>
+      '恢复扫描正在进行：从第一个区块开始读取链。扫描完成后才能重新核对余额。';
+
+  @override
+  String get deskSetRescanStartHeading => '从哪里开始';
+
+  @override
+  String get deskSetRescanRecent => '最近的区块';
+
+  @override
+  String get deskSetRescanRecentHint => '从最后扫描的区块往前 100 个区块开始。发送失败或余额看起来不对时足够。';
+
+  @override
+  String get deskSetRescanFromHeight => '从某个区块高度开始';
+
+  @override
+  String get deskSetRescanHeightInvalid => '请输入 1 或更大的区块高度。';
+
+  @override
+  String get deskSetRescanWholeChain => '整条链';
+
+  @override
+  String get deskSetRescanWholeChainHint => '从第一个区块开始。能找到全部，但耗时很长。也会完成未完成的恢复。';
+
+  @override
+  String get deskOnbForgotLink => '忘记密码？';
+
+  @override
+  String get deskOnbForgotTitle => '设置新密码';
+
+  @override
+  String deskOnbForgotLead(String name) {
+    return '用 $name 的助记词替换其密码。交易记录、备注和标签保留，无需扫描。';
+  }
+
+  @override
+  String get deskOnbForgotPasswordLead => '助记词核对无误。请设置在这台电脑上解锁此钱包的新密码。';
+
+  @override
+  String get deskOnbForgotSet => '设置密码';
+
+  @override
+  String deskOnbForgotOtherWallet(String name) {
+    return '此助记词属于另一个钱包，不属于 $name。没有做任何更改。';
+  }
+
+  @override
+  String get deskOnbSameNewPassword => '设置新密码';
+
+  @override
+  String get deskSetupSkipKeeps => '跳过将保持节点和 Epicbox 设置不变。';
+
+  @override
+  String deskSetupMarkNotCleared(String reason) {
+    return '无法将设置标记为已完成：$reason。下次启动时可能会再次显示；“跳过设置”可直接离开。';
+  }
+
+  @override
+  String get deskOvRestoredImportTitle => '找回记录和设置？';
+
+  @override
+  String get deskOvRestoredImportBody =>
+      '助记词已找回余额。从这个钱包导出的交易记录备份可找回交易记录、联系人、账单和设置：即保存在旧电脑以外的那个文件。';
+
+  @override
+  String get deskOvRestoredImportButton => '导入交易记录备份';
+
+  @override
+  String get deskOvRestoredImportLater => '以后可在“设置 › 此钱包 › 备份”中导入。';
+
+  @override
+  String get deskOnbRestoreNameLabel => '钱包名称（可选）';
+
+  @override
+  String deskOnbRestoreNameHelp(int number) {
+    return '显示在解锁界面和侧栏中。不填则名为“Wallet $number”。';
+  }
+
+  @override
+  String get deskOnbForgotNoCheck => '此钱包的文件无法确认该助记词，因此密码保持不变。';
+
+  @override
+  String deskOnbForgotRestoreHint(String name) {
+    return '请改为用助记词恢复：$name 会从列表中移除，其文件仍保留在这台电脑上。';
+  }
+
+  @override
+  String get deskOnbForgotRestoreInstead => '用助记词恢复';
+
+  @override
+  String get qrShowTitleRequest => '付款请求';
+
+  @override
+  String qrShowSubRequest(String amount) {
+    return '$amount，来自你身边的手机';
+  }
+
+  @override
+  String get qrHiddenBodyRequest => '谁扫到，谁就能支付这个请求。只给付款的人看。';
+
+  @override
+  String get qrStatusRequestHidden => '把它给付款的人看。';
+
+  @override
+  String get qrStatusRequestShowing => '等待对方扫描并批准。然后扫描对方的回复。';
+
+  @override
+  String qrSemanticsRequest(String state) {
+    return '付款请求二维码，$state';
+  }
+
+  @override
+  String qrShowSubPaid(String amount) {
+    return '发给请求 $amount 的一方';
+  }
+
+  @override
+  String get qrHiddenBodyPaid => '只给发出付款请求的手机看。只有那个钱包能使用它。';
+
+  @override
+  String get qrStatusPaidHidden => '把它给请求方看。';
+
+  @override
+  String get qrStatusPaidShowing => '等待对方扫描并广播。';
+
+  @override
+  String get qrStatusPaid => '已付款。';
+
+  @override
+  String get reqToQr => '显示为二维码给身边的手机';
+
+  @override
+  String reqQrSummary(String amount) {
+    return '谁扫到二维码，谁就能支付 $amount。在这里扫描对方的回复即可完成。请求在 24 小时后过期。';
+  }
+
+  @override
+  String get reqShowQr => '显示为二维码';
+
+  @override
+  String get receiveQrRequest => '请求金额';
+
+  @override
+  String get reqQrPaidTitle => '已付款';
+
+  @override
+  String reqQrPaidHeadline(String amount) {
+    return '$amount 已付款并广播到网络。';
+  }
+
+  @override
+  String get reqQrNew => '新请求';
+
+  @override
+  String get reqQrAlreadyPaid =>
+      '此请求已付款。这部手机没有被扣款：它的付款会保持锁定，直到对方在交易记录中取消，或一天后过期。';
+
+  @override
+  String get reqFromQrTitle => '来自二维码的付款请求';
+
+  @override
+  String get reqFromQrWarn =>
+      '不是来自已配对的联系人。二维码中没有任何信息说明是谁发出的：只向你面前的人或店铺付款，并核对金额。';
+
+  @override
+  String get reqQrMessageLabel => '二维码中的留言';
+
+  @override
+  String get reqApproveShowAnswer => '批准并显示回复';
+
+  @override
+  String get reqQrAnswerTitle => '已批准';
+
+  @override
+  String get reqQrAnswerLead => '请求方扫描回复后广播付款。在此之前，它会在交易记录中显示为“等待接收方”。';
+
+  @override
+  String get reqExpired => '此请求已过期。请对方重新发起。未付款。';
+
+  @override
+  String get reqOtherChain => '此请求属于另一个 Epic 网络，或者它的时限与本网络不符。未付款。';
+
+  @override
+  String get reqQrOpenNote => '在 账单 › 已发送 中保留 24 小时，之后过期。';
+
+  @override
+  String get reqQrWrongReply => '此回复属于另一个请求。请扫描针对这个请求的回复。';
+
+  @override
+  String get backupFileHolds => '此文件包含这个钱包的交易记录、联系人、账单和设置。';
+
+  @override
+  String get backupFileNoPhrase => '它不包含助记词，也无法单独恢复钱包。';
+
+  @override
+  String get backupFileRestoreOrder => '恢复时：先输入助记词，再导入此文件。';
+
+  @override
+  String get backupImportLead => '找回这个钱包的交易记录、联系人、账单和设置。请先用助记词恢复钱包。';
+
+  @override
+  String backupRestoredSummary(String items) {
+    return '已恢复：$items。';
+  }
+
+  @override
+  String get backupListSeparator => '、';
+
+  @override
+  String get backupListLastSeparator => '和';
+
+  @override
+  String backupRestoredPayments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 笔付款',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredNotes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 条备注',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredLabels(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 个标签',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredContacts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 个联系人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredStars(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 个星标联系人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredPairings(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 个配对',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupRestoredInvoices(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 张账单',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupRestoredSettings => '设置';
+
+  @override
+  String get backupRestoredWalletName => '钱包名称';
+
+  @override
+  String backupRestoredAlreadyHere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 条记录已存在。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupSettingsTitle => '使用此备份中的设置？';
+
+  @override
+  String backupSettingsBody(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '这里有 $n 项设置与备份不同。',
+    );
+    return '$_temp0备份的其余内容已导入。';
+  }
+
+  @override
+  String get backupSettingsUseBackup => '使用备份的';
+
+  @override
+  String get backupSettingsKeepMine => '保留我的';
+
+  @override
+  String get backupFromOtherWallet => '此文件属于另一个钱包。只有用同一助记词恢复的钱包才能打开它。';
+
+  @override
+  String get deskEpicboxBlockedWord => '被拦截';
+
+  @override
+  String deskEpicboxBlockedText(String host) {
+    return '此网络拦截了 $host。可能是网络过滤所致。请尝试其他 Epicbox 服务器或专用 DNS。';
+  }
+
+  @override
+  String deskEpicboxBlockedSwitch(String host) {
+    return '切换到 $host';
+  }
+
+  @override
+  String get deskSlotNow => '当前';
+
+  @override
+  String get deskSlotHelp => '帮助';
+
+  @override
+  String get deskSlotOffline => '离线模式';
+
+  @override
+  String get deskSlotOfflineDetail => '不收发任何内容';
+
+  @override
+  String get deskSlotScanning => '正在扫描区块链';
+
+  @override
+  String get deskSlotScanWaits => '扫描正在等待网络';
+
+  @override
+  String get deskSlotScanStopped => '扫描已停止';
+
+  @override
+  String get deskSlotTryAgain => '重试';
+
+  @override
+  String get deskSlotSending => '正在发送付款';
+
+  @override
+  String get deskSlotPaymentOut => '付款途中';
+
+  @override
+  String get deskSlotPaymentIn => '付款到账中';
+
+  @override
+  String get deskSlotPaymentsOut => '付款途中';
+
+  @override
+  String get deskSlotPaymentsMoving => '付款确认中';
+
+  @override
+  String deskSlotOf(String done, String needed) {
+    return '$done/$needed';
+  }
+
+  @override
+  String get deskSlotWaitingBlock => '等待区块';
+
+  @override
+  String get deskSlotRequests => '新请求';
+
+  @override
+  String get deskSlotNodeStarting => '本地节点正在启动';
+
+  @override
+  String get deskSlotNodeSyncing => '本地节点正在同步';
+
+  @override
+  String deskSlotUpdateDot(String version) {
+    return '有可用更新 $version。显示该更新。';
+  }
+
+  @override
+  String get deskSlotOpenAdvanced => '打开高级设置';
+
+  @override
+  String get deskSlotOpenRecheck => '打开重新核对余额';
+
+  @override
+  String get deskSlotOpenSend => '打开发送';
+
+  @override
+  String get deskSlotOpenActivity => '在活动中打开';
+
+  @override
+  String get deskSlotOpenInvoices => '打开账单';
+
+  @override
+  String deskBarMenu(String app) {
+    return '$app 菜单';
+  }
+
+  @override
+  String get deskBarLock => '锁定钱包';
+
+  @override
+  String get deskBarShortcuts => '键盘快捷键';
+
+  @override
+  String deskBarAbout(String app) {
+    return '关于 $app';
+  }
+
+  @override
+  String get deskBarQuit => '退出';
+
+  @override
+  String get deskBarWalletsHere => '此电脑上的钱包';
+
+  @override
+  String get deskBarAddWallet => '添加钱包';
+
+  @override
+  String get deskBarWalletSettings => '钱包设置';
+
+  @override
+  String get deskBarStatus => '连接状态';
+
+  @override
+  String get deskBarMinimise => '最小化';
+
+  @override
+  String get deskBarMaximise => '最大化';
+
+  @override
+  String get deskBarRestore => '还原';
+
+  @override
+  String get deskBarClose => '关闭';
+
+  @override
+  String get deskBarSendRunningTitle => '正在发送一笔付款';
+
+  @override
+  String get deskBarSendRunningBody => '现在关闭会使这笔付款的结果无法确定。发送完成后，钱包可以自动关闭。';
+
+  @override
+  String get deskBarKeepOpen => '保持打开';
+
+  @override
+  String get deskBarCloseAfterSend => '完成后关闭';
+
+  @override
+  String get deskBarClosesAfterSend => '发送完成后关闭';
+
+  @override
+  String get deskBarClosing => '正在关闭';
+
+  @override
+  String get deskBarKeyBack => '后退';
+
+  @override
+  String get deskBarKeyForward => '前进';
+
+  @override
+  String get deskBarKeyClose => '关闭菜单或对话框';
+
+  @override
+  String get deskBarKeySubmit => '执行表单的主要操作';
+
+  @override
+  String get deskBarKeyList => '此列表';
+
+  @override
+  String get deskBarCopyBuild => '复制构建信息';
+
+  @override
+  String get deskBarBuildCopied => '已复制构建信息';
+
+  @override
+  String deskBarBuildTip(String version, String commit) {
+    return '版本 $version，提交 $commit。点击可复制构建信息。';
+  }
+
+  @override
+  String deskBarBuildTipRebuild(String version, String rebuild, String commit) {
+    return '版本 $version，重建 $rebuild，提交 $commit。点击可复制构建信息。';
+  }
+
+  @override
+  String deskBarBuildTipDev(String version) {
+    return '版本 $version。开发版本。点击可复制构建信息。';
+  }
+
+  @override
+  String get deskBarKeyMenu => '打开应用菜单';
+
+  @override
+  String get txDetailsCancelRequestBody =>
+      '对方持有你已签名的付款，在这些币被再次花出之前仍可能将其广播。在这里取消会释放你的币。';
+
+  @override
+  String get cancelMoreInHelp => '详见帮助';
+
+  @override
+  String get cancelNoteSendWaiting => '尚未发到网络：取消会释放你的币。';
+
+  @override
+  String get cancelNoteNotPosted => '尚未进入网络：取消会释放你的币。钱包会先检查网络。';
+
+  @override
+  String get cancelNoteDirectFailed => '接收方没有收到任何内容：取消会释放你的币。';
+
+  @override
+  String get cancelNoteRequestPaid => '对方持有你已签名的付款，仍可能将其广播。在这里取消会释放你的币。';
+
+  @override
+  String get cancelNoteRequestWithdraw => '尚未支付任何款项：撤回不会移动任何币。';
+
+  @override
+  String deskTxCancelNotPostedBody(String amount, String who) {
+    return '发往 $who 的 $amount EPIC。两个钱包都已签名，但网络尚未接受它。钱包会先询问节点，如果网络已有这笔付款则拒绝；否则锁定的金额会退回余额。';
+  }
 }

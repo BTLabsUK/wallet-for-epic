@@ -16,7 +16,9 @@ import '../../settings.dart' show autoLockDefault;
 import '../../smart_outputs.dart' show smartOutputsDefault;
 import '../../ui/send_screen.dart' show normalizeAmountText;
 import '../../recipient.dart' show RecipientKind, parseRecipient;
+import '../../network.dart' show EpicboxRelay;
 import '../../relay_directory.dart' show ServerIcon;
+import '../../watch_mode.dart' show BlockWait;
 
 export '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, SendOptions, txLabelMaxLength, txTransports;
 export '../../relay_directory.dart' show ServerIcon;
@@ -277,6 +279,7 @@ class Tx {
     this.manualEditedAt,
     this.senderPosted = false,
     this.pairingId,
+    this.blockWait = BlockWait.none,
   });
 
   final int id;
@@ -362,6 +365,10 @@ class Tx {
   /// only: never shown as received before the chain confirms it.
   final bool senderPosted;
 
+  /// Why a payment past its watch window is still not in a block (watch_mode.dart), for the
+  /// note in its details.
+  final BlockWait blockWait;
+
   /// The pairing the payment was exchanged with (the core's `TxEntry.pairingId`): it
   /// went through the contact's mailbox, or as a file sealed to it; null for any other.
   final String? pairingId;
@@ -443,6 +450,7 @@ class Tx {
       manualEditedAt: manual.isEmpty ? null : (editedAtUnix == null ? manualEditedAt : DateTime.fromMillisecondsSinceEpoch(editedAtUnix * 1000)),
       senderPosted: senderPosted,
       pairingId: pairingId,
+      blockWait: blockWait,
     );
   }
 
@@ -605,8 +613,12 @@ class ServiceStatus {
     this.torIncluded = true,
     this.torSlowStart = false,
     this.epicboxViaTor = false,
+    this.epicboxBlocked = false,
+    this.epicboxInstead,
+    this.epicboxOwn = false,
     this.syncProgress,
     this.scanning = false,
+    this.restoreScan,
     this.lastUpdate,
     this.notice,
   });
@@ -654,16 +666,54 @@ class ServiceStatus {
   /// means "Connecting via Tor".
   final bool epicboxViaTor;
 
+  /// This network ends the TLS handshake with [epicbox] twice in a row (relay_block.dart): the
+  /// relay is up, a filter on the way answers for it. Steady until a connection, a stop or a
+  /// switch of relay; the state line says it and offers [epicboxInstead]. Direct only.
+  final bool epicboxBlocked;
+
+  /// The relay to offer while [epicboxBlocked] (relayInstead); null when none is left.
+  final EpicboxRelay? epicboxInstead;
+
+  /// The open wallet has its own Epicbox server (an import that kept the older app's): a
+  /// change in Settings applies to this wallet only.
+  final bool epicboxOwn;
+
   /// 0..1 while the wallet scans; null when idle.
   final double? syncProgress;
 
   /// A chain scan runs: the first one after a restore, or Recheck balance. Auto-lock waits for
   /// it, or an idle computer would stop a restore at every lock and never finish it.
   final bool scanning;
+
+  /// The scan a restore or a rebuilt database still owes: null once the core says the scan
+  /// from block 0 finished. Receiving and sending wait for it.
+  final RestoreScan? restoreScan;
   final DateTime? lastUpdate;
 
   /// A one-line state the wallet is in, e.g. a database being rebuilt; null when none.
   final String? notice;
+}
+
+/// Where the scan a restore owes stands ([ServiceStatus.restoreScan]): it runs (or is about to),
+/// it waits for the network (Offline, or the node does not answer), or it stopped with an error
+/// or did not finish and waits for Try again ([DeskWalletApi.syncNow]).
+enum RestoreScanState { running, waiting, failed }
+
+@immutable
+class RestoreScan {
+  const RestoreScan(this.state, {this.percent, this.fromHeight, this.offline = false});
+
+  final RestoreScanState state;
+
+  /// 0 to 100 while it runs and the core has said how far; null otherwise.
+  final int? percent;
+
+  /// The height typed at Restore, while the scan from block 0 the core still owes runs after the
+  /// scan from it ended (copy: "Funds after block N are in"); null otherwise.
+  final int? fromHeight;
+
+  /// It waits because Offline mode is on (not for a node that does not answer).
+  final bool offline;
 }
 
 /// Why the HTTP listener is down: kept structured so every language words it ([httpProblemText]).
@@ -690,6 +740,10 @@ String torStatusLine(AppLocalizations l, ServiceStatus s) {
 
 /// New wallet passwords must have at least this many characters (LEPIC refuses shorter ones).
 const int minPasswordLength = 8;
+
+/// Whether [password] is long enough for a new wallet: counted in characters (runes), as the
+/// core counts them, so four emoji are four characters, not eight (R26).
+bool passwordLongEnough(String password) => password.runes.length >= minPasswordLength;
 
 /// One step of a rescan: the core's message and, when it gives one, the percentage.
 /// [finished] is set on the last step of a scan that ran to its end (not on a stopped one),
@@ -724,7 +778,11 @@ class ScanCounts {
 /// and the Overview reminder.
 @immutable
 class HistoryBackupState {
-  const HistoryBackupState({this.lastExport, this.unbacked = 0, this.reminder, this.payments = 0, this.contacts = 0, this.network = 'mainnet'});
+  const HistoryBackupState({this.lastExport, this.unbacked = 0, this.reminder, this.payments = 0, this.contacts = 0, this.network = 'mainnet', this.importOffer = false});
+
+  /// A wallet restored from its phrase that has not answered "Import a history backup?" yet
+  /// (R13): Overview offers the import, or Not now.
+  final bool importOffer;
 
   /// The last export saved; null: never.
   final DateTime? lastExport;
@@ -755,6 +813,13 @@ class HistoryImport {
     this.replaced = 0,
     this.pairingsAdded = 0,
     this.pairingsOtherDevice = 0,
+    this.notesAdded = 0,
+    this.labelsAdded = 0,
+    this.detailsAdded = 0,
+    this.invoicesAdded = 0,
+    this.starsAdded = 0,
+    this.walletName,
+    this.settings,
   });
 
   /// Payments already here that got details back.
@@ -782,7 +847,36 @@ class HistoryImport {
   final int pairingsAdded;
   final int pairingsOtherDevice;
 
-  bool get nothingNew => merged == 0 && added == 0 && contactsAdded == 0 && replaced == 0 && pairingsAdded == 0;
+  /// Notes, labels, and a scan-found payment's sender or method the file filled in where this
+  /// wallet had none.
+  final int notesAdded;
+  final int labelsAdded;
+  final int detailsAdded;
+
+  /// Invoices (issued or paid) whose outcome the file brought back.
+  final int invoicesAdded;
+
+  /// Contacts this wallet starred again.
+  final int starsAdded;
+
+  /// The wallet's name the file carries; [planDeskBackupSettings] offers it.
+  final String? walletName;
+
+  /// The settings the file carries (`backup_settings.dart`), null for a file without any;
+  /// [planDeskBackupSettings] plans them.
+  final Map<String, Object?>? settings;
+
+  bool get nothingNew =>
+      merged == 0 &&
+      added == 0 &&
+      contactsAdded == 0 &&
+      replaced == 0 &&
+      pairingsAdded == 0 &&
+      notesAdded == 0 &&
+      labelsAdded == 0 &&
+      detailsAdded == 0 &&
+      invoicesAdded == 0 &&
+      starsAdded == 0;
 }
 
 /// Why a history backup file was refused.
@@ -829,12 +923,12 @@ class HistoryFileError implements Exception {
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx})
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false})
     : message = text(englishStrings),
       _text = text;
 
@@ -845,6 +939,13 @@ class DeskError implements Exception {
   /// The message in [l]'s language; English for an error made with a plain [message].
   String text(AppLocalizations l) => _text?.call(l) ?? message;
   final bool wrongPassword;
+
+  /// Forgot password: the phrase is not this wallet's (another wallet's, or no phrase at all).
+  final bool wrongPhrase;
+
+  /// Forgot password: the wallet's files cannot confirm any phrase (no database it used, or a
+  /// damaged one), so nothing changed; a restore from the phrase is the way out.
+  final bool resetUnverifiable;
 
   /// A restore whose phrase belongs to this listed wallet: nothing was made. The restore
   /// flow offers to open it instead.
@@ -911,6 +1012,7 @@ class DeskSettings {
     this.newLookSeen = false,
     this.internetGuideSeen = false,
     this.tourSeen = false,
+    this.importWarningSeen = false,
     this.useStatusSite = true,
     this.advanced = AdvancedPrefs.none,
     this.payments = PaymentPrefs.defaults,
@@ -972,6 +1074,10 @@ class DeskSettings {
   /// The tour was shown once (opened, closed or skipped): it does not open by itself again.
   final bool tourSeen;
 
+  /// The warning before the first import of wallets or files was acknowledged; the dialog
+  /// shows once per install.
+  final bool importWarningSeen;
+
   /// Settings › Privacy: server health and node lists from status.btlabs.uk (`statusSite`).
   /// Off, only the servers themselves are asked.
   final bool useStatusSite;
@@ -1001,6 +1107,7 @@ class DeskSettings {
     bool? newLookSeen,
     bool? internetGuideSeen,
     bool? tourSeen,
+    bool? importWarningSeen,
     bool? useStatusSite,
     AdvancedPrefs? advanced,
     PaymentPrefs? payments,
@@ -1024,6 +1131,7 @@ class DeskSettings {
     newLookSeen: newLookSeen ?? this.newLookSeen,
     internetGuideSeen: internetGuideSeen ?? this.internetGuideSeen,
     tourSeen: tourSeen ?? this.tourSeen,
+    importWarningSeen: importWarningSeen ?? this.importWarningSeen,
     useStatusSite: useStatusSite ?? this.useStatusSite,
     payments: payments ?? this.payments,
     advanced: advanced ?? this.advanced,
@@ -1235,10 +1343,20 @@ class ImportProof {
 /// A wallet the import made: listed, selected, its history due from a scan at the first unlock.
 @immutable
 class ImportedWallet {
-  const ImportedWallet({required this.id, required this.name, required this.proof});
+  const ImportedWallet({required this.id, required this.name, required this.proof, this.oldRelay, this.appRelay = '', this.newPassword = false});
 
   /// The new wallet's list id ([WalletEntry.id]).
   final String id;
   final String name;
   final List<ImportProof> proof;
+
+  /// The older app's Epicbox server (`host`, or `host:port` off 443) when it is not the app's:
+  /// the wallet keeps it unless [DeskWalletApi.keepOldRelay] says otherwise. Null: same server.
+  final String? oldRelay;
+
+  /// The app's Epicbox server, the other choice.
+  final String appRelay;
+
+  /// The old password was too short and the wallet got the new one typed in the wizard.
+  final bool newPassword;
 }

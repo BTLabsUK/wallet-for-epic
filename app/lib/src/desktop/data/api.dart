@@ -6,7 +6,9 @@ library;
 import 'dart:typed_data';
 
 import '../../pairing_api.dart';
+import '../../server_list.dart' show ServerList;
 
+import 'backup_settings_desk.dart' show DeskBackupSettings;
 import 'http_address.dart';
 import 'invoices.dart';
 import 'models.dart';
@@ -105,6 +107,18 @@ abstract interface class DeskWalletApi {
   /// before the password step, so a phrase already here opens that wallet instead.
   Future<WalletEntry?> walletWithPhrase(List<String> words);
 
+  /// Forgot password (R4): [phrase] must be wallet [id]'s own recovery phrase; then its
+  /// password becomes [newPassword]. The history, notes and labels stay, and nothing is scanned
+  /// again. An open [id] is locked first (the core changes only a closed wallet). Another
+  /// wallet's phrase throws a [DeskError] and changes nothing; a remembered password of [id]
+  /// is forgotten.
+  Future<void> resetPassword(String id, {required List<String> phrase, required String newPassword});
+
+  /// Whether [phrase] is wallet [id]'s, by the fingerprint the list keeps; null when the list
+  /// has none for it (the core decides at [resetPassword]). Forgot password asks before the
+  /// password step.
+  Future<bool?> phraseIsOf(String id, List<String> phrase);
+
   /// Restores a wallet from [phrase]. A phrase [walletWithPhrase] knows throws a [DeskError]
   /// with [DeskError.sameWallet] set and makes nothing.
   Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight});
@@ -126,6 +140,13 @@ abstract interface class DeskWalletApi {
   /// [minPasswordLength] characters ([DeskError.newPasswordNeeded] otherwise). A wrong
   /// [oldPassword] throws [DeskError.wrongPassword] and makes nothing.
   Future<ImportedWallet> importOldWallet(String id, {required String oldPassword, String? newPassword});
+
+  /// R12: whether the wallet [id] this run imported keeps the older app's Epicbox server
+  /// ([ImportedWallet.oldRelay]) as its own, which keeps its address; it does from the import
+  /// on. Keep puts the server in the Epicbox list; false goes back to the app's server (a new
+  /// address) and takes the server out of the list again when the import put it there. The
+  /// app's own server and list defaults never change.
+  Future<void> keepOldRelay(String id, {required bool keep});
 
   /// Deletes the wallets this run imported. Old folders are unchanged.
   Future<void> cancelImport();
@@ -287,7 +308,9 @@ abstract interface class DeskWalletApi {
   /// Scans the chain again, with progress; the stream ends when the scan does, after the
   /// balance is brought up to date. [deleteUnconfirmed] also cancels unconfirmed
   /// transactions and unlocks their coins (only when [DeskFeatures.rescanRepair]).
-  Stream<ScanStep> rescan({bool deleteUnconfirmed = false});
+  /// [startHeight]: from that block (0: the whole chain); null from a little before the last
+  /// scan's end, or from block 0 while a restore's scan is owed ([ServiceStatus.restoreScan]).
+  Stream<ScanStep> rescan({bool deleteUnconfirmed = false, BigInt? startHeight});
 
   /// Ends a running [rescan] at the core's next page; its stream then ends without a
   /// finished step.
@@ -339,11 +362,26 @@ abstract interface class DeskWalletApi {
   /// [note]. Each null or blank value clears that field. Throws a [DeskError] for any other row.
   Future<void> setTxDetails(String key, {String? counterparty, String? transport, String? note});
 
+  /// The open wallet's settings for its history backup, now and as a fresh install has them,
+  /// in the backup map's form (`backup_settings_desk.dart`); [exportHistory] seals `mine`.
+  Future<DeskBackupSettings> backupSettings();
+
+  /// After a history import: the open wallet's own items from the backup. [nodeList] and
+  /// [relayList] merge into this network's lists (nothing in them is dropped); [ownRelay]
+  /// (when given) becomes the wallet's own Epicbox server, null for the app's, saved for its
+  /// next open (`useEpicbox` moves it now); the seed contacts in [seedsDeleted] are recorded
+  /// as deleted, and one still as the app wrote it is deleted again.
+  Future<void> restoreBackupItems({ServerList? nodeList, ServerList? relayList, ({String? relay})? ownRelay, List<String>? seedsDeleted});
+
   /// Records an export saved at [when], with what it held.
   Future<void> markHistoryExported(DateTime when);
 
   /// "Not now" on the reminder, at [when].
   Future<void> dismissHistoryReminder(DateTime when);
+
+  /// "Not now" on the restored wallet's import offer ([HistoryBackupState.importOffer]); an
+  /// import that went in answers it too.
+  Future<void> dismissHistoryImportOffer();
 
   // Invoices over Epicbox (docs/invoices/flow.md on plan/invoices; types in invoices.dart).
   // Everything shows only when [supportsInvoices].
