@@ -216,7 +216,7 @@
   "@histConflictTitle": {
     "description": "Title of the sheet shown when a history backup has other values than the ones the user entered."
   },
-  "histConflictLead": "{n, plural, =1{The backup has other details for 1 payment you described. Yours are kept unless you choose otherwise.} other{The backup has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}",
+  "histConflictLead": "{n, plural, =1{The file has other details for 1 payment you described. Yours are kept unless you choose otherwise.} other{The file has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}",
   "@histConflictLead": {
     "description": "Lead of the Details differ sheet; n is the number of payments. The user picks per value, Mine is chosen at first.",
     "placeholders": {
@@ -229,7 +229,7 @@
   "@histConflictMine": {
     "description": "Choice card: the value entered on this phone."
   },
-  "histConflictBackup": "Backup",
+  "histConflictBackup": "File",
   "@histConflictBackup": {
     "description": "Choice card: the value in the backup file."
   },
@@ -288,7 +288,7 @@
   "@txStatusCancelled": {
     "description": "Status chip of a cancelled payment."
   },
-  "txStatusFromBackup": "From backup, status unknown",
+  "txStatusFromBackup": "Imported, status unknown",
   "@txStatusFromBackup": {
     "description": "Status chip of a pending payment imported from a history backup, which this wallet cannot follow up."
   },
@@ -532,14 +532,14 @@
     "description": "A scan of the blockchain for the wallet's funds failed. Summary in front of a technical detail in English."
   },
   "errorUnexpected": "Unexpected error. Please try again.",
-  "errorHistoryNotOurs": "This is not a history file exported by this app.",
+  "errorHistoryNotOurs": "This is not a wallet data file from this app.",
   "@errorHistoryNotOurs": {
     "description": "Importing a payment-history backup file (.wfeh) failed."
   },
-  "errorHistoryNewer": "This history file was made by a newer version of the app.",
-  "errorHistoryDamaged": "This history file is damaged.",
+  "errorHistoryNewer": "This wallet data file was made by a newer version of the app.",
+  "errorHistoryDamaged": "This wallet data file is damaged.",
   "errorHistoryOtherWallet": "This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.",
-  "errorHistoryOtherNetwork": "This history file is from {fileNetwork}, but this wallet is on {walletNetwork}.",
+  "errorHistoryOtherNetwork": "This wallet data file is from {fileNetwork}, but this wallet is on {walletNetwork}.",
   "@errorHistoryOtherNetwork": {
     "description": "Network names stay as given (Mainnet, Floonet, Usernet).",
     "placeholders": {
@@ -609,6 +609,14 @@
     }
   },
   "scanComplete": "Scan complete",
+  "scanResuming": "Resuming the scan",
+  "@scanResuming": {
+    "description": "Progress line of a paused scan of the blockchain when the app is open again, until it reports progress beyond where it stopped."
+  },
+  "scanResumedNotice": "The scan paused while the app was in the background. It goes on from where it stopped.",
+  "@scanResumedNotice": {
+    "description": "Notice when the app is open again after a scan of the blockchain paused in the background (Android cuts a background app's network); the scan goes on from its last stored page."
+  },
   "languageSetting": "Language",
   "@languageSetting": {
     "description": "Settings row that picks the app's language."
@@ -763,7 +771,7 @@
   "@txDetailsCancelledIncoming": {
     "description": "Payment details, status explanation of a cancelled receive. 'Posts' means the sender publishes it to the network; the wallet keeps looking for it with no end date, so it still arrives whenever that happens."
   },
-  "txDetailsFromBackup": "This payment comes from a history backup and was not finished when the backup was made. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.",
+  "txDetailsFromBackup": "This payment was imported from a wallet data file and was not finished when that file was exported. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.",
   "@txDetailsFromBackup": {
     "description": "Payment details, status explanation of an unfinished payment imported from a history backup file."
   },
@@ -873,7 +881,7 @@
   "@txDetailsReleaseTitle": {
     "description": "Title of the dialog that confirms releasing the funds of a refused send."
   },
-  "txDetailsReleaseBody": "Use this only if the payment will never confirm. If it still does, you may see a wrong balance until you rescan.",
+  "txDetailsReleaseBody": "Use this only if the payment will never confirm. If it still does, the balance may be wrong until you recheck it (Recheck balance).",
   "@txDetailsReleaseBody": {
     "description": "Release dialog text. Rescan means scanning the blockchain for the wallet's funds again."
   },
@@ -978,7 +986,7 @@
   "@txDetailsNoteDialogTitle": {
     "description": "Title of the dialog that edits the payment's note."
   },
-  "txDetailsNoteHelper": "Only on this device and in your history backups.",
+  "txDetailsNoteHelper": "Only on this device and in your exported wallet data.",
   "@txDetailsNoteHelper": {
     "description": "Helper text under the note field: where the note is stored."
   },
@@ -1071,11 +1079,11 @@
   "@txDetailsLocalId": {
     "description": "Label: the payment's number in this wallet's own records."
   },
-  "txDetailsSourceRestored": "Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import a history backup to restore them.",
+  "txDetailsSourceRestored": "Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import wallet data to restore them.",
   "@txDetailsSourceRestored": {
     "description": "Note on a payment the wallet found by scanning the blockchain after a restore."
   },
-  "txDetailsSourceImported": "Imported from a history backup. This wallet has no record of its own for it, so its status may be out of date.",
+  "txDetailsSourceImported": "Imported from a wallet data file. This wallet has no record of its own for it, so its status may be out of date.",
   "@txDetailsSourceImported": {
     "description": "Note on a payment that came from a history backup file."
   },
@@ -1157,7 +1165,7 @@
       }
     }
   },
-  "historyBackupSaveDialogTitle": "Save payment history",
+  "historyBackupSaveDialogTitle": "Save wallet data",
   "@historyBackupSaveDialogTitle": {
     "description": "Title of the system save dialog for a payment-history file (desktop only)."
   },
@@ -1185,11 +1193,11 @@
   "@importWarnAck": {
     "description": "Label of the checkbox the user ticks before Continue is enabled in the import warning."
   },
-  "historyBackupOpenDialogTitle": "Open history backup",
+  "historyBackupOpenDialogTitle": "Open wallet data file",
   "@historyBackupOpenDialogTitle": {
     "description": "Title of the system file picker for a payment-history backup (desktop only)."
   },
-  "historyBackupFileTooLarge": "That file is too large to be a backup.",
+  "historyBackupFileTooLarge": "That file is too large to be a wallet data file.",
   "@historyBackupFileTooLarge": {
     "description": "Import error: the picked file is far larger than a history backup."
   },
@@ -1219,11 +1227,11 @@
       }
     }
   },
-  "historyBackupExportTitle": "Export history backup",
+  "historyBackupExportTitle": "Export wallet data",
   "@historyBackupExportTitle": {
     "description": "Title of the sheet that hands over the encrypted payment-history backup file."
   },
-  "historyBackupExportNote": "The backup holds everything up to now. Export again after new payments or changes.",
+  "historyBackupExportNote": "The file holds everything up to now. Export again after new payments or changes.",
   "@historyBackupExportNote": {
     "description": "Text in the export sheet under its title."
   },
@@ -1231,7 +1239,7 @@
   "@historyBackupCsvTitle": {
     "description": "Title of the warning dialog and of the sheet that hands over the payment list as a CSV spreadsheet file."
   },
-  "historyBackupCsvWarning": "The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export history backup for that.",
+  "historyBackupCsvWarning": "The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export wallet data for that.",
   "@historyBackupCsvWarning": {
     "description": "Warning before a CSV export. Export history backup is the name of the settings row that makes the encrypted backup: use the same words as there."
   },
@@ -1239,11 +1247,11 @@
   "@historyBackupCsvConfirm": {
     "description": "Button in the CSV warning dialog that goes ahead with the export."
   },
-  "historyBackupImportedTitle": "Backup imported",
+  "historyBackupImportedTitle": "Wallet data imported",
   "@historyBackupImportedTitle": {
     "description": "Title of the dialog with the result of a history backup import."
   },
-  "historyBackupImportFailed": "Could not import the history backup. {reason}",
+  "historyBackupImportFailed": "Could not import the wallet data. {reason}",
   "@historyBackupImportFailed": {
     "description": "Error notice when a history backup could not be imported; reason is the error, a whole sentence.",
     "placeholders": {
@@ -1253,7 +1261,7 @@
       }
     }
   },
-  "historyBackupImportNothingNew": "The backup held nothing new.",
+  "historyBackupImportNothingNew": "The file held nothing new.",
   "@historyBackupImportNothingNew": {
     "description": "Import result when the backup added nothing."
   },
@@ -1509,7 +1517,7 @@
   "@homeBackupCardDismiss": {
     "description": "Tooltip of the close button that hides the recovery phrase card for good."
   },
-  "homeHistoryNotBackedUp": "{count, plural, =1{1 payment is not in a history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are not in a history backup. A restore from your recovery phrase brings back only your balance.}}",
+  "homeHistoryNotBackedUp": "{count, plural, =1{1 payment is not in your exported wallet data. A restore from your recovery phrase brings back only your balance.} other{{count} payments are not in your exported wallet data. A restore from your recovery phrase brings back only your balance.}}",
   "@homeHistoryNotBackedUp": {
     "description": "Card on home before the first history backup. A history backup is a file with the payment list, notes and contacts; a restore from the recovery phrase (the 12 or 24 words) finds the funds but not that list.",
     "placeholders": {
@@ -1518,7 +1526,7 @@
       }
     }
   },
-  "homeHistoryChangedSinceBackup": "{count, plural, =1{1 payment is new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.}}",
+  "homeHistoryChangedSinceBackup": "{count, plural, =1{1 payment is new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.} other{{count} payments are new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.}}",
   "@homeHistoryChangedSinceBackup": {
     "description": "Card on home when payments changed after the last history backup (a file with the payment list, notes and contacts).",
     "placeholders": {
@@ -1531,7 +1539,7 @@
   "@homeHistoryReminderNotNow": {
     "description": "Button that hides the history backup card for a week."
   },
-  "homeHistoryExportButton": "Export history backup",
+  "homeHistoryExportButton": "Export wallet data",
   "@homeHistoryExportButton": {
     "description": "Button on the history backup card that saves the backup file."
   },
@@ -2566,11 +2574,11 @@
   "@restoreFinishOnHome": {
     "description": "Restore done screen, only after a restore from a date or height: why Home shows a running scan."
   },
-  "unlockDatabaseRebuilt": "The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a history backup.",
+  "unlockDatabaseRebuilt": "The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a wallet data file.",
   "@unlockDatabaseRebuilt": {
     "description": "Persistent warning notice after an unlock found the wallet database damaged; the core rebuilt it and the app scans from block 0."
   },
-  "restoreRebuiltImportText": "A history backup brings back payment history, contacts, invoices and settings.",
+  "restoreRebuiltImportText": "A wallet data file brings back payment history, contacts, invoices and settings.",
   "@restoreRebuiltImportText": {
     "description": "Extra part of the Home card after a rebuilt database; buttons Import a history backup / Not now follow."
   },
@@ -2625,11 +2633,11 @@
     "description": "Screen-reader label of the check icon above 'Your wallet is restored'."
   },
   "restoreDoneTitle": "Your wallet is restored",
-  "restoreImportExplanation": "The recovery phrase brought back the balance. A history backup brings back this wallet's payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.",
+  "restoreImportExplanation": "The recovery phrase brought back the balance. A wallet data file brings back this wallet's payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.",
   "@restoreImportExplanation": {
     "description": "Offer to import a history backup on the phone restore screen, once the restore from the phrase is done."
   },
-  "restoreImportButton": "Import a history backup",
+  "restoreImportButton": "Import wallet data",
   "restoreImportNotNow": "Not now",
   "@restoreImportNotNow": {
     "description": "Button that skips the history import and opens the wallet."
@@ -3839,11 +3847,11 @@
   "@settingsLockWallet": {
     "description": "Settings row that closes the wallet until the PIN is entered again."
   },
-  "settingsSectionHistory": "Payment history",
+  "settingsSectionHistory": "Wallet data",
   "@settingsSectionHistory": {
     "description": "Section heading in settings. The help page refers to it by this name."
   },
-  "settingsExportHistory": "Export history backup",
+  "settingsExportHistory": "Export wallet data",
   "@settingsExportHistory": {
     "description": "Settings row: save an encrypted copy of payment notes, contacts and dates."
   },
@@ -3851,7 +3859,7 @@
   "@settingsExportCsv": {
     "description": "Settings row: save the payment history as a spreadsheet (CSV) file."
   },
-  "settingsImportHistory": "Import history backup",
+  "settingsImportHistory": "Import wallet data",
   "@settingsImportHistory": {
     "description": "Settings row: open a history backup file. The help page refers to it by this name."
   },
@@ -3879,7 +3887,7 @@
   "@settingsRescan": {
     "description": "Settings row: search the blockchain for the wallet's funds again."
   },
-  "settingsRescanFinished": "Rescan finished",
+  "settingsRescanFinished": "Balance rechecked",
   "@settingsRescanFinished": {
     "description": "Short notice."
   },
@@ -3916,7 +3924,7 @@
   "@settingsRescanHeightInvalid": {
     "description": "Error in the rescan dialog."
   },
-  "settingsRescanButton": "Rescan",
+  "settingsRescanButton": "Recheck",
   "@settingsRescanButton": {
     "description": "Button that starts the rescan."
   },
@@ -8113,7 +8121,7 @@
       }
     }
   },
-  "deskErrHistOtherWallet": "Another wallet's backup",
+  "deskErrHistOtherWallet": "Another wallet's data",
   "@deskErrHistOtherWallet": {
     "description": "Title of the notice when a history backup file was exported from a different wallet."
   },
@@ -8121,7 +8129,7 @@
   "@deskErrHistOtherChain": {
     "description": "Title of the notice when a history backup file is from another network (mainnet or the test network)."
   },
-  "deskErrHistNotOurs": "Not a history backup",
+  "deskErrHistNotOurs": "Not a wallet data file",
   "@deskErrHistNotOurs": {
     "description": "Title of the notice when a chosen file is not a history backup."
   },
@@ -11371,11 +11379,11 @@
   "@deskTxFoundScanTip": {
     "description": "Tooltip on a payment found by a scan of unknown kind."
   },
-  "deskTxBackupTip": "Added from a history backup.",
+  "deskTxBackupTip": "Added from a wallet data file.",
   "@deskTxBackupTip": {
     "description": "Tooltip on a payment that was added from a history backup file."
   },
-  "deskTxFromBackup": "From backup",
+  "deskTxFromBackup": "Imported",
   "@deskTxFromBackup": {
     "description": "Status and small line of a payment that came from a history backup. Activity table, narrow."
   },
@@ -11545,7 +11553,7 @@
   "@deskTxHiddenAmount": {
     "description": "Screen reader words for an amount hidden by the 'hide amounts' setting."
   },
-  "deskTxNowBackup": "From backup; the chain was not asked.",
+  "deskTxNowBackup": "Imported; the chain was not asked.",
   "@deskTxNowBackup": {
     "description": "Status line at the top of the transaction detail for a payment that came from a history backup."
   },
@@ -11623,7 +11631,7 @@
   "@deskTxHeadFoundOnChain": {
     "description": "Small line under the big amount on the transaction detail: the payment was found by a scan. Lower case."
   },
-  "deskTxHeadBackup": "added from a history backup",
+  "deskTxHeadBackup": "added from a wallet data file",
   "@deskTxHeadBackup": {
     "description": "Small line under the big amount on the transaction detail: the payment came from a history backup. Lower case."
   },
@@ -12157,10 +12165,6 @@
   "deskOnbRestoreSide": "Restore wallet",
   "@deskOnbRestoreSide": {
     "description": "Title above the step rail on the left of the restore pages and label of the primary button of the password step."
-  },
-  "deskOnbRestoreChoosePassword": "Choose a password",
-  "@deskOnbRestoreChoosePassword": {
-    "description": "Title of the password step of the restore flow."
   },
   "deskOnbRestorePasswordLead": "The {count}-word phrase checks out. Set the password that unlocks this wallet on this computer.",
   "@deskOnbRestorePasswordLead": {
@@ -14229,11 +14233,11 @@
   "@deskSetBackupWriteFailed": {
     "description": "Error in the Export dialogs when the file could not be saved, reason unknown."
   },
-  "deskSetBackupGroup": "Backup",
+  "deskSetBackupGroup": "Wallet data",
   "@deskSetBackupGroup": {
     "description": "Settings > This wallet: title of the Backup group of rows."
   },
-  "deskSetBackupExportTitle": "Export history backup",
+  "deskSetBackupExportTitle": "Export wallet data",
   "@deskSetBackupExportTitle": {
     "description": "Settings > Backup: row title, dialog title and the reminder button for exporting the history backup file."
   },
@@ -14249,11 +14253,11 @@
   "@deskSetBackupExportButton": {
     "description": "Settings > Backup: button that opens the export dialog. Short; the dots mean a dialog follows."
   },
-  "deskSetBackupImportTitle": "Import history backup",
+  "deskSetBackupImportTitle": "Import wallet data",
   "@deskSetBackupImportTitle": {
     "description": "Settings > Backup: row title and dialog title for importing a history backup file."
   },
-  "deskSetBackupImportHint": "Brings back this wallet’s payment history, contacts, invoices and settings from a backup. Nothing is removed; the same file twice changes nothing.",
+  "deskSetBackupImportHint": "Brings back this wallet’s payment history, contacts, invoices and settings from a wallet data file. Nothing is removed; the same file twice changes nothing.",
   "@deskSetBackupImportHint": {
     "description": "Settings > Backup: hint under the Import history backup row."
   },
@@ -14273,7 +14277,7 @@
   "@deskSetBackupCsvButton": {
     "description": "Settings > Backup: button that opens the CSV export dialog. Short."
   },
-  "deskSetBackupSaveDialogTitle": "Save payment history",
+  "deskSetBackupSaveDialogTitle": "Save wallet data",
   "@deskSetBackupSaveDialogTitle": {
     "description": "Title of the system Save dialog when exporting the history backup."
   },
@@ -14353,7 +14357,7 @@
   "@deskSetBackupSaveAs": {
     "description": "Export dialogs: button that opens the system Save dialog."
   },
-  "deskSetBackupOpenDialogTitle": "Open history backup",
+  "deskSetBackupOpenDialogTitle": "Open wallet data file",
   "@deskSetBackupOpenDialogTitle": {
     "description": "Title of the system Open dialog when importing a history backup."
   },
@@ -14506,11 +14510,11 @@
   "@deskSetBackupNotEncrypted": {
     "description": "Export CSV dialog: title of the warning notice."
   },
-  "deskSetBackupNotEncryptedBody": "Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; the history backup is for that.",
+  "deskSetBackupNotEncryptedBody": "Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; Export wallet data is for that.",
   "@deskSetBackupNotEncryptedBody": {
     "description": "Export CSV dialog: text of the warning notice."
   },
-  "deskSetBackupReminderNever": "{count, plural, one{1 payment is not in a history backup.} other{{count} payments are not in a history backup.}}",
+  "deskSetBackupReminderNever": "{count, plural, one{1 payment is not in your exported wallet data.} other{{count} payments are not in your exported wallet data.}}",
   "@deskSetBackupReminderNever": {
     "description": "Reminder on Overview when the history was never backed up. Count is the number of payments.",
     "placeholders": {
@@ -14519,7 +14523,7 @@
       }
     }
   },
-  "deskSetBackupReminderChanged": "{count, plural, one{1 payment is new or changed since the last history backup.} other{{count} payments are new or changed since the last history backup.}}",
+  "deskSetBackupReminderChanged": "{count, plural, one{1 payment is new or changed since the last wallet data export.} other{{count} payments are new or changed since the last wallet data export.}}",
   "@deskSetBackupReminderChanged": {
     "description": "Reminder on Overview when payments changed since the last history backup.",
     "placeholders": {
@@ -15661,9 +15665,14 @@
       }
     }
   },
-  "deskSetPeersRefreshed": "Refreshed every 10 s",
+  "deskSetPeersRefreshed": "Refreshed every {seconds} s",
   "@deskSetPeersRefreshed": {
-    "description": "Peers tab: note beside the summary."
+    "description": "Peers tab: note beside the summary. {seconds}: 10 for the built-in node, 15 for an own node.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "deskSetPeersBanned": "Banned",
   "@deskSetPeersBanned": {
@@ -16181,18 +16190,6 @@
       }
     }
   },
-  "deskSetRecvHeadStopped": "Stopped",
-  "@deskSetRecvHeadStopped": {
-    "description": "Settings > Receiving: state word at the right of a method group head when the method has stopped. Short."
-  },
-  "deskSetRecvHeadStarting": "Starting",
-  "@deskSetRecvHeadStarting": {
-    "description": "Settings > Receiving: state word at the right of a method group head while the method starts. Short."
-  },
-  "deskSetRecvEpicboxTitle": "Epicbox receiving",
-  "@deskSetRecvEpicboxTitle": {
-    "description": "Settings > Receiving: heading of the Epicbox group."
-  },
   "deskSetRecvEpicboxText": "Payments arrive via the Epicbox server, also while the wallet is closed.",
   "@deskSetRecvEpicboxText": {
     "description": "Settings > Receiving: text of the Epicbox receiving row."
@@ -16212,10 +16209,6 @@
   "deskSetRecvListNote": "State from status.btlabs.uk, checked every few minutes.",
   "@deskSetRecvListNote": {
     "description": "Epicbox server picker: footer under the list. status.btlabs.uk is a web address and stays."
-  },
-  "deskSetRecvHttpTitle": "Link · HTTP receiving",
-  "@deskSetRecvHttpTitle": {
-    "description": "Settings > Receiving: heading of the HTTP group."
   },
   "deskSetRecvHttpText": "Straight from another wallet at this computer’s web address, while this wallet is open.",
   "@deskSetRecvHttpText": {
@@ -17572,7 +17565,7 @@
   "@deskHistConflictTitle": {
     "description": "Title of the dialog shown when a history backup disagrees with what the user typed."
   },
-  "deskHistConflictLead": "{n, plural, one{The backup has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The backup has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}",
+  "deskHistConflictLead": "{n, plural, one{The file has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The file has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}",
   "@deskHistConflictLead": {
     "description": "Description of the Details differ dialog; n payments.",
     "placeholders": {
@@ -17586,7 +17579,7 @@
   "@deskHistConflictMine": {
     "description": "Choice card in the Details differ dialog: the value typed here."
   },
-  "deskHistConflictBackup": "Backup",
+  "deskHistConflictBackup": "File",
   "@deskHistConflictBackup": {
     "description": "Choice card in the Details differ dialog: the value in the backup file."
   },
@@ -18046,7 +18039,7 @@
   "@deskShellTorOnlyWaiting": {
     "description": "Sidebar status row while Tor only is on and Tor is not connected yet."
   },
-  "deskSetAcctAutoLockHint": "Locks the wallet after this long without a key press or mouse movement. Turn it off to lock only with Lock wallet.",
+  "deskSetAcctAutoLockHint": "Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it.",
   "@deskSetAcctAutoLockHint": {
     "description": "Settings › Account › Security: the hint of the Auto-lock row (a minutes choice and an on/off switch)."
   },
@@ -18768,10 +18761,6 @@
   "@deskSendToQrPayment": {
     "description": "Error under To on desktop Send when the pasted text is a part of an animated QR Payment code (ur:epic-slate/…), which only the phone app (Epic Cash Mobile) reads. 'QR Payment' is the method's name."
   },
-  "deskSetRecvTorTitle": "Link · Tor receiving",
-  "@deskSetRecvTorTitle": {
-    "description": "Head of the Link · Tor group on Settings › Transactions (shown while its switch is on)."
-  },
   "deskSetRecvTorText": "Straight from another wallet at this wallet’s Tor address, while it is open.",
   "@deskSetRecvTorText": {
     "description": "Description row of the Link · Tor group on Settings › Transactions."
@@ -19102,23 +19091,307 @@
   "@pairWhatTheyReceive": {
     "description": "Label above the share text preview."
   },
-  "pairShareText": "{name} wants to pair Epic Cash wallets with you. Expires {date}.\n\nOpen in Epic Cash:\n{link}",
-  "@pairShareText": {
-    "description": "The shared invite text. The link only; no code. {date} is the expiry date and time. The link stays LAST: a one-line field drops the line breaks, and text after the link would run into it.",
+  "contactsPairHint": "Pair with another wallet to seal payment files and invoices between the two.",
+  "@contactsPairHint": {
+    "description": "Contacts: one line above the list while no contact is paired (and in the empty state), with the How it works link"
+  },
+  "contactsPairLearn": "How it works",
+  "@contactsPairLearn": {
+    "description": "Text link at the end of the hint row (phone + desktop) → Help › Pairing › Three ways to pair; the row has no second Pair button"
+  },
+  "contactsPairTooltip": "Pair with another wallet",
+  "@contactsPairTooltip": {
+    "description": "Tooltip / semantics of the outlined Pair button in the phone app bar and the desktop page header; the visible label stays pairTitle “Pair”"
+  },
+  "pairBadgePending": "Pairing…",
+  "@pairBadgePending": {
+    "description": "EBadge (info, busy) on a contact row / page while an invite or reply attached to it is in flight"
+  },
+  "pairBadgePendingTip": "Invite sent or answered, not finished yet.",
+  "@pairBadgePendingTip": {
+    "description": "Tooltip of that badge"
+  },
+  "pairWaysLead": "Pair once. Payment files and invoices between the two wallets are then sealed.",
+  "@pairWaysLead": {
+    "description": "Pair screen lead (replaces the longer pairLead there)"
+  },
+  "pairWayWords": "Words",
+  "@pairWayWords": {
+    "description": "Option 1 title"
+  },
+  "pairWayAutomatic": "Automatic",
+  "@pairWayAutomatic": {
+    "description": "EBadge (info) beside “Words”"
+  },
+  "pairWayWordsHint": "Read five words to them. Both wallets must be online; the rest happens by itself.",
+  "@pairWayWordsHint": {
+    "description": "Option 1 line (the one line where they choose)"
+  },
+  "pairWayWordsInfo": "Both wallets must be online and reach an Epicbox relay. Your wallet posts the invite to the three built-in relays; theirs finds it from the five words. Afterwards, check the four words together.",
+  "@pairWayWordsInfo": {
+    "description": "ⓘ of option 1 (phone InfoSheet, desktop tooltip/InfoHint)"
+  },
+  "pairWayMessage": "Invite by message",
+  "@pairWayMessage": {
+    "description": "Option 2 title"
+  },
+  "pairWayMessageHint": "Send a link in any chat: Telegram, WhatsApp, SMS, email. No relay needed.",
+  "@pairWayMessageHint": {
+    "description": "Option 2 line"
+  },
+  "pairWayMessageInfo": "Three messages: your invite, their reply, your finish link. Copy each one when it arrives; the wallet finds it on the clipboard when you come back. Works when a relay is blocked or a wallet is offline.",
+  "@pairWayMessageInfo": {
+    "description": "ⓘ of option 2"
+  },
+  "pairWayInPersonDesk": "Their phone scans your code",
+  "@pairWayInPersonDesk": {
+    "description": "Option 3 line on the desktop (phone keeps pairInPersonHint)"
+  },
+  "pairGotInvite": "Got words or a link?",
+  "@pairGotInvite": {
+    "description": "Row below the three ways (the joiner’s door)"
+  },
+  "pairGotInviteHint": "Type the words, or paste the message they sent.",
+  "@pairGotInviteHint": {
+    "description": "Its line"
+  },
+  "pairHowItWorks": "How pairing works",
+  "@pairHowItWorks": {
+    "description": "Text link at the foot of the Pair screen → Help › Pairing"
+  },
+  "pairWordsBothOnline": "Both wallets must be online. The rest happens by itself.",
+  "@pairWordsBothOnline": {
+    "description": "Inviter’s words screen, under the five words"
+  },
+  "pairWordsWaiting": "Waiting for their wallet…",
+  "@pairWordsWaiting": {
+    "description": "Status line with a spinner while the invite waits"
+  },
+  "pairUseMessageInstead": "Invite by message instead",
+  "@pairUseMessageInstead": {
+    "description": "Button under pair-words-relay’s noRelay / relaysBlocked notice (inviter)"
+  },
+  "pairAskForMessage": "Ask them to invite you by message instead.",
+  "@pairAskForMessage": {
+    "description": "Joiner: words found nothing because no relay answers"
+  },
+  "pairStepInvite": "Invite",
+  "@pairStepInvite": {
+    "description": "Step strip, step 1"
+  },
+  "pairStepReply": "Reply",
+  "@pairStepReply": {
+    "description": "Step strip, step 2"
+  },
+  "pairStepFinish": "Finish link",
+  "@pairStepFinish": {
+    "description": "Step strip, step 3"
+  },
+  "pairStepWords": "Words",
+  "@pairStepWords": {
+    "description": "Step strip, step 4"
+  },
+  "pairStepOf": "Step {n} of 4: {step}",
+  "@pairStepOf": {
+    "description": "Semantics of the step strip",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "step": {
+        "type": "String",
+        "example": "Reply"
+      }
+    }
+  },
+  "pairMessageLead": "Send the invite in any chat. Their reply comes back the same way.",
+  "@pairMessageLead": {
+    "description": "Inviter, step 1 lead"
+  },
+  "pairInviteMessage": "Pair with me in Epic Cash: {link}",
+  "@pairInviteMessage": {
+    "description": "The shared/copied invite message (replaces pairShareText). Plain text, no web address",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairReplyMessage": "My reply to your Epic Cash pairing: {link}",
+  "@pairReplyMessage": {
+    "description": "The shared/copied reply message",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair-reply/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairFinishMessage": "Finish our Epic Cash pairing: {link}",
+  "@pairFinishMessage": {
+    "description": "The shared/copied finish message",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair-confirm/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairCopyMessage": "Copy message",
+  "@pairCopyMessage": {
+    "description": "Desktop primary button for all three messages (no share sheet on Linux/Windows)"
+  },
+  "pairMessageCopied": "Copied. Paste it in the chat.",
+  "@pairMessageCopied": {
+    "description": "Toast after Copy message"
+  },
+  "pairAwaitReplyTitle": "Waiting for the reply",
+  "@pairAwaitReplyTitle": {
+    "description": "Inviter, step 2 title"
+  },
+  "pairAwaitReplyBody": "When the reply arrives in the chat, copy it and come back. The wallet finds it.",
+  "@pairAwaitReplyBody": {
+    "description": "Inviter, step 2 body"
+  },
+  "pairByItself": "With a relay on both sides, this step also happens by itself.",
+  "@pairByItself": {
+    "description": "Small print on both waiting steps"
+  },
+  "pairPasteReply": "Paste reply",
+  "@pairPasteReply": {
+    "description": "Inviter, step 2 button (reads the clipboard on tap)"
+  },
+  "pairReplyTitle": "Send your reply",
+  "@pairReplyTitle": {
+    "description": "Joiner, step 2 title (after Pair on “Pair with Anna?”)"
+  },
+  "pairReplyLead": "Send this back to {name} in the same chat.",
+  "@pairReplyLead": {
+    "description": "Joiner, step 2 lead",
     "placeholders": {
       "name": {
         "type": "String",
         "example": "Anna"
-      },
-      "link": {
-        "type": "String",
-        "example": "epiccash://pair/1/eyJm…b71a"
-      },
-      "date": {
-        "type": "String",
-        "example": "26 Oct, 09:41"
       }
     }
+  },
+  "pairShareReply": "Share reply",
+  "@pairShareReply": {
+    "description": "Joiner, step 2 primary (phone)"
+  },
+  "pairAwaitFinishTitle": "Waiting for the finish link",
+  "@pairAwaitFinishTitle": {
+    "description": "Joiner, step 3 title"
+  },
+  "pairAwaitFinishBody": "{name}’s wallet makes it from your reply. Copy it when it arrives and come back.",
+  "@pairAwaitFinishBody": {
+    "description": "Joiner, step 3 body",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairPasteFinish": "Paste finish link",
+  "@pairPasteFinish": {
+    "description": "Joiner, step 3 button"
+  },
+  "pairFinishTitle": "Send the finish link",
+  "@pairFinishTitle": {
+    "description": "Inviter, step 3 title (opens by itself once the reply is in)"
+  },
+  "pairFinishLead": "One more message: {name}’s wallet needs it to show the words.",
+  "@pairFinishLead": {
+    "description": "Inviter, step 3 lead",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairShareFinish": "Share finish link",
+  "@pairShareFinish": {
+    "description": "Inviter, step 3 primary (phone)"
+  },
+  "pairFinishThenCheck": "Then check the words together.",
+  "@pairFinishThenCheck": {
+    "description": "Inviter, step 3, under the button; then Check the words (sasTitle)"
+  },
+  "pairClipTitle": "Pairing link found",
+  "@pairClipTitle": {
+    "description": "Title of the one-time offer (phone bottom sheet, desktop dialog)"
+  },
+  "pairClipInvite": "An invite from “{name}” is on the clipboard. Use it?",
+  "@pairClipInvite": {
+    "description": "Body for an invite (name read from the invite, shown as claimed)",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairClipReply": "A reply to your invite is on the clipboard. Use it?",
+  "@pairClipReply": {
+    "description": "Body for a reply (offered only while this wallet has an open invite)"
+  },
+  "pairClipFinish": "The finish link for your pairing is on the clipboard. Use it?",
+  "@pairClipFinish": {
+    "description": "Body for a finish link (offered only while this wallet waits for one)"
+  },
+  "pairClipCard": "A pairing code is on the clipboard. Use it?",
+  "@pairClipCard": {
+    "description": "Body for a card link (desktop face to face; offered only on the Pair screen)"
+  },
+  "pairClipUse": "Use it",
+  "@pairClipUse": {
+    "description": "Primary button of the offer (secondary: pairNotNow “Not now”)"
+  },
+  "pairAlreadyPaired": "Already paired with {name}.",
+  "@pairAlreadyPaired": {
+    "description": "Notice when a pasted/found reply or finish link belongs to a pairing that already finished (relay was faster)",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairReplyNotHere": "This reply answers an invite from another wallet.",
+  "@pairReplyNotHere": {
+    "description": "Error when a reply pasted by hand opens nothing here"
+  },
+  "helpPairWaysTitle": "Three ways to pair",
+  "@helpPairWaysTitle": {
+    "description": "New topic, second in Help › Pairing (id pairing-ways); the Pair screen’s “How pairing works” opens it"
+  },
+  "helpPairWaysShort": "Words when both wallets are online, a message in any chat, or in person.",
+  "@helpPairWaysShort": {
+    "description": "Topic summary"
+  },
+  "helpPairWaysP1": "**Words.** One wallet shows five words and posts a sealed invite to the three built-in relays: epicbox.epiccash.com, epicbox.stackwallet.com and the BT Labs relay. The other wallet types the words and finds it. Both wallets must be online and reach one of these relays.",
+  "@helpPairWaysP1": {
+    "description": "Paragraph"
+  },
+  "helpPairWaysP2": "**Invite by message.** Three messages in any chat: the invite, the reply, the finish link. No relay is needed, so this works when a network blocks Epicbox. Copy each message when it arrives; the wallet offers it when you come back.",
+  "@helpPairWaysP2": {
+    "description": "Paragraph"
+  },
+  "helpPairWaysP3": "**In person.** Each phone scans the other’s code. No network is used.",
+  "@helpPairWaysP3": {
+    "description": "Paragraph"
+  },
+  "helpPairWaysP4": "Whichever way, check the four words together at the end. They show that nobody changed the messages on the way.",
+  "@helpPairWaysP4": {
+    "description": "Paragraph"
+  },
+  "helpPairClipP": "The wallet reads the clipboard only while Pairing is on, only when it comes to the front or the Pair screen opens, and offers each link once. It never stores or logs what it reads.",
+  "@helpPairClipP": {
+    "description": "Paragraph (privacy)"
   },
   "pairShareWarning": "Anyone with this invite can pair as you until it expires. Send it only to the person you mean, then check the words together.",
   "@pairShareWarning": {
@@ -19359,6 +19632,58 @@
   "pairNoAnswerBody": "The invite may have been cancelled. Ask for a new one, or pair in person.",
   "@pairNoAnswerBody": {
     "description": "Outcome body."
+  },
+  "pairWaitingFinish": "Waiting for {name} to finish…",
+  "@pairWaitingFinish": {
+    "description": "Title on the answerer's wait for the inviter's confirmation.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairNotCompletedTitle": "Not completed",
+  "@pairNotCompletedTitle": {
+    "description": "Outcome on the answerer when the inviter's confirmation never came in time."
+  },
+  "pairNotCompletedBody": "{name}’s wallet did not finish the pairing in time. Nothing was kept. Try again.",
+  "@pairNotCompletedBody": {
+    "description": "Outcome body: the answerer's half was removed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairLateCheck": "Checking for a late answer…",
+  "@pairLateCheck": {
+    "description": "An invite past its time whose relay has not been checked since: a late answer may still be there."
+  },
+  "noticeUnpaired": "{name} removed the pairing. Payments through it no longer arrive.",
+  "@noticeUnpaired": {
+    "description": "Notice when a paired contact removed the pairing on its side and said so: payments through the pairing no longer arrive.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustRemovedBy": "Removed by {name}",
+  "@trustRemovedBy": {
+    "description": "Badge on a pairing the other side removed (it said so). Nothing sent through it arrives.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustRemovedShort": "Removed",
+  "@trustRemovedShort": {
+    "description": "Short badge on a pairing the other side removed, in lists."
   },
   "pairChangedTitle": "This invite was changed on the way",
   "@pairChangedTitle": {
@@ -20478,7 +20803,7 @@
   "@restoreUseContactsTitle": {
     "description": "Dialog on importing a backup whose pairings were used elsewhere (RFC 9.5)."
   },
-  "restoreUseContactsBody": "{count, plural, =1{1 pairing in this backup was used on another device. Your other device should stop using it.} other{{count} pairings in this backup were used on another device. Your other device should stop using them.}}",
+  "restoreUseContactsBody": "{count, plural, =1{1 pairing in this file was used on another device. Your other device should stop using it.} other{{count} pairings in this file were used on another device. Your other device should stop using them.}}",
   "@restoreUseContactsBody": {
     "description": "Dialog body.",
     "placeholders": {
@@ -20868,7 +21193,7 @@
   "@helpPairWhatStep1": {
     "description": "Topic 1 step."
   },
-  "helpPairWhatStep2": "In person: show your code, scan theirs. Online: send the invite, or read out the pairing words.",
+  "helpPairWhatStep2": "Choose a way: Words, Invite by message or In person.",
   "@helpPairWhatStep2": {
     "description": "Topic 1 step."
   },
@@ -20912,7 +21237,7 @@
   "@helpPairWordsShort": {
     "description": "Topic 3 lede."
   },
-  "helpPairWordsP1": "When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Enter link or words**; the field completes each name after a few letters. The words are good for 10 minutes.",
+  "helpPairWordsP1": "When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Got words or a link?**; the field completes each name after a few letters. The words are good for 10 minutes.",
   "@helpPairWordsP1": {
     "description": "Topic 3."
   },
@@ -20960,15 +21285,15 @@
   "@helpPairRestoreTitle": {
     "description": "Topic 5 title."
   },
-  "helpPairRestoreShort": "Restoring from the recovery phrase brings every pairing back with the history backup; without it, re-pairing finds the same keys.",
+  "helpPairRestoreShort": "Restoring from the recovery phrase brings every pairing back with the wallet data file; without it, re-pairing finds the same keys.",
   "@helpPairRestoreShort": {
     "description": "Topic 5 lede."
   },
-  "helpPairRestoreP1": "With the history backup, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.",
+  "helpPairRestoreP1": "With the wallet data file, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.",
   "@helpPairRestoreP1": {
     "description": "Topic 5."
   },
-  "helpPairRestoreP2": "Without the backup, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.",
+  "helpPairRestoreP2": "Without the file, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.",
   "@helpPairRestoreP2": {
     "description": "Help › Pairing › What a restore does, paragraph 2."
   },
@@ -20976,7 +21301,7 @@
   "@helpPairRestoreP3": {
     "description": "Topic 5."
   },
-  "helpPairRestoreP4": "Use a pairing on one device at a time. A backup restored on a second device asks before using the contacts there.",
+  "helpPairRestoreP4": "Use a pairing on one device at a time. Wallet data imported on a second device asks before using the contacts there.",
   "@helpPairRestoreP4": {
     "description": "Topic 5."
   },
@@ -21069,6 +21394,10 @@
         "example": "12"
       }
     }
+  },
+  "contactsExportHolds": "The file holds names, notes and addresses. No keys or pairings.",
+  "@contactsExportHolds": {
+    "description": "One line on the Export contacts sheet (phone) and dialog (desktop): what the contacts file holds and what it never holds."
   },
   "contactsImportTitle": "Import contacts?",
   "@contactsImportTitle": {
@@ -21618,30 +21947,17 @@
   "@deskOvRestoredImportTitle": {
     "description": "Title of the history-backup offer after the first unlock of a restored wallet."
   },
-  "deskOvRestoredImportBody": "The recovery phrase brought back the balance. A history backup exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.",
+  "deskOvRestoredImportBody": "The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.",
   "@deskOvRestoredImportBody": {
     "description": "Body of the offer."
   },
-  "deskOvRestoredImportButton": "Import a history backup",
+  "deskOvRestoredImportButton": "Import wallet data",
   "@deskOvRestoredImportButton": {
     "description": "Primary button; opens the Backup page's file chooser. Same text as the phone's restoreImportButton."
   },
-  "deskOvRestoredImportLater": "Later under Settings › This wallet › Backup.",
+  "deskOvRestoredImportLater": "Later under Settings › This wallet › Wallet data.",
   "@deskOvRestoredImportLater": {
     "description": "Small line under the buttons. Uses the page names deskSetFrameThisWallet and deskSetBackupGroup."
-  },
-  "deskOnbRestoreNameLabel": "Wallet name (optional)",
-  "@deskOnbRestoreNameLabel": {
-    "description": "Label of the name field on the Restore password step."
-  },
-  "deskOnbRestoreNameHelp": "Shown on Unlock and in the sidebar. Without one, the wallet is called Wallet {number}.",
-  "@deskOnbRestoreNameHelp": {
-    "description": "Helper under the name field; {number} is the next free default number. ⚠ Check the app's existing default-name string for the translated \"Wallet {n}\" form and reuse its wording.",
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
   },
   "deskOnbForgotNoCheck": "Nothing in this wallet's files can confirm the phrase, so the password stays.",
   "@deskOnbForgotNoCheck": {
@@ -21919,11 +22235,11 @@
       }
     }
   },
-  "backupSettingsTitle": "Use the settings from this backup?",
+  "backupSettingsTitle": "Use the settings from this file?",
   "@backupSettingsTitle": {
     "description": "Title of the one question an import asks when settings changed here differ from the backup."
   },
-  "backupSettingsBody": "{n, plural, =1{1 setting here differs from the backup.} other{{n} settings here differ from the backup.}} The rest of the backup is already imported.",
+  "backupSettingsBody": "{n, plural, =1{1 setting here differs from the file.} other{{n} settings here differ from the file.}} The rest of the file is already imported.",
   "@backupSettingsBody": {
     "description": "Text of the settings question: how many settings differ; everything else in the backup is already imported.",
     "placeholders": {
@@ -21932,7 +22248,7 @@
       }
     }
   },
-  "backupSettingsUseBackup": "Use the backup's",
+  "backupSettingsUseBackup": "Use the file's",
   "@backupSettingsUseBackup": {
     "description": "Button of the settings question: take the settings from the backup. Short."
   },
@@ -22272,5 +22588,394 @@
         "example": "Piotr"
       }
     }
+  },
+  "deskOnbWalletNameEdit": "Edit wallet name",
+  "@deskOnbWalletNameEdit": {
+    "description": "Tooltip and screen-reader name of the pen beside the wallet's name on the Create and Restore password steps."
+  },
+  "deskOnbWalletNameField": "Wallet name",
+  "@deskOnbWalletNameField": {
+    "description": "Screen-reader name of the inline field the wallet's name is typed in (the title of the Create and Restore password steps)."
+  },
+  "deskOnbWalletNameIs": "Wallet name: {name}",
+  "@deskOnbWalletNameIs": {
+    "description": "Screen-reader text of the title that shows the wallet's name on the Create and Restore password steps.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTurnOnMethod": "Turn on {method}",
+  "@sendTurnOnMethod": {
+    "description": "Phone Send: button under the note that a Link method is off; turns its switch on. {method} is the method's full name, e.g. Link · HTTP.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "reqPickContactOrMethod": "Choose a contact or method",
+  "@reqPickContactOrMethod": {
+    "description": "Phone Request screen: placeholder and error of the To field, where a contact, a QR code or a file is chosen."
+  },
+  "deskOnbUnlockOpened": "Opened {when}",
+  "@deskOnbUnlockOpened": {
+    "description": "Second line of a wallet in the Unlock list, for a wallet in the app's own folder: when it was last opened. {when} is e.g. \"3 d ago\" or \"just now\".",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnYourNode": "Your node",
+  "@deskOwnYourNode": {
+    "description": "Name of the user's own node (on this computer, the home network, a VPN or their own server) on the sidebar status row and in its tooltip, where a public node shows its host."
+  },
+  "deskOwnLabel": "Your node · {where}",
+  "@deskOwnLabel": {
+    "description": "Label of the user's own node on its panel and its row in the node list. {where} is deskOwnClassThisComputer, deskOwnClassHome, deskOwnClassVpn or the host of their own server.",
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnClassThisComputer": "this computer",
+  "@deskOwnClassThisComputer": {
+    "description": "Where the user's own node runs: on this computer (localhost). After 'Your node · '. Lowercase."
+  },
+  "deskOwnClassHome": "home network",
+  "@deskOwnClassHome": {
+    "description": "Where the user's own node runs: on the local (home) network, a 192.168.x.x or .lan address. After 'Your node · '. Lowercase."
+  },
+  "deskOwnClassVpn": "VPN",
+  "@deskOwnClassVpn": {
+    "description": "Where the user's own node runs: reached over a VPN such as Tailscale. After 'Your node · '. Keep 'VPN'."
+  },
+  "deskOwnFactMempool": "Mempool",
+  "@deskOwnFactMempool": {
+    "description": "Label of a fact on the own node's panel: the transactions waiting in the node's memory pool. One short word."
+  },
+  "deskOwnPoolEmpty": "empty",
+  "@deskOwnPoolEmpty": {
+    "description": "Value of the Mempool fact when no transaction waits. Lowercase."
+  },
+  "deskOwnPoolWaiting": "{count, plural, one{1 waiting} other{{count} waiting}}",
+  "@deskOwnPoolWaiting": {
+    "description": "Value of the Mempool fact: this many transactions wait in the node's mempool.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskOwnSourceSite": "Asked directly every 15 s · tip from status.btlabs.uk",
+  "@deskOwnSourceSite": {
+    "description": "Source line under the own node's facts: the app asks the node itself every 15 seconds; the network tip it compares with comes from the status site."
+  },
+  "deskOwnSourceNodes": "{count, plural, one{Asked directly every 15 s · tip from 1 public node} other{Asked directly every 15 s · tip from {count} public nodes}}",
+  "@deskOwnSourceNodes": {
+    "description": "Source line under the own node's facts when the status site does not answer: the network tip is the median of this many public nodes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskOwnSourceNone": "Asked directly every 15 s · no network tip to compare with",
+  "@deskOwnSourceNone": {
+    "description": "Source line under the own node's facts when no network tip is known (status site and public nodes unreachable)."
+  },
+  "deskOwnSyncingLine": "The wallet cannot send or receive through it until it is synced",
+  "@deskOwnSyncingLine": {
+    "description": "Tooltip line of the sidebar node row while the user's own node syncs."
+  },
+  "deskOwnAccess": "Owner access",
+  "@deskOwnAccess": {
+    "description": "Title of the row on the own node's panel for the node's owner secret (.api_secret), which unlocks peers and sync details."
+  },
+  "deskOwnAccessHint": "The node's owner secret shows its sync stage and peers here and lets you ban a peer. It is kept in this computer's keyring, never in the settings or the wallet data file.",
+  "@deskOwnAccessHint": {
+    "description": "Hint behind the info icon of the Owner access row."
+  },
+  "deskOwnAccessNotSet": "Not set up",
+  "@deskOwnAccessNotSet": {
+    "description": "State of the Owner access row: no secret added."
+  },
+  "deskOwnAccessOn": "Added",
+  "@deskOwnAccessOn": {
+    "description": "State of the Owner access row: the secret is added and the node takes it."
+  },
+  "deskOwnAccessRefused": "Refused since {time}",
+  "@deskOwnAccessRefused": {
+    "description": "State of the Owner access row: the node refuses the stored secret (its owner changed it) since this time (HH:MM).",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnAccessRefusedBadge": "Refused",
+  "@deskOwnAccessRefusedBadge": {
+    "description": "Warn badge on the Owner access row when the node refuses the stored secret. One word."
+  },
+  "deskOwnAccessTor": "Not used while Tor is on",
+  "@deskOwnAccessTor": {
+    "description": "State of the Owner access row for the user's own https server while the Tor switch is on: the secret is never sent over Tor."
+  },
+  "deskOwnAccessNote": "Peers and sync details come from the node's owner API. Start, stop and the data folder stay on the node's own computer.",
+  "@deskOwnAccessNote": {
+    "description": "Note under the own node's status tiles once owner access is added."
+  },
+  "deskOwnAdd": "Add…",
+  "@deskOwnAdd": {
+    "description": "Button on the Owner access row: opens the dialog to add the node's secret."
+  },
+  "deskOwnUpdate": "Update…",
+  "@deskOwnUpdate": {
+    "description": "Button on the Owner access row when the node refuses the stored secret: enter the new one."
+  },
+  "deskOwnRemove": "Remove",
+  "@deskOwnRemove": {
+    "description": "Button on the Owner access row: forget the stored secret (the node stays in the list)."
+  },
+  "deskOwnAdded": "Owner access added",
+  "@deskOwnAdded": {
+    "description": "Toast after the node took the secret."
+  },
+  "deskOwnRemoved": "Owner access removed",
+  "@deskOwnRemoved": {
+    "description": "Toast after the stored secret was forgotten."
+  },
+  "deskOwnDlgTitle": "Owner access to {host}",
+  "@deskOwnDlgTitle": {
+    "description": "Title of the dialog that adds the node's owner secret. {host} is the node's address with port.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnDlgWhere": "The secret is the first line of the file .api_secret in the node's data folder (~/.epic/main on the node's computer).",
+  "@deskOwnDlgWhere": {
+    "description": "Description of the Owner access dialog: where the secret is. Keep .api_secret and ~/.epic/main as they are."
+  },
+  "deskOwnDlgPaste": "Paste the secret",
+  "@deskOwnDlgPaste": {
+    "description": "Label of the password field in the Owner access dialog."
+  },
+  "deskOwnDlgPick": "Pick the file…",
+  "@deskOwnDlgPick": {
+    "description": "Button in the Owner access dialog (node on this computer only): choose the .api_secret file; also the file dialog's title."
+  },
+  "deskOwnDlgFileRead": "Read from {file}",
+  "@deskOwnDlgFileRead": {
+    "description": "Line under the secret field after a file was picked. {file} is the file name.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnDlgFileEmpty": "That file holds no secret",
+  "@deskOwnDlgFileEmpty": {
+    "description": "Error under the secret field: the picked file is empty or unreadable."
+  },
+  "deskOwnDlgPlainTitle": "The secret travels unencrypted on the home network",
+  "@deskOwnDlgPlainTitle": {
+    "description": "Warn notice title in the Owner access dialog for a plain-http node on the home network."
+  },
+  "deskOwnDlgPlainText": "Fine on a network only you use. Elsewhere, reach the node over a VPN, over https, or run the wallet on the node's computer.",
+  "@deskOwnDlgPlainText": {
+    "description": "Warn notice text in the Owner access dialog for a plain-http node on the home network."
+  },
+  "deskOwnDlgPlainAgain": "Don't show again for this node",
+  "@deskOwnDlgPlainAgain": {
+    "description": "Checkbox under the plain-http warning in the Owner access dialog."
+  },
+  "deskOwnDlgRefused": "The node refused this secret",
+  "@deskOwnDlgRefused": {
+    "description": "Error under the secret field: the node answered 401 to the secret."
+  },
+  "deskOwnDlgNoAnswer": "The node did not answer; the secret was kept",
+  "@deskOwnDlgNoAnswer": {
+    "description": "Toast after adding a secret while the node did not answer: it is kept and checked again later."
+  },
+  "deskOwnDlgAdd": "Add",
+  "@deskOwnDlgAdd": {
+    "description": "Primary button of the Owner access dialog: check the secret and keep it."
+  },
+  "deskOwnDownTitle": "Your node is not answering",
+  "@deskOwnDownTitle": {
+    "description": "Risk notice title on the own node's panel while a public node stands in for it."
+  },
+  "deskOwnDownText": "The wallet uses {host} meanwhile and moves back after your node answers twice in a row.",
+  "@deskOwnDownText": {
+    "description": "Risk notice text on the own node's panel. {host} is the public node standing in.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnUsingMeanwhile": "using {host} meanwhile",
+  "@deskOwnUsingMeanwhile": {
+    "description": "Detail after 'Not answering' in the own node's panel head. {host} is the public node standing in. Lowercase start.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnUsingUntilSynced": "using {host} until it is synced",
+  "@deskOwnUsingUntilSynced": {
+    "description": "Detail after 'Syncing' in the own node's panel head while a public node stands in. Lowercase start.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnTryNow": "Try now",
+  "@deskOwnTryNow": {
+    "description": "Button on the not-answering notice: ask the own node again now and move back when it answers."
+  },
+  "deskOwnUseForGood": "Use {host} for good",
+  "@deskOwnUseForGood": {
+    "description": "Button on the not-answering notice: make the standing-in public node the chosen one. {host} is its host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnSyncTitle": "Use a public node until your node is synced?",
+  "@deskOwnSyncTitle": {
+    "description": "Notice title on the own node's panel while it syncs and nothing was answered yet."
+  },
+  "deskOwnSyncText": "The wallet cannot send or receive through a node that is syncing. {host} can stand in; the wallet moves back once your node accepts transactions.",
+  "@deskOwnSyncText": {
+    "description": "Notice text on the own node's panel while it syncs. {host} is the public node that would stand in.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnWaitForMine": "Wait for my node",
+  "@deskOwnWaitForMine": {
+    "description": "Button: keep the wallet on the own node while it syncs (no public node)."
+  },
+  "deskOwnSyncUsingTitle": "Using {host} until your node is synced",
+  "@deskOwnSyncUsingTitle": {
+    "description": "Info notice title on the own node's panel while a public node stands in for the syncing own node.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOwnSyncUsingText": "The wallet moves back once your node accepts transactions.",
+  "@deskOwnSyncUsingText": {
+    "description": "Info notice text under deskOwnSyncUsingTitle."
+  },
+  "deskOwnMine": "This is my node",
+  "@deskOwnMine": {
+    "description": "Switch row in Settings › Node for an https node: the user runs it. Then the app asks it directly and offers owner access."
+  },
+  "deskOwnMineHint": "Asks the node itself instead of status.btlabs.uk and offers owner access. For a node you run yourself.",
+  "@deskOwnMineHint": {
+    "description": "Hint behind the info icon of the 'This is my node' row."
+  },
+  "deskOwnListNote": "Your own nodes are asked directly.",
+  "@deskOwnListNote": {
+    "description": "Second sentence of the node list's foot line."
+  },
+  "deskOwnSlotSyncing": "Your node syncing",
+  "@deskOwnSlotSyncing": {
+    "description": "Line in the sidebar's now-happening slot while the user's own node syncs; the detail is a percent or 'N behind'."
+  },
+  "ownNodeLabel": "Your node · {where}",
+  "@ownNodeLabel": {
+    "description": "Name of the user's own node (on this phone, the home network or a VPN) in the node list and the node box. {where} is ownNodeThisPhone, ownNodeHome or ownNodeVpn.",
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "ownNodeThisPhone": "this phone",
+  "@ownNodeThisPhone": {
+    "description": "Where the user's own node runs: on this phone. After 'Your node · '. Lowercase."
+  },
+  "ownNodeHome": "home network",
+  "@ownNodeHome": {
+    "description": "Where the user's own node runs: on the home (local) network. After 'Your node · '. Lowercase."
+  },
+  "ownNodeVpn": "VPN",
+  "@ownNodeVpn": {
+    "description": "Where the user's own node runs: over a VPN such as Tailscale. Keep 'VPN'."
+  },
+  "ownNodeSynced": "Synced",
+  "@ownNodeSynced": {
+    "description": "State word of the user's own node: at the network tip and ready."
+  },
+  "ownNodeSyncing": "Syncing",
+  "@ownNodeSyncing": {
+    "description": "State word of the user's own node: catching up with the network."
+  },
+  "ownNodeBehind": "Behind",
+  "@ownNodeBehind": {
+    "description": "State word of the user's own node: behind the network and not moving."
+  },
+  "ownNodeFactBehind": "Behind",
+  "@ownNodeFactBehind": {
+    "description": "Label of a fact in the own node box: how far behind the network it is."
+  },
+  "ownNodeFactLatency": "Latency",
+  "@ownNodeFactLatency": {
+    "description": "Label of a fact in the own node box: answer time from this phone."
+  },
+  "ownNodeFactAccepts": "Accepts transactions",
+  "@ownNodeFactAccepts": {
+    "description": "Label of a fact in the own node box: whether the node takes new transactions."
+  },
+  "ownNodeFactMempool": "Mempool",
+  "@ownNodeFactMempool": {
+    "description": "Label of a fact in the own node box: transactions waiting in the node's memory pool."
+  },
+  "ownNodeYes": "Yes",
+  "@ownNodeYes": {
+    "description": "Value of 'Accepts transactions': yes."
+  },
+  "ownNodeNotYet": "Not yet",
+  "@ownNodeNotYet": {
+    "description": "Value of 'Accepts transactions': not yet (the node syncs)."
+  },
+  "ownNodeUnknown": "Unknown",
+  "@ownNodeUnknown": {
+    "description": "Value of 'Accepts transactions': the node does not say (older than 4.1.0)."
+  },
+  "ownNodePoolEmpty": "empty",
+  "@ownNodePoolEmpty": {
+    "description": "Value of Mempool: no transaction waits. Lowercase."
+  },
+  "ownNodePoolWaiting": "{count, plural, one{1 waiting} other{{count} waiting}}",
+  "@ownNodePoolWaiting": {
+    "description": "Value of Mempool: this many transactions wait.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownNodeAskedDirectly": "Asked directly from this phone every 15 s",
+  "@ownNodeAskedDirectly": {
+    "description": "Source line under the own node box: the phone asks the node itself every 15 seconds, not status.btlabs.uk."
+  },
+  "deskConExportDo": "Export",
+  "@deskConExportDo": {
+    "description": "Primary button of the Export contacts dialog: goes on to the system Save dialog."
   }
 }

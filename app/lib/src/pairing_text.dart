@@ -12,6 +12,7 @@ String pairingFailureText(AppLocalizations l, PairingFailure failure, {String na
   PairingFailure.alreadyUsed => l.pairUsedTitle,
   PairingFailure.cancelled => l.pairCancelledTitle(name),
   PairingFailure.noAnswer => l.pairNoAnswerTitle(name),
+  PairingFailure.notCompleted => l.pairNotCompletedTitle,
   PairingFailure.changedOnTheWay => l.pairChangedTitle,
   PairingFailure.newerVersion => l.pairNewerTitle,
   PairingFailure.notFound => l.pairEnterNotFound,
@@ -31,6 +32,7 @@ String? pairingFailureBody(AppLocalizations l, PairingFailure failure, {String n
       PairingFailure.alreadyUsed => l.pairUsedBody,
       PairingFailure.cancelled => l.pairCancelledBody,
       PairingFailure.noAnswer => l.pairNoAnswerBody,
+      PairingFailure.notCompleted => l.pairNotCompletedBody(name),
       PairingFailure.changedOnTheWay => l.pairChangedBody(name),
       PairingFailure.newerVersion => file ? l.pairNewerFileBody : l.pairNewerInviteBody,
       PairingFailure.notFound => null,
@@ -77,3 +79,8 @@ T? sameNamedContact<T>(PairingRecord record, Iterable<T> contacts, String Functi
   if (withPairing.length == 1) return withPairing.single;
   return withPairing.isEmpty && same.length == 1 ? same.single : null;
 }
+
+/// Words or a code that could not go out or be found because no relay answers: the message
+/// way, which needs none, is offered instead (Pairing UX plan 3).
+bool pairingNoRelay(PairingFailure failure) =>
+    failure == PairingFailure.noRelay || failure == PairingFailure.relaysBlocked || failure == PairingFailure.relayUnreachable;

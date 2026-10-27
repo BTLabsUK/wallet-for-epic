@@ -206,8 +206,8 @@ class AppLocalizationsEn extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'The backup has other details for $n payments you described. Yours are kept unless you choose otherwise.',
-      one: 'The backup has other details for 1 payment you described. Yours are kept unless you choose otherwise.',
+          'The file has other details for $n payments you described. Yours are kept unless you choose otherwise.',
+      one: 'The file has other details for 1 payment you described. Yours are kept unless you choose otherwise.',
     );
     return '$_temp0';
   }
@@ -216,7 +216,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get histConflictMine => 'Mine';
 
   @override
-  String get histConflictBackup => 'Backup';
+  String get histConflictBackup => 'File';
 
   @override
   String get histConflictKeepAll => 'Keep all mine';
@@ -265,7 +265,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txStatusCancelled => 'Cancelled';
 
   @override
-  String get txStatusFromBackup => 'From backup, status unknown';
+  String get txStatusFromBackup => 'Imported, status unknown';
 
   @override
   String get txIconCancelled => 'Cancelled';
@@ -418,14 +418,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorHistoryNotOurs =>
-      'This is not a history file exported by this app.';
+      'This is not a wallet data file from this app.';
 
   @override
   String get errorHistoryNewer =>
-      'This history file was made by a newer version of the app.';
+      'This wallet data file was made by a newer version of the app.';
 
   @override
-  String get errorHistoryDamaged => 'This history file is damaged.';
+  String get errorHistoryDamaged => 'This wallet data file is damaged.';
 
   @override
   String get errorHistoryOtherWallet =>
@@ -433,7 +433,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'This history file is from $fileNetwork, but this wallet is on $walletNetwork.';
+    return 'This wallet data file is from $fileNetwork, but this wallet is on $walletNetwork.';
   }
 
   @override
@@ -488,6 +488,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanComplete => 'Scan complete';
+
+  @override
+  String get scanResuming => 'Resuming the scan';
+
+  @override
+  String get scanResumedNotice =>
+      'The scan paused while the app was in the background. It goes on from where it stopped.';
 
   @override
   String get languageSetting => 'Language';
@@ -677,7 +684,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsFromBackup =>
-      'This payment comes from a history backup and was not finished when the backup was made. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.';
+      'This payment was imported from a wallet data file and was not finished when that file was exported. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.';
 
   @override
   String txDetailsCancelsAtBlock(String height) {
@@ -770,7 +777,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsReleaseBody =>
-      'Use this only if the payment will never confirm. If it still does, you may see a wrong balance until you rescan.';
+      'Use this only if the payment will never confirm. If it still does, the balance may be wrong until you recheck it (Recheck balance).';
 
   @override
   String get txDetailsReleaseKeepWaiting => 'Keep waiting';
@@ -855,7 +862,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsNoteHelper =>
-      'Only on this device and in your history backups.';
+      'Only on this device and in your exported wallet data.';
 
   @override
   String get txDetailsNoteSaved => 'Note saved';
@@ -928,11 +935,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsSourceRestored =>
-      'Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import a history backup to restore them.';
+      'Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import wallet data to restore them.';
 
   @override
   String get txDetailsSourceImported =>
-      'Imported from a history backup. This wallet has no record of its own for it, so its status may be out of date.';
+      'Imported from a wallet data file. This wallet has no record of its own for it, so its status may be out of date.';
 
   @override
   String get historyTitle => 'History';
@@ -992,7 +999,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyBackupSaveDialogTitle => 'Save payment history';
+  String get historyBackupSaveDialogTitle => 'Save wallet data';
 
   @override
   String get importWarnTitle => 'Before you import';
@@ -1016,11 +1023,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importWarnAck => 'I have a backup of every wallet';
 
   @override
-  String get historyBackupOpenDialogTitle => 'Open history backup';
+  String get historyBackupOpenDialogTitle => 'Open wallet data file';
 
   @override
   String get historyBackupFileTooLarge =>
-      'That file is too large to be a backup.';
+      'That file is too large to be a wallet data file.';
 
   @override
   String get historyBackupShare => 'Share';
@@ -1042,32 +1049,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyBackupExportTitle => 'Export history backup';
+  String get historyBackupExportTitle => 'Export wallet data';
 
   @override
   String get historyBackupExportNote =>
-      'The backup holds everything up to now. Export again after new payments or changes.';
+      'The file holds everything up to now. Export again after new payments or changes.';
 
   @override
   String get historyBackupCsvTitle => 'Export CSV';
 
   @override
   String get historyBackupCsvWarning =>
-      'The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export history backup for that.';
+      'The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export wallet data for that.';
 
   @override
   String get historyBackupCsvConfirm => 'Export CSV';
 
   @override
-  String get historyBackupImportedTitle => 'Backup imported';
+  String get historyBackupImportedTitle => 'Wallet data imported';
 
   @override
   String historyBackupImportFailed(String reason) {
-    return 'Could not import the history backup. $reason';
+    return 'Could not import the wallet data. $reason';
   }
 
   @override
-  String get historyBackupImportNothingNew => 'The backup held nothing new.';
+  String get historyBackupImportNothingNew => 'The file held nothing new.';
 
   @override
   String get homeLockTooltip => 'Lock wallet';
@@ -1251,8 +1258,8 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count payments are not in a history backup. A restore from your recovery phrase brings back only your balance.',
-      one: '1 payment is not in a history backup. A restore from your recovery phrase brings back only your balance.',
+          '$count payments are not in your exported wallet data. A restore from your recovery phrase brings back only your balance.',
+      one: '1 payment is not in your exported wallet data. A restore from your recovery phrase brings back only your balance.',
     );
     return '$_temp0';
   }
@@ -1263,8 +1270,8 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count payments are new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.',
-      one: '1 payment is new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.',
+          '$count payments are new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.',
+      one: '1 payment is new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.',
     );
     return '$_temp0';
   }
@@ -1273,7 +1280,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeHistoryReminderNotNow => 'Not now';
 
   @override
-  String get homeHistoryExportButton => 'Export history backup';
+  String get homeHistoryExportButton => 'Export wallet data';
 
   @override
   String get homeBalanceSpendable => 'Spendable';
@@ -2065,11 +2072,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unlockDatabaseRebuilt =>
-      'The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a history backup.';
+      'The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a wallet data file.';
 
   @override
   String get restoreRebuiltImportText =>
-      'A history backup brings back payment history, contacts, invoices and settings.';
+      'A wallet data file brings back payment history, contacts, invoices and settings.';
 
   @override
   String get restoreReplaceLead =>
@@ -2114,10 +2121,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      'The recovery phrase brought back the balance. A history backup brings back this wallet\'s payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.';
+      'The recovery phrase brought back the balance. A wallet data file brings back this wallet\'s payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.';
 
   @override
-  String get restoreImportButton => 'Import a history backup';
+  String get restoreImportButton => 'Import wallet data';
 
   @override
   String get restoreImportNotNow => 'Not now';
@@ -3044,16 +3051,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLockWallet => 'Lock wallet';
 
   @override
-  String get settingsSectionHistory => 'Payment history';
+  String get settingsSectionHistory => 'Wallet data';
 
   @override
-  String get settingsExportHistory => 'Export history backup';
+  String get settingsExportHistory => 'Export wallet data';
 
   @override
   String get settingsExportCsv => 'Export CSV';
 
   @override
-  String get settingsImportHistory => 'Import history backup';
+  String get settingsImportHistory => 'Import wallet data';
 
   @override
   String get settingsSectionWallet => 'Wallet';
@@ -3074,7 +3081,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRescan => 'Recheck balance';
 
   @override
-  String get settingsRescanFinished => 'Rescan finished';
+  String get settingsRescanFinished => 'Balance rechecked';
 
   @override
   String get settingsRescanTitle => 'Recheck balance';
@@ -3106,7 +3113,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a block height of 1 or more.';
 
   @override
-  String get settingsRescanButton => 'Rescan';
+  String get settingsRescanButton => 'Recheck';
 
   @override
   String get settingsDeleteWallet => 'Delete this wallet';
@@ -6238,13 +6245,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskErrHistOtherWallet => 'Another wallet\'s backup';
+  String get deskErrHistOtherWallet => 'Another wallet\'s data';
 
   @override
   String get deskErrHistOtherChain => 'Wrong network';
 
   @override
-  String get deskErrHistNotOurs => 'Not a history backup';
+  String get deskErrHistNotOurs => 'Not a wallet data file';
 
   @override
   String get deskErrHistNewer => 'Newer file';
@@ -8631,10 +8638,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Found on the chain by a scan. The sender is not recorded.';
 
   @override
-  String get deskTxBackupTip => 'Added from a history backup.';
+  String get deskTxBackupTip => 'Added from a wallet data file.';
 
   @override
-  String get deskTxFromBackup => 'From backup';
+  String get deskTxFromBackup => 'Imported';
 
   @override
   String get deskTxStatusImmature => 'Immature';
@@ -8721,7 +8728,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskTxHiddenAmount => 'hidden amount';
 
   @override
-  String get deskTxNowBackup => 'From backup; the chain was not asked.';
+  String get deskTxNowBackup => 'Imported; the chain was not asked.';
 
   @override
   String deskTxNowImmature(int count) {
@@ -8792,7 +8799,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskTxHeadFoundOnChain => 'found on the chain';
 
   @override
-  String get deskTxHeadBackup => 'added from a history backup';
+  String get deskTxHeadBackup => 'added from a wallet data file';
 
   @override
   String deskTxHeadFrom(String who) {
@@ -9188,9 +9195,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbRestoreSide => 'Restore wallet';
-
-  @override
-  String get deskOnbRestoreChoosePassword => 'Choose a password';
 
   @override
   String deskOnbRestorePasswordLead(int count) {
@@ -10728,10 +10732,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file could not be written. Choose another folder.';
 
   @override
-  String get deskSetBackupGroup => 'Backup';
+  String get deskSetBackupGroup => 'Wallet data';
 
   @override
-  String get deskSetBackupExportTitle => 'Export history backup';
+  String get deskSetBackupExportTitle => 'Export wallet data';
 
   @override
   String get deskSetBackupExportHint =>
@@ -10744,11 +10748,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetBackupExportButton => 'Export…';
 
   @override
-  String get deskSetBackupImportTitle => 'Import history backup';
+  String get deskSetBackupImportTitle => 'Import wallet data';
 
   @override
   String get deskSetBackupImportHint =>
-      'Brings back this wallet’s payment history, contacts, invoices and settings from a backup. Nothing is removed; the same file twice changes nothing.';
+      'Brings back this wallet’s payment history, contacts, invoices and settings from a wallet data file. Nothing is removed; the same file twice changes nothing.';
 
   @override
   String get deskSetBackupImportButton => 'Import…';
@@ -10764,7 +10768,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetBackupCsvButton => 'Export CSV…';
 
   @override
-  String get deskSetBackupSaveDialogTitle => 'Save payment history';
+  String get deskSetBackupSaveDialogTitle => 'Save wallet data';
 
   @override
   String get deskSetBackupNotSaved => 'Not saved';
@@ -10838,7 +10842,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetBackupSaveAs => 'Save as…';
 
   @override
-  String get deskSetBackupOpenDialogTitle => 'Open history backup';
+  String get deskSetBackupOpenDialogTitle => 'Open wallet data file';
 
   @override
   String get deskSetBackupNothingNew => 'Nothing new';
@@ -10957,15 +10961,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetBackupNotEncryptedBody =>
-      'Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; the history backup is for that.';
+      'Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; Export wallet data is for that.';
 
   @override
   String deskSetBackupReminderNever(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count payments are not in a history backup.',
-      one: '1 payment is not in a history backup.',
+      other: '$count payments are not in your exported wallet data.',
+      one: '1 payment is not in your exported wallet data.',
     );
     return '$_temp0';
   }
@@ -10976,8 +10980,8 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count payments are new or changed since the last history backup.',
-      one: '1 payment is new or changed since the last history backup.',
+          '$count payments are new or changed since the last wallet data export.',
+      one: '1 payment is new or changed since the last wallet data export.',
     );
     return '$_temp0';
   }
@@ -11794,7 +11798,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskSetPeersRefreshed => 'Refreshed every 10 s';
+  String deskSetPeersRefreshed(int seconds) {
+    return 'Refreshed every $seconds s';
+  }
 
   @override
   String get deskSetPeersBanned => 'Banned';
@@ -12164,15 +12170,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskSetRecvHeadStopped => 'Stopped';
-
-  @override
-  String get deskSetRecvHeadStarting => 'Starting';
-
-  @override
-  String get deskSetRecvEpicboxTitle => 'Epicbox receiving';
-
-  @override
   String get deskSetRecvEpicboxText =>
       'Payments arrive via the Epicbox server, also while the wallet is closed.';
 
@@ -12189,9 +12186,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskSetRecvListNote =>
       'State from status.btlabs.uk, checked every few minutes.';
-
-  @override
-  String get deskSetRecvHttpTitle => 'Link · HTTP receiving';
 
   @override
   String get deskSetRecvHttpText =>
@@ -13202,9 +13196,9 @@ class AppLocalizationsEn extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'The backup has other details for $n payments you described. Yours are kept unless you choose otherwise.',
+          'The file has other details for $n payments you described. Yours are kept unless you choose otherwise.',
       one:
-          'The backup has other details for $n payment you described. Yours are kept unless you choose otherwise.',
+          'The file has other details for $n payment you described. Yours are kept unless you choose otherwise.',
     );
     return '$_temp0';
   }
@@ -13213,7 +13207,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskHistConflictMine => 'Mine';
 
   @override
-  String get deskHistConflictBackup => 'Backup';
+  String get deskHistConflictBackup => 'File';
 
   @override
   String get deskHistConflictKeepAll => 'Keep all mine';
@@ -13579,7 +13573,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAcctAutoLockHint =>
-      'Locks the wallet after this long without a key press or mouse movement. Turn it off to lock only with Lock wallet.';
+      'Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it.';
 
   @override
   String get netBlockOffline => 'Offline mode is on in Advanced.';
@@ -14147,9 +14141,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'A QR Payment code. Scan it with Epic Cash Mobile.';
 
   @override
-  String get deskSetRecvTorTitle => 'Link · Tor receiving';
-
-  @override
   String get deskSetRecvTorText =>
       'Straight from another wallet at this wallet’s Tor address, while it is open.';
 
@@ -14427,9 +14418,226 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairWhatTheyReceive => 'What they receive';
 
   @override
-  String pairShareText(String name, String link, String date) {
-    return '$name wants to pair Epic Cash wallets with you. Expires $date.\n\nOpen in Epic Cash:\n$link';
+  String get contactsPairHint =>
+      'Pair with another wallet to seal payment files and invoices between the two.';
+
+  @override
+  String get contactsPairLearn => 'How it works';
+
+  @override
+  String get contactsPairTooltip => 'Pair with another wallet';
+
+  @override
+  String get pairBadgePending => 'Pairing…';
+
+  @override
+  String get pairBadgePendingTip =>
+      'Invite sent or answered, not finished yet.';
+
+  @override
+  String get pairWaysLead =>
+      'Pair once. Payment files and invoices between the two wallets are then sealed.';
+
+  @override
+  String get pairWayWords => 'Words';
+
+  @override
+  String get pairWayAutomatic => 'Automatic';
+
+  @override
+  String get pairWayWordsHint =>
+      'Read five words to them. Both wallets must be online; the rest happens by itself.';
+
+  @override
+  String get pairWayWordsInfo =>
+      'Both wallets must be online and reach an Epicbox relay. Your wallet posts the invite to the three built-in relays; theirs finds it from the five words. Afterwards, check the four words together.';
+
+  @override
+  String get pairWayMessage => 'Invite by message';
+
+  @override
+  String get pairWayMessageHint =>
+      'Send a link in any chat: Telegram, WhatsApp, SMS, email. No relay needed.';
+
+  @override
+  String get pairWayMessageInfo =>
+      'Three messages: your invite, their reply, your finish link. Copy each one when it arrives; the wallet finds it on the clipboard when you come back. Works when a relay is blocked or a wallet is offline.';
+
+  @override
+  String get pairWayInPersonDesk => 'Their phone scans your code';
+
+  @override
+  String get pairGotInvite => 'Got words or a link?';
+
+  @override
+  String get pairGotInviteHint =>
+      'Type the words, or paste the message they sent.';
+
+  @override
+  String get pairHowItWorks => 'How pairing works';
+
+  @override
+  String get pairWordsBothOnline =>
+      'Both wallets must be online. The rest happens by itself.';
+
+  @override
+  String get pairWordsWaiting => 'Waiting for their wallet…';
+
+  @override
+  String get pairUseMessageInstead => 'Invite by message instead';
+
+  @override
+  String get pairAskForMessage => 'Ask them to invite you by message instead.';
+
+  @override
+  String get pairStepInvite => 'Invite';
+
+  @override
+  String get pairStepReply => 'Reply';
+
+  @override
+  String get pairStepFinish => 'Finish link';
+
+  @override
+  String get pairStepWords => 'Words';
+
+  @override
+  String pairStepOf(int n, String step) {
+    return 'Step $n of 4: $step';
   }
+
+  @override
+  String get pairMessageLead =>
+      'Send the invite in any chat. Their reply comes back the same way.';
+
+  @override
+  String pairInviteMessage(String link) {
+    return 'Pair with me in Epic Cash: $link';
+  }
+
+  @override
+  String pairReplyMessage(String link) {
+    return 'My reply to your Epic Cash pairing: $link';
+  }
+
+  @override
+  String pairFinishMessage(String link) {
+    return 'Finish our Epic Cash pairing: $link';
+  }
+
+  @override
+  String get pairCopyMessage => 'Copy message';
+
+  @override
+  String get pairMessageCopied => 'Copied. Paste it in the chat.';
+
+  @override
+  String get pairAwaitReplyTitle => 'Waiting for the reply';
+
+  @override
+  String get pairAwaitReplyBody =>
+      'When the reply arrives in the chat, copy it and come back. The wallet finds it.';
+
+  @override
+  String get pairByItself =>
+      'With a relay on both sides, this step also happens by itself.';
+
+  @override
+  String get pairPasteReply => 'Paste reply';
+
+  @override
+  String get pairReplyTitle => 'Send your reply';
+
+  @override
+  String pairReplyLead(String name) {
+    return 'Send this back to $name in the same chat.';
+  }
+
+  @override
+  String get pairShareReply => 'Share reply';
+
+  @override
+  String get pairAwaitFinishTitle => 'Waiting for the finish link';
+
+  @override
+  String pairAwaitFinishBody(String name) {
+    return '$name’s wallet makes it from your reply. Copy it when it arrives and come back.';
+  }
+
+  @override
+  String get pairPasteFinish => 'Paste finish link';
+
+  @override
+  String get pairFinishTitle => 'Send the finish link';
+
+  @override
+  String pairFinishLead(String name) {
+    return 'One more message: $name’s wallet needs it to show the words.';
+  }
+
+  @override
+  String get pairShareFinish => 'Share finish link';
+
+  @override
+  String get pairFinishThenCheck => 'Then check the words together.';
+
+  @override
+  String get pairClipTitle => 'Pairing link found';
+
+  @override
+  String pairClipInvite(String name) {
+    return 'An invite from “$name” is on the clipboard. Use it?';
+  }
+
+  @override
+  String get pairClipReply =>
+      'A reply to your invite is on the clipboard. Use it?';
+
+  @override
+  String get pairClipFinish =>
+      'The finish link for your pairing is on the clipboard. Use it?';
+
+  @override
+  String get pairClipCard => 'A pairing code is on the clipboard. Use it?';
+
+  @override
+  String get pairClipUse => 'Use it';
+
+  @override
+  String pairAlreadyPaired(String name) {
+    return 'Already paired with $name.';
+  }
+
+  @override
+  String get pairReplyNotHere =>
+      'This reply answers an invite from another wallet.';
+
+  @override
+  String get helpPairWaysTitle => 'Three ways to pair';
+
+  @override
+  String get helpPairWaysShort =>
+      'Words when both wallets are online, a message in any chat, or in person.';
+
+  @override
+  String get helpPairWaysP1 =>
+      '**Words.** One wallet shows five words and posts a sealed invite to the three built-in relays: epicbox.epiccash.com, epicbox.stackwallet.com and the BT Labs relay. The other wallet types the words and finds it. Both wallets must be online and reach one of these relays.';
+
+  @override
+  String get helpPairWaysP2 =>
+      '**Invite by message.** Three messages in any chat: the invite, the reply, the finish link. No relay is needed, so this works when a network blocks Epicbox. Copy each message when it arrives; the wallet offers it when you come back.';
+
+  @override
+  String get helpPairWaysP3 =>
+      '**In person.** Each phone scans the other’s code. No network is used.';
+
+  @override
+  String get helpPairWaysP4 =>
+      'Whichever way, check the four words together at the end. They show that nobody changed the messages on the way.';
+
+  @override
+  String get helpPairClipP =>
+      'The wallet reads the clipboard only while Pairing is on, only when it comes to the front or the Pair screen opens, and offers each link once. It never stores or logs what it reads.';
 
   @override
   String get pairShareWarning =>
@@ -14583,6 +14791,35 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pairNoAnswerBody =>
       'The invite may have been cancelled. Ask for a new one, or pair in person.';
+
+  @override
+  String pairWaitingFinish(String name) {
+    return 'Waiting for $name to finish…';
+  }
+
+  @override
+  String get pairNotCompletedTitle => 'Not completed';
+
+  @override
+  String pairNotCompletedBody(String name) {
+    return '$name’s wallet did not finish the pairing in time. Nothing was kept. Try again.';
+  }
+
+  @override
+  String get pairLateCheck => 'Checking for a late answer…';
+
+  @override
+  String noticeUnpaired(String name) {
+    return '$name removed the pairing. Payments through it no longer arrive.';
+  }
+
+  @override
+  String trustRemovedBy(String name) {
+    return 'Removed by $name';
+  }
+
+  @override
+  String get trustRemovedShort => 'Removed';
 
   @override
   String get pairChangedTitle => 'This invite was changed on the way';
@@ -15286,8 +15523,8 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count pairings in this backup were used on another device. Your other device should stop using them.',
-      one: '1 pairing in this backup was used on another device. Your other device should stop using it.',
+          '$count pairings in this file were used on another device. Your other device should stop using them.',
+      one: '1 pairing in this file was used on another device. Your other device should stop using it.',
     );
     return '$_temp0';
   }
@@ -15552,7 +15789,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWhatStep2 =>
-      'In person: show your code, scan theirs. Online: send the invite, or read out the pairing words.';
+      'Choose a way: Words, Invite by message or In person.';
 
   @override
   String get helpPairWhatStep3 =>
@@ -15594,7 +15831,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWordsP1 =>
-      'When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Enter link or words**; the field completes each name after a few letters. The words are good for 10 minutes.';
+      'When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Got words or a link?**; the field completes each name after a few letters. The words are good for 10 minutes.';
 
   @override
   String get helpPairWordsP2 =>
@@ -15640,15 +15877,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairRestoreShort =>
-      'Restoring from the recovery phrase brings every pairing back with the history backup; without it, re-pairing finds the same keys.';
+      'Restoring from the recovery phrase brings every pairing back with the wallet data file; without it, re-pairing finds the same keys.';
 
   @override
   String get helpPairRestoreP1 =>
-      'With the history backup, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.';
+      'With the wallet data file, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.';
 
   @override
   String get helpPairRestoreP2 =>
-      'Without the backup, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.';
+      'Without the file, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.';
 
   @override
   String get helpPairRestoreP3 =>
@@ -15656,7 +15893,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairRestoreP4 =>
-      'Use a pairing on one device at a time. A backup restored on a second device asks before using the contacts there.';
+      'Use a pairing on one device at a time. Wallet data imported on a second device asks before using the contacts there.';
 
   @override
   String get pairNameForCode =>
@@ -15752,6 +15989,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get contactsExportHolds =>
+      'The file holds names, notes and addresses. No keys or pairings.';
 
   @override
   String get contactsImportTitle => 'Import contacts?';
@@ -16178,22 +16419,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOvRestoredImportBody =>
-      'The recovery phrase brought back the balance. A history backup exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.';
+      'The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.';
 
   @override
-  String get deskOvRestoredImportButton => 'Import a history backup';
+  String get deskOvRestoredImportButton => 'Import wallet data';
 
   @override
   String get deskOvRestoredImportLater =>
-      'Later under Settings › This wallet › Backup.';
-
-  @override
-  String get deskOnbRestoreNameLabel => 'Wallet name (optional)';
-
-  @override
-  String deskOnbRestoreNameHelp(int number) {
-    return 'Shown on Unlock and in the sidebar. Without one, the wallet is called Wallet $number.';
-  }
+      'Later under Settings › This wallet › Wallet data.';
 
   @override
   String get deskOnbForgotNoCheck =>
@@ -16436,21 +16669,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupSettingsTitle => 'Use the settings from this backup?';
+  String get backupSettingsTitle => 'Use the settings from this file?';
 
   @override
   String backupSettingsBody(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n settings here differ from the backup.',
-      one: '1 setting here differs from the backup.',
+      other: '$n settings here differ from the file.',
+      one: '1 setting here differs from the file.',
     );
-    return '$_temp0 The rest of the backup is already imported.';
+    return '$_temp0 The rest of the file is already imported.';
   }
 
   @override
-  String get backupSettingsUseBackup => 'Use the backup\'s';
+  String get backupSettingsUseBackup => 'Use the file\'s';
 
   @override
   String get backupSettingsKeepMine => 'Keep mine';
@@ -16680,4 +16913,296 @@ class AppLocalizationsEn extends AppLocalizations {
   String deskTxCancelNotPostedBody(String amount, String who) {
     return '$amount EPIC to $who. Both wallets signed it, but the network has not taken it. The wallet asks the node first and refuses if the network has it; otherwise the locked amount returns to the balance.';
   }
+
+  @override
+  String get deskOnbWalletNameEdit => 'Edit wallet name';
+
+  @override
+  String get deskOnbWalletNameField => 'Wallet name';
+
+  @override
+  String deskOnbWalletNameIs(String name) {
+    return 'Wallet name: $name';
+  }
+
+  @override
+  String sendTurnOnMethod(String method) {
+    return 'Turn on $method';
+  }
+
+  @override
+  String get reqPickContactOrMethod => 'Choose a contact or method';
+
+  @override
+  String deskOnbUnlockOpened(String when) {
+    return 'Opened $when';
+  }
+
+  @override
+  String get deskOwnYourNode => 'Your node';
+
+  @override
+  String deskOwnLabel(String where) {
+    return 'Your node · $where';
+  }
+
+  @override
+  String get deskOwnClassThisComputer => 'this computer';
+
+  @override
+  String get deskOwnClassHome => 'home network';
+
+  @override
+  String get deskOwnClassVpn => 'VPN';
+
+  @override
+  String get deskOwnFactMempool => 'Mempool';
+
+  @override
+  String get deskOwnPoolEmpty => 'empty';
+
+  @override
+  String deskOwnPoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count waiting',
+      one: '1 waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceSite =>
+      'Asked directly every 15 s · tip from status.btlabs.uk';
+
+  @override
+  String deskOwnSourceNodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Asked directly every 15 s · tip from $count public nodes',
+      one: 'Asked directly every 15 s · tip from 1 public node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceNone =>
+      'Asked directly every 15 s · no network tip to compare with';
+
+  @override
+  String get deskOwnSyncingLine =>
+      'The wallet cannot send or receive through it until it is synced';
+
+  @override
+  String get deskOwnAccess => 'Owner access';
+
+  @override
+  String get deskOwnAccessHint =>
+      'The node\'s owner secret shows its sync stage and peers here and lets you ban a peer. It is kept in this computer\'s keyring, never in the settings or the wallet data file.';
+
+  @override
+  String get deskOwnAccessNotSet => 'Not set up';
+
+  @override
+  String get deskOwnAccessOn => 'Added';
+
+  @override
+  String deskOwnAccessRefused(String time) {
+    return 'Refused since $time';
+  }
+
+  @override
+  String get deskOwnAccessRefusedBadge => 'Refused';
+
+  @override
+  String get deskOwnAccessTor => 'Not used while Tor is on';
+
+  @override
+  String get deskOwnAccessNote =>
+      'Peers and sync details come from the node\'s owner API. Start, stop and the data folder stay on the node\'s own computer.';
+
+  @override
+  String get deskOwnAdd => 'Add…';
+
+  @override
+  String get deskOwnUpdate => 'Update…';
+
+  @override
+  String get deskOwnRemove => 'Remove';
+
+  @override
+  String get deskOwnAdded => 'Owner access added';
+
+  @override
+  String get deskOwnRemoved => 'Owner access removed';
+
+  @override
+  String deskOwnDlgTitle(String host) {
+    return 'Owner access to $host';
+  }
+
+  @override
+  String get deskOwnDlgWhere =>
+      'The secret is the first line of the file .api_secret in the node\'s data folder (~/.epic/main on the node\'s computer).';
+
+  @override
+  String get deskOwnDlgPaste => 'Paste the secret';
+
+  @override
+  String get deskOwnDlgPick => 'Pick the file…';
+
+  @override
+  String deskOwnDlgFileRead(String file) {
+    return 'Read from $file';
+  }
+
+  @override
+  String get deskOwnDlgFileEmpty => 'That file holds no secret';
+
+  @override
+  String get deskOwnDlgPlainTitle =>
+      'The secret travels unencrypted on the home network';
+
+  @override
+  String get deskOwnDlgPlainText =>
+      'Fine on a network only you use. Elsewhere, reach the node over a VPN, over https, or run the wallet on the node\'s computer.';
+
+  @override
+  String get deskOwnDlgPlainAgain => 'Don\'t show again for this node';
+
+  @override
+  String get deskOwnDlgRefused => 'The node refused this secret';
+
+  @override
+  String get deskOwnDlgNoAnswer =>
+      'The node did not answer; the secret was kept';
+
+  @override
+  String get deskOwnDlgAdd => 'Add';
+
+  @override
+  String get deskOwnDownTitle => 'Your node is not answering';
+
+  @override
+  String deskOwnDownText(String host) {
+    return 'The wallet uses $host meanwhile and moves back after your node answers twice in a row.';
+  }
+
+  @override
+  String deskOwnUsingMeanwhile(String host) {
+    return 'using $host meanwhile';
+  }
+
+  @override
+  String deskOwnUsingUntilSynced(String host) {
+    return 'using $host until it is synced';
+  }
+
+  @override
+  String get deskOwnTryNow => 'Try now';
+
+  @override
+  String deskOwnUseForGood(String host) {
+    return 'Use $host for good';
+  }
+
+  @override
+  String get deskOwnSyncTitle => 'Use a public node until your node is synced?';
+
+  @override
+  String deskOwnSyncText(String host) {
+    return 'The wallet cannot send or receive through a node that is syncing. $host can stand in; the wallet moves back once your node accepts transactions.';
+  }
+
+  @override
+  String get deskOwnWaitForMine => 'Wait for my node';
+
+  @override
+  String deskOwnSyncUsingTitle(String host) {
+    return 'Using $host until your node is synced';
+  }
+
+  @override
+  String get deskOwnSyncUsingText =>
+      'The wallet moves back once your node accepts transactions.';
+
+  @override
+  String get deskOwnMine => 'This is my node';
+
+  @override
+  String get deskOwnMineHint =>
+      'Asks the node itself instead of status.btlabs.uk and offers owner access. For a node you run yourself.';
+
+  @override
+  String get deskOwnListNote => 'Your own nodes are asked directly.';
+
+  @override
+  String get deskOwnSlotSyncing => 'Your node syncing';
+
+  @override
+  String ownNodeLabel(String where) {
+    return 'Your node · $where';
+  }
+
+  @override
+  String get ownNodeThisPhone => 'this phone';
+
+  @override
+  String get ownNodeHome => 'home network';
+
+  @override
+  String get ownNodeVpn => 'VPN';
+
+  @override
+  String get ownNodeSynced => 'Synced';
+
+  @override
+  String get ownNodeSyncing => 'Syncing';
+
+  @override
+  String get ownNodeBehind => 'Behind';
+
+  @override
+  String get ownNodeFactBehind => 'Behind';
+
+  @override
+  String get ownNodeFactLatency => 'Latency';
+
+  @override
+  String get ownNodeFactAccepts => 'Accepts transactions';
+
+  @override
+  String get ownNodeFactMempool => 'Mempool';
+
+  @override
+  String get ownNodeYes => 'Yes';
+
+  @override
+  String get ownNodeNotYet => 'Not yet';
+
+  @override
+  String get ownNodeUnknown => 'Unknown';
+
+  @override
+  String get ownNodePoolEmpty => 'empty';
+
+  @override
+  String ownNodePoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count waiting',
+      one: '1 waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ownNodeAskedDirectly =>
+      'Asked directly from this phone every 15 s';
+
+  @override
+  String get deskConExportDo => 'Export';
 }

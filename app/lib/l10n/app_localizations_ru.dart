@@ -210,13 +210,13 @@ class AppLocalizationsRu extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'В копии другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
+          'В файле другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
       many:
-          'В копии другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
+          'В файле другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
       few:
-          'В копии другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
+          'В файле другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
       one:
-          'В копии другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
+          'В файле другие сведения для платежей, которые вы описали: $n. Ваши сохраняются, если не выберете иначе.',
     );
     return '$_temp0';
   }
@@ -225,7 +225,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get histConflictMine => 'Мои';
 
   @override
-  String get histConflictBackup => 'Копия';
+  String get histConflictBackup => 'Файл';
 
   @override
   String get histConflictKeepAll => 'Оставить все мои';
@@ -276,7 +276,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txStatusCancelled => 'Отменён';
 
   @override
-  String get txStatusFromBackup => 'Из резервной копии, статус неизвестен';
+  String get txStatusFromBackup => 'Импортирован, статус неизвестен';
 
   @override
   String get txIconCancelled => 'Отменён';
@@ -430,14 +430,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorHistoryNotOurs =>
-      'Это не файл истории, экспортированный этим приложением.';
+      'Это не файл данных кошелька из этого приложения.';
 
   @override
   String get errorHistoryNewer =>
-      'Этот файл истории создан более новой версией приложения.';
+      'Этот файл данных кошелька создан более новой версией приложения.';
 
   @override
-  String get errorHistoryDamaged => 'Этот файл истории повреждён.';
+  String get errorHistoryDamaged => 'Этот файл данных кошелька повреждён.';
 
   @override
   String get errorHistoryOtherWallet =>
@@ -445,7 +445,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'Этот файл истории из сети $fileNetwork, а этот кошелёк работает в сети $walletNetwork.';
+    return 'Этот файл данных кошелька из сети $fileNetwork, а этот кошелёк работает в сети $walletNetwork.';
   }
 
   @override
@@ -503,6 +503,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scanComplete => 'Сканирование завершено';
+
+  @override
+  String get scanResuming => 'Возобновление сканирования';
+
+  @override
+  String get scanResumedNotice =>
+      'Сканирование было приостановлено, пока приложение было в фоне. Оно продолжается с того места, где остановилось.';
 
   @override
   String get languageSetting => 'Язык';
@@ -704,7 +711,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsFromBackup =>
-      'Этот платёж взят из резервной копии истории и не был завершён на момент её создания. У этого кошелька нет собственной записи о нём, поэтому неизвестно, завершился ли он. Ничего не заблокировано.';
+      'Этот платёж импортирован из файла данных кошелька и не был завершён на момент экспорта этого файла. У этого кошелька нет собственной записи о нём, поэтому неизвестно, завершился ли он. Ничего не заблокировано.';
 
   @override
   String txDetailsCancelsAtBlock(String height) {
@@ -803,7 +810,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsReleaseBody =>
-      'Делайте это, только если платёж точно не подтвердится. Если он всё же подтвердится, баланс может отображаться неверно до повторного сканирования.';
+      'Делайте это, только если платёж точно не подтвердится. Если он всё же подтвердится, баланс может отображаться неверно до сверки баланса.';
 
   @override
   String get txDetailsReleaseKeepWaiting => 'Подождать ещё';
@@ -889,7 +896,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsNoteHelper =>
-      'Хранится только на этом устройстве и в ваших резервных копиях истории.';
+      'Хранится только на этом устройстве и в экспортированных данных кошелька.';
 
   @override
   String get txDetailsNoteSaved => 'Заметка сохранена';
@@ -964,11 +971,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsSourceRestored =>
-      'Найден при сканировании блокчейна. Такие сведения, как отправитель и комиссия, в блокчейне не хранятся; импортируйте резервную копию истории, чтобы восстановить их.';
+      'Найден при сканировании блокчейна. Такие сведения, как отправитель и комиссия, в блокчейне не хранятся; импортируйте данные кошелька, чтобы восстановить их.';
 
   @override
   String get txDetailsSourceImported =>
-      'Импортирован из резервной копии истории. У этого кошелька нет собственной записи о нём, поэтому его статус может быть устаревшим.';
+      'Импортирован из файла данных кошелька. У этого кошелька нет собственной записи о нём, поэтому его статус может быть устаревшим.';
 
   @override
   String get historyTitle => 'История';
@@ -1028,7 +1035,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get historyBackupSaveDialogTitle => 'Сохранить историю платежей';
+  String get historyBackupSaveDialogTitle => 'Сохранить данные кошелька';
 
   @override
   String get importWarnTitle => 'Перед импортом';
@@ -1052,11 +1059,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get importWarnAck => 'У меня есть резервная копия каждого кошелька';
 
   @override
-  String get historyBackupOpenDialogTitle => 'Открыть резервную копию истории';
+  String get historyBackupOpenDialogTitle => 'Открыть файл данных кошелька';
 
   @override
   String get historyBackupFileTooLarge =>
-      'Этот файл слишком большой для резервной копии.';
+      'Этот файл слишком большой для файла данных кошелька.';
 
   @override
   String get historyBackupShare => 'Поделиться';
@@ -1078,33 +1085,32 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get historyBackupExportTitle => 'Экспорт резервной копии истории';
+  String get historyBackupExportTitle => 'Экспорт данных кошелька';
 
   @override
   String get historyBackupExportNote =>
-      'Копия содержит всё на текущий момент. После новых платежей или изменений экспортируйте её снова.';
+      'Файл содержит всё на текущий момент. После новых платежей или изменений экспортируйте его снова.';
 
   @override
   String get historyBackupCsvTitle => 'Экспорт в CSV';
 
   @override
   String get historyBackupCsvWarning =>
-      'Файл CSV не зашифрован. Любой, кто его получит, увидит ваши суммы, даты, адреса и заметки. Импортировать его обратно нельзя; для этого используйте «Экспорт резервной копии истории».';
+      'Файл CSV не зашифрован. Любой, кто его получит, увидит ваши суммы, даты, адреса и заметки. Импортировать его обратно нельзя; для этого используйте «Экспорт данных кошелька».';
 
   @override
   String get historyBackupCsvConfirm => 'Экспортировать CSV';
 
   @override
-  String get historyBackupImportedTitle => 'Копия импортирована';
+  String get historyBackupImportedTitle => 'Данные кошелька импортированы';
 
   @override
   String historyBackupImportFailed(String reason) {
-    return 'История не импортирована. $reason';
+    return 'Данные кошелька не импортированы. $reason';
   }
 
   @override
-  String get historyBackupImportNothingNew =>
-      'В резервной копии нет ничего нового.';
+  String get historyBackupImportNothingNew => 'В файле нет ничего нового.';
 
   @override
   String get homeLockTooltip => 'Заблокировать кошелёк';
@@ -1286,10 +1292,10 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count платежа не входят в резервную копию истории',
-      many: '$count платежей не входят в резервную копию истории',
-      few: '$count платежа не входят в резервную копию истории',
-      one: '$count платёж не входит в резервную копию истории',
+      other: '$count платежа не входят в экспортированные данные кошелька',
+      many: '$count платежей не входят в экспортированные данные кошелька',
+      few: '$count платежа не входят в экспортированные данные кошелька',
+      one: '$count платёж не входит в экспортированные данные кошелька',
     );
     return '$_temp0. Фраза восстановления вернёт только баланс.';
   }
@@ -1300,13 +1306,13 @@ class AppLocalizationsRu extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count платежа добавлены или изменены после последней резервной копии истории',
+          '$count платежа добавлены или изменены после последнего экспорта данных кошелька',
       many:
-          '$count платежей добавлены или изменены после последней резервной копии истории',
+          '$count платежей добавлены или изменены после последнего экспорта данных кошелька',
       few:
-          '$count платежа добавлены или изменены после последней резервной копии истории',
+          '$count платежа добавлены или изменены после последнего экспорта данных кошелька',
       one:
-          '$count платёж добавлен или изменён после последней резервной копии истории',
+          '$count платёж добавлен или изменён после последнего экспорта данных кошелька',
     );
     return '$_temp0. Фраза восстановления вернёт только баланс.';
   }
@@ -1315,7 +1321,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeHistoryReminderNotNow => 'Не сейчас';
 
   @override
-  String get homeHistoryExportButton => 'Экспортировать копию';
+  String get homeHistoryExportButton => 'Экспорт данных кошелька';
 
   @override
   String get homeBalanceSpendable => 'Доступно';
@@ -2119,11 +2125,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get unlockDatabaseRebuilt =>
-      'База данных кошелька была повреждена и создана заново по фразе. Сканирование возвращает средства; детали платежей, заметки и метки вернутся только из резервной копии истории.';
+      'База данных кошелька была повреждена и создана заново по фразе. Сканирование возвращает средства; детали платежей, заметки и метки вернутся только из файла данных кошелька.';
 
   @override
   String get restoreRebuiltImportText =>
-      'Резервная копия истории возвращает историю платежей, контакты, счета и настройки.';
+      'Файл данных кошелька возвращает историю платежей, контакты, счета и настройки.';
 
   @override
   String get restoreReplaceLead =>
@@ -2172,10 +2178,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      'Фраза восстановления вернула баланс. Резервная копия истории возвращает историю платежей, контакты, счета и настройки этого кошелька. Если вы её экспортировали, импортируйте сейчас: это файл, который вы отправили или сохранили вне старого телефона.';
+      'Фраза восстановления вернула баланс. Файл данных кошелька возвращает историю платежей, контакты, счета и настройки этого кошелька. Если вы его экспортировали, импортируйте сейчас: это файл, который вы отправили или сохранили вне старого телефона.';
 
   @override
-  String get restoreImportButton => 'Импортировать резервную копию истории';
+  String get restoreImportButton => 'Импорт данных кошелька';
 
   @override
   String get restoreImportNotNow => 'Не сейчас';
@@ -3127,16 +3133,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsLockWallet => 'Заблокировать кошелёк';
 
   @override
-  String get settingsSectionHistory => 'История платежей';
+  String get settingsSectionHistory => 'Данные кошелька';
 
   @override
-  String get settingsExportHistory => 'Экспорт резервной копии истории';
+  String get settingsExportHistory => 'Экспорт данных кошелька';
 
   @override
   String get settingsExportCsv => 'Экспорт в CSV';
 
   @override
-  String get settingsImportHistory => 'Импорт резервной копии истории';
+  String get settingsImportHistory => 'Импорт данных кошелька';
 
   @override
   String get settingsSectionWallet => 'Кошелёк';
@@ -3157,7 +3163,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsRescan => 'Сверка баланса';
 
   @override
-  String get settingsRescanFinished => 'Повторное сканирование завершено';
+  String get settingsRescanFinished => 'Баланс сверен';
 
   @override
   String get settingsRescanTitle => 'Сверка баланса';
@@ -3188,7 +3194,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsRescanHeightInvalid => 'Введите высоту блока не меньше 1.';
 
   @override
-  String get settingsRescanButton => 'Сканировать';
+  String get settingsRescanButton => 'Сверить';
 
   @override
   String get settingsDeleteWallet => 'Удалить этот кошелёк';
@@ -6380,13 +6386,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskErrHistOtherWallet => 'Копия другого кошелька';
+  String get deskErrHistOtherWallet => 'Данные другого кошелька';
 
   @override
   String get deskErrHistOtherChain => 'Не та сеть';
 
   @override
-  String get deskErrHistNotOurs => 'Это не резервная копия истории';
+  String get deskErrHistNotOurs => 'Это не файл данных кошелька';
 
   @override
   String get deskErrHistNewer => 'Файл новее';
@@ -8848,10 +8854,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Найдено в блокчейне сканированием. Отправитель не записан.';
 
   @override
-  String get deskTxBackupTip => 'Добавлено из резервной копии истории.';
+  String get deskTxBackupTip => 'Добавлено из файла данных кошелька.';
 
   @override
-  String get deskTxFromBackup => 'Из резервной копии';
+  String get deskTxFromBackup => 'Импортирован';
 
   @override
   String get deskTxStatusImmature => 'Не созрело';
@@ -8940,7 +8946,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskTxHiddenAmount => 'сумма скрыта';
 
   @override
-  String get deskTxNowBackup => 'Из резервной копии; блокчейн не запрашивался.';
+  String get deskTxNowBackup => 'Импортирован; блокчейн не запрашивался.';
 
   @override
   String deskTxNowImmature(int count) {
@@ -9019,7 +9025,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskTxHeadFoundOnChain => 'найдено в блокчейне';
 
   @override
-  String get deskTxHeadBackup => 'добавлено из резервной копии истории';
+  String get deskTxHeadBackup => 'добавлено из файла данных кошелька';
 
   @override
   String deskTxHeadFrom(String who) {
@@ -9419,9 +9425,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOnbRestoreSide => 'Восстановить кошелёк';
-
-  @override
-  String get deskOnbRestoreChoosePassword => 'Придумайте пароль';
 
   @override
   String deskOnbRestorePasswordLead(int count) {
@@ -11003,10 +11006,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось записать файл. Выберите другую папку.';
 
   @override
-  String get deskSetBackupGroup => 'Резервная копия';
+  String get deskSetBackupGroup => 'Данные кошелька';
 
   @override
-  String get deskSetBackupExportTitle => 'Экспорт резервной копии истории';
+  String get deskSetBackupExportTitle => 'Экспорт данных кошелька';
 
   @override
   String get deskSetBackupExportHint =>
@@ -11019,11 +11022,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetBackupExportButton => 'Экспорт…';
 
   @override
-  String get deskSetBackupImportTitle => 'Импорт резервной копии истории';
+  String get deskSetBackupImportTitle => 'Импорт данных кошелька';
 
   @override
   String get deskSetBackupImportHint =>
-      'Возвращает из копии историю платежей, контакты, счета и настройки этого кошелька. Ничего не удаляется; тот же файл дважды ничего не меняет.';
+      'Возвращает из файла данных кошелька историю платежей, контакты, счета и настройки этого кошелька. Ничего не удаляется; тот же файл дважды ничего не меняет.';
 
   @override
   String get deskSetBackupImportButton => 'Импорт…';
@@ -11039,7 +11042,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetBackupCsvButton => 'Экспорт CSV…';
 
   @override
-  String get deskSetBackupSaveDialogTitle => 'Сохранить историю платежей';
+  String get deskSetBackupSaveDialogTitle => 'Сохранить данные кошелька';
 
   @override
   String get deskSetBackupNotSaved => 'Не сохранено';
@@ -11116,7 +11119,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetBackupSaveAs => 'Сохранить как…';
 
   @override
-  String get deskSetBackupOpenDialogTitle => 'Открыть резервную копию истории';
+  String get deskSetBackupOpenDialogTitle => 'Открыть файл данных кошелька';
 
   @override
   String get deskSetBackupNothingNew => 'Ничего нового';
@@ -11239,17 +11242,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetBackupNotEncryptedBody =>
-      'Любой, у кого есть файл, увидит суммы, даты, адреса и заметки. Импортировать его нельзя; для этого есть резервная копия истории.';
+      'Любой, у кого есть файл, увидит суммы, даты, адреса и заметки. Импортировать его нельзя; для этого есть «Экспорт данных кошелька».';
 
   @override
   String deskSetBackupReminderNever(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count платежа не входят в резервную копию истории.',
-      many: '$count платежей не входят в резервную копию истории.',
-      few: '$count платежа не входят в резервную копию истории.',
-      one: '$count платёж не входит в резервную копию истории.',
+      other: '$count платежа не входят в экспортированные данные кошелька.',
+      many: '$count платежей не входят в экспортированные данные кошелька.',
+      few: '$count платежа не входят в экспортированные данные кошелька.',
+      one: '$count платёж не входит в экспортированные данные кошелька.',
     );
     return '$_temp0';
   }
@@ -11260,13 +11263,13 @@ class AppLocalizationsRu extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count платежа добавлены или изменены после последней резервной копии истории.',
+          '$count платежа добавлены или изменены после последнего экспорта данных кошелька.',
       many:
-          '$count платежей добавлены или изменены после последней резервной копии истории.',
+          '$count платежей добавлены или изменены после последнего экспорта данных кошелька.',
       few:
-          '$count платежа добавлены или изменены после последней резервной копии истории.',
+          '$count платежа добавлены или изменены после последнего экспорта данных кошелька.',
       one:
-          '$count платёж добавлен или изменён после последней резервной копии истории.',
+          '$count платёж добавлен или изменён после последнего экспорта данных кошелька.',
     );
     return '$_temp0';
   }
@@ -12097,7 +12100,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskSetPeersRefreshed => 'Обновляется каждые 10 с';
+  String deskSetPeersRefreshed(int seconds) {
+    return 'Обновляется каждые $seconds с';
+  }
 
   @override
   String get deskSetPeersBanned => 'Заблокированные';
@@ -12470,15 +12475,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskSetRecvHeadStopped => 'Остановлен';
-
-  @override
-  String get deskSetRecvHeadStarting => 'Запуск';
-
-  @override
-  String get deskSetRecvEpicboxTitle => 'Приём через Epicbox';
-
-  @override
   String get deskSetRecvEpicboxText =>
       'Платежи приходят через сервер Epicbox, даже когда кошелёк закрыт.';
 
@@ -12495,9 +12491,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskSetRecvListNote =>
       'Состояние по данным status.btlabs.uk, проверяется раз в несколько минут.';
-
-  @override
-  String get deskSetRecvHttpTitle => 'Ссылка · HTTP, приём';
 
   @override
   String get deskSetRecvHttpText =>
@@ -13516,13 +13509,13 @@ class AppLocalizationsRu extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'В резервной копии другие подробности для $n платежа, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
+          'В файле другие подробности для $n платежа, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
       many:
-          'В резервной копии другие подробности для $n платежей, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
+          'В файле другие подробности для $n платежей, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
       few:
-          'В резервной копии другие подробности для $n платежей, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
+          'В файле другие подробности для $n платежей, которые вы описали. Ваши сохраняются, если вы не выберете иначе.',
       one:
-          'В резервной копии другие подробности для $n платежа, который вы описали. Ваши сохраняются, если вы не выберете иначе.',
+          'В файле другие подробности для $n платежа, который вы описали. Ваши сохраняются, если вы не выберете иначе.',
     );
     return '$_temp0';
   }
@@ -13531,7 +13524,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskHistConflictMine => 'Мои';
 
   @override
-  String get deskHistConflictBackup => 'Резервная копия';
+  String get deskHistConflictBackup => 'Файл';
 
   @override
   String get deskHistConflictKeepAll => 'Оставить все мои';
@@ -13907,7 +13900,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetAcctAutoLockHint =>
-      'Блокирует кошелёк, если столько времени не нажимали клавиши и не двигали мышь. Если выключить, кошелёк блокируется только кнопкой «Заблокировать кошелёк».';
+      'Блокирует кошелёк, если столько времени не нажимали клавиши и не двигали мышь. При «Никогда» кошелёк блокируется только кнопкой «Заблокировать кошелёк».';
 
   @override
   String get netBlockOffline => 'Офлайн-режим включён в «Дополнительно».';
@@ -14489,9 +14482,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Код «Оплата по QR». Отсканируйте его в Epic Cash Mobile.';
 
   @override
-  String get deskSetRecvTorTitle => 'Ссылка · Tor, приём';
-
-  @override
   String get deskSetRecvTorText =>
       'Напрямую из другого кошелька на адрес Tor этого кошелька, пока он открыт.';
 
@@ -14781,9 +14771,227 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairWhatTheyReceive => 'Что получит собеседник';
 
   @override
-  String pairShareText(String name, String link, String date) {
-    return '$name предлагает сопрячь кошельки Epic Cash. Действует до: $date.\n\nОткрыть в Epic Cash:\n$link';
+  String get contactsPairHint =>
+      'Выполните сопряжение с другим кошельком, чтобы запечатать файлы платежей и счета между ними.';
+
+  @override
+  String get contactsPairLearn => 'Как это работает';
+
+  @override
+  String get contactsPairTooltip => 'Сопрячь с другим кошельком';
+
+  @override
+  String get pairBadgePending => 'Сопряжение…';
+
+  @override
+  String get pairBadgePendingTip =>
+      'Приглашение отправлено или принято, сопряжение не завершено.';
+
+  @override
+  String get pairWaysLead =>
+      'Сопряжение выполняется один раз. После него файлы платежей и счета между двумя кошельками запечатаны.';
+
+  @override
+  String get pairWayWords => 'Слова';
+
+  @override
+  String get pairWayAutomatic => 'Автоматически';
+
+  @override
+  String get pairWayWordsHint =>
+      'Зачитайте собеседнику пять слов. Оба кошелька должны быть онлайн; остальное произойдёт само.';
+
+  @override
+  String get pairWayWordsInfo =>
+      'Оба кошелька должны быть онлайн и иметь доступ к ретранслятору Epicbox. Ваш кошелёк размещает приглашение на трёх встроенных ретрансляторах; кошелёк собеседника находит его по пяти словам. Затем вместе проверьте четыре слова.';
+
+  @override
+  String get pairWayMessage => 'Приглашение в сообщении';
+
+  @override
+  String get pairWayMessageHint =>
+      'Отправьте ссылку в любом чате: Telegram, WhatsApp, SMS, почта. Ретранслятор не нужен.';
+
+  @override
+  String get pairWayMessageInfo =>
+      'Три сообщения: ваше приглашение, ответ, ваша завершающая ссылка. Копируйте каждое, когда оно придёт; кошелёк найдёт его в буфере обмена, когда вы вернётесь. Работает, когда ретранслятор заблокирован или кошелёк офлайн.';
+
+  @override
+  String get pairWayInPersonDesk => 'Телефон собеседника сканирует ваш код';
+
+  @override
+  String get pairGotInvite => 'Получили слова или ссылку?';
+
+  @override
+  String get pairGotInviteHint =>
+      'Введите слова или вставьте полученное сообщение.';
+
+  @override
+  String get pairHowItWorks => 'Как работает сопряжение';
+
+  @override
+  String get pairWordsBothOnline =>
+      'Оба кошелька должны быть онлайн. Остальное произойдёт само.';
+
+  @override
+  String get pairWordsWaiting => 'Ожидание кошелька собеседника…';
+
+  @override
+  String get pairUseMessageInstead => 'Пригласить сообщением';
+
+  @override
+  String get pairAskForMessage =>
+      'Попросите собеседника прислать приглашение сообщением.';
+
+  @override
+  String get pairStepInvite => 'Приглашение';
+
+  @override
+  String get pairStepReply => 'Ответ';
+
+  @override
+  String get pairStepFinish => 'Завершающая ссылка';
+
+  @override
+  String get pairStepWords => 'Слова';
+
+  @override
+  String pairStepOf(int n, String step) {
+    return 'Шаг $n из 4: $step';
   }
+
+  @override
+  String get pairMessageLead =>
+      'Отправьте приглашение в любом чате. Ответ придёт тем же путём.';
+
+  @override
+  String pairInviteMessage(String link) {
+    return 'Приглашение к сопряжению в Epic Cash: $link';
+  }
+
+  @override
+  String pairReplyMessage(String link) {
+    return 'Мой ответ на сопряжение в Epic Cash: $link';
+  }
+
+  @override
+  String pairFinishMessage(String link) {
+    return 'Завершение нашего сопряжения в Epic Cash: $link';
+  }
+
+  @override
+  String get pairCopyMessage => 'Копировать сообщение';
+
+  @override
+  String get pairMessageCopied => 'Скопировано. Вставьте в чат.';
+
+  @override
+  String get pairAwaitReplyTitle => 'Ожидание ответа';
+
+  @override
+  String get pairAwaitReplyBody =>
+      'Когда ответ придёт в чат, скопируйте его и вернитесь. Кошелёк найдёт его.';
+
+  @override
+  String get pairByItself =>
+      'Если обе стороны видят ретранслятор, этот шаг происходит и сам.';
+
+  @override
+  String get pairPasteReply => 'Вставить ответ';
+
+  @override
+  String get pairReplyTitle => 'Отправьте ответ';
+
+  @override
+  String pairReplyLead(String name) {
+    return 'Отправьте это $name в том же чате.';
+  }
+
+  @override
+  String get pairShareReply => 'Поделиться ответом';
+
+  @override
+  String get pairAwaitFinishTitle => 'Ожидание завершающей ссылки';
+
+  @override
+  String pairAwaitFinishBody(String name) {
+    return 'Кошелёк $name создаёт её из вашего ответа. Скопируйте её, когда она придёт, и вернитесь.';
+  }
+
+  @override
+  String get pairPasteFinish => 'Вставить завершающую ссылку';
+
+  @override
+  String get pairFinishTitle => 'Отправьте завершающую ссылку';
+
+  @override
+  String pairFinishLead(String name) {
+    return 'Ещё одно сообщение: кошельку $name оно нужно, чтобы показать слова.';
+  }
+
+  @override
+  String get pairShareFinish => 'Поделиться ссылкой';
+
+  @override
+  String get pairFinishThenCheck => 'Затем вместе проверьте слова.';
+
+  @override
+  String get pairClipTitle => 'Найдена ссылка сопряжения';
+
+  @override
+  String pairClipInvite(String name) {
+    return 'В буфере обмена приглашение от «$name». Использовать?';
+  }
+
+  @override
+  String get pairClipReply =>
+      'В буфере обмена ответ на ваше приглашение. Использовать?';
+
+  @override
+  String get pairClipFinish =>
+      'В буфере обмена завершающая ссылка вашего сопряжения. Использовать?';
+
+  @override
+  String get pairClipCard => 'В буфере обмена код сопряжения. Использовать?';
+
+  @override
+  String get pairClipUse => 'Использовать';
+
+  @override
+  String pairAlreadyPaired(String name) {
+    return 'Уже сопряжено: $name.';
+  }
+
+  @override
+  String get pairReplyNotHere =>
+      'Этот ответ относится к приглашению другого кошелька.';
+
+  @override
+  String get helpPairWaysTitle => 'Три способа сопряжения';
+
+  @override
+  String get helpPairWaysShort =>
+      'Слова, когда оба кошелька онлайн, сообщение в любом чате или лично.';
+
+  @override
+  String get helpPairWaysP1 =>
+      '**Слова.** Один кошелёк показывает пять слов и размещает запечатанное приглашение на трёх встроенных ретрансляторах: epicbox.epiccash.com, epicbox.stackwallet.com и ретрансляторе BT Labs. Второй кошелёк вводит слова и находит его. Оба кошелька должны быть онлайн и иметь доступ к одному из этих ретрансляторов.';
+
+  @override
+  String get helpPairWaysP2 =>
+      '**Приглашение в сообщении.** Три сообщения в любом чате: приглашение, ответ, завершающая ссылка. Ретранслятор не нужен, поэтому способ работает, когда сеть блокирует Epicbox. Копируйте каждое сообщение, когда оно придёт; кошелёк предложит его, когда вы вернётесь.';
+
+  @override
+  String get helpPairWaysP3 =>
+      '**Лично.** Каждый телефон сканирует код другого. Сеть не используется.';
+
+  @override
+  String get helpPairWaysP4 =>
+      'Каким бы способом вы ни воспользовались, в конце вместе проверьте четыре слова. Они показывают, что никто не изменил сообщения по пути.';
+
+  @override
+  String get helpPairClipP =>
+      'Кошелёк читает буфер обмена, только пока сопряжение включено, только когда выходит на передний план или открывается экран сопряжения, и предлагает каждую ссылку один раз. Он никогда не сохраняет и не записывает в журнал прочитанное.';
 
   @override
   String get pairShareWarning =>
@@ -14937,6 +15145,35 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pairNoAnswerBody =>
       'Возможно, приглашение отменено. Попросите новое или выполните сопряжение лично.';
+
+  @override
+  String pairWaitingFinish(String name) {
+    return 'Ожидание, пока $name завершит сопряжение…';
+  }
+
+  @override
+  String get pairNotCompletedTitle => 'Не завершено';
+
+  @override
+  String pairNotCompletedBody(String name) {
+    return 'Кошелёк $name не завершил сопряжение вовремя. Ничего не сохранено. Попробуйте снова.';
+  }
+
+  @override
+  String get pairLateCheck => 'Проверка запоздалого ответа…';
+
+  @override
+  String noticeUnpaired(String name) {
+    return '$name: сопряжение удалено. Платежи через него больше не дойдут.';
+  }
+
+  @override
+  String trustRemovedBy(String name) {
+    return 'Удалено: $name';
+  }
+
+  @override
+  String get trustRemovedShort => 'Удалено';
 
   @override
   String get pairChangedTitle => 'Приглашение изменено в пути';
@@ -15651,13 +15888,13 @@ class AppLocalizationsRu extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count сопряжения из этой копии использовались на другом устройстве. Другое устройство должно перестать их использовать.',
+          '$count сопряжения из этого файла использовались на другом устройстве. Другое устройство должно перестать их использовать.',
       many:
-          '$count сопряжений из этой копии использовались на другом устройстве. Другое устройство должно перестать их использовать.',
+          '$count сопряжений из этого файла использовались на другом устройстве. Другое устройство должно перестать их использовать.',
       few:
-          '$count сопряжения из этой копии использовались на другом устройстве. Другое устройство должно перестать их использовать.',
+          '$count сопряжения из этого файла использовались на другом устройстве. Другое устройство должно перестать их использовать.',
       one:
-          '$count сопряжение из этой копии использовалось на другом устройстве. Другое устройство должно перестать его использовать.',
+          '$count сопряжение из этого файла использовалось на другом устройстве. Другое устройство должно перестать его использовать.',
     );
     return '$_temp0';
   }
@@ -15923,7 +16160,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairWhatStep2 =>
-      'Лично: покажите свой код, отсканируйте код собеседника. Онлайн: отправьте приглашение или зачитайте слова сопряжения.';
+      'Выберите способ: Слова, Приглашение в сообщении или Лично.';
 
   @override
   String get helpPairWhatStep3 =>
@@ -15965,7 +16202,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairWordsP1 =>
-      'Когда у одного кошелька нет камеры или приглашение нельзя отправить ссылкой, приглашающий кошелёк показывает пять слов сопряжения. Собеседник вводит их названия в **Ввести ссылку или слова**; поле дополняет каждое название после нескольких букв. Слова действуют 10 минут.';
+      'Когда у одного кошелька нет камеры или приглашение нельзя отправить ссылкой, приглашающий кошелёк показывает пять слов сопряжения. Собеседник вводит их названия в **Получили слова или ссылку?**; поле дополняет каждое название после нескольких букв. Слова действуют 10 минут.';
 
   @override
   String get helpPairWordsP2 =>
@@ -16011,15 +16248,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairRestoreShort =>
-      'Восстановление из фразы восстановления с копией истории возвращает все сопряжения; без неё повторное сопряжение находит те же ключи.';
+      'Восстановление из фразы восстановления с файлом данных кошелька возвращает все сопряжения; без него повторное сопряжение находит те же ключи.';
 
   @override
   String get helpPairRestoreP1 =>
-      'С копией истории восстановление возвращает все сопряжения без изменений: те же ключи, те же отметки «Проверено», те же настройки. Контакты ничего не заметят.';
+      'С файлом данных кошелька восстановление возвращает все сопряжения без изменений: те же ключи, те же отметки «Проверено», те же настройки. Контакты ничего не заметят.';
 
   @override
   String get helpPairRestoreP2 =>
-      'Без копии сопряжения пропадают из этого кошелька, но ключи нет: они получаются из фразы восстановления. Повторите сопряжение с контактом, у которого оно сохранилось, и его кошелёк найдёт те же ключи. Он сообщит, что ключи вернулись, и контакт сохранит отметку «Проверено». В этом кошельке «Запечатывать платежи» и «Разрешить счета» возвращаются к значениям по умолчанию.';
+      'Без файла сопряжения пропадают из этого кошелька, но ключи нет: они получаются из фразы восстановления. Повторите сопряжение с контактом, у которого оно сохранилось, и его кошелёк найдёт те же ключи. Он сообщит, что ключи вернулись, и контакт сохранит отметку «Проверено». В этом кошельке «Запечатывать платежи» и «Разрешить счета» возвращаются к значениям по умолчанию.';
 
   @override
   String get helpPairRestoreP3 =>
@@ -16027,7 +16264,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairRestoreP4 =>
-      'Используйте сопряжение только на одном устройстве за раз. Копия, восстановленная на втором устройстве, спросит, прежде чем использовать там контакты.';
+      'Используйте сопряжение только на одном устройстве за раз. Данные кошелька, импортированные на втором устройстве, спросят, прежде чем использовать там контакты.';
 
   @override
   String get pairNameForCode =>
@@ -16136,6 +16373,10 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get contactsExportHolds =>
+      'Файл содержит имена, заметки и адреса. Без ключей и сопряжений.';
 
   @override
   String get contactsImportTitle => 'Импортировать контакты?';
@@ -16582,23 +16823,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOvRestoredImportBody =>
-      'Фраза восстановления вернула баланс. Резервная копия истории, экспортированная из этого кошелька, возвращает историю платежей, контакты, счета и настройки: это файл, сохранённый вне старого компьютера.';
+      'Фраза восстановления вернула баланс. Файл данных кошелька, экспортированный из этого кошелька, возвращает историю платежей, контакты, счета и настройки: это файл, сохранённый вне старого компьютера.';
 
   @override
-  String get deskOvRestoredImportButton =>
-      'Импортировать резервную копию истории';
+  String get deskOvRestoredImportButton => 'Импорт данных кошелька';
 
   @override
   String get deskOvRestoredImportLater =>
-      'Позже: Настройки › Этот кошелёк › Резервная копия.';
-
-  @override
-  String get deskOnbRestoreNameLabel => 'Имя кошелька (необязательно)';
-
-  @override
-  String deskOnbRestoreNameHelp(int number) {
-    return 'Отображается на экране разблокировки и в боковой панели. Без имени кошелёк называется «Wallet $number».';
-  }
+      'Позже: Настройки › Этот кошелёк › Данные кошелька.';
 
   @override
   String get deskOnbForgotNoCheck =>
@@ -16858,23 +17090,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get backupSettingsTitle => 'Использовать настройки из этой копии?';
+  String get backupSettingsTitle => 'Использовать настройки из этого файла?';
 
   @override
   String backupSettingsBody(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n настройки здесь отличаются от копии.',
-      many: '$n настроек здесь отличаются от копии.',
-      few: '$n настройки здесь отличаются от копии.',
-      one: '$n настройка здесь отличается от копии.',
+      other: '$n настройки здесь отличаются от файла.',
+      many: '$n настроек здесь отличаются от файла.',
+      few: '$n настройки здесь отличаются от файла.',
+      one: '$n настройка здесь отличается от файла.',
     );
-    return '$_temp0 Остальное из копии уже импортировано.';
+    return '$_temp0 Остальное из файла уже импортировано.';
   }
 
   @override
-  String get backupSettingsUseBackup => 'Из копии';
+  String get backupSettingsUseBackup => 'Из файла';
 
   @override
   String get backupSettingsKeepMine => 'Оставить мои';
@@ -17104,4 +17336,306 @@ class AppLocalizationsRu extends AppLocalizations {
   String deskTxCancelNotPostedBody(String amount, String who) {
     return '$amount EPIC для $who. Оба кошелька его подписали, но сеть его не приняла. Кошелёк сначала спрашивает узел и отказывает, если платёж уже в сети; иначе заблокированная сумма вернётся в баланс.';
   }
+
+  @override
+  String get deskOnbWalletNameEdit => 'Изменить название кошелька';
+
+  @override
+  String get deskOnbWalletNameField => 'Название кошелька';
+
+  @override
+  String deskOnbWalletNameIs(String name) {
+    return 'Название кошелька: $name';
+  }
+
+  @override
+  String sendTurnOnMethod(String method) {
+    return 'Включить $method';
+  }
+
+  @override
+  String get reqPickContactOrMethod => 'Выберите контакт или способ';
+
+  @override
+  String deskOnbUnlockOpened(String when) {
+    return 'Открыт $when';
+  }
+
+  @override
+  String get deskOwnYourNode => 'Ваш узел';
+
+  @override
+  String deskOwnLabel(String where) {
+    return 'Ваш узел · $where';
+  }
+
+  @override
+  String get deskOwnClassThisComputer => 'этот компьютер';
+
+  @override
+  String get deskOwnClassHome => 'домашняя сеть';
+
+  @override
+  String get deskOwnClassVpn => 'VPN';
+
+  @override
+  String get deskOwnFactMempool => 'Мемпул';
+
+  @override
+  String get deskOwnPoolEmpty => 'пусто';
+
+  @override
+  String deskOwnPoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ждут',
+      many: '$count ждут',
+      few: '$count ждут',
+      one: '$count ждёт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceSite =>
+      'Опрашивается напрямую каждые 15 с · вершина от status.btlabs.uk';
+
+  @override
+  String deskOwnSourceNodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Опрашивается напрямую каждые 15 с · вершина от $count публичных узлов',
+      many:
+          'Опрашивается напрямую каждые 15 с · вершина от $count публичных узлов',
+      few:
+          'Опрашивается напрямую каждые 15 с · вершина от $count публичных узлов',
+      one:
+          'Опрашивается напрямую каждые 15 с · вершина от $count публичного узла',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceNone =>
+      'Опрашивается напрямую каждые 15 с · нет вершины сети для сравнения';
+
+  @override
+  String get deskOwnSyncingLine =>
+      'Пока он не синхронизирован, кошелёк не может через него отправлять и получать';
+
+  @override
+  String get deskOwnAccess => 'Доступ владельца';
+
+  @override
+  String get deskOwnAccessHint =>
+      'Секрет владельца узла показывает здесь этап синхронизации и пиров и позволяет заблокировать пира. Он хранится в связке ключей этого компьютера, никогда в настройках или файле данных кошелька.';
+
+  @override
+  String get deskOwnAccessNotSet => 'Не настроен';
+
+  @override
+  String get deskOwnAccessOn => 'Добавлен';
+
+  @override
+  String deskOwnAccessRefused(String time) {
+    return 'Отклоняется с $time';
+  }
+
+  @override
+  String get deskOwnAccessRefusedBadge => 'Отклонён';
+
+  @override
+  String get deskOwnAccessTor => 'Не используется, пока включён Tor';
+
+  @override
+  String get deskOwnAccessNote =>
+      'Пиры и детали синхронизации берутся из API владельца узла. Запуск, остановка и папка данных остаются на компьютере узла.';
+
+  @override
+  String get deskOwnAdd => 'Добавить…';
+
+  @override
+  String get deskOwnUpdate => 'Обновить…';
+
+  @override
+  String get deskOwnRemove => 'Удалить';
+
+  @override
+  String get deskOwnAdded => 'Доступ владельца добавлен';
+
+  @override
+  String get deskOwnRemoved => 'Доступ владельца удалён';
+
+  @override
+  String deskOwnDlgTitle(String host) {
+    return 'Доступ владельца к $host';
+  }
+
+  @override
+  String get deskOwnDlgWhere =>
+      'Секрет — первая строка файла .api_secret в папке данных узла (~/.epic/main на компьютере узла).';
+
+  @override
+  String get deskOwnDlgPaste => 'Вставьте секрет';
+
+  @override
+  String get deskOwnDlgPick => 'Выбрать файл…';
+
+  @override
+  String deskOwnDlgFileRead(String file) {
+    return 'Прочитано из $file';
+  }
+
+  @override
+  String get deskOwnDlgFileEmpty => 'В этом файле нет секрета';
+
+  @override
+  String get deskOwnDlgPlainTitle =>
+      'Секрет идёт по домашней сети без шифрования';
+
+  @override
+  String get deskOwnDlgPlainText =>
+      'Допустимо в сети, которой пользуетесь только вы. Иначе подключайтесь к узлу через VPN, по https или запустите кошелёк на компьютере узла.';
+
+  @override
+  String get deskOwnDlgPlainAgain => 'Больше не показывать для этого узла';
+
+  @override
+  String get deskOwnDlgRefused => 'Узел отклонил этот секрет';
+
+  @override
+  String get deskOwnDlgNoAnswer => 'Узел не ответил; секрет сохранён';
+
+  @override
+  String get deskOwnDlgAdd => 'Добавить';
+
+  @override
+  String get deskOwnDownTitle => 'Ваш узел не отвечает';
+
+  @override
+  String deskOwnDownText(String host) {
+    return 'Пока кошелёк использует $host и вернётся, когда ваш узел ответит два раза подряд.';
+  }
+
+  @override
+  String deskOwnUsingMeanwhile(String host) {
+    return 'пока используется $host';
+  }
+
+  @override
+  String deskOwnUsingUntilSynced(String host) {
+    return '$host до синхронизации';
+  }
+
+  @override
+  String get deskOwnTryNow => 'Повторить';
+
+  @override
+  String deskOwnUseForGood(String host) {
+    return 'Использовать $host всегда';
+  }
+
+  @override
+  String get deskOwnSyncTitle =>
+      'Использовать публичный узел, пока ваш синхронизируется?';
+
+  @override
+  String deskOwnSyncText(String host) {
+    return 'Через синхронизирующийся узел кошелёк не может отправлять и получать. $host может его заменить; кошелёк вернётся, когда ваш узел начнёт принимать транзакции.';
+  }
+
+  @override
+  String get deskOwnWaitForMine => 'Ждать мой узел';
+
+  @override
+  String deskOwnSyncUsingTitle(String host) {
+    return '$host до синхронизации вашего узла';
+  }
+
+  @override
+  String get deskOwnSyncUsingText =>
+      'Кошелёк вернётся, когда ваш узел начнёт принимать транзакции.';
+
+  @override
+  String get deskOwnMine => 'Это мой узел';
+
+  @override
+  String get deskOwnMineHint =>
+      'Опрашивает сам узел вместо status.btlabs.uk и предлагает доступ владельца. Для узла, который вы держите сами.';
+
+  @override
+  String get deskOwnListNote => 'Ваши узлы опрашиваются напрямую.';
+
+  @override
+  String get deskOwnSlotSyncing => 'Ваш узел синхронизируется';
+
+  @override
+  String ownNodeLabel(String where) {
+    return 'Ваш узел · $where';
+  }
+
+  @override
+  String get ownNodeThisPhone => 'этот телефон';
+
+  @override
+  String get ownNodeHome => 'домашняя сеть';
+
+  @override
+  String get ownNodeVpn => 'VPN';
+
+  @override
+  String get ownNodeSynced => 'Синхронизирован';
+
+  @override
+  String get ownNodeSyncing => 'Синхронизация…';
+
+  @override
+  String get ownNodeBehind => 'Отстаёт';
+
+  @override
+  String get ownNodeFactBehind => 'Отставание';
+
+  @override
+  String get ownNodeFactLatency => 'Задержка';
+
+  @override
+  String get ownNodeFactAccepts => 'Принимает транзакции';
+
+  @override
+  String get ownNodeFactMempool => 'Мемпул';
+
+  @override
+  String get ownNodeYes => 'Да';
+
+  @override
+  String get ownNodeNotYet => 'Пока нет';
+
+  @override
+  String get ownNodeUnknown => 'Неизвестно';
+
+  @override
+  String get ownNodePoolEmpty => 'пусто';
+
+  @override
+  String ownNodePoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ждут',
+      many: '$count ждут',
+      few: '$count ждут',
+      one: '$count ждёт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ownNodeAskedDirectly =>
+      'Опрашивается напрямую с этого телефона каждые 15 с';
+
+  @override
+  String get deskConExportDo => 'Экспортировать';
 }

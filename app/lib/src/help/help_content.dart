@@ -149,6 +149,7 @@ abstract final class HelpId {
   static const trouble = 'trouble';
   static const pairing = 'pairing';
   static const pairingWords = 'pairing-words';
+  static const pairingWays = 'pairing-ways';
   static const checkWords = 'check-words';
   static const invoices = 'invoices';
   static const pairingRestore = 'pairing-restore';
@@ -178,10 +179,10 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   final device = phone ? 'this phone' : 'this computer';
   final secret = phone ? 'your PIN' : 'the wallet password';
   final nodePlace = phone ? '[[Settings › Privacy & network › Node]]' : '[[Settings › Node]]';
-  final epicboxPlace = phone ? '[[Settings › Privacy & network › Epicbox]]' : '[[Settings › Transactions › Epicbox receiving]]';
+  final epicboxPlace = phone ? '[[Settings › Privacy & network › Epicbox]]' : '[[Settings › Transactions › Epicbox]]';
   final torPlace = phone ? '[[Settings › Privacy & network › Tor Network]]' : '[[Settings › Privacy › Tor]]';
   final cancelPlace = phone ? '[[Activity]] (open the payment, then Cancel payment)' : '[[Activity › the transaction › Cancel]]';
-  final historyBackupPlace = phone ? '[[Settings › Wallet › Export history backup]]' : '[[Settings › This wallet › Export history backup]]';
+  final historyBackupPlace = phone ? '[[Settings › Wallet › Export wallet data]]' : '[[Settings › This wallet › Export wallet data]]';
   final restorePlace = phone
       ? '**Restore from a phrase** (on the first screen, or under [[Settings › Wallet]])'
       : '**Restore from a phrase** (on the first screen, Unlock › Add a wallet, or [[Settings › All wallets]])';
@@ -375,8 +376,8 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('The recovery phrase brings back everything that is on the blockchain, which is the balance.'),
         HelpBlock.p('**To restore** on a new ${phone ? 'phone' : 'computer'} or after a loss: open $restorePlace, enter the words and choose ${phone ? 'a PIN' : 'a password'}. When the wallet opens, it scans the blockchain for its outputs. The balance appears after that first scan; the payments it finds are labelled **Restored**.'),
-        HelpBlock.p('**What a restore cannot bring back:** what was never on the blockchain, such as who paid what, notes and labels, contacts, invoices, settings and wallet names. A history backup keeps them: $historyBackupPlace.${phone ? ' Keep the backup file outside the phone, for example in email or cloud storage.' : ''}'),
-        const HelpBlock.p('**The history backup is not the recovery phrase.** It holds no words and cannot restore the wallet on its own. To restore: enter the recovery phrase first, then import the backup; the wallet offers that right after the restore.'),
+        HelpBlock.p('**What a restore cannot bring back:** what was never on the blockchain, such as who paid what, notes and labels, contacts, invoices, settings and wallet names. A wallet data file keeps them: $historyBackupPlace.${phone ? ' Keep the file outside the phone, for example in email or cloud storage.' : ''}'),
+        const HelpBlock.p('**The wallet data file is not the recovery phrase.** It holds no words and cannot restore the wallet on its own. To restore: enter the recovery phrase first, then import the file; the wallet offers that right after the restore.'),
         HelpBlock.p('**Balance looks wrong?** Run $recheckPlace. It reads the whole blockchain again for this wallet\'s outputs.'),
         if (!phone)
           const HelpBlock.p('**The wallet\'s files** are in [[Settings › This wallet › Wallet folder]]. Keep the recovery phrase even with a copy of them: it works when the files are lost.'),
@@ -589,7 +590,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   ];
 }
 
-/// Help › Pairing's five topics (SPEC 2.11). Localized, unlike the rest, as they were written
+/// Help › Pairing's six topics (SPEC 2.11). Localized, unlike the rest, as they were written
 /// for all six languages with the screens. The strings name the desktop's places; on the phone
 /// [_phonePairingPlace] gives each the phone's own.
 List<HelpTopic> pairingHelpTopics(AppLocalizations l, {HelpPlatform platform = HelpPlatform.desktop}) {
@@ -605,6 +606,13 @@ List<HelpTopic> pairingHelpTopics(AppLocalizations l, {HelpPlatform platform = H
       HelpBlock.ol([t(l.helpPairWhatStep1), t(l.helpPairWhatStep2), t(l.helpPairWhatStep3)]),
       HelpBlock.p(t(l.helpPairWhatP3)),
     ], id: HelpId.pairing),
+    HelpTopic(s, l.helpPairWaysTitle, l.helpPairWaysShort, [
+      HelpBlock.p(t(l.helpPairWaysP1)),
+      HelpBlock.p(t(l.helpPairWaysP2)),
+      HelpBlock.p(t(l.helpPairWaysP3)),
+      HelpBlock.p(t(l.helpPairWaysP4)),
+      HelpBlock.p(t(l.helpPairClipP)),
+    ], id: HelpId.pairingWays),
     HelpTopic(s, l.helpPairWhyTitle, l.helpPairWhyShort, [
       HelpBlock.p(t(l.helpPairWhyP1)),
       HelpBlock.p(t(l.helpPairWhyP2)),

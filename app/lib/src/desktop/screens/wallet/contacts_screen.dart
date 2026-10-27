@@ -10,9 +10,12 @@ import '../../../l10n.dart' show AppLocalizations, localDayMonth;
 import '../../widgets/kit.dart';
 import '../../../models.dart' show KeysChoice, PairingRecord, PairingState, SealMode, contactKinds;
 import '../../../ui/method_names.dart' show recipientMethodWord;
-import '../../../ui/pairing/pairing_parts.dart' show TrustBadge;
+import '../../../help/help_content.dart' show HelpId;
+import '../../../pairing_clipboard.dart' show PairingClipTrigger;
+import '../../../ui/pairing/pairing_parts.dart' show PairPendingBadge, TrustBadge;
 import '../../data/pairing_state.dart';
 import '../pairing/pair_screens.dart';
+import '../settings/help_pairing.dart' show HelpAt;
 import 'contacts_transfer.dart';
 import 'tx_display.dart';
 
@@ -49,6 +52,15 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   late bool _adding = _args.adding;
   final _query = TextEditingController();
   _Sort _sort = _Sort.name;
+
+  @override
+  void initState() {
+    super.initState();
+    // A pairing link copied in a chat is offered here too (Pairing UX plan 5).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) deskLookForPairingLink(context, ref, PairingClipTrigger.screen).ignore();
+    });
+  }
 
   @override
   void dispose() {
@@ -124,7 +136,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         title: l.deskConTitle,
         width: EPageWidth.narrow,
         // Import contacts fills an empty book.
-        actions: const [ContactsMoreButton()],
+        actions: [if (ref.watch(deskPairsProvider)) const DeskContactsPairButton(), const ContactsMoreButton()],
         child: Container(
           decoration: panel,
           child: _Empty(onAdd: _add),
@@ -202,6 +214,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           ),
           Divider(height: 1, color: c.line),
           ],
+          // What pairing is for, while nobody is paired yet.
+          if (ref.watch(deskPairsProvider) && q.isEmpty && ref.watch(deskPairedProvider).isEmpty) ...[
+            const DeskPairHint(),
+            Divider(height: 1, color: c.line),
+          ],
           // Pairings in no contact, by the name they chose.
           for (final r in orphans)
             if (q.isEmpty || r.shownName.toLowerCase().contains(q)) _OrphanRow(record: r),
@@ -250,26 +267,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       title: l.deskConTitle,
       width: EPageWidth.full,
       actions: [
-        // In a phone-wide window the pairing actions are icons (named in their tooltips), so
-        // the bar keeps room for the title and Add contact at any text size.
+        // Pair in one place, labelled at every width and never gold (Pairing UX plan 4.3). In a
+        // phone-wide window Pending invites folds into it.
         if (ref.watch(deskPairsProvider)) ...[
-          if (ref.watch(deskPendingPairingsProvider).isNotEmpty)
-            if (compactBar)
-              EIconButton(
-                label: '${l.pendingTitle} · ${ref.watch(deskPendingPairingsProvider).length}',
-                icon: EIcons.clock,
-                onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pairPending),
-              )
-            else
-              EButton.ghost(
-                label: '${l.pendingTitle} · ${ref.watch(deskPendingPairingsProvider).length}',
-                icon: EIcons.clock,
-                onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pairPending),
-              ),
-          if (compactBar)
-            EIconButton(label: l.pairTitle, icon: EIcons.trusted, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pair))
-          else
-            EButton.ghost(label: l.pairTitle, icon: EIcons.trusted, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pair)),
+          if (ref.watch(deskPendingPairingsProvider).isNotEmpty && !compactBar)
+            EButton.ghost(
+              key: deskContactsPendingKey,
+              label: '${l.pendingTitle} · ${ref.watch(deskPendingPairingsProvider).length}',
+              icon: EIcons.clock,
+              onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pairPending),
+            ),
+          DeskContactsPairButton(foldPending: compactBar),
         ],
         if (_adding || _editing)
           EButton.ghost(label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: _add)
@@ -359,6 +367,7 @@ class _Empty extends ConsumerWidget {
               EButton.ghost(label: l.deskConSendToAddress, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.send)),
             ],
           ),
+          if (ref.watch(deskPairsProvider)) ...[SizedBox(height: Sp.x5), const DeskPairHint(center: true)],
         ],
       ),
     );
@@ -503,7 +512,9 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
                             child: Icon(EIcons.star, size: 14.u, color: c.accentText),
                           ),
                         if (ref.watch(deskPairsProvider) ? ref.watch(deskContactPairingProvider(x.id)) : null case final p?)
-                          Padding(padding: EdgeInsets.only(left: Sp.x2), child: TrustBadge(p, short: true)),
+                          Padding(padding: EdgeInsets.only(left: Sp.x2), child: TrustBadge(p, short: true))
+                        else if (ref.watch(deskPairsProvider) && deskPairingInFlight(ref.watch(deskPairingsProvider).value, x.id))
+                          Padding(padding: EdgeInsets.only(left: Sp.x2), child: const PairPendingBadge()),
                       ],
                     ),
                   ),
@@ -567,54 +578,95 @@ class _ContactDetail extends ConsumerWidget {
           ],
         ),
         SizedBox(height: Sp.x5),
-        Wrap(
-          spacing: Sp.x2,
-          runSpacing: Sp.x2,
-          children: [
-            // A contact with no address is paid through its pairing, while it can take one.
-            EButton.primary(
-              key: const ValueKey('contact-send'),
-              label: l.deskConSend,
-              icon: EIcons.send,
-              size: EBtnSize.sm,
-              onPressed: x.addresses.isEmpty && !(pairing?.paysByMailbox ?? false) ? null : () => nav.go(DeskRoute.send, x),
-            ),
-            EButton(label: l.deskConEdit, icon: EIcons.pencil, size: EBtnSize.sm, onPressed: onEdit),
-            EButton(
-              label: x.favourite ? l.deskConUnstar : l.deskConStar,
-              icon: x.favourite ? EIcons.star : EIcons.starOutline,
-              size: EBtnSize.sm,
-              onPressed: () => ref
-                  .read(deskProvider.notifier)
-                  .saveContact(
-                    x.copyWith(favourite: !x.favourite),
-                  )
-                  .then<void>((_) {}, onError: (Object e) {
-                    if (context.mounted) showEToast(context, deskErrorText(e, l), tone: ETone.risk);
-                  }),
-            ),
-            EButton(
-              label: l.deskConDelete,
-              icon: EIcons.trash,
-              kind: EBtnKind.danger,
-              size: EBtnSize.sm,
-              onPressed: () async {
-                final ok = await showDeleteContactDialog(context, x, paired: pairing != null);
-                if (ok != true || !context.mounted) return;
-                try {
-                  // Deleting a paired contact removes this wallet's pairing with it (C-19).
-                  if (pairing != null) await deskPairingCall(ref, (api) => api.removePairing(pairing.id));
-                  await ref.read(deskProvider.notifier).deleteContact(x.id);
-                } on Object catch (e) {
-                  if (context.mounted) showEToast(context, l.deskConNotDeleted, text: deskErrorText(e, l), tone: ETone.risk);
-                  return;
-                }
-                if (context.mounted) showEToast(context, l.deskConDeleted(x.name), tone: ETone.ok);
-                onDeleted();
-              },
-            ),
-          ],
-        ),
+        // Send and Pair stay buttons; Edit, Star and Delete fold into a ⋯ menu where the pane
+        // is too narrow for the row (Pairing UX plan 4.3), so the row never wraps.
+        LayoutBuilder(builder: (context, box) {
+          final pairLabel = !pairs || (pairing != null && !pairing.removedByPeer)
+              ? null
+              : deskPairingInFlight(ref.watch(deskPairingsProvider).value, x.id)
+                  ? l.pairBadgePending
+                  : l.pairTitle;
+          final fold = !_actionsFit(context, [
+            l.deskConSend,
+            ?pairLabel,
+            l.deskConEdit,
+            x.favourite ? l.deskConUnstar : l.deskConStar,
+            l.deskConDelete,
+          ], box.maxWidth);
+          final star = EButton(
+            label: x.favourite ? l.deskConUnstar : l.deskConStar,
+            icon: x.favourite ? EIcons.star : EIcons.starOutline,
+            size: EBtnSize.sm,
+            onPressed: () => ref
+                .read(deskProvider.notifier)
+                .saveContact(x.copyWith(favourite: !x.favourite))
+                .then<void>((_) {}, onError: (Object e) {
+                  if (context.mounted) showEToast(context, deskErrorText(e, l), tone: ETone.risk);
+                }),
+          );
+          Future<void> delete() async {
+            final ok = await showDeleteContactDialog(context, x, paired: pairing != null);
+            if (ok != true || !context.mounted) return;
+            try {
+              // Deleting a paired contact removes this wallet's pairing with it (C-19).
+              if (pairing != null) await deskPairingCall(ref, (api) => api.removePairing(pairing.id));
+              await ref.read(deskProvider.notifier).deleteContact(x.id);
+            } on Object catch (e) {
+              if (context.mounted) showEToast(context, l.deskConNotDeleted, text: deskErrorText(e, l), tone: ETone.risk);
+              return;
+            }
+            if (context.mounted) showEToast(context, l.deskConDeleted(x.name), tone: ETone.ok);
+            onDeleted();
+          }
+          return Wrap(
+            spacing: Sp.x2,
+            runSpacing: Sp.x2,
+            children: [
+              // A contact with no address is paid through its pairing, while it can take one.
+              // The primary of a row of peers: soft gold, not a filled block (Pairing UX plan 4.2).
+              EButton(
+                key: const ValueKey('contact-send'),
+                kind: EBtnKind.primarySoft,
+                label: l.deskConSend,
+                icon: EIcons.send,
+                size: EBtnSize.sm,
+                onPressed: x.addresses.isEmpty && !(pairing?.paysByMailbox ?? false) ? null : () => nav.go(DeskRoute.send, x),
+              ),
+              // Not paired, or the other side removed the pairing: Pair (again).
+              if (pairs && (pairing == null || pairing.removedByPeer))
+                deskPairingInFlight(ref.watch(deskPairingsProvider).value, x.id)
+                    ? EButton(
+                        key: deskContactPairKey,
+                        label: l.pairBadgePending,
+                        busy: true,
+                        tooltip: l.pairBadgePendingTip,
+                        size: EBtnSize.sm,
+                        onPressed: () => nav.go(DeskRoute.pairPending),
+                      )
+                    : EButton(
+                        key: deskContactPairKey,
+                        label: l.pairTitle,
+                        icon: EIcons.trusted,
+                        tooltip: l.pairWithName(x.name),
+                        size: EBtnSize.sm,
+                        onPressed: () => nav.go(DeskRoute.pair, x),
+                      ),
+              if (fold)
+                _ContactMoreMenu(
+                  items: [
+                    (deskContactEditKey, EIcons.pencil, l.deskConEdit, false, onEdit),
+                    (deskContactStarKey, star.icon!, star.label, false, star.onPressed!),
+                    (deskContactDeleteKey, EIcons.trash, l.deskConDelete, true, delete),
+                  ],
+                )
+              else ...[
+                EButton(key: deskContactEditKey, label: l.deskConEdit, icon: EIcons.pencil, size: EBtnSize.sm, onPressed: onEdit),
+                KeyedSubtree(key: deskContactStarKey, child: star),
+                EButton(key: deskContactDeleteKey, label: l.deskConDelete, icon: EIcons.trash, kind: EBtnKind.danger, size: EBtnSize.sm, onPressed: delete),
+              ],
+            ],
+          );
+        }),
         if (x.addresses.isEmpty && pairing != null && !pairing.paysByMailbox) ...[
           SizedBox(height: Sp.x2),
           Text(
@@ -1078,7 +1130,8 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
     final x = widget.contact;
     final p = widget.pairing;
     final nav = ref.read(deskNavProvider.notifier);
-    if (p == null) {
+    // Not paired, or the other side removed it (no switches on a dead pairing): Pair (again).
+    if (p == null || p.removedByPeer) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1088,8 +1141,8 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             gap: false,
             rows: [
               ESetRow(
-                title: l.pairNotPaired,
-                text: l.pairNotPairedHint,
+                title: p == null ? l.pairNotPaired : l.trustRemovedBy(x.name),
+                text: p == null ? l.pairNotPairedHint : l.noticeUnpaired(x.name),
                 control: EButton(label: l.pairTitle, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
               ),
             ],
@@ -1208,6 +1261,180 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The Contacts header's Pair (secondary, glyph and label), and its key.
+const Key deskContactsPairKey = ValueKey('desk-contacts-pair');
+const Key deskContactsPendingKey = ValueKey('desk-contacts-pending');
+const Key deskContactPairKey = ValueKey('desk-contact-pair');
+const Key deskContactMoreKey = ValueKey('desk-contact-more');
+const Key deskContactEditKey = ValueKey('desk-contact-edit');
+const Key deskContactStarKey = ValueKey('desk-contact-star');
+const Key deskContactDeleteKey = ValueKey('desk-contact-delete');
+
+/// Whether the header's buttons ([labels], each an icon and a word at [EBtnSize.sm]) share one
+/// line of [width]: measured as [EButton] lays them out, so German and Russian fold where
+/// English still fits.
+bool _actionsFit(BuildContext context, List<String> labels, double width) {
+  // The button's text style, merged as its Text merges it; the face is 1 px of border each side.
+  final style = DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.2));
+  final scaler = MediaQuery.textScalerOf(context);
+  var need = Sp.x2 * (labels.length - 1);
+  for (final label in labels) {
+    final p = TextPainter(text: TextSpan(text: label, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+    need += 2 + Sp.x3 * 2 + 18.u + Sp.x2 + p.width;
+  }
+  return need <= width;
+}
+
+/// The contact header's ⋯ menu: Edit, Star or Unstar, Delete (in risk ink).
+class _ContactMoreMenu extends StatelessWidget {
+  const _ContactMoreMenu({required this.items});
+
+  final List<(Key, IconData, String, bool, VoidCallback)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    return MenuAnchor(
+      consumeOutsideTap: true,
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.s4),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        padding: WidgetStatePropertyAll(EdgeInsets.all(Sp.x2)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong))),
+      ),
+      menuChildren: [
+        for (final (key, icon, label, risk, run) in items)
+          MenuItemButton(
+            key: key,
+            onPressed: run,
+            style: ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(200.u, 40.u)),
+              padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Sp.x3)),
+              shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.u))),
+              backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.s3 : null),
+            ),
+            leadingIcon: Icon(icon, size: Ctl.iconSm, color: risk ? c.risk : c.dim),
+            child: Text(label, style: risk ? ts.body.copyWith(color: c.risk) : ts.body),
+          ),
+      ],
+      builder: (context, controller, _) => CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): controller.close},
+        child: EIconButton(
+          key: deskContactMoreKey,
+          icon: EIcons.dots,
+          label: l.contactMore,
+          size: EBtnSize.sm,
+          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
+  }
+}
+const Key deskPairHintKey = ValueKey('desk-pair-hint');
+const Key deskPairLearnKey = ValueKey('desk-pair-learn');
+
+/// An invite or answer for the contact [contactId] is in flight.
+bool deskPairingInFlight(List<PairingRecord>? all, String contactId) =>
+    (all ?? const <PairingRecord>[]).any((r) => r.contactId == contactId && r.state.isPending);
+
+/// Pair in the Contacts header. With [foldPending] (a phone-wide window) and invites in
+/// flight it reads "Pair · 2" and opens a menu of Pair and Pending invites.
+class DeskContactsPairButton extends ConsumerWidget {
+  const DeskContactsPairButton({super.key, this.foldPending = false});
+
+  final bool foldPending;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final c = context.dc;
+    final ts = context.ts;
+    final nav = ref.read(deskNavProvider.notifier);
+    final pending = ref.watch(deskPendingPairingsProvider).length;
+    if (!foldPending || pending == 0) {
+      return EButton(key: deskContactsPairKey, label: l.pairTitle, icon: EIcons.trusted, tooltip: l.contactsPairTooltip, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair));
+    }
+    Widget item(IconData icon, String label, VoidCallback run) => MenuItemButton(
+      onPressed: run,
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(200.u, 40.u)),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Sp.x3)),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.s3 : null),
+      ),
+      leadingIcon: Icon(icon, size: Ctl.iconSm, color: c.dim),
+      child: Text(label, style: ts.body),
+    );
+    return MenuAnchor(
+      consumeOutsideTap: true,
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.s4),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        padding: WidgetStatePropertyAll(EdgeInsets.all(Sp.x2)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong))),
+      ),
+      menuChildren: [
+        item(EIcons.trusted, l.pairTitle, () => nav.go(DeskRoute.pair)),
+        item(EIcons.clock, '${l.pendingTitle} · $pending', () => nav.go(DeskRoute.pairPending)),
+      ],
+      builder: (context, controller, _) => CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): controller.close},
+        child: EButton(
+          key: deskContactsPairKey,
+          label: '${l.pairTitle} · $pending',
+          icon: EIcons.trusted,
+          tooltip: l.contactsPairTooltip,
+          size: EBtnSize.sm,
+          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
+  }
+}
+
+/// The line over the list while no contact is paired: what pairing is for and How it works
+/// (Help › Pairing › Three ways to pair). Pair itself is in the header only.
+class DeskPairHint extends ConsumerWidget {
+  const DeskPairHint({super.key, this.center = false});
+
+  /// In the empty book, under its buttons.
+  final bool center;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final c = context.dc;
+    final ts = context.ts;
+    final learn = EButton.ghost(
+      key: deskPairLearnKey,
+      label: l.contactsPairLearn,
+      size: EBtnSize.inline,
+      onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(HelpId.pairingWays)),
+    );
+    final text = Text(l.contactsPairHint, style: ts.small, textAlign: center ? TextAlign.center : TextAlign.start);
+    if (center) return Column(key: deskPairHintKey, mainAxisSize: MainAxisSize.min, children: [text, SizedBox(height: Sp.x1), learn]);
+    // The list is narrow: the link goes under the sentence, not beside it.
+    return Padding(
+      key: deskPairHintKey,
+      padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: EdgeInsets.only(top: 2.u), child: Icon(EIcons.trusted, size: 16.u, color: c.dim)),
+          SizedBox(width: Sp.x3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [text, SizedBox(height: Sp.x1), learn],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

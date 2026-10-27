@@ -21,6 +21,7 @@ import 'settings_receiving.dart';
 import '../../../help/help_content.dart' show HelpAnchor, HelpId;
 import 'help_pairing.dart' show HelpAt;
 import 'settings_help.dart' show HelpDemo;
+import 'settings_account.dart' show AccountDemo;
 import 'settings_rescan.dart';
 import '../wallet/tx_detail.dart' show txMoreDemoProvider;
 import '../transfer/send_code.dart' show showExperimentalOffDialog;
@@ -61,6 +62,19 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '20d-node-limited', title: 'Node card, limited info', route: DeskRoute.settingsNode, arg: NodeDemo.limited),
   const DeskShot(id: '20e-node-down', title: 'Node card, not answering', route: DeskRoute.settingsNode, arg: NodeDemo.down),
   const DeskShot(id: '22-settings-node', title: 'Settings, node', route: DeskRoute.settingsNode),
+  // The user's own node (own-node spec): home network, asked directly; owner access; big screens.
+  const DeskShot(id: '20o-own-node', title: 'Own node, asked directly', route: DeskRoute.settingsNode, arg: NodeDemo.own),
+  const DeskShot(id: '20o-own-node-2474', title: 'Own node, asked directly, 2474x1338', route: DeskRoute.settingsNode, arg: NodeDemo.own, width: 2474, height: 1338),
+  const DeskShot(id: '20p-own-node-access', title: 'Own node with owner access', route: DeskRoute.settingsNode, arg: NodeDemo.ownAccess),
+  const DeskShot(id: '20p-own-node-access-2474', title: 'Own node with owner access, 2474x1338', route: DeskRoute.settingsNode, arg: NodeDemo.ownAccess, width: 2474, height: 1338),
+  const DeskShot(id: '20q-own-node-peers', title: 'Own node, Peers tab', route: DeskRoute.settingsNode, arg: NodeDemo.ownPeers),
+  const DeskShot(id: '20r-own-node-dialog', title: 'Own node, Owner access dialog', route: DeskRoute.settingsNode, arg: NodeDemo.ownDialog),
+  const DeskShot(id: '20s-own-node-syncing', title: 'Own node syncing: the public-node offer', route: DeskRoute.settingsNode, arg: NodeDemo.ownSyncing),
+  const DeskShot(id: '20s-own-node-syncing-2474', title: 'Own node syncing, 2474x1338', route: DeskRoute.settingsNode, arg: NodeDemo.ownSyncing, width: 2474, height: 1338),
+  const DeskShot(id: '20t-own-node-down', title: 'Own node not answering: a public node stands in', route: DeskRoute.settingsNode, arg: NodeDemo.ownDown),
+  const DeskShot(id: '20o-own-node-narrow', title: 'Own node at 1000x700', route: DeskRoute.settingsNode, arg: NodeDemo.ownAccess, width: 1000, height: 700),
+  const DeskShot(id: '22-settings-node-2474', title: 'Settings, node card at 2474x1338', route: DeskRoute.settingsNode, width: 2474, height: 1338),
+  const DeskShot(id: '23-settings-receiving-2474', title: 'Settings, Transactions at 2474x1338', route: DeskRoute.settingsReceiving, width: 2474, height: 1338),
   const DeskShot(id: '22-settings-node-narrow', title: 'Settings, node at 1000x700', route: DeskRoute.settingsNode, width: 1000, height: 700),
   const DeskShot(id: '22b-node-combobox-open', title: 'Node list open', route: DeskRoute.settingsNode, arg: NodeDemo.comboOpen),
   const DeskShot(id: '22c-node-typed', title: 'Node list, typed address: Add', route: DeskRoute.settingsNode, arg: NodeDemo.typed),
@@ -84,6 +98,7 @@ final List<DeskShot> settingsShots = [
     ('21-local-restart-needed', 'Local node, settings changed', mockLocalNode(LocalNodePhase.synced, restartNeeded: true, userToml: true), FallbackConsent.accepted),
   ])
     DeskShot(id: id, title: title, route: DeskRoute.settingsNode, arg: NodeDemo.builtin, prepare: (c, _) => showLocalNode(c, state, consent)),
+  DeskShot(id: '21-local-synced-2474', title: 'Local node, synced, 2474x1338', route: DeskRoute.settingsNode, arg: NodeDemo.builtin, width: 2474, height: 1338, prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted)),
   DeskShot(
     id: '21-local-peers',
     title: 'Local node, Peers tab',
@@ -182,6 +197,7 @@ final List<DeskShot> settingsShots = [
     height: 1100,
     prepare: (c, _) async => _backup(c, const HistoryBackupState(unbacked: 12, payments: 48, contacts: 6)),
   ),
+  const DeskShot(id: '25m-settings-account-auto-lock', title: 'Settings, this wallet: the auto-lock list, Never last', route: DeskRoute.settingsAccount, arg: AccountDemo.autoLockOpen, height: 1700),
   const DeskShot(id: '25d-settings-backup-since', title: 'Settings, this wallet: Backup, payments since', route: DeskRoute.settingsAccount, height: 1100),
   const DeskShot(
     id: '25e-settings-backup-busy',
@@ -190,12 +206,12 @@ final List<DeskShot> settingsShots = [
     arg: BackupDemo.busy,
     height: 1100,
   ),
-  DeskShot(id: '25f-dlg-export-history', title: 'Export history backup', route: DeskRoute.settingsAccount, dialog: showExportHistoryDialog),
+  DeskShot(id: '25f-dlg-export-history', title: 'Export wallet data', route: DeskRoute.settingsAccount, dialog: showExportHistoryDialog),
   DeskShot(
     id: '25g-dlg-export-history-saved',
-    title: 'Export history backup, saved',
+    title: 'Export wallet data, saved',
     route: DeskRoute.settingsAccount,
-    dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportHistoryDialog(savedDemo: '~/Documents/epic-history-mainnet-20261022.wfeh')),
+    dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportHistoryDialog(savedDemo: '~/Documents/epic-wallet-data-mainnet-20261022.wfeh')),
   ),
   DeskShot(id: '25h-dlg-import-history', title: 'Import history backup', route: DeskRoute.settingsAccount, dialog: showImportHistoryDialog),
   DeskShot(
@@ -205,7 +221,7 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showEDialog<void>(
       c,
       builder: (_) => const ImportHistoryDialog(
-        doneDemo: (name: 'epic-history-mainnet-20261003.wfeh', result: HistoryImport(merged: 12, added: 3, skipped: 33, contactsAdded: 2), settings: 4, walletName: false),
+        doneDemo: (name: 'epic-wallet-data-mainnet-20261003.wfeh', result: HistoryImport(merged: 12, added: 3, skipped: 33, contactsAdded: 2), settings: 4, walletName: false),
       ),
     ),
   ),
@@ -223,7 +239,7 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showEDialog<void>(
       c,
       builder: (_) => const ImportHistoryDialog(
-        doneDemo: (name: 'epic-history-mainnet-20261003.wfeh', result: HistoryImport(merged: 2, skipped: 44, replaced: 1), settings: 0, walletName: false),
+        doneDemo: (name: 'epic-wallet-data-mainnet-20261003.wfeh', result: HistoryImport(merged: 2, skipped: 44, replaced: 1), settings: 0, walletName: false),
       ),
     ),
   ),

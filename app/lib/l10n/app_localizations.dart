@@ -457,7 +457,7 @@ abstract class AppLocalizations {
   /// Lead of the Details differ sheet; n is the number of payments. The user picks per value, Mine is chosen at first.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{The backup has other details for 1 payment you described. Yours are kept unless you choose otherwise.} other{The backup has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
+  /// **'{n, plural, =1{The file has other details for 1 payment you described. Yours are kept unless you choose otherwise.} other{The file has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
   String histConflictLead(int n);
 
   /// Choice card: the value entered on this phone.
@@ -469,7 +469,7 @@ abstract class AppLocalizations {
   /// Choice card: the value in the backup file.
   ///
   /// In en, this message translates to:
-  /// **'Backup'**
+  /// **'File'**
   String get histConflictBackup;
 
   /// Button: import without replacing anything the user entered.
@@ -547,7 +547,7 @@ abstract class AppLocalizations {
   /// Status chip of a pending payment imported from a history backup, which this wallet cannot follow up.
   ///
   /// In en, this message translates to:
-  /// **'From backup, status unknown'**
+  /// **'Imported, status unknown'**
   String get txStatusFromBackup;
 
   /// Screen-reader label of a cancelled payment's icon.
@@ -775,19 +775,19 @@ abstract class AppLocalizations {
   /// Importing a payment-history backup file (.wfeh) failed.
   ///
   /// In en, this message translates to:
-  /// **'This is not a history file exported by this app.'**
+  /// **'This is not a wallet data file from this app.'**
   String get errorHistoryNotOurs;
 
   /// No description provided for @errorHistoryNewer.
   ///
   /// In en, this message translates to:
-  /// **'This history file was made by a newer version of the app.'**
+  /// **'This wallet data file was made by a newer version of the app.'**
   String get errorHistoryNewer;
 
   /// No description provided for @errorHistoryDamaged.
   ///
   /// In en, this message translates to:
-  /// **'This history file is damaged.'**
+  /// **'This wallet data file is damaged.'**
   String get errorHistoryDamaged;
 
   /// No description provided for @errorHistoryOtherWallet.
@@ -799,7 +799,7 @@ abstract class AppLocalizations {
   /// Network names stay as given (Mainnet, Floonet, Usernet).
   ///
   /// In en, this message translates to:
-  /// **'This history file is from {fileNetwork}, but this wallet is on {walletNetwork}.'**
+  /// **'This wallet data file is from {fileNetwork}, but this wallet is on {walletNetwork}.'**
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork);
 
   /// The real Epic Cash network, where coins have value. Short; used as a screen title.
@@ -879,6 +879,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan complete'**
   String get scanComplete;
+
+  /// Progress line of a paused scan of the blockchain when the app is open again, until it reports progress beyond where it stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming the scan'**
+  String get scanResuming;
+
+  /// Notice when the app is open again after a scan of the blockchain paused in the background (Android cuts a background app's network); the scan goes on from its last stored page.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan paused while the app was in the background. It goes on from where it stopped.'**
+  String get scanResumedNotice;
 
   /// Settings row that picks the app's language.
   ///
@@ -1108,7 +1120,7 @@ abstract class AppLocalizations {
   /// Payment details, status explanation of an unfinished payment imported from a history backup file.
   ///
   /// In en, this message translates to:
-  /// **'This payment comes from a history backup and was not finished when the backup was made. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.'**
+  /// **'This payment was imported from a wallet data file and was not finished when that file was exported. This wallet has no record of its own for it, so it cannot tell whether it completed. Nothing is locked.'**
   String get txDetailsFromBackup;
 
   /// Payment details, small line under the status of a pending payment, shown when the current block height is not known.
@@ -1228,7 +1240,7 @@ abstract class AppLocalizations {
   /// Release dialog text. Rescan means scanning the blockchain for the wallet's funds again.
   ///
   /// In en, this message translates to:
-  /// **'Use this only if the payment will never confirm. If it still does, you may see a wrong balance until you rescan.'**
+  /// **'Use this only if the payment will never confirm. If it still does, the balance may be wrong until you recheck it (Recheck balance).'**
   String get txDetailsReleaseBody;
 
   /// Release dialog button that closes it without releasing.
@@ -1390,7 +1402,7 @@ abstract class AppLocalizations {
   /// Helper text under the note field: where the note is stored.
   ///
   /// In en, this message translates to:
-  /// **'Only on this device and in your history backups.'**
+  /// **'Only on this device and in your exported wallet data.'**
   String get txDetailsNoteHelper;
 
   /// Notice after the note was saved.
@@ -1522,13 +1534,13 @@ abstract class AppLocalizations {
   /// Note on a payment the wallet found by scanning the blockchain after a restore.
   ///
   /// In en, this message translates to:
-  /// **'Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import a history backup to restore them.'**
+  /// **'Found by scanning the chain. Details such as the sender and fee are not stored on the chain; import wallet data to restore them.'**
   String get txDetailsSourceRestored;
 
   /// Note on a payment that came from a history backup file.
   ///
   /// In en, this message translates to:
-  /// **'Imported from a history backup. This wallet has no record of its own for it, so its status may be out of date.'**
+  /// **'Imported from a wallet data file. This wallet has no record of its own for it, so its status may be out of date.'**
   String get txDetailsSourceImported;
 
   /// Title of the screen with every payment.
@@ -1642,7 +1654,7 @@ abstract class AppLocalizations {
   /// Title of the system save dialog for a payment-history file (desktop only).
   ///
   /// In en, this message translates to:
-  /// **'Save payment history'**
+  /// **'Save wallet data'**
   String get historyBackupSaveDialogTitle;
 
   /// Title of the one-time warning shown before the first import of wallets from older software (desktop Import wallets).
@@ -1684,13 +1696,13 @@ abstract class AppLocalizations {
   /// Title of the system file picker for a payment-history backup (desktop only).
   ///
   /// In en, this message translates to:
-  /// **'Open history backup'**
+  /// **'Open wallet data file'**
   String get historyBackupOpenDialogTitle;
 
   /// Import error: the picked file is far larger than a history backup.
   ///
   /// In en, this message translates to:
-  /// **'That file is too large to be a backup.'**
+  /// **'That file is too large to be a wallet data file.'**
   String get historyBackupFileTooLarge;
 
   /// Choice in a sheet: hand the history file to another app through the share sheet.
@@ -1726,13 +1738,13 @@ abstract class AppLocalizations {
   /// Title of the sheet that hands over the encrypted payment-history backup file.
   ///
   /// In en, this message translates to:
-  /// **'Export history backup'**
+  /// **'Export wallet data'**
   String get historyBackupExportTitle;
 
   /// Text in the export sheet under its title.
   ///
   /// In en, this message translates to:
-  /// **'The backup holds everything up to now. Export again after new payments or changes.'**
+  /// **'The file holds everything up to now. Export again after new payments or changes.'**
   String get historyBackupExportNote;
 
   /// Title of the warning dialog and of the sheet that hands over the payment list as a CSV spreadsheet file.
@@ -1744,7 +1756,7 @@ abstract class AppLocalizations {
   /// Warning before a CSV export. Export history backup is the name of the settings row that makes the encrypted backup: use the same words as there.
   ///
   /// In en, this message translates to:
-  /// **'The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export history backup for that.'**
+  /// **'The CSV file is not encrypted. Anyone who gets it can read your amounts, dates, addresses and notes. It cannot be imported back; use Export wallet data for that.'**
   String get historyBackupCsvWarning;
 
   /// Button in the CSV warning dialog that goes ahead with the export.
@@ -1756,19 +1768,19 @@ abstract class AppLocalizations {
   /// Title of the dialog with the result of a history backup import.
   ///
   /// In en, this message translates to:
-  /// **'Backup imported'**
+  /// **'Wallet data imported'**
   String get historyBackupImportedTitle;
 
   /// Error notice when a history backup could not be imported; reason is the error, a whole sentence.
   ///
   /// In en, this message translates to:
-  /// **'Could not import the history backup. {reason}'**
+  /// **'Could not import the wallet data. {reason}'**
   String historyBackupImportFailed(String reason);
 
   /// Import result when the backup added nothing.
   ///
   /// In en, this message translates to:
-  /// **'The backup held nothing new.'**
+  /// **'The file held nothing new.'**
   String get historyBackupImportNothingNew;
 
   /// Tooltip of the app-bar button that closes the wallet and returns to the PIN screen.
@@ -2062,13 +2074,13 @@ abstract class AppLocalizations {
   /// Card on home before the first history backup. A history backup is a file with the payment list, notes and contacts; a restore from the recovery phrase (the 12 or 24 words) finds the funds but not that list.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 payment is not in a history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are not in a history backup. A restore from your recovery phrase brings back only your balance.}}'**
+  /// **'{count, plural, =1{1 payment is not in your exported wallet data. A restore from your recovery phrase brings back only your balance.} other{{count} payments are not in your exported wallet data. A restore from your recovery phrase brings back only your balance.}}'**
   String homeHistoryNotBackedUp(int count);
 
   /// Card on home when payments changed after the last history backup (a file with the payment list, notes and contacts).
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 payment is new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.} other{{count} payments are new or changed since your last history backup. A restore from your recovery phrase brings back only your balance.}}'**
+  /// **'{count, plural, =1{1 payment is new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.} other{{count} payments are new or changed since your last wallet data export. A restore from your recovery phrase brings back only your balance.}}'**
   String homeHistoryChangedSinceBackup(int count);
 
   /// Button that hides the history backup card for a week.
@@ -2080,7 +2092,7 @@ abstract class AppLocalizations {
   /// Button on the history backup card that saves the backup file.
   ///
   /// In en, this message translates to:
-  /// **'Export history backup'**
+  /// **'Export wallet data'**
   String get homeHistoryExportButton;
 
   /// Label above the large balance on home: the funds that can be sent now.
@@ -3334,13 +3346,13 @@ abstract class AppLocalizations {
   /// Persistent warning notice after an unlock found the wallet database damaged; the core rebuilt it and the app scans from block 0.
   ///
   /// In en, this message translates to:
-  /// **'The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a history backup.'**
+  /// **'The wallet database was damaged and has been rebuilt from the phrase. A scan brings the funds back; payment details, notes and labels come back only from a wallet data file.'**
   String get unlockDatabaseRebuilt;
 
   /// Extra part of the Home card after a rebuilt database; buttons Import a history backup / Not now follow.
   ///
   /// In en, this message translates to:
-  /// **'A history backup brings back payment history, contacts, invoices and settings.'**
+  /// **'A wallet data file brings back payment history, contacts, invoices and settings.'**
   String get restoreRebuiltImportText;
 
   /// Lead line of the Restore screen when opened from Settings › Wallet › Restore from a phrase.
@@ -3394,13 +3406,13 @@ abstract class AppLocalizations {
   /// Offer to import a history backup on the phone restore screen, once the restore from the phrase is done.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase brought back the balance. A history backup brings back this wallet\'s payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.'**
+  /// **'The recovery phrase brought back the balance. A wallet data file brings back this wallet\'s payment history, contacts, invoices and settings. If you exported one, import it now: it is the file you shared or saved outside your old phone.'**
   String get restoreImportExplanation;
 
   /// No description provided for @restoreImportButton.
   ///
   /// In en, this message translates to:
-  /// **'Import a history backup'**
+  /// **'Import wallet data'**
   String get restoreImportButton;
 
   /// Button that skips the history import and opens the wallet.
@@ -4858,13 +4870,13 @@ abstract class AppLocalizations {
   /// Section heading in settings. The help page refers to it by this name.
   ///
   /// In en, this message translates to:
-  /// **'Payment history'**
+  /// **'Wallet data'**
   String get settingsSectionHistory;
 
   /// Settings row: save an encrypted copy of payment notes, contacts and dates.
   ///
   /// In en, this message translates to:
-  /// **'Export history backup'**
+  /// **'Export wallet data'**
   String get settingsExportHistory;
 
   /// Settings row: save the payment history as a spreadsheet (CSV) file.
@@ -4876,7 +4888,7 @@ abstract class AppLocalizations {
   /// Settings row: open a history backup file. The help page refers to it by this name.
   ///
   /// In en, this message translates to:
-  /// **'Import history backup'**
+  /// **'Import wallet data'**
   String get settingsImportHistory;
 
   /// Section heading in settings.
@@ -4918,7 +4930,7 @@ abstract class AppLocalizations {
   /// Short notice.
   ///
   /// In en, this message translates to:
-  /// **'Rescan finished'**
+  /// **'Balance rechecked'**
   String get settingsRescanFinished;
 
   /// Title of the dialog that starts a new search of the blockchain for the wallet's funds.
@@ -4978,7 +4990,7 @@ abstract class AppLocalizations {
   /// Button that starts the rescan.
   ///
   /// In en, this message translates to:
-  /// **'Rescan'**
+  /// **'Recheck'**
   String get settingsRescanButton;
 
   /// Settings row, in red.
@@ -10095,7 +10107,7 @@ abstract class AppLocalizations {
   /// Title of the notice when a history backup file was exported from a different wallet.
   ///
   /// In en, this message translates to:
-  /// **'Another wallet\'s backup'**
+  /// **'Another wallet\'s data'**
   String get deskErrHistOtherWallet;
 
   /// Title of the notice when a history backup file is from another network (mainnet or the test network).
@@ -10107,7 +10119,7 @@ abstract class AppLocalizations {
   /// Title of the notice when a chosen file is not a history backup.
   ///
   /// In en, this message translates to:
-  /// **'Not a history backup'**
+  /// **'Not a wallet data file'**
   String get deskErrHistNotOurs;
 
   /// Title of the notice when a history backup file was made by a newer app version.
@@ -13941,13 +13953,13 @@ abstract class AppLocalizations {
   /// Tooltip on a payment that was added from a history backup file.
   ///
   /// In en, this message translates to:
-  /// **'Added from a history backup.'**
+  /// **'Added from a wallet data file.'**
   String get deskTxBackupTip;
 
   /// Status and small line of a payment that came from a history backup. Activity table, narrow.
   ///
   /// In en, this message translates to:
-  /// **'From backup'**
+  /// **'Imported'**
   String get deskTxFromBackup;
 
   /// Status of a mining reward not yet spendable. Activity table status column, narrow; one word.
@@ -14073,7 +14085,7 @@ abstract class AppLocalizations {
   /// Status line at the top of the transaction detail for a payment that came from a history backup.
   ///
   /// In en, this message translates to:
-  /// **'From backup; the chain was not asked.'**
+  /// **'Imported; the chain was not asked.'**
   String get deskTxNowBackup;
 
   /// Status line at the top of the transaction detail for a mining reward that is not yet spendable.
@@ -14157,7 +14169,7 @@ abstract class AppLocalizations {
   /// Small line under the big amount on the transaction detail: the payment came from a history backup. Lower case.
   ///
   /// In en, this message translates to:
-  /// **'added from a history backup'**
+  /// **'added from a wallet data file'**
   String get deskTxHeadBackup;
 
   /// Small line under the big amount on the transaction detail for an incoming payment. The name is shown in a different style; keep the placeholder as one piece. Lower case.
@@ -14843,12 +14855,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore wallet'**
   String get deskOnbRestoreSide;
-
-  /// Title of the password step of the restore flow.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a password'**
-  String get deskOnbRestoreChoosePassword;
 
   /// Text under the title of the password step of the restore flow. {count} is the number of words (12 or 24).
   ///
@@ -17199,13 +17205,13 @@ abstract class AppLocalizations {
   /// Settings > This wallet: title of the Backup group of rows.
   ///
   /// In en, this message translates to:
-  /// **'Backup'**
+  /// **'Wallet data'**
   String get deskSetBackupGroup;
 
   /// Settings > Backup: row title, dialog title and the reminder button for exporting the history backup file.
   ///
   /// In en, this message translates to:
-  /// **'Export history backup'**
+  /// **'Export wallet data'**
   String get deskSetBackupExportTitle;
 
   /// Settings > Backup: hint under the Export history backup row.
@@ -17229,13 +17235,13 @@ abstract class AppLocalizations {
   /// Settings > Backup: row title and dialog title for importing a history backup file.
   ///
   /// In en, this message translates to:
-  /// **'Import history backup'**
+  /// **'Import wallet data'**
   String get deskSetBackupImportTitle;
 
   /// Settings > Backup: hint under the Import history backup row.
   ///
   /// In en, this message translates to:
-  /// **'Brings back this wallet’s payment history, contacts, invoices and settings from a backup. Nothing is removed; the same file twice changes nothing.'**
+  /// **'Brings back this wallet’s payment history, contacts, invoices and settings from a wallet data file. Nothing is removed; the same file twice changes nothing.'**
   String get deskSetBackupImportHint;
 
   /// Settings > Backup: button that opens the import dialog. Short.
@@ -17265,7 +17271,7 @@ abstract class AppLocalizations {
   /// Title of the system Save dialog when exporting the history backup.
   ///
   /// In en, this message translates to:
-  /// **'Save payment history'**
+  /// **'Save wallet data'**
   String get deskSetBackupSaveDialogTitle;
 
   /// Export dialogs: title of the error notice when the file could not be saved.
@@ -17373,7 +17379,7 @@ abstract class AppLocalizations {
   /// Title of the system Open dialog when importing a history backup.
   ///
   /// In en, this message translates to:
-  /// **'Open history backup'**
+  /// **'Open wallet data file'**
   String get deskSetBackupOpenDialogTitle;
 
   /// Import dialog: title of the success block when the file brought nothing new.
@@ -17553,19 +17559,19 @@ abstract class AppLocalizations {
   /// Export CSV dialog: text of the warning notice.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; the history backup is for that.'**
+  /// **'Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; Export wallet data is for that.'**
   String get deskSetBackupNotEncryptedBody;
 
   /// Reminder on Overview when the history was never backed up. Count is the number of payments.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{1 payment is not in a history backup.} other{{count} payments are not in a history backup.}}'**
+  /// **'{count, plural, one{1 payment is not in your exported wallet data.} other{{count} payments are not in your exported wallet data.}}'**
   String deskSetBackupReminderNever(int count);
 
   /// Reminder on Overview when payments changed since the last history backup.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{1 payment is new or changed since the last history backup.} other{{count} payments are new or changed since the last history backup.}}'**
+  /// **'{count, plural, one{1 payment is new or changed since the last wallet data export.} other{{count} payments are new or changed since the last wallet data export.}}'**
   String deskSetBackupReminderChanged(int count);
 
   /// Reminder on Overview: text under the title.
@@ -18869,11 +18875,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} more} other{{count} more}}'**
   String deskSetPeersMore(int count);
 
-  /// Peers tab: note beside the summary.
+  /// Peers tab: note beside the summary. {seconds}: 10 for the built-in node, 15 for an own node.
   ///
   /// In en, this message translates to:
-  /// **'Refreshed every 10 s'**
-  String get deskSetPeersRefreshed;
+  /// **'Refreshed every {seconds} s'**
+  String deskSetPeersRefreshed(int seconds);
 
   /// Peers tab: small heading of the list of banned peers. Shown in capital letters by the app.
   ///
@@ -19469,24 +19475,6 @@ abstract class AppLocalizations {
   /// **'{method}: start with the wallet'**
   String deskSetRecvMethodAutostart(String method);
 
-  /// Settings > Receiving: state word at the right of a method group head when the method has stopped. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped'**
-  String get deskSetRecvHeadStopped;
-
-  /// Settings > Receiving: state word at the right of a method group head while the method starts. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting'**
-  String get deskSetRecvHeadStarting;
-
-  /// Settings > Receiving: heading of the Epicbox group.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox receiving'**
-  String get deskSetRecvEpicboxTitle;
-
   /// Settings > Receiving: text of the Epicbox receiving row.
   ///
   /// In en, this message translates to:
@@ -19516,12 +19504,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'State from status.btlabs.uk, checked every few minutes.'**
   String get deskSetRecvListNote;
-
-  /// Settings > Receiving: heading of the HTTP group.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · HTTP receiving'**
-  String get deskSetRecvHttpTitle;
 
   /// Settings > Receiving: text of the HTTP receiving row.
   ///
@@ -21218,7 +21200,7 @@ abstract class AppLocalizations {
   /// Description of the Details differ dialog; n payments.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, one{The backup has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The backup has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
+  /// **'{n, plural, one{The file has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The file has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
   String deskHistConflictLead(int n);
 
   /// Choice card in the Details differ dialog: the value typed here.
@@ -21230,7 +21212,7 @@ abstract class AppLocalizations {
   /// Choice card in the Details differ dialog: the value in the backup file.
   ///
   /// In en, this message translates to:
-  /// **'Backup'**
+  /// **'File'**
   String get deskHistConflictBackup;
 
   /// Button in the Details differ dialog: import and keep every value the user typed.
@@ -21806,7 +21788,7 @@ abstract class AppLocalizations {
   /// Settings › Account › Security: the hint of the Auto-lock row (a minutes choice and an on/off switch).
   ///
   /// In en, this message translates to:
-  /// **'Locks the wallet after this long without a key press or mouse movement. Turn it off to lock only with Lock wallet.'**
+  /// **'Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it.'**
   String get deskSetAcctAutoLockHint;
 
   /// Why a network action is disabled while the Offline network mode is on. Tapping it opens the Advanced page.
@@ -22739,12 +22721,6 @@ abstract class AppLocalizations {
   /// **'A QR Payment code. Scan it with Epic Cash Mobile.'**
   String get deskSendToQrPayment;
 
-  /// Head of the Link · Tor group on Settings › Transactions (shown while its switch is on).
-  ///
-  /// In en, this message translates to:
-  /// **'Link · Tor receiving'**
-  String get deskSetRecvTorTitle;
-
   /// Description row of the Link · Tor group on Settings › Transactions.
   ///
   /// In en, this message translates to:
@@ -23165,11 +23141,371 @@ abstract class AppLocalizations {
   /// **'What they receive'**
   String get pairWhatTheyReceive;
 
-  /// The shared invite text. The link only; no code. {date} is the expiry date and time. The link stays LAST: a one-line field drops the line breaks, and text after the link would run into it.
+  /// Contacts: one line above the list while no contact is paired (and in the empty state), with the How it works link
   ///
   /// In en, this message translates to:
-  /// **'{name} wants to pair Epic Cash wallets with you. Expires {date}.\n\nOpen in Epic Cash:\n{link}'**
-  String pairShareText(String name, String link, String date);
+  /// **'Pair with another wallet to seal payment files and invoices between the two.'**
+  String get contactsPairHint;
+
+  /// Text link at the end of the hint row (phone + desktop) → Help › Pairing › Three ways to pair; the row has no second Pair button
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get contactsPairLearn;
+
+  /// Tooltip / semantics of the outlined Pair button in the phone app bar and the desktop page header; the visible label stays pairTitle “Pair”
+  ///
+  /// In en, this message translates to:
+  /// **'Pair with another wallet'**
+  String get contactsPairTooltip;
+
+  /// EBadge (info, busy) on a contact row / page while an invite or reply attached to it is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing…'**
+  String get pairBadgePending;
+
+  /// Tooltip of that badge
+  ///
+  /// In en, this message translates to:
+  /// **'Invite sent or answered, not finished yet.'**
+  String get pairBadgePendingTip;
+
+  /// Pair screen lead (replaces the longer pairLead there)
+  ///
+  /// In en, this message translates to:
+  /// **'Pair once. Payment files and invoices between the two wallets are then sealed.'**
+  String get pairWaysLead;
+
+  /// Option 1 title
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get pairWayWords;
+
+  /// EBadge (info) beside “Words”
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get pairWayAutomatic;
+
+  /// Option 1 line (the one line where they choose)
+  ///
+  /// In en, this message translates to:
+  /// **'Read five words to them. Both wallets must be online; the rest happens by itself.'**
+  String get pairWayWordsHint;
+
+  /// ⓘ of option 1 (phone InfoSheet, desktop tooltip/InfoHint)
+  ///
+  /// In en, this message translates to:
+  /// **'Both wallets must be online and reach an Epicbox relay. Your wallet posts the invite to the three built-in relays; theirs finds it from the five words. Afterwards, check the four words together.'**
+  String get pairWayWordsInfo;
+
+  /// Option 2 title
+  ///
+  /// In en, this message translates to:
+  /// **'Invite by message'**
+  String get pairWayMessage;
+
+  /// Option 2 line
+  ///
+  /// In en, this message translates to:
+  /// **'Send a link in any chat: Telegram, WhatsApp, SMS, email. No relay needed.'**
+  String get pairWayMessageHint;
+
+  /// ⓘ of option 2
+  ///
+  /// In en, this message translates to:
+  /// **'Three messages: your invite, their reply, your finish link. Copy each one when it arrives; the wallet finds it on the clipboard when you come back. Works when a relay is blocked or a wallet is offline.'**
+  String get pairWayMessageInfo;
+
+  /// Option 3 line on the desktop (phone keeps pairInPersonHint)
+  ///
+  /// In en, this message translates to:
+  /// **'Their phone scans your code'**
+  String get pairWayInPersonDesk;
+
+  /// Row below the three ways (the joiner’s door)
+  ///
+  /// In en, this message translates to:
+  /// **'Got words or a link?'**
+  String get pairGotInvite;
+
+  /// Its line
+  ///
+  /// In en, this message translates to:
+  /// **'Type the words, or paste the message they sent.'**
+  String get pairGotInviteHint;
+
+  /// Text link at the foot of the Pair screen → Help › Pairing
+  ///
+  /// In en, this message translates to:
+  /// **'How pairing works'**
+  String get pairHowItWorks;
+
+  /// Inviter’s words screen, under the five words
+  ///
+  /// In en, this message translates to:
+  /// **'Both wallets must be online. The rest happens by itself.'**
+  String get pairWordsBothOnline;
+
+  /// Status line with a spinner while the invite waits
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for their wallet…'**
+  String get pairWordsWaiting;
+
+  /// Button under pair-words-relay’s noRelay / relaysBlocked notice (inviter)
+  ///
+  /// In en, this message translates to:
+  /// **'Invite by message instead'**
+  String get pairUseMessageInstead;
+
+  /// Joiner: words found nothing because no relay answers
+  ///
+  /// In en, this message translates to:
+  /// **'Ask them to invite you by message instead.'**
+  String get pairAskForMessage;
+
+  /// Step strip, step 1
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get pairStepInvite;
+
+  /// Step strip, step 2
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get pairStepReply;
+
+  /// Step strip, step 3
+  ///
+  /// In en, this message translates to:
+  /// **'Finish link'**
+  String get pairStepFinish;
+
+  /// Step strip, step 4
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get pairStepWords;
+
+  /// Semantics of the step strip
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n} of 4: {step}'**
+  String pairStepOf(int n, String step);
+
+  /// Inviter, step 1 lead
+  ///
+  /// In en, this message translates to:
+  /// **'Send the invite in any chat. Their reply comes back the same way.'**
+  String get pairMessageLead;
+
+  /// The shared/copied invite message (replaces pairShareText). Plain text, no web address
+  ///
+  /// In en, this message translates to:
+  /// **'Pair with me in Epic Cash: {link}'**
+  String pairInviteMessage(String link);
+
+  /// The shared/copied reply message
+  ///
+  /// In en, this message translates to:
+  /// **'My reply to your Epic Cash pairing: {link}'**
+  String pairReplyMessage(String link);
+
+  /// The shared/copied finish message
+  ///
+  /// In en, this message translates to:
+  /// **'Finish our Epic Cash pairing: {link}'**
+  String pairFinishMessage(String link);
+
+  /// Desktop primary button for all three messages (no share sheet on Linux/Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy message'**
+  String get pairCopyMessage;
+
+  /// Toast after Copy message
+  ///
+  /// In en, this message translates to:
+  /// **'Copied. Paste it in the chat.'**
+  String get pairMessageCopied;
+
+  /// Inviter, step 2 title
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the reply'**
+  String get pairAwaitReplyTitle;
+
+  /// Inviter, step 2 body
+  ///
+  /// In en, this message translates to:
+  /// **'When the reply arrives in the chat, copy it and come back. The wallet finds it.'**
+  String get pairAwaitReplyBody;
+
+  /// Small print on both waiting steps
+  ///
+  /// In en, this message translates to:
+  /// **'With a relay on both sides, this step also happens by itself.'**
+  String get pairByItself;
+
+  /// Inviter, step 2 button (reads the clipboard on tap)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste reply'**
+  String get pairPasteReply;
+
+  /// Joiner, step 2 title (after Pair on “Pair with Anna?”)
+  ///
+  /// In en, this message translates to:
+  /// **'Send your reply'**
+  String get pairReplyTitle;
+
+  /// Joiner, step 2 lead
+  ///
+  /// In en, this message translates to:
+  /// **'Send this back to {name} in the same chat.'**
+  String pairReplyLead(String name);
+
+  /// Joiner, step 2 primary (phone)
+  ///
+  /// In en, this message translates to:
+  /// **'Share reply'**
+  String get pairShareReply;
+
+  /// Joiner, step 3 title
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the finish link'**
+  String get pairAwaitFinishTitle;
+
+  /// Joiner, step 3 body
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet makes it from your reply. Copy it when it arrives and come back.'**
+  String pairAwaitFinishBody(String name);
+
+  /// Joiner, step 3 button
+  ///
+  /// In en, this message translates to:
+  /// **'Paste finish link'**
+  String get pairPasteFinish;
+
+  /// Inviter, step 3 title (opens by itself once the reply is in)
+  ///
+  /// In en, this message translates to:
+  /// **'Send the finish link'**
+  String get pairFinishTitle;
+
+  /// Inviter, step 3 lead
+  ///
+  /// In en, this message translates to:
+  /// **'One more message: {name}’s wallet needs it to show the words.'**
+  String pairFinishLead(String name);
+
+  /// Inviter, step 3 primary (phone)
+  ///
+  /// In en, this message translates to:
+  /// **'Share finish link'**
+  String get pairShareFinish;
+
+  /// Inviter, step 3, under the button; then Check the words (sasTitle)
+  ///
+  /// In en, this message translates to:
+  /// **'Then check the words together.'**
+  String get pairFinishThenCheck;
+
+  /// Title of the one-time offer (phone bottom sheet, desktop dialog)
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing link found'**
+  String get pairClipTitle;
+
+  /// Body for an invite (name read from the invite, shown as claimed)
+  ///
+  /// In en, this message translates to:
+  /// **'An invite from “{name}” is on the clipboard. Use it?'**
+  String pairClipInvite(String name);
+
+  /// Body for a reply (offered only while this wallet has an open invite)
+  ///
+  /// In en, this message translates to:
+  /// **'A reply to your invite is on the clipboard. Use it?'**
+  String get pairClipReply;
+
+  /// Body for a finish link (offered only while this wallet waits for one)
+  ///
+  /// In en, this message translates to:
+  /// **'The finish link for your pairing is on the clipboard. Use it?'**
+  String get pairClipFinish;
+
+  /// Body for a card link (desktop face to face; offered only on the Pair screen)
+  ///
+  /// In en, this message translates to:
+  /// **'A pairing code is on the clipboard. Use it?'**
+  String get pairClipCard;
+
+  /// Primary button of the offer (secondary: pairNotNow “Not now”)
+  ///
+  /// In en, this message translates to:
+  /// **'Use it'**
+  String get pairClipUse;
+
+  /// Notice when a pasted/found reply or finish link belongs to a pairing that already finished (relay was faster)
+  ///
+  /// In en, this message translates to:
+  /// **'Already paired with {name}.'**
+  String pairAlreadyPaired(String name);
+
+  /// Error when a reply pasted by hand opens nothing here
+  ///
+  /// In en, this message translates to:
+  /// **'This reply answers an invite from another wallet.'**
+  String get pairReplyNotHere;
+
+  /// New topic, second in Help › Pairing (id pairing-ways); the Pair screen’s “How pairing works” opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Three ways to pair'**
+  String get helpPairWaysTitle;
+
+  /// Topic summary
+  ///
+  /// In en, this message translates to:
+  /// **'Words when both wallets are online, a message in any chat, or in person.'**
+  String get helpPairWaysShort;
+
+  /// Paragraph
+  ///
+  /// In en, this message translates to:
+  /// **'**Words.** One wallet shows five words and posts a sealed invite to the three built-in relays: epicbox.epiccash.com, epicbox.stackwallet.com and the BT Labs relay. The other wallet types the words and finds it. Both wallets must be online and reach one of these relays.'**
+  String get helpPairWaysP1;
+
+  /// Paragraph
+  ///
+  /// In en, this message translates to:
+  /// **'**Invite by message.** Three messages in any chat: the invite, the reply, the finish link. No relay is needed, so this works when a network blocks Epicbox. Copy each message when it arrives; the wallet offers it when you come back.'**
+  String get helpPairWaysP2;
+
+  /// Paragraph
+  ///
+  /// In en, this message translates to:
+  /// **'**In person.** Each phone scans the other’s code. No network is used.'**
+  String get helpPairWaysP3;
+
+  /// Paragraph
+  ///
+  /// In en, this message translates to:
+  /// **'Whichever way, check the four words together at the end. They show that nobody changed the messages on the way.'**
+  String get helpPairWaysP4;
+
+  /// Paragraph (privacy)
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet reads the clipboard only while Pairing is on, only when it comes to the front or the Pair screen opens, and offers each link once. It never stores or logs what it reads.'**
+  String get helpPairClipP;
 
   /// Small print under the preview.
   ///
@@ -23404,6 +23740,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The invite may have been cancelled. Ask for a new one, or pair in person.'**
   String get pairNoAnswerBody;
+
+  /// Title on the answerer's wait for the inviter's confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to finish…'**
+  String pairWaitingFinish(String name);
+
+  /// Outcome on the answerer when the inviter's confirmation never came in time.
+  ///
+  /// In en, this message translates to:
+  /// **'Not completed'**
+  String get pairNotCompletedTitle;
+
+  /// Outcome body: the answerer's half was removed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet did not finish the pairing in time. Nothing was kept. Try again.'**
+  String pairNotCompletedBody(String name);
+
+  /// An invite past its time whose relay has not been checked since: a late answer may still be there.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for a late answer…'**
+  String get pairLateCheck;
+
+  /// Notice when a paired contact removed the pairing on its side and said so: payments through the pairing no longer arrive.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed the pairing. Payments through it no longer arrive.'**
+  String noticeUnpaired(String name);
+
+  /// Badge on a pairing the other side removed (it said so). Nothing sent through it arrives.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed by {name}'**
+  String trustRemovedBy(String name);
+
+  /// Short badge on a pairing the other side removed, in lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get trustRemovedShort;
 
   /// Outcome when the commitment does not match.
   ///
@@ -24446,7 +24824,7 @@ abstract class AppLocalizations {
   /// Dialog body.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 pairing in this backup was used on another device. Your other device should stop using it.} other{{count} pairings in this backup were used on another device. Your other device should stop using them.}}'**
+  /// **'{count, plural, =1{1 pairing in this file was used on another device. Your other device should stop using it.} other{{count} pairings in this file were used on another device. Your other device should stop using them.}}'**
   String restoreUseContactsBody(int count);
 
   /// Dialog primary.
@@ -24878,7 +25256,7 @@ abstract class AppLocalizations {
   /// Topic 1 step.
   ///
   /// In en, this message translates to:
-  /// **'In person: show your code, scan theirs. Online: send the invite, or read out the pairing words.'**
+  /// **'Choose a way: Words, Invite by message or In person.'**
   String get helpPairWhatStep2;
 
   /// Topic 1 step.
@@ -24944,7 +25322,7 @@ abstract class AppLocalizations {
   /// Topic 3.
   ///
   /// In en, this message translates to:
-  /// **'When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Enter link or words**; the field completes each name after a few letters. The words are good for 10 minutes.'**
+  /// **'When one wallet has no camera, or the invite cannot be sent as a link, the inviting wallet shows five pairing words. The other person types their names under **Got words or a link?**; the field completes each name after a few letters. The words are good for 10 minutes.'**
   String get helpPairWordsP1;
 
   /// Topic 3.
@@ -25016,19 +25394,19 @@ abstract class AppLocalizations {
   /// Topic 5 lede.
   ///
   /// In en, this message translates to:
-  /// **'Restoring from the recovery phrase brings every pairing back with the history backup; without it, re-pairing finds the same keys.'**
+  /// **'Restoring from the recovery phrase brings every pairing back with the wallet data file; without it, re-pairing finds the same keys.'**
   String get helpPairRestoreShort;
 
   /// Topic 5.
   ///
   /// In en, this message translates to:
-  /// **'With the history backup, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.'**
+  /// **'With the wallet data file, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.'**
   String get helpPairRestoreP1;
 
   /// Help › Pairing › What a restore does, paragraph 2.
   ///
   /// In en, this message translates to:
-  /// **'Without the backup, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.'**
+  /// **'Without the file, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and their wallet finds the same keys. It tells them the keys are back, and the contact keeps its Verified mark. On this wallet, Seal payments and Allow invoices start at their defaults.'**
   String get helpPairRestoreP2;
 
   /// Topic 5.
@@ -25040,7 +25418,7 @@ abstract class AppLocalizations {
   /// Topic 5.
   ///
   /// In en, this message translates to:
-  /// **'Use a pairing on one device at a time. A backup restored on a second device asks before using the contacts there.'**
+  /// **'Use a pairing on one device at a time. Wallet data imported on a second device asks before using the contacts there.'**
   String get helpPairRestoreP4;
 
   /// In person, Show my code: the placeholder of the code until the user gave the name the other side sees.
@@ -25138,6 +25516,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 contact exported} other{{count} contacts exported}}'**
   String contactsExported(int count);
+
+  /// One line on the Export contacts sheet (phone) and dialog (desktop): what the contacts file holds and what it never holds.
+  ///
+  /// In en, this message translates to:
+  /// **'The file holds names, notes and addresses. No keys or pairings.'**
+  String get contactsExportHolds;
 
   /// Title of the confirm sheet/dialog after a contacts file was read, before anything is saved.
   ///
@@ -25736,32 +26120,20 @@ abstract class AppLocalizations {
   /// Body of the offer.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase brought back the balance. A history backup exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.'**
+  /// **'The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.'**
   String get deskOvRestoredImportBody;
 
   /// Primary button; opens the Backup page's file chooser. Same text as the phone's restoreImportButton.
   ///
   /// In en, this message translates to:
-  /// **'Import a history backup'**
+  /// **'Import wallet data'**
   String get deskOvRestoredImportButton;
 
   /// Small line under the buttons. Uses the page names deskSetFrameThisWallet and deskSetBackupGroup.
   ///
   /// In en, this message translates to:
-  /// **'Later under Settings › This wallet › Backup.'**
+  /// **'Later under Settings › This wallet › Wallet data.'**
   String get deskOvRestoredImportLater;
-
-  /// Label of the name field on the Restore password step.
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet name (optional)'**
-  String get deskOnbRestoreNameLabel;
-
-  /// Helper under the name field; {number} is the next free default number. ⚠ Check the app's existing default-name string for the translated "Wallet {n}" form and reuse its wording.
-  ///
-  /// In en, this message translates to:
-  /// **'Shown on Unlock and in the sidebar. Without one, the wallet is called Wallet {number}.'**
-  String deskOnbRestoreNameHelp(int number);
 
   /// Forgot password: the wallet's folder holds nothing the phrase can be checked against; nothing changed.
   ///
@@ -26060,19 +26432,19 @@ abstract class AppLocalizations {
   /// Title of the one question an import asks when settings changed here differ from the backup.
   ///
   /// In en, this message translates to:
-  /// **'Use the settings from this backup?'**
+  /// **'Use the settings from this file?'**
   String get backupSettingsTitle;
 
   /// Text of the settings question: how many settings differ; everything else in the backup is already imported.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{1 setting here differs from the backup.} other{{n} settings here differ from the backup.}} The rest of the backup is already imported.'**
+  /// **'{n, plural, =1{1 setting here differs from the file.} other{{n} settings here differ from the file.}} The rest of the file is already imported.'**
   String backupSettingsBody(int n);
 
   /// Button of the settings question: take the settings from the backup. Short.
   ///
   /// In en, this message translates to:
-  /// **'Use the backup\'s'**
+  /// **'Use the file\'s'**
   String get backupSettingsUseBackup;
 
   /// Button of the settings question: keep the settings of this wallet. Short.
@@ -26476,6 +26848,462 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} EPIC to {who}. Both wallets signed it, but the network has not taken it. The wallet asks the node first and refuses if the network has it; otherwise the locked amount returns to the balance.'**
   String deskTxCancelNotPostedBody(String amount, String who);
+
+  /// Tooltip and screen-reader name of the pen beside the wallet's name on the Create and Restore password steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit wallet name'**
+  String get deskOnbWalletNameEdit;
+
+  /// Screen-reader name of the inline field the wallet's name is typed in (the title of the Create and Restore password steps).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet name'**
+  String get deskOnbWalletNameField;
+
+  /// Screen-reader text of the title that shows the wallet's name on the Create and Restore password steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet name: {name}'**
+  String deskOnbWalletNameIs(String name);
+
+  /// Phone Send: button under the note that a Link method is off; turns its switch on. {method} is the method's full name, e.g. Link · HTTP.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on {method}'**
+  String sendTurnOnMethod(String method);
+
+  /// Phone Request screen: placeholder and error of the To field, where a contact, a QR code or a file is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a contact or method'**
+  String get reqPickContactOrMethod;
+
+  /// Second line of a wallet in the Unlock list, for a wallet in the app's own folder: when it was last opened. {when} is e.g. "3 d ago" or "just now".
+  ///
+  /// In en, this message translates to:
+  /// **'Opened {when}'**
+  String deskOnbUnlockOpened(String when);
+
+  /// Name of the user's own node (on this computer, the home network, a VPN or their own server) on the sidebar status row and in its tooltip, where a public node shows its host.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node'**
+  String get deskOwnYourNode;
+
+  /// Label of the user's own node on its panel and its row in the node list. {where} is deskOwnClassThisComputer, deskOwnClassHome, deskOwnClassVpn or the host of their own server.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node · {where}'**
+  String deskOwnLabel(String where);
+
+  /// Where the user's own node runs: on this computer (localhost). After 'Your node · '. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'this computer'**
+  String get deskOwnClassThisComputer;
+
+  /// Where the user's own node runs: on the local (home) network, a 192.168.x.x or .lan address. After 'Your node · '. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'home network'**
+  String get deskOwnClassHome;
+
+  /// Where the user's own node runs: reached over a VPN such as Tailscale. After 'Your node · '. Keep 'VPN'.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN'**
+  String get deskOwnClassVpn;
+
+  /// Label of a fact on the own node's panel: the transactions waiting in the node's memory pool. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Mempool'**
+  String get deskOwnFactMempool;
+
+  /// Value of the Mempool fact when no transaction waits. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get deskOwnPoolEmpty;
+
+  /// Value of the Mempool fact: this many transactions wait in the node's mempool.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 waiting} other{{count} waiting}}'**
+  String deskOwnPoolWaiting(int count);
+
+  /// Source line under the own node's facts: the app asks the node itself every 15 seconds; the network tip it compares with comes from the status site.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked directly every 15 s · tip from status.btlabs.uk'**
+  String get deskOwnSourceSite;
+
+  /// Source line under the own node's facts when the status site does not answer: the network tip is the median of this many public nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Asked directly every 15 s · tip from 1 public node} other{Asked directly every 15 s · tip from {count} public nodes}}'**
+  String deskOwnSourceNodes(int count);
+
+  /// Source line under the own node's facts when no network tip is known (status site and public nodes unreachable).
+  ///
+  /// In en, this message translates to:
+  /// **'Asked directly every 15 s · no network tip to compare with'**
+  String get deskOwnSourceNone;
+
+  /// Tooltip line of the sidebar node row while the user's own node syncs.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet cannot send or receive through it until it is synced'**
+  String get deskOwnSyncingLine;
+
+  /// Title of the row on the own node's panel for the node's owner secret (.api_secret), which unlocks peers and sync details.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner access'**
+  String get deskOwnAccess;
+
+  /// Hint behind the info icon of the Owner access row.
+  ///
+  /// In en, this message translates to:
+  /// **'The node\'s owner secret shows its sync stage and peers here and lets you ban a peer. It is kept in this computer\'s keyring, never in the settings or the wallet data file.'**
+  String get deskOwnAccessHint;
+
+  /// State of the Owner access row: no secret added.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get deskOwnAccessNotSet;
+
+  /// State of the Owner access row: the secret is added and the node takes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get deskOwnAccessOn;
+
+  /// State of the Owner access row: the node refuses the stored secret (its owner changed it) since this time (HH:MM).
+  ///
+  /// In en, this message translates to:
+  /// **'Refused since {time}'**
+  String deskOwnAccessRefused(String time);
+
+  /// Warn badge on the Owner access row when the node refuses the stored secret. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get deskOwnAccessRefusedBadge;
+
+  /// State of the Owner access row for the user's own https server while the Tor switch is on: the secret is never sent over Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used while Tor is on'**
+  String get deskOwnAccessTor;
+
+  /// Note under the own node's status tiles once owner access is added.
+  ///
+  /// In en, this message translates to:
+  /// **'Peers and sync details come from the node\'s owner API. Start, stop and the data folder stay on the node\'s own computer.'**
+  String get deskOwnAccessNote;
+
+  /// Button on the Owner access row: opens the dialog to add the node's secret.
+  ///
+  /// In en, this message translates to:
+  /// **'Add…'**
+  String get deskOwnAdd;
+
+  /// Button on the Owner access row when the node refuses the stored secret: enter the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Update…'**
+  String get deskOwnUpdate;
+
+  /// Button on the Owner access row: forget the stored secret (the node stays in the list).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get deskOwnRemove;
+
+  /// Toast after the node took the secret.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner access added'**
+  String get deskOwnAdded;
+
+  /// Toast after the stored secret was forgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner access removed'**
+  String get deskOwnRemoved;
+
+  /// Title of the dialog that adds the node's owner secret. {host} is the node's address with port.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner access to {host}'**
+  String deskOwnDlgTitle(String host);
+
+  /// Description of the Owner access dialog: where the secret is. Keep .api_secret and ~/.epic/main as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'The secret is the first line of the file .api_secret in the node\'s data folder (~/.epic/main on the node\'s computer).'**
+  String get deskOwnDlgWhere;
+
+  /// Label of the password field in the Owner access dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the secret'**
+  String get deskOwnDlgPaste;
+
+  /// Button in the Owner access dialog (node on this computer only): choose the .api_secret file; also the file dialog's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the file…'**
+  String get deskOwnDlgPick;
+
+  /// Line under the secret field after a file was picked. {file} is the file name.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from {file}'**
+  String deskOwnDlgFileRead(String file);
+
+  /// Error under the secret field: the picked file is empty or unreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file holds no secret'**
+  String get deskOwnDlgFileEmpty;
+
+  /// Warn notice title in the Owner access dialog for a plain-http node on the home network.
+  ///
+  /// In en, this message translates to:
+  /// **'The secret travels unencrypted on the home network'**
+  String get deskOwnDlgPlainTitle;
+
+  /// Warn notice text in the Owner access dialog for a plain-http node on the home network.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine on a network only you use. Elsewhere, reach the node over a VPN, over https, or run the wallet on the node\'s computer.'**
+  String get deskOwnDlgPlainText;
+
+  /// Checkbox under the plain-http warning in the Owner access dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again for this node'**
+  String get deskOwnDlgPlainAgain;
+
+  /// Error under the secret field: the node answered 401 to the secret.
+  ///
+  /// In en, this message translates to:
+  /// **'The node refused this secret'**
+  String get deskOwnDlgRefused;
+
+  /// Toast after adding a secret while the node did not answer: it is kept and checked again later.
+  ///
+  /// In en, this message translates to:
+  /// **'The node did not answer; the secret was kept'**
+  String get deskOwnDlgNoAnswer;
+
+  /// Primary button of the Owner access dialog: check the secret and keep it.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get deskOwnDlgAdd;
+
+  /// Risk notice title on the own node's panel while a public node stands in for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node is not answering'**
+  String get deskOwnDownTitle;
+
+  /// Risk notice text on the own node's panel. {host} is the public node standing in.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet uses {host} meanwhile and moves back after your node answers twice in a row.'**
+  String deskOwnDownText(String host);
+
+  /// Detail after 'Not answering' in the own node's panel head. {host} is the public node standing in. Lowercase start.
+  ///
+  /// In en, this message translates to:
+  /// **'using {host} meanwhile'**
+  String deskOwnUsingMeanwhile(String host);
+
+  /// Detail after 'Syncing' in the own node's panel head while a public node stands in. Lowercase start.
+  ///
+  /// In en, this message translates to:
+  /// **'using {host} until it is synced'**
+  String deskOwnUsingUntilSynced(String host);
+
+  /// Button on the not-answering notice: ask the own node again now and move back when it answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Try now'**
+  String get deskOwnTryNow;
+
+  /// Button on the not-answering notice: make the standing-in public node the chosen one. {host} is its host.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {host} for good'**
+  String deskOwnUseForGood(String host);
+
+  /// Notice title on the own node's panel while it syncs and nothing was answered yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a public node until your node is synced?'**
+  String get deskOwnSyncTitle;
+
+  /// Notice text on the own node's panel while it syncs. {host} is the public node that would stand in.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet cannot send or receive through a node that is syncing. {host} can stand in; the wallet moves back once your node accepts transactions.'**
+  String deskOwnSyncText(String host);
+
+  /// Button: keep the wallet on the own node while it syncs (no public node).
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for my node'**
+  String get deskOwnWaitForMine;
+
+  /// Info notice title on the own node's panel while a public node stands in for the syncing own node.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {host} until your node is synced'**
+  String deskOwnSyncUsingTitle(String host);
+
+  /// Info notice text under deskOwnSyncUsingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet moves back once your node accepts transactions.'**
+  String get deskOwnSyncUsingText;
+
+  /// Switch row in Settings › Node for an https node: the user runs it. Then the app asks it directly and offers owner access.
+  ///
+  /// In en, this message translates to:
+  /// **'This is my node'**
+  String get deskOwnMine;
+
+  /// Hint behind the info icon of the 'This is my node' row.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks the node itself instead of status.btlabs.uk and offers owner access. For a node you run yourself.'**
+  String get deskOwnMineHint;
+
+  /// Second sentence of the node list's foot line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own nodes are asked directly.'**
+  String get deskOwnListNote;
+
+  /// Line in the sidebar's now-happening slot while the user's own node syncs; the detail is a percent or 'N behind'.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node syncing'**
+  String get deskOwnSlotSyncing;
+
+  /// Name of the user's own node (on this phone, the home network or a VPN) in the node list and the node box. {where} is ownNodeThisPhone, ownNodeHome or ownNodeVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node · {where}'**
+  String ownNodeLabel(String where);
+
+  /// Where the user's own node runs: on this phone. After 'Your node · '. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'this phone'**
+  String get ownNodeThisPhone;
+
+  /// Where the user's own node runs: on the home (local) network. After 'Your node · '. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'home network'**
+  String get ownNodeHome;
+
+  /// Where the user's own node runs: over a VPN such as Tailscale. Keep 'VPN'.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN'**
+  String get ownNodeVpn;
+
+  /// State word of the user's own node: at the network tip and ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get ownNodeSynced;
+
+  /// State word of the user's own node: catching up with the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get ownNodeSyncing;
+
+  /// State word of the user's own node: behind the network and not moving.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get ownNodeBehind;
+
+  /// Label of a fact in the own node box: how far behind the network it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get ownNodeFactBehind;
+
+  /// Label of a fact in the own node box: answer time from this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Latency'**
+  String get ownNodeFactLatency;
+
+  /// Label of a fact in the own node box: whether the node takes new transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepts transactions'**
+  String get ownNodeFactAccepts;
+
+  /// Label of a fact in the own node box: transactions waiting in the node's memory pool.
+  ///
+  /// In en, this message translates to:
+  /// **'Mempool'**
+  String get ownNodeFactMempool;
+
+  /// Value of 'Accepts transactions': yes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get ownNodeYes;
+
+  /// Value of 'Accepts transactions': not yet (the node syncs).
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get ownNodeNotYet;
+
+  /// Value of 'Accepts transactions': the node does not say (older than 4.1.0).
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get ownNodeUnknown;
+
+  /// Value of Mempool: no transaction waits. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get ownNodePoolEmpty;
+
+  /// Value of Mempool: this many transactions wait.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 waiting} other{{count} waiting}}'**
+  String ownNodePoolWaiting(int count);
+
+  /// Source line under the own node box: the phone asks the node itself every 15 seconds, not status.btlabs.uk.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked directly from this phone every 15 s'**
+  String get ownNodeAskedDirectly;
+
+  /// Primary button of the Export contacts dialog: goes on to the system Save dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get deskConExportDo;
 }
 
 class _AppLocalizationsDelegate

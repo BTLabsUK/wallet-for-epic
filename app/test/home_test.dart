@@ -740,7 +740,7 @@ void main() {
       expect(isPending(tx), isFalse);
       expect(
         txStatusLabel(englishStrings, tx, _tip),
-        'From backup, status unknown',
+        'Imported, status unknown',
       );
       expect(matchesFilter(tx, HistoryFilter.pending), isFalse);
       expect(matchesFilter(tx, HistoryFilter.sent), isTrue);
@@ -1958,7 +1958,7 @@ void main() {
       expect(find.text('Back up your recovery phrase.'), findsNothing);
       expect(h.store.values['wallet.mainnet.backupCardDismissed'], '1');
       // The history reminder may show now that the phrase card is gone.
-      expect(find.textContaining('not in a history backup'), findsOneWidget);
+      expect(find.textContaining('not in your exported wallet data'), findsOneWidget);
 
       // Still closed the next time home opens.
       await tester.pumpWidget(const SizedBox());
@@ -2055,7 +2055,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
       await _tap(tester, find.widgetWithText(OutlinedButton, 'Cancel payment'));
-      expect(find.textContaining('unlock its funds'), findsOneWidget);
+      expect(find.textContaining('Cancelling frees your coins'), findsOneWidget);
       expect(find.textContaining('rescan'), findsNothing);
     });
 
@@ -2077,7 +2077,7 @@ void main() {
       await h.pump(tester);
       expect(find.text('A payment is waiting for the recipient'), findsNothing);
       expect(
-        find.textContaining('From backup, status unknown'),
+        find.textContaining('Imported, status unknown'),
         findsOneWidget,
       );
     });
@@ -2401,7 +2401,7 @@ void main() {
       expect(
         find.text(
           'Use this only if the payment will never confirm. If it still does, '
-          'you may see a wrong balance until you rescan.',
+          'the balance may be wrong until you recheck it (Recheck balance).',
         ),
         findsOneWidget,
       );
@@ -2948,7 +2948,7 @@ void main() {
     });
 
     const reminder =
-        '11 payments are not in a history backup. A restore from your recovery '
+        '11 payments are not in your exported wallet data. A restore from your recovery '
         'phrase brings back only your balance.';
 
     testWidgets('home reminds to export, and export clears it', (tester) async {
@@ -2956,8 +2956,8 @@ void main() {
       _reminderDue(h);
       await h.pump(tester);
       expect(find.text(reminder), findsOneWidget);
-      await _tap(tester, find.text('Export history backup'));
-      expect(h.files.saved.single.name, 'epic-history-mainnet-20260930.wfeh');
+      await _tap(tester, find.text('Export wallet data'));
+      expect(h.files.saved.single.name, 'epic-wallet-data-mainnet-20260930.wfeh');
       expect(find.text(reminder), findsNothing);
       expect(h.store.values['app.history_exported.mainnet'], '${_at(_now)}');
     });
@@ -3156,8 +3156,8 @@ void main() {
       final h = _Harness(transactions: _backlog());
       _reminderDue(h);
       await h.pump(tester);
-      await _tap(tester, find.text('Export history backup'));
-      expect(find.textContaining('history backup.'), findsNothing);
+      await _tap(tester, find.text('Export wallet data'));
+      expect(find.textContaining('exported wallet data.'), findsNothing);
       // The pending send to Bob is completed now; its record in the file is stale.
       h.session.transactionsValue = [
         for (final t in h.session.transactionsValue)
@@ -3195,7 +3195,7 @@ void main() {
         final waiting = top(
           find.text('A payment is waiting for the recipient'),
         );
-        final reminder = top(find.textContaining('not in a history backup'));
+        final reminder = top(find.textContaining('not in your exported wallet data'));
         expect(balance, lessThan(waiting));
         expect(waiting, lessThan(reminder));
         expect(reminder, lessThan(top(find.text('Recent activity'))));
@@ -3594,6 +3594,11 @@ void main() {
       final handle = tester.ensureSemantics();
       final h = _Harness(still: true);
       await h.pump(tester);
+      // No sends of its own in flight: their change is never Waiting for sender.
+      h.session.transactionsValue = [
+        for (final t in h.session.transactionsValue)
+          if (t.confirmed) t,
+      ];
       h.session.summaryValue = _balances(
         spendable: 3.25,
         confirming: 2,

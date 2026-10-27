@@ -241,12 +241,28 @@ class TrustBadge extends StatelessWidget {
     final l = _l10n(context);
     final r = record;
     if (r == null) return const SizedBox.shrink();
+    // Nothing sent through it arrives any more, whatever its trust was.
+    if (r.removedByPeer && r.state.isPaired) {
+      final name = r.shownName;
+      return EBadge(short || name.isEmpty ? l.trustRemovedShort : l.trustRemovedBy(name), icon: EpicGlyphs.keysChanged, tone: BadgeTone.risk);
+    }
     return switch (r.state) {
       PairingState.verified => EBadge(l.trustVerified, icon: EpicGlyphs.verified, tone: BadgeTone.ok),
       PairingState.paired => EBadge(short ? l.trustPairedShort : l.trustPaired, icon: EpicGlyphs.paired, tone: BadgeTone.warn),
       PairingState.keysChanged => EBadge(l.trustKeysChanged, icon: EpicGlyphs.keysChanged, tone: BadgeTone.risk),
       PairingState.pendingInvite || PairingState.pendingReply => const SizedBox.shrink(),
     };
+  }
+}
+
+/// "Pairing…": an invite or answer for the contact is in flight, not finished yet.
+class PairPendingBadge extends StatelessWidget {
+  const PairPendingBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _l10n(context);
+    return EBadge(l.pairBadgePending, tone: BadgeTone.info, busy: true, tooltip: l.pairBadgePendingTip);
   }
 }
 

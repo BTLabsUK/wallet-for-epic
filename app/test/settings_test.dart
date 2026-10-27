@@ -440,7 +440,7 @@ void main() {
       );
 
       h.files.picks.add(await h.session.exportHistory());
-      await _tapText(tester, 'Import a history backup');
+      await _tapText(tester, 'Import wallet data');
       expect(find.text(englishStrings.historyBackupImportedTitle), findsOneWidget);
       await _tapText(tester, 'OK');
       expect(find.byType(RestoreScreen), findsNothing);
@@ -795,10 +795,15 @@ void main() {
       await tester.pump();
       expect(h.container.read(scanProvider).running, isTrue);
 
+      // Away, the scan pauses (Android cuts the network); back, it goes on as a new scan.
       await _leave(tester, settle: false);
+      expect(h.container.read(scanProvider).paused, isTrue);
+      h.session.controller = StreamController<ScanProgress>();
       h.now = h.now.add(const Duration(minutes: 20));
       await _return(tester, settle: false);
+      await tester.pump();
       expect(h.container.read(sessionProvider), isNotNull);
+      expect(h.session.scans, 2);
 
       h.session.controller!.add(
         const ScanProgress(percent: 100, message: 'Done', finished: true),
@@ -995,7 +1000,7 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
 
-      await _tapText(tester, 'Export history backup');
+      await _tapText(tester, 'Export wallet data');
       // Share comes first: the copy that matters is the one off this phone.
       // What the file holds, that it is not the recovery phrase, and the order of a restore.
       expect(find.text(backupFileNote(englishStrings)), findsOneWidget);
@@ -1006,10 +1011,10 @@ void main() {
         isTrue,
       );
       await _tapText(tester, 'Save to device');
-      expect(h.files.saved.single.name, 'epic-history-mainnet-20260930.wfeh');
+      expect(h.files.saved.single.name, 'epic-wallet-data-mainnet-20260930.wfeh');
       expect(h.files.saved.single.bytes, isNotEmpty);
       expect(
-        find.text('Saved epic-history-mainnet-20260930.wfeh'),
+        find.text('Saved epic-wallet-data-mainnet-20260930.wfeh'),
         findsOneWidget,
       );
 
@@ -1018,16 +1023,16 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Export CSV'));
       await tester.pumpAndSettle();
       await _tapText(tester, 'Share');
-      expect(h.files.shared.single.name, 'epic-history-mainnet-20260930.csv');
+      expect(h.files.shared.single.name, 'epic-wallet-data-mainnet-20260930.csv');
       expect(h.files.saved, hasLength(1));
 
       h.files.picks.add(h.files.saved.first.bytes);
-      await _tapText(tester, 'Import history backup');
+      await _tapText(tester, 'Import wallet data');
       expect(find.text(englishStrings.historyBackupImportedTitle), findsOneWidget);
       await _tapText(tester, 'OK');
 
       // A cancelled pick does nothing.
-      await _tapText(tester, 'Import history backup');
+      await _tapText(tester, 'Import wallet data');
       expect(find.text(englishStrings.historyBackupImportedTitle), findsNothing);
 
       h.session.importError = const WalletError(
@@ -1035,14 +1040,14 @@ void main() {
         message: 'This history file belongs to a different wallet',
       );
       h.files.picks.add(Uint8List.fromList([1, 2, 3]));
-      await _tapText(tester, 'Import history backup');
+      await _tapText(tester, 'Import wallet data');
       // An error notice, not a dialog.
       expect(find.byType(AlertDialog), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(noticeKey),
           matching: find.text(
-            'Could not import the history backup. '
+            'Could not import the wallet data. '
             'This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.',
           ),
         ),
@@ -1058,9 +1063,9 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Export history backup');
+      await _tapText(tester, 'Export wallet data');
       expect(find.text('Share'), findsNothing);
-      expect(h.files.saved.single.name, 'epic-history-mainnet-20260930.wfeh');
+      expect(h.files.saved.single.name, 'epic-wallet-data-mainnet-20260930.wfeh');
     });
 
     testWidgets('dismissing the choice exports nothing', (tester) async {
@@ -1068,7 +1073,7 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Export history backup');
+      await _tapText(tester, 'Export wallet data');
       await tester.tapAt(const Offset(200, 100));
       await tester.pumpAndSettle();
       expect(h.files.saved, isEmpty);
@@ -1085,7 +1090,7 @@ void main() {
         backupRestoredText(englishStrings, payments: 2, alreadyHere: 3),
         'Restored: 2 payments. 3 records were already here.',
       );
-      expect(backupRestoredText(englishStrings, alreadyHere: 3), 'The backup held nothing new.');
+      expect(backupRestoredText(englishStrings, alreadyHere: 3), 'The file held nothing new.');
     });
   });
 
@@ -1104,7 +1109,7 @@ void main() {
       expect(find.text('From a date'), findsNothing);
       expect(find.text('The whole chain'), findsNothing);
       // Block 0: only a scan from there finishes a restore.
-      await _tapText(tester, 'Rescan');
+      await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 1);
     });
@@ -1132,15 +1137,15 @@ void main() {
 
       await _tapText(tester, 'Recheck balance');
       await _tapText(tester, 'From a block height');
-      await _tapText(tester, 'Rescan');
+      await _tapText(tester, 'Recheck');
       expect(find.text('Enter a block height of 1 or more.'), findsOneWidget);
       await _enter(tester, 'Start height', '3000000');
-      await _tapText(tester, 'Rescan');
+      await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.from(3000000));
 
       await _tapText(tester, 'Recheck balance');
       await _tapText(tester, 'The whole chain');
-      await _tapText(tester, 'Rescan');
+      await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 2);
     });
@@ -1299,7 +1304,7 @@ void main() {
         expect(h.store.values['wallet.mainnet.pinSealed'], fakeSealedPassword(_pin));
         expect(h.cleanups, 1);
         expect(h.session.scanCalls, 1);
-        expect(find.text('Import a history backup'), findsOneWidget);
+        expect(find.text('Import wallet data'), findsOneWidget);
         expect(find.byType(FirstRunScreen), findsNothing);
       },
     );
@@ -1355,7 +1360,7 @@ void main() {
       h.session.controller = StreamController<ScanProgress>();
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Recheck balance');
-      await tester.tap(find.text('Rescan'));
+      await tester.tap(find.text('Recheck'));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -1701,25 +1706,15 @@ void main() {
       expect(h.posts.map((p) => p.url.path), ['/push/v1/register']);
     });
 
-    testWidgets('the one-time reminder comes a minute after unlock, once', (
+    testWidgets('no notifications reminder after unlock (removed in 26.10.17)', (
       tester,
     ) async {
       final h = _Harness();
       await h.pump(tester);
       await unlockOnRelay(h, tester);
-      // A minute from the unlock; the relay's settle took part of it.
-      await tester.pump(const Duration(seconds: 59) - pushRelaySettle);
-      expect(find.byKey(noticeKey), findsNothing);
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 90));
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byKey(noticeKey),
-          matching: find.text('Notifications are available in Settings › Advanced.'),
-        ),
-        findsOneWidget,
-      );
-      expect(h.store.values['app.push_hint_shown'], 'true');
+      expect(find.byKey(noticeKey), findsNothing);
     });
 
     testWidgets('no reminder once it was shown', (tester) async {
@@ -2073,9 +2068,9 @@ void main() {
       }
 
       await noSubtitles(SettingsSection.wallet, [
-        'Export history backup',
+        'Export wallet data',
         'Export CSV',
-        'Import history backup',
+        'Import wallet data',
         'Contacts',
         'Recheck balance',
         'Delete this wallet',

@@ -280,9 +280,14 @@ class Tx {
     this.senderPosted = false,
     this.pairingId,
     this.blockWait = BlockWait.none,
+    this.credited = 0,
   });
 
   final int id;
+
+  /// What the transaction pays to this wallet, in nano: a send's change, a payment received.
+  /// The change of a send not in a block yet counts in [Balance.awaitingFinalization].
+  final int credited;
 
   /// The row's stable key as the core names it (`s:<slate>`, `k:<kernel>`, `c:<commitment>`,
   /// `l:<id>`); what labels and details are stored under.
@@ -451,6 +456,7 @@ class Tx {
       senderPosted: senderPosted,
       pairingId: pairingId,
       blockWait: blockWait,
+      credited: credited,
     );
   }
 
@@ -459,6 +465,14 @@ class Tx {
   bool get incoming => direction == TxDirection.received;
   bool get pending => state == TxState.waitingRecipient || state == TxState.posted || state == TxState.confirming;
 }
+
+/// What of [Balance.awaitingFinalization] is this wallet's own: the change of a send, and the
+/// receiving side of a split or consolidation, while not in a block. The core counts the
+/// change there and the coins it comes from in [Balance.locked], so it is never money waiting
+/// for a sender, and Total leaves it out until the block.
+int ownChangeOffChain(Iterable<Tx> txs) => txs
+    .where((t) => t.height == null && t.state != TxState.cancelled && !t.coinbase && (!t.incoming || t.toSelf))
+    .fold(0, (sum, t) => sum + t.credited);
 
 /// Which scan found an output with no record: the one after a restore, or a later one.
 enum FoundDuring { restore, rescan }
@@ -1017,6 +1031,7 @@ class DeskSettings {
     this.advanced = AdvancedPrefs.none,
     this.payments = PaymentPrefs.defaults,
     this.pairingSeenAs = '',
+    this.pairingClipSeen = '',
   });
 
   final ThemeChoice theme;
@@ -1024,6 +1039,10 @@ class DeskSettings {
   /// The name other wallets see when this one pairs ("They will see you as"), as the phone
   /// keeps it; empty until the user gave one.
   final String pairingSeenAs;
+
+  /// The pairing links offered once from the clipboard, or copied from this wallet, as their
+  /// hashes (`PairingClipSeen.encode`): never offered again. Never the links themselves.
+  final String pairingClipSeen;
 
   /// Interface scale in percent, one of [deskScales]: text and layout together.
   final int scale;
@@ -1112,6 +1131,7 @@ class DeskSettings {
     AdvancedPrefs? advanced,
     PaymentPrefs? payments,
     String? pairingSeenAs,
+    String? pairingClipSeen,
   }) => DeskSettings(
     theme: theme ?? this.theme,
     scale: scale ?? this.scale,
@@ -1136,6 +1156,7 @@ class DeskSettings {
     payments: payments ?? this.payments,
     advanced: advanced ?? this.advanced,
     pairingSeenAs: pairingSeenAs ?? this.pairingSeenAs,
+    pairingClipSeen: pairingClipSeen ?? this.pairingClipSeen,
   );
 }
 

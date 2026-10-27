@@ -209,8 +209,8 @@ class AppLocalizationsDe extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'Die Sicherung hat andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, wenn Sie nichts anderes wählen.',
-      one: 'Die Sicherung hat andere Details für 1 Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, wenn Sie nichts anderes wählen.',
+          'Die Datei hat andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, wenn Sie nichts anderes wählen.',
+      one: 'Die Datei hat andere Details für 1 Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, wenn Sie nichts anderes wählen.',
     );
     return '$_temp0';
   }
@@ -219,7 +219,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get histConflictMine => 'Meine';
 
   @override
-  String get histConflictBackup => 'Sicherung';
+  String get histConflictBackup => 'Datei';
 
   @override
   String get histConflictKeepAll => 'Alle meine behalten';
@@ -268,7 +268,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get txStatusCancelled => 'Storniert';
 
   @override
-  String get txStatusFromBackup => 'Aus Sicherung, Status unbekannt';
+  String get txStatusFromBackup => 'Importiert, Status unbekannt';
 
   @override
   String get txIconCancelled => 'Storniert';
@@ -425,14 +425,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get errorHistoryNotOurs =>
-      'Dies ist keine von dieser App exportierte Verlaufsdatei.';
+      'Dies ist keine Wallet-Datendatei dieser App.';
 
   @override
   String get errorHistoryNewer =>
-      'Diese Verlaufsdatei wurde mit einer neueren Version der App erstellt.';
+      'Diese Wallet-Datendatei wurde mit einer neueren Version der App erstellt.';
 
   @override
-  String get errorHistoryDamaged => 'Diese Verlaufsdatei ist beschädigt.';
+  String get errorHistoryDamaged => 'Diese Wallet-Datendatei ist beschädigt.';
 
   @override
   String get errorHistoryOtherWallet =>
@@ -440,7 +440,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'Diese Verlaufsdatei stammt aus dem $fileNetwork, diese Wallet läuft aber im $walletNetwork.';
+    return 'Diese Wallet-Datendatei stammt aus dem $fileNetwork, diese Wallet läuft aber im $walletNetwork.';
   }
 
   @override
@@ -495,6 +495,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get scanComplete => 'Scan abgeschlossen';
+
+  @override
+  String get scanResuming => 'Scan wird fortgesetzt';
+
+  @override
+  String get scanResumedNotice =>
+      'Der Scan war pausiert, solange die App im Hintergrund war. Er läuft dort weiter, wo er stand.';
 
   @override
   String get languageSetting => 'Sprache';
@@ -684,7 +691,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsFromBackup =>
-      'Diese Zahlung stammt aus einer Verlaufssicherung und war beim Erstellen der Sicherung noch nicht abgeschlossen. Diese Wallet hat keine eigenen Daten dazu und kann daher nicht feststellen, ob sie abgeschlossen wurde. Es ist nichts gesperrt.';
+      'Diese Zahlung wurde aus einer Wallet-Datendatei importiert und war beim Export dieser Datei noch nicht abgeschlossen. Diese Wallet hat keine eigenen Daten dazu und kann daher nicht feststellen, ob sie abgeschlossen wurde. Es ist nichts gesperrt.';
 
   @override
   String txDetailsCancelsAtBlock(String height) {
@@ -777,7 +784,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsReleaseBody =>
-      'Nutzen Sie dies nur, wenn die Zahlung niemals bestätigt wird. Wird sie doch bestätigt, sehen Sie möglicherweise ein falsches Guthaben, bis Sie neu scannen.';
+      'Nutzen Sie dies nur, wenn die Zahlung niemals bestätigt wird. Wird sie doch bestätigt, kann das Guthaben falsch sein, bis Sie es neu prüfen (Guthaben neu prüfen).';
 
   @override
   String get txDetailsReleaseKeepWaiting => 'Weiter warten';
@@ -862,7 +869,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsNoteHelper =>
-      'Nur auf diesem Gerät und in Ihren Verlaufssicherungen.';
+      'Nur auf diesem Gerät und in Ihren exportierten Wallet-Daten.';
 
   @override
   String get txDetailsNoteSaved => 'Notiz gespeichert';
@@ -935,11 +942,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsSourceRestored =>
-      'Durch Scannen der Blockchain gefunden. Angaben wie Absender und Gebühr werden nicht auf der Blockchain gespeichert. Importieren Sie eine Verlaufssicherung, um sie wiederherzustellen.';
+      'Durch Scannen der Blockchain gefunden. Angaben wie Absender und Gebühr werden nicht auf der Blockchain gespeichert. Importieren Sie Wallet-Daten, um sie wiederherzustellen.';
 
   @override
   String get txDetailsSourceImported =>
-      'Aus einer Verlaufssicherung importiert. Diese Wallet hat keine eigenen Daten dazu, daher ist der Status möglicherweise veraltet.';
+      'Aus einer Wallet-Datendatei importiert. Diese Wallet hat keine eigenen Daten dazu, daher ist der Status möglicherweise veraltet.';
 
   @override
   String get historyTitle => 'Verlauf';
@@ -999,7 +1006,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get historyBackupSaveDialogTitle => 'Zahlungsverlauf speichern';
+  String get historyBackupSaveDialogTitle => 'Wallet-Daten speichern';
 
   @override
   String get importWarnTitle => 'Bevor Sie importieren';
@@ -1023,11 +1030,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get importWarnAck => 'Ich habe von jeder Wallet eine Sicherung';
 
   @override
-  String get historyBackupOpenDialogTitle => 'Verlaufssicherung öffnen';
+  String get historyBackupOpenDialogTitle => 'Wallet-Datendatei öffnen';
 
   @override
   String get historyBackupFileTooLarge =>
-      'Diese Datei ist zu groß für eine Sicherung.';
+      'Diese Datei ist zu groß für eine Wallet-Datendatei.';
 
   @override
   String get historyBackupShare => 'Teilen';
@@ -1049,33 +1056,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get historyBackupExportTitle => 'Verlaufssicherung exportieren';
+  String get historyBackupExportTitle => 'Wallet-Daten exportieren';
 
   @override
   String get historyBackupExportNote =>
-      'Die Sicherung enthält alles bis jetzt. Exportieren Sie nach neuen Zahlungen oder Änderungen erneut.';
+      'Die Datei enthält alles bis jetzt. Exportieren Sie nach neuen Zahlungen oder Änderungen erneut.';
 
   @override
   String get historyBackupCsvTitle => 'CSV exportieren';
 
   @override
   String get historyBackupCsvWarning =>
-      'Die CSV-Datei ist nicht verschlüsselt. Wer sie erhält, kann Ihre Beträge, Datumsangaben, Adressen und Notizen lesen. Sie lässt sich nicht wieder importieren; nutzen Sie dafür „Verlaufssicherung exportieren“.';
+      'Die CSV-Datei ist nicht verschlüsselt. Wer sie erhält, kann Ihre Beträge, Datumsangaben, Adressen und Notizen lesen. Sie lässt sich nicht wieder importieren; nutzen Sie dafür „Wallet-Daten exportieren“.';
 
   @override
   String get historyBackupCsvConfirm => 'CSV exportieren';
 
   @override
-  String get historyBackupImportedTitle => 'Sicherung importiert';
+  String get historyBackupImportedTitle => 'Wallet-Daten importiert';
 
   @override
   String historyBackupImportFailed(String reason) {
-    return 'Verlauf nicht importiert. $reason';
+    return 'Wallet-Daten nicht importiert. $reason';
   }
 
   @override
   String get historyBackupImportNothingNew =>
-      'Die Sicherung enthielt nichts Neues.';
+      'Die Datei enthielt nichts Neues.';
 
   @override
   String get homeLockTooltip => 'Wallet sperren';
@@ -1263,8 +1270,8 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Zahlungen sind in keiner Verlaufssicherung enthalten. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
-      one: '1 Zahlung ist in keiner Verlaufssicherung enthalten. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
+          '$count Zahlungen sind in Ihren exportierten Wallet-Daten nicht enthalten. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
+      one: '1 Zahlung ist in Ihren exportierten Wallet-Daten nicht enthalten. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
     );
     return '$_temp0';
   }
@@ -1275,8 +1282,8 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Zahlungen sind seit Ihrer letzten Verlaufssicherung neu oder geändert. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
-      one: '1 Zahlung ist seit Ihrer letzten Verlaufssicherung neu oder geändert. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
+          '$count Zahlungen sind seit Ihrem letzten Export der Wallet-Daten neu oder geändert. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
+      one: '1 Zahlung ist seit Ihrem letzten Export der Wallet-Daten neu oder geändert. Eine Wiederherstellung mit Ihrer Wiederherstellungsphrase bringt nur Ihr Guthaben zurück.',
     );
     return '$_temp0';
   }
@@ -1285,7 +1292,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get homeHistoryReminderNotNow => 'Nicht jetzt';
 
   @override
-  String get homeHistoryExportButton => 'Verlaufssicherung exportieren';
+  String get homeHistoryExportButton => 'Wallet-Daten exportieren';
 
   @override
   String get homeBalanceSpendable => 'Verfügbar';
@@ -2090,11 +2097,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get unlockDatabaseRebuilt =>
-      'Die Wallet-Datenbank war beschädigt und wurde aus der Phrase neu aufgebaut. Ein Scan holt das Guthaben zurück; Zahlungsdetails, Notizen und Bezeichnungen kommen nur aus einer Verlaufssicherung zurück.';
+      'Die Wallet-Datenbank war beschädigt und wurde aus der Phrase neu aufgebaut. Ein Scan holt das Guthaben zurück; Zahlungsdetails, Notizen und Bezeichnungen kommen nur aus einer Wallet-Datendatei zurück.';
 
   @override
   String get restoreRebuiltImportText =>
-      'Eine Verlaufssicherung bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen zurück.';
+      'Eine Wallet-Datendatei bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen zurück.';
 
   @override
   String get restoreReplaceLead =>
@@ -2139,10 +2146,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get restoreImportExplanation =>
-      'Die Wiederherstellungsphrase hat das Guthaben zurückgeholt. Eine Verlaufssicherung bringt den Zahlungsverlauf, die Kontakte, Rechnungen und Einstellungen dieser Wallet zurück. Wenn Sie eine exportiert haben, importieren Sie sie jetzt: Es ist die Datei, die Sie außerhalb Ihres alten Smartphones geteilt oder gespeichert haben.';
+      'Die Wiederherstellungsphrase hat das Guthaben zurückgeholt. Eine Wallet-Datendatei bringt den Zahlungsverlauf, die Kontakte, Rechnungen und Einstellungen dieser Wallet zurück. Wenn Sie eine exportiert haben, importieren Sie sie jetzt: Es ist die Datei, die Sie außerhalb Ihres alten Smartphones geteilt oder gespeichert haben.';
 
   @override
-  String get restoreImportButton => 'Verlaufssicherung importieren';
+  String get restoreImportButton => 'Wallet-Daten importieren';
 
   @override
   String get restoreImportNotNow => 'Nicht jetzt';
@@ -3088,16 +3095,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsLockWallet => 'Wallet sperren';
 
   @override
-  String get settingsSectionHistory => 'Zahlungsverlauf';
+  String get settingsSectionHistory => 'Wallet-Daten';
 
   @override
-  String get settingsExportHistory => 'Verlaufssicherung exportieren';
+  String get settingsExportHistory => 'Wallet-Daten exportieren';
 
   @override
   String get settingsExportCsv => 'CSV exportieren';
 
   @override
-  String get settingsImportHistory => 'Verlaufssicherung importieren';
+  String get settingsImportHistory => 'Wallet-Daten importieren';
 
   @override
   String get settingsSectionWallet => 'Wallet';
@@ -3118,7 +3125,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsRescan => 'Guthaben neu prüfen';
 
   @override
-  String get settingsRescanFinished => 'Neuer Scan abgeschlossen';
+  String get settingsRescanFinished => 'Guthaben neu geprüft';
 
   @override
   String get settingsRescanTitle => 'Guthaben neu prüfen';
@@ -3150,7 +3157,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Geben Sie eine Blockhöhe von 1 oder höher ein.';
 
   @override
-  String get settingsRescanButton => 'Neu scannen';
+  String get settingsRescanButton => 'Neu prüfen';
 
   @override
   String get settingsDeleteWallet => 'Diese Wallet löschen';
@@ -6326,13 +6333,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskErrHistOtherWallet => 'Sicherung einer anderen Wallet';
+  String get deskErrHistOtherWallet => 'Daten einer anderen Wallet';
 
   @override
   String get deskErrHistOtherChain => 'Falsches Netzwerk';
 
   @override
-  String get deskErrHistNotOurs => 'Keine Verlaufssicherung';
+  String get deskErrHistNotOurs => 'Keine Wallet-Datendatei';
 
   @override
   String get deskErrHistNewer => 'Neuere Datei';
@@ -8744,10 +8751,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Per Scan in der Blockchain gefunden. Der Absender ist nicht gespeichert.';
 
   @override
-  String get deskTxBackupTip => 'Aus einer Verlaufssicherung hinzugefügt.';
+  String get deskTxBackupTip => 'Aus einer Wallet-Datendatei hinzugefügt.';
 
   @override
-  String get deskTxFromBackup => 'Aus Sicherung';
+  String get deskTxFromBackup => 'Importiert';
 
   @override
   String get deskTxStatusImmature => 'Unreif';
@@ -8836,7 +8843,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskTxNowBackup =>
-      'Aus einer Sicherung; die Blockchain wurde nicht abgefragt.';
+      'Importiert; die Blockchain wurde nicht abgefragt.';
 
   @override
   String deskTxNowImmature(int count) {
@@ -8908,7 +8915,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxHeadFoundOnChain => 'in der Blockchain gefunden';
 
   @override
-  String get deskTxHeadBackup => 'aus einer Verlaufssicherung hinzugefügt';
+  String get deskTxHeadBackup => 'aus einer Wallet-Datendatei hinzugefügt';
 
   @override
   String deskTxHeadFrom(String who) {
@@ -9307,9 +9314,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOnbRestoreSide => 'Wallet wiederherstellen';
-
-  @override
-  String get deskOnbRestoreChoosePassword => 'Passwort wählen';
 
   @override
   String deskOnbRestorePasswordLead(int count) {
@@ -10854,10 +10858,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Datei konnte nicht geschrieben werden. Wählen Sie einen anderen Ordner.';
 
   @override
-  String get deskSetBackupGroup => 'Sicherung';
+  String get deskSetBackupGroup => 'Wallet-Daten';
 
   @override
-  String get deskSetBackupExportTitle => 'Verlaufssicherung exportieren';
+  String get deskSetBackupExportTitle => 'Wallet-Daten exportieren';
 
   @override
   String get deskSetBackupExportHint =>
@@ -10870,11 +10874,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetBackupExportButton => 'Exportieren…';
 
   @override
-  String get deskSetBackupImportTitle => 'Verlaufssicherung importieren';
+  String get deskSetBackupImportTitle => 'Wallet-Daten importieren';
 
   @override
   String get deskSetBackupImportHint =>
-      'Bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen dieser Wallet aus einer Sicherung zurück. Nichts wird entfernt; dieselbe Datei zweimal ändert nichts.';
+      'Bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen dieser Wallet aus einer Wallet-Datendatei zurück. Nichts wird entfernt; dieselbe Datei zweimal ändert nichts.';
 
   @override
   String get deskSetBackupImportButton => 'Importieren…';
@@ -10890,7 +10894,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetBackupCsvButton => 'CSV exportieren…';
 
   @override
-  String get deskSetBackupSaveDialogTitle => 'Zahlungsverlauf speichern';
+  String get deskSetBackupSaveDialogTitle => 'Wallet-Daten speichern';
 
   @override
   String get deskSetBackupNotSaved => 'Nicht gespeichert';
@@ -10964,7 +10968,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetBackupSaveAs => 'Speichern unter…';
 
   @override
-  String get deskSetBackupOpenDialogTitle => 'Verlaufssicherung öffnen';
+  String get deskSetBackupOpenDialogTitle => 'Wallet-Datendatei öffnen';
 
   @override
   String get deskSetBackupNothingNew => 'Nichts Neues';
@@ -11083,15 +11087,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetBackupNotEncryptedBody =>
-      'Wer die Datei hat, kann Beträge, Datumsangaben, Adressen und Notizen lesen. Sie lässt sich nicht importieren; dafür ist die Verlaufssicherung da.';
+      'Wer die Datei hat, kann Beträge, Datumsangaben, Adressen und Notizen lesen. Sie lässt sich nicht importieren; dafür ist „Wallet-Daten exportieren“ da.';
 
   @override
   String deskSetBackupReminderNever(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Zahlungen sind in keiner Verlaufssicherung enthalten.',
-      one: '1 Zahlung ist in keiner Verlaufssicherung enthalten.',
+      other:
+          '$count Zahlungen sind in Ihren exportierten Wallet-Daten nicht enthalten.',
+      one: '1 Zahlung ist in Ihren exportierten Wallet-Daten nicht enthalten.',
     );
     return '$_temp0';
   }
@@ -11102,9 +11107,8 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Zahlungen sind seit der letzten Verlaufssicherung neu oder geändert.',
-      one:
-          '1 Zahlung ist seit der letzten Verlaufssicherung neu oder geändert.',
+          '$count Zahlungen sind seit dem letzten Export der Wallet-Daten neu oder geändert.',
+      one: '1 Zahlung ist seit dem letzten Export der Wallet-Daten neu oder geändert.',
     );
     return '$_temp0';
   }
@@ -11929,7 +11933,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskSetPeersRefreshed => 'Alle 10 s aktualisiert';
+  String deskSetPeersRefreshed(int seconds) {
+    return 'Alle $seconds s aktualisiert';
+  }
 
   @override
   String get deskSetPeersBanned => 'Gesperrt';
@@ -12301,15 +12307,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskSetRecvHeadStopped => 'Gestoppt';
-
-  @override
-  String get deskSetRecvHeadStarting => 'Startet';
-
-  @override
-  String get deskSetRecvEpicboxTitle => 'Epicbox-Empfang';
-
-  @override
   String get deskSetRecvEpicboxText =>
       'Zahlungen kommen über den Epicbox-Server an, auch bei geschlossener Wallet.';
 
@@ -12326,9 +12323,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskSetRecvListNote =>
       'Zustand von status.btlabs.uk, alle paar Minuten geprüft.';
-
-  @override
-  String get deskSetRecvHttpTitle => 'Link · HTTP-Empfang';
 
   @override
   String get deskSetRecvHttpText =>
@@ -13350,9 +13344,9 @@ class AppLocalizationsDe extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'Die Sicherung enthält andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
+          'Die Datei enthält andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
       one:
-          'Die Sicherung enthält andere Details für $n Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
+          'Die Datei enthält andere Details für $n Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
     );
     return '$_temp0';
   }
@@ -13361,7 +13355,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskHistConflictMine => 'Meine';
 
   @override
-  String get deskHistConflictBackup => 'Sicherung';
+  String get deskHistConflictBackup => 'Datei';
 
   @override
   String get deskHistConflictKeepAll => 'Alle meine behalten';
@@ -13730,7 +13724,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetAcctAutoLockHint =>
-      'Sperrt die Wallet nach dieser Zeit ohne Tastendruck oder Mausbewegung. Ausgeschaltet sperrt nur „Wallet sperren“.';
+      'Sperrt die Wallet nach dieser Zeit ohne Tastendruck oder Mausbewegung. Bei „Nie“ sperrt nur „Wallet sperren“.';
 
   @override
   String get netBlockOffline =>
@@ -14319,9 +14313,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ein QR-Zahlungscode. Scannen Sie ihn mit Epic Cash Mobile.';
 
   @override
-  String get deskSetRecvTorTitle => 'Link · Tor-Empfang';
-
-  @override
   String get deskSetRecvTorText =>
       'Direkt von einer anderen Wallet an der Tor-Adresse dieser Wallet, solange sie geöffnet ist.';
 
@@ -14604,9 +14595,229 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairWhatTheyReceive => 'Was die andere Seite erhält';
 
   @override
-  String pairShareText(String name, String link, String date) {
-    return '$name möchte Epic-Cash-Wallets mit Ihnen koppeln. Läuft ab: $date.\n\nIn Epic Cash öffnen:\n$link';
+  String get contactsPairHint =>
+      'Koppeln Sie mit einer anderen Wallet, um Zahlungsdateien und Rechnungen zwischen beiden zu versiegeln.';
+
+  @override
+  String get contactsPairLearn => 'So funktioniert es';
+
+  @override
+  String get contactsPairTooltip => 'Mit einer anderen Wallet koppeln';
+
+  @override
+  String get pairBadgePending => 'Kopplung läuft…';
+
+  @override
+  String get pairBadgePendingTip =>
+      'Einladung gesendet oder beantwortet, noch nicht abgeschlossen.';
+
+  @override
+  String get pairWaysLead =>
+      'Einmal koppeln. Danach sind Zahlungsdateien und Rechnungen zwischen beiden Wallets versiegelt.';
+
+  @override
+  String get pairWayWords => 'Wörter';
+
+  @override
+  String get pairWayAutomatic => 'Automatisch';
+
+  @override
+  String get pairWayWordsHint =>
+      'Lesen Sie fünf Wörter vor. Beide Wallets müssen online sein; der Rest geschieht von selbst.';
+
+  @override
+  String get pairWayWordsInfo =>
+      'Beide Wallets müssen online sein und ein Epicbox-Relay erreichen. Ihre Wallet legt die Einladung auf den drei eingebauten Relays ab; die andere findet sie über die fünf Wörter. Danach prüfen Sie gemeinsam die vier Wörter.';
+
+  @override
+  String get pairWayMessage => 'Einladung per Nachricht';
+
+  @override
+  String get pairWayMessageHint =>
+      'Senden Sie einen Link in einem beliebigen Chat: Telegram, WhatsApp, SMS, E-Mail. Kein Relay nötig.';
+
+  @override
+  String get pairWayMessageInfo =>
+      'Drei Nachrichten: Ihre Einladung, die Antwort, Ihr Abschlusslink. Kopieren Sie jede, wenn sie ankommt; die Wallet findet sie in der Zwischenablage, wenn Sie zurückkehren. Funktioniert auch, wenn ein Relay gesperrt oder eine Wallet offline ist.';
+
+  @override
+  String get pairWayInPersonDesk =>
+      'Das Telefon der anderen Seite scannt Ihren Code';
+
+  @override
+  String get pairGotInvite => 'Wörter oder Link erhalten?';
+
+  @override
+  String get pairGotInviteHint =>
+      'Tippen Sie die Wörter oder fügen Sie die erhaltene Nachricht ein.';
+
+  @override
+  String get pairHowItWorks => 'So funktioniert Koppeln';
+
+  @override
+  String get pairWordsBothOnline =>
+      'Beide Wallets müssen online sein. Der Rest geschieht von selbst.';
+
+  @override
+  String get pairWordsWaiting => 'Warten auf die andere Wallet…';
+
+  @override
+  String get pairUseMessageInstead => 'Stattdessen per Nachricht einladen';
+
+  @override
+  String get pairAskForMessage =>
+      'Bitten Sie die andere Seite, Sie stattdessen per Nachricht einzuladen.';
+
+  @override
+  String get pairStepInvite => 'Einladung';
+
+  @override
+  String get pairStepReply => 'Antwort';
+
+  @override
+  String get pairStepFinish => 'Abschlusslink';
+
+  @override
+  String get pairStepWords => 'Wörter';
+
+  @override
+  String pairStepOf(int n, String step) {
+    return 'Schritt $n von 4: $step';
   }
+
+  @override
+  String get pairMessageLead =>
+      'Senden Sie die Einladung in einem beliebigen Chat. Die Antwort kommt auf demselben Weg zurück.';
+
+  @override
+  String pairInviteMessage(String link) {
+    return 'Einladung zur Kopplung in Epic Cash: $link';
+  }
+
+  @override
+  String pairReplyMessage(String link) {
+    return 'Meine Antwort zur Epic-Cash-Kopplung: $link';
+  }
+
+  @override
+  String pairFinishMessage(String link) {
+    return 'Abschluss unserer Epic-Cash-Kopplung: $link';
+  }
+
+  @override
+  String get pairCopyMessage => 'Nachricht kopieren';
+
+  @override
+  String get pairMessageCopied => 'Kopiert. Fügen Sie es im Chat ein.';
+
+  @override
+  String get pairAwaitReplyTitle => 'Warten auf die Antwort';
+
+  @override
+  String get pairAwaitReplyBody =>
+      'Wenn die Antwort im Chat ankommt, kopieren Sie sie und kehren Sie zurück. Die Wallet findet sie.';
+
+  @override
+  String get pairByItself =>
+      'Erreichen beide Seiten ein Relay, geschieht dieser Schritt auch von selbst.';
+
+  @override
+  String get pairPasteReply => 'Antwort einfügen';
+
+  @override
+  String get pairReplyTitle => 'Antwort senden';
+
+  @override
+  String pairReplyLead(String name) {
+    return 'Senden Sie dies im selben Chat an $name zurück.';
+  }
+
+  @override
+  String get pairShareReply => 'Antwort teilen';
+
+  @override
+  String get pairAwaitFinishTitle => 'Warten auf den Abschlusslink';
+
+  @override
+  String pairAwaitFinishBody(String name) {
+    return 'Die Wallet von $name erstellt ihn aus Ihrer Antwort. Kopieren Sie ihn, wenn er ankommt, und kehren Sie zurück.';
+  }
+
+  @override
+  String get pairPasteFinish => 'Abschlusslink einfügen';
+
+  @override
+  String get pairFinishTitle => 'Abschlusslink senden';
+
+  @override
+  String pairFinishLead(String name) {
+    return 'Noch eine Nachricht: Die Wallet von $name braucht sie, um die Wörter zu zeigen.';
+  }
+
+  @override
+  String get pairShareFinish => 'Abschlusslink teilen';
+
+  @override
+  String get pairFinishThenCheck => 'Prüfen Sie dann gemeinsam die Wörter.';
+
+  @override
+  String get pairClipTitle => 'Kopplungslink gefunden';
+
+  @override
+  String pairClipInvite(String name) {
+    return 'In der Zwischenablage liegt eine Einladung von „$name“. Verwenden?';
+  }
+
+  @override
+  String get pairClipReply =>
+      'In der Zwischenablage liegt eine Antwort auf Ihre Einladung. Verwenden?';
+
+  @override
+  String get pairClipFinish =>
+      'In der Zwischenablage liegt der Abschlusslink Ihrer Kopplung. Verwenden?';
+
+  @override
+  String get pairClipCard =>
+      'In der Zwischenablage liegt ein Kopplungscode. Verwenden?';
+
+  @override
+  String get pairClipUse => 'Verwenden';
+
+  @override
+  String pairAlreadyPaired(String name) {
+    return 'Bereits mit $name gekoppelt.';
+  }
+
+  @override
+  String get pairReplyNotHere =>
+      'Diese Antwort gehört zu einer Einladung einer anderen Wallet.';
+
+  @override
+  String get helpPairWaysTitle => 'Drei Wege zu koppeln';
+
+  @override
+  String get helpPairWaysShort =>
+      'Wörter, wenn beide Wallets online sind, eine Nachricht in einem beliebigen Chat oder persönlich.';
+
+  @override
+  String get helpPairWaysP1 =>
+      '**Wörter.** Eine Wallet zeigt fünf Wörter und legt eine versiegelte Einladung auf den drei eingebauten Relays ab: epicbox.epiccash.com, epicbox.stackwallet.com und dem BT-Labs-Relay. Die andere Wallet tippt die Wörter und findet sie. Beide Wallets müssen online sein und eines dieser Relays erreichen.';
+
+  @override
+  String get helpPairWaysP2 =>
+      '**Einladung per Nachricht.** Drei Nachrichten in einem beliebigen Chat: die Einladung, die Antwort, der Abschlusslink. Es ist kein Relay nötig, daher funktioniert das auch, wenn ein Netz Epicbox sperrt. Kopieren Sie jede Nachricht, wenn sie ankommt; die Wallet bietet sie an, wenn Sie zurückkehren.';
+
+  @override
+  String get helpPairWaysP3 =>
+      '**Persönlich.** Jedes Telefon scannt den Code des anderen. Es wird kein Netz verwendet.';
+
+  @override
+  String get helpPairWaysP4 =>
+      'Prüfen Sie auf jedem Weg am Ende gemeinsam die vier Wörter. Sie zeigen, dass niemand die Nachrichten unterwegs verändert hat.';
+
+  @override
+  String get helpPairClipP =>
+      'Die Wallet liest die Zwischenablage nur, solange Kopplung eingeschaltet ist, nur wenn sie in den Vordergrund kommt oder der Kopplungsbildschirm öffnet, und bietet jeden Link einmal an. Sie speichert und protokolliert nie, was sie liest.';
 
   @override
   String get pairShareWarning =>
@@ -14761,6 +14972,35 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pairNoAnswerBody =>
       'Die Einladung wurde vielleicht zurückgezogen. Bitten Sie um eine neue oder koppeln Sie persönlich.';
+
+  @override
+  String pairWaitingFinish(String name) {
+    return 'Warten, bis $name die Kopplung abschließt…';
+  }
+
+  @override
+  String get pairNotCompletedTitle => 'Nicht abgeschlossen';
+
+  @override
+  String pairNotCompletedBody(String name) {
+    return 'Die Wallet von $name hat die Kopplung nicht rechtzeitig abgeschlossen. Es wurde nichts gespeichert. Versuchen Sie es erneut.';
+  }
+
+  @override
+  String get pairLateCheck => 'Suche nach einer späten Antwort…';
+
+  @override
+  String noticeUnpaired(String name) {
+    return '$name hat die Kopplung entfernt. Zahlungen darüber kommen nicht mehr an.';
+  }
+
+  @override
+  String trustRemovedBy(String name) {
+    return 'Von $name entfernt';
+  }
+
+  @override
+  String get trustRemovedShort => 'Entfernt';
 
   @override
   String get pairChangedTitle => 'Diese Einladung wurde unterwegs verändert';
@@ -15473,8 +15713,8 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Kopplungen in dieser Sicherung wurden auf einem anderen Gerät verwendet. Ihr anderes Gerät sollte sie nicht mehr verwenden.',
-      one: '1 Kopplung in dieser Sicherung wurde auf einem anderen Gerät verwendet. Ihr anderes Gerät sollte sie nicht mehr verwenden.',
+          '$count Kopplungen in dieser Datei wurden auf einem anderen Gerät verwendet. Ihr anderes Gerät sollte sie nicht mehr verwenden.',
+      one: '1 Kopplung in dieser Datei wurde auf einem anderen Gerät verwendet. Ihr anderes Gerät sollte sie nicht mehr verwenden.',
     );
     return '$_temp0';
   }
@@ -15741,7 +15981,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairWhatStep2 =>
-      'Persönlich: Ihren Code zeigen, den anderen scannen. Online: die Einladung senden oder die Kopplungswörter vorlesen.';
+      'Wählen Sie einen Weg: Wörter, Einladung per Nachricht oder Persönlich.';
 
   @override
   String get helpPairWhatStep3 =>
@@ -15783,7 +16023,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairWordsP1 =>
-      'Wenn eine Wallet keine Kamera hat oder sich die Einladung nicht als Link senden lässt, zeigt die einladende Wallet fünf Kopplungswörter. Die andere Person tippt die Namen unter **Link oder Wörter eingeben**; das Feld ergänzt jeden Namen nach wenigen Buchstaben. Die Wörter sind 10 Minuten gültig.';
+      'Wenn eine Wallet keine Kamera hat oder sich die Einladung nicht als Link senden lässt, zeigt die einladende Wallet fünf Kopplungswörter. Die andere Person tippt die Namen unter **Wörter oder Link erhalten?**; das Feld ergänzt jeden Namen nach wenigen Buchstaben. Die Wörter sind 10 Minuten gültig.';
 
   @override
   String get helpPairWordsP2 =>
@@ -15829,15 +16069,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairRestoreShort =>
-      'Mit der Verlaufssicherung bringt eine Wiederherstellung aus der Wiederherstellungsphrase jede Kopplung zurück; ohne sie findet erneutes Koppeln dieselben Schlüssel.';
+      'Mit der Wallet-Datendatei bringt eine Wiederherstellung aus der Wiederherstellungsphrase jede Kopplung zurück; ohne sie findet erneutes Koppeln dieselben Schlüssel.';
 
   @override
   String get helpPairRestoreP1 =>
-      'Mit der Verlaufssicherung bringt eine Wiederherstellung jede Kopplung unverändert zurück: dieselben Schlüssel, dieselben Verifiziert-Markierungen, dieselben Einstellungen. Die Kontakte merken nichts.';
+      'Mit der Wallet-Datendatei bringt eine Wiederherstellung jede Kopplung unverändert zurück: dieselben Schlüssel, dieselben Verifiziert-Markierungen, dieselben Einstellungen. Die Kontakte merken nichts.';
 
   @override
   String get helpPairRestoreP2 =>
-      'Ohne die Sicherung sind die Kopplungen aus dieser Wallet verschwunden, die Schlüssel aber nicht: Sie entstehen aus der Wiederherstellungsphrase. Koppeln Sie erneut mit einem Kontakt, der die Kopplung behalten hat, und dessen Wallet findet dieselben Schlüssel. Sie meldet, dass die Schlüssel zurück sind, und der Kontakt behält seine Verifiziert-Markierung. In dieser Wallet starten Zahlungen versiegeln und Rechnungen erlauben mit ihren Vorgaben.';
+      'Ohne die Datei sind die Kopplungen aus dieser Wallet verschwunden, die Schlüssel aber nicht: Sie entstehen aus der Wiederherstellungsphrase. Koppeln Sie erneut mit einem Kontakt, der die Kopplung behalten hat, und dessen Wallet findet dieselben Schlüssel. Sie meldet, dass die Schlüssel zurück sind, und der Kontakt behält seine Verifiziert-Markierung. In dieser Wallet starten Zahlungen versiegeln und Rechnungen erlauben mit ihren Vorgaben.';
 
   @override
   String get helpPairRestoreP3 =>
@@ -15845,7 +16085,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairRestoreP4 =>
-      'Nutzen Sie eine Kopplung immer nur auf einem Gerät. Eine auf einem zweiten Gerät wiederhergestellte Sicherung fragt, bevor sie die Kontakte dort verwendet.';
+      'Nutzen Sie eine Kopplung immer nur auf einem Gerät. Auf einem zweiten Gerät importierte Wallet-Daten fragen, bevor sie die Kontakte dort verwenden.';
 
   @override
   String get pairNameForCode =>
@@ -15941,6 +16181,10 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get contactsExportHolds =>
+      'Die Datei enthält Namen, Notizen und Adressen. Keine Schlüssel und keine Kopplungen.';
 
   @override
   String get contactsImportTitle => 'Kontakte importieren?';
@@ -16374,22 +16618,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOvRestoredImportBody =>
-      'Die Wiederherstellungsphrase hat das Guthaben zurückgeholt. Eine aus dieser Wallet exportierte Verlaufssicherung bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen zurück: die Datei, die außerhalb des alten Computers gespeichert wurde.';
+      'Die Wiederherstellungsphrase hat das Guthaben zurückgeholt. Eine aus dieser Wallet exportierte Wallet-Datendatei bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen zurück: die Datei, die außerhalb des alten Computers gespeichert wurde.';
 
   @override
-  String get deskOvRestoredImportButton => 'Verlaufssicherung importieren';
+  String get deskOvRestoredImportButton => 'Wallet-Daten importieren';
 
   @override
   String get deskOvRestoredImportLater =>
-      'Später unter Einstellungen › Diese Wallet › Sicherung.';
-
-  @override
-  String get deskOnbRestoreNameLabel => 'Wallet-Name (optional)';
-
-  @override
-  String deskOnbRestoreNameHelp(int number) {
-    return 'Wird beim Entsperren und in der Seitenleiste angezeigt. Ohne Namen heißt die Wallet „Wallet $number“.';
-  }
+      'Später unter Einstellungen › Diese Wallet › Wallet-Daten.';
 
   @override
   String get deskOnbForgotNoCheck =>
@@ -16635,21 +16871,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backupSettingsTitle =>
-      'Einstellungen aus dieser Sicherung übernehmen?';
+      'Einstellungen aus dieser Datei übernehmen?';
 
   @override
   String backupSettingsBody(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Einstellungen hier unterscheiden sich von der Sicherung.',
-      one: '1 Einstellung hier unterscheidet sich von der Sicherung.',
+      other: '$n Einstellungen hier unterscheiden sich von der Datei.',
+      one: '1 Einstellung hier unterscheidet sich von der Datei.',
     );
-    return '$_temp0 Der Rest der Sicherung ist bereits importiert.';
+    return '$_temp0 Der Rest der Datei ist bereits importiert.';
   }
 
   @override
-  String get backupSettingsUseBackup => 'Die der Sicherung';
+  String get backupSettingsUseBackup => 'Die der Datei';
 
   @override
   String get backupSettingsKeepMine => 'Meine behalten';
@@ -16879,4 +17115,297 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskTxCancelNotPostedBody(String amount, String who) {
     return '$amount EPIC an $who. Beide Wallets haben signiert, aber das Netzwerk hat die Zahlung nicht angenommen. Die Wallet fragt zuerst den Node und lehnt ab, wenn das Netzwerk sie hat; sonst kehrt der gesperrte Betrag ins Guthaben zurück.';
   }
+
+  @override
+  String get deskOnbWalletNameEdit => 'Wallet-Namen ändern';
+
+  @override
+  String get deskOnbWalletNameField => 'Wallet-Name';
+
+  @override
+  String deskOnbWalletNameIs(String name) {
+    return 'Wallet-Name: $name';
+  }
+
+  @override
+  String sendTurnOnMethod(String method) {
+    return '$method einschalten';
+  }
+
+  @override
+  String get reqPickContactOrMethod => 'Kontakt oder Methode wählen';
+
+  @override
+  String deskOnbUnlockOpened(String when) {
+    return 'Geöffnet $when';
+  }
+
+  @override
+  String get deskOwnYourNode => 'Ihr Node';
+
+  @override
+  String deskOwnLabel(String where) {
+    return 'Ihr Node · $where';
+  }
+
+  @override
+  String get deskOwnClassThisComputer => 'dieser Computer';
+
+  @override
+  String get deskOwnClassHome => 'Heimnetz';
+
+  @override
+  String get deskOwnClassVpn => 'VPN';
+
+  @override
+  String get deskOwnFactMempool => 'Mempool';
+
+  @override
+  String get deskOwnPoolEmpty => 'leer';
+
+  @override
+  String deskOwnPoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count warten',
+      one: '1 wartet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceSite =>
+      'Alle 15 s direkt gefragt · Spitze von status.btlabs.uk';
+
+  @override
+  String deskOwnSourceNodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle 15 s direkt gefragt · Spitze von $count öffentlichen Nodes',
+      one: 'Alle 15 s direkt gefragt · Spitze von 1 öffentlichen Node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOwnSourceNone =>
+      'Alle 15 s direkt gefragt · keine Netzwerkspitze zum Vergleich';
+
+  @override
+  String get deskOwnSyncingLine =>
+      'Bis er synchronisiert ist, kann die Wallet über ihn weder senden noch empfangen';
+
+  @override
+  String get deskOwnAccess => 'Besitzerzugang';
+
+  @override
+  String get deskOwnAccessHint =>
+      'Mit dem Besitzer-Secret des Nodes sehen Sie hier seinen Sync-Schritt und seine Peers und können einen Peer sperren. Es liegt im Schlüsselbund dieses Computers, nie in den Einstellungen oder der Wallet-Datendatei.';
+
+  @override
+  String get deskOwnAccessNotSet => 'Nicht eingerichtet';
+
+  @override
+  String get deskOwnAccessOn => 'Hinzugefügt';
+
+  @override
+  String deskOwnAccessRefused(String time) {
+    return 'Abgelehnt seit $time';
+  }
+
+  @override
+  String get deskOwnAccessRefusedBadge => 'Abgelehnt';
+
+  @override
+  String get deskOwnAccessTor => 'Bei eingeschaltetem Tor nicht genutzt';
+
+  @override
+  String get deskOwnAccessNote =>
+      'Peers und Sync-Details kommen von der Owner-API des Nodes. Starten, Stoppen und der Datenordner bleiben auf dem Computer des Nodes.';
+
+  @override
+  String get deskOwnAdd => 'Hinzufügen…';
+
+  @override
+  String get deskOwnUpdate => 'Ändern…';
+
+  @override
+  String get deskOwnRemove => 'Entfernen';
+
+  @override
+  String get deskOwnAdded => 'Besitzerzugang hinzugefügt';
+
+  @override
+  String get deskOwnRemoved => 'Besitzerzugang entfernt';
+
+  @override
+  String deskOwnDlgTitle(String host) {
+    return 'Besitzerzugang zu $host';
+  }
+
+  @override
+  String get deskOwnDlgWhere =>
+      'Das Secret ist die erste Zeile der Datei .api_secret im Datenordner des Nodes (~/.epic/main auf dem Computer des Nodes).';
+
+  @override
+  String get deskOwnDlgPaste => 'Secret einfügen';
+
+  @override
+  String get deskOwnDlgPick => 'Datei wählen…';
+
+  @override
+  String deskOwnDlgFileRead(String file) {
+    return 'Aus $file gelesen';
+  }
+
+  @override
+  String get deskOwnDlgFileEmpty => 'Diese Datei enthält kein Secret';
+
+  @override
+  String get deskOwnDlgPlainTitle =>
+      'Das Secret geht unverschlüsselt durchs Heimnetz';
+
+  @override
+  String get deskOwnDlgPlainText =>
+      'In Ordnung in einem Netz, das nur Sie nutzen. Sonst erreichen Sie den Node über ein VPN, über https, oder nutzen die Wallet auf dem Computer des Nodes.';
+
+  @override
+  String get deskOwnDlgPlainAgain => 'Für diesen Node nicht mehr zeigen';
+
+  @override
+  String get deskOwnDlgRefused => 'Der Node hat dieses Secret abgelehnt';
+
+  @override
+  String get deskOwnDlgNoAnswer =>
+      'Der Node hat nicht geantwortet; das Secret wurde behalten';
+
+  @override
+  String get deskOwnDlgAdd => 'Hinzufügen';
+
+  @override
+  String get deskOwnDownTitle => 'Ihr Node antwortet nicht';
+
+  @override
+  String deskOwnDownText(String host) {
+    return 'Die Wallet nutzt solange $host und wechselt zurück, sobald Ihr Node zweimal nacheinander antwortet.';
+  }
+
+  @override
+  String deskOwnUsingMeanwhile(String host) {
+    return 'solange $host';
+  }
+
+  @override
+  String deskOwnUsingUntilSynced(String host) {
+    return '$host bis zur Synchronisierung';
+  }
+
+  @override
+  String get deskOwnTryNow => 'Jetzt versuchen';
+
+  @override
+  String deskOwnUseForGood(String host) {
+    return '$host dauerhaft nutzen';
+  }
+
+  @override
+  String get deskOwnSyncTitle =>
+      'Öffentlichen Node nutzen, bis Ihr Node synchronisiert ist?';
+
+  @override
+  String deskOwnSyncText(String host) {
+    return 'Über einen Node, der synchronisiert, kann die Wallet weder senden noch empfangen. $host kann einspringen; die Wallet wechselt zurück, sobald Ihr Node Transaktionen annimmt.';
+  }
+
+  @override
+  String get deskOwnWaitForMine => 'Auf meinen Node warten';
+
+  @override
+  String deskOwnSyncUsingTitle(String host) {
+    return '$host bis zur Synchronisierung Ihres Nodes';
+  }
+
+  @override
+  String get deskOwnSyncUsingText =>
+      'Die Wallet wechselt zurück, sobald Ihr Node Transaktionen annimmt.';
+
+  @override
+  String get deskOwnMine => 'Das ist mein Node';
+
+  @override
+  String get deskOwnMineHint =>
+      'Fragt den Node selbst statt status.btlabs.uk und bietet Besitzerzugang an. Für einen Node, den Sie selbst betreiben.';
+
+  @override
+  String get deskOwnListNote => 'Ihre eigenen Nodes werden direkt gefragt.';
+
+  @override
+  String get deskOwnSlotSyncing => 'Ihr Node synchronisiert';
+
+  @override
+  String ownNodeLabel(String where) {
+    return 'Ihr Node · $where';
+  }
+
+  @override
+  String get ownNodeThisPhone => 'dieses Handy';
+
+  @override
+  String get ownNodeHome => 'Heimnetz';
+
+  @override
+  String get ownNodeVpn => 'VPN';
+
+  @override
+  String get ownNodeSynced => 'Synchronisiert';
+
+  @override
+  String get ownNodeSyncing => 'Synchronisiert…';
+
+  @override
+  String get ownNodeBehind => 'Im Rückstand';
+
+  @override
+  String get ownNodeFactBehind => 'Rückstand';
+
+  @override
+  String get ownNodeFactLatency => 'Latenz';
+
+  @override
+  String get ownNodeFactAccepts => 'Nimmt Transaktionen an';
+
+  @override
+  String get ownNodeFactMempool => 'Mempool';
+
+  @override
+  String get ownNodeYes => 'Ja';
+
+  @override
+  String get ownNodeNotYet => 'Noch nicht';
+
+  @override
+  String get ownNodeUnknown => 'Unbekannt';
+
+  @override
+  String get ownNodePoolEmpty => 'leer';
+
+  @override
+  String ownNodePoolWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count warten',
+      one: '1 wartet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ownNodeAskedDirectly =>
+      'Alle 15 s direkt von diesem Handy gefragt';
+
+  @override
+  String get deskConExportDo => 'Exportieren';
 }

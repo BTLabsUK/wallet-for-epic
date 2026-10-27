@@ -123,30 +123,17 @@
   "@deskOvRestoredImportTitle": {
     "description": "Title of the history-backup offer after the first unlock of a restored wallet."
   },
-  "deskOvRestoredImportBody": "The recovery phrase brought back the balance. A history backup exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.",
+  "deskOvRestoredImportBody": "The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.",
   "@deskOvRestoredImportBody": {
     "description": "Body of the offer."
   },
-  "deskOvRestoredImportButton": "Import a history backup",
+  "deskOvRestoredImportButton": "Import wallet data",
   "@deskOvRestoredImportButton": {
     "description": "Primary button; opens the Backup page's file chooser. Same text as the phone's restoreImportButton."
   },
-  "deskOvRestoredImportLater": "Later under Settings › This wallet › Backup.",
+  "deskOvRestoredImportLater": "Later under Settings › This wallet › Wallet data.",
   "@deskOvRestoredImportLater": {
     "description": "Small line under the buttons. Uses the page names deskSetFrameThisWallet and deskSetBackupGroup."
-  },
-  "deskOnbRestoreNameLabel": "Wallet name (optional)",
-  "@deskOnbRestoreNameLabel": {
-    "description": "Label of the name field on the Restore password step."
-  },
-  "deskOnbRestoreNameHelp": "Shown on Unlock and in the sidebar. Without one, the wallet is called Wallet {number}.",
-  "@deskOnbRestoreNameHelp": {
-    "description": "Helper under the name field; {number} is the next free default number. ⚠ Check the app's existing default-name string for the translated \"Wallet {n}\" form and reuse its wording.",
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
   },
   "deskOnbForgotNoCheck": "Nothing in this wallet's files can confirm the phrase, so the password stays.",
   "@deskOnbForgotNoCheck": {
