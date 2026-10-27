@@ -11237,7 +11237,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetBackupRange => 'Zakres';
 
   @override
-  String get deskSetBackupRangeAll => 'Wszystkie';
+  String get deskSetBackupRangeAll => 'Cały czas';
 
   @override
   String get deskSetBackupRangeThisYear => 'Ten rok';
@@ -14844,7 +14844,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Oba portfele muszą być online i mieć dostęp do przekaźnika Epicbox. Twój portfel wysyła zaproszenie na trzy wbudowane przekaźniki; portfel drugiej osoby znajduje je po pięciu słowach. Potem sprawdźcie razem cztery słowa.';
 
   @override
-  String get pairWayMessage => 'Zaproszenie w wiadomości';
+  String get pairWayMessage => 'Przez wiadomość';
 
   @override
   String get pairWayMessageHint =>
@@ -17223,11 +17223,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSlotNodeSyncing => 'Synchronizacja węzła lokalnego';
 
   @override
-  String deskSlotUpdateDot(String version) {
-    return 'Dostępna aktualizacja, $version. Pokazuje aktualizację.';
-  }
-
-  @override
   String get deskSlotOpenAdvanced => 'Otwórz ustawienia zaawansowane';
 
   @override
@@ -17672,4 +17667,29 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskConExportDo => 'Eksportuj';
+
+  @override
+  String get deskSetAboutDownloadPage => 'Strona pobierania';
+
+  @override
+  String get deskUpdManual =>
+      'Ta kopia aplikacji nie może sama instalować aktualizacji.';
+
+  @override
+  String get deskUpdDownloadInstall => 'Pobierz i zainstaluj';
+
+  @override
+  String deskUpdReadyTitle(String version) {
+    return 'Epic Cash $version jest gotowy';
+  }
+
+  @override
+  String get deskUpdReadyBody =>
+      'Uruchom ponownie teraz, aby zaktualizować. Portfel zostanie zablokowany, a aplikacja otworzy się ponownie.';
+
+  @override
+  String get deskUpdRestartNow => 'Uruchom ponownie';
+
+  @override
+  String get deskUpdLater => 'Później';
 }

@@ -11202,7 +11202,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetBackupRange => 'Период';
 
   @override
-  String get deskSetBackupRangeAll => 'Все';
+  String get deskSetBackupRangeAll => 'Всё время';
 
   @override
   String get deskSetBackupRangeThisYear => 'Этот год';
@@ -14806,7 +14806,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Оба кошелька должны быть онлайн и иметь доступ к ретранслятору Epicbox. Ваш кошелёк размещает приглашение на трёх встроенных ретрансляторах; кошелёк собеседника находит его по пяти словам. Затем вместе проверьте четыре слова.';
 
   @override
-  String get pairWayMessage => 'Приглашение в сообщении';
+  String get pairWayMessage => 'Через сообщение';
 
   @override
   String get pairWayMessageHint =>
@@ -14820,7 +14820,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairWayInPersonDesk => 'Телефон собеседника сканирует ваш код';
 
   @override
-  String get pairGotInvite => 'Получили слова или ссылку?';
+  String get pairGotInvite => 'Слова или ссылка?';
 
   @override
   String get pairGotInviteHint =>
@@ -16202,7 +16202,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairWordsP1 =>
-      'Когда у одного кошелька нет камеры или приглашение нельзя отправить ссылкой, приглашающий кошелёк показывает пять слов сопряжения. Собеседник вводит их названия в **Получили слова или ссылку?**; поле дополняет каждое название после нескольких букв. Слова действуют 10 минут.';
+      'Когда у одного кошелька нет камеры или приглашение нельзя отправить ссылкой, приглашающий кошелёк показывает пять слов сопряжения. Собеседник вводит их названия в **Слова или ссылка?**; поле дополняет каждое название после нескольких букв. Слова действуют 10 минут.';
 
   @override
   String get helpPairWordsP2 =>
@@ -17185,11 +17185,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSlotNodeSyncing => 'Синхронизация локального узла';
 
   @override
-  String deskSlotUpdateDot(String version) {
-    return 'Доступно обновление, $version. Показывает обновление.';
-  }
-
-  @override
   String get deskSlotOpenAdvanced => 'Открыть «Дополнительно»';
 
   @override
@@ -17638,4 +17633,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskConExportDo => 'Экспортировать';
+
+  @override
+  String get deskSetAboutDownloadPage => 'Страница загрузки';
+
+  @override
+  String get deskUpdManual =>
+      'Эта копия приложения не может сама устанавливать обновления.';
+
+  @override
+  String get deskUpdDownloadInstall => 'Скачать и установить';
+
+  @override
+  String deskUpdReadyTitle(String version) {
+    return 'Epic Cash $version готов';
+  }
+
+  @override
+  String get deskUpdReadyBody =>
+      'Перезапустите сейчас, чтобы обновить. Кошелёк заблокируется, а приложение откроется снова.';
+
+  @override
+  String get deskUpdRestartNow => 'Перезапустить';
+
+  @override
+  String get deskUpdLater => 'Позже';
 }

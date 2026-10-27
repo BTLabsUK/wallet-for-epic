@@ -32,6 +32,12 @@ const Key torIconKey = ValueKey('status-tor');
 /// The key of the Direct receive status icon, for tests.
 const Key directIconKey = ValueKey('status-direct');
 
+/// The keys of the compact row's icons in Send's and Receive's app bar, for tests.
+const Key barNodeIconKey = ValueKey('bar-status-node');
+const Key barEpicboxIconKey = ValueKey('bar-status-epicbox');
+const Key barTorIconKey = ValueKey('bar-status-tor');
+const Key barNetModeKey = ValueKey('bar-status-net-mode');
+
 /// Whether the Tor icon shows: while the switch is on (Starting…, On, Not connected).
 bool torIconShown(PhoneTorState s) => phoneTorState(s) != TorState.off;
 
@@ -91,9 +97,12 @@ const Key netModeStatusKey = ValueKey('status-net-mode');
 /// What the network mode says in place of the node and Epicbox icons: "Offline" (neutral) or
 /// "Waiting for Tor" (the in-progress blue). The words, not a pulse; a tap opens Advanced.
 class NetModeStatus extends StatelessWidget {
-  const NetModeStatus(this.block, {super.key});
+  const NetModeStatus(this.block, {super.key, this.compact = false});
 
   final NetBlock block;
+
+  /// The glyph alone, for the app bar; the word is still what a screen reader says.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -120,25 +129,29 @@ class NetModeStatus extends StatelessWidget {
           onTap: open,
           borderRadius: BorderRadius.circular(t.radiusSmall),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: statusTarget),
+            constraints: BoxConstraints(minHeight: statusTarget, minWidth: compact ? statusTarget : 0),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: statusInset),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 4 : statusInset,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     offline ? Icons.cloud_off_outlined : torIcon,
-                    size: statusGlyph,
+                    size: compact ? statusCompactGlyph : statusGlyph,
                     color: color,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    word,
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: color,
+                  if (!compact) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      word,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: color,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -151,9 +164,13 @@ class NetModeStatus extends StatelessWidget {
 
 /// The status icons side by side: Node, Epicbox, Tor, Direct, in that order. While the network
 /// mode holds the network back (Offline, or Tor only without Tor) one word stands in for the
-/// Node and Epicbox icons.
+/// Node and Epicbox icons. [compact] is the small row in Send's and Receive's app bar: the same
+/// icons, dots, labels, details and taps, smaller and without Direct receive (which belongs to
+/// Wallet), and the mode's word shrinks to its glyph.
 class StatusIcons extends ConsumerWidget {
-  const StatusIcons({super.key});
+  const StatusIcons({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -192,14 +209,19 @@ class StatusIcons extends ConsumerWidget {
     final torFace = torStatusOf(l, t, tor);
     final direct = directFace(l, tor);
     final block = watchNetBlock(context, ref);
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (block != NetBlock.none)
-          NetModeStatus(block, key: netModeStatusKey)
+          NetModeStatus(
+            block,
+            key: compact ? barNetModeKey : netModeStatusKey,
+            compact: compact,
+          )
         else ...[
           StatusIcon(
-            key: nodeStatusKey,
+            key: compact ? barNodeIconKey : nodeStatusKey,
+            compact: compact,
             icon: node.icon,
             dot: nodeTor.dot,
             label: nodeTor.label,
@@ -210,7 +232,8 @@ class StatusIcons extends ConsumerWidget {
             onTap: () => showNodePicker(context),
           ),
           StatusIcon(
-            key: epicboxStatusKey,
+            key: compact ? barEpicboxIconKey : epicboxStatusKey,
+            compact: compact,
             icon: epicbox.icon,
             dot: epicboxTor.dot,
             label: epicboxTor.label,
@@ -221,7 +244,8 @@ class StatusIcons extends ConsumerWidget {
         ],
         if (torIconShown(tor) && block != NetBlock.offline)
           StatusIcon(
-            key: torIconKey,
+            key: compact ? barTorIconKey : torIconKey,
+            compact: compact,
             icon: torIcon,
             dot: torDot(torState),
             label: '${l.netStatusTor}, ${torWord(l, torState)}',
@@ -230,7 +254,7 @@ class StatusIcons extends ConsumerWidget {
             pulse: torState == TorState.starting,
             onTap: () => openPrivacySettings(context),
           ),
-        if (directIconShown(tor) && block == NetBlock.none)
+        if (!compact && directIconShown(tor) && block == NetBlock.none)
           StatusIcon(
             key: directIconKey,
             icon: EpicGlyphs.link,
@@ -245,6 +269,33 @@ class StatusIcons extends ConsumerWidget {
             },
           ),
       ],
+    );
+    if (!compact || block != NetBlock.none) return row;
+    // The compact row is one tap target (its icons are too narrow to be one each): it says
+    // every status, and a tap opens what has a problem first, else the node list.
+    final torShown = torIconShown(tor);
+    final torBad = torShown && torDot(torState) == StatusDot.bad;
+    void open() => nodeTor.dot == StatusDot.bad || epicboxTor.dot != StatusDot.bad && !torBad
+        ? showNodePicker(context)
+        : epicboxTor.dot == StatusDot.bad
+        ? showEpicboxPicker(context)
+        : openPrivacySettings(context);
+    return Semantics(
+      container: true,
+      button: true,
+      label: [nodeTor.label, epicboxTor.label, if (torShown) '${l.netStatusTor}, ${torWord(l, torState)}'].join('\n'),
+      hint: l.netStatusOpenHint,
+      liveRegion: true,
+      excludeSemantics: true,
+      onTap: open,
+      child: InkWell(
+        onTap: open,
+        borderRadius: BorderRadius.circular(t.radiusSmall),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: statusTarget, minHeight: statusTarget),
+          child: row,
+        ),
+      ),
     );
   }
 }
