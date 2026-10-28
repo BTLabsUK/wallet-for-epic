@@ -1,4 +1,5 @@
-// The `epic:` payment URI and the scan router (spec docs/feedback/designs/epic-uri/spec.md):
+// SPDX-License-Identifier: Apache-2.0
+// The `epic:` payment URI and the scan router:
 // the vectors of §2.5, the routing table of §3.1, build → parse round trips, the Send
 // address rule, and the strings Stack Wallet and Epic Pay write.
 
@@ -632,7 +633,7 @@ void main() {
       "Stack's label comes first; we keep it as the payee name, not the note",
       () {
         // Stack shows `label` as the note when `message` is missing (send_view.dart:165-169);
-        // spec §2.3: we do not.
+        // we do not.
         final p = _pay('epic:$_e?label=Anna&message=x');
         expect(p.label, 'Anna');
         expect(p.note, 'x');

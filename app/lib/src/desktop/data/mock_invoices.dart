@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 part of 'mock_wallet.dart';
 
 /// The prototype's network, set from the Prototype panel: what the next call meets.
@@ -271,7 +272,7 @@ class InvoiceProto {
     return i;
   }
 
-  /// Expiries the wallet's sweep applies (flow.md §3.3, §4.4, §4.5).
+  /// Expiries the wallet's sweep applies.
   void _sweep() {
     for (final r in [...sent]) {
       if (r.state == RequestState.waiting && !r.expiresAt.isAfter(now)) _setReq(r.slateId, (x) => x.copyWith(state: RequestState.expired, answeredAt: r.expiresAt), sync: false);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,7 +124,7 @@ String healthWord(AppLocalizations l, ServiceHealth h) => switch (h) {
   ServiceHealth.checking => l.deskSetFrameChecking,
 };
 
-/// The node's state word (6.1.6 nodeBadge;: a synced node says Synced, never Online).
+/// The node's state word (a synced node says Synced, never Online).
 String nodeWord(AppLocalizations l, ServiceHealth h) => switch (h) {
   ServiceHealth.ok => l.deskSetFrameNodeSynced,
   ServiceHealth.slow => l.deskSetFrameNodeSyncing,

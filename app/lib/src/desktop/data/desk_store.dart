@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The desktop UI's saved state: settings, the settings screens' choices, own nodes and the
 /// wallet's name. Not secret, but kept in the app's [SecretStore], as the phone keeps its
 /// preferences (`settings.dart`), so the app needs no preferences dependency.
@@ -27,6 +28,10 @@ class DeskStore {
   static const prefsKey = 'desk.prefs';
   static const nodesKey = 'desk.nodes';
   static const favouritesKey = 'desk.favourites';
+
+  /// The window's size, place and maximised state per display, for the app
+  /// (`WindowMemory` in `app/window_placement.dart`).
+  static const windowKey = 'desk.window';
 
   /// The wallet of [chain]: name, creation time, whether a scan is due. The first wallet's
   /// key; a wallet added later has [walletMetaKey].

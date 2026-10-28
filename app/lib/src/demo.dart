@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The web demo's side of the app (`app/README.md` "Web demo"): whether this build is the demo,
 /// what the demo server answers about the visitor's demo, and the floonet faucet. Everything
 /// the demo changes in the UI asks [demoModeProvider] first; with it off nothing here runs.
@@ -94,7 +95,7 @@ final class TestCoinsFailed extends TestCoinsResult {
   const TestCoinsFailed();
 }
 
-/// The demo server and the faucet, as the UI needs them. serves it from the server; tests
+/// The demo server and the faucet, as the UI needs them. The demo server serves it; tests
 /// and the tour use [FakeDemoApi].
 abstract interface class DemoApi {
   /// The visitor's demo, as the server knows it.
@@ -115,7 +116,7 @@ abstract interface class DemoApi {
 
 /// The [DemoApi] in use. Until the server's exists, the fake, so a demo build without a
 /// server still reaches its screens. The fake reports test coins it never pays, so no demo
-/// build may be deployed before replaces it.
+/// build may be deployed before the server's replaces it.
 final demoApiProvider = Provider<DemoApi>((ref) {
   final api = FakeDemoApi();
   ref.onDispose(api.dispose);

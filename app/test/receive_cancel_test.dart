@@ -1,4 +1,5 @@
-// Cancel of an incoming payment (the owner, 2026-10-25): once this wallet signed and returned its
+// SPDX-License-Identifier: Apache-2.0
+// Cancel of an incoming payment (2026-10-25): once this wallet signed and returned its
 // half, the sender can finalize and post at any time, so Cancel stays out of the way for
 // receiveCancelHold (15 minutes) and while the sender reports it posted; a line says when it
 // comes. After the hold it is a quiet button for a payment the sender never posted: LEPIC asks
@@ -229,6 +230,24 @@ void main() {
       expect(_cancelButton, findsNothing);
       expect(find.text(_l.txDetailsCancelWhileReported), findsOneWidget);
       expect(find.text(_l.txStatusSenderPosted), findsWidgets);
+    });
+
+    testWidgets('its sender cancelled it: Cancel at once, no hold and no accepted-ago line', (tester) async {
+      final h = _Harness(
+        copyTx(
+          _waiting(ago: const Duration(minutes: 5), reportedAgo: const Duration(minutes: 3)),
+          senderReportedCancelledAtUnix: _at(_now),
+        ),
+      );
+      // The automatic release fails (no node), so the payment still waits here.
+      h.session.cancelError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
+      await h.pump(tester);
+      expect(find.widgetWithText(DangerButton, _l.txDetailsCancelPayment), findsOneWidget);
+      expect(find.byKey(txDetailsCancelHoldKey), findsNothing);
+      expect(find.byKey(txDetailsCancelNoteKey), findsNothing);
+      expect(find.textContaining('Accepted'), findsNothing);
+      expect(find.text(_l.txStatusSenderCancelled), findsWidgets);
+      expect(find.text(_l.txDetailsSenderCancelledWaiting), findsOneWidget);
     });
 
     testWidgets('the dialog warns, Keep cancels nothing, Cancel payment cancels through LEPIC', (tester) async {

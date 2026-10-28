@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'dart:io';
 
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -120,7 +121,7 @@ void main() {
 
   for (final reduce in [false, true]) {
     testWidgets('an in-progress glyph pulses a few beats, then stops drawing${reduce ? ' (reduced motion: never pulses)' : ''}', (tester) async {
-      // #126: a pulse that never ended redrew the window 60 times a second for as long as
+      // A pulse that never ended redrew the window 60 times a second for as long as
       // Epicbox over Tor kept retrying.
       await tester.pumpWidget(_app(const Center(child: EStatusGlyph(icon: EIcons.epicbox, state: EState.active, label: 'Epicbox: Connecting')), reduce: reduce));
       await tester.pump(const Duration(milliseconds: 400));

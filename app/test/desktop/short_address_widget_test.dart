@@ -1,4 +1,5 @@
-// EShortAddress (spec 7.1): the full short form when it fits, the compact form when it does not,
+// SPDX-License-Identifier: Apache-2.0
+// EShortAddress: the full short form when it fits, the compact form when it does not,
 // never a tail ellipsis; the whole address in the tooltip and the screen-reader label.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -102,6 +103,8 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             (TxMethod.epicbox, final relay?) => l.deskTxNowUndeliveredRelay(relay.label),
             _ => l.deskTxNowUndelivered,
           },
+          // The sender's word: the wallet clears it by itself (sender_cancel.dart).
+          TxState.waitingRecipient when t.incoming && t.senderCancelled => l.txDetailsSenderCancelledWaiting,
           // Past its watch window and still in no block: why, in one calm line.
           TxState.waitingRecipient || TxState.posted when t.blockWait == BlockWait.noNewBlock => l.txWaitNoNewBlock,
           TxState.waitingRecipient || TxState.posted when t.blockWait == BlockWait.notInBlock => l.txWaitNotInBlock,
@@ -119,6 +122,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           // The wallet keeps looking for a cancelled receive, so a late post still arrives.
           TxState.cancelled when t.deviceEnding != null =>
             deviceEndingLine(l, t.deviceEnding!, t.deviceName ?? '', t.deviceWhy) ?? deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''),
+          TxState.cancelled when t.incoming && !t.isInvoice && t.senderCancelled => l.txDetailsSenderCancelled,
           TxState.cancelled when t.incoming && !t.isInvoice => l.txDetailsCancelledIncoming,
           TxState.cancelled => l.deskTxNowCancelled,
         };
@@ -240,12 +244,17 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     // A send can be cancelled while it waits for the recipient, or when the node refused its
     // post (its outputs stay locked otherwise). Once posted (a Direct HTTP or Tor send is
     // finalized and posted in one step) it has gone out and shows as sent, never cancellable.
-    // Invoice-flow transactions take their actions from the Invoice block (flow.md §4.4).
+    // Invoice-flow transactions take their actions from the Invoice block.
     // An incoming payment this wallet signed: for receiveCancelHold after, and while its sender
     // reports it posted, Cancel stays away and the status box says why (incomingCancelAt).
     final waitingIncoming = t.incoming && t.state == TxState.waitingRecipient && !t.fromBackup && !t.isInvoice && t.cancellable;
     final hold = waitingIncoming
-        ? incomingCancelAt(signedAt: t.startedAt ?? t.created, now: ref.watch(deskClockProvider)(), senderReportsPosted: t.senderPosted)
+        ? incomingCancelAt(
+            signedAt: t.startedAt ?? t.created,
+            now: ref.watch(deskClockProvider)(),
+            senderReportsPosted: t.senderPosted,
+            senderCancelled: t.senderCancelled,
+          )
         : null;
     _tickWhile(hold != null && !hold.offered && !hold.senderReportsPosted);
     final cancelable = !t.fromBackup &&
@@ -266,7 +275,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     // The node refused it: broadcast it again at once; the app also does by itself.
     final repostable = !t.fromBackup && !t.isInvoice && t.notPosted;
     // A payment to a paired contact's request, or a withdrawal from a paired exchange: the
-    // contact's own steps (SPEC 2.8).
+    // contact's own steps.
     final paid = !t.incoming ? ref.watch(deskInvoicesProvider)?.invoiceOfTx(t.id) : null;
     final paidTo = paid?.pairingId;
     final slate = t.incoming && !t.isInvoice && t.slateId.isNotEmpty ? ref.watch(deskPairingSlateProvider(t.slateId)).value : null;
@@ -305,7 +314,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                     weight: FontWeight.w500,
                     color: t.state == TxState.cancelled ? c.txCancelled : (txAsked(t) ? c.text : (t.incoming ? c.txReceived : c.txSent)),
                   ),
-                  // Not money yet: the row's caption, by the big amount too (P-1).
+                  // Not money yet: the row's caption, by the big amount too.
                   if (txAsked(t) && t.state == TxState.waitingRecipient) Text(context.l10n.deskInvUnpaid, style: ts.caption),
                   const SizedBox(height: 2),
                   if (t.otherWallet || t.deviceName != null)
@@ -361,12 +370,16 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // The words on the badge, the meaning under it.
-                    if (t.incoming && t.senderPosted && t.state == TxState.waitingRecipient) ...[
+                    if (t.incoming && t.senderCancelled && t.state == TxState.waitingRecipient) ...[
+                      EBadge(l.txStatusSenderCancelled, key: const ValueKey('tx-sender-cancelled'), tone: ETone.neutral),
+                      SizedBox(height: Sp.x1),
+                    ] else if (t.incoming && t.senderPosted && t.state == TxState.waitingRecipient) ...[
                       EBadge(l.deskTxStatusSenderPosted, key: const ValueKey('tx-sender-posted'), tone: ETone.info),
                       SizedBox(height: Sp.x1),
                     ],
                     Text(mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered ? l.deskTxStatusWaitingFor(mailboxName) : _now(l, t), style: ts.body),
-                    if (hold != null) ...[
+                    // Its sender cancelled it: Cancel is there at once, with no line to weigh.
+                    if (hold != null && !hold.senderCancelled) ...[
                       SizedBox(height: Sp.x1),
                       DeskCancelNote(key: const ValueKey('tx-cancel-hold'), text: _holdLine(l, hold), anchor: HelpAnchor.receiving),
                     ],
@@ -379,7 +392,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         // Waiting for a paired contact's answer: its keys changed meanwhile, or its relay is
         // silent.
         if (mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && mailboxPairing != null) ..._mailboxNotices(l, mailboxName, mailboxPairing),
-        // A withdrawal from a paired exchange, not yet posted by it (SPEC 2.8).
+        // A withdrawal from a paired exchange, not yet posted by it.
         if (withdrawal != null && !onChain) ...[
           SizedBox(height: Sp.x3),
           ENotice(title: l.reqReceivedWaiting(contactName), text: l.reqReceivedWaitingBody, tone: ETone.info),
@@ -387,7 +400,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
         if (t.isInvoice) TxInvoiceBlock(tx: t),
         if (paidTo != null && t.isInvoice && t.state != TxState.cancelled) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
-        if (t.state != TxState.cancelled && !t.fromBackup && !t.isInvoice && !t.otherWallet) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
+        if (t.state != TxState.cancelled && !t.senderCancelled && !t.fromBackup && !t.isInvoice && !t.otherWallet) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
         _SubBar(
           l.deskTxSubDetails,
           [
@@ -459,7 +472,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               ),
             )
           // A QR code or file exchange carries no address: the row says so rather than
-          // leaving the payment with no other side (bot #122).
+          // leaving the payment with no other side.
           else if (noAddressShown(t))
             (t.incoming ? l.txDetailsReceivedFrom : l.txDetailsSentTo, Text(l.txDetailsNoAddress, key: const ValueKey('tx-fact-no-address'))),
           if (!t.otherWallet)
@@ -560,7 +573,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                   icon: EIcons.cancel,
                   // A receive's Cancel is a tidy-up for a payment the sender never posted, so
                   // it stays quiet; a send's unlocks funds.
-                  kind: t.incoming ? EBtnKind.ghost : EBtnKind.danger,
+                  kind: t.incoming && !t.senderCancelled ? EBtnKind.ghost : EBtnKind.danger,
                   size: EBtnSize.sm,
                   busy: _cancelling,
                   onPressed: _cancel,
@@ -639,7 +652,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         )
       : value;
 
-  /// A request a paired contact sent, paid (SPEC 2.8): Paid, Delivered to its relay, Posted
+  /// A request a paired contact sent, paid: Paid, Delivered to its relay, Posted
   /// by it, the confirmations.
   List<_Step> _paidSteps(AppLocalizations l, Tx t, PayState state, String name) {
     final delivered = state != PayState.notDelivered;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The node screens' window on the node service layer (`lib/src/node/node.dart`): the local
 /// node's state and controls, its peers and folder, node info for any node and the
 /// public-node fallback. [DeskNodeApi] is the one interface the screens use; the app
@@ -71,7 +72,7 @@ abstract interface class DeskNodeApi {
   /// What the app can tell about any node. [mine]: the user marked a listed node as theirs.
   Future<NodeInfo> nodeInfo(String url, {bool mine = false});
 
-  /// Owner access to an own node (own-node spec §3–§4), by node URL.
+  /// Owner access to an own node, by node URL.
   Future<bool> hasOwnerSecret(String url);
   Future<OwnerCheck> addOwnerSecret(String url, String secret);
   Future<void> removeOwnerSecret(String url);
@@ -89,7 +90,7 @@ final deskNodeProvider = Provider<DeskNodeApi>((ref) => MockDeskNode());
 /// The local node's state; loading until the controller is up, an error where the build has none.
 final deskLocalNodeProvider = StreamProvider<LocalNodeState>((ref) => ref.watch(deskNodeProvider).states());
 
-/// The answer, saved through [DeskFallback.set].
+/// The fallback answer, saved through [DeskFallback.set].
 final deskFallbackProvider = AsyncNotifierProvider<DeskFallback, FallbackChoice>(DeskFallback.new);
 
 class DeskFallback extends AsyncNotifier<FallbackChoice> {

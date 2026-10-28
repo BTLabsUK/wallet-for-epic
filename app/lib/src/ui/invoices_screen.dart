@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// Invoices from paired contacts the user allows (RFC 0002 11): home's entry with its badge, the list, and the
 /// notices for what the drains find. Paying is the review screen's, behind the PIN gate;
 /// nothing here pays. The list also holds the requests this wallet sent, and home's
@@ -212,8 +213,8 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         view(l.deskInvNoticeUnknownAnswer, NoticeLevel.warning, null);
       case InvoiceEventKind.receiveSuperseded:
         view(l.deskInvNoticeReceiveSuperseded, NoticeLevel.info, null);
-      // Not an invoice: home words it (paymentPostedProvider).
-      case InvoiceEventKind.paymentPosted:
+      // Not an invoice: home words it (paymentPostedProvider, paymentCancelledProvider).
+      case InvoiceEventKind.paymentPosted || InvoiceEventKind.paymentCancelled:
         break;
     }
   }

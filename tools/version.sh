@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # The app's version (https://docs.btlabs.uk/developers/releases/). pubspec.yaml's `version:` is the one source of truth:
 # calendar versioning YY.MM.patch (a test build adds -rcN), and a build number derived from it,
 #   YY*1000000 + MM*10000 + patch*100 + rebuild   (26.10.0 -> 26100000, 26.10.1 -> 26100100),
@@ -14,7 +15,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pubspec="$root/app/pubspec.yaml"
 dart_file="$root/app/lib/src/app_version.dart"
-lepic_repo="${LEPIC_REPO:-$HOME/lepic}"
+lepic_repo="${LEPIC_REPO:-$HOME/lepic}"   # read only; a missing checkout falls back to app/third_party/lepic
 
 die() { echo "version.sh: $*" >&2; exit 1; }
 

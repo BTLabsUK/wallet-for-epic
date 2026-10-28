@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -160,7 +161,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
 
   /// "This wallet is already here": Open it goes to Unlock with [wallet] selected (the open
   /// wallet, if any, is locked first); a new password goes to Forgot password with the phrase
-  /// typed here (R4); Cancel leaves the phrase on the grid.
+  /// typed here; Cancel leaves the phrase on the grid.
   Future<void> _offerExisting(WalletEntry wallet) async {
     setState(() => _step = RestoreStep.words);
     final choice = await showSameWalletDialog(context, wallet);

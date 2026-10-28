@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Several wallets on the desktop: Unlock's Wallet select and the Remove wallet dialog's two
 // modes, on the mock with its calls recorded.
 import 'dart:async';
@@ -85,7 +86,7 @@ void main() {
     expect(find.text('Main wallet'), findsOneWidget);
     await tester.tap(find.text('Main wallet'));
     await tester.pump(const Duration(milliseconds: 500));
-    // Each option names its whole folder on hover; the list cuts it (#104).
+    // Each option names its whole folder on hover; the list cuts it.
     // The mock's Savings lives in the app's own folder, under its id.
     expect(
       find.byWidgetPredicate((w) => w is Tooltip && w.message == '~/.epic_cash_desktop/wallets/${demoOtherWallet.id}/mainnet'),

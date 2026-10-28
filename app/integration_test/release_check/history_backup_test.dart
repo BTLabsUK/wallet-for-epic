@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Desktop release check, history backup (.wfeh v2) round trip on floonet: the real desktop
 // wallet with real LEPIC, the floonet node and relay, the floonet faucet. Two phases, each in
 // its own fresh HOME:
@@ -12,7 +13,7 @@
 //                     (A pays) and is asked twice (one request withdrawn, one declined); A
 //                     asks once more by file; contacts B never names, a star, labels and
 //                     settings away from their defaults, a new wallet name. Settings › Backup
-// exports the file, then A is deleted in the app. B's own backup and a
+//                     exports the file, then A is deleted in the app. B's own backup and a
 //                     version 1 file of A (sealed by a twin of A made from its phrase) are
 // left beside.
 // HB_PHASE=restore a new computer: A restored from its phrase imported (one summary,
@@ -759,7 +760,7 @@ Future<void> buildPhase(WidgetTester tester) async {
   record('the pairing', f1['pairings'] != null, '');
   record('the wallet name', jsonEncode(f1['wallet']).contains(walletName), jsonEncode(f1['wallet']));
   final fs = f1['settings'];
-  record('the settings', fs is Map && jsonEncode(fs).contains('light'), fs is Map ? 'keys ${(fs['values'] ?? fs).keys.join(',')}' : '$fs');
+  record('the settings', fs is Map && jsonEncode(fs).contains('light'), fs is Map ? 'keys ${(fs['values'] ?? fs).keys.join(',')}': '$fs');
   record('no phrase, password or keys', !jsonEncode(f1).contains(secret['phrase'] as String) && !jsonEncode(f1).contains(password), '');
   final v1 = await io(tester, () => twin.sealAppData(payload: utf8.encode(jsonEncode(asVersion1(f1)))));
   await tester.runAsync(() => File(hbPath('V1.wfeh')).writeAsBytes(v1, flush: true));

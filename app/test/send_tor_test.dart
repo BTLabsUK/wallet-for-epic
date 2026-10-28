@@ -1,4 +1,5 @@
-// Send to a Tor address: an onion in any form is a Link recipient (F10): the recipient
+// SPDX-License-Identifier: Apache-2.0
+// Send to a Tor address: an onion in any form is a Link recipient: the recipient
 // card says "Over Tor". With the Tor switch off it needs Tor: Turn on Tor, and the review
 // waits until Tor is on. Then it reaches their wallet ("Reaching their wallet over Tor…", no
 // time promised) and lands on the tracker like any send. A failure to reach them leaves the
@@ -290,6 +291,12 @@ void main() {
         '$_onion:3415',
       ]) {
         await _enter(tester, 'To', form);
+        // The field's × wraps the address to a third line: the card may sit below the fold.
+        await tester.scrollUntilVisible(
+          find.byType(RecipientCard),
+          100,
+          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+        );
         expect(
           find.descendant(
             of: find.byType(RecipientCard),

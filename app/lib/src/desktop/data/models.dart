@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The desktop UI's view of a wallet. Plain immutable types; the UI reads only these and the
 /// [DeskWalletApi] in `api.dart`. The mock (`mock_wallet.dart`) fills them with canned data; a
 /// LEPIC adapter will map `WalletService` and `models.dart` onto them later.
@@ -133,7 +134,7 @@ const int coinbaseMaturity = 1440;
 
 enum OutputStatus { unconfirmed, confirming, unspent, immature, locked, spent }
 
-/// The word the Outputs page shows for an output, one place (design spec §2.2, §5.5).
+/// The word the Outputs page shows for an output, one place.
 enum OutputWord { spendable, confirming, finalizing, unpaidInvoice, immature, mining, locked, spent }
 
 /// One coin of the balance (an output and its commitment).
@@ -213,7 +214,7 @@ class Output {
     txId: txId,
   );
 
-  /// Design spec §2.2, the one place: unconfirmed and awaiting finalization is finalizing; a
+  /// The one place: unconfirmed and awaiting finalization is finalizing; a
   /// reward without a category, mining; any other unconfirmed output, like one on chain under
   /// the confirmations needed, is confirming.
   OutputWord get word => switch (status) {
@@ -310,6 +311,7 @@ class Tx {
     this.manualFields = const {},
     this.manualEditedAt,
     this.senderPosted = false,
+    this.senderCancelled = false,
     this.pairingId,
     this.blockWait = BlockWait.none,
     this.credited = 0,
@@ -425,6 +427,11 @@ class Tx {
   /// only: never shown as received before the chain confirms it.
   final bool senderPosted;
 
+  /// An incoming payment (not an invoice) whose sender reports it cancelled it, not confirmed
+  /// (the core's `senderCancelled`): still waiting and cleared by itself (sender_cancel.dart),
+  /// or already cleared. Reads "Cancelled by the sender".
+  final bool senderCancelled;
+
   /// Why a payment past its watch window is still not in a block (watch_mode.dart), for the
   /// note in its details.
   final BlockWait blockWait;
@@ -513,6 +520,7 @@ class Tx {
       manualFields: manual,
       manualEditedAt: manual.isEmpty ? null : (editedAtUnix == null ? manualEditedAt : DateTime.fromMillisecondsSinceEpoch(editedAtUnix * 1000)),
       senderPosted: senderPosted,
+      senderCancelled: senderCancelled,
       pairingId: pairingId,
       blockWait: blockWait,
       credited: credited,
@@ -568,6 +576,7 @@ class Tx {
     manualFields: manualFields,
     manualEditedAt: manualEditedAt,
     senderPosted: senderPosted,
+      senderCancelled: senderCancelled,
     pairingId: pairingId,
     blockWait: blockWait,
     credited: credited,
@@ -872,7 +881,7 @@ String torStatusLine(AppLocalizations l, ServiceStatus s) {
 const int minPasswordLength = 8;
 
 /// Whether [password] is long enough for a new wallet: counted in characters (runes), as the
-/// core counts them, so four emoji are four characters, not eight (R26).
+/// core counts them, so four emoji are four characters, not eight.
 bool passwordLongEnough(String password) => password.runes.length >= minPasswordLength;
 
 /// One step of a rescan: the core's message and, when it gives one, the percentage.
@@ -910,8 +919,8 @@ class ScanCounts {
 class HistoryBackupState {
   const HistoryBackupState({this.lastExport, this.unbacked = 0, this.reminder, this.payments = 0, this.contacts = 0, this.network = 'mainnet', this.importOffer = false});
 
-  /// A wallet restored from its phrase that has not answered "Import a history backup?" yet
-  /// (R13): Overview offers the import, or Not now.
+  /// A wallet restored from its phrase that has not answered "Import a history backup?" yet:
+  /// Overview offers the import, or Not now.
   final bool importOffer;
 
   /// The last export saved; null: never.
@@ -920,7 +929,7 @@ class HistoryBackupState {
   /// Payments a backup would keep that the last export does not have.
   final int unbacked;
 
-  /// The count the Overview reminder names; null while it stays hidden (the rule).
+  /// The count the Overview reminder names; null while it stays hidden (the backup reminder rule).
   final int? reminder;
 
   /// What an export holds now.

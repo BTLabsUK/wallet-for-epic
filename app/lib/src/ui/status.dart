@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -346,7 +347,7 @@ class StatusIcon extends StatelessWidget {
   });
 
   /// Whether the service is on: the outline is green then and the dot shows its connection;
-  /// off, the glyph is faint and has no dot, and a tap opens the switch (bot #123).
+  /// off, the glyph is faint and has no dot, and a tap opens the switch.
   final bool enabled;
 
   final IconData icon;
@@ -394,8 +395,8 @@ class StatusIcon extends StatelessWidget {
                 child: SizedBox.square(
                   dimension: glyph,
                   // The outline says on (green) or off (faint, no dot); the dot says how an
-                  // enabled service's connection goes, with a second cue beside its colour
-                  // (bot #123): ring = in progress, "!" = a problem, solid = ok.
+                  // enabled service's connection goes, with a second cue beside its colour:
+                  // ring = in progress, "!" = a problem, solid = ok.
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [

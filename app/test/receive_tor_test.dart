@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Receive's Link tab: receiving straight to this wallet at its onion address, over Tor
 //. With the Tor switch off it says Link · Tor receiving needs Tor, with Turn on Tor; with Tor
 // on, the onion address in the same card as the epicbox address, a QR code of it dimmed until
@@ -491,7 +492,7 @@ void main() {
       expect(find.byType(Switch), findsNothing);
       expect(find.byKey(receiveTorAddressKey), findsNothing);
       expect(find.byType(MarkedQr), findsNothing);
-      // None of the words the owner struck out.
+      // None of the words that were struck out.
       for (final word in ['Listener', 'listener', 'Advanced', 'Epic address']) {
         expect(find.textContaining(word), findsNothing);
       }

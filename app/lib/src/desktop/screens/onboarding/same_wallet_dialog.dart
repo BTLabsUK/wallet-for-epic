@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 
 import '../../desk_l10n.dart';
@@ -7,7 +8,7 @@ import '../../widgets/kit.dart';
 enum SameWalletChoice { cancel, open, newPassword }
 
 /// "This wallet is already here": the restore phrase belongs to [wallet], which is in the
-/// list, so nothing was made. Open it, set a new password with this phrase (R4), or Cancel.
+/// list, so nothing was made. Open it, set a new password with this phrase, or Cancel.
 Future<SameWalletChoice> showSameWalletDialog(BuildContext context, WalletEntry wallet) async =>
     await showEDialog<SameWalletChoice>(context, builder: (_) => SameWalletDialog(wallet)) ?? SameWalletChoice.cancel;
 

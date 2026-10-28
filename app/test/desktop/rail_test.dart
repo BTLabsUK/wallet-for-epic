@@ -1,4 +1,5 @@
-// The sidebar rail (spec §5, §16): Node, Epicbox, HTTP, Tor with a divider between every two; every row 40 u in
+// SPDX-License-Identifier: Apache-2.0
+// The sidebar rail: Node, Epicbox, HTTP, Tor with a divider between every two; every row 40 u in
 // every state, so the rail never changes height; the Node row's twelve states; no address,
 // URL or port on a row.
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;

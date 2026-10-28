@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import '../../../app_info.dart';
 import '../../../app_version.dart';
 import '../../../dist_build.dart' show distStore;
@@ -126,7 +127,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
                   ],
                 ),
               ),
-              if (projectRepoPublic) linkRow(l.deskSetAboutSource, 'github.com/BTLabs-EPIC/wallet-for-epic', projectRepoUrl),
+              if (projectRepoPublic) linkRow(l.deskSetAboutSource, 'gitlab.com/epic-cash-bt/wallet-for-epic', projectRepoUrl),
               ESetRow(
                 title: l.licencesFull,
                 control: ERowControl(

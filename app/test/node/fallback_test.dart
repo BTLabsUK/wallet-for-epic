@@ -1,4 +1,5 @@
-// the one confirmed public node while the local node syncs; never a rotation.
+// SPDX-License-Identifier: Apache-2.0
+// The one confirmed public node while the local node syncs; never a rotation.
 import 'package:epic_wallet/src/builtin_node.dart';
 import 'package:epic_wallet/src/node/fallback.dart';
 import 'package:epic_wallet/src/node/local_node_state.dart';

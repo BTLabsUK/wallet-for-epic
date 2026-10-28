@@ -1,4 +1,5 @@
-/// Pairing on the desktop (SPEC 2.1 to 2.3, 2.6, desktop frames): no camera, so Show my code
+// SPDX-License-Identifier: Apache-2.0
+/// Pairing on the desktop: no camera, so Show my code
 /// is an invite's code with its pairing words beside it, and Enter link or words takes a
 /// pasted link (an invite, an answer or a confirm sent by hand, or the other wallet's card
 /// link for pairing face to face) or typed words. Invite online
@@ -1594,7 +1595,7 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
 
 /// The words check as a dialog: the four large tiles, Skip for now, They don't match, They
 /// match; then the result as a toast.
-/// Asks before removing the pairing with [name] (SPEC 2.4): Keep, or Remove in risk.
+/// Asks before removing the pairing with [name]: Keep, or Remove in risk.
 Future<bool> deskConfirmRemovePairing(BuildContext context, String name) async {
   final l = context.l10n;
   final sure = await showEDialog<bool>(

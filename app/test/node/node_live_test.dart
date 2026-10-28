@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The node layer against a real epic node: the bundled binary in a scratch folder, mainnet,
 // header sync only. Off unless WFE_NODE_LIVE=1 (it downloads chain headers, ~1 GB a million).
 //
@@ -89,7 +90,7 @@ void main() {
       await controller.load();
       expect(controller.state.phase, LocalNodePhase.stopped);
 
-      // nothing answers before the start (else another node holds the port).
+      // Nothing answers before the start (else another node holds the port).
       final before = await detectLocalNode(Chain.mainnet, ours: node);
       expect(before.answers, isFalse, reason: 'port 3413 must be free for this test');
 
@@ -108,7 +109,7 @@ void main() {
       expect(probe.ours, isTrue);
       expect(probe.otherNode, isFalse);
 
-      // limited info (monitor unreachable): from the node itself.
+      // Limited info (monitor unreachable): from the node itself.
       final info = await NodeInfoService(nodes: _NoMonitor()).info(node.url, chain: 'mainnet');
       expect(info.source, NodeInfoSource.limited);
       expect(info.readyForTxs, isFalse);

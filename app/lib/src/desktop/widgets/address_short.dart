@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 
 import '../../recipient.dart' show RecipientKind;
@@ -134,11 +135,11 @@ class EKindTag extends StatelessWidget {
   }
 }
 
-/// The two text lines of a row that carries an address (spec 7.1): name, [nameTrailing] and
+/// The two text lines of a row that carries an address: name, [nameTrailing] and
 /// the kind tag; then the short address and the note. When the row is narrow the note gives way
 /// first (down to 12 characters), then the address falls to its compact form, then the note
 /// goes. Nothing wraps. A contact with several [addresses] shows its default one short, then
-/// their kind tags; a row too narrow for both shows the tags alone (SPEC 2.5).
+/// their kind tags; a row too narrow for both shows the tags alone.
 class EAddressLines extends StatelessWidget {
   const EAddressLines({super.key, required this.name, required this.address, this.addresses, this.note, this.nameTrailing, this.addressStyle});
 

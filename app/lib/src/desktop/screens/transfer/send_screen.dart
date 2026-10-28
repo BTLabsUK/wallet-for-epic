@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -179,7 +180,7 @@ int? _parseAmount(AppLocalizations l, String raw) {
   }
 }
 
-/// What is wrong with the recipient for method [m], or null (spec 7: one parser for every kind).
+/// What is wrong with the recipient for method [m], or null (one parser for every kind).
 String? _recipientError(AppLocalizations l, TxMethod m, String v, DeskWalletApi api) {
   final t = v.trim();
   if (m == TxMethod.file) return null;
@@ -204,6 +205,43 @@ String? _recipientError(AppLocalizations l, TxMethod m, String v, DeskWalletApi 
 /// The segment a method shows under: a send to an onion is a Direct send ([TxMethod.http]).
 TxMethod _segmentOf(TxMethod m) => m == TxMethod.tor ? TxMethod.http : m;
 
+
+/// The Send form as it was left, for the wallet it was filled in: people leave Send to check
+/// the balance and come back to it (the owner). Clear in To empties the recipient; a payment
+/// made or New send forgets it.
+class _KeptSend {
+  const _KeptSend({
+    required this.wallet,
+    required this.to,
+    required this.amount,
+    required this.message,
+    required this.method,
+    required this.pairingTo,
+    required this.code,
+    required this.codeBanner,
+  });
+
+  final String? wallet;
+  final String to;
+  final String amount;
+  final String message;
+  final TxMethod method;
+  final String? pairingTo;
+  final SendCode? code;
+  final bool codeBanner;
+}
+
+/// Holds [_KeptSend] while the page is closed. Written from dispose, so it tells no one.
+class _SendKeeper {
+  _KeptSend? kept;
+}
+
+/// A new keeper for every wallet opened: a lock or a switch drops the draft with the rest of
+/// the open wallet's data.
+final _sendKeeperProvider = Provider<_SendKeeper>((ref) {
+  ref.watch(deskProvider.select((s) => s.account?.id));
+  return _SendKeeper();
+});
 
 class SendScreen extends ConsumerStatefulWidget {
   const SendScreen({super.key, this.arg});
@@ -239,7 +277,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   // Advanced: this send's choices; null takes the Outputs default.
   late SelectionStrategy? _strategyOverride = _args.strategy;
   late bool? _smartOverride = _args.smart;
-  // The auto-switch (spec 8.4): the To text before this change, and the tag's method while
+  // The auto-switch: the To text before this change, and the tag's method while
   // it shows (3 s).
   String _lastTo = '';
   TxMethod? _switchedTo;
@@ -274,9 +312,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   /// A mailbox payment made now waits in the outbox: Epicbox is off (LEPIC queues it).
   bool _queues() => _viaPairing && ref.read(deskPairNetProvider) == DeskPairNet.epicboxOff;
 
+  // Read in initState: dispose writes the draft and may not use ref.
+  late final _SendKeeper _keeper;
+  late final String? _wallet;
+
   @override
   void initState() {
     super.initState();
+    _keeper = ref.read(_sendKeeperProvider);
+    _wallet = ref.read(deskProvider).account?.folder;
     final a = widget.arg;
     SendArgs args = const SendArgs();
     if (a is SendArgs) {
@@ -306,6 +350,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         if (mounted) openPaymentText(code, origin: args.codeOrigin);
       });
     }
+    // Send opened plainly (the sidebar, Overview) takes the form as it was left.
+    final kept = _keeper.kept;
+    _keeper.kept = null;
+    if (a == null && kept != null && kept.wallet == _wallet) _restore(kept);
     switch (args.step) {
       case SendStep.errors:
         _submitted = true;
@@ -336,8 +384,41 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     counterparty: to,
   );
 
+  void _restore(_KeptSend kept) {
+    _to.text = kept.to;
+    _lastTo = kept.to;
+    _amount.text = kept.amount;
+    _message.text = kept.message;
+    _method = kept.method;
+    _pairingTo = kept.pairingTo;
+    _code = kept.code;
+    _codeBanner = kept.codeBanner;
+    _suggestOff = true;
+    if (kept.amount.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_loadFee());
+      });
+    }
+  }
+
+  /// What the page keeps when it closes: a form with something in it, never a finished one.
+  _KeptSend? get _toKeep {
+    if (_result != null || (_to.text.isEmpty && _amount.text.isEmpty && _message.text.isEmpty && _pairingTo == null)) return null;
+    return _KeptSend(
+      wallet: _wallet,
+      to: _to.text,
+      amount: _all ? '' : _amount.text,
+      message: _message.text,
+      method: _method,
+      pairingTo: _pairingTo,
+      code: _code,
+      codeBanner: _codeBanner,
+    );
+  }
+
   @override
   void dispose() {
+    _keeper.kept = _toKeep;
     _tagTimer?.cancel();
     _to.dispose();
     _amount.dispose();
@@ -487,7 +568,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     });
   }
 
-  /// The method follows the address (spec 8.4): a complete address of another kind, or any
+  /// The method follows the address: a complete address of another kind, or any
   /// address that was pasted ([forced], or one change adding 8 or more characters), moves it to
   /// that kind. Text still being typed never does, and nothing switches back when the text
   /// becomes incomplete. The field keeps its text.
@@ -650,7 +731,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     _changed(to: true);
   }
 
-  /// A pasted or linked [text] through the scan router (epic-uri spec §3.2, ui.md §1). A payment
+  /// A pasted or linked [text] through the scan router. A payment
   /// request fills To, Amount and Message; a link's address fills To. Pasted, a code Send cannot
   /// take stays in To with the reason under it (a transaction file opens its dialog); from a
   /// link every such code opens a dialog. Nothing is sent: Review send and the password stay the
@@ -739,7 +820,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   /// To, Amount and Message from [r]; the method follows the address. A field the code leaves
   /// out keeps what was typed, but a dropped amount empties Amount. The note goes into Message
-  /// only when a slate can carry it (ui.md); it shows in full in the payee block anyway.
+  /// only when a slate can carry it; it shows in full in the payee block anyway.
   void _fillFrom(PaymentRequest r, CodeOrigin origin) {
     final l = context.l10n;
     final st = ref.read(deskProvider);
@@ -805,7 +886,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   SendCode? get _codeNow => _code != null && _to.text.trim() == _code!.address ? _code : null;
 
   /// To moved off the code's address: the code goes, and with it the amount and the note it
-  /// put in that are still untouched (ui.md §2, lifetime). True when Amount was cleared.
+  /// put in that are still untouched. True when Amount was cleared.
   bool _leaveCode() {
     final code = _code;
     if (code == null || _to.text.trim() == code.address) return false;
@@ -1069,6 +1150,24 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   /// The last send was a mailbox payment queued while Epicbox is off: to whom, for its notice.
   String? _queuedFor;
 
+  /// Clear in To, on the contact's card or the pairing's (Send keeps its draft, so a
+  /// filled recipient always has a way out): the recipient goes with what followed from it,
+  /// the method it moved, a code's untouched amount and note, the switch tag and the errors,
+  /// back to the method Send starts on. Amount and Message typed by hand stay.
+  void _clearRecipient() {
+    _tagTimer?.cancel();
+    setState(() {
+      _to.clear();
+      _pairingTo = null;
+      _method = _nextMethod(ref.read(deskProvider).settings.payments);
+      _switchedTo = null;
+      _tagOn = false;
+      _codeError = null;
+      _submitted = false;
+    });
+    _changed(to: true);
+  }
+
   void _reset() => setState(() {
     _result = null;
     _failure = null;
@@ -1141,7 +1240,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: notices),
                             ),
                           ),
-                        // Form and Summary are one unit (docs/plans/w7-layout.md R1, R2).
+                        // Form and Summary are one unit.
                         if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm),
                       ],
                     ),
@@ -1415,7 +1514,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             // the segment names the family. Settings › Transactions: the methods on. The
             // method in use stays (a pasted onion picks Link; a file send in progress or the
             // file fallback of a failed Epicbox keeps File Transfer).
-            // Listed from the start (#16), its switches on or not: sending by Link needs no
+            // Listed from the start, its switches on or not: sending by Link needs no
             // listener, and with both off the notice above turns one on.
             if (DeskFeatures.httpDirect || DeskFeatures.tor)
               // A pairing recipient has no Link address.
@@ -1450,10 +1549,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               name: pairingName,
               paused: ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff,
               onCheck: () => unawaited(showDeskCheckWords(context, ref, pairing.id, recheck: true)),
-              onClear: () => setState(() {
-                _pairingTo = null;
-                _failure = null;
-              }),
+              onClear: _clearRecipient,
             ),
           ),
           SizedBox(height: Sp.x5),
@@ -1477,11 +1573,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // A Tab stop when no contact card below has its own Clear.
                   if (_to.text.isNotEmpty)
-                    EIconButton(icon: EIcons.close, label: l.deskSendClearTo, size: EBtnSize.inline, tabStop: false, onPressed: () {
-                      _to.clear();
-                      _changed(to: true);
-                    })
+                    EIconButton(key: const ValueKey('send-to-clear'), icon: EIcons.close, label: l.deskSendClearTo, size: EBtnSize.inline, tabStop: contact == null, onPressed: _clearRecipient)
                   else
                     EIconButton(icon: EIcons.paste, label: l.commonPaste, size: EBtnSize.inline, tabStop: false, onPressed: _paste),
                   SizedBox(width: Sp.x1),
@@ -1494,7 +1588,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             SizedBox(height: Sp.x2),
             _Suggestions(contacts: matches, onPick: _use, addressOf: (x) => contactAddress(x, st.settings.payments), pairingOf: (x) => contactPairingOnly(ref, x)),
           ],
-          // A payment request's banner (ui.md §2): it keeps the last code's words while it closes.
+          // A payment request's banner: it keeps the last code's words while it closes.
           ExpandFade(
             open: code != null && code.banner && _codeBanner,
             child: _code == null
@@ -1528,13 +1622,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             _PickedCard(
               contact: contact,
               address: _to.text.trim(),
-              onClear: () {
-                _to.clear();
-                _changed(to: true);
-              },
+              onClear: _clearRecipient,
             ),
           ],
-          // The payee's words; the name not when the contact has it already (ui.md).
+          // The payee's words; the name not when the contact has it already.
           if (code != null && (code.note != null || EPayeeClaims.labelBeside(code.label, contact?.name) != null)) ...[
             SizedBox(height: Sp.x2),
             EPayeeClaims(label: EPayeeClaims.labelBeside(code.label, contact?.name), note: code.note),
@@ -1689,7 +1780,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 }
 
 /// The Send page's summary panel: amount, fee, total, balance after, Review send and the
-/// line under it. One widget so the summary rows can grow (outputs, wave 5) without the form.
+/// line under it. One widget so the summary rows can grow (outputs) without the form.
 class _SendSummary extends StatelessWidget {
   const _SendSummary({
     required this.amount,
@@ -1786,7 +1877,7 @@ class _SendSummary extends StatelessWidget {
   }
 }
 
-/// Under the selector: the method's picture, what it does in bold and what it needs (spec 8.2).
+/// Under the selector: the method's picture, what it does in bold and what it needs.
 /// The art goes above the text in a narrow column; a method change crossfades.
 class _MethodStrip extends StatelessWidget {
   const _MethodStrip(this.method);
@@ -1870,7 +1961,7 @@ class _SwitchTag extends StatelessWidget {
   }
 }
 
-/// The contact the To field holds: name and kind, the short address, Clear (spec 7.1).
+/// The contact the To field holds: name and kind, the short address, Clear.
 class _PickedCard extends StatelessWidget {
   const _PickedCard({required this.contact, required this.address, required this.onClear});
 
@@ -2213,7 +2304,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       TxMethod.file => l.deskSendViaFile,
     };
     final code = d.code;
-    // The payee's words under the facts; the name not when the contact has it (ui.md).
+    // The payee's words under the facts; the name not when the contact has it.
     final codeLabel = EPayeeClaims.labelBeside(code?.label, d.contactName);
     // A Direct payment from a code: the host on its own line, where a look-alike shows (§7.3).
     final directHost = code != null && d.to != null && (d.method == TxMethod.http || d.method == TxMethod.tor) ? directHostBesideOf(d.to!) : null;
@@ -2322,7 +2413,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           ],
           if (_asks && !_busy) ...[
             SizedBox(height: Sp.x4),
-            // Enter in the password sends once it is filled (wave 2 rules).
+            // Enter in the password sends once it is filled.
             EForm(
               onSubmit: _ready ? _go : null,
               child: EField(

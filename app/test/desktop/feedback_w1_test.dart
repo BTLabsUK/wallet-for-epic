@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
 // Wave 1 of the 0.1.0 feedback: the small desktop fixes that are not covered by their own
-// files (/B04 dialog).
+// files.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/help_topics.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
@@ -200,7 +201,7 @@ void main() {
     expect(find.text('Send 1.0000 EPIC'), findsNothing, reason: 'no review dialog');
   });
 
-  // The own-address check: the key exactly, the server this one, missing or with:443.
+  // The own-address check: the key exactly, the server this one, missing or with :443.
   const ownKey = 'esWnT8kBf3yXqPZ2r9cLhVd7JmK4uA6gYsN1pQeRtC5vD8xHwF2b';
   for (final (to, refused) in [
     (ownKey, true),
@@ -209,7 +210,7 @@ void main() {
     ('${ownKey.toLowerCase()}@epicbox.epiccash.com', false),
     ('$ownKey@epicbox.stackwallet.com', false),
   ]) {
-    testWidgets('"$to" is ${refused ? '' : 'not '}the wallet\'s own address', (tester) async {
+    testWidgets('"$to" is ${refused ? '': 'not '}the wallet\'s own address', (tester) async {
       final api = _Wallet();
       expect((await api.epicboxAddress()).split('@').first, ownKey);
       await _pump(tester, SendScreen(arg: SendArgs(recipient: to, amount: '1')), api: api);

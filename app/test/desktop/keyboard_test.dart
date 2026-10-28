@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Wave 2 keyboard rules (widgets/keyboard.dart): Tab visits a form's fields in visual order,
 // then its main button, then wraps, never an icon; Enter moves to the next field and runs the
 // main action from the last one; Esc closes the top-most thing; Back/Forward by mouse buttons,
@@ -179,7 +180,7 @@ void main() {
       final tabs = await _tabs(tester, _edit('Recipient'), 8);
       // Contacts and All are the stops right after their fields; paste and clear are not. The
       // address is the BT Labs contact: its card's Clear comes next; the Advanced disclosure
-      // follows Message (outputs spec §4.4).
+      // follows Message.
       expect(tabs.take(7), ['button:Contacts', 'button:Clear', 'field:Amount in EPIC', 'button:Max', 'field:Message', 'details', 'button:Review']);
       expect(tabs.last, startsWith('nav:'), reason: 'the sidebar comes after the form');
       expect(tabs, _noSecondary);

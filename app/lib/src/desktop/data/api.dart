@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The one seam between the desktop UI and a wallet. Screens never call this directly: they
 /// read [deskProvider] (`state.dart`) and call its actions. Today [MockDeskWallet] answers;
 /// a LEPIC adapter over `WalletService` replaces it by overriding [deskApiProvider].
@@ -109,7 +110,7 @@ abstract interface class DeskWalletApi {
   /// before the password step, so a phrase already here opens that wallet instead.
   Future<WalletEntry?> walletWithPhrase(List<String> words);
 
-  /// Forgot password (R4): [phrase] must be wallet [id]'s own recovery phrase; then its
+  /// Forgot password: [phrase] must be wallet [id]'s own recovery phrase; then its
   /// password becomes [newPassword]. The history, notes and labels stay, and nothing is scanned
   /// again. An open [id] is locked first (the core changes only a closed wallet). Another
   /// wallet's phrase throws a [DeskError] and changes nothing; a remembered password of [id]
@@ -143,7 +144,7 @@ abstract interface class DeskWalletApi {
   /// [oldPassword] throws [DeskError.wrongPassword] and makes nothing.
   Future<ImportedWallet> importOldWallet(String id, {required String oldPassword, String? newPassword});
 
-  /// R12: whether the wallet [id] this run imported keeps the older app's Epicbox server
+  /// Whether the wallet [id] this run imported keeps the older app's Epicbox server
   /// ([ImportedWallet.oldRelay]) as its own, which keeps its address; it does from the import
   /// on. Keep puts the server in the Epicbox list; false goes back to the app's server (a new
   /// address) and takes the server out of the list again when the import put it there. The
@@ -197,7 +198,7 @@ abstract interface class DeskWalletApi {
   /// Send it with `SendOptions(strategy: SelectionStrategy.all)`.
   Future<SendEstimate> estimateMax();
 
-  /// What a send of [amount] with [options] would spend, pay and get back now ( summary,
+  /// What a send of [amount] with [options] would spend, pay and get back now (the summary,
   /// SmartOutputs: `planSend` in `smart_outputs.dart`); nothing is locked. Null
   /// [options] is the wallet's default. A split the coins cannot build throws a [DeskError]
   /// with [DeskError.unbuildable].
@@ -395,7 +396,7 @@ abstract interface class DeskWalletApi {
   /// import that went in answers it too.
   Future<void> dismissHistoryImportOffer();
 
-  // Invoices over Epicbox (docs/invoices/flow.md on plan/invoices; types in invoices.dart).
+  // Invoices over Epicbox.
   // Everything shows only when [supportsInvoices].
   bool get supportsInvoices;
 

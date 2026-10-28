@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // LepicDeskWallet on FakeWalletService: the desktop UI's adapter over the wallet core. The
 // passwords and phrases here are throwaway test values.
 import 'dart:async';
@@ -711,7 +712,7 @@ void main() {
       expect(File(ready.fileName).readAsStringSync(), service.session.sendSlate.json);
 
       final incoming = File('${files.path}${Platform.pathSeparator}in.tx')..writeAsStringSync('{"id":"in"}');
-      // The answer is named after the file it answers (#108).
+      // The answer is named after the file it answers.
       expect((await wallet.receiveFile(incoming.path)).response, '${files.path}${Platform.pathSeparator}in.tx.response');
       expect(service.session.receivedSlates.single, '{"id":"in"}');
       expect(File('${files.path}${Platform.pathSeparator}in.tx.response').readAsStringSync(), service.session.responseSlate.json);
@@ -1386,7 +1387,7 @@ void main() {
 
     testWidgets('receiving has HTTP receiving; the Tor switch is in Privacy as DeskFeatures.tor says', (tester) async {
       await pump(tester, DeskRoute.settingsReceiving);
-      // The method's switch; its receiving rows sit under it while it is on (tester #112).
+      // The method's switch; its receiving rows sit under it while it is on.
       expect(find.byKey(const ValueKey('st-method-linkHttp')), findsOneWidget);
       expect(find.text('Tor receiving'), findsNothing);
       await done(tester);

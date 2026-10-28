@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The transaction list: LEPIC's rows merged with the app's archive (`meta_store.dart`).
 ///
 /// A port of `app/rust/src/core/history.rs`, where the live rows were epic-wallet's log. Here
@@ -128,6 +129,7 @@ class MergedTx {
       cancelReason = e.cancelReason,
       flow = e.flow,
       senderReportedPostedAtUnix = e.senderReportedPostedAtUnix,
+      senderReportedCancelledAtUnix = e.senderReportedCancelledAtUnix,
       pairingId = e.pairingId,
       origin = e.origin,
       spentCommits = e.spentCommits,
@@ -175,6 +177,7 @@ class MergedTx {
 
   /// From the live row: LEPIC's, never stored or exported.
   int? senderReportedPostedAtUnix;
+  int? senderReportedCancelledAtUnix;
 
   /// From the live row, never stored or exported: whose spend it is, and the inputs LEPIC saw
   /// spent.
@@ -230,6 +233,7 @@ class MergedTx {
     cancelReason: cancelReason,
     flow: flow,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
+    senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,

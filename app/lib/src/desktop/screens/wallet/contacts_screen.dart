@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,7 +171,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final long = all.length > _longList;
     final count = q.isEmpty ? l.deskConCount(all.length) : (shown.isEmpty ? l.deskConNoMatches : l.deskConMatches(shown.length));
 
-    // The search in the list's header band, level with the detail's (docs/plans/w7-layout.md R2).
+    // The search in the list's header band, level with the detail's.
     final list = TourTarget(
       id: 'contacts-list',
       child: EPanel(
@@ -296,7 +297,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         const ContactsMoreButton(),
       ],
       child: split
-          // The list and the detail are one unit (docs/plans/w7-layout.md R1): same top and bottom.
+          // The list and the detail are one unit: same top and bottom.
           ? PanelRow(
               sideFirst: true,
               sideWidth: Ctl.sideList,
@@ -804,7 +805,7 @@ class _AddrField {
   void disposeLater() => WidgetsBinding.instance.addPostFrameCallback((_) => dispose());
 }
 
-/// The form in the detail pane (SPEC 2.5, desktop): Name, one field per address with its kind
+/// The form in the detail pane: Name, one field per address with its kind
 /// badge and ×, a dashed free field while a kind is free, Note.
 class _ContactFormState extends ConsumerState<_ContactForm> {
   late final _name = TextEditingController(text: widget.contact?.name);
@@ -1119,7 +1120,7 @@ Future<bool?> showDeleteContactDialog(BuildContext context, Contact x, {bool pai
   },
 );
 
-/// A contact's Pairing (SPEC 2.4, desktop): Not paired with Pair; or the status row (Verified
+/// A contact's Pairing: Not paired with Pair; or the status row (Verified
 /// with the date and Check again, or Paired, not verified with Check the words), Seal
 /// payments and Allow invoices with their info, Delivered via, Remove pairing; the keys-changed
 /// and relay notices above it; Issue an invoice for a verified contact that pays requests.

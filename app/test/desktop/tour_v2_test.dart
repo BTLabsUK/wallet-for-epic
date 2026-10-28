@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
 // The tour, one page per step: each step opens its page and lights its area and sidebar entry,
 // Next / Back / Enter / the arrow keys move, Done, Esc, Skip and a click outside end it on
-// Overview (#76), its last step is Help, it opens from Help › Show the tour again and not from Appearance, it
+// Overview, its last step is Help, it opens from Help › Show the tour again and not from Appearance, it
 // opens by itself once (the seen flag survives a restart), and the Invoices step is there
 // exactly when the Invoices page is.
 import 'package:epic_wallet/src/advanced.dart';

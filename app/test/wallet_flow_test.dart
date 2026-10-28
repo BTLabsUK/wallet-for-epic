@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
 import 'package:epic_wallet/src/errors.dart';
@@ -1112,7 +1113,7 @@ void main() {
     });
   });
 
-  // R1–R3, R8, R9, R36: one "restore not finished" state driven by the core's flag.
+  // One "restore not finished" state driven by the core's flag.
   group('restore not finished', () {
     ProviderContainer containerOf(WidgetTester tester) =>
         ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));

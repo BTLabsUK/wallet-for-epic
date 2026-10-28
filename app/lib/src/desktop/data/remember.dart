@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// "Remember on this computer": a wallet's password kept so the app opens it at start
 /// without asking.
 ///
@@ -184,5 +185,5 @@ class RememberUnavailable implements Exception {
 }
 
 /// Set once the first Unlock screen of this run tried the remembered password: Unlock after a
-/// Lock always asks.
+/// Lock always asks (a wallet chosen in the wallet switch is tried again: `UnlockPick.switched`).
 bool rememberAutoTried = false;

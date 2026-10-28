@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -164,6 +165,9 @@ const Key amountSuffixKey = ValueKey('send-amount-suffix');
 const Key sendRecipientFieldKey = ValueKey('send-recipient-field');
 const Key sendAmountFieldKey = ValueKey('send-amount-field');
 const Key sendFileAmountFieldKey = ValueKey('send-file-amount-field');
+
+/// The × in the filled To field, for tests.
+const Key sendRecipientClearKey = ValueKey('send-recipient-clear');
 const Key sendNoteFieldKey = ValueKey('send-note-field');
 
 /// The review's "Uses all N outputs · change 1 output" line (strategy All).
@@ -234,7 +238,7 @@ const Key sendTurnOffTorKey = ValueKey('send-turn-off-tor');
 /// The tag beside To that says whether the payment goes over Tor, for tests.
 const Key sendTorTagKey = ValueKey('send-tor-tag');
 
-/// Keys of the sealed file route (SPEC 2.9), for tests.
+/// Keys of the sealed file route, for tests.
 const Key sendSealedOptionKey = ValueKey('send-sealed-option');
 const Key sendPlainOptionKey = ValueKey('send-plain-option');
 const Key sendPlainShortKey = ValueKey('send-plain-short');
@@ -780,7 +784,7 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
-  /// The method follows the address (desktop spec 8.4): a whole address of another kind, or
+  /// The method follows the address: a whole address of another kind, or
   /// any address that was pasted, scanned or picked ([forced], or one change adding 8 or more
   /// characters), moves it to that kind, with a tag for 3 s. Text still being typed never
   /// does, nothing switches back when the text becomes incomplete, and the field keeps its
@@ -957,12 +961,31 @@ class _SendViewState extends ConsumerState<SendView> {
     });
   }
 
-  /// × on the pairing card: back to the empty To field.
-  void _clearPairing() => setState(() {
-    _pairingTo = null;
-    _recipientError = null;
-    _error = null;
-  });
+  /// × on the filled To field or on the pairing card. Leaving Send keeps the draft (people
+  /// switch tabs to check the balance), so a filled recipient always has this way out: the
+  /// recipient goes with everything that followed from it (the method it moved, a code's
+  /// untouched amount and note, the warnings), back to step 1's empty start. Amount and note
+  /// typed by hand stay.
+  void _clearRecipient() {
+    _closeChecks();
+    _tagTimer?.cancel();
+    setState(() {
+      _recipient.clear();
+      _lastTo = '';
+      _leaveRequest();
+      _pairingTo = null;
+      _viaMailbox = false;
+      _plainHttpOk = false;
+      _switchedTo = null;
+      _tagOn = false;
+      _recipientError = null;
+      _error = null;
+      _viaQr = false;
+      _stage = SendStage.recipient;
+      _method = TransferMethod.epicbox;
+      _startOn(_payments.startMethod);
+    });
+  }
 
   /// Fills the recipient and checks it at once, as after a paste.
   void _setRecipient(String text, {CodeOrigin? origin}) {
@@ -1863,6 +1886,8 @@ class _SendViewState extends ConsumerState<SendView> {
     });
     try {
       await session.cancelTransaction(txId: stuck.id!);
+      // The linked devices free its coins at once, not at the next tick.
+      unawaited(container.read(deviceServiceProvider)?.announceNow());
       container.invalidate(homeProvider);
       if (!mounted) return;
       _closeChecks();
@@ -2128,7 +2153,7 @@ class _SendViewState extends ConsumerState<SendView> {
   bool _queues({bool watch = true}) =>
       _pairingTo != null && (watch ? ref.watch(pairNetProvider) : ref.read(pairNetProvider)) == PairNet.epicboxOff;
 
-  /// The file route seals for the paired contact the recipient belongs to (SPEC 2.9) unless
+  /// The file route seals for the paired contact the recipient belongs to unless
   /// the user chose plain ("Seal this file?", or Send plain from the 90-day hint).
   bool _filePlain = false;
 
@@ -2210,7 +2235,7 @@ class _SendViewState extends ConsumerState<SendView> {
     // The pairing went (removed elsewhere): back to the To field.
     if (_pairingTo != null && _toPairing() == null && ref.watch(pairingsProvider).hasValue && !_holdsPayment) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _pairingTo != null && _toPairing(watch: false) == null) _clearPairing();
+        if (mounted && _pairingTo != null && _toPairing(watch: false) == null) _clearRecipient();
       });
     }
     // A file or QR Payment is made, finalized and posted through the node in use, which
@@ -2482,7 +2507,7 @@ class _SendViewState extends ConsumerState<SendView> {
       // back for this send, where the note says it is off.
       if (selected == TransferMethod.epicbox || payments.epicbox || _pairingTo != null)
         segment(TransferMethod.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
-      // Link is listed from the start (#16): sending by it needs no listener. With Link · HTTP
+      // Link is listed from the start: sending by it needs no listener. With Link · HTTP
       // and Link · Tor both off the note names the method and Turn on is one tap.
       // A pairing recipient has no Link address.
       if (selected == TransferMethod.direct || _pairingTo == null)
@@ -2564,7 +2589,7 @@ class _SendViewState extends ConsumerState<SendView> {
         Semantics(
           label: l.sendToLabel,
           container: true,
-          child: PairingRecipientCard(pairing: pairing, name: name, onClear: _clearPairing),
+          child: PairingRecipientCard(pairing: pairing, name: name, onClear: _clearRecipient),
         ),
         const SizedBox(height: 8),
         SendPairingMailbox(
@@ -2630,6 +2655,14 @@ class _SendViewState extends ConsumerState<SendView> {
           ),
           hintText: l.sendToHint,
           floatingLabelBehavior: FloatingLabelBehavior.always,
+          suffixIcon: _recipient.text.isEmpty
+              ? null
+              : IconButton(
+                  key: sendRecipientClearKey,
+                  tooltip: l.sendClearRecipient,
+                  icon: const Icon(Icons.close),
+                  onPressed: _clearRecipient,
+                ),
           error: _recipientError == null
               ? null
               : LiveFieldError(_recipientError!),
@@ -3185,7 +3218,7 @@ class _SendViewState extends ConsumerState<SendView> {
               ),
         strong: true,
       ),
-      // What stays after this send (outputs spec §4.6): the balance once it is out, and,
+      // What stays after this send: the balance once it is out, and,
       // while the change confirms, only the outputs the send does not lock.
       if (spendable != null && spendable >= total) ...[
         _Row(label: l.sendBalanceAfter, value: epicExact(l, spendable - total)),
@@ -3723,7 +3756,7 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
-  /// The file route to a paired contact (SPEC 2.9): "Sealed for Anna"; after a plain file
+  /// The file route to a paired contact: "Sealed for Anna"; after a plain file
   /// went to it, "Seal this file?" with Sealed preselected; and after 90 days without a sealed
   /// message from it, a hint that offers Send plain.
   List<Widget> _sealChoice(BuildContext context) {
@@ -3796,7 +3829,7 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
-  /// The file sealed for [r] (SPEC 2.9): the lock tile, "Sealed for Anna", the file and the
+  /// The file sealed for [r]: the lock tile, "Sealed for Anna", the file and the
   /// amount, Save file and Share; then, for a contact whose wallet does not answer, "Send as
   /// plain instead", which asks first.
   List<Widget> _sealedFileStep(BuildContext context, Slate slate, String sealed, PairingRecord r) {

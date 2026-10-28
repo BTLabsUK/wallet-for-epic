@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The node service layer, one import for the node screens (`package:epic_wallet/src/node/node.dart`).
 ///
 /// The data and service layer behind the node screens: the bundled local
@@ -19,11 +20,11 @@
 /// | `nodeMaintenanceProvider(chain)` | `NodeMaintenance` | change folder, reuse, delete chain data |
 /// | `peersProvider(chain)` | `PeerSnapshot` stream | autoDispose: reads every 10 s only while watched |
 /// | `peerServiceProvider(chain)` | `PeerService` | `ban`, `unban`, `history` (30 s samples) |
-/// | `nodeInfoProvider((url:, preset:))` | `NodeInfo` |, any node; `ref.invalidate` to refresh |
-/// | `localNodeProbeProvider(chain)` | `LocalNodeProbe` |: a node already on 127.0.0.1 |
-/// | `localNodeFactsProvider(chain)` | `LocalNodeFacts` | explanation step facts |
+/// | `nodeInfoProvider((url:, preset:))` | `NodeInfo` | any node; `ref.invalidate` to refresh |
+/// | `localNodeProbeProvider(chain)` | `LocalNodeProbe` | a node already on 127.0.0.1 |
+/// | `localNodeFactsProvider(chain)` | `LocalNodeFacts` | facts of the explanation step |
 /// | `chainDataCandidatesProvider(chain)` | `List<ChainDataInfo>` | other nodes' chain data to reuse |
-/// | `fallbackChoiceProvider(chain)` | `FallbackChoice` | answer (unasked/accepted/declined) |
+/// | `fallbackChoiceProvider(chain)` | `FallbackChoice` | the fallback answer (unasked/accepted/declined) |
 /// | `fallbackDecisionProvider(chain)` | `FallbackDecision` | what the wallet should use now |
 /// | `nodeSettingsProvider(chain)` | `NodeSettings` | start with the app, folder, peers, fallback |
 ///

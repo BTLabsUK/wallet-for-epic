@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -543,7 +544,7 @@ class _ContactRow extends ConsumerWidget {
                         ),
                         if (starred) ...[const SizedBox(width: 4), const ContactStar()],
                         const SizedBox(width: 8),
-                        // Paired: its trust badge; not paired: how it is reached (SPEC 2.1).
+                        // Paired: its trust badge; not paired: how it is reached.
                         if (pairing != null)
                           Flexible(child: TrustBadge(pairing, short: true))
                         else if (inFlight)
@@ -592,7 +593,7 @@ class _AddressField {
 }
 
 /// Adds a contact, prefilled with [name] and [address], or edits [contact]. One address per
-/// kind (SPEC 2.5): the kind shows on the field once the address is valid, Add another address
+/// kind: the kind shows on the field once the address is valid, Add another address
 /// adds a field while a kind is free, and a second address of a kind asks which to keep. Pops
 /// with the saved contact.
 class ContactEditScreen extends ConsumerStatefulWidget {

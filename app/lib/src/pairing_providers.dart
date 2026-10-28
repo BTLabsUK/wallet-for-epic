@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /// The phone's pairing state (RFC 0002): the open wallet's [PairingApi], its records, its
 /// events, and what the screens need around them. Empty while the wallet is locked or its
 /// core does not pair, so nothing pairing-related shows then.
@@ -167,7 +168,7 @@ final pairingStraysProvider = FutureProvider<List<PairingStray>>((ref) {
 final pairingEventsProvider = StreamProvider<PairingEvent>((ref) => ref.watch(pairingApiProvider).events());
 
 /// The pairings whose keys a re-pair found again this session (RFC 7.8): their contact page
-/// docks "keys are back" until OK (SPEC 2.4). [PairingNotices] keeps it listening.
+/// docks "keys are back" until OK. [PairingNotices] keeps it listening.
 final keysBackProvider = NotifierProvider<KeysBack, Set<String>>(KeysBack.new);
 
 class KeysBack extends Notifier<Set<String>> {
