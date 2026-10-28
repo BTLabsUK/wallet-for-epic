@@ -232,7 +232,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           onBack: () {},
           child: ProgressView(
             title: _failure != null ? l.deskErrPasswordNotChanged : l.deskOnbForgotTitle,
-            failureTitle: l.deskErrPasswordNotChanged,
             stages: [if (_locking) Stage('lock', l.deskOnbCreateLocking), Stage('reset', l.deskOnbForgotTitle)],
             current: 'reset',
             failed: 'reset',
@@ -293,7 +292,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         EButton.ghost(label: l.deskOnbRestoreClear, icon: narrow ? null : EIcons.trash, onPressed: e.filled == 0 ? null : e.clear),
         EButton.primary(
           key: const ValueKey('reset-password-words'),
-          label: complete ? l.deskOnbRestoreUseWords(e.length) : l.commonContinue,
+          label: l.commonContinue,
           busy: _checking,
           onPressed: complete && !_checking ? _toPassword : null,
         ),

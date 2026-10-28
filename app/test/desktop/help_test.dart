@@ -1,5 +1,6 @@
 // Help as the settings design draws it: the support bar first, six sections with their
 // art, lede and count, the topic set with bodies, search over the bodies, and the copy rules.
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/help_topics.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
@@ -39,7 +40,8 @@ void main() {
       'When something goes wrong',
       'Maintenance',
     ]);
-    expect(topics, hasLength(DeskFeatures.tor ? 22 : 21));
+    expect(topics, hasLength(DeskFeatures.tor ? 27 : 26));
+    expect(topics.map((t) => t.title), contains('What an address looks like'));
     for (final t in topics) {
       expect(helpSections.map((s) => s.id), contains(t.section));
       expect(t.body, isNotEmpty, reason: t.title);
@@ -87,8 +89,14 @@ void main() {
     }
     expect(find.text('5 topics'), findsWidgets, reason: 'Pairing');
     expect(find.text('1 topic'), findsOneWidget, reason: 'Maintenance');
-    expect(find.text('2 topics'), findsWidgets, reason: 'Troubleshooting and Cancelling a payment');
+    expect(find.text('4 topics'), findsWidgets, reason: 'Troubleshooting, Payments by another wallet, Cancelling a payment and Coins held by another device');
     expect(find.byType(HelpArt), findsNWidgets(7));
+  }, skip: !torBuilt);
+
+  testWidgets('the support bar shows the contact address', (tester) async {
+    await _pump(tester);
+    expect(find.text('Contact: '), findsOneWidget);
+    expect(find.text('support@btlabs.uk'), findsOneWidget);
   });
 
   testWidgets('Read more opens the body with the stepper; Show less folds it', (tester) async {
@@ -108,7 +116,7 @@ void main() {
 
   testWidgets('a search that matches a body opens the topic; no match says so', (tester) async {
     await _pump(tester, arg: 'mimblewimble');
-    expect(find.text('Topics found: 1'), findsOneWidget);
+    expect(find.text('1 topic found'), findsOneWidget);
     expect(find.text('Show less'), findsOneWidget);
     expect(find.text('Getting started'), findsNothing, reason: 'no chips or section heads while searching');
     await _pump(tester, arg: 'zebra');
@@ -141,5 +149,5 @@ void main() {
     expect(find.byType(HelpHandshake), findsOneWidget);
     await _pump(tester, arg: HelpDemo.bottom);
     expect(find.textContaining('blocked or not allowed in some countries', findRichText: true), findsWidgets);
-  });
+  }, skip: !torBuilt);
 }

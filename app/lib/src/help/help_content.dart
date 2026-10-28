@@ -7,6 +7,7 @@ library;
 
 import '../../l10n/app_localizations.dart';
 import '../advanced.dart';
+import 'help_devices.dart';
 
 /// One block of a topic's body. Inline, `**bold**` marks a term and `[[Settings › Node]]` a
 /// place in the app. A translation writes a place as `[[translated label|Settings › Node]]`: what
@@ -71,6 +72,7 @@ class HelpTopic {
     this.short,
     this.body, {
     this.handshake = false,
+    this.devices = false,
     this.id = '',
   });
 
@@ -82,6 +84,10 @@ class HelpTopic {
   /// The handshake stepper goes under the body.
   final bool handshake;
 
+  /// The linked devices topic: the picture of a sync goes between the answer and the body, the
+  /// live status panel under the body (`ui/devices/sync_help.dart`).
+  final bool devices;
+
   /// A stable name other screens open the topic by; see [HelpId].
   final String id;
 
@@ -92,8 +98,8 @@ class HelpTopic {
 typedef HelpSection = ({String id, String title, String lede, String art});
 
 const helpSections = <HelpSection>[
-  (id: 'start', title: 'Getting started', lede: 'Receive, send, and the file way.', art: 'help-start'),
-  (id: 'how', title: 'How Epic Cash works', lede: 'Both wallets take part; confirmations, privacy, change and fees.', art: 'help-how'),
+  (id: 'start', title: 'Getting started', lede: 'Receiving, sending and paying with a file.', art: 'help-start'),
+  (id: 'how', title: 'How Epic Cash works', lede: 'Both wallets take part. Confirmations, privacy, change and fees.', art: 'help-how'),
   (id: 'safety', title: 'Keeping the wallet safe', lede: 'The recovery phrase is the backup and the key.', art: 'help-safety'),
   (id: 'network', title: 'Nodes and Epicbox', lede: 'What the wallet connects to, and Tor.', art: 'help-network'),
   (id: 'trouble', title: 'When something goes wrong', lede: 'The usual causes, and what to do.', art: 'help-trouble'),
@@ -113,6 +119,9 @@ const Map<String, AdvancedFeature> helpTopicFeature = {
   HelpId.strategy: AdvancedFeature.outputs,
   HelpId.split: AdvancedFeature.outputs,
   HelpId.invoices: AdvancedFeature.invoices,
+  HelpId.linkedDevices: AdvancedFeature.linkedDevices,
+  HelpId.lostDevice: AdvancedFeature.linkedDevices,
+  HelpId.heldCoins: AdvancedFeature.linkedDevices,
 };
 
 /// [topics] without those of a feature [prefs] keeps hidden.
@@ -156,6 +165,10 @@ abstract final class HelpId {
   static const cleanup = 'cleanup';
   static const importWarning = 'import-warning';
   static const cancel = 'cancel';
+  static const otherWallet = 'other-wallet';
+  static const linkedDevices = 'linked-devices';
+  static const lostDevice = 'lost-device';
+  static const heldCoins = 'held-coins';
 }
 
 /// The headings of [HelpId.cancel] ("Cancelling a payment"), which the quiet line beside every
@@ -164,6 +177,10 @@ abstract final class HelpAnchor {
   static const sending = 'sending';
   static const receiving = 'receiving';
   static const requests = 'requests';
+
+  /// The headings of [HelpId.linkedDevices] ("How linked devices work").
+  static const security = 'security';
+  static const limits = 'limits';
 }
 
 /// Which app shows the help: the words differ where the device does.
@@ -180,13 +197,13 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   final secret = phone ? 'your PIN' : 'the wallet password';
   final nodePlace = phone ? '[[Settings › Privacy & network › Node]]' : '[[Settings › Node]]';
   final epicboxPlace = phone ? '[[Settings › Privacy & network › Epicbox]]' : '[[Settings › Transactions › Epicbox]]';
-  final torPlace = phone ? '[[Settings › Privacy & network › Tor Network]]' : '[[Settings › Privacy › Tor]]';
+  final torPlace = phone ? '[[Settings › Privacy & network › Tor network]]' : '[[Settings › Privacy › Tor]]';
   final cancelPlace = phone ? '[[Activity]] (open the payment, then Cancel payment)' : '[[Activity › the transaction › Cancel]]';
-  final historyBackupPlace = phone ? '[[Settings › Wallet › Export wallet data]]' : '[[Settings › This wallet › Export wallet data]]';
+  final historyBackupPlace = phone ? '[[Settings › This wallet › Export wallet data]]' : '[[Settings › This wallet › Export wallet data]]';
   final restorePlace = phone
-      ? '**Restore from a phrase** (on the first screen, or under [[Settings › Wallet]])'
-      : '**Restore from a phrase** (on the first screen, Unlock › Add a wallet, or [[Settings › All wallets]])';
-  final recheckPlace = phone ? '[[Settings › Wallet › Recheck balance]]' : '[[Settings › Recheck balance]]';
+      ? '**Restore from phrase** (on the first screen, or under [[Settings › This wallet]])'
+      : '**Restore from phrase** (on the first screen, Unlock › Add a wallet, or [[Settings › All wallets]])';
+  final recheckPlace = phone ? '[[Settings › This wallet › Recheck balance]]' : '[[Settings › Recheck balance]]';
   final phrasePlace = phone ? '[[Settings › Security › Back up recovery phrase]]' : '[[Settings › Recovery phrase]]';
   return <HelpTopic>[
     HelpTopic(
@@ -195,12 +212,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Open Receive, copy the Epicbox address and give it to the sender. The payment arrives by itself.',
       [
         const HelpBlock.p('The Epicbox address is a long code that ends in **@** and the name of the Epicbox server, for example **…@epicbox.epiccash.com**. It is safe to share: people need it to pay, and nobody can take anything with it.'),
-        const HelpBlock.ol(['Open [[Receive]].', 'Copy the address (or show its QR code) and send it to the person who pays.', 'The payment shows up in Activity on its own. Nothing to press.']),
+        const HelpBlock.ol(['Open [[Receive]].', 'Copy the address (or show its QR code) and send it to the person who pays.', 'The payment shows up in Activity on its own.']),
         if (phone)
-          const HelpBlock.p('Receiving works while the app is open and the node is synced. A payment sent while the app is closed waits on the Epicbox server for about a week and arrives at the next unlock.')
+          const HelpBlock.p('Receiving works while the app is open and the node is synced. A payment sent while the app is closed waits on the Epicbox server, like a post-office box, and arrives at the next unlock.')
         else
           const HelpBlock.p('Receiving starts by itself after unlock, once the node is synced. If the wallet is closed when someone pays, Epicbox holds the payment, and the wallet collects it at the next unlock.'),
-        HelpBlock.p('A new payment first waits for the sender\'s wallet to finish it, then shows as confirming. After $confirmations confirmations, about $confirmations minutes, it can be spent.'),
+        HelpBlock.p('A new payment first waits for the sender’s wallet to finish it, then shows as confirming. After $confirmations confirmations, about $confirmations minutes, it can be spent.'),
       ],
       id: HelpId.receive,
     ),
@@ -209,14 +226,14 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Send to someone',
       'Open Send, paste their Epicbox address, enter the amount, check the fee and send.',
       [
-        const HelpBlock.ol(['Open [[Send]] and paste the recipient\'s address, or pick a contact.', 'Enter the amount. The fee is shown before sending.', 'Press **Review send**, check, then **Send … EPIC**.']),
-        const HelpBlock.p('Now the recipient\'s wallet has to answer (see "Why does a transaction need both sides?"). Over Epicbox they do not have to be online right now: the payment waits until their wallet opens. Meanwhile the outputs it uses are locked, so they cannot be spent twice.'),
+        const HelpBlock.ol(['Open [[Send]] and paste the recipient’s address, or pick a contact.', 'Enter the amount. The fee is shown before sending.', 'Press **Review send**, check, then **Send … EPIC**.']),
+        const HelpBlock.p('Now the recipient’s wallet has to answer (see "Why does a transaction need both sides?"). Over Epicbox they do not have to be online right now: the payment waits until their wallet opens. Meanwhile the outputs it uses are locked, so they cannot be spent twice.'),
         HelpBlock.p('When their answer comes back, the wallet finishes the transaction and posts it to the network by itself. It is final after $confirmations confirmations.'),
-        HelpBlock.p('**No answer?** After a few minutes the status says "Waiting for the recipient". Ask them to open their wallet. If the answer never comes, cancel the send in $cancelPlace to unlock the outputs. A send nobody answers cancels by itself after about a day.'),
+        HelpBlock.p('**No answer?** After a few minutes the status says "Waiting for recipient". Ask them to open their wallet. If the answer never comes, cancel the send in $cancelPlace to unlock the outputs. A send nobody answers cancels by itself after about a day.'),
         if (phone)
-          const HelpBlock.p('Sending needs a synced node. An Epicbox address also needs the Epicbox server to answer; a Link address (http or .onion) needs the recipient\'s wallet open and reachable at that moment.')
+          HelpBlock.p('Sending needs a synced node. An Epicbox address also needs the Epicbox server to answer; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.')
         else
-          const HelpBlock.p('Sending needs a synced node. An Epicbox address also needs Epicbox receiving to be on; a Link address (http or .onion) needs the recipient\'s wallet open and reachable at that moment.'),
+          HelpBlock.p('Sending needs a synced node. An Epicbox address also needs Epicbox receiving to be on; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.'),
       ],
       id: HelpId.send,
     ),
@@ -253,35 +270,39 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('The Transactions page in [[Settings › Transactions]] holds three things.'),
         HelpBlock.ul([
-          '**Payment methods.** One switch each. **Epicbox** is on by default; off, the wallet connects to no relay, so no Epicbox payments, invoices or notifications, and Receive shows no Epicbox address (payments sent to it wait at the relay). **Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses${phone ? ', and a Tor address of this phone to be paid at' : ''}) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer** need no relay. A method that is off does not appear on Send and Receive.',
+          '**Payment methods.** One switch each. **Epicbox** is on by default; off, the wallet connects to no server, so no Epicbox payments or invoices, and Receive shows no Epicbox address (payments sent to it wait on the server). ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses${phone ? ', and a Tor address of this phone to be paid at' : ''}) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.',
           '**Send starts on.** The method the Send screen opens with. You can still pick another on Send.',
           '**Send defaults.** Which outputs a send spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.',
         ]),
       ],
       id: HelpId.methods,
     ),
-    if (phone)
-      const HelpTopic(
+    HelpTopic(
         'start',
         'What an address looks like',
-        'An Epicbox address starts with es and ends in @ and a server name. A Link address is a web address or ends in .onion.',
+        tor
+            ? 'An Epicbox address starts with es and ends in @ and a server name. A Link address is a web address or ends in .onion.'
+            : 'An Epicbox address starts with es and ends in @ and a server name. A Link address is a web address.',
         [
           HelpBlock.ul([
             '**Epicbox**: about 52 characters starting with **es**, then **@** and the server, for example **esXXXX…XXXX@epicbox.epiccash.com**. The default; the recipient can be offline.',
-            '**Link · HTTP** and **Link · Tor**: the recipient\'s own wallet, open right now. A web address such as **http://host:3415** goes by Link · HTTP; a Tor address of 56 characters ending in **.onion** goes by Link · Tor, over Tor.',
+            if (tor)
+              '**Link · HTTP** and **Link · Tor**: the recipient’s own wallet, open right now. A web address such as **http://host:3415** goes by Link · HTTP; a Tor address of 56 characters ending in **.onion** goes by Link · Tor, over Tor.'
+            else
+              '**Link · HTTP**: the recipient’s own wallet, open right now. A web address such as **http://host:3415** goes by Link · HTTP.',
           ]),
           HelpBlock.p('Send picks the method from the address pasted into the To field. When reading an address out, compare the first six and the last six characters.'),
         ],
         id: HelpId.addresses,
       ),
-    const HelpTopic(
+    HelpTopic(
       'how',
       'Why does a transaction need both sides?',
       'In Epic Cash the receiver wallet helps build every transaction, so both wallets must take part.',
       [
         HelpBlock.p('Epic Cash uses Mimblewimble. Instead of writing an address and an amount on the blockchain, the two wallets build each transaction together, like a handshake:'),
-        HelpBlock.ol(['The sender\'s wallet starts it and locks the outputs being sent.', 'The receiver\'s wallet adds its part and signs.', 'The sender\'s wallet signs too, finishes the transaction and posts it to the network.']),
-        HelpBlock.p('So something has to carry the messages between the two wallets. **Epicbox** does it: it holds the message while the other wallet is offline, so both need not be online at the same moment. **Link · HTTP** and **Link · Tor** go straight to the other wallet while it is open. **Direct · File Transfer** (a transaction file) is the manual way.'),
+        HelpBlock.ol(['The sender’s wallet starts it and locks the outputs being sent.', 'The receiver’s wallet adds its part and signs.', 'The sender’s wallet signs too, finishes the transaction and posts it to the network.']),
+        HelpBlock.p('Something has to carry the messages between the two wallets. **Epicbox** holds each message while the other wallet is offline, so both need not be online at once. ${tor ? '**Link · HTTP** and **Link · Tor** go straight' : '**Link · HTTP** goes straight'} to the other wallet while it is open. **Direct · File Transfer**, with a transaction file, is the manual way.'),
       ],
       handshake: true,
       id: HelpId.handshake,
@@ -292,7 +313,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'A transaction is final after $confirmations confirmations, usually about $confirmations minutes.',
       [
         const HelpBlock.p('When the network accepts a transaction, a miner puts it in a block. A new block comes about every minute. The block that holds the transaction is the first confirmation, and every block after it adds one more and makes the transaction harder to undo.'),
-        HelpBlock.p('This wallet treats a transaction as final after **$confirmations confirmations**. Until then it shows as **Confirming**, and received outputs cannot be spent yet. The number is fixed.'),
+        HelpBlock.p('This wallet treats a transaction as final after **$confirmations confirmations**. Until then it shows as **Confirming**, and received outputs cannot be spent yet. The number is a setting: 6 by default, any count from 1 to 30. Fewer confirmations are faster but give less protection against chain reorganisations.'),
         const HelpBlock.p('Taking longer than usual? The wallet sees new blocks only through its node: check that the node is synced.'),
       ],
       id: HelpId.confirmations,
@@ -304,7 +325,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('On many blockchains anyone can look up an address and see its balance and history. Epic Cash is different:'),
         HelpBlock.ul(['**No addresses on the blockchain.** The Epicbox address only tells Epicbox where to deliver messages. It is never written on the blockchain.', '**No amounts on the blockchain.** Amounts are hidden with cryptography, and the network can still check that no coins were created out of nothing.', '**Notes stay off the blockchain.** A message added to a send goes only to the other wallet. Contacts and wallet names stay on $device.']),
-        const HelpBlock.p('What is not hidden: the node and the Epicbox server see the wallet\'s IP address, and a public node can see which outputs the wallet asks about. Tor or a VPN hides the IP address.'),
+        HelpBlock.p('What is not hidden: the node and the Epicbox server see the wallet’s IP address, and a public node can see which outputs the wallet asks about. ${tor ? 'Tor or a VPN' : 'A VPN'} hides the IP address.'),
       ],
       id: HelpId.privacy,
     ),
@@ -378,9 +399,9 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         HelpBlock.p('**To restore** on a new ${phone ? 'phone' : 'computer'} or after a loss: open $restorePlace, enter the words and choose ${phone ? 'a PIN' : 'a password'}. When the wallet opens, it scans the blockchain for its outputs. The balance appears after that first scan; the payments it finds are labelled **Restored**.'),
         HelpBlock.p('**What a restore cannot bring back:** what was never on the blockchain, such as who paid what, notes and labels, contacts, invoices, settings and wallet names. A wallet data file keeps them: $historyBackupPlace.${phone ? ' Keep the file outside the phone, for example in email or cloud storage.' : ''}'),
         const HelpBlock.p('**The wallet data file is not the recovery phrase.** It holds no words and cannot restore the wallet on its own. To restore: enter the recovery phrase first, then import the file; the wallet offers that right after the restore.'),
-        HelpBlock.p('**Balance looks wrong?** Run $recheckPlace. It reads the whole blockchain again for this wallet\'s outputs.'),
+        HelpBlock.p('**Balance looks wrong?** Run $recheckPlace. It reads the whole blockchain again for this wallet’s outputs.'),
         if (!phone)
-          const HelpBlock.p('**The wallet\'s files** are in [[Settings › This wallet › Wallet folder]]. Keep the recovery phrase even with a copy of them: it works when the files are lost.'),
+          const HelpBlock.p('**The wallet’s files** are in [[Settings › This wallet › Wallet folder]]. Keep the recovery phrase even with a copy of them: it works when the files are lost.'),
       ],
       id: HelpId.backup,
     ),
@@ -405,11 +426,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('The wallet needs a node to read the blockchain (the balance and confirmations) and to post transactions to the network.'),
         if (phone)
-          const HelpBlock.p('A **public node** is one of the nodes others run. It works right away. Whoever runs it can see the wallet\'s IP address and which outputs it asks about; Tor hides the address.')
+          HelpBlock.p('A **public node** is one of the nodes others run. It works right away. Whoever runs it can see the wallet’s IP address and which outputs it asks about${tor ? '; Tor hides the address' : ''}.')
         else
-          const HelpBlock.ul(['**Public node** (the default): one of the public nodes others run. It works right away. Whoever runs it can see the wallet\'s IP address and which outputs it asks about.', '**Local node**: runs on this computer. It first downloads the whole blockchain, which takes a while and needs disk space, and then it is yours. While it syncs, the wallet uses a public node.']),
+          const HelpBlock.ul(['**Public node** (the default): one of the public nodes others run. It works right away. Whoever runs it can see the wallet’s IP address and which outputs it asks about.', '**Local node**: runs on this computer. It first downloads the whole blockchain, which takes a while and needs disk space, and then it is yours. While it syncs, the wallet uses a public node.']),
         if (phone)
-          HelpBlock.p('Change it by tapping the Node row on the Wallet tab, or under $nodePlace: the nodes are listed with their state. Tap one to switch to it at once, or type an address to filter the list or add a node. Sending needs a synced node; **Behind** or **Not responding** means pick another.')
+          HelpBlock.p('Change it by tapping the node icon on the Wallet tab, or under $nodePlace: the nodes are listed with their state. Tap one to switch to it at once, or type an address to filter the list or add a node. Sending needs a synced node; **Behind** or **Not responding** means pick another.')
         else
           HelpBlock.p('Change it in $nodePlace: the nodes are listed with their state. Click one to switch to it at once, or type an address to filter the list or add a node. Sending needs a synced node; if the node falls behind, the wallet offers another one.'),
       ],
@@ -420,10 +441,10 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Epicbox',
       'Epicbox delivers transactions between wallets and holds them while the other wallet is offline.',
       [
-        const HelpBlock.p('Both wallets take part in every transaction, so their messages need a meeting point. An Epicbox server is that meeting point: it holds a payment sent to this wallet until the wallet comes online, and carries the wallet\'s answer back. The messages are encrypted, and Epicbox cannot spend the coins.'),
-        const HelpBlock.p('The Epicbox address is the wallet\'s public key, then **@** and the name of its Epicbox server.'),
+        const HelpBlock.p('Both wallets take part in every transaction, so their messages need a meeting point. An Epicbox server is that meeting point: it holds a payment sent to this wallet until the wallet comes online, and carries the wallet’s answer back. The messages are encrypted, and Epicbox cannot spend the coins.'),
+        const HelpBlock.p('The Epicbox address is the wallet’s public key, then **@** and the name of its Epicbox server.'),
         if (phone)
-          HelpBlock.p('The server is set by tapping the Epicbox row on the Wallet tab, or under $epicboxPlace: the servers are listed with their state. Tap one and confirm, or type an address to filter the list or add a server. Choosing another server changes the part after @, so give the new address to the people who pay. Other Epic Cash wallets use Epicbox too; two wallets can use different servers.')
+          HelpBlock.p('The server is set by tapping the Epicbox icon on the Wallet tab, or under $epicboxPlace: the servers are listed with their state. Tap one and confirm, or type an address to filter the list or add a server. Choosing another server changes the part after @, so give the new address to the people who pay. Other Epic Cash wallets use Epicbox too; two wallets can use different servers.')
         else
           HelpBlock.p('The server is set under $epicboxPlace: the servers are listed with their state. Click one and confirm, or type an address to filter the list or add a server. Choosing another server changes the part after @, so give the new address to the people who pay. Other Epic Cash wallets use Epicbox too; two wallets can use different servers.'),
       ],
@@ -433,13 +454,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       HelpTopic(
         'network',
         'Tor',
-        'One switch routes the wallet\'s connections through Tor and gives it a .onion address. Slower, more private. Off by default.',
+        'One switch routes the wallet’s connections through Tor and gives it a .onion address. Slower, more private. Off by default.',
         [
-          HelpBlock.p('Tor hides the wallet\'s IP address from the servers it talks to. With the switch on, under $torPlace, the Epicbox connection goes through Tor, a send to a .onion address goes through Tor, and the wallet has a Tor address of its own (it ends in .onion) that other wallets can pay straight to.'),
+          HelpBlock.p('Tor hides the wallet’s IP address from the servers it talks to. With the switch on, under $torPlace, the Epicbox connection goes through Tor, a send to a .onion address goes through Tor, and the wallet has a Tor address of its own (it ends in .onion) that other wallets can pay straight to.'),
           const HelpBlock.ul([
             'Nothing the wallet uses changes: the same node, the same Epicbox server, the same address.',
             'A Link send to an onion address goes through Tor. Send marks each send with how it goes.',
-            'Push notifications are off while Tor is on.',
             'Slower than Epicbox without Tor. Tor is blocked in some countries; there it does not connect.',
             'Receiving at the .onion address works while the app is open; Epicbox keeps working beside it.',
             'With Tor only in Advanced the switch stays on and cannot be turned off.',
@@ -452,7 +472,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       const HelpTopic(
         'network',
         'Tor',
-        'Slower and more private: one switch routes the wallet\'s connections through Tor, with no ports to open. Off by default.',
+        'Slower and more private: one switch routes the wallet’s connections through Tor, with no ports to open. Off by default.',
         [
           HelpBlock.p('With Tor on, the connection to the Epicbox server goes through Tor, and the wallet has a Tor address (it ends in .onion) that other wallets can pay straight to, from anywhere, with nothing to forward on the router. Turning Tor on does not change the addresses you share.'),
           HelpBlock.ul([
@@ -470,17 +490,20 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     HelpTopic(
       'network',
       'Network modes',
-      'Standard connects directly. Tor only never does. Offline uses nothing beyond $device and the local network.',
+      tor
+          ? 'Standard connects directly. Tor only never does. Offline uses nothing beyond $device and the local network.'
+          : 'Standard connects directly. Offline uses nothing beyond $device and the local network.',
       [
         const HelpBlock.p('How the wallet reaches the network is one choice on the **Advanced** page in Settings, under Network.'),
         HelpBlock.ul([
-          '**Standard**: connects directly. Tor is the switch under $torPlace.',
-          '**Tor only**: Tor is always on and its switch is locked. Nothing goes over the open internet. While Tor starts or has failed, the wallet says **Waiting for Tor** and whatever needs the network waits, with the reason on the disabled action. ${phone ? 'Notifications are off, because signing up for them would reveal this phone.' : 'HTTP receiving is off, because a plain address would reveal this computer.'}',
-          '**Offline**: no Epicbox, no Link beyond local addresses, ${phone ? 'no notifications' : 'no Tor'}, no status checks. The balance and history stay as last seen. ${phone ? '**Direct · QR Payment** and **Direct · File Transfer**' : '**Direct · File Transfer**'} still work: they use the node in use to read the chain and post, a public one too, and the screen says so. For the most privacy, use a node on ${phone ? 'the local network' : 'this computer or the local network'}: then the balance refreshes${phone ? '' : ', Link · HTTP receives over the local network with HTTP receiving set to **From the internet**,'} and Recheck balance runs as well.',
+          tor ? '**Standard**: connects directly. Tor is the switch under $torPlace.' : '**Standard**: connects directly.',
+          if (tor)
+            '**Tor only**: Tor is always on and its switch is locked. Nothing goes over the open internet. While Tor starts or has failed, the wallet says **Waiting for Tor** and whatever needs the network waits, with the reason on the disabled action.${phone ? '' : ' HTTP receiving is off, because a plain address would reveal this computer.'}',
+          '**Offline**: no Epicbox, no Link beyond local addresses, ${!phone && tor ? 'no Tor, ' : ''}no status checks. The balance and history stay as last seen. ${phone ? '**Direct · QR Payment** and **Direct · File Transfer**' : '**Direct · File Transfer**'} still work: they use the node in use to read the chain and post, a public one too, and the screen says so. For the most privacy, use a node on ${phone ? 'the local network' : 'this computer or the local network'}: then the balance refreshes${phone ? '' : ', Link · HTTP receives over the local network with HTTP receiving set to **From the internet**,'} and Recheck balance runs as well.',
         ]),
         const HelpBlock.p('In Offline, give the node by its IP address, for example **192.168.1.20:3413**. Names are not looked up.'),
-        if (!phone) const HelpBlock.p('The built-in node\'s own peers are the node\'s setting, not the mode\'s.'),
-        HelpBlock.p('${phone ? 'Home' : 'The sidebar'} says when the wallet is offline or waiting for Tor. Setting the mode back to **Standard** brings everything back.'),
+        if (!phone) const HelpBlock.p('The built-in node’s own peers are the node’s setting, not the mode’s.'),
+        HelpBlock.p('${phone ? 'Home' : 'The sidebar'} says when the wallet is offline${tor ? ' or waiting for Tor' : ''}. Setting the mode back to **Standard** brings everything back.'),
       ],
       id: HelpId.modes,
     ),
@@ -492,7 +515,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         const HelpBlock.p('**Advanced** is a page in Settings for the parts most people never need. Everything on it is off to begin with, so the wallet stays simple. A switch adds its part where it belongs, and **Hide everything again** switches them all off.'),
         HelpBlock.ul([
           '**Outputs**: the Outputs page, with the coins the balance is made of and what you can do with them.',
-          '**Technical details**: slate ID, kernel, commitments and block height on a ${phone ? 'payment\'s details' : 'transaction'}. Without it, the **More** link on a transaction shows them once.',
+          '**Technical details**: slate ID, kernel, commitments and block height on a ${phone ? 'payment’s details' : 'transaction'}. Without it, the **More** link on a transaction shows them once.',
           if (phone)
             '**Send options**: Strategy and Split change, in [[Settings › Transactions]]: which outputs a send spends, and whether its change is split.'
           else
@@ -502,12 +525,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
             '**Recheck from a height**: lets Recheck balance start from a block height or a date instead of the first block. Restore always offers the choice.'
           else
             '**Recheck from a height**: lets Recheck balance also drop unconfirmed transactions. Restore offers a start block to everyone.',
-          if (!phone) '**Built-in node**: lets this computer run its own node: the This computer option under Node, and Start node on Overview.',
+          if (!phone) '**Built-in node**: lets this computer run its own node: Local node under $nodePlace.',
           if (!phone) '**Logs**: the Logs group in Help, to open the log folder or clear the logs. Report a problem attaches the log either way.',
         ]),
-        HelpBlock.p('**Node failover** is on by default. When your node has not answered for 30 seconds, the wallet moves to the next working node in your list, for this session only: your own node stays saved, and the wallet is back on it at the next start, or as soon as you pick a node yourself. It never moves in Offline mode${phone ? '' : ' or away from a node on this computer'}, and with Tor only it moves only to a node reachable over Tor.'),
+        HelpBlock.p('**Node failover** is on by default. When your node has not answered for 30 seconds, the wallet moves to the next working node in your list, for this session only: your own node stays saved, and the wallet is back on it at the next start, or as soon as you pick a node yourself. It never moves in Offline mode${phone ? '' : ' or away from a node on this computer'}${tor ? ', and with Tor only it moves only to a node reachable over Tor' : ''}.'),
+        const HelpBlock.p('**Confirmations** sets how many blocks a received payment waits before its outputs can be spent: 6 by default, any count from 1 to 30. Fewer confirmations are faster but give less protection against chain reorganisations.'),
         const HelpBlock.p('**Experimental** holds **Pairing** and **Invoices**, both off to begin with. Pairing adds Pair and paired contacts; Invoices adds requests and invoices between paired contacts and needs Pairing. Off, they are hidden and nothing is checked for them; pairings already made stay saved and come back when the switch is on again.'),
-        if (phone) const HelpBlock.p('**Notifications** (experimental) is the last switch on the page. It tells you when a payment or an invoice arrives while the app is closed, and it is off while Tor is on.'),
         const HelpBlock.p('The same page sets the network mode: see "Network modes".'),
       ],
       id: HelpId.advanced,
@@ -515,35 +538,51 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     HelpTopic(
       'trouble',
       'Troubleshooting',
-      'Most problems are a node still syncing, a recipient who has not answered yet, or a busy port.',
+      phone
+          ? 'Most problems are a node still syncing or a recipient who has not answered yet.'
+          : 'Most problems are a node still syncing, a recipient who has not answered yet, or a busy port.',
       [
         if (phone)
-          const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or tap the Node row on the Wallet tab and choose another node.')
+          const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or tap the node icon on the Wallet tab and choose another node.')
         else
           const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or choose another node under [[Settings › Node]].'),
         if (phone)
-          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox row on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
+          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox icon on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
         else
           const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under [[Settings › Transactions]]. Meanwhile Direct · File Transfer works.'),
-        const HelpBlock.p('**A send says "Waiting for the recipient".** Their wallet has not answered yet. Ask them to open it. If they never will, cancel the send in Activity to unlock the outputs.'),
+        const HelpBlock.p('**A send says "Waiting for recipient".** Their wallet has not answered yet. Ask them to open it. If they never will, cancel the send in Activity to unlock the outputs.'),
         if (phone)
-          const HelpBlock.p('**A payment has not arrived.** Check on the Wallet tab that the node is synced and Epicbox is online. After a change of Epicbox server, the sender needs the new address. The sender\'s wallet also has to finish the transaction; then a few minutes for the confirmations.')
+          const HelpBlock.p('**A payment has not arrived.** Check the status icons on the Wallet tab: the node synced, Epicbox connected. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then a few minutes for the confirmations.')
         else
-          const HelpBlock.p('**A payment has not arrived.** Check on Receive that receiving is on and the node is synced. After a change of Epicbox server, the sender needs the new address. The sender\'s wallet also has to finish the transaction; then a few minutes for the confirmations.'),
-        if (phone)
+          const HelpBlock.p('**A payment has not arrived.** Check on Receive that receiving is on and the node is synced. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then a few minutes for the confirmations.'),
+        if (phone && tor)
           const HelpBlock.p('**Tor says "Not connected".** Tor could not reach its network. Press Retry under [[Settings › Privacy & network]], or turn Tor off; nothing goes out meanwhile.'),
-        if (!phone) ...const [
-          HelpBlock.p('**"Port 3415 is used by another program".** Another program, often another Epic wallet, uses the port for Link · HTTP payments. Close it, then press Try again on Receive. Epicbox, Link · Tor and Direct · File Transfer keep working meanwhile.'),
-          HelpBlock.p('**"Another Epic program is using this folder".** Another Epic wallet or node has the same files open. Close it and try again.'),
+        if (!phone) ...[
+          HelpBlock.p('**"Port 3415 is used by another program".** Another program, often another Epic wallet, uses the port for Link · HTTP payments. Close it, then press Try again on Receive. ${tor ? 'Epicbox, Link · Tor and Direct · File Transfer keep' : 'Epicbox and Direct · File Transfer keep'} working meanwhile.'),
+          const HelpBlock.p('**"Another Epic program is using this folder".** Another Epic wallet or node has the same files open. Close it and try again.'),
         ],
         if (phone)
           const HelpBlock.p('**Forgotten PIN.** Delete the wallet on the unlock screen and restore it from its recovery phrase with a new PIN. Without the phrase the EPIC cannot be recovered.')
         else
           const HelpBlock.p('**"Wrong password".** Check Caps Lock and the keyboard layout. A forgotten password: restore the wallet from its recovery phrase and choose a new one.'),
-        const HelpBlock.p('**An action is greyed out and says "Offline mode" or "Waiting for Tor".** Offline or Tor only is on in Advanced. Set the mode back to Standard there, or wait for Tor to connect.'),
+        HelpBlock.p(tor
+            ? '**An action is greyed out and says "Offline mode" or "Waiting for Tor".** Offline or Tor only is on in Advanced. Set the mode back to Standard there, or wait for Tor to connect.'
+            : '**An action is greyed out and says "Offline mode".** Offline is on in Advanced. Set the mode back to Standard there.'),
         HelpBlock.p('**The balance looks wrong.** Run $recheckPlace.'),
       ],
       id: HelpId.trouble,
+    ),
+    const HelpTopic(
+      'trouble',
+      'Payments by another wallet',
+      'Payments this wallet did not make or receive itself: the same recovery phrase is in use in another wallet.',
+      [
+        HelpBlock.p('A row called **Sent from another wallet** or **Received by another wallet** is a payment of another wallet that uses the same recovery phrase. The chain shows these coins spent or received, so this wallet lists it.'),
+        HelpBlock.p('The amount is what left this wallet after the change that came back, or what arrived. The other side and the fee are not known here.'),
+        HelpBlock.p('**If you use no other wallet with this phrase**, ask another node first: switch to another node and use Recheck balance. A node that leaves coins out of its answers can make them look spent. If they still show spent, someone else may have the recovery phrase: move the EPIC to a new wallet with a new phrase.'),
+        HelpBlock.p('**A send that fails with "The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet using your recovery phrase did."** was released. The wallet refreshes; send again once the balance is right.'),
+      ],
+      id: HelpId.otherWallet,
     ),
     HelpTopic(
       'trouble',
@@ -553,12 +592,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         const HelpBlock.h('Sending', anchor: HelpAnchor.sending),
         const HelpBlock.p('A payment you send waits for the other wallet to answer. While it waits, Cancel is certain: nothing can reach the network without your wallet, and the coins are yours again at once. The other wallet may still show the payment as waiting, but it cannot finish it.'),
         const HelpBlock.p('Once the answer is in, your wallet finishes the payment and posts it to the network in one step. A posted payment cannot be cancelled, undone or refunded; only the recipient can pay it back. If the network refused it, the wallet offers to post it again or to cancel. That cancel asks the network first and goes ahead only when the network does not have the payment.'),
-        const HelpBlock.p('A payment that stays unanswered cancels by itself after about a day (1,440 blocks), and the coins are free again. This holds for Epicbox, Link and Direct payments alike: Cancel is certain until the other side\'s answer is in your wallet.'),
+        const HelpBlock.p('A payment that stays unanswered cancels by itself after about a day (1,440 blocks), and the coins are free again. This holds for Epicbox, Link and Direct payments alike: Cancel is certain until the other side’s answer is in your wallet.'),
         HelpBlock.p('**A send looks stuck.** Usually the other wallet is offline. Wait, or cancel it in $cancelPlace and send again; a cancelled payment cannot go through later.'),
         const HelpBlock.h('Receiving', anchor: HelpAnchor.receiving),
-        const HelpBlock.p('When a payment arrives, your wallet answers at once, and nothing of yours is locked. From then on the sender\'s wallet finishes and posts it, usually within minutes, so Cancel stays out of the way for 15 minutes, and longer while the sender reports it posted.'),
-        const HelpBlock.p('After that, Cancel is a tidy-up for a payment the sender never posted. It is not certain: the wallet asks the network first and refuses when the payment is already there. A cancelled payment stays watched. If the sender posts it later, it arrives anyway and shows as received.'),
-        const HelpBlock.h('Requests (experimental)', anchor: HelpAnchor.requests),
+        const HelpBlock.p('When a payment arrives, your wallet answers at once, and nothing of yours is locked. From then on the sender’s wallet finishes and posts it, usually within minutes, so Cancel stays out of the way for 15 minutes, and longer while the sender reports it posted.'),
+        const HelpBlock.p('After that, Cancel clears a payment the sender never posted. It is not certain: the wallet asks the network first and refuses when the payment is already there. A cancelled payment stays watched. If the sender posts it later, it arrives anyway and shows as received.'),
+        const HelpBlock.h('Invoices (experimental)', anchor: HelpAnchor.requests),
         const HelpBlock.p('A request you sent holds no coins until it is paid. Withdraw it any time before then: the payer can no longer pay it, and nothing moves. A request nobody pays expires after 24 hours. A request shown as a QR code can be paid once; a second scan is refused, so nothing is paid twice.'),
         if (phone)
           const HelpBlock.p('A request you paid is the other way round: the other side holds your signed payment and finishes it. Cancel comes once its time runs out, about a day after you paid, or sooner when the other side withdraws it. Cancelling frees the coins here, but the other side could still post the payment until these coins are spent again.')
@@ -571,15 +610,15 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       const HelpTopic(
         'maintenance',
         'Clean up old wallet folders',
-        'Remove from list keeps the wallet\'s folder on disk. Delete it by hand, with the recovery phrase written down or the wallet no longer needed.',
+        'Remove from list keeps the wallet’s folder on disk. Delete it by hand, with the recovery phrase written down or the wallet no longer needed.',
         [
           HelpBlock.p('**Remove from list** in [[Settings › All wallets]] takes a wallet off the list but leaves its folder on disk, and the page offers it again under **Removed from list**. To be rid of the folder, delete it by hand.'),
           HelpBlock.p('**Deleting a wallet folder without its recovery phrase loses the EPIC in it.** Check the words first, or make sure the wallet is empty and no longer needed.'),
           HelpBlock.ol([
             'Open the data folder: the **Open folder** button next to [[Settings › This wallet › App files]], or **.epic_cash_desktop** in your home folder (on Windows **C:\\Users\\<name>\\.epic_cash_desktop**).',
-            'Open **wallets**. Each added wallet has a folder of its own, named by a long id; the first wallet\'s folder is named **mainnet**.',
-            'To tell them apart, open an id folder, then its **mainnet** folder, and read **WALLET.txt**: it gives the wallet\'s name.',
-            'Make sure you have that wallet\'s recovery phrase written down, or that it holds no EPIC you want to keep.',
+            'Open **wallets**. Each added wallet has its own folder, named by a long ID; the first wallet’s folder is **mainnet**.',
+            'To tell them apart, open an ID folder, then its **mainnet** folder, and read **WALLET.txt**: it gives the wallet’s name.',
+            'Make sure you have that wallet’s recovery phrase written down, or that it holds no EPIC you want to keep.',
             'Close Epic Cash Desktop.',
             'Delete that one id folder. Leave **mainnet**, **wallets.json** and everything else as it is.',
           ]),
@@ -587,6 +626,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         ],
         id: HelpId.cleanup,
       ),
+    ...deviceHelpTopics('en', phone: phone),
   ];
 }
 
@@ -649,7 +689,7 @@ String _phonePairingPlace(AppLocalizations l, String inner, String whole) {
   String link(List<String> words, String place) => '[[${words.join(' › ')}|$place]]';
   return switch (target) {
     'Invoices › Pay' => link([l.invoicesTitle, l.invoicesToPaySection], 'Invoices › To pay'),
-    'Settings › Invoices' => link([l.settingsTitle, l.settingsSectionWallet, l.settingsInvoices], 'Settings › Wallet › Invoices'),
+    'Settings › Invoices' => link([l.settingsTitle, l.settingsSectionWallet, l.settingsInvoices], 'Settings › This wallet › Invoices'),
     _ => whole,
   };
 }

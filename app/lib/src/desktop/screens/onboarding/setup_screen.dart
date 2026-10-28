@@ -356,7 +356,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 alignment: Alignment.centerLeft,
                 child: EButton.ghost(label: l.deskSetupBackToWallet, icon: EIcons.arrowLeft, tabStop: false, onPressed: nav.back),
               )
-            : Text(_first != null ? '${l.deskSetupSkipKeeps} ${l.deskSetupLaterNote}' : l.deskSetupLaterNote, style: ts.caption),
+            : (_first != null ? Text(l.deskSetupSkipKeeps, style: ts.caption) : null),
         actions: [
           // A first run can be left from the start: the defaults stay, Settings changes them (R11).
           if (_first != null) EButton.ghost(key: const ValueKey('setup-skip'), label: l.deskSetupSkip, tabStop: false, onPressed: _busy || _checking ? null : _skip),
@@ -406,6 +406,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       source: nodeSource(nodes ?? const [], removedNodes: ref.watch(settingsPrefsProvider).removedNodes, inUse: st.status?.node.url ?? _currentNode),
       listNote: nodeListNoteText(l),
       chooseOnly: true,
+      keepBelow: Ctl.md + Sp.x8,
       openInitially: _demo?.listOpen ?? false,
       onChoose: (v) async => setState(() {
         _picked = true;
@@ -448,7 +449,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final api = ref.read(deskApiProvider);
     final r = await api.checkNode(url);
     if (r.health == ServiceHealth.down) return l.deskSlNodeNoAnswer;
-    if (r.health == ServiceHealth.checking) return l.deskSlTorWait;
+    if (r.health == ServiceHealth.checking) return DeskFeatures.tor ? l.deskSlTorWait : l.deskSlNodeNoAnswer;
     await api.addNode(NodeServer(url: url, label: r.label, health: r.health, latencyMs: r.latencyMs, height: r.height, version: r.version, own: true));
     return null;
   }
@@ -461,7 +462,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     try {
       return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
     } on ProbeNotRun {
-      return l.deskSlTorWait;
+      return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
     }
   }
 
@@ -508,6 +509,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 servers: [...rows, if (row == null) PanelServer.bare(ServerKind.relay, _relay)],
                 source: relaySource(boxes ?? const [], inUse: _relay),
                 chooseOnly: true,
+                keepBelow: Ctl.md + Sp.x8,
                 openInitially: _demo?.listOpen ?? false,
                 onChoose: (v) async => setState(() => _relay = v),
                 onTest: _testRelay,

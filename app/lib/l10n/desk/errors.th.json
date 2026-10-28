@@ -46,7 +46,7 @@
   "deskErrEnterPassword": "ใส่รหัสผ่าน",
   "deskErrFolderNotFound": "ไม่พบโฟลเดอร์กระเป๋าเงิน",
   "deskErrAlreadyHere": "มีกระเป๋าเงินนี้อยู่แล้ว: {name}",
-  "deskErrTestNet": "กระเป๋าเงินของเครือข่ายทดสอบ นำเข้าได้เฉพาะกระเป๋าเงิน Mainnet",
+  "deskErrTestNet": "กระเป๋าเงิน Floonet: นำเข้าได้เฉพาะกระเป๋าเงินเครือข่ายหลัก",
   "deskErrWalletInApp": "กระเป๋าเงินนี้อยู่ในแอปแล้ว",
   "deskErrWalletNotFoundSearch": "ไม่พบกระเป๋าเงิน ค้นหาอีกครั้ง",
   "deskErrEnterOldPassword": "ใส่รหัสผ่านเดิม",
@@ -107,7 +107,7 @@
   "deskTorLineReady": "พร้อม",
   "deskTorLineSendsWork": "{problem} การส่งใช้ได้",
   "deskTorLinePublishing": "กำลังเผยแพร่ที่อยู่ onion…",
-  "deskTorLineConnecting": "กำลังเชื่อมต่อ Tor… {percent} %",
+  "deskTorLineConnecting": "กำลังเชื่อมต่อ Tor… {percent}%",
   "deskErrHistOtherWallet": "ข้อมูลของกระเป๋าเงินอื่น",
   "deskErrHistOtherChain": "เครือข่ายไม่ตรง",
   "deskErrHistNotOurs": "ไม่ใช่ไฟล์ข้อมูลกระเป๋าเงิน",
@@ -129,7 +129,7 @@
   "deskDataHttpPort": "พอร์ตต้องอยู่ระหว่าง 1 ถึง 65535",
   "deskDataUpdTimeout": "เซิร์ฟเวอร์อัปเดตไม่ตอบ",
   "deskDataUpdUnreachable": "เชื่อมต่อเซิร์ฟเวอร์อัปเดตไม่ได้",
-  "deskDataUpdStatus": "เซิร์ฟเวอร์อัปเดตตอบกลับ {status}",
+  "deskDataUpdStatus": "เซิร์ฟเวอร์อัปเดตผิดพลาด ({status})",
   "deskDataUpdNone": "ยังไม่มีข้อมูลอัปเดตสำหรับเดสก์ท็อป",
   "deskErrSecretProtect": "Windows ป้องกันข้อมูลลับของกระเป๋าเงินไม่ได้ (DPAPI ปฏิเสธ) จึงไม่ได้บันทึกอะไร ลงชื่อเข้าใช้ Windows ด้วยบัญชีของคุณเองและรหัสผ่านของบัญชีนั้น ไม่ใช่ผ่านเซสชันระยะไกลหรือเซสชันบริการ แล้วลองอีกครั้ง",
   "deskErrOldLinks": "โฟลเดอร์ของกระเป๋าเงินนี้มีลิงก์อยู่ จึงไม่นำเข้า กู้คืนจากวลีกู้คืนแทน",
@@ -139,5 +139,7 @@
   "deskErrNothingToConsolidate": "ไม่มีอะไรให้รวม: มีเอาต์พุตที่ใช้ได้น้อยกว่าสองรายการ",
   "deskErrTxNotFound": "ไม่พบธุรกรรม",
   "deskErrNotDeliveredRelay": "ส่งไม่ถึง: {relay} ไม่ตอบสนอง รายการรออยู่ในประวัติ ยกเลิกที่นั่นเพื่อปลดล็อกยอดเงิน",
-  "deskErrRelayNoAnswer": "{relay} ไม่ตอบสนอง"
+  "deskErrRelayNoAnswer": "{relay} ไม่ตอบสนอง",
+  "deskErrInputsSpentElsewhere": "โหนดแสดงว่าเหรียญเหล่านี้ถูกใช้ไปแล้ว และกระเป๋าเงินนี้ไม่ได้ใช้ เป็นไปได้มากว่ากระเป๋าเงินอื่นที่ใช้วลีกู้คืนของคุณใช้ไป",
+  "deskErrMacKeychain": "macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ในพวงกุญแจ ปิด Epic Cash Desktop แล้วเปิดใหม่ เมื่อ macOS ถาม ให้ป้อนรหัสผ่านเข้าสู่ระบบ Mac แล้วเลือก \"อนุญาตเสมอ\""
 }

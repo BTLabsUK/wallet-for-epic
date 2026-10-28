@@ -5,6 +5,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../../devices/device_model.dart' show DeviceBook;
+import '../../devices/device_service.dart' show DeviceHost;
 import '../../pairing_api.dart';
 import '../../server_list.dart' show ServerList;
 
@@ -206,6 +208,16 @@ abstract interface class DeskWalletApi {
 
   /// Keeps the open wallet's Outputs choices; Send uses them from its next estimate.
   Future<void> saveOutputPrefs(OutputPrefs prefs);
+
+  /// The open wallet's minimum confirmations: blocks a received or change output waits before
+  /// it counts as spendable (1–30, default [defaultMinimumConfirmations]); the core keeps it
+  /// per wallet.
+  Future<int> minimumConfirmations();
+
+  /// Stores [count] (1–30) as the open wallet's minimum confirmations. The balance, outputs and
+  /// transactions are counted again at once and [changes] fires; out of range throws a
+  /// [DeskError].
+  Future<void> setMinimumConfirmations(int count);
 
   // Outputs (the Outputs page). A split and a consolidate are normal
   // network transactions to the wallet itself; each spends every spendable output, so the
@@ -453,4 +465,14 @@ abstract interface class DeskWalletApi {
   /// Pairing (RFC 0002) of the open wallet: [PairingApi.supported] false while locked or on a
   /// core without it. The types are the core's (`models.dart`), shared with the phone.
   PairingApi get pairing;
+
+  /// What linked devices (`devices/`) need from the open wallet: its pairing engine, outputs,
+  /// history and the coins every send leaves out; null while locked. [online] says whether the
+  /// channel may reach the servers now.
+  DeviceHost? deviceHost({required bool Function() online});
+
+  /// Where the wallet reads the book of linked devices from, or null for none: the history
+  /// merges the other devices' payments ([mergeDeviceHistory]) and the balance and the outputs
+  /// show the coins they hold as locked. [DeskController.reloadWallet] reads them again.
+  void useDevices(DeviceBook? Function()? book);
 }

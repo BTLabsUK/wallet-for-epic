@@ -46,7 +46,7 @@
   "deskErrEnterPassword": "Geben Sie das Passwort ein",
   "deskErrFolderNotFound": "Wallet-Ordner nicht gefunden",
   "deskErrAlreadyHere": "Diese Wallet ist schon vorhanden: {name}",
-  "deskErrTestNet": "Wallet im Testnetzwerk. Nur Mainnet-Wallets lassen sich importieren.",
+  "deskErrTestNet": "Floonet-Wallet: Nur Mainnet-Wallets lassen sich importieren.",
   "deskErrWalletInApp": "Diese Wallet ist bereits in der App.",
   "deskErrWalletNotFoundSearch": "Wallet nicht gefunden. Suchen Sie erneut.",
   "deskErrEnterOldPassword": "Geben Sie das alte Passwort ein",
@@ -129,7 +129,7 @@
   "deskDataHttpPort": "Port muss zwischen 1 und 65535 liegen",
   "deskDataUpdTimeout": "Der Update-Server hat nicht geantwortet.",
   "deskDataUpdUnreachable": "Der Update-Server war nicht erreichbar.",
-  "deskDataUpdStatus": "Der Update-Server hat mit {status} geantwortet.",
+  "deskDataUpdStatus": "Fehler des Update-Servers ({status}).",
   "deskDataUpdNone": "Für die Desktop-App sind noch keine Update-Informationen veröffentlicht.",
   "deskErrSecretProtect": "Windows konnte die Geheimnisse der Wallet nicht schützen (DPAPI hat abgelehnt), daher wurde nichts gespeichert. Melden Sie sich mit Ihrem eigenen Konto und dessen Passwort bei Windows an, nicht über eine Remote- oder Dienstsitzung, und versuchen Sie es erneut.",
   "deskErrOldLinks": "Der Ordner dieser Wallet enthält Verknüpfungen und wird deshalb nicht importiert. Stellen Sie die Wallet mit der Wiederherstellungsphrase wieder her.",
@@ -139,5 +139,7 @@
   "deskErrNothingToConsolidate": "Nichts zum Zusammenführen: weniger als zwei verfügbare Outputs.",
   "deskErrTxNotFound": "Transaktion nicht gefunden",
   "deskErrNotDeliveredRelay": "Nicht zugestellt: {relay} hat nicht geantwortet. Die Zahlung wartet unter Aktivität; stornieren Sie sie dort, um den Betrag freizugeben.",
-  "deskErrRelayNoAnswer": "{relay} hat nicht geantwortet."
+  "deskErrRelayNoAnswer": "{relay} hat nicht geantwortet.",
+  "deskErrInputsSpentElsewhere": "Der Node zeigt diese Coins schon als ausgegeben, und diese Wallet hat sie nicht ausgegeben. Wahrscheinlich hat das eine andere Wallet mit Ihrer Wiederherstellungsphrase getan.",
+  "deskErrMacKeychain": "macOS hat der App nicht erlaubt, ihre gespeicherten Daten im Schlüsselbund zu lesen. Beenden Sie Epic Cash Desktop und öffnen Sie es erneut; wenn macOS fragt, geben Sie Ihr Mac-Anmeldepasswort ein und wählen Sie „Immer erlauben“."
 }

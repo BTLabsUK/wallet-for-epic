@@ -44,6 +44,10 @@ Future<void> _receiveOffered(ProviderContainer c, BuildContext _) async {
   await c.read(deskProvider.notifier).refresh();
 }
 
+/// Anna's or the pool's contact deleted: their payments show Add to contacts.
+Future<void> _forgetAnna(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c1');
+Future<void> _forgetPool(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c2');
+
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
 final List<DeskShot> walletShots = [
@@ -75,6 +79,10 @@ final List<DeskShot> walletShots = [
     arg: ActivityArgs(query: 'zzz'),
   ),
   const DeskShot(id: '12d-tx-detail-mining', title: 'Transaction detail, mining reward', route: DeskRoute.activity, arg: 101),
+  // The chain check: coins another wallet on this recovery phrase spent or received.
+  const DeskShot(id: '11k-activity-other-wallet', title: 'Activity, sent from and received by another wallet', route: DeskRoute.activity),
+  const DeskShot(id: '12k-tx-detail-sent-other-wallet', title: 'Transaction detail, sent from another wallet', route: DeskRoute.activity, arg: 107),
+  const DeskShot(id: '12l-tx-detail-received-other-wallet', title: 'Transaction detail, received by another wallet', route: DeskRoute.activity, arg: 108),
   const DeskShot(id: '12e-tx-detail-restored', title: 'Transaction detail, restored', route: DeskRoute.activity, arg: 102),
   const DeskShot(id: '12f-tx-detail-found-by-scan', title: 'Transaction detail, found by a balance recheck', route: DeskRoute.activity, arg: 103),
   const DeskShot(id: '12g-tx-detail-from-backup', title: 'Transaction detail, from a history backup', route: DeskRoute.activity, arg: -106),
@@ -98,6 +106,16 @@ final List<DeskShot> walletShots = [
   ),
   const DeskShot(id: '12j-tx-detail-restored-details', title: 'Transaction detail, restored with details', route: DeskRoute.activity, arg: 103),
   DeskShot(id: '11j-activity-sender-posted', title: 'Activity, an incoming payment whose sender reports it posted', route: DeskRoute.activity, arg: const ActivityArgs(), prepare: _senderPosted),
+  DeskShot(id: '12n-tx-detail-add-contact', title: 'Transaction detail, a confirmed send to an address no contact has: Sent to, Add to contacts', route: DeskRoute.activity, arg: 28, prepare: _forgetAnna),
+  const DeskShot(id: '12p-tx-detail-sent-contact', title: 'Transaction detail, a confirmed send to a saved contact (name shown)', route: DeskRoute.activity, arg: 31),
+  DeskShot(id: '12o-tx-detail-add-contact-received', title: 'Transaction detail, a confirmed receive from an address no contact has: Received from, Add to contacts', route: DeskRoute.activity, arg: 27, prepare: _forgetPool),
+  DeskShot(
+    id: '37c-add-contact-from-tx',
+    title: 'New contact from a payment, its address filled in',
+    route: DeskRoute.contacts,
+    arg: const ContactsArgs(adding: true, address: 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com', fromTx: 28),
+    prepare: _forgetAnna,
+  ),
   DeskShot(
     id: '12k-tx-detail-sender-posted',
     title: 'Transaction detail, the sender reports it posted',
@@ -129,7 +147,7 @@ final List<DeskShot> walletShots = [
   ),
   DeskShot(id: '35d-dlg-tx-details-add', title: 'Add details to a restored payment', route: DeskRoute.activity, arg: 102, dialog: (c) => showTxDetailsDialog(c, _tx(c, 102))),
   DeskShot(id: '35e-dlg-tx-details-edit', title: 'Edit details of a restored payment', route: DeskRoute.activity, arg: 103, dialog: (c) => showTxDetailsDialog(c, _tx(c, 103))),
-  const DeskShot(id: '12-tx-detail', title: 'Transaction detail', route: DeskRoute.activity, arg: 36),
+  const DeskShot(id: '12-tx-detail', title: 'Transaction detail, a confirmed receive from a saved contact (name shown)', route: DeskRoute.activity, arg: 36),
   const DeskShot(id: '12b-tx-detail-file', title: 'Transaction detail, file send', route: DeskRoute.activity, arg: 38),
   // Tall, so the Cancel row with its quiet line and Help link is in the picture.
   const DeskShot(id: '12n-tx-detail-send-cancel', title: 'Transaction detail, a waiting send: Cancel with its quiet line', route: DeskRoute.activity, arg: 38, height: 1150),

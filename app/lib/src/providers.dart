@@ -27,6 +27,8 @@ import 'wallet_service.dart';
 export 'models.dart' show defaultMinimumConfirmations;
 import 'phrase_clipboard.dart';
 import 'pairing_providers.dart' show invoiceSessionProvider;
+import 'devices/device_service.dart' show DeviceSyncTrigger;
+import 'devices/phone_devices.dart' show deviceServiceProvider;
 
 final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
 
@@ -332,9 +334,12 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     if (!offline && shown != null && identical(shown.session, session)) {
       return _refreshed(session);
     }
-    final summary = await session.summary(
-      refresh: false,
-      minimumConfirmations: ref.read(minimumConfirmationsProvider),
+    final summary = await _withHeld(
+      session,
+      await session.summary(
+        refresh: false,
+        minimumConfirmations: ref.read(minimumConfirmationsProvider),
+      ),
     );
     final transactions = await session.transactions(refresh: false);
     if (offline) {
@@ -348,6 +353,34 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       transactions: transactions,
       syncing: true,
       session: session,
+    );
+  }
+
+  /// [summary] with the coins a linked device is spending ([WalletSession.heldOutputs]) moved
+  /// from spendable to locked: the core can spend them, but this wallet holds them back.
+  Future<WalletSummary> _withHeld(WalletSession session, WalletSummary summary) async {
+    final held = session.heldOutputs;
+    if (held.isEmpty) return summary;
+    BigInt value;
+    try {
+      value = (await session.outputs())
+          .where((o) => o.status == WalletOutputStatus.unspent && o.category == OutputCategory.spendable && held.contains(o.commitment))
+          .fold(BigInt.zero, (sum, o) => sum + o.value);
+    } catch (error) {
+      logWarn('home', 'held coins not read: ${error.runtimeType}');
+      return summary;
+    }
+    if (value == BigInt.zero) return summary;
+    return WalletSummary(
+      lastConfirmedHeight: summary.lastConfirmedHeight,
+      minimumConfirmations: summary.minimumConfirmations,
+      total: summary.total,
+      spendable: summary.spendable - value,
+      awaitingConfirmation: summary.awaitingConfirmation,
+      awaitingFinalization: summary.awaitingFinalization,
+      immature: summary.immature,
+      locked: summary.locked + value,
+      validatedWithNode: summary.validatedWithNode,
     );
   }
 
@@ -369,6 +402,10 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       if (ref.mounted) progress.report(null);
     }
     if (summary == null) throw StateError('Refresh ended without balances');
+    summary = await _withHeld(session, summary);
+    // A refresh reads the linked devices' notices too, and sweeps their holds against
+    // the chain just read.
+    unawaited(ref.read(deviceServiceProvider)?.sync(DeviceSyncTrigger.refresh));
     final transactions = await session.transactions(refresh: false);
     ref.read(blockWatchProvider).saw(transactions, summary.lastConfirmedHeight, now: ref.read(clockProvider)());
     // Heights and dates for history rows come afterwards, so they never hold up the balance.
@@ -499,6 +536,28 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       HomeData(
         summary: now.summary,
         transactions: transactions,
+        syncing: now.syncing,
+        session: session,
+      ),
+    );
+  }
+  /// Reads the balance again from the wallet's own files, keeping the list, so a changed
+  /// minimum confirmations re-splits spendable and confirming at once, without the node.
+  /// Nothing while a load runs: that one reads the balance itself.
+  Future<void> resummarize() async {
+    final shown = state.value;
+    final session = shown?.session;
+    if (state.isLoading || shown == null || session == null) return;
+    final summary = await session.summary(
+      refresh: false,
+      minimumConfirmations: ref.read(minimumConfirmationsProvider),
+    );
+    if (!ref.mounted || state.isLoading || !identical(state.value?.session, session)) return;
+    final now = state.requireValue;
+    state = AsyncData(
+      HomeData(
+        summary: summary,
+        transactions: now.transactions,
         syncing: now.syncing,
         session: session,
       ),

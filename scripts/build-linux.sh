@@ -7,10 +7,12 @@
 # Env:   WFE_TARGET=lib/main_desktop.dart   entry point
 #        WFE_NODE_BIN=<path to epic>        bundle the built-in node's binary as usr/bin/bin/epic
 #        WFE_BUILD_LEPIC=0                  skip the LEPIC build (the mock build does not use it)
-#        WFE_TOR=0                          leave out the Tor bundle (tools/fetch-tor.sh, in by default)
+#        WFE_TOR=0                          the build without Tor (https://docs.btlabs.uk/developers/build/variants/): no Tor bundle
+#                                           (tools/fetch-tor.sh, in by default), --dart-define=WFE_TOR=false,
+#                                           and -notor in the AppImage's name
 #        LEPIC_REPO=../lepic                 where the pinned LEPIC commit is read from
 #        LEPIC_FLUTTER_REPO=~/lepic-flutter where the pinned lepic-flutter (package:lepic) commit is read from
-# Output: build-linux/EpicCashDesktop-<version>-x86_64.AppImage
+# Output: build-linux/EpicCashDesktop-<version>[-notor]-x86_64.AppImage
 # Caches: docker volumes wfe-linux-{pub,cargo,home,lepic-target} keep rebuilds fast.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,13 +26,17 @@ binding_src="${XDG_CACHE_HOME:-$HOME/.cache}/wfe-linux-build/lepic-flutter-$bind
 
 # LEPIC and the lepic-flutter binding at their pinned commits, exported to cache dirs outside the
 # repo, so the app's own (possibly stale) app/third_party clones are neither used nor touched.
-if [[ ! -f "$src/.exported" ]]; then
+# LEPIC is a git checkout, not an archive: its xtask records the commit and whether the tree is
+# clean in the SOURCE file beside the library (`git rev-parse HEAD`, `git status`), which the
+# binding's build hook checks against its lepic.rev. A checkout writes every file now, so the
+# shared target volume never sees a commit-time mtime older than its last build.
+if [[ ! -f "$src/.exported-git" ]]; then
   mkdir -p "$src"
-  # -m: files get the extraction time, not the commit time. The target volume is shared by
-  # every pin, so a commit-time mtime older than the last build would leave a crate stale.
-  git -C "$lepic_repo" archive "$rev" | tar -x -m -C "$src"
+  git -C "$src" init --quiet
+  git -C "$src" fetch --quiet "$lepic_repo" "$rev"
+  git -C "$src" checkout --quiet --force --detach FETCH_HEAD
   mkdir -p "$src/target"
-  touch "$src/.exported"
+  touch "$src/.exported-git"
 fi
 if [[ ! -f "$binding_src/.exported" ]]; then
   mkdir -p "$binding_src"
@@ -94,7 +100,7 @@ docker run --rm -v wfe-linux-lepic-target:/t -v wfe-linux-build:/b -v wfe-linux-
   chown "$(id -u):$(id -g)" /t /b /p /h
 docker run --rm --user "$(id -u):$(id -g)" \
   -e WFE_TARGET="${WFE_TARGET:-lib/main_desktop.dart}" -e WFE_BUILD_LEPIC="${WFE_BUILD_LEPIC:-1}" \
-  -e WFE_BUILD_ID="$build_id" -e WFE_BUILD_TAG="$build_tag" \
+  -e WFE_BUILD_ID="$build_id" -e WFE_BUILD_TAG="$build_tag" -e WFE_TOR="${WFE_TOR:-1}" \
   -v "$work:/work" \
   -v wfe-linux-build:/work/app/build \
   -v "$src:/work/app/third_party/lepic" \

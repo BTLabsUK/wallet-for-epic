@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
+import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/tor_location.dart';
@@ -21,6 +22,7 @@ import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
 import 'package:epic_wallet/src/ui/tor_ui.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -206,12 +208,18 @@ const _directOn = PaymentPrefs(linkTor: true);
 const _bothOn = PaymentPrefs(linkTor: true, linkHttp: true);
 
 void main() {
+  // Tor's own behaviour: nothing of it is in the build without Tor.
+  if (!torBuilt) {
+    test('Tor', () {}, skip: 'no Tor in this build');
+    return;
+  }
   group('tabs', () {
-    testWidgets('Epicbox and File by default; Link on adds Link', (
+    testWidgets('Epicbox, Link and File from the start; Link on fills the Link tab', (
       tester,
     ) async {
       final plain = _Harness();
       await plain.pump(tester);
+      // The Link tab stays whatever Settings says; off, it offers Turn on.
       expect(
         [
           for (final s in tester
@@ -219,8 +227,12 @@ void main() {
               .segments)
             s.value,
         ],
-        [ReceiveTab.epicbox, ReceiveTab.file],
+        [ReceiveTab.epicbox, ReceiveTab.direct, ReceiveTab.file],
       );
+      await plain.torTab(tester);
+      expect(find.byKey(receiveTurnOnHttpKey), findsOneWidget);
+      expect(find.byKey(receiveTurnOnLinkTorKey), findsOneWidget);
+      expect(find.byKey(receiveTorAddressKey), findsNothing);
       await tester.pumpWidget(const SizedBox());
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
@@ -291,10 +303,10 @@ void main() {
       final h = _Harness(payments: const PaymentPrefs(epicbox: false, linkTor: true));
       await h.pump(tester);
       expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);
-      expect(find.text('Senders use the Epicbox address meanwhile.'), findsNothing);
+      expect(find.text('Meanwhile, share the Epicbox address.'), findsNothing);
     });
 
-    testWidgets('no Link tab where the app has no Tor', (tester) async {
+    testWidgets('the Link tab stays where the app has no Tor: Link · HTTP is still a way', (tester) async {
       final h = _Harness(bundle: null);
       await h.pump(tester);
       expect(h.tor.phase, PhoneTorPhase.unavailable);
@@ -303,13 +315,13 @@ void main() {
       );
       expect(
         [for (final s in tabs.segments) s.value],
-        [ReceiveTab.epicbox, ReceiveTab.file],
+        [ReceiveTab.epicbox, ReceiveTab.direct, ReceiveTab.file],
       );
-      expect(find.text('Link'), findsNothing);
-      // A remembered Link choice falls back to Epicbox.
+      // Its page offers Link · HTTP only: no Tor to turn on.
       h.container.read(receiveTabProvider.notifier).choose(ReceiveTab.direct);
       await tester.pumpAndSettle();
-      expect(find.byKey(receiveAddressKey), findsOneWidget);
+      expect(find.byKey(receiveTurnOnHttpKey), findsOneWidget);
+      expect(find.byKey(receiveTurnOnLinkTorKey), findsNothing);
     });
   });
 
@@ -327,10 +339,10 @@ void main() {
       expect(tabsOf(tester), [ReceiveTab.epicbox, ReceiveTab.direct]);
     });
 
-    testWidgets('File off and nothing else: no choice at all', (tester) async {
+    testWidgets('File off and nothing else: Epicbox and the Link tab', (tester) async {
       final h = _Harness(payments: const PaymentPrefs(directFile: false));
       await h.pump(tester);
-      expect(find.byKey(receiveTabsKey), findsNothing);
+      expect(tabsOf(tester), [ReceiveTab.epicbox, ReceiveTab.direct]);
       expect(find.byKey(receiveAddressKey), findsOneWidget);
     });
 
@@ -392,7 +404,7 @@ void main() {
       await h.pump(tester);
       expect(find.byKey(receiveAddressKey), findsOneWidget);
       expect(
-        find.text("Can't receive this way while Offline mode is on."),
+        find.text('Cannot receive this way while Offline is on.'),
         findsOneWidget,
       );
     });
@@ -403,12 +415,12 @@ void main() {
       await h.torTab(tester);
       expect(find.byKey(receiveTorAddressKey), findsNothing);
       expect(find.byType(MarkedQr), findsNothing);
-      expect(find.text('Link · Tor receiving needs Tor.'), findsOneWidget);
+      expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
       expect(
-        find.text("Can't receive this way while Offline mode is on."),
+        find.text('Cannot receive this way while Offline is on.'),
         findsOneWidget,
       );
-      expect(find.text('Senders use the Epicbox address meanwhile.'), findsNothing);
+      expect(find.text('Meanwhile, share the Epicbox address.'), findsNothing);
       expect(find.byKey(receiveTurnOnTorKey), findsNothing);
       expect(h.session.torStarts, isEmpty);
     });
@@ -427,7 +439,7 @@ void main() {
           reason: label,
         );
       }
-      expect(find.text('Offline mode is on in Advanced.'), findsNothing);
+      expect(find.text('Offline is on in Advanced.'), findsNothing);
       expect(find.text('Uses the node'), findsWidgets);
     });
 
@@ -440,20 +452,23 @@ void main() {
       expect(tabs.segments.map((s) => s.value), isNot(contains(ReceiveTab.epicbox)));
     });
 
-    testWidgets('every method off: the empty state points to Settings', (tester) async {
+    testWidgets('every method off: the Link tab alone, offering to turn its methods on', (tester) async {
       final h = _Harness(payments: const PaymentPrefs(epicbox: false, directFile: false, directQr: false));
       await h.pump(tester);
-      expect(find.byKey(receiveNoMethodsKey), findsOneWidget);
-      expect(find.textContaining('No receiving method is on'), findsOneWidget);
+      // One tab is no choice: the strip is gone, the Link page shows the switches.
       expect(find.byKey(receiveTabsKey), findsNothing);
       expect(find.byKey(receiveAddressKey), findsNothing);
+      expect(find.byKey(receiveTurnOnHttpKey), findsOneWidget);
+      await tester.tap(find.byKey(receiveTurnOnHttpKey));
+      await tester.pumpAndSettle();
+      expect(h.container.read(appSettingsProvider).value?.payments.linkHttp, isTrue);
     });
 
     testWidgets('Standard: no offline line', (tester) async {
       final h = _Harness();
       await h.pump(tester);
       expect(
-        find.text("Can't receive this way while Offline mode is on."),
+        find.text('Cannot receive this way while Offline is on.'),
         findsNothing,
       );
     });
@@ -466,13 +481,13 @@ void main() {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      expect(find.text('Link · Tor receiving needs Tor.'), findsOneWidget);
+      expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
       expect(
-        find.text('Senders use the Epicbox address meanwhile.'),
+        find.text('Meanwhile, share the Epicbox address.'),
         findsOneWidget,
       );
       expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);
-      expect(find.byKey(torSettingsLinkKey), findsOneWidget);
+      expect(find.byKey(torSettingsLinkKey), findsNothing);
       expect(find.byType(Switch), findsNothing);
       expect(find.byKey(receiveTorAddressKey), findsNothing);
       expect(find.byType(MarkedQr), findsNothing);

@@ -4,6 +4,7 @@
 library;
 
 import '../../advanced.dart';
+import '../../models.dart' show DeviceEnding;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 
@@ -152,11 +153,16 @@ class Output {
     this.hasCategory = true,
     this.mmrIndex,
     this.txId,
+    this.heldBy,
   });
 
   final String commitment;
   final int value;
   final OutputStatus status;
+
+  /// The linked device whose payment holds this output here (status [OutputStatus.locked]); null
+  /// when a send of this wallet locks it or nothing does.
+  final String? heldBy;
   final int? height;
   final int confirmations;
 
@@ -186,6 +192,26 @@ class Output {
 
   /// Can be spent now.
   bool get spendable => status == OutputStatus.unspent;
+
+  /// This output counted with [needed] confirmations (the mock, after the setting changes): one
+  /// in a block is confirming below [needed] and spendable from it.
+  Output withConfirmationsNeeded(int needed) => Output(
+    commitment: commitment,
+    value: value,
+    status: (status == OutputStatus.unspent || status == OutputStatus.confirming) && height != null
+        ? (confirmations >= needed ? OutputStatus.unspent : OutputStatus.confirming)
+        : status,
+    height: height,
+    confirmations: confirmations,
+    confirmationsNeeded: needed,
+    lockHeight: lockHeight,
+    isCoinbase: isCoinbase,
+    awaitingFinalization: awaitingFinalization,
+    unpaidInvoice: unpaidInvoice,
+    hasCategory: hasCategory,
+    mmrIndex: mmrIndex,
+    txId: txId,
+  );
 
   /// Design spec §2.2, the one place: unconfirmed and awaiting finalization is finalizing; a
   /// reward without a category, mining; any other unconfirmed output, like one on chain under
@@ -237,6 +263,9 @@ class OutputPrefs {
   int get hashCode => Object.hash(strategy, smartOutputs);
 }
 
+/// [Tx.withManual] without a contact name: the row keeps its own.
+const Object _keepName = Object();
+
 @immutable
 class Tx {
   const Tx({
@@ -253,12 +282,15 @@ class Tx {
     this.counterparty,
     this.contactName,
     this.message,
+    this.messageBySender = true,
     this.height,
     this.kernel,
     this.hasProof = false,
     this.proofSender,
     this.proofSignature,
     this.coinbase = false,
+    this.otherWallet = false,
+    this.unverified = false,
     this.foundByScan = false,
     this.foundDuring,
     this.datedByBlock = true,
@@ -281,6 +313,9 @@ class Tx {
     this.pairingId,
     this.blockWait = BlockWait.none,
     this.credited = 0,
+    this.deviceName,
+    this.deviceEnding,
+    this.deviceWhy,
   });
 
   final int id;
@@ -288,6 +323,15 @@ class Tx {
   /// What the transaction pays to this wallet, in nano: a send's change, a payment received.
   /// The change of a send not in a block yet counts in [Balance.awaitingFinalization].
   final int credited;
+
+  /// The linked device that made this send: the row reads "Sent from `<device>`".
+  final String? deviceName;
+
+  /// A [deviceName] payment that did not go through, and how it ended ([TxEntry.deviceEnding]).
+  final DeviceEnding? deviceEnding;
+
+  /// The other device's code for why a payment failed there.
+  final String? deviceWhy;
 
   /// The row's stable key as the core names it (`s:<slate>`, `k:<kernel>`, `c:<commitment>`,
   /// `l:<id>`); what labels and details are stored under.
@@ -329,6 +373,9 @@ class Tx {
   /// When the user last changed [manualFields]; null when none is set or the time is not known.
   final DateTime? manualEditedAt;
   final String? message;
+
+  /// Whether the sender wrote [message]; false for the receiver's (an invoice issuer's).
+  final bool messageBySender;
   final int? height;
   final String? kernel;
   final bool hasProof;
@@ -340,6 +387,14 @@ class Tx {
 
   /// A mining reward: spendable only after [coinbaseMaturity] confirmations.
   final bool coinbase;
+
+  /// Coins another wallet using this recovery phrase spent (a send) or received: the chain shows
+  /// it and this wallet has no record. Confirmed, no counterparty, and for a send no fee known.
+  final bool otherWallet;
+
+  /// An [otherWallet] send only the node's answers show so far (no completed scan has covered
+  /// its blocks yet); LEPIC clears it after the next one.
+  final bool unverified;
 
   /// A received output a scan found with no transaction record (another copy of the seed).
   final bool foundByScan;
@@ -406,7 +461,8 @@ class Tx {
 
   /// This row with the user's entries replaced; a null argument keeps the field, an empty
   /// string removes it. For the mock, which stores them beside the rows.
-  Tx withManual({String? label, String? counterparty, String? transport, String? note, int? editedAtUnix}) {
+  /// [contactName], when given, replaces the name (null removes it).
+  Tx withManual({String? label, String? counterparty, String? transport, String? note, int? editedAtUnix, Object? contactName = _keepName}) {
     String? pick(String? now, String? was) => now == null ? was : (now.isEmpty ? null : now);
     final l = pick(label, this.label), cp = pick(counterparty, this.counterparty), via = pick(transport, this.transport), n = pick(note, this.note);
     final manual = <ManualField>{
@@ -427,14 +483,17 @@ class Tx {
       confirmations: confirmations,
       confirmationsNeeded: confirmationsNeeded,
       counterparty: cp,
-      contactName: contactName,
+      contactName: identical(contactName, _keepName) ? this.contactName : contactName as String?,
       message: message,
+      messageBySender: messageBySender,
       height: height,
       kernel: kernel,
       hasProof: hasProof,
       proofSender: proofSender,
       proofSignature: proofSignature,
       coinbase: coinbase,
+      otherWallet: otherWallet,
+      unverified: unverified,
       foundByScan: foundByScan,
       foundDuring: foundDuring,
       datedByBlock: datedByBlock,
@@ -457,8 +516,65 @@ class Tx {
       pairingId: pairingId,
       blockWait: blockWait,
       credited: credited,
+      deviceName: deviceName,
+      deviceEnding: deviceEnding,
+      deviceWhy: deviceWhy,
     );
   }
+
+  /// This row counted with [needed] confirmations (the mock, after the setting changes): a
+  /// payment in a block is confirming below [needed] and confirmed from it.
+  Tx withConfirmationsNeeded(int needed) => Tx(
+    id: id,
+    slateId: slateId,
+    direction: direction,
+    state: (state == TxState.confirming || state == TxState.confirmed) && !coinbase && confirmations > 0
+        ? (confirmations >= needed ? TxState.confirmed : TxState.confirming)
+        : state,
+    method: method,
+    amount: amount,
+    fee: fee,
+    created: created,
+    confirmations: confirmations,
+    confirmationsNeeded: needed,
+    counterparty: counterparty,
+    contactName: contactName,
+    message: message,
+    messageBySender: messageBySender,
+    height: height,
+    kernel: kernel,
+    hasProof: hasProof,
+    proofSender: proofSender,
+    proofSignature: proofSignature,
+    coinbase: coinbase,
+    otherWallet: otherWallet,
+    unverified: unverified,
+    foundByScan: foundByScan,
+    foundDuring: foundDuring,
+    datedByBlock: datedByBlock,
+    fromBackup: fromBackup,
+    cancellable: cancellable,
+    notPosted: notPosted,
+    undelivered: undelivered,
+    confirmedAt: confirmedAt,
+    startedAt: startedAt,
+    detail: detail,
+    flow: flow,
+    toSelf: toSelf,
+    key: _key,
+    transport: transport,
+    label: label,
+    note: note,
+    manualFields: manualFields,
+    manualEditedAt: manualEditedAt,
+    senderPosted: senderPosted,
+    pairingId: pairingId,
+    blockWait: blockWait,
+    credited: credited,
+    deviceName: deviceName,
+    deviceEnding: deviceEnding,
+    deviceWhy: deviceWhy,
+  );
 
   bool get immature => coinbase && state != TxState.cancelled && confirmations > 0 && confirmations < coinbaseMaturity;
 

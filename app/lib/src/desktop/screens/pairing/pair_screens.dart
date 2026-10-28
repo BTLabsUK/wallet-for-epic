@@ -13,10 +13,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../l10n.dart' show AppLocalizations, localClock, localDay, localDayMonth;
+import '../../../l10n.dart' show AppLocalizations, invitedLine, localClock, localDay, localDayMonth;
 import '../../../models.dart'
     show PairingCard, PairingCheck, PairingEvent, PairingEventKind, PairingFailure, PairingInvitePreview, PairingParty, PairingRecord, PairingState, PairingWay, WalletError, WalletErrorKind, pairingError, pairingFailureOf;
+import '../../../devices/device_link_code.dart' show isDeviceLinkText;
 import '../../../help/help_content.dart' show HelpId;
+import '../devices/link_flow.dart' show showDeskLinkDevice;
 import '../../../log.dart' show logInfo;
 import '../../../pairing_api.dart';
 import '../../../pairing_clip_probe.dart' show pairingClipReaderProvider;
@@ -333,7 +335,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
   List<String> get _words => pairingWordParts(_enter.text);
 
   bool get _ready {
-    if (pairingLinkIn(_enter.text) != null) return true;
+    if (pairingLinkIn(_enter.text) != null || isDeviceLinkText(_enter.text)) return true;
     final w = _words;
     return w.length == pairingWordCount && w.every((x) => (sasWordNamed(x) ?? sasWordOfEmoji(x)) != null);
   }
@@ -341,6 +343,13 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
   Future<void> _go() async {
     if (_busy || !_ready) return;
     final l = context.l10n;
+    // A device link opens Link a device, not a pairing.
+    if (isDeviceLinkText(_enter.text)) {
+      final text = _enter.text;
+      _enter.clear();
+      await showDeskLinkDevice(context, pasted: text);
+      return;
+    }
     // A card link needs this wallet's own card, and a card needs the name others see.
     if (pairingLinkKind(_enter.text) == PairingLinkKind.card && ref.read(deskOwnCardProvider) == null && _seenAs.isEmpty) {
       setState(() {
@@ -639,7 +648,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
             if (_sentDone || (record != null && record.state.isPaired)) ...[
               Semantics(header: true, child: Text(l.noticePairingReplied(ref.watch(deskPairingNameProvider(sent.id))), style: ts.h3)),
               SizedBox(height: Sp.x4),
-              Align(alignment: AlignmentDirectional.centerStart, child: EButton.primary(label: l.sasTitle, size: EBtnSize.sm, onPressed: () => deskAfterReply(context, ref, sent.id))),
+              Align(alignment: AlignmentDirectional.centerStart, child: EButton.primary(label: l.noticeCheckWords, size: EBtnSize.sm, onPressed: () => deskAfterReply(context, ref, sent.id))),
             ] else ...[
               Row(
                 children: [
@@ -802,7 +811,7 @@ class _DeskWayTile extends StatelessWidget {
         color: selected ? c.s3 : c.s1,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Rad.sm),
-          side: BorderSide(color: selected ? c.accent : c.line, width: selected ? 1.5 : 1),
+          side: BorderSide(color: selected ? c.text.withValues(alpha: 0.4) : c.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -910,6 +919,8 @@ Future<void> copyToClipboard(BuildContext context, String text, String toast) as
 /// a finish link opens the words. A reply or finish link of a pairing that finished already
 /// (the relay was faster) only says so.
 Future<void> deskOpenPairingText(BuildContext context, WidgetRef ref, String pasted, {Contact? contact}) async {
+  // A device link is Link a device's, not a pairing's.
+  if (isDeviceLinkText(pasted)) return showDeskLinkDevice(context, pasted: pasted);
   final api = ref.read(deskPairingApiProvider);
   final l = context.l10n;
   final kind = pairingLinkKind(pasted);
@@ -963,6 +974,8 @@ Future<void> deskOpenPairingText(BuildContext context, WidgetRef ref, String pas
         if (own == null && context.mounted) {
           await showEDialog<void>(context, builder: (_) => _CardBackDialog(name: r.shownName, link: card.link));
         }
+        // The phone's camera read this computer's code from its screen, so the words check
+        // holds (RFC 0002 7.4) although the phone's code came back by paste.
         if (context.mounted) await showDeskCheckWords(context, ref, r.id);
       case null:
         final words = pairingWordParts(text);
@@ -1060,9 +1073,9 @@ class _DeskFinishDialogState extends ConsumerState<DeskFinishDialog> {
         // Once it is copied, the words are the main step.
         if (_copied) ...[
           EButton(label: l.pairCopyMessage, icon: EIcons.copy, size: EBtnSize.sm, onPressed: _copy),
-          EButton.primary(key: deskConfirmBackCheckKey, label: l.sasTitle, size: EBtnSize.sm, autofocus: true, onPressed: () => Navigator.pop(context, true)),
+          EButton.primary(key: deskConfirmBackCheckKey, label: l.noticeCheckWords, size: EBtnSize.sm, autofocus: true, onPressed: () => Navigator.pop(context, true)),
         ] else ...[
-          EButton(key: deskConfirmBackCheckKey, label: l.sasTitle, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, true)),
+          EButton(key: deskConfirmBackCheckKey, label: l.noticeCheckWords, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, true)),
           EButton.primary(key: deskFinishCopyKey, label: l.pairCopyMessage, icon: EIcons.copy, size: EBtnSize.sm, autofocus: true, onPressed: _copy),
         ],
       ],
@@ -1366,11 +1379,12 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
     }
   }
 
-  /// The clipboard on the window coming back, while the finish link is awaited.
+  /// The clipboard on the window coming back, while the finish link is awaited: this dialog is
+  /// the Pair screen's, so it reads as the screen does.
   Future<void> _look() async {
     if (!_copied || _done || _found != null) return;
     final found = await ref.read(pairingClipReaderProvider).look(
-      trigger: PairingClipTrigger.resume,
+      trigger: PairingClipTrigger.screen,
       allowed: ref.read(deskPairsProvider),
       pending: const PairingClipPending(waitsFinish: true),
       seen: ref.read(deskPairingClipSeenProvider),
@@ -2000,12 +2014,13 @@ class _DeskPendingScreenState extends ConsumerState<DeskPendingScreen> {
         ),
         // The other side may never confirm (They don't match there): the answer can go.
         PairingState.pendingReply => (
-          l.pendingWaitingConfirm(pairingSpan(l, now.difference(r.createdAt))),
+          '${l.pendingWaitingConfirm} · ${invitedLine(l, r.createdAt, now)}',
           [
             const ESpinner(),
             EButton(
               key: deskPendingRemoveKey,
               label: l.contactRemove,
+              kind: EBtnKind.danger,
               size: EBtnSize.sm,
               onPressed: () => deskPairingCall(ref, (api) => api.cancelInvite(r.id)),
             ),
@@ -2019,6 +2034,7 @@ class _DeskPendingScreenState extends ConsumerState<DeskPendingScreen> {
             EButton(
               key: deskPendingRemovePairedKey,
               label: l.contactRemove,
+              kind: EBtnKind.danger,
               size: EBtnSize.sm,
               onPressed: () async {
                 if (await deskConfirmRemovePairing(context, name)) await deskPairingCall(ref, (api) => api.removePairing(r.id));

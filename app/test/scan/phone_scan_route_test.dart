@@ -12,7 +12,6 @@ import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
-import 'package:epic_wallet/src/push.dart';
 import 'package:epic_wallet/src/scan/incoming_link.dart';
 import 'package:epic_wallet/src/scan/scan_router.dart' show maxUriAddressLength;
 import 'package:epic_wallet/src/scan/scan_text.dart' show directHostBesideOf;
@@ -35,7 +34,6 @@ import 'package:epic_wallet/src/ui/settings_sections.dart' show SettingsSectionS
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,26 +90,6 @@ class _OtherChainService extends FakeWalletService {
 class _NoPrice implements PriceSource {
   @override
   Future<double?> price(String currency) async => null;
-}
-
-class _NoPush implements PushPlatform {
-  @override
-  Future<bool> start() async => true;
-
-  @override
-  Future<bool> configured() async => true;
-
-  @override
-  Future<String?> token() async => 'token';
-
-  @override
-  Future<void> deleteToken() async {}
-
-  @override
-  Stream<String> get tokenRefresh => const Stream.empty();
-
-  @override
-  Stream<RemoteMessage> get foreground => const Stream.empty();
 }
 
 class _NoUpdates extends UpdateNotifier {
@@ -214,7 +192,6 @@ class _Harness {
           priceSourceProvider.overrideWithValue(_NoPrice()),
           qrScannerProvider.overrideWithValue(scanner),
           qrCameraFactoryProvider.overrideWithValue(() => camera),
-          pushPlatformProvider.overrideWithValue(_NoPush()),
           historyFilesProvider.overrideWithValue(
             FakeHistoryFiles()..canShare = false,
           ),
@@ -325,7 +302,7 @@ void main() {
       expect(find.byType(SendView), findsOneWidget);
       expect(_onAmount(), isTrue);
       expect(_field(tester, sendAmountFieldKey), '1.5');
-      expect(_inBanner('Payment request'), findsOneWidget);
+      expect(_inBanner('Invoice'), findsOneWidget);
       expect(_inBanner('Check the amount, then continue.'), findsOneWidget);
       expect(find.text('Requested by the code'), findsOneWidget);
       // The note travels in the payment: its tile is folded and shows it.
@@ -412,10 +389,10 @@ void main() {
         'epic:$_e?amount=1&message=${Uri.encodeComponent(note)}',
       );
       expect(_onAmount(), isTrue);
-      expect(find.text('Add a note'), findsOneWidget);
+      expect(find.text('Add a message'), findsOneWidget);
       expect(_noteTile(note), findsNothing);
       expect(_inPayee(note), findsOneWidget);
-      await _tap(tester, find.text('Add a note'));
+      await _tap(tester, find.text('Add a message'));
       expect(_field(tester, sendNoteFieldKey), isEmpty);
     });
   });
@@ -462,7 +439,7 @@ void main() {
       expect(_field(tester, sendAmountFieldKey), isEmpty);
       expect(find.byKey(sendRequestBannerKey), findsNothing);
       expect(find.byKey(payeeClaimsKey), findsNothing);
-      expect(find.text('Add a note'), findsOneWidget);
+      expect(find.text('Add a message'), findsOneWidget);
     });
 
     testWidgets('an edited amount stays when the address changes', (
@@ -738,7 +715,7 @@ void main() {
       await paste(tester, h, _lunch);
       expect(_onAmount(), isTrue);
       expect(_field(tester, sendAmountFieldKey), '1.5');
-      expect(_inBanner('Payment request'), findsOneWidget);
+      expect(_inBanner('Invoice'), findsOneWidget);
       expect(_inPayee('Lunch with Anna'), findsOneWidget);
       await _continue(tester);
       expect(_origin('Pasted'), findsOneWidget);
@@ -780,7 +757,7 @@ void main() {
       expect(_tab(tester), ShellTab.send);
       expect(_onAmount(), isTrue);
       expect(_field(tester, sendAmountFieldKey), '1.5');
-      expect(_inBanner('Payment request'), findsOneWidget);
+      expect(_inBanner('Invoice'), findsOneWidget);
       await _continue(tester);
       expect(_origin('From a link'), findsOneWidget);
     });

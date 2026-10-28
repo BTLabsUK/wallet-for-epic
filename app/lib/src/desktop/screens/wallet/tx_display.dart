@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../devices/device_ending.dart' show deviceEndingLabel;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
+import '../../../models.dart' show DeviceEnding;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, deskPairingNameProvider, deskPairingSlateProvider, deskPairsProvider;
@@ -16,19 +18,29 @@ export '../../data/method_names.dart' show methodLabel;
 /// Who the other side is: the contact's name, else a shortened address or the file name, else
 /// what kind of transaction it was.
 String whoOf(AppLocalizations l, Tx t) {
+  // A payment another linked device made: the row says where it came from.
+  if (t.deviceName != null) return l.txSentFromDevice(t.deviceName!);
   if (t.contactName != null) return t.contactName!;
   if (t.toSelf) return l.deskTxThisWallet;
   if (t.coinbase) return l.deskTxMiningReward;
+  if (t.otherWallet) return t.incoming ? l.txReceivedByOtherWallet : (t.unverified ? l.txSentFromOtherWalletUnverified : l.txSentFromOtherWallet);
   // A scan find names no one until the user types a sender (then the address, as for any row).
   if (t.foundByScan && t.counterparty == null) return foundTexts(l, t).label;
   final cp = t.counterparty;
   // An invoice from a backup with no address (asked by file) is named as the live one is.
   if (cp == null && t.fromBackup && !t.isInvoice) return t.incoming ? l.deskTxReceived : l.deskTxSent;
   if (cp == null) return t.incoming ? l.deskTxUnknownSender : l.deskTxUnknownRecipient;
-  if (t.method == TxMethod.file) return cp;
+  // A file is the transaction file; its name is the row's second line ([fileNameOf]).
+  if (t.method == TxMethod.file) return l.slateFileTitle;
   // An invoice's other side is an Epicbox address: first six and last six, no host.
   return shortAddress(cp, compact: t.isInvoice);
 }
+
+/// Whether [t]'s details say that no address came with it: a payment with someone else that
+/// has no address (a QR code or file exchange); not a mining reward, a payment to itself, a
+/// scan find, a backup row or another device's or wallet's (bot #122).
+bool noAddressShown(Tx t) =>
+    t.counterparty == null && !t.coinbase && !t.otherWallet && !t.toSelf && !t.foundByScan && !t.fromBackup && t.deviceName == null;
 
 /// The words for a payment a scan found with no record, by which scan found it. An
 /// entry stored before the core recorded the scan makes no claim about it.
@@ -79,30 +91,35 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
 /// Epicbox is off ([paused]) a send waits in the outbox, and the row says that instead.
 (String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false}) =>
     mailbox != null && t.state == TxState.waitingRecipient && !t.undelivered && !t.senderPosted
-    ? (t.incoming ? l.txStatusWaitingFor(mailbox) : (paused ? l.contactPausedEpicboxOff : l.deskTxStatusWaitingFor(mailbox)), ETone.warn)
+    ? (t.incoming ? l.txStatusWaitingFor(mailbox) : (paused ? l.contactPausedEpicboxOff : l.deskTxStatusWaitingFor(mailbox)), paused ? ETone.warn : ETone.info)
     : statusOf(l, t);
+
+/// A file payment's file name, without its folder; null for any other payment.
+String? fileNameOf(Tx t) => t.method == TxMethod.file && t.counterparty != null ? t.counterparty!.split(RegExp(r'[\\/]')).last : null;
 
 /// What a row is called: the user's label, else [whoOf].
 String titleOf(AppLocalizations l, Tx t) => t.labelText ?? whoOf(l, t);
 
 /// Whether [whoOf] names someone or something (a contact, an address, a file), which joins the
 /// second line when a label takes the title.
-bool whoNamesSomeone(Tx t) => !t.toSelf && !t.coinbase && (t.contactName != null || t.counterparty != null);
+bool whoNamesSomeone(Tx t) => !t.toSelf && !t.coinbase && !t.otherWallet && (t.contactName != null || t.counterparty != null);
 
 /// A line explaining [whoOf] where it needs one.
 String? whoTip(AppLocalizations l, Tx t) =>
     t.detail ?? (t.foundByScan && t.contactName == null && t.counterparty == null ? foundTexts(l, t).tip : (t.fromBackup ? l.deskTxBackupTip : null));
 
 /// Whether the name is an address (shown in mono).
-bool whoIsAddress(Tx t) => t.contactName == null && !t.toSelf && t.counterparty != null && t.method != TxMethod.file;
+bool whoIsAddress(Tx t) => t.deviceName == null && t.contactName == null && !t.toSelf && t.counterparty != null && t.method != TxMethod.file;
 
-/// How it travelled, or null when that is not known (mining rewards, scan finds).
-String? methodOf(AppLocalizations l, Tx t) => t.coinbase || t.foundByScan ? null : methodLabel(l, t.method);
+/// How it travelled, in the short tier of a row's tag, or null when that is not known (mining
+/// rewards, scan finds).
+String? methodOf(AppLocalizations l, Tx t) => t.coinbase || t.otherWallet || t.foundByScan ? null : methodShortLabel(l, t.method);
 
-/// How a scan find came, in the words of the details dialog; null until the user says.
-String? restoredMethodOf(AppLocalizations l, Tx t) {
+/// How a scan find came, in the words of the details dialog; null until the user says. [short]
+/// for a row's tag.
+String? restoredMethodOf(AppLocalizations l, Tx t, {bool short = false}) {
   if (!t.foundByScan || t.transport == null) return null;
-  return methodLabel(l, t.method);
+  return short ? methodShortLabel(l, t.method) : methodLabel(l, t.method);
 }
 
 IconData iconOf(Tx t) => switch (t.method) {
@@ -110,18 +127,31 @@ IconData iconOf(Tx t) => switch (t.method) {
   _ => t.incoming ? EIcons.receive : EIcons.send,
 };
 
+/// Whether the state of [t] is another linked device's word (held, ended there, released here,
+/// expired by a fallback) and not yet the chain's: the row carries the info mark.
+bool deskStatusFromDevice(Tx t) => t.deviceName != null && t.height == null;
+
+/// The info mark behind such a status: hover or focus says where the status comes from.
+Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) => Padding(
+  padding: EdgeInsetsDirectional.only(start: Sp.x1),
+  child: EInfoHint(l.devicesStatusInfo(t.deviceName ?? ''), title: l.txSentFromDevice(t.deviceName ?? ''), icon: EIcons.devices),
+);
+
 /// The state in words, with a tone for its colour.
-(String, ETone) statusOf(AppLocalizations l, Tx t) => t.fromBackup
+(String, ETone) statusOf(AppLocalizations l, Tx t) => t.deviceEnding != null
+    ? (deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''), t.deviceEnding == DeviceEnding.failed ? ETone.risk : ETone.warn)
+    : t.fromBackup
     ? (l.deskTxFromBackup, ETone.neutral)
     : t.immature
-    ? (l.deskTxStatusImmature, ETone.warn)
+    ? (l.deskTxStatusImmature, ETone.info)
     : switch (t.state) {
         TxState.waitingRecipient when t.undelivered => (l.deskTxStatusUndelivered, ETone.warn),
         // The sender's word, not the chain's: in progress, never Received before a block.
         TxState.waitingRecipient when t.incoming && t.senderPosted => (l.deskTxStatusSenderPosted, ETone.info),
         TxState.waitingRecipient => (
           t.incoming ? l.deskTxStatusWaitingSender : (t.method == TxMethod.file ? l.deskTxStatusWaitingResponseFile : l.deskTxStatusWaitingRecipient),
-          ETone.warn,
+          // Waiting is in progress (blue); amber only for a wait that went wrong.
+          ETone.info,
         ),
         TxState.posted when t.notPosted => (l.deskTxStatusNotPosted, ETone.warn),
         TxState.posted => (l.deskTxStatusWaitingBlock, ETone.neutral),
@@ -174,7 +204,7 @@ double fitFontSize(BuildContext context, String text, TextStyle style, List<doub
 
 /// An [EMoney] that steps its size down through [sizes] to fit its width.
 class FitMoney extends ConsumerWidget {
-  const FitMoney(this.nano, {super.key, required this.sizes, this.color, this.sign = false, this.unit = false, this.weight, this.width});
+  const FitMoney(this.nano, {super.key, required this.sizes, this.color, this.sign = false, this.unit = false, this.weight, this.width, this.decimals});
 
   final int nano;
   final List<double> sizes;
@@ -187,19 +217,22 @@ class FitMoney extends ConsumerWidget {
   final bool unit;
   final FontWeight? weight;
 
+  /// At least this many decimals (a row of tiles shows one precision).
+  final int? decimals;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
-    final text = '${sign && nano > 0 ? '+' : ''}${hidden ? '••••••' : formatEpicL(context.l10n, nano)}${unit ? ' EPIC' : ''}';
+    final text = '${sign && nano > 0 ? '+' : ''}${hidden ? '••••••' : formatEpicL(context.l10n, nano, minDecimals: decimals ?? 4)}${unit ? ' EPIC' : ''}';
     final style = context.ts.mono(weight: weight ?? FontWeight.w500);
     if (width != null) {
-      return EMoney(nano, size: fitFontSize(context, text, style, sizes, width!), color: color, sign: sign, unit: unit, weight: weight);
+      return EMoney(nano, size: fitFontSize(context, text, style, sizes, width!), color: color, sign: sign, unit: unit, weight: weight, decimals: decimals);
     }
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.maxWidth.isFinite ? fitFontSize(context, text, style, sizes, box.maxWidth) : sizes.first;
         return ClipRect(
-          child: EMoney(nano, size: size, color: color, sign: sign, unit: unit, weight: weight),
+          child: EMoney(nano, size: size, color: color, sign: sign, unit: unit, weight: weight, decimals: decimals),
         );
       },
     );
@@ -276,12 +309,12 @@ class TxStateMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    if (tx.immature) return Icon(EIcons.sand, size: size * 0.75, color: c.warn);
+    if (tx.immature) return Icon(EIcons.sand, size: size * 0.75, color: c.info);
     // The chain was not asked about a payment only a backup knows: no count to show.
     if (tx.fromBackup) return Icon(EIcons.archive, size: size * 0.75, color: c.dim);
     return switch (tx.state) {
       TxState.cancelled => ERing(confirmations: 0, size: size, off: true),
-      TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: tx.senderPosted ? c.info : c.warn),
+      TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: tx.undelivered ? c.warn : c.info),
       TxState.posted => ERing(confirmations: 0, size: size),
       _ => ERing(confirmations: tx.confirmations, needed: tx.confirmationsNeeded, size: size),
     };
@@ -393,15 +426,21 @@ class _TxRowState extends ConsumerState<TxRow> {
     };
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
     final l = context.l10n;
-    final editing = widget.labelEditable && ref.watch(txLabelEditingProvider) == _site;
+    final fromDevice = deskStatusFromDevice(t);
+    // Another device's payment takes no label here: the row is rebuilt from its notices.
+    final labelEditable = widget.labelEditable && t.deviceName == null;
+    final editing = labelEditable && ref.watch(txLabelEditingProvider) == _site;
     final labelled = t.labelText != null && widget.title == null;
-    final restoredMethod = restoredMethodOf(l, t);
+    final restoredMethod = restoredMethodOf(l, t, short: true);
     // Through a pairing's mailbox: Epicbox, though LEPIC keeps it as an export.
-    final method = t.foundByScan ? foundTexts(l, t).line : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodLabel(l, TxMethod.epicbox) : methodOf(l, t)));
+    final method = t.foundByScan ? foundTexts(l, t).line : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodShortLabel(l, TxMethod.epicbox) : methodOf(l, t)));
     final extra = t.message ?? (DeskFeatures.paymentProofs && t.hasProof ? l.deskTxPaymentProof : null);
     // A label takes the title; who it replaced moves to the second line so nothing is lost.
-    final replaced = labelled && whoNamesSomeone(t) ? (t.contactName ?? shortAddress(t.counterparty!, compact: t.method != TxMethod.file)) : null;
-    final parts = <String>[?method, ?restoredMethod, ?replaced, ?extra];
+    final file = fileNameOf(t);
+    final replaced = (labelled || t.deviceName != null) && whoNamesSomeone(t) ? (t.contactName ?? file ?? shortAddress(t.counterparty!, compact: true)) : null;
+    // A file row is titled Transaction file; the file's name is its second line.
+    final fileLine = replaced == null && t.contactName == null ? file : null;
+    final parts = <String>[?method, ?restoredMethod, ?replaced, ?fileLine, ?extra];
     final meta = <InlineSpan>[
       for (final (i, p) in parts.indexed) ...[
         if (i > 0)
@@ -438,7 +477,7 @@ class _TxRowState extends ConsumerState<TxRow> {
                   child: _Tip(message: widget.title == null && !labelled && (t.foundByScan || t.fromBackup) ? whoTip(l, t) : null, child: name),
                 ),
               ),
-              if (widget.labelEditable) ...[
+              if (labelEditable) ...[
                 SizedBox(width: Sp.x1),
                 TxPen(
                   tx: t,
@@ -478,6 +517,7 @@ class _TxRowState extends ConsumerState<TxRow> {
                     style: ts.small.copyWith(color: toneColor),
                   ),
                 ),
+                if (fromDevice) deskDeviceStatusInfo(l, t),
               ],
             ),
           )
@@ -509,26 +549,35 @@ class _TxRowState extends ConsumerState<TxRow> {
           SizedBox(width: Sp.x4),
           Expanded(
             flex: 10,
+            // The state, always; a file send's Finalize shows on hover or selection,
+            // and in the detail pane.
             child: ExcludeSemantics(
-              child: finalizable
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: EButton(label: l.deskTxFinalize, icon: EIcons.fileDown, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: widget.onFinalize),
+              child: Row(
+                children: [
+                  TxStateMark(t),
+                  SizedBox(width: Sp.x2),
+                  // Under the pointer the cell offers the action in the state's place; the
+                  // detail pane keeps its Finalize button.
+                  if (finalizable && (_hover || _within))
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: EButton(label: l.deskTxFinalize, icon: EIcons.fileDown, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: widget.onFinalize),
+                      ),
                     )
-                  : Row(
-                      children: [
-                        TxStateMark(t),
-                        SizedBox(width: Sp.x2),
-                        Flexible(
-                          child: Text(
-                            word,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ts.small.copyWith(color: toneColor),
-                          ),
-                        ),
-                      ],
+                  else
+                    Flexible(
+                      child: Text(
+                        word,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts.small.copyWith(color: toneColor),
+                      ),
                     ),
+                  if (fromDevice) deskDeviceStatusInfo(l, t),
+                ],
+              ),
             ),
           ),
           SizedBox(width: Sp.x4),
@@ -611,10 +660,10 @@ class _Tip extends StatelessWidget {
   if (book == null) return null;
   if (t.incoming) {
     final r = book.requestOfTx(t.id);
-    return r == null ? null : requestStateWord(context, r);
+    return r == null ? null : requestStateWord(context, r, t.confirmationsNeeded);
   }
   final i = book.invoiceOfTx(t.id);
-  return i == null ? null : payStateWord(context, i);
+  return i == null ? null : payStateWord(context, i, t.confirmationsNeeded);
 }
 
 /// "Requested from Piotr", "Paid invoice — Coffee Roasters"; null for a plain payment.

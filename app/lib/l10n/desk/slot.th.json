@@ -1,7 +1,7 @@
 {
   "deskSlotNow": "ตอนนี้",
   "deskSlotHelp": "ช่วยเหลือ",
-  "deskSlotOffline": "โหมดออฟไลน์",
+  "deskSlotOffline": "ออฟไลน์",
   "deskSlotOfflineDetail": "ไม่มีการส่งหรือรับ",
   "deskSlotScanning": "กำลังสแกนเชน",
   "deskSlotScanWaits": "การสแกนรอเครือข่าย",
@@ -14,7 +14,7 @@
   "deskSlotPaymentsMoving": "กำลังยืนยันการชำระ",
   "deskSlotOf": "{done} จาก {needed}",
   "deskSlotWaitingBlock": "รอบล็อก",
-  "deskSlotRequests": "คำขอใหม่",
+  "deskSlotRequests": "ใบแจ้งหนี้ใหม่",
   "deskSlotNodeStarting": "โหนดในเครื่องกำลังเริ่ม",
   "deskSlotNodeSyncing": "โหนดในเครื่องกำลังซิงก์",
   "deskSlotOpenAdvanced": "เปิดการตั้งค่าขั้นสูง",

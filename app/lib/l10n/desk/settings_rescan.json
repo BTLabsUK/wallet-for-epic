@@ -7,17 +7,37 @@
   "@deskSetRescanStoppedLine": {
     "description": "Settings > Recheck balance: line added to the scan log when the scan was stopped; also the title of the result card."
   },
-  "deskSetRescanLog": "Scan log",
+  "deskSetRescanLog": "Recheck log",
   "@deskSetRescanLog": {
     "description": "Settings > Recheck balance: title of the collapsible scan log and its screen reader label."
   },
-  "deskSetRescanText": "Reads the chain again and rebuilds the balance from the outputs found. Use it when the balance looks wrong, after a restore, or when outputs stay locked after a failed send. The wallet stays usable meanwhile.",
+  "deskSetRescanText": "Reads the chain again and rebuilds the balance. Use it when the balance looks wrong or outputs stay locked.",
   "@deskSetRescanText": {
     "description": "Settings > Recheck balance: text of the first row."
   },
   "deskSetRescanStartAgain": "Start again",
   "@deskSetRescanStartAgain": {
     "description": "Settings > Recheck balance: button after a scan ended or failed."
+  },
+  "deskSetRescanRecheck": "Recheck",
+  "@deskSetRescanRecheck": {
+    "description": "Button on Settings › Recheck balance that starts the recheck (the phone's Recheck)."
+  },
+  "deskSetRescanRecheckAgain": "Recheck again",
+  "@deskSetRescanRecheckAgain": {
+    "description": "The same button after a recheck ended or failed."
+  },
+  "deskSetRescanFromDate": "From a date",
+  "@deskSetRescanFromDate": {
+    "description": "Choice on Recheck balance (Advanced › Recheck from a height): start from the block of a chosen date."
+  },
+  "deskSetRescanPickDate": "Pick a date",
+  "@deskSetRescanPickDate": {
+    "description": "Button under From a date that opens the date picker."
+  },
+  "deskSetRescanPickDateFirst": "Pick a date first.",
+  "@deskSetRescanPickDateFirst": {
+    "description": "Error when Recheck is pressed with From a date chosen and no date picked."
   },
   "deskSetRescanDeleteUnconfirmed": "Delete unconfirmed",
   "@deskSetRescanDeleteUnconfirmed": {
@@ -35,7 +55,7 @@
   "@deskSetRescanStopping": {
     "description": "Settings > Recheck balance: progress line after Stop was pressed."
   },
-  "deskSetRescanChecking": "Checking… {percent} %",
+  "deskSetRescanChecking": "Checking… {percent}%",
   "@deskSetRescanChecking": {
     "description": "Settings > Recheck balance: progress line with the percentage done.",
     "placeholders": {
@@ -60,7 +80,7 @@
   "@deskSetRescanNotRead": {
     "description": "Settings > Recheck balance: shown instead of a balance that could not be read."
   },
-  "deskSetRescanFinished": "Scan finished",
+  "deskSetRescanFinished": "Recheck finished",
   "@deskSetRescanFinished": {
     "description": "Settings > Recheck balance: title of the result card after a complete scan."
   },

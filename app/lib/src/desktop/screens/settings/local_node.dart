@@ -341,6 +341,7 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
               ERowControl(
                 child: EButton(
                   label: l.deskSetLnodeDelete,
+                  kind: EBtnKind.danger,
                   size: EBtnSize.sm,
                   onPressed: s.chainDataOrigin == ChainDataOrigin.pointed ? null : () => showDeleteChainDataDialog(context, api, s),
                 ),
@@ -485,7 +486,6 @@ class _StatusTab extends StatelessWidget {
     final live = s.phase != LocalNodePhase.stopped && s.phase != LocalNodePhase.error;
     final overall = p?.overall;
     final pct = overall == null ? null : percent(overall);
-    final left = p == null ? null : timeLeft(context.l10n, p.stage, s.eta);
     final startedAgo = s.startedAt == null ? null : now.difference(s.startedAt!);
 
     VoidCallback? actionOf(NodeAct? act) => switch (act) {
@@ -510,7 +510,7 @@ class _StatusTab extends StatelessWidget {
         series: [for (final h in peerHistory) (h.inbound + h.outbound).toDouble()],
         chart: nodeChartHeight(wide: wide),
       ),
-      NodeTile(label: l.deskSetLnodeTileSync, value: pct ?? (s.phase == LocalNodePhase.synced ? '100 %' : '–'), suffix: left, series: [for (final x in sync) x.value], chart: nodeChartHeight(wide: wide)),
+      NodeTile(label: l.deskSetLnodeTileSync, value: pct ?? (s.phase == LocalNodePhase.synced ? '100%' : '–'), series: [for (final x in sync) x.value], chart: nodeChartHeight(wide: wide)),
       if (p?.stage == SyncStage.chainStateDownload)
         NodeTile(
           label: l.deskSetLnodeTileDownload,
@@ -543,8 +543,8 @@ class _StatusTab extends StatelessWidget {
       children: [
         Row(
           children: [
-            ESignalBars(v.state),
-            SizedBox(width: Sp.x2),
+            EStatusGlyph(icon: EIcons.node, state: v.state, label: v.word, size: 16.u),
+            SizedBox(width: Sp.x1),
             Expanded(
               child: Text.rich(
                 TextSpan(
@@ -576,7 +576,7 @@ class _StatusTab extends StatelessWidget {
               Text(
                 p?.stage == SyncStage.waitingForPeers || p == null
                     ? (startedAgo == null ? '' : (startedAgo.inSeconds < 90 ? l.deskSetLnodeStartedSecAgo(startedAgo.inSeconds) : l.deskSetLnodeStartedAgo(duration(l, startedAgo))))
-                    : [?pct, ?left].join(' · '),
+                    : pct ?? '',
                 style: ts.small.copyWith(color: c.dim),
               ),
             ],
@@ -676,9 +676,9 @@ class NodeSyncBar extends StatelessWidget {
         child: LinearProgressIndicator(
           value: value ?? (reduced ? 1 : null),
           backgroundColor: c.s3,
-          color: value == null && reduced ? c.accent.withValues(alpha: 0.35) : c.accent,
+          color: value == null && reduced ? c.info.withValues(alpha: 0.35) : c.info,
           semanticsLabel: context.l10n.deskSetLnodeSyncProgress,
-          semanticsValue: value == null ? null : '${(value! * 100).floor()} %',
+          semanticsValue: value == null ? null : '${(value! * 100).floor()}%',
         ),
       ),
     );

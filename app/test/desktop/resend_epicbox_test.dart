@@ -86,7 +86,7 @@ void main() {
       expect(find.textContaining('Not delivered.'), findsOneWidget);
       // the relay that did not answer is named.
       expect(find.textContaining('epicbox.example did not answer'), findsOneWidget);
-      expect(find.widgetWithText(EButton, 'Cancel'), findsOneWidget);
+      expect(find.widgetWithText(EButton, 'Cancel payment'), findsOneWidget);
       await tester.tap(find.widgetWithText(EButton, 'Send again'));
       await tester.pump();
       expect(desk.resent, [77]);
@@ -144,7 +144,7 @@ void main() {
       expect(statusOf(englishStrings, tx).$1, 'Not on the network');
       expect(find.textContaining('Not on the network.'), findsOneWidget);
       expect(find.textContaining('waiting for a block'), findsNothing);
-      await tester.tap(find.widgetWithText(EButton, 'Broadcast again'));
+      await tester.tap(find.widgetWithText(EButton, 'Post again'));
       await tester.pump();
       expect(desk.reposted, [77]);
       await tester.pumpWidget(const SizedBox());
@@ -156,9 +156,9 @@ void main() {
     'a send that is not undelivered (the one being sent now) has no Send again',
     (tester) async {
       await _pump(tester, _tx(), _Desk());
-      expect(statusOf(englishStrings, _tx()).$1, 'Waiting for recipient to sign');
+      expect(statusOf(englishStrings, _tx()).$1, 'Waiting for recipient');
       expect(find.widgetWithText(EButton, 'Send again'), findsNothing);
-      expect(find.widgetWithText(EButton, 'Cancel'), findsOneWidget);
+      expect(find.widgetWithText(EButton, 'Cancel payment'), findsOneWidget);
     },
   );
 

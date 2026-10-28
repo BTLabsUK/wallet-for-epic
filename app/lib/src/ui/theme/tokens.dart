@@ -493,15 +493,16 @@ ThemeData buildWalletTheme(WalletTokens t, Brightness brightness) {
       style: SegmentedButton.styleFrom(
         backgroundColor: t.field,
         foregroundColor: t.dim,
-        selectedBackgroundColor: t.surfaceHi,
-        selectedForegroundColor: t.accentText,
+        // A selection is neutral: gold is the brand and the primary action only.
+        selectedBackgroundColor: t.selected,
+        selectedForegroundColor: t.text,
         side: BorderSide(color: t.line),
         shape: shape,
       ),
     ),
     chipTheme: ChipThemeData(
       side: BorderSide(color: t.lineStrong),
-      selectedColor: t.accentSoft,
+      selectedColor: t.selected,
       shape: shape,
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -525,8 +526,9 @@ ThemeData buildWalletTheme(WalletTokens t, Brightness brightness) {
       contentTextStyle: TextStyle(color: t.bg),
       actionTextColor: t.bg,
     ),
+    // Progress is work in progress: the blue, never the gold.
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: t.accent,
+      color: t.info,
       linearTrackColor: t.line,
       circularTrackColor: t.line,
     ),

@@ -174,8 +174,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(wallet.splits, [4]);
       expect(find.text('Split posted'), findsOneWidget);
-      expect(find.textContaining('The wallet now has 4 outputs of about'), findsOneWidget);
-      await tester.tap(find.text('Done'));
+      expect(find.textContaining('4 outputs of about'), findsOneWidget);
+      await tester.tap(find.text('Done').last);
       await tester.pumpAndSettle();
       expect(find.text('Split outputs'), findsNothing);
     });
@@ -185,7 +185,7 @@ void main() {
       await open(tester, (c) => showSplitDialog(c));
       await tester.tap(find.text('Split into 4'));
       await tester.pumpAndSettle();
-      expect(find.text('Not posted.'), findsOneWidget);
+      expect(find.text('Not posted'), findsOneWidget);
       await tester.tap(find.text('Post again'));
       await tester.pumpAndSettle();
       expect(wallet.reposts, [77]);
@@ -219,7 +219,7 @@ void main() {
     testWidgets('one output: nothing to do', (tester) async {
       await open(tester, (c) => showConsolidateDialog(c, spendableCount: 1));
       expect(find.textContaining('Nothing to consolidate'), findsOneWidget);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Consolidate outputs'), findsNothing);
     });
@@ -229,7 +229,7 @@ void main() {
       await open(tester, (c) => showConsolidateDialog(c, spendableCount: 2));
       expect(find.textContaining('fewer than two spendable outputs', findRichText: true), findsOneWidget);
       expect(find.text('No estimate'), findsNothing);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Consolidate outputs'), findsNothing);
     });
@@ -265,7 +265,7 @@ void main() {
       await page(tester, [out(1, 10, OutputStatus.unspent), out(2, 20, OutputStatus.locked)], bal(10, locked: 20));
       expect(pressed(tester, 'Split…'), isNull);
       expect(pressed(tester, 'Consolidate…'), isNull);
-      expect(find.text('Wait until the send confirms (about 3 blocks).'), findsNWidgets(2));
+      expect(find.text('Wait until the send confirms (about 6 blocks).'), findsNWidgets(2));
       // The note sits behind the Locked tile's info icon, not in the main view.
       expect(find.byWidgetPredicate((w) => w is EInfoHint && w.text.startsWith('Locked outputs are being spent')), findsOneWidget);
     });

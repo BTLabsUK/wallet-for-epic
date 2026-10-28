@@ -21,6 +21,7 @@ import '../../../history/backup_summary.dart';
 import '../../data/backup_settings_desk.dart';
 import '../../data/pairing_state.dart' show deskPairingCall;
 import '../../widgets/kit.dart';
+import '../devices/link_offer.dart';
 import 'history_conflicts.dart';
 
 /// The open wallet's backup record; read again when the transactions change.
@@ -157,11 +158,11 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
           ),
         ),
         ESetRow(
-          title: l.deskSetBackupCsvTitle,
+          title: l.deskSetBackupCsvDialogTitle,
           hint: l.deskSetBackupCsvHint,
           control: ERowControl(
             child: EButton(
-              label: l.deskSetBackupCsvButton,
+              label: l.deskSetBackupExportButton,
               icon: EIcons.table,
               size: EBtnSize.sm,
               onPressed: busy != null ? null : () => _run(_Busy.csv, showExportCsvDialog),
@@ -540,8 +541,7 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
                 if (_failed != null) _notice(l.deskSetBackupNotImported, _failed!),
                 _List([
                   (label: l.deskSetBackupBringsBack, value: Text(l.deskSetBackupBringsBackValue), sub: null),
-                  (label: l.deskSetBackupNeeds, value: Text(l.deskSetBackupNeedsValue(toBeginningOfSentenceCase(network))), sub: null),
-                  (label: l.deskSetBackupNever, value: Text(l.deskSetBackupNeverValue), sub: null),
+                  (label: l.deskSetBackupNeeds, value: Text(l.deskSetBackupNeedsValue(network == 'mainnet' ? network : toBeginningOfSentenceCase(network))), sub: null),
                 ]),
               ],
             );
@@ -766,7 +766,14 @@ class HistoryImportOfferDialog extends StatelessWidget {
       title: l.deskOvRestoredImportTitle,
       description: l.deskOvRestoredImportBody,
       icon: EIcons.archive,
-      body: Text(l.deskOvRestoredImportLater, style: context.ts.small),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.deskOvRestoredImportLater, style: context.ts.small),
+          // Using this wallet on another device too: the one quiet offer to link them.
+          DeskLinkOffer(text: l.offerLinkRestore, inDialog: true),
+        ],
+      ),
       actions: [
         EButton.ghost(label: l.deskSetBackupNotNow, onPressed: () => Navigator.pop(context, false)),
         EButton.primary(label: l.deskOvRestoredImportButton, icon: EIcons.upload, onPressed: () => Navigator.pop(context, true)),

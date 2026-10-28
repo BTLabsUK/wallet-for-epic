@@ -16,6 +16,7 @@ import '../demo.dart' show demoModeProvider;
 import '../errors.dart';
 import '../initials.dart';
 import '../l10n.dart';
+import '../tor_build.dart';
 import '../network.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
@@ -34,6 +35,8 @@ import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../utf8_limit.dart';
 import '../wallet_service.dart';
+import '../devices/device_providers.dart' show heldValueByDevice;
+import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices;
 import 'centered_body.dart';
 import 'common.dart';
 import 'contacts_screen.dart';
@@ -166,6 +169,9 @@ const Key sendNoteFieldKey = ValueKey('send-note-field');
 /// The review's "Uses all N outputs · change 1 output" line (strategy All).
 const Key sendUsesAllOutputsKey = ValueKey('send-uses-all-outputs');
 const Key sendFileNoteFieldKey = ValueKey('send-file-note-field');
+
+/// The review's Message block: the text as entered, and that it is kept in the history.
+const Key sendReviewMessageKey = ValueKey('send-review-message');
 const Key sendReplyFieldKey = ValueKey('send-reply-field');
 
 /// The keys of the QR buttons of the file made step, for tests.
@@ -203,7 +209,7 @@ const String sendHttpShape = 'http://host:3415';
 String? sendAddressShape(AppLocalizations l, TransferMethod method) =>
     switch (method) {
       TransferMethod.epicbox => 'esXXXX…XXXX@epicbox.epiccash.com',
-      TransferMethod.direct => l.methodDirectShape,
+      TransferMethod.direct => torBuilt ? l.methodDirectShape : sendHttpShape,
       TransferMethod.qr || TransferMethod.file => null,
     };
 
@@ -635,13 +641,14 @@ class _SendViewState extends ConsumerState<SendView> {
     // A whole address of another kind has moved the method already; text that does not fit
     // the method chosen by hand gets that method's own sentence.
     if (_method == TransferMethod.direct && to.kind == RecipientKind.epicbox) {
-      return l.sendDirectAddressShape;
+      return torBuilt ? l.sendDirectAddressShape : l.sendDirectAddressShapeNoTor;
     }
     if (to.kind == RecipientKind.http) {
       return httpAddressComplete(to.address)
           ? null
           : l.contactsUrlIncomplete(sendHttpShape);
     }
+    if (to.kind == RecipientKind.tor && !torBuilt) return l.sendTorNotInVersion;
     if (to.kind == RecipientKind.tor &&
         ref.read(phoneTorProvider).phase == PhoneTorPhase.unavailable) {
       return l.sendTorUnavailable;
@@ -1318,6 +1325,25 @@ class _SendViewState extends ConsumerState<SendView> {
   }
 
   /// Runs one wallet action at a time; a second tap while one runs does nothing.
+  /// "x EPIC is held by a payment Desktop is making.", one line per device holding coins here.
+  List<Widget> _heldLines(BuildContext context) {
+    final l = context.l10n;
+    final view = ref.watch(phoneDevices.view);
+    if (view == null || view.held.isEmpty) return const [];
+    final outputs = ref.watch(walletOutputsProvider).value ?? const <WalletOutput>[];
+    return [
+      for (final e in heldValueByDevice(view.book, outputs).entries)
+        if (e.value > BigInt.zero)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l.sendHeldByDevice(localDecimal(l, formatEpic(e.value)), view.nameOf(e.key)),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.tokens.dim),
+            ),
+          ),
+    ];
+  }
+
   Future<void> _run(Future<void> Function(WalletSession session) action) async {
     if (_busy) return;
     final session = ref.read(sessionProvider);
@@ -1326,12 +1352,17 @@ class _SendViewState extends ConsumerState<SendView> {
       _busy = true;
       _error = null;
     });
+    // Linked devices: one read (at most 3 s) so coins another device just took stay out, and
+    // after the send the others hear at once.
+    final devices = ref.read(deviceServiceProvider);
     try {
+      await devices?.beforeSend();
       await action(session);
     } catch (error) {
       if (mounted) setState(() => _error = describeError(context.l10n, error));
     } finally {
       if (mounted) setState(() => _busy = false);
+      unawaited(devices?.announceNow());
     }
   }
 
@@ -2124,6 +2155,8 @@ class _SendViewState extends ConsumerState<SendView> {
     // Link chosen with both its switches off: Link · HTTP is the one to turn on (Tor's needs Tor).
     if (_recipient.text.trim().isEmpty) return _linkOff ? MethodKind.linkHttp : null;
     final kind = parseRecipient(_recipient.text).kind;
+    // No Tor in this build: an onion has no method to turn on, its own error says so.
+    if (kind == RecipientKind.tor && !torBuilt) return null;
     return kind == RecipientKind.epicbox ? null : MethodKind.ofRecipient(kind);
   }
 
@@ -2335,39 +2368,58 @@ class _SendViewState extends ConsumerState<SendView> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final t = context.tokens;
+    final counterStyle = theme.textTheme.bodySmall?.copyWith(color: t.dim);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          if (onBack != null)
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back),
-              onPressed: _busy || _estimating ? null : onBack,
-            ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: onBack == null ? 0 : 4,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // At a large text size or on a narrow phone the step counter goes under the
+          // title, so the title still breaks by word, never by letter.
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final stacked = step != null && (scale >= 1.5 || box.maxWidth < 340);
+          final heading = Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.titleLarge),
+          );
+          return Row(
+            crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              if (onBack != null)
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _busy || _estimating ? null : onBack,
+                ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: onBack == null ? 0 : 4,
+                  ),
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            heading,
+                            Text(l.sendStepOf(step, 3), style: counterStyle),
+                          ],
+                        )
+                      : heading,
+                ),
               ),
-              child: Semantics(
-                header: true,
-                child: Text(title, style: theme.textTheme.titleLarge),
-              ),
-            ),
-          ),
-          if (step != null)
-            Text(
-              l.sendStepOf(step, 3),
-              style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
-            ),
-          ?extra,
-          IconButton(
-            tooltip: l.sendHowItWorks,
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showHandshakeSheet(context, flow: _howFlow),
-          ),
-        ],
+              if (step != null && !stacked)
+                Text(l.sendStepOf(step, 3), style: counterStyle),
+              // One help icon per header: a step with its own help shows that.
+              if (extra != null)
+                extra
+              else
+                IconButton(
+                  tooltip: l.sendHowItWorks,
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showHandshakeSheet(context, flow: _howFlow),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -2842,6 +2894,8 @@ class _SendViewState extends ConsumerState<SendView> {
           ),
         ),
       if (_estimateError != null) ErrorText(_estimateError!),
+      // Coins another linked device is spending: why the amount does not fit.
+      if (_estimateError != null) ..._heldLines(context),
       if (!_maxUsed && AdvancedOptions.has(context, AdvancedFeature.sendOptions))
         _strategyPicker(context),
       const SizedBox(height: 12),
@@ -3087,6 +3141,31 @@ class _SendViewState extends ConsumerState<SendView> {
             ],
           ),
         ),
+      // What the recipient will read, as entered; the history keeps it as the private note.
+      if (_noteText.isNotEmpty)
+        Padding(
+          key: sendReviewMessageKey,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l.sendNoteLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _noteText,
+                style: theme.textTheme.bodyMedium?.copyWith(color: t.text),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l.sendReviewMessageKept,
+                style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+              ),
+            ],
+          ),
+        ),
       _Row(label: l.sendNetworkFee, value: epicExact(l, estimate.fee)),
       // Strategy All is a consolidating send: its change is one output, never split.
       if (_sendOptions?.strategy == SelectionStrategy.all &&
@@ -3283,6 +3362,7 @@ class _SendViewState extends ConsumerState<SendView> {
         ] else ...[
           BusyButton(
             label: _queues() ? l.sendQueue : l.sendReviewSendButton(amount),
+            busyLabel: l.sendSending,
             busy: _busy,
             onPressed: canSend ? _send : null,
           ),
@@ -3488,6 +3568,7 @@ class _SendViewState extends ConsumerState<SendView> {
         context,
         _viaQr ? MethodIcons.fullName(l, MethodKind.directQr) : l.sendFileTitle,
         onBack: _toRecipient,
+        // The file way has its own help; the QR way keeps the ⓘ.
         extra: _viaQr
             ? null
             : IconButton(
@@ -3570,7 +3651,12 @@ class _SendViewState extends ConsumerState<SendView> {
     if (_viaQr) {
       // The code has its own screen; this step is where the send waits for the reply.
       return [
-        _header(context, MethodIcons.fullName(l, MethodKind.directQr)),
+        // Finished from the header: Scan their reply stays the one primary at the foot.
+        _header(
+          context,
+          MethodIcons.fullName(l, MethodKind.directQr),
+          extra: TextButton(onPressed: _busy ? null : _done, child: Text(l.commonDone)),
+        ),
         _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
         Semantics(
           liveRegion: true,
@@ -3580,6 +3666,7 @@ class _SendViewState extends ConsumerState<SendView> {
           ),
         ),
         const SizedBox(height: 12),
+        // Second to the primary at the foot (Scan their reply); Done is in the header.
         OutlinedButton.icon(
           key: sendShowQrKey,
           style: OutlinedButton.styleFrom(
@@ -3588,12 +3675,6 @@ class _SendViewState extends ConsumerState<SendView> {
           icon: const Icon(Icons.qr_code_2),
           label: Text(l.qrShow),
           onPressed: _busy ? null : () => _showQr(slate),
-        ),
-        const SizedBox(height: 8),
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: _done,
-          child: Text(l.commonDone),
         ),
       ];
     }
@@ -3888,7 +3969,7 @@ class RecipientCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (isOnionAddress(address)) ...[
+                        if (torBuilt && isOnionAddress(address)) ...[
                           const SizedBox(width: 8),
                           const _TorPill(),
                         ],
@@ -4391,10 +4472,10 @@ class _ReadyLine extends ConsumerWidget {
         null,
       ),
       _ when checks.listener == CheckOutcome.failed && !queued => (
-        Icon(Icons.sync, size: 18, color: t.dim),
+        Icon(Icons.sync_problem, size: 18, color: t.warn),
         l.sendListenerDown,
         t.dim,
-        null,
+        () => ref.read(listenerProvider.notifier).restart(),
       ),
       _ => (Icon(Icons.check, size: 18, color: t.ok), l.sendReady, t.dim, null),
     };

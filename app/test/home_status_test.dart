@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/ui/status_icons.dart';
+import 'package:epic_wallet/src/tor_build.dart';
 
 WalletSummary _summary({bool validated = true, int height = 2499990, BigInt? spendable}) =>
     WalletSummary(
@@ -247,10 +248,11 @@ IconData _icon(WidgetTester tester, Key key) => tester
 
 /// The colour of the state dot at the glyph's bottom right.
 Color _dot(WidgetTester tester, Key key) {
-  final box = tester.widget<Container>(
-    find.descendant(of: find.byKey(key), matching: find.byType(Container)),
-  );
-  return (box.decoration! as BoxDecoration).color!;
+  final t = tester.element(find.byKey(key)).tokens;
+  final dots = find.descendant(of: find.byKey(key), matching: find.byType(StateDot));
+  // Off draws no dot: the glyph is faded with a slash instead.
+  if (dots.evaluate().isEmpty) return t.faint;
+  return tester.widget<StateDot>(dots).dot.color(t);
 }
 
 WalletTokens _tokens2(WidgetTester tester) =>
@@ -294,11 +296,16 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), t.ok);
       expect(
         _tip_(tester, epicboxStatusKey),
-        'Epicbox connected\nServer: epicbox.epiccash.com:443',
+        'Connected · epicbox.epiccash.com\nServer: epicbox.epiccash.com:443',
       );
-      // Tor off: no Tor, no Link, and no Tor words on the two.
-      expect(find.byKey(torIconKey), findsNothing);
-      expect(find.byKey(directIconKey), findsNothing);
+      // Tor and Link off: both stay, faint and without a dot, their labels say Off and a
+      // tap opens the switch (bot #123); no Tor words on the two.
+      expect(find.byKey(torIconKey), findsOneWidget);
+      expect(_label(tester, torIconKey), 'Tor, Off');
+      expect(_dot(tester, torIconKey), t.faint);
+      expect(find.byKey(directIconKey), findsOneWidget);
+      expect(_label(tester, directIconKey), 'Link, Off');
+      expect(_hint(tester, directIconKey), contains('Turn on in Settings › Transactions'));
       expect(_label(tester, nodeStatusKey), isNot(contains('Tor')));
     });
 
@@ -350,8 +357,9 @@ void main() {
           tester.getRect(glyph).left - tester.getRect(find.byKey(key)).left,
           statusInset,
         );
-        // The glyph carries no state colour: the dot does, and the words.
-        expect(tester.widget<Icon>(glyph).color, t.dim);
+        // An enabled service's outline is green; the dot and the words say its connection
+        // (bot #123).
+        expect(tester.widget<Icon>(glyph).color, t.ok);
         final dot = tester.getRect(
           find.descendant(
             of: find.byKey(key),
@@ -391,7 +399,7 @@ void main() {
       expect(_opacity(tester, epicboxStatusKey), 1);
       expect(
         _tip_(tester, epicboxStatusKey),
-        startsWith('Connecting to epicbox…'),
+        startsWith('Connecting to Epicbox…'),
       );
     });
 
@@ -424,7 +432,7 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
       expect(
         _tip_(tester, epicboxStatusKey),
-        'Off\nServer: epicbox.epiccash.com:443',
+        'Off. Turn on in Settings › Transactions.',
       );
     });
 
@@ -464,7 +472,8 @@ void main() {
       expect(_dot(tester, torIconKey), t.info);
       expect(_tip_(tester, torIconKey), 'Connecting to Tor… 40%');
       expect(_hint(tester, torIconKey), endsWith('\nOpens the privacy settings'));
-      expect(find.byKey(directIconKey), findsNothing);
+      // Link waits for Tor too: on, with a blue ring, publishing.
+      expect(find.byKey(directIconKey), findsOneWidget);
       for (final key in [nodeStatusKey, epicboxStatusKey]) {
         expect(_label(tester, key), endsWith(', Waiting for Tor'));
         expect(_dot(tester, key), t.info);
@@ -522,7 +531,7 @@ void main() {
       final t = _tokens(tester);
       expect(_label(tester, torIconKey), 'Tor, Not connected');
       expect(_dot(tester, torIconKey), t.risk);
-      expect(find.byKey(directIconKey), findsNothing);
+      expect(find.byKey(directIconKey), findsOneWidget);
       for (final key in [nodeStatusKey, epicboxStatusKey]) {
         expect(_label(tester, key), endsWith(', Waiting for Tor'));
         expect(_dot(tester, key), t.risk);
@@ -538,8 +547,8 @@ void main() {
           receiving: true,
         ),
       );
-      expect(find.byKey(torIconKey), findsNothing);
-      expect(find.byKey(directIconKey), findsNothing);
+      expect(find.byKey(torIconKey), findsNothing, reason: 'no Tor on this phone: nothing to switch on');
+      expect(find.byKey(directIconKey), findsOneWidget);
       expect(_label(tester, nodeStatusKey), 'Node, Synced');
     });
 
@@ -591,7 +600,7 @@ void main() {
       // No pulse: nothing animates, so the tree settles.
       await tester.pumpAndSettle();
       expect(_label(tester, netModeStatusKey), 'Offline');
-      expect(_hint(tester, netModeStatusKey), contains('Offline mode is on in Advanced.'));
+      expect(_hint(tester, netModeStatusKey), contains('Offline is on in Advanced.'));
     });
 
     testWidgets('Tor only without Tor: Waiting for Tor in the in-progress colour', (
@@ -609,7 +618,7 @@ void main() {
       expect(find.byKey(nodeStatusKey), findsNothing);
       // Tor's own icon stays: it is how the user sees Tor start.
       expect(find.byKey(torIconKey), findsOneWidget);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Tor only with Tor connected: the icons are back', (
       tester,
@@ -659,7 +668,8 @@ void main() {
         await tester.pumpAndSettle();
         final height = tester.getSize(find.byKey(walletBalanceKey)).height;
         final two = tester.getRect(find.byKey(fiatValueKey));
-        expect(find.byKey(torIconKey), findsNothing);
+        // Tor off is still on the row, faint (bot #123).
+        expect(find.byKey(torIconKey), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
         await _pump(
           tester,
@@ -675,7 +685,7 @@ void main() {
         final area = tester.getRect(find.byKey(walletBalanceKey));
         final direct = tester.getRect(find.byKey(directIconKey));
         final fiat = tester.getRect(find.byKey(fiatValueKey));
-        final eye = tester.getRect(find.byTooltip('Hide balances'));
+        final eye = tester.getRect(find.byTooltip('Hide amounts'));
         // Icons at the start, then the fiat value, then the eye at the end, on one line.
         expect(fiat.left, greaterThanOrEqualTo(direct.right));
         expect(eye.left, greaterThanOrEqualTo(fiat.right - 0.5));
@@ -724,8 +734,9 @@ void main() {
       expect(_label(tester, barEpicboxIconKey), 'Epicbox, Connected');
       expect(_dot(tester, barNodeIconKey), t.ok);
       expect(_dot(tester, barEpicboxIconKey), t.ok);
+      // Off services show only on Wallet (bot #123): the bar keeps its room for the figure.
       expect(find.byKey(barTorIconKey), findsNothing);
-      expect(find.byKey(directIconKey), findsNothing);
+      expect(find.byKey(barLinkIconKey), findsNothing);
       // Right after the figure, on its line.
       final figure = tester.getRect(find.byKey(titleFigureKey));
       final node = tester.getRect(find.byKey(barNodeIconKey));

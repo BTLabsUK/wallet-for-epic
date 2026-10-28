@@ -46,7 +46,7 @@
   "deskErrEnterPassword": "Введите пароль",
   "deskErrFolderNotFound": "Папка кошелька не найдена",
   "deskErrAlreadyHere": "Этот кошелёк уже здесь: {name}",
-  "deskErrTestNet": "Кошелёк тестовой сети. Импортировать можно только кошельки Mainnet.",
+  "deskErrTestNet": "Кошелёк Floonet: импортировать можно только кошельки основной сети.",
   "deskErrWalletInApp": "Этот кошелёк уже есть в приложении.",
   "deskErrWalletNotFoundSearch": "Кошелёк не найден. Поищите снова.",
   "deskErrEnterOldPassword": "Введите старый пароль",
@@ -107,7 +107,7 @@
   "deskTorLineReady": "Готов",
   "deskTorLineSendsWork": "{problem}. Отправка работает.",
   "deskTorLinePublishing": "Публикация адреса .onion…",
-  "deskTorLineConnecting": "Подключение к Tor… {percent} %",
+  "deskTorLineConnecting": "Подключение к Tor… {percent}%",
   "deskErrHistOtherWallet": "Данные другого кошелька",
   "deskErrHistOtherChain": "Не та сеть",
   "deskErrHistNotOurs": "Это не файл данных кошелька",
@@ -129,7 +129,7 @@
   "deskDataHttpPort": "Порт должен быть от 1 до 65535",
   "deskDataUpdTimeout": "Сервер обновлений не ответил.",
   "deskDataUpdUnreachable": "Не удалось связаться с сервером обновлений.",
-  "deskDataUpdStatus": "Сервер обновлений ответил: {status}.",
+  "deskDataUpdStatus": "Ошибка сервера обновлений ({status}).",
   "deskDataUpdNone": "Сведений об обновлениях для настольной версии пока нет.",
   "deskErrSecretProtect": "Windows не смог защитить секреты кошелька (DPAPI отказал), поэтому ничего не сохранено. Войдите в Windows под своей учётной записью с её паролем, а не через удалённый или служебный сеанс, и попробуйте снова.",
   "deskErrOldLinks": "В папке этого кошелька есть ссылки, поэтому он не импортируется. Восстановите его по фразе восстановления.",
@@ -139,5 +139,7 @@
   "deskErrNothingToConsolidate": "Нечего объединять: доступно меньше двух выходов.",
   "deskErrTxNotFound": "Транзакция не найдена",
   "deskErrNotDeliveredRelay": "Не доставлено: {relay} не ответил. Платёж ждёт в «Активности»; отмените его там, чтобы разблокировать средства.",
-  "deskErrRelayNoAnswer": "{relay} не ответил."
+  "deskErrRelayNoAnswer": "{relay} не ответил.",
+  "deskErrInputsSpentElsewhere": "Узел показывает эти монеты уже потраченными, а этот кошелёк их не тратил. Скорее всего, это сделал другой кошелёк с вашей фразой восстановления.",
+  "deskErrMacKeychain": "macOS не разрешила приложению прочитать его сохранённые данные в связке ключей. Закройте Epic Cash Desktop и откройте снова; когда macOS спросит, введите пароль входа в Mac и выберите «Всегда разрешать»."
 }

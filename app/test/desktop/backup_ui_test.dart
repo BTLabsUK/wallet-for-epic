@@ -117,9 +117,10 @@ void main() {
     expect(find.text('Wallet data'), findsOneWidget);
     expect(find.text('Export wallet data'), findsOneWidget);
     expect(find.text('Import wallet data'), findsOneWidget);
-    expect(find.text('Payments as CSV'), findsOneWidget);
+    // the CSV row reads as the wallet data rows do.
+    expect(find.text('Export CSV'), findsOneWidget);
     expect(find.text('Last export 3 Oct 2026, 14:02 · 12 payments since.'), findsOneWidget);
-    expect(find.widgetWithText(EButton, 'Export…'), findsOneWidget);
+    expect(find.widgetWithText(EButton, 'Export…'), findsNWidgets(2));
   });
 
   testWidgets('export: Save as… writes, records the export and shows the path', (tester) async {
@@ -164,14 +165,14 @@ void main() {
     await _pump(tester, _opener(showImportHistoryDialog));
     await _open(tester);
     expect(
-      find.text('A file from this wallet (the same recovery phrase), on Mainnet. Restore the wallet from its phrase first.'),
+      find.text('A file from this wallet (same recovery phrase) on mainnet. Restore the wallet from its phrase first.'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(EButton, 'Choose file…'));
     await tester.pumpAndSettle();
     expect(find.text('Imported'), findsOneWidget);
     // One summary of what came back.
-    expect(find.textContaining('Restored: '), findsOneWidget);
+    expect(find.textContaining('Imported: '), findsOneWidget);
     expect(find.textContaining('records were already here'), findsOneWidget);
     await tester.tap(find.widgetWithText(EButton, 'Done'));
     await tester.pumpAndSettle();
@@ -245,13 +246,13 @@ void main() {
     );
     expect(whoOf(englishStrings, t), 'Received');
     expect(statusOf(englishStrings, t).$1, 'Imported');
-    expect(whoTip(englishStrings, t), 'Added from a wallet data file.');
+    expect(whoTip(englishStrings, t), 'Imported from a wallet data file.');
     await _pump(tester, TxRow(tx: t, onTap: () {}));
     expect(find.text('Received'), findsOneWidget);
     expect(find.textContaining('Imported', findRichText: true), findsWidgets);
     await _pump(tester, TxDetail(tx: t));
-    expect(find.text('added from a wallet data file'), findsOneWidget);
-    expect(find.text('Imported; the chain was not asked.'), findsOneWidget);
+    expect(find.text('imported from a wallet data file'), findsOneWidget);
+    expect(find.text('Imported from a wallet data file. Status not checked on the chain.'), findsOneWidget);
     expect(find.text('Progress'), findsNothing);
     expect(find.widgetWithText(EButton, 'Cancel'), findsNothing);
   });

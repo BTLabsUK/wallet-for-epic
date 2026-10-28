@@ -71,7 +71,8 @@ class AccountForm extends StatelessWidget {
           ],
         ),
       ),
-      SizedBox(height: Sp.x5),
+      // The reserved error line above is part of the gap: no second full gap.
+      SizedBox(height: Sp.x2),
       EField(
         label: l.deskSetupConfirmPassword,
         error: confirmError,
@@ -510,7 +511,6 @@ class ProgressView extends StatelessWidget {
     this.current = '',
     this.failed = '',
     this.failure,
-    this.failureTitle,
     this.wait,
     this.note,
     this.onBack,
@@ -527,7 +527,6 @@ class ProgressView extends StatelessWidget {
   final String? failure;
 
   /// The notice's heading; [title] when null.
-  final String? failureTitle;
   final String? wait;
   final String? note;
   final VoidCallback? onBack;
@@ -548,7 +547,7 @@ class ProgressView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(child: EGlyphTile(size: 72.u, icon: failure != null ? EIcons.alert : null)),
+            Center(child: EGlyphTile(size: 72.u, icon: failure != null ? EIcons.alert : null, risk: failure != null)),
             SizedBox(height: Sp.x5),
             Semantics(
               header: true,
@@ -581,7 +580,7 @@ class ProgressView extends StatelessWidget {
             ),
             SizedBox(height: Sp.x5),
             if (failure != null) ...[
-              ENotice(title: failureTitle ?? title, text: failure, tone: ETone.risk, icon: EIcons.alert),
+              ENotice(title: failure, tone: ETone.risk, icon: EIcons.alert),
               SizedBox(height: Sp.x5),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

@@ -231,10 +231,14 @@ void main() {
       await tester.tap(find.text(_l.commonClose));
       await tester.pumpAndSettle();
 
+      // The file way has its own help in the header instead (one help icon per header).
       await tester.tap(_segment('Direct · File'));
       await tester.pumpAndSettle();
-      await _openHow(tester);
-      expect(_howCaption(tester), '1. ${_l.handshakeFile1}');
+      expect(find.byTooltip(_l.sendHowItWorks), findsNothing);
+      await tester.tap(find.byTooltip(_l.sendFileHelpTooltip));
+      await tester.pumpAndSettle();
+      expect(find.byType(HandshakeSheet), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Receive › QR Code: the receiver side, no relay', (
@@ -389,13 +393,13 @@ void main() {
       );
       expect(
         say(QrShowPhase.timedOut),
-        'Hidden. Show again if they did not finish scanning.',
+        'Hidden',
       );
       expect(say(QrShowPhase.away), say(QrShowPhase.timedOut));
     });
 
     test('the receiver follows the received payment to Received', () {
-      expect(say(QrShowPhase.hidden, reply: true), 'Show this to the sender.');
+      expect(say(QrShowPhase.hidden, reply: true), 'Hidden');
       expect(
         say(QrShowPhase.showing, reply: true),
         'Waiting for the sender to scan.',
@@ -407,7 +411,7 @@ void main() {
       );
       expect(
         say(QrShowPhase.timedOut, reply: true, tx: waiting),
-        'Hidden. Show again if they did not finish scanning.',
+        'Hidden',
       );
       final posted = received(
         TxStatus.awaitingConfirmation,
@@ -560,7 +564,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.session.finalizedSlates, [_replyJson]);
       expect(find.text('Confirming 0/3'), findsOneWidget);
-      expect(find.text('Sent to the network'), findsOneWidget);
+      expect(find.text('Posted to the network'), findsOneWidget);
     });
 
     testWidgets(
@@ -694,7 +698,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Reply QR'), findsOneWidget);
-      expect(find.text('Show this to the sender.'), findsOneWidget);
+      expect(find.text('Hidden'), findsOneWidget);
       await tester.tap(find.byKey(qrShowButtonKey));
       await _tick(tester, 3);
       expect(find.text('Waiting for the sender to scan.'), findsOneWidget);

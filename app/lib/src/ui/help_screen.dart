@@ -16,12 +16,15 @@ import '../phone_tor.dart';
 import '../pairing_providers.dart' show pairingSupportedProvider;
 import '../providers.dart';
 import '../settings.dart';
+import '../tor_build.dart';
 import 'common.dart';
 import 'feedback_screen.dart';
+import 'devices/sync_help_phone.dart';
 import 'handshake.dart';
 import 'help_language_switch.dart';
 import 'info_hint.dart';
 import 'contacts_screen.dart';
+import 'donate_note.dart';
 import 'history_screen.dart';
 import 'invoices_screen.dart';
 import 'outputs_screen.dart';
@@ -48,7 +51,7 @@ List<HelpTopic> phoneHelpTopics(BuildContext context, WidgetRef ref, String lang
   final confirmations = confirmationsTargetOf(ref);
   // Pairing off (Settings › Advanced) reads as no pairing (pairingApiProvider).
   final pairs = ref.watch(pairingSupportedProvider);
-  final tor = ref.watch(phoneTorProvider.select(torShown));
+  final tor = torBuilt && ref.watch(phoneTorProvider.select(torShown));
   return [
     // The topics of a part Advanced hides go with it (Outputs).
     ...helpTopicsShown(
@@ -69,7 +72,7 @@ List<HelpSection> _sectionsFor(List<HelpTopic> topics, String lang) {
   final l = helpStrings(lang);
   final used = topics.map((t) => t.section).toSet();
   final out = <HelpSection>[];
-  for (final s in localizedHelpSections(lang)) {
+  for (final s in localizedHelpSections(lang, tor: torBuilt)) {
     if (s.id == 'trouble' && used.contains(pairingHelpSection)) {
       out.add((id: pairingHelpSection, title: l.helpPairingSection, lede: l.helpPairingLede, art: ''));
     }
@@ -256,6 +259,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       if (!searching) const _ShowTipsAgain(),
                       if (!searching) const _ShowTourAgain(),
                       const _StillStuck(),
+                      if (!searching) const DonateNote(),
                     ],
                   ),
                 ),
@@ -478,6 +482,7 @@ class _StillStuck extends ConsumerWidget {
               onPressed: () => openFeedback(context),
             ),
           ),
+          LinkTile(title: l.contactLabel, url: supportEmail, email: true),
         ],
       ),
     );
@@ -552,7 +557,9 @@ class _HelpTopicScreenState extends State<HelpTopicScreen> {
           const SizedBox(height: 12),
           Divider(height: 1, color: t.line),
           const SizedBox(height: 16),
+          if (topic.devices) ...[const PhoneSyncDiagram(), const SizedBox(height: 20)],
           for (final b in topic.body) HelpBlockView(key: b.anchor.isNotEmpty && b.anchor == widget.anchor ? _anchorKey : null, block: b, style: body),
+          if (topic.devices) ...[const SizedBox(height: 4), const PhoneSyncStatus(), const SizedBox(height: 12)],
           if (topic.handshake)
             Align(
               alignment: Alignment.centerLeft,
@@ -695,13 +702,13 @@ class _PlaceLink extends StatelessWidget {
 /// Where a place in Help goes on the phone.
 enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, settings, security, privacyNetwork, wallet, transactions, display, about }
 
-/// The rows of each Settings page that Help names: `Settings › Wallet › Recheck balance`.
+/// The rows of each Settings page that Help names: `Settings › This wallet › Recheck balance`.
 const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   'Security': (HelpPhonePlace.security, {'Back up recovery phrase'}),
-  'Privacy & network': (HelpPhonePlace.privacyNetwork, {'Tor Network', 'Node', 'Epicbox'}),
-  'Wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices'}),
+  'Privacy & network': (HelpPhonePlace.privacyNetwork, {'Tor network', 'Node', 'Epicbox'}),
+  'This wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices', 'Linked devices'}),
   'Transactions': (HelpPhonePlace.transactions, {'Send defaults'}),
-  'Display': (HelpPhonePlace.display, <String>{}),
+  'Appearance': (HelpPhonePlace.display, <String>{}),
   'About': (HelpPhonePlace.about, <String>{}),
 };
 

@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -38,6 +39,15 @@ val releaseSigningProblem: String? = run {
     }
 }
 
+// The build without Tor (lib/src/tor_build.dart, https://docs.btlabs.uk/developers/build/variants/): Flutter hands its
+// --dart-define values to Gradle as `dart-defines` (base64, comma separated). With WFE_TOR=false
+// (or 0, off) no tor is packed, even when tools/fetch-tor.sh left one in src/main/tor-jniLibs.
+val torBuilt = (project.findProperty("dart-defines") as String?).orEmpty()
+    .split(",")
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .none { it in setOf("WFE_TOR=false", "WFE_TOR=0", "WFE_TOR=off") }
+
 android {
     namespace = "uk.btlabs.epiccash.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -49,10 +59,9 @@ android {
     }
 
     defaultConfig {
-        // Epic Cash Mobile, registered in Firebase (project wallet-for-epic) under this id; the
-        // namespace and the Kotlin package are the same. Its own app beside the builds before it,
-        // which carried the developer's old ids: installing it never replaces them, and its data
-        // starts empty (app/README.md, "App ids and data folders").
+        // Epic Cash Mobile; the namespace and the Kotlin package are the same. Its own app beside
+        // the builds before it, which carried the developer's old ids: installing it never
+        // replaces them, and its data starts empty (app/README.md, "App ids and data folders").
         applicationId = "uk.btlabs.epiccash.mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -69,10 +78,11 @@ android {
     // tools/fetch-tor.sh android puts the Tor Project's tor here as <abi>/libtor.so. It is an
     // executable, and Android only runs files from the app's native library folder, so the
     // libraries are extracted at install (extractNativeLibs) instead of being mapped from the APK.
-    sourceSets["main"].jniLibs.srcDir("src/main/tor-jniLibs")
+    // Without Tor neither: the libraries stay in the APK, uncompressed and page aligned.
+    if (torBuilt) sourceSets["main"].jniLibs.srcDir("src/main/tor-jniLibs")
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = torBuilt
         }
     }
 
@@ -117,21 +127,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-// Firebase Cloud Messaging needs google-services.json, which stays out of git. A checkout
-// without it still builds; pushes are then off, and lib/src/push.dart fails quietly.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
-dependencies {
-    // PaymentPushService extends the firebase_messaging plugin's service, whose parent class is
-    // in the Firebase SDK; plugins keep their dependencies to themselves, so the app names it
-    // too, at the version the plugins use (firebase_core's FirebaseSDKVersion).
-    val firebaseSdk = rootProject.findProject(":firebase_core")?.properties?.get("FirebaseSDKVersion")
-    if (firebaseSdk != null) {
-        implementation(platform("com.google.firebase:firebase-bom:$firebaseSdk"))
-        implementation("com.google.firebase:firebase-messaging")
-    }
 }

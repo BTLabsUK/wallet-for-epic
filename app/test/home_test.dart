@@ -7,7 +7,6 @@ import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/amount.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
-import 'package:epic_wallet/src/push.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
@@ -32,7 +31,6 @@ import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/vault.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/watch_mode.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -262,33 +260,6 @@ class _SlowRefreshSession extends FakeWalletSession {
   }
 }
 
-/// Pushes on demand, as FCM delivers them in the foreground.
-class _FakePush implements PushPlatform {
-  final foregroundMessages = StreamController<RemoteMessage>.broadcast();
-  int starts = 0;
-
-  @override
-  Future<bool> start() async {
-    starts++;
-    return true;
-  }
-
-  @override
-  Future<bool> configured() async => true;
-
-  @override
-  Future<String?> token() async => 'token';
-
-  @override
-  Future<void> deleteToken() async {}
-
-  @override
-  Stream<String> get tokenRefresh => const Stream.empty();
-
-  @override
-  Stream<RemoteMessage> get foreground => foregroundMessages.stream;
-}
-
 final Uri _apkUrl = Uri.parse('https://example.org/app.apk');
 
 /// Update phases set by the test; Install and Try again only count.
@@ -348,7 +319,6 @@ class _Harness {
   final FakeWalletSession session;
   final _FakePrice prices;
   final FakeQrScanner scanner;
-  final push = _FakePush();
   final files = FakeHistoryFiles()..canShare = false;
   final store = MemorySecretStore();
   late final service = FakeWalletService(session: session);
@@ -358,14 +328,6 @@ class _Harness {
         dataDir: '/fake/wallets/${chain.name}',
         nodeUrl: 'https://node',
       );
-
-  /// Turns payment notifications on, as the app does when the setting is on.
-  Future<void> startPush(WidgetTester tester) async {
-    await ProviderScope.containerOf(tester.element(find.byType(HomeScreen)))
-        .read(pushProvider.notifier)
-        .start();
-    await tester.pumpAndSettle();
-  }
 
   Future<void> pump(
     WidgetTester tester, [
@@ -392,7 +354,6 @@ class _Harness {
           updateProvider.overrideWith(_FakeUpdates.new),
           priceSourceProvider.overrideWithValue(prices),
           qrScannerProvider.overrideWithValue(scanner),
-          pushPlatformProvider.overrideWithValue(push),
           historyFilesProvider.overrideWithValue(files),
           clockProvider.overrideWithValue(() => _now),
           sessionProvider.overrideWith(() => _OpenSession(session)),
@@ -626,7 +587,7 @@ void main() {
   setUpAll(initializeDateFormatting);
   group('status words', () {
     test('name who or what the transaction waits for', () {
-      String label(TxEntry tx) => txStatusLabel(englishStrings, tx, _tip);
+      String label(TxEntry tx) => txStatusLabel(englishStrings, tx, _tip, target: 3);
       expect(
         label(fakeTx(kind: TxKind.sent, status: TxStatus.awaitingRecipient)),
         'Waiting for recipient',
@@ -670,7 +631,7 @@ void main() {
           fakeTx(source: TxSource.restored),
           contactName: 'Bob',
         ),
-        'Restored funds',
+        'Found on the chain',
       );
       // The status never changes the title: pending, completed and cancelled read alike.
       for (final status in TxStatus.values) {
@@ -698,7 +659,7 @@ void main() {
           englishStrings,
           fakeTx(counterparty: 'http://203.0.113.5:3415'),
         ),
-        'http://203.0.113.5:3415',
+        '203.0.…5:3415',
       );
     });
 
@@ -742,7 +703,7 @@ void main() {
       expect(isPending(tx), isFalse);
       expect(
         txStatusLabel(englishStrings, tx, _tip),
-        'Imported, status unknown',
+        'Imported',
       );
       expect(matchesFilter(tx, HistoryFilter.pending), isFalse);
       expect(matchesFilter(tx, HistoryFilter.sent), isTrue);
@@ -850,7 +811,7 @@ void main() {
 
       expect(find.text('Pending'), findsWidgets);
       expect(find.text('Yesterday'), findsOneWidget);
-      expect(find.text('Restored funds'), findsOneWidget);
+      expect(find.text('Found on the chain'), findsOneWidget);
       expect(find.text('Cancelled'), findsWidgets);
 
       await tester.enterText(find.widgetWithText(TextField, 'Search'), 'rent');
@@ -897,7 +858,7 @@ void main() {
       expect(_statusWord(tester, nodeStatusKey), 'Node, Synced');
       expect(_statusWord(tester, epicboxStatusKey), 'Epicbox, Connecting');
       // 2 EPIC are locked, so the Locked in sends tile says so.
-      expect(_inTile(BalanceKind.locked, '2'), findsOneWidget);
+      expect(_inTile(BalanceKind.locked, '2.0000'), findsOneWidget);
       // The height is only in the tooltip.
       expect(
         _statusTip(tester, nodeStatusKey),
@@ -951,7 +912,7 @@ void main() {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
 
-      await _tap(tester, find.byTooltip('Hide balances'));
+      await _tap(tester, find.byTooltip('Hide amounts'));
       expect(_figure(tester), hiddenAmount);
       expect(find.text('≈ 6.25 USD'), findsNothing);
       expect(find.text('+5 EPIC'), findsNothing);
@@ -1258,12 +1219,80 @@ void main() {
         ],
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
-      expect(find.text('Message from the sender'), findsOneWidget);
+      // One label for the message, whoever wrote it.
+      expect(find.text('Message'), findsOneWidget);
       expect(find.text('September rent'), findsOneWidget);
-      expect(find.text('Your message'), findsNothing);
-      expect(find.text('Private note, only on this device'), findsOneWidget);
+      expect(find.text('From the sender'), findsOneWidget);
+      expect(find.text('Private note'), findsOneWidget);
       expect(find.text('Rent share'), findsOneWidget);
     });
+
+    testWidgets(
+      'a sent message reads Message as on Send; the same text kept apart is the private note',
+      (tester) async {
+        final h = _Harness(
+          transactions: [
+            fakeTx(
+              id: 5,
+              slateId: 'rent-bob',
+              kind: TxKind.sent,
+              status: TxStatus.confirmed,
+              blockHeight: _tip - BigInt.from(700),
+              amountDebited: _epic(3),
+              fee: _epic(0.008),
+              counterparty: _bob,
+              // Send keeps the typed message as the private note too.
+              note: 'For rent',
+              messages: const [
+                SlateMessage(role: SlateRole.sender, text: 'For rent'),
+              ],
+            ),
+          ],
+        );
+        await h.pump(tester, const TxDetailsScreen(txKey: 's:rent-bob'));
+        final message = find.byKey(txOwnMessageKey);
+        expect(
+          find.descendant(of: message, matching: find.text('Message')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: message, matching: find.text('For rent')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: message,
+            matching: find.text('Sent to the recipient'),
+          ),
+          findsOneWidget,
+        );
+        final note = find.byKey(txPrivateNoteKey);
+        expect(
+          find.descendant(of: note, matching: find.text('Private note')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: note,
+            matching: find.text(
+              'Only on this device and in your exported wallet data.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Your message'), findsNothing);
+        expect(find.text('Note'), findsNothing);
+        // The private note stays editable, under its own name.
+        await _tap(tester, find.byTooltip('Edit note'));
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Private note'),
+          ),
+          findsWidgets,
+        );
+      },
+    );
 
     testWidgets('a finished send shows both parties\' messages', (
       tester,
@@ -1286,18 +1315,19 @@ void main() {
         ],
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      expect(find.text('Your message'), findsOneWidget);
+      // One label for both; the line under each says which way it went.
+      expect(find.text('Message'), findsNWidgets(2));
       expect(find.text('for the pizza'), findsOneWidget);
-      expect(find.text('Message from the recipient'), findsOneWidget);
+      expect(find.text('Sent to the recipient'), findsOneWidget);
       expect(find.text('thanks!'), findsOneWidget);
-      expect(find.text('Message from the sender'), findsNothing);
+      expect(find.text('From the recipient'), findsOneWidget);
     });
 
     testWidgets('a payment without messages shows none', (tester) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
-      expect(find.text('Message from the sender'), findsNothing);
-      expect(find.text('Your message'), findsNothing);
+      expect(find.text('Message'), findsNothing);
+      expect(find.text('Message'), findsNothing);
     });
 
     testWidgets('cancels a waiting send after confirmation', (tester) async {
@@ -1328,12 +1358,12 @@ void main() {
       expect(find.text('Payment started'), findsOneWidget);
       expect(find.textContaining('by block 2,500,120'), findsOneWidget);
 
-      final cancel = find.widgetWithText(OutlinedButton, 'Cancel payment');
+      final cancel = find.widgetWithText(DangerButton, 'Cancel payment').first;
       await _tap(tester, cancel);
       await _tap(tester, find.text('Keep'));
       expect(h.session.cancelledTxIds, isEmpty);
       await _tap(tester, cancel);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Cancel payment'));
+      await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').last);
       expect(h.session.cancelledTxIds, [4]);
       expect(find.text('Payment cancelled'), findsOneWidget);
     });
@@ -1410,13 +1440,13 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 'c:restored'));
-      expect(find.text('Restored funds'), findsOneWidget);
+      expect(find.text('Found on the chain'), findsOneWidget);
       expect(
-        find.textContaining('Found by scanning the chain'),
+        find.textContaining('Found on the chain. Sender and fee'),
         findsOneWidget,
       );
       expect(
-        find.widgetWithText(OutlinedButton, 'Cancel payment'),
+        find.widgetWithText(DangerButton, 'Cancel payment'),
         findsNothing,
       );
     });
@@ -1466,10 +1496,10 @@ void main() {
           find.textContaining('The network has not taken this payment yet'),
           findsOneWidget,
         );
-        await _tap(tester, find.text('Broadcast again'));
+        await _tap(tester, find.text('Post again'));
         expect(h.session.repostedKeys, contains('s:refused'));
         expect(
-          find.textContaining('Broadcast again. It should'),
+          find.textContaining('Posted again.'),
           findsOneWidget,
         );
       },
@@ -1479,10 +1509,10 @@ void main() {
   group('addresses', () {
     test('lists shorten the key around an ellipsis and keep the relay', () {
       expect(shortAddress(_bob), 'esBobA…567890@epicbox.epiccash.com');
-      expect(
-        shortAddress('http://203.0.113.5:3415'),
-        'http://203.0.113.5:3415',
-      );
+      // A link: host and port without the scheme, the ends kept.
+      expect(shortAddress('http://203.0.113.5:3415'), '203.0.…5:3415');
+      expect(shortAddress('https://pay.example.com:3415/'), 'pay.ex…m:3415');
+      expect(shortAddress('http://host:3415'), 'host:3415');
       expect(shortAddress('short@relay'), 'short@relay');
       expect(shortAddress('${'a' * 52}@r.io:443'), 'aaaaaa…aaaaaa@r.io:443');
     });
@@ -1501,7 +1531,7 @@ void main() {
       );
       expect(
         shortAddress('http://203.0.113.5:3415', ownServer: own),
-        'http://203.0.113.5:3415',
+        '203.0.…5:3415',
       );
       final tx = fakeTx(kind: TxKind.sent, counterparty: _bob);
       expect(txTitle(englishStrings, tx, ownServer: own), 'esBobA…567890');
@@ -1592,7 +1622,7 @@ void main() {
           ),
           null,
         ),
-        'The epicbox server reported a problem. Retrying.',
+        'The Epicbox server reported a problem. Retrying.',
       );
     });
 
@@ -1988,7 +2018,7 @@ void main() {
     ) async {
       final h = _Harness(transactions: const []);
       await h.pump(tester);
-      expect(find.text('No payments yet.'), findsOneWidget);
+      expect(find.text('No payments yet'), findsOneWidget);
       expect(find.textContaining('while this app is open'), findsNothing);
       expect(find.text('See all'), findsNothing);
       expect(find.text('Show my address'), findsNothing);
@@ -2046,19 +2076,35 @@ void main() {
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:in'));
       await _tap(tester, find.byKey(txDetailsCancelReceiveKey));
-      expect(find.text('Cancel payment?'), findsOneWidget);
+      expect(find.text('Cancel this payment?'), findsOneWidget);
       expect(find.textContaining('may already have posted'), findsOneWidget);
-      expect(find.textContaining('posts it later, it still arrives'), findsOneWidget);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Cancel payment'));
+      expect(find.textContaining('a later post still arrives'), findsOneWidget);
+      await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').last);
       expect(h.session.cancelledTxIds, [7]);
     });
 
     testWidgets('cancelling a send keeps the send wording', (tester) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      await _tap(tester, find.widgetWithText(OutlinedButton, 'Cancel payment'));
+      await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').first);
       expect(find.textContaining('Cancelling frees your coins'), findsOneWidget);
       expect(find.textContaining('rescan'), findsNothing);
+    });
+
+    testWidgets('another linked device\'s payment is not in the pending card', (tester) async {
+      final h = _Harness(
+        transactions: [
+          fakeTx(
+            key: 'd:desk:s1',
+            kind: TxKind.sent,
+            status: TxStatus.awaitingRecipient,
+            amountDebited: _epic(1),
+            origin: TxOrigin.linkedDevice,
+          ),
+        ],
+      );
+      await h.pump(tester);
+      expect(find.text('A payment is waiting for the recipient'), findsNothing);
     });
 
     testWidgets('a pending record from a backup is not in the pending card', (
@@ -2079,7 +2125,7 @@ void main() {
       await h.pump(tester);
       expect(find.text('A payment is waiting for the recipient'), findsNothing);
       expect(
-        find.textContaining('Imported, status unknown'),
+        find.textContaining('Imported'),
         findsOneWidget,
       );
     });
@@ -2213,59 +2259,6 @@ void main() {
   });
 
   group('polish', () {
-    const push = RemoteMessage(
-      notification: RemoteNotification(title: 'Transaction waiting on relay'),
-    );
-    const connected = ListenerEvent(
-      kind: ListenerEventKind.connected,
-      message: 'a',
-    );
-
-    testWidgets('a push while connected gives no notice of its own', (
-      tester,
-    ) async {
-      final h = _Harness();
-      await h.pump(tester);
-      await h.startPush(tester);
-      h.session.listenerEvents.add(connected);
-      await tester.pumpAndSettle();
-      h.push.foregroundMessages.add(push);
-      // The listener collects the same payment and gives the one notice.
-      h.session.listenerEvents.add(
-        ListenerEvent(
-          kind: ListenerEventKind.received,
-          slateId: 'from-alice',
-          message: 'raw',
-          amount: _epic(5),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(englishStrings.homePushNotice), findsNothing);
-      expect(find.text('Transaction waiting on relay'), findsNothing);
-      expect(find.byKey(noticeKey), findsOneWidget);
-      expect(find.textContaining('5 EPIC on the way'), findsOneWidget);
-    });
-
-    testWidgets('home does not start payment notifications by itself', (
-      tester,
-    ) async {
-      final h = _Harness();
-      await h.pump(tester);
-      expect(h.push.starts, 0);
-    });
-
-    testWidgets('a push while offline says the payment is waiting', (
-      tester,
-    ) async {
-      final h = _Harness();
-      await h.pump(tester);
-      await h.startPush(tester);
-      h.push.foregroundMessages.add(push);
-      await tester.pumpAndSettle();
-      expect(find.text(englishStrings.homePushNotice), findsOneWidget);
-      expect(find.text('Transaction waiting on relay'), findsNothing);
-    });
-
     testWidgets('the chip row fades where more chips lie beyond the edge', (
       tester,
     ) async {
@@ -2302,8 +2295,8 @@ void main() {
           _tip,
           now: _now,
         ),
-        'Waiting for 16 days. The epicbox deletes payments after 7 days, so '
-        'this one can no longer complete. Cancel it to unlock your funds, then '
+        'Waiting for 16 days. The Epicbox server deletes payments after 7 days, so '
+        'this one can no longer complete. Cancel it to free the coins, then '
         'send again.',
       );
       // Younger, or with an expiry (the TTL line covers it), or by file: the usual words.
@@ -2348,7 +2341,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       expect(
-        find.text('2 EPIC stays locked until the recipient\'s wallet answers.'),
+        find.text('2 EPIC stays locked until the recipient’s wallet answers.'),
         findsOneWidget,
       );
       expect(find.textContaining('on its way'), findsNothing);
@@ -2375,7 +2368,7 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:old'));
       expect(find.textContaining('can no longer complete'), findsOneWidget);
       expect(
-        find.widgetWithText(OutlinedButton, 'Cancel payment'),
+        find.widgetWithText(DangerButton, 'Cancel payment').first,
         findsOneWidget,
       );
     });
@@ -2398,7 +2391,7 @@ void main() {
         ],
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:refused'));
-      final release = find.widgetWithText(OutlinedButton, 'Release funds');
+      final release = find.widgetWithText(OutlinedButton, 'Release coins');
       await _tap(tester, release);
       expect(
         find.text(
@@ -2410,7 +2403,7 @@ void main() {
       await _tap(tester, find.text('Keep waiting'));
       expect(h.session.releasedKeys, isEmpty);
       await _tap(tester, release);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Release funds'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Release coins'));
       expect(h.session.releasedKeys, ['s:refused']);
       expect(find.text('Funds released'), findsOneWidget);
     });
@@ -2418,7 +2411,7 @@ void main() {
     testWidgets('no release button unless the core allows it', (tester) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      expect(find.text('Release funds'), findsNothing);
+      expect(find.text('Release coins'), findsNothing);
     });
   });
 
@@ -2517,6 +2510,7 @@ void main() {
           label: 'Sending 2 EPIC to Bob, waiting for recipient, Today, 09:00',
           isButton: true,
           hasTapAction: true,
+          hasLongPressAction: true,
         ),
       );
       expect(
@@ -2525,6 +2519,7 @@ void main() {
           label: 'Received 5 EPIC, received, Yesterday, 18:00',
           isButton: true,
           hasTapAction: true,
+          hasLongPressAction: true,
         ),
       );
       // The chip text is part of the sentence only.
@@ -2551,6 +2546,7 @@ void main() {
           label: 'Received a hidden amount, received, Yesterday, 18:00',
           isButton: true,
           hasTapAction: true,
+          hasLongPressAction: true,
         ),
       );
       expect(find.bySemanticsLabel(RegExp('5 EPIC')), findsNothing);
@@ -2615,7 +2611,7 @@ void main() {
       // Cancelled by the user.
       expect(
         txExplanation(englishStrings, cancelledSend(), _tip),
-        'Cancelled. Nothing was paid, and the funds are spendable again. If the '
+        'Cancelled. Nothing was paid, and the coins are spendable again. If the '
         'recipient already got it, their wallet may still show it as waiting; it '
         'can no longer complete.',
       );
@@ -2655,7 +2651,7 @@ void main() {
             ),
             cancelledSend(cutoff: _tip),
           ),
-          'A payment could not be completed.',
+          'A payment failed. Open Activity to see it.',
         );
       },
     );
@@ -2701,14 +2697,14 @@ void main() {
       String say(TxEntry tx) => txExplanation(englishStrings, tx, _tip);
       expect(
         say(cancelled(CancelReason.user)),
-        'Cancelled. Nothing was paid, and the funds are spendable again. If the '
+        'Cancelled. Nothing was paid, and the coins are spendable again. If the '
         'recipient already got it, their wallet may still show it as waiting; it '
         'can no longer complete.',
       );
       // The user cancelled on day 2; from day 14 the old rule would blame the limit.
       expect(
         say(cancelled(CancelReason.user, cutoff: _tip - BigInt.one)),
-        'Cancelled. Nothing was paid, and the funds are spendable again. If the '
+        'Cancelled. Nothing was paid, and the coins are spendable again. If the '
         'recipient already got it, their wallet may still show it as waiting; it '
         'can no longer complete.',
       );
@@ -2738,7 +2734,7 @@ void main() {
       expect(
         say(cancelled(CancelReason.failed)),
         'It could not be delivered to the recipient, so the wallet cancelled '
-        'it at once. Nothing was sent, and the funds are spendable again.',
+        'it at once. Nothing was sent, and the coins are spendable again.',
       );
       // No recorded reason: the old rule.
       expect(
@@ -2776,7 +2772,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('A payment could not be completed.'), findsNothing);
+      expect(find.text('A payment failed. Open Activity to see it.'), findsNothing);
       // Let the notice go, then the core retries the same payment: nothing new.
       await tester.pump(noticeDuration(NoticeLevel.warning, action: true));
       await tester.pumpAndSettle();
@@ -2949,9 +2945,8 @@ void main() {
       });
     });
 
-    const reminder =
-        '11 payments are not in your exported wallet data. A restore from your recovery '
-        'phrase brings back only your balance.';
+    // The desktop's words.
+    const reminder = '11 payments are not in your exported wallet data.';
 
     testWidgets('home reminds to export, and export clears it', (tester) async {
       final h = _Harness(transactions: _backlog());
@@ -3404,7 +3399,7 @@ void main() {
           expect(_titleText(tester), '12.5 EPIC', reason: tab);
           // 2 EPIC are locked: the line under the figure says so, as Wallet's does.
           final pending = find.byKey(titlePendingKey);
-          expect(tester.widget<Text>(pending).data, '2 on hold', reason: tab);
+          expect(tester.widget<Text>(pending).data, '2 locked', reason: tab);
           expect(
             tester.getRect(pending).top,
             greaterThanOrEqualTo(
@@ -3437,7 +3432,7 @@ void main() {
         expect(_titleText(tester), '12.5 EPIC');
         // Hidden: the title hides the figure too.
         await _tab(tester, 'Wallet');
-        await _tap(tester, find.byTooltip('Hide balances'));
+        await _tap(tester, find.byTooltip('Hide amounts'));
         await _tab(tester, 'Send');
         expect(_titleText(tester), '$hiddenAmount EPIC');
       },
@@ -3546,7 +3541,7 @@ void main() {
         jetBrainsMono,
       );
       expect(fiat.top, greaterThanOrEqualTo(figure.bottom));
-      final eye = tester.getRect(find.byTooltip('Hide balances'));
+      final eye = tester.getRect(find.byTooltip('Hide amounts'));
       expect(eye.left, greaterThanOrEqualTo(fiat.right));
       expect(eye.center.dy, closeTo(fiat.center.dy, 1));
       // The locked 2 EPIC is a tile under that row, not a line.
@@ -3555,11 +3550,11 @@ void main() {
       expect(tile, findsOneWidget);
       expect(tester.getRect(tile).top, greaterThanOrEqualTo(eye.bottom));
       expect(_inTile(BalanceKind.locked, 'Locked in sends'), findsOneWidget);
-      expect(_inTile(BalanceKind.locked, '2'), findsOneWidget);
+      expect(_inTile(BalanceKind.locked, '2.0000'), findsOneWidget);
       expect(
         tester.getSemantics(tile),
         matchesSemantics(
-          label: 'Locked in sends: 2',
+          label: 'Locked in sends: 2.0000',
           isButton: true,
           hasTapAction: true,
         ),
@@ -3580,7 +3575,7 @@ void main() {
         expect(
           tester.getSemantics(find.byKey(balanceTileKey(BalanceKind.locked))),
           matchesSemantics(
-            label: 'Locked in sends: 2',
+            label: 'Locked in sends: 2.0000',
             isButton: true,
             hasTapAction: true,
           ),
@@ -3611,10 +3606,10 @@ void main() {
       await _reload(tester);
       // One tile per balance that is not zero, in a fixed order, Total last.
       const order = [
-        (BalanceKind.confirming, 'Confirming', '2'),
-        (BalanceKind.waitingSender, 'Waiting for sender', '0.5'),
-        (BalanceKind.locked, 'Locked in sends', '5'),
-        (BalanceKind.total, 'Total', '26.75'),
+        (BalanceKind.confirming, 'Confirming', '2.0000'),
+        (BalanceKind.waitingSender, 'Waiting for sender', '0.5000'),
+        (BalanceKind.locked, 'Locked in sends', '5.0000'),
+        (BalanceKind.total, 'Total', '26.7500'),
       ];
       // A grid, nothing scrolls sideways: every tile is on screen, in reading order (top
       // to bottom, then left to right), inside the row's bounds.
@@ -3655,7 +3650,7 @@ void main() {
       // Only what is pending.
       h.session.summaryValue = _balances(spendable: 1, confirming: 2);
       await _reload(tester);
-      expect(_inTile(BalanceKind.confirming, '2'), findsOneWidget);
+      expect(_inTile(BalanceKind.confirming, '2.0000'), findsOneWidget);
       expect(find.byKey(balanceTileKey(BalanceKind.locked)), findsNothing);
       // Everything confirmed, then a wallet without payments.
       final tokens = protocolLight;
@@ -3673,13 +3668,14 @@ void main() {
         ..summaryValue = _balances()
         ..transactionsValue = [];
       await _reload(tester);
-      expect(_inTile(BalanceKind.calm, 'Nothing here yet'), findsOneWidget);
+      // Total alone on an empty wallet: no second tile.
+      expect(find.byKey(balanceTileKey(BalanceKind.calm)), findsNothing);
       // Hidden amounts hide these too.
       h.session.summaryValue = _balances(spendable: 1, confirming: 2);
       await _reload(tester);
-      await _tap(tester, find.byTooltip('Hide balances'));
+      await _tap(tester, find.byTooltip('Hide amounts'));
       expect(_inTile(BalanceKind.confirming, hiddenAmount), findsOneWidget);
-      expect(_inTile(BalanceKind.confirming, '2'), findsNothing);
+      expect(_inTile(BalanceKind.confirming, '2.0000'), findsNothing);
       handle.dispose();
     });
 
@@ -3734,12 +3730,13 @@ void main() {
           states['landing'] = height();
           await tester.pumpAndSettle();
           await state('long figure', _balances(spendable: 20999999.99999999));
-          await _tap(tester, find.byTooltip('Hide balances'));
+          await _tap(tester, find.byTooltip('Hide amounts'));
           states['hidden'] = height();
           await _tap(tester, find.byTooltip('Show balances'));
           h.session.transactionsValue = [];
           await state('empty', _balances());
-          expect(find.text('Nothing here yet'), findsWidgets);
+          // Total alone on an empty wallet: no "Nothing here yet" tile.
+          expect(find.text('Nothing here yet'), findsNothing);
           expect(
             states.values.toSet(),
             hasLength(1),
@@ -3804,7 +3801,7 @@ void main() {
             final node = tester.getRect(find.byKey(nodeStatusKey));
             final epicbox = tester.getRect(find.byKey(epicboxStatusKey));
             final fiat = tester.getRect(find.byKey(fiatValueKey));
-            final eye = tester.getRect(find.byTooltip('Hide balances'));
+            final eye = tester.getRect(find.byTooltip('Hide amounts'));
             expect(node.size, const Size(48, 48));
             expect(epicbox.left, node.right);
             expect(fiat.left, greaterThanOrEqualTo(epicbox.right));
@@ -3922,8 +3919,8 @@ void main() {
         await _reload(tester);
         final row = tester.getRect(find.byKey(balanceTilesKey));
         for (final (kind, text) in [
-          (BalanceKind.locked, '5.12345678'),
-          (BalanceKind.confirming, '2.12345678'),
+          (BalanceKind.locked, '5.12345'),
+          (BalanceKind.confirming, '2.12345'),
         ]) {
           final tile = tester.getRect(find.byKey(balanceTileKey(kind)));
           final words = tester.getRect(_inTile(kind, text));
@@ -3931,9 +3928,9 @@ void main() {
           expect(words.right, lessThanOrEqualTo(tile.right), reason: text);
           expect(tile.left, greaterThanOrEqualTo(row.left), reason: text);
         }
-        final at = tester.getRect(_inTile(BalanceKind.locked, '5.12345678'));
+        final at = tester.getRect(_inTile(BalanceKind.locked, '5.12345'));
         await tester.pump(const Duration(seconds: 3));
-        expect(tester.getRect(_inTile(BalanceKind.locked, '5.12345678')), at);
+        expect(tester.getRect(_inTile(BalanceKind.locked, '5.12345')), at);
         expect(tester.binding.hasScheduledFrame, isFalse);
         expect(tester.takeException(), isNull);
       },
@@ -4289,7 +4286,7 @@ void main() {
       await _tab(tester, 'Receive');
       // Epicbox address by default.
       expect(find.byKey(receiveAddressKey).hitTestable(), findsOneWidget);
-      expect(find.text('Receive by payment file'), findsNothing);
+      expect(find.text('Receive by transaction file'), findsNothing);
       await tester.tap(
         find.descendant(
           of: find.byKey(receiveTabsKey),
@@ -4298,12 +4295,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Receive by payment file'), findsOneWidget);
+      expect(find.text('Receive by transaction file'), findsOneWidget);
       expect(find.byKey(receiveAddressKey), findsNothing);
       for (final tab in ['Wallet', 'Send', 'Receive']) {
         await _tab(tester, tab);
       }
-      expect(find.text('Receive by payment file'), findsOneWidget);
+      expect(find.text('Receive by transaction file'), findsOneWidget);
       expect(find.byKey(receiveAddressKey), findsNothing);
       // And back.
       await tester.tap(
@@ -4357,14 +4354,14 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pumpAndSettle();
-        await _tap(tester, find.text('Make payment file'));
+        await _tap(tester, find.text('Make transaction file'));
         await tester.enterText(find.byType(TextField).last, _Harness._pin);
         await tester.pumpAndSettle();
         ProviderScope.containerOf(tester.element(find.byType(SendView)))
             .read(sendRecipientProvider.notifier)
             .hand(payee);
         await tester.pumpAndSettle();
-        expect(find.text('Waiting for their reply'), findsOneWidget);
+        expect(find.text('Waiting for the response file'), findsOneWidget);
         await _tap(tester, find.widgetWithText(TextButton, 'Done'));
         await _tab(tester, 'Send');
         expect(_toField(tester), payee);
@@ -4400,7 +4397,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Waiting for their wallet'), findsNothing);
         expect(find.text('Their wallet signed'), findsOneWidget);
-        expect(find.text('Sent to the network'), findsOneWidget);
+        expect(find.text('Posted to the network'), findsOneWidget);
         expect(find.textContaining('Confirming 0/'), findsOneWidget);
         // The tracker says it; a notice would say it twice.
         expect(find.textContaining('finished. Waiting for'), findsNothing);

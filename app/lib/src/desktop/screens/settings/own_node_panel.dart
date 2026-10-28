@@ -164,8 +164,8 @@ class _OwnNodePanelState extends ConsumerState<OwnNodePanel> {
 
     final headRow = Row(
       children: [
-        ESignalBars(v.state),
-        SizedBox(width: Sp.x2),
+        EStatusGlyph(icon: EIcons.node, state: v.state, label: v.word, size: 16.u),
+        SizedBox(width: Sp.x1),
         Flexible(
           child: Text.rich(
             TextSpan(
@@ -350,6 +350,8 @@ class _OwnNodePanelState extends ConsumerState<OwnNodePanel> {
         ? l.deskOwnAccessRefused(off!.since == null ? '–' : hhmm(off.since!))
         : tor
         ? l.deskOwnAccessTor
+        : ownerSecretPlainOnLan(widget.url)
+        ? l.deskOwnAccessOnPlain
         : l.deskOwnAccessOn;
     return ESetRow(
         title: l.deskOwnAccess,

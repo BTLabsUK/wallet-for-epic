@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../devices/phone_devices.dart' show watchHistory;
+import 'devices/device_tx_details.dart';
 import 'package:flutter/material.dart';
 import '../help/help_content.dart' show HelpAnchor;
 import 'cancel_note.dart';
@@ -23,6 +25,7 @@ import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pairing/pairing_notices.dart' show pairingNewsOnScreen, pairingSlateNoticeTag;
 import 'pairing/pairing_parts.dart' show PairEdgeNotice;
 import 'pairing/withdrawal_block.dart';
+import 'sent_from_other_wallet.dart';
 import 'theme/advanced.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
@@ -128,6 +131,12 @@ String txExplanation(
   final n = txConfirmations(tx, tip);
   final height = tx.blockHeight;
   final outgoing = txAmount(tx).outgoing;
+  // Coins another wallet on this recovery phrase spent or received: only the chain shows it.
+  if (tx.origin == TxOrigin.otherWallet) {
+    if (!outgoing) return l.txDetailsOtherWalletIn;
+    // Only the node's answers show it so far: the next completed scan checks it.
+    return tx.unverified ? '${l.txDetailsOtherWallet} ${l.txDetailsUnverified}' : l.txDetailsOtherWallet;
+  }
   final tooLong = now == null ? null : daysWaitingTooLong(tx, now);
   return switch (txPhase(tx, tip, target: target)) {
     TxPhase.waitingRecipient when tx.undelivered => switch ((tx.transport, _epicboxRelayOf(tx))) {
@@ -233,9 +242,25 @@ String? ttlLine(AppLocalizations l, TxEntry tx, BigInt? tip) {
 const Key txDetailsMoreKey = ValueKey('tx-details-more');
 
 /// The receive's Cancel, once its hold is over, and the line that stands in for it before.
+/// Whether [tx]'s details say that no address came with it: a payment of this wallet with
+/// someone else that has no address, contact or pairing (a QR code or file exchange); not a
+/// mining reward, a payment to itself, a restored row or another device's or wallet's.
+bool txNoAddressShown(TxEntry tx) =>
+    tx.counterparty == null &&
+    tx.pairingId == null &&
+    tx.origin == TxOrigin.thisWallet &&
+    tx.kind != TxKind.coinbase &&
+    tx.transport != 'self' &&
+    tx.source == TxSource.wallet;
+
 const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
 const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
 const Key txDetailsCancelNoteKey = ValueKey('tx-details-cancel-note');
+
+/// The details' Message rows (the other side's, this wallet's) and the Private note row.
+const Key txTheirMessageKey = ValueKey('tx-their-message');
+const Key txOwnMessageKey = ValueKey('tx-own-message');
+const Key txPrivateNoteKey = ValueKey('tx-private-note');
 
 /// Everything known about one transaction, with its note, contact and cancel.
 class TxDetailsScreen extends ConsumerStatefulWidget {
@@ -518,12 +543,13 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                 : HelpAnchor.sending,
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
+          // One destructive look: the cancelling choice in red, the safe one neutral.
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(context, false),
               child: Text(l.txDetailsCancelKeep),
             ),
-            FilledButton(
+            DangerButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(l.txDetailsCancelPayment),
             ),
@@ -570,7 +596,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final home = ref.watch(homeProvider);
-    final tx = home.value?.transactions
+    final tx = watchHistory(ref, home.value?.transactions ?? const <TxEntry>[])
         .where((t) => t.key == widget.txKey)
         .firstOrNull;
     if (tx == null) {
@@ -588,6 +614,9 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               ),
       );
     }
+
+    // Another linked device's payment: what it told this one, with the chain's view.
+    if (tx.origin == TxOrigin.linkedDevice) return DeviceTxDetails(tx: tx);
 
     final theme = Theme.of(context);
     final display = amountDisplay(ref);
@@ -803,18 +832,12 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                       alignment: Alignment.centerRight,
                       // A send's Cancel is the way out of waiting; a receive's is a tidy-up
                       // for a payment the sender never posted, so a quieter button.
-                      child: outgoing
-                          ? OutlinedButton.icon(
-                              icon: const Icon(Icons.cancel_outlined),
-                              label: Text(l.txDetailsCancelPayment),
-                              onPressed: _busy ? null : () => _cancel(tx),
-                            )
-                          : TextButton.icon(
-                              key: txDetailsCancelReceiveKey,
-                              icon: const Icon(Icons.cancel_outlined),
-                              label: Text(l.txDetailsCancelPayment),
-                              onPressed: _busy ? null : () => _cancel(tx),
-                            ),
+                      child: DangerButton.icon(
+                          key: outgoing ? null : txDetailsCancelReceiveKey,
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: Text(l.txDetailsCancelPayment),
+                          onPressed: _busy ? null : () => _cancel(tx),
+                        ),
                     ),
                     const SizedBox(height: 4),
                     // What this Cancel does, with the way to the Help topic (CancelNote).
@@ -923,22 +946,40 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               label: outgoing ? l.txDetailsSentTo : l.txDetailsReceivedFrom,
               value: '$mailboxName\n${l.sendRecipientPairing(mailboxName)}',
             ),
-          ],
+          ]
+          // A QR code or file exchange carries no address: the row says so rather than
+          // leaving the payment with no other side (bot #122).
+          else if (txNoAddressShown(tx))
+            _DetailRow(
+              label: outgoing ? l.txDetailsSentTo : l.txDetailsReceivedFrom,
+              value: l.txDetailsNoAddress,
+            ),
           if (fee != null && outgoing)
             _DetailRow(
               label: l.txDetailsFee,
               value: shownEpic(l, fee, hidden: hidden, exact: true),
-            ),
+            )
+          else if (tx.origin == TxOrigin.otherWallet && outgoing)
+            // The other wallet paid it; this wallet only saw the coins leave.
+            _DetailRow(label: l.txDetailsFee, value: l.txDetailsNotKnown),
+          // Message is Send's word for the text in the payment; the line under it says which way
+          // it went, so the private note below never reads as the same thing.
           if (theirMessage != null)
             _DetailRow(
-              label: outgoing
-                  ? l.txDetailsMessageFromRecipient
-                  : l.txDetailsMessageFromSender,
+              key: txTheirMessageKey,
+              label: l.txDetailsMessageFromSender,
               value: theirMessage,
+              hint: messageHint(l, incoming: !outgoing, bySender: !outgoing),
             ),
           if (ownMessage != null)
-            _DetailRow(label: l.txDetailsYourMessage, value: ownMessage),
+            _DetailRow(
+              key: txOwnMessageKey,
+              label: l.txDetailsYourMessage,
+              value: ownMessage,
+              hint: messageHint(l, incoming: !outgoing, bySender: outgoing),
+            ),
           ListTile(
+            key: txPrivateNoteKey,
             contentPadding: EdgeInsets.zero,
             title: _TitleWithTag(
               l.txDetailsPrivateNoteLabel,
@@ -946,7 +987,18 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   ? ManualTag(editedAtUnix: tx.manualEditedAtUnix)
                   : null,
             ),
-            subtitle: Text(note ?? l.txDetailsNoNote),
+            subtitle: note == null
+                ? Text(l.txDetailsNoNote)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(note),
+                      Text(
+                        l.txDetailsNoteHelper,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
             trailing: IconButton(
               tooltip: note == null ? l.txDetailsAddNote : l.txDetailsEditNote,
               icon: Icon(note == null ? Icons.note_add_outlined : Icons.edit),
@@ -1038,6 +1090,9 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                 _DetailRow(label: l.txDetailsLocalId, value: '$id'),
             ],
           ),
+          // The end of the details of a row another wallet made: the quiet "link this device" offer
+          // goes here (Linked devices).
+          if (tx.origin == TxOrigin.otherWallet) const SentFromOtherWalletOffer(),
         ],
       ),
     );
@@ -1123,14 +1178,19 @@ class _SourceNote extends StatelessWidget {
 /// row.
 class _DetailRow extends StatelessWidget {
   const _DetailRow({
+    super.key,
     required this.label,
     required this.value,
     this.copy,
     this.tag,
+    this.hint,
   });
 
   final String label;
   final String value;
+
+  /// A small line under [value]: where it came from or went.
+  final String? hint;
 
   /// "Added by you", after the title, for a value the user typed.
   final Widget? tag;
@@ -1147,7 +1207,16 @@ class _DetailRow extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: _TitleWithTag(label, tag: tag),
-      subtitle: copy == null ? SelectableText(value) : Text(value),
+      subtitle: switch ((copy == null ? SelectableText(value) : Text(value), hint)) {
+        (final shown, null) => shown,
+        (final shown, final hint?) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            shown,
+            Text(hint, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      },
       onTap: doCopy,
       trailing: copy == null
           ? null

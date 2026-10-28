@@ -26,6 +26,7 @@ import 'dart:async';
 
 import 'advanced.dart';
 import 'payment_prefs.dart';
+import 'net/tor_switch.dart';
 import 'tor_routes.dart';
 
 export 'net/local_address.dart' show isLocalAddressUrl;
@@ -90,15 +91,19 @@ bool torSwitchLocked(NetworkMode mode) => netModeOf(mode) == NetworkMode.torOnly
 /// The Tor switch does nothing: Offline starts no tor.
 bool torSwitchDisabled(NetworkMode mode) => netModeOf(mode) == NetworkMode.offline;
 
-/// Push notifications register with the Epicbox relay over the clearnet: off in Tor only and
-/// Offline, and with the Epicbox switch off ([epicbox]).
-bool pushAllowed(NetworkMode mode, {bool epicbox = true}) => netModeOf(mode) == NetworkMode.standard && epicbox;
-
 /// A network action refused by the mode: [what] is for the log, [mode] says why (Offline, or
 /// Tor only refusing a clearnet connection). [notLocal]: Offline refused a Direct send to an
 /// address that is not local ("Offline: only local addresses."). [epicboxOff]: the Epicbox
 /// switch refused an Epicbox action (the mode is then whatever it is); [methodOff] names the
 /// method whose switch refused it (Epicbox included).
+/// Whether Tor only waits for its tor now: nothing may reach a relay before tor carries it.
+bool get torOnlyWaiting => NetGate.torOnly && !TorSwitch.carried;
+
+/// Throws [NetBlocked] (Tor only) for [what] while [torOnlyWaiting].
+void checkTorReady(String what) {
+  if (torOnlyWaiting) throw NetBlocked(NetworkMode.torOnly, what);
+}
+
 class NetBlocked implements Exception {
   const NetBlocked(this.mode, this.what, {this.notLocal = false, this.epicboxOff = false, this.methodOff});
 
@@ -150,14 +155,20 @@ abstract final class NetGate {
   /// wallet opens, and on every change; on until then, so a core test without settings pairs.
   static bool _pairing = true;
   static bool _invoices = true;
+  static bool _linkedDevices = true;
 
   static bool get pairing => _pairing;
 
   static bool get invoices => _invoices && _pairing;
 
+  /// Linked devices: their private pairings are collected and posted to ([linkedDevices]), with
+  /// the contact mailboxes left alone while [pairing] is off.
+  static bool get linkedDevices => _linkedDevices;
+
   static void setExperimental(AdvancedPrefs prefs) {
     _pairing = prefs.pairingOn;
     _invoices = prefs.invoicesOn;
+    _linkedDevices = prefs.linkedDevicesOn;
   }
 
   /// Every change of [mode], after it is set.

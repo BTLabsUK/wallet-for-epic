@@ -75,7 +75,7 @@
   "@deskConAdd": {
     "description": "Button on Contacts that opens the form for a new contact. Short."
   },
-  "deskConIdle": "Choose a contact to see their details, send to them, edit or delete them.",
+  "deskConIdle": "Choose a contact.",
   "@deskConIdle": {
     "description": "Text in the empty detail panel beside the contact list."
   },
@@ -83,11 +83,11 @@
   "@deskConEmptyTitle": {
     "description": "Title of the empty state of Contacts."
   },
-  "deskConEmptyText": "Save the people and shops paid often. On Send, pick a name instead of pasting an address.",
+  "deskConEmptyText": "Save the people and shops paid often, then pick them by name on Send.",
   "@deskConEmptyText": {
     "description": "Text of the empty state of Contacts."
   },
-  "deskConEmptyLocal": "Contacts stay on this computer. They are not part of the recovery phrase.",
+  "deskConEmptyLocal": "Contacts stay on this computer; export them to keep a copy.",
   "@deskConEmptyLocal": {
     "description": "Small text of the empty state of Contacts."
   },
@@ -95,7 +95,7 @@
   "@deskConSendToAddress": {
     "description": "Ghost button in the empty state of Contacts: opens Send without a contact."
   },
-  "deskConLastTx": "Last transaction: {when}",
+  "deskConLastTx": "Last payment: {when}",
   "@deskConLastTx": {
     "description": "Small line under a contact's name. The placeholder is a time such as 'today', '3 days ago' or '12 Oct'.",
     "placeholders": {
@@ -143,7 +143,7 @@
   "@deskConNote": {
     "description": "Label above the note in a contact's detail; also the label of the note field in the form."
   },
-  "deskConTxWith": "Transactions with {name}",
+  "deskConTxWith": "Payments with {name}",
   "@deskConTxWith": {
     "description": "Heading above the list of payments with this contact.",
     "placeholders": {
@@ -153,11 +153,11 @@
       }
     }
   },
-  "deskConAllTx": "All transactions",
+  "deskConAllTx": "All payments",
   "@deskConAllTx": {
     "description": "Link next to the heading: opens Activity."
   },
-  "deskConTxNone": "No transactions with this contact yet. Payments sent to them from Send appear here.",
+  "deskConTxNone": "No payments with this contact yet. Payments sent to them from Send appear here.",
   "@deskConTxNone": {
     "description": "Text under the heading when there are no payments with this contact."
   },
@@ -223,7 +223,7 @@
       }
     }
   },
-  "deskConDeleteBody": "The contact’s address and note are removed from this wallet. Past transactions stay in Activity. This cannot be undone.",
+  "deskConDeleteBody": "Removes the contact; past payments stay in Activity. This cannot be undone.",
   "@deskConDeleteBody": {
     "description": "Body of the dialog that asks before deleting a contact."
   },

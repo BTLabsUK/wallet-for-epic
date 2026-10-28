@@ -11,7 +11,6 @@ import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
-import 'package:epic_wallet/src/push.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
@@ -132,7 +131,6 @@ Future<void> _pumpApp(
         secretStoreProvider.overrideWithValue(device.store),
         biometricStoreProvider.overrideWithValue(device.bio),
         updatePlatformProvider.overrideWithValue(null),
-        pushPlatformProvider.overrideWithValue(null),
         relayDirectoryProvider.overrideWithValue(_FakeRelays()),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         slateFilesProvider.overrideWithValue(device.files),
@@ -403,7 +401,7 @@ void main() {
       final service = FakeWalletService();
       final device = _Device(advanced: true);
       await _pumpApp(tester, service, device);
-      await _tapText(tester, 'Restore from a phrase');
+      await _tapText(tester, 'Restore from phrase');
 
       // The error names the first word that is not a phrase word.
       await _enter(tester, 'Recovery phrase', 'not a valid phrase');
@@ -477,9 +475,10 @@ void main() {
       find.textContaining('epicnet.us', findRichText: true),
       findsWidgets,
     );
-    expect(find.text('Your Epicbox address changes. Share the new one.'), findsNothing);
-    await _tap(tester, row);
+    // The sheet warns; the confirm repeats the line.
     expect(find.text('Your Epicbox address changes. Share the new one.'), findsOneWidget);
+    await _tap(tester, row);
+    expect(find.text('Your Epicbox address changes. Share the new one.'), findsNWidgets(2));
     await _tap(tester, find.byKey(serverListCancelKey));
     expect(find.byKey(serverListSwitchKey), findsNothing);
 
@@ -677,9 +676,10 @@ void main() {
       handle.dispose();
       // Total 16, spendable 12.5: the rest is in the tiles under the figure; the row scrolls.
       for (final (kind, label, value) in [
-        (BalanceKind.confirming, 'Confirming', '1'),
-        (BalanceKind.locked, 'Locked in sends', '2'),
-        (BalanceKind.total, 'Total', '16'),
+        // One precision across the tiles.
+        (BalanceKind.confirming, 'Confirming', '1.0000'),
+        (BalanceKind.locked, 'Locked in sends', '2.0000'),
+        (BalanceKind.total, 'Total', '16.0000'),
       ]) {
         // The row builds the tiles near the edge only: drag until this one is there.
         for (var i = 0; i < 10; i++) {
@@ -735,12 +735,12 @@ void main() {
       await _reveal(tester, find.text('Fee'));
       expect(find.text('Fee'), findsOneWidget);
       expect(find.text('0.008 EPIC'), findsOneWidget);
-      final cancel = find.widgetWithText(OutlinedButton, 'Cancel payment');
-      await _tap(tester, cancel);
+      final cancel = find.widgetWithText(DangerButton, 'Cancel payment');
+      await _tap(tester, cancel.first);
       await _tapText(tester, 'Keep');
       expect(session.cancelledTxIds, isEmpty);
-      await _tap(tester, cancel);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Cancel payment'));
+      await _tap(tester, cancel.first);
+      await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').last);
       expect(session.cancelledTxIds, [2]);
       expect(find.text('Payment cancelled'), findsOneWidget);
 
@@ -768,7 +768,7 @@ void main() {
         final show = find.widgetWithText(FilledButton, 'Show recovery phrase');
         expect(tester.widget<FilledButton>(show).onPressed, isNull);
         await tester.tap(
-          find.text('I will keep any copy of the phrase private'),
+          find.text('I will keep the phrase private'),
         );
         await tester.pump();
         await tester.tap(show);
@@ -802,7 +802,7 @@ void main() {
         await tester.tap(find.text('Back up'));
         await _pumpFrames(tester);
         await tester.tap(
-          find.text('I will keep any copy of the phrase private'),
+          find.text('I will keep the phrase private'),
         );
         await tester.pump();
         await tester.tap(find.widgetWithText(FilledButton, 'Show recovery phrase'));
@@ -838,7 +838,9 @@ void main() {
         try {
           final phrase = await openPhrase(tester);
           expect(find.text('1. ${phrase.split(' ').first}'), findsOneWidget);
-          expect(calls, isEmpty);
+          // Only the app switcher's preview is hidden; screenshots stay allowed.
+          expect(calls.where((c) => c.method == 'setSecure'), isEmpty);
+          expect(calls.where((c) => c.method == 'hidePreview').map((c) => c.arguments), [true]);
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -858,7 +860,7 @@ void main() {
         expect(find.text('Copy the recovery phrase?'), findsOneWidget);
         expect(
           find.text(
-            'Anyone with these words can take your funds. Store the copy somewhere safe.',
+            'Anyone with these words can take the coins. Store the copy somewhere safe.',
           ),
           findsOneWidget,
         );
@@ -1201,7 +1203,7 @@ void main() {
       final session = FakeWalletSession()..scanStream = scan.stream;
       final service = FakeWalletService(session: session);
       await _pumpApp(tester, service, _Device());
-      await _tapText(tester, 'Restore from a phrase');
+      await _tapText(tester, 'Restore from phrase');
       expect(containerOf(tester).read(autoLockHoldProvider), 1);
       await _enter(tester, 'Recovery phrase', service.phrase);
       await _tapText(tester, 'Continue');
@@ -1233,7 +1235,7 @@ void main() {
     testWidgets('Back to the phrase after a failed restore puts the phrase back', (tester) async {
       final service = FakeWalletService();
       await _pumpApp(tester, service, _Device());
-      await _tapText(tester, 'Restore from a phrase');
+      await _tapText(tester, 'Restore from phrase');
       await _enter(tester, 'Recovery phrase', service.phrase);
       await _tapText(tester, 'Continue');
       expect(find.text(service.phrase), findsNothing);

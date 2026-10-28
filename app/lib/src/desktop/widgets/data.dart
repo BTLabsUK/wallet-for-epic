@@ -117,7 +117,7 @@ class _RingPainter extends CustomPainter {
 
 /// An amount in EPIC: mono, tabular, blurred while amounts are hidden.
 class EMoney extends ConsumerWidget {
-  const EMoney(this.nano, {super.key, this.size = Fs.md, this.color, this.sign = false, this.unit = true, this.weight});
+  const EMoney(this.nano, {super.key, this.size = Fs.md, this.color, this.sign = false, this.unit = true, this.weight, this.decimals});
 
   final int nano;
   final double size;
@@ -128,11 +128,14 @@ class EMoney extends ConsumerWidget {
   final bool unit;
   final FontWeight? weight;
 
+  /// At least this many decimals (default 4).
+  final int? decimals;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
     final c = context.dc;
-    final text = '${sign && nano > 0 ? '+' : ''}${formatEpicL(context.l10n, nano)}';
+    final text = '${sign && nano > 0 ? '+' : ''}${formatEpicL(context.l10n, nano, minDecimals: decimals ?? 4)}';
     final style = context.ts.mono(size: size, color: color, weight: weight ?? FontWeight.w500);
     final row = Text.rich(
       TextSpan(
@@ -343,7 +346,11 @@ class ESelect<T> extends StatefulWidget {
     this.semanticLabel,
     this.size = EBtnSize.md,
     this.openInitially = false,
+    this.keepBelow = 0,
   });
+
+  /// Room the open list leaves free under it, so the form's main button stays in view.
+  final double keepBelow;
 
   /// `md` (44, a form's field) or `sm` ([Ctl.sm], a Settings row's dropdown).
   final EBtnSize size;
@@ -364,6 +371,18 @@ class ESelect<T> extends StatefulWidget {
 
 class _ESelectState<T> extends State<ESelect<T>> {
   final _controller = MenuController();
+
+  /// The open list's height: as tall as the window under the field allows, less the room kept
+  /// for what follows; measured when it opens (the field may have moved since).
+  double? _maxHeight;
+
+  void _measure() {
+    final anchor = context.findRenderObject() as RenderBox?;
+    if (anchor == null || !anchor.attached || !anchor.hasSize) return;
+    final below = MediaQuery.sizeOf(context).height - anchor.localToGlobal(Offset(0, anchor.size.height)).dy - widget.keepBelow - 8.u;
+    final h = below.clamp(120.u, 420.u);
+    if (h != _maxHeight) setState(() => _maxHeight = h);
+  }
 
   @override
   void initState() {
@@ -390,12 +409,14 @@ class _ESelectState<T> extends State<ESelect<T>> {
     final size = widget.size;
     final semanticLabel = widget.semanticLabel;
     final current = items.where((i) => i.value == value).firstOrNull;
+    final maxHeight = _maxHeight ?? 420.u;
     return LayoutBuilder(
       builder: (context, box) {
         // The text column of each option: the field's width less the check and trailing room.
         final width = math.max(120.u, box.maxWidth - 160.u);
         return MenuAnchor(
           controller: _controller,
+          onOpen: _measure,
           // A click outside only closes the list: it does not also press what is under it.
           consumeOutsideTap: true,
           style: MenuStyle(
@@ -403,7 +424,7 @@ class _ESelectState<T> extends State<ESelect<T>> {
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
             padding: WidgetStatePropertyAll(EdgeInsets.all(Sp.x2)),
             minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, 420.u)),
+            maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, maxHeight)),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
             ),

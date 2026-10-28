@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../providers.dart';
 import '../settings.dart';
 import '../smart_outputs.dart';
+import '../devices/phone_devices.dart' show phoneDevices;
 import '../wallet_service.dart';
 import 'common.dart';
 import 'pin.dart';
@@ -20,6 +21,7 @@ import 'theme/brand.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
+import 'devices/device_tx_details.dart' show heldByLine;
 
 /// Which outputs the list shows. [immature] has no segment of its own: Home's tile opens it.
 enum OutputsFilter { all, spendable, confirming, locked, immature }
@@ -85,7 +87,11 @@ String? _rowNote(
           now,
         );
   final received = tx != null && tx.kind != TxKind.sent && when != null
-      ? l.outputsNoteReceived(when)
+      ? l.outputsNoteReceived(
+          when == l.dateToday || when == l.dateYesterday
+              ? when.toLowerCase()
+              : when,
+        )
       : null;
   return switch (outputWord(o)) {
     OutputLabel.confirming || OutputLabel.spendable => received,
@@ -160,6 +166,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     final summary = home?.summary;
     final outputs = ref.watch(walletOutputsProvider);
     final list = outputs.value;
+    final devices = ref.watch(phoneDevices.view);
     final txs = {
       for (final x in home?.transactions ?? const <TxEntry>[])
         if (x.id != null) x.id!: x,
@@ -199,7 +206,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     final reason = list == null || summary == null
         ? null
         : locked > BigInt.zero
-        ? l.outputsWaitLocked
+        ? l.outputsWaitLocked(ref.watch(countedConfirmationsProvider).toInt())
         : [
             if (!canSplit) l.outputsSplitNeeds,
             if (!canConsolidate) l.outputsConsolidateNeeds,
@@ -293,11 +300,10 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
                 value: OutputsFilter.confirming,
                 label: _fit(l.outputsFilterConfirming(nConfirming)),
               ),
-              if (nLocked > 0 || _filter == OutputsFilter.locked)
-                ButtonSegment(
-                  value: OutputsFilter.locked,
-                  label: _fit(l.outputsFilterLocked(nLocked)),
-                ),
+              ButtonSegment(
+                value: OutputsFilter.locked,
+                label: _fit(l.outputsFilterLocked(nLocked)),
+              ),
             ],
             selected: {if (_filter != OutputsFilter.immature) _filter},
             onSelectionChanged: (s) => setState(
@@ -359,7 +365,8 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
                 value: money(o.value),
                 confirmations: _confirmations(l, o),
                 word: _wordText(l, outputWord(o)),
-                note: _rowNote(
+                // A coin another linked device is spending says so first.
+                note: heldByLine(l, devices, o.commitment) ?? _rowNote(
                   l,
                   o,
                   txs[o.txId],
@@ -976,7 +983,10 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
     if (!done || !mounted) return;
     ref
         .read(noticeProvider.notifier)
-        .show(l.outputsSplitStarted(n), level: NoticeLevel.success);
+        .show(
+          l.outputsSplitStarted(n, ref.read(countedConfirmationsProvider).toInt()),
+          level: NoticeLevel.success,
+        );
     Navigator.pop(context);
   }
 
@@ -986,6 +996,7 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
     final t = context.tokens;
     final theme = Theme.of(context);
     final hidden = ref.watch(appSettingsProvider).value?.hideBalances ?? false;
+    final blocks = ref.watch(countedConfirmationsProvider).toInt();
     final e = estimate;
     String money(BigInt v) => shownEpic(l, v, hidden: hidden);
     final tooSmall = e != null && e.amount < BigInt.from(_minSplitEach);
@@ -998,6 +1009,7 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
             money(e.amount),
             l.outputsCount(_count),
             l.outputsCount(e.inputCount),
+            blocks,
           ),
           style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
         ),
@@ -1063,7 +1075,7 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
         _fact(
           context,
           l.outputsFactLocked,
-          _monoText(context, l.outputsFactLockedValue(money(e.locked))),
+          _monoText(context, l.outputsFactLockedValue(money(e.locked), blocks)),
         ),
         Text(
           l.outputsNothingSpendable,
@@ -1121,7 +1133,10 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
     if (!done || !mounted) return;
     ref
         .read(noticeProvider.notifier)
-        .show(l.outputsConsolidateStarted, level: NoticeLevel.success);
+        .show(
+          l.outputsConsolidateStarted(ref.read(countedConfirmationsProvider).toInt()),
+          level: NoticeLevel.success,
+        );
     Navigator.pop(context);
   }
 
@@ -1131,6 +1146,7 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
     final t = context.tokens;
     final theme = Theme.of(context);
     final hidden = ref.watch(appSettingsProvider).value?.hideBalances ?? false;
+    final blocks = ref.watch(countedConfirmationsProvider).toInt();
     final e = estimate;
     String money(BigInt v) => shownEpic(l, v, hidden: hidden);
     return _sheetFrame(context, l.outputsConsolidateTitle, [
@@ -1140,6 +1156,7 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
             money(e.locked),
             money(e.amount),
             l.outputsCount(e.inputCount),
+            blocks,
           ),
           style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
         ),
@@ -1159,7 +1176,7 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
         _fact(
           context,
           l.outputsFactLocked,
-          _monoText(context, l.outputsFactLockedValue(money(e.locked))),
+          _monoText(context, l.outputsFactLockedValue(money(e.locked), blocks)),
         ),
         Text(
           l.outputsNothingSpendable,

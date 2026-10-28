@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../known_relays.dart' show recipientRelay;
-import '../../../l10n.dart' show acceptedAgoText;
+import '../../../devices/device_ending.dart' show deviceEndingLabel, deviceEndingLine;
+import '../../../l10n.dart' show acceptedAgoText, messageHint;
 import '../../../models.dart' show IncomingCancel, PairingRecord, PairingState, SlatePurpose, incomingCancelAt;
 import '../../../watch_mode.dart' show BlockWait;
 import '../../data/clock.dart';
@@ -20,7 +21,10 @@ import '../../../help/help_content.dart' show HelpAnchor;
 import 'tx_details_dialog.dart';
 import 'tx_display.dart';
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
+import 'other_wallet_offer.dart';
 import 'tx_label.dart';
+import 'contacts_screen.dart' show ContactsArgs;
+import '../../../recipient.dart' show parseRecipient, recipientShaped;
 
 /// The screenshot tour presses More on the open transaction.
 final txMoreDemoProvider = NotifierProvider<TxMoreDemo, bool>(TxMoreDemo.new);
@@ -86,6 +90,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
 
   String _now(AppLocalizations l, Tx t) => t.fromBackup
       ? l.deskTxNowBackup
+      : t.otherWallet
+      ? (t.incoming
+            ? l.txDetailsOtherWalletIn
+            : (t.unverified ? '${l.txDetailsOtherWallet} ${l.txDetailsUnverified}' : l.txDetailsOtherWallet))
       : t.immature
       ? l.deskTxNowImmature(coinbaseMaturity)
       : switch (t.state) {
@@ -109,12 +117,40 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           TxState.confirming => l.deskTxNowConfirming(t.confirmations, t.confirmationsNeeded),
           TxState.confirmed => l.deskTxNowConfirmed(t.confirmations),
           // The wallet keeps looking for a cancelled receive, so a late post still arrives.
+          TxState.cancelled when t.deviceEnding != null =>
+            deviceEndingLine(l, t.deviceEnding!, t.deviceName ?? '', t.deviceWhy) ?? deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''),
           TxState.cancelled when t.incoming && !t.isInvoice => l.txDetailsCancelledIncoming,
           TxState.cancelled => l.deskTxNowCancelled,
         };
 
   /// The core's own fields: ids, height, kernel, status and type.
-  Widget _techFacts(Tx t, AppLocalizations l, DeskText ts) =>
+  /// The phone's block explorer link: the kernel on Floonet, the block on mainnet,
+  /// once the payment is confirmed; null before that.
+  String? _explorerUrl(Tx t) {
+    if (t.state != TxState.confirmed) return null;
+    final network = ref.watch(deskProvider.select((s) => s.account?.network)) ?? 'mainnet'; // l10n-ok: network id
+    return switch (network) {
+      'floonet' when t.kernel != null => 'https://floo-explorer.btlabs.uk/kernel/${t.kernel}', // l10n-ok: url
+      'mainnet' when t.height != null => 'https://explorer.epicmine.io/block/${t.height}', // l10n-ok: url
+      _ => null,
+    };
+  }
+
+  Widget _techFacts(Tx t, AppLocalizations l, DeskText ts) {
+    final url = _explorerUrl(t);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _techRows(t, l, ts),
+        if (url != null) ...[
+          SizedBox(height: Sp.x2),
+          ECopyButton(key: const ValueKey('tx-explorer-link'), text: url, label: l.txDetailsExplorerLink, withLabel: true),
+        ],
+      ],
+    );
+  }
+
+  Widget _techRows(Tx t, AppLocalizations l, DeskText ts) =>
       EFacts(labelWidth: 96.u, [
             (l.deskTxTechId, Text('${t.id}', style: ts.mono(size: Fs.xs))),
             (
@@ -272,7 +308,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                   // Not money yet: the row's caption, by the big amount too (P-1).
                   if (txAsked(t) && t.state == TxState.waitingRecipient) Text(context.l10n.deskInvUnpaid, style: ts.caption),
                   const SizedBox(height: 2),
-                  if (t.foundByScan && t.contactName == null)
+                  if (t.otherWallet || t.deviceName != null)
+                    Text(whoOf(l, t), style: ts.small)
+                  else if (t.foundByScan && t.contactName == null)
                     Text(t.foundDuring == FoundDuring.restore ? l.deskTxHeadRestored : l.deskTxHeadFoundOnChain, style: ts.small)
                   else if (t.fromBackup && t.counterparty == null)
                     Text(l.deskTxHeadBackup, style: ts.small)
@@ -289,7 +327,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                                   : mailboxName != null
                                   ? TextSpan(text: mailboxName, style: TextStyle(color: c.text))
                                   : TextSpan(
-                                      text: whoOf(l, t),
+                                      text: fileNameOf(t) ?? whoOf(l, t),
                                       style: whoIsAddress(t) ? ts.mono(size: Fs.xs, color: c.text) : TextStyle(color: c.text),
                                     ),
                             TextSpan(text: part),
@@ -349,7 +387,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
         if (t.isInvoice) TxInvoiceBlock(tx: t),
         if (paidTo != null && t.isInvoice && t.state != TxState.cancelled) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
-        if (t.state != TxState.cancelled && !t.fromBackup && !t.isInvoice) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
+        if (t.state != TxState.cancelled && !t.fromBackup && !t.isInvoice && !t.otherWallet) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
         _SubBar(
           l.deskTxSubDetails,
           [
@@ -361,6 +399,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 size: EBtnSize.inline,
                 onPressed: () => showTxDetailsDialog(context, t),
               ),
+            if (t.deviceName == null)
             EButton(
               label: t.labelText == null ? l.deskTxLabelAdd : l.deskTxLabelEdit,
               icon: EIcons.pencil,
@@ -387,36 +426,88 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             )
           else if (t.counterparty != null)
             (
-              t.incoming ? l.deskTxFactFrom : l.deskTxFactTo,
+              // The phone's words, so the row is found the same way (Add to contacts under it).
+              t.method == TxMethod.file || t.toSelf ? (t.incoming ? l.deskTxFactFrom : l.deskTxFactTo) : (t.incoming ? l.txDetailsReceivedFrom : l.txDetailsSentTo),
               _withTag(
                 t,
                 ManualField.counterparty,
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        t.counterparty!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: ts.mono(size: Fs.xs),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: t.method == TxMethod.file
+                              ? EMiddleEllipsis(fileNameOf(t)!, style: ts.mono(size: Fs.xs))
+                              : Padding(padding: const EdgeInsets.only(top: 2), child: EFullAddress(t.counterparty!)),
+                        ),
+                        ECopyButton(text: t.counterparty!, label: l.deskTxCopyAddress),
+                      ],
                     ),
-                    ECopyButton(text: t.counterparty!, label: l.deskTxCopyAddress),
+                    if (_offerContact(t))
+                      EButton(
+                        key: const ValueKey('tx-add-contact'),
+                        label: l.txDetailsAddToContacts,
+                        icon: EIcons.userPlus,
+                        kind: EBtnKind.ghost,
+                        size: EBtnSize.inline,
+                        onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.contacts, ContactsArgs(adding: true, address: t.counterparty, fromTx: t.id)),
+                      ),
                   ],
                 ),
               ),
+            )
+          // A QR code or file exchange carries no address: the row says so rather than
+          // leaving the payment with no other side (bot #122).
+          else if (noAddressShown(t))
+            (t.incoming ? l.txDetailsReceivedFrom : l.txDetailsSentTo, Text(l.txDetailsNoAddress, key: const ValueKey('tx-fact-no-address'))),
+          if (!t.otherWallet)
+            (
+              l.deskTxFactMethod,
+              t.foundByScan
+                  ? _withTag(t, ManualField.transport, Text(restoredMethodOf(l, t) ?? '–'))
+                  : Text(methodLabel(l, mailboxName != null ? TxMethod.epicbox : t.method)),
             ),
-          (
-            l.deskTxFactMethod,
-            t.foundByScan
-                ? _withTag(t, ManualField.transport, Text(restoredMethodOf(l, t) ?? '–'))
-                : Text(methodLabel(l, mailboxName != null ? TxMethod.epicbox : t.method)),
-          ),
           (l.deskTxFactAmount, EMoney(t.amount)),
-          if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600))],
-          if (t.message != null) (l.deskTxFactMessage, Text(t.message!)),
-          if (t.note != null && t.note!.trim().isNotEmpty) (l.deskTxDetailsNote, _withTag(t, ManualField.note, Text(t.note!))),
+          // The other wallet paid the fee: this wallet only saw the coins leave.
+          if (!t.incoming && t.otherWallet) (l.deskTxFactFee, Text(l.txDetailsNotKnown))
+          else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600))],
+          // The same word as Send's field and its review; the line under it says which way it went.
+          if (t.message != null)
+            (
+              l.deskTxFactMessage,
+              Column(
+                key: const ValueKey('tx-message'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Text(t.message!), Text(messageHint(l, incoming: t.incoming, bySender: t.messageBySender), style: ts.small)],
+              ),
+            ),
+          // Never sent: only this device and its exported data hold it.
+          if (t.note != null && t.note!.trim().isNotEmpty)
+            (
+              l.deskTxDetailsNote,
+              Column(
+                key: const ValueKey('tx-private-note'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_withTag(t, ManualField.note, Text(t.note!)), Text(l.txDetailsNoteHelper, style: ts.small)],
+              ),
+            ),
         ]),
+        if (_typed(t)) ...[SizedBox(height: Sp.x2), ManualTag(t, t.manualFields.firstWhere((f) => f != ManualField.label))],
+        // A payment another linked device made: where its details come from, and why its coins
+        // are held here while it is under way.
+        if (t.deviceName != null) ...[
+          SizedBox(height: Sp.x3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(l.txDeviceMadeOn(t.deviceName!), key: const ValueKey('tx-device-note'), style: ts.small)),
+              if (deskStatusFromDevice(t)) deskDeviceStatusInfo(l, t),
+            ],
+          ),
+          if (t.pending) Padding(padding: EdgeInsets.only(top: Sp.x1), child: Text(l.txDeviceHeld, style: ts.small)),
+        ],
         if (DeskFeatures.paymentProofs && t.hasProof) ...[
           _Sub(l.deskTxPaymentProof),
           Row(
@@ -451,15 +542,21 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ),
           ),
         ],
+        // The end of the details of a row another wallet made: the quiet "link this device" offer
+        // goes here (Linked devices).
+        if (t.otherWallet) DeskSentFromOtherWalletOffer(incoming: t.incoming),
         if (cancelable || finalizable || t.undelivered || repostable) ...[
           SizedBox(height: Sp.x5),
           Divider(height: 1, color: c.line),
           SizedBox(height: Sp.x4),
-          Row(
+          Wrap(
+            spacing: Sp.x2,
+            runSpacing: Sp.x2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (cancelable)
                 EButton(
-                  label: _cancelling ? l.deskTxCancelling : l.commonCancel,
+                  label: _cancelling ? l.deskTxCancelling : (t.incoming ? l.deskTxCancelIncomingAction : l.deskTxCancelOutgoingAction),
                   icon: EIcons.cancel,
                   // A receive's Cancel is a tidy-up for a payment the sender never posted, so
                   // it stays quiet; a send's unlocks funds.
@@ -468,7 +565,6 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                   busy: _cancelling,
                   onPressed: _cancel,
                 ),
-              const Spacer(),
               if (t.undelivered)
                 EButton.primary(
                   label: context.l10n.deskTxSendAgain,
@@ -513,17 +609,32 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     );
   }
 
+  /// An address no contact holds yet, of a payment that names one (not a file, a mining
+  /// reward or a payment to this wallet): the phone's Add to contacts (Max, 26.10.19).
+  bool _offerContact(Tx t) {
+    final address = t.counterparty;
+    if (address == null || t.contactName != null || t.toSelf || t.coinbase || t.method == TxMethod.file) return false;
+    final to = parseRecipient(address);
+    if (!recipientShaped(to)) return false;
+    final contacts = ref.watch(deskProvider.select((s) => s.contacts)) ?? const <Contact>[];
+    return !contacts.any((c) => c.addresses.any((a) => parseRecipient(a).address == to.address));
+  }
+
   /// Whether the user has typed a sender, method or note on this scan find.
   bool _typed(Tx t) => t.manualFields.any((f) => f != ManualField.label);
 
-  /// [value] with "Added by you" under it when the user typed [field].
+  /// [value] with a pen after it when the user typed [field]; the one "Added by you" line sits
+  /// under the details.
   Widget _withTag(Tx t, ManualField field, Widget value) => t.manualFields.contains(field)
-      ? Column(
+      ? Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            value,
-            SizedBox(height: Sp.x1),
-            ManualTag(t, field),
+            Flexible(child: value),
+            SizedBox(width: Sp.x1),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: ExcludeSemantics(child: Icon(EIcons.pencil, size: 12.u, color: context.dc.faint)),
+            ),
           ],
         )
       : value;
@@ -673,28 +784,17 @@ class _TimelineStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
+    // The phone tracker's stepper: round nodes, a green check done, a blue ring now,
+    // a grey ring to come.
     final mark = Container(
       width: 20.u,
       height: 20.u,
       decoration: BoxDecoration(
-        color: c.s1,
-        borderRadius: BorderRadius.circular(5.u),
-        border: Border.all(
-          color: switch (step.state) {
-            _S.done => c.ok.withValues(alpha: 0.5),
-            _S.now => c.info,
-            _S.todo => c.lineStrong,
-          },
-        ),
+        color: step.state == _S.done ? c.ok : c.s1,
+        shape: BoxShape.circle,
+        border: step.state == _S.done ? null : Border.all(color: step.state == _S.now ? c.info : c.lineStrong, width: 2),
       ),
-      child: switch (step.state) {
-        _S.done => Icon(EIcons.check, size: 13.u, color: c.ok),
-        _S.now => Padding(
-          padding: EdgeInsets.all(4.u),
-          child: CircularProgressIndicator(strokeWidth: 1.5, color: c.info),
-        ),
-        _S.todo => null,
-      },
+      child: step.state == _S.done ? Icon(EIcons.check, size: 13.u, color: c.bg) : null,
     );
     return IntrinsicHeight(
       child: Row(
@@ -710,7 +810,7 @@ class _TimelineStep extends StatelessWidget {
                     child: Container(
                       width: 2,
                       margin: const EdgeInsets.symmetric(vertical: 2),
-                      color: step.state == _S.done ? c.ok.withValues(alpha: 0.5) : c.lineStrong,
+                      color: step.state == _S.done ? c.ok : c.lineStrong,
                     ),
                   ),
               ],

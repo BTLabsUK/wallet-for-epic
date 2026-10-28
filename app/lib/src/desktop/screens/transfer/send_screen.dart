@@ -7,10 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../amount.dart' as shared show formatEpic;
 import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
 import '../../../payment_prefs.dart' show PaymentPrefs;
+import '../../../providers.dart' show defaultMinimumConfirmations;
 import '../../../known_relays.dart';
 import '../../../log.dart';
 import '../../../network.dart' show EpicboxRelay;
+import '../../../devices/device_link_code.dart' show isDeviceLinkText;
 import '../../data/api.dart' show DeskWalletApi;
+import '../../data/devices_state.dart' show deskHeldProvider, deskLinkedDevicesOnProvider;
+import '../devices/link_flow.dart' show showDeskLinkDevice;
 import '../../data/http_address.dart';
 import '../../data/lepic_desk_wallet.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
@@ -122,9 +126,13 @@ class _Draft {
     this.code,
     this.pairingId,
     this.queued = false,
+    this.confirmations = defaultMinimumConfirmations,
   });
 
   final TxMethod method;
+
+  /// The wallet's minimum confirmations: blocks until the change confirms.
+  final int confirmations;
 
   /// Through the mailbox of this pairing: a contact with no address, [to] null.
   final String? pairingId;
@@ -177,6 +185,8 @@ String? _recipientError(AppLocalizations l, TxMethod m, String v, DeskWalletApi 
   if (m == TxMethod.file) return null;
   if (t.isEmpty) return l.deskSendErrNoAddress;
   final p = parseAddress(t, api);
+  // The build without Tor reaches no onion, by any method.
+  if (!DeskFeatures.tor && p.kind == AddressKind.tor) return l.sendTorNotInVersion;
   switch (m) {
     case TxMethod.file:
       return null;
@@ -305,7 +315,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _result = SendDone(_demoTx(TxMethod.epicbox, args.recipient));
       case SendStep.fileReady:
         _method = TxMethod.file;
-        _result = SendFileReady(_demoTx(TxMethod.file, null), 'send_${args.amount ?? '12.5'}_epic_9f3a7c21.slate');
+        _result = SendFileReady(_demoTx(TxMethod.file, null), 'f0e1d2c3.tx');
       case SendStep.failed:
         _failure = (l) => l.deskSendNoAnswer;
         _submitted = true;
@@ -379,10 +389,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           st,
           nodeOnly: _method == TxMethod.http,
           epicbox: _method == TxMethod.epicbox,
-          offered: _method != TxMethod.epicbox && _to.text.trim().isEmpty
-              ? st.settings.payments.offersFamily(MethodFamily.link)
-              : st.settings.payments.offers(methodKindOf(_method)),
+          // An onion in the build without Tor: no method would send it, its own line says so.
+          offered: _onionNoTor ||
+              (_method != TxMethod.epicbox && _to.text.trim().isEmpty
+                  ? st.settings.payments.offersFamily(MethodFamily.link)
+                  : st.settings.payments.offers(methodKindOf(_method))),
         );
+
+  /// An onion in To in the build without Tor: said at once under To, nothing offered for it.
+  bool get _onionNoTor => !DeskFeatures.tor && _method != TxMethod.file && addressKindOf(_to.text) == AddressKind.tor;
 
   /// The method this send goes by, for its name and its switch.
   MethodKind get _kind => methodKindOf(_method);
@@ -606,7 +621,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     if (_amount.text.trim().isEmpty || p == null) return l.deskSendErrAmountEnter;
     if (p == _tooLong) return l.deskSendErrAmountDecimals;
     if (p <= 0) return l.deskSendErrAmountZero;
-    if (spendable != null && p + (_fee ?? 0) > spendable) return l.deskSendErrAmountMore;
+    if (spendable != null && p + (_fee ?? 0) > spendable) {
+      // The coins a payment of another linked device holds would have covered it: say so.
+      final held = ref.read(deskHeldProvider);
+      final heldTotal = held.fold<int>(0, (sum, h) => sum + h.value);
+      if (held.isNotEmpty && p + (_fee ?? 0) <= spendable + heldTotal) {
+        return l.sendHeldByDevice(formatEpicL(l, heldTotal), held.map((h) => h.device).join(', '));
+      }
+      return l.deskSendErrAmountMore;
+    }
     return null;
   }
 
@@ -635,6 +658,12 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   /// caller lets To take it as typed. Desktop links come in here (or by [SendArgs.code]).
   bool openPaymentText(String text, {required CodeOrigin origin}) {
     final l = context.l10n;
+    // A device link (Linked devices › Link a device) is no payment code: it opens that flow.
+    if (isDeviceLinkText(text) && ref.read(deskLinkedDevicesOnProvider)) {
+      setState(() => _to.text = _lastTo);
+      unawaited(showDeskLinkDevice(context, pasted: text));
+      return true;
+    }
     final code = deskClassify(ref.read(deskApiProvider), text);
     final pasted = origin != CodeOrigin.link;
     // Pasted: To keeps the text, the reason under it, for reading and editing.
@@ -962,6 +991,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
         unknownRelay: unknownRelay,
         code: code,
+        confirmations: balance?.minConfirmations ?? defaultMinimumConfirmations,
       );
     }
 
@@ -1013,8 +1043,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       ),
     );
     if (!mounted || res == null) return;
-    // Money out is gold, as its row in Activity.
-    if (res is SendDone) showEToast(context, draft.queued ? context.l10n.sendQueuedHeadline : context.l10n.deskSendSent, text: '${formatEpicL(context.l10n, res.tx.amount)} EPIC', tone: ETone.gold);
     setState(() {
       switch (res) {
         case final SendFailed failed:
@@ -1075,21 +1103,30 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (!on) setState(() => _method = _nextMethod(p));
     });
     // A half-filled form holds Back (mouse, Alt+Left).
-    return DeskStepBack(
+    return LayoutBuilder(
+      builder: (context, outer) {
+        // Two columns need 720 u inside the page's padding; below that the summary falls under
+        // the form, so Total and Review stay in a bar pinned to the bottom.
+        final narrow = outer.maxWidth - 2 * Sp.x8 < 720.u;
+        final form = res is! SendFileReady && res is! SendDone;
+        return DeskStepBack(
       onBack: res is! SendFileReady && (_to.text.isNotEmpty || _amount.text.isNotEmpty || _message.text.isNotEmpty) ? () {} : null,
       child: EPage(
       title: context.l10n.deskSendTitle,
-      titleTrailing: res is SendFileReady || _netBlock(st) == NetBlock.offline ? null : TorChip(_torWay(st)),
+      footer: narrow && form ? _reviewBar(st) : null,
+      titleTrailing: res is SendFileReady || _netBlock(st) == NetBlock.offline || !DeskFeatures.tor ? null : TorChip(_torWay(st)),
       width: EPageWidth.mid,
       child: res is SendFileReady
           ? _fileReady(res, nav)
+          : res is SendDone
+          ? _done(res, nav)
           : LayoutBuilder(
               builder: (context, box) {
                 final wide = box.maxWidth >= 720.u;
                 // Tab: the notices' actions, the form's fields, then Review send; Enter in Amount reviews.
                 final notices = _notices(st);
                 final form = FocusTraversalOrder(order: const NumericFocusOrder(1), child: FocusTraversalGroup(child: _form(st)));
-                final summary = FocusTraversalOrder(order: const NumericFocusOrder(2), child: FocusTraversalGroup(child: _summary(st, res)));
+                final summary = FocusTraversalOrder(order: const NumericFocusOrder(2), child: FocusTraversalGroup(child: _summary(st, res, review: !narrow)));
                 return EForm(
                   onSubmit: _canSend(st) && !_reviewing ? _review : null,
                   child: FocusTraversalGroup(
@@ -1113,6 +1150,60 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               },
             ),
     ),
+    );
+      },
+    );
+  }
+
+  /// The narrow page's pinned bar: the total and the Review button, always in view.
+  Widget _reviewBar(DeskState st) {
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    final s = _summary(st, _result);
+    final n = _amountNano;
+    final total = n > 0 ? n + (_fee ?? 0) : 0;
+    return Container(
+      key: const ValueKey('send-review-bar'),
+      padding: EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x3),
+      decoration: BoxDecoration(color: c.s1, border: Border(top: BorderSide(color: c.line))),
+      child: Row(
+        children: [
+          Text(l.deskSendTotal, style: ts.bodyDim),
+          SizedBox(width: Sp.x3),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: total > 0 ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: EMoney(total, size: Fs.lg, weight: FontWeight.w600)) : Text('—', style: ts.mono(size: Fs.md, color: c.faint)), // l10n-ok: no amount yet
+          ),
+          ),
+          SizedBox(width: Sp.x4),
+          EButton.primary(label: s.reviewLabel, icon: EIcons.send, busy: s.reviewing, onPressed: s.onReview),
+        ],
+      ),
+    );
+  }
+
+  /// Sent (or queued for a paired contact): the same result card as a file send's.
+  Widget _done(SendDone r, DeskNav nav) {
+    final l = context.l10n;
+    final queued = _queuedFor != null;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: Ctl.narrow),
+      child: ResultPanel(
+        key: queued ? const ValueKey('send-queued') : const ValueKey('send-done'),
+        title: queued ? l.sendQueuedHeadline : l.deskSendSent,
+        text: switch (r.tx.method) {
+          _ when queued => l.sendQueuedBody(_queuedFor!),
+          TxMethod.tor || TxMethod.http => l.deskSendDoneViaDirect,
+          _ => l.deskSendDoneViaEpicbox,
+        },
+        body: EMoney(r.tx.amount, size: Fs.lg, color: context.dc.txSent),
+        actions: [
+          EButton(label: l.deskSendViewTx, onPressed: () => nav.go(DeskRoute.activity, r.tx.id)),
+          EButton.ghost(label: l.deskSendNewSend, onPressed: _reset),
+        ],
+      ),
     );
   }
 
@@ -1235,7 +1326,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         key: const ValueKey('send-tor-wait'),
         title: l.deskSendTorStarting,
         text: l.deskSendTorStartingText,
-        icon: EIcons.tor,
+        tone: ETone.info,
       );
     }
     final eb = _epicboxHealth(st);
@@ -1261,27 +1352,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   /// What happened and what blocks a send, above both columns (Send done, failed, node, Epicbox).
   List<Widget> _notices(DeskState st) {
-    final res = _result;
     final block = _blockNotice(st);
     final l = context.l10n;
     return [
-        if (res is SendDone) ...[
-          ENotice(
-            key: _queuedFor == null ? null : const ValueKey('send-queued'),
-            title: _queuedFor == null ? l.deskSendSent : l.sendQueuedHeadline,
-            text: switch (res.tx.method) {
-              _ when _queuedFor != null => l.sendQueuedBody(_queuedFor!),
-              TxMethod.tor || TxMethod.http => l.deskSendDoneViaDirect,
-              _ => l.deskSendDoneViaEpicbox,
-            },
-            tone: ETone.ok,
-            icon: EIcons.okCircle,
-            actions: [
-              EButton(label: l.deskSendViewTx, size: EBtnSize.inline, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, res.tx.id)),
-            ],
-          ),
-          SizedBox(height: Sp.x5),
-        ],
         if (_failure != null) ...[
           ENotice(
             title: l.deskSendFailedTitle,
@@ -1312,7 +1385,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final contact = _contactOf(st.contacts);
     final file = _method == TxMethod.file;
     final code = file ? null : _codeNow;
-    final toErr = _codeError?.call(l) ?? (_submitted && !_toEdited ? _toError(st) : null);
+    final toErr = _codeError?.call(l) ?? ((_submitted && !_toEdited) || _onionNoTor ? _toError(st) : null);
     final amErr = _allError ?? (_submitted && !_amountEdited ? _amountError(spendable) : null);
     final matches = file ? const <Contact>[] : _matches(st);
     // Epicbox and Direct wait for the network mode; File runs in every mode, and in Offline
@@ -1433,7 +1506,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           ),
           // Offline: Tor never runs there; the notice above gives the Offline reason.
           // Link · Tor switched off: that comes first, Tor alone would not send it.
-          if (_torWay(st) == TorWay.needsTor && _netBlock(st) != NetBlock.offline && _netBlock(st) != NetBlock.methodOff) ...[
+          if (DeskFeatures.tor && _torWay(st) == TorWay.needsTor && _netBlock(st) != NetBlock.offline && _netBlock(st) != NetBlock.methodOff) ...[
             SizedBox(height: Sp.x3),
             ENotice(
               key: const ValueKey('send-needs-tor'),
@@ -1479,7 +1552,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           },
           aside: spendable == null
               ? Text(l.deskSendAvailableNone, style: ts.small)
-              : ELink(label: l.deskSendAvailable(st.settings.hideAmounts ? '••••••' : formatEpicL(l, spendable)), dim: st.status?.syncProgress != null, tabStop: false, onPressed: _allBusy ? null : _sendAll),
+              : Text(
+                  l.deskSendAvailable(st.settings.hideAmounts ? '••••••' : formatEpicL(l, spendable)),
+                  style: ts.small.copyWith(color: st.status?.syncProgress != null ? context.dc.faint : context.dc.dim),
+                ),
           child: EInput(
             controller: _amount,
             mono: true,
@@ -1561,7 +1637,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   }
 
   /// What the summary shows now: the amounts and the one line under Review send.
-  Widget _summary(DeskState st, SendResult? res) {
+  _SendSummary _summary(DeskState st, SendResult? res, {bool review = true}) {
     final l = context.l10n;
     final spendable = st.balance?.spendable;
     final n = _amountNano;
@@ -1572,6 +1648,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       // The network mode first, as the banner: Offline does not poll a node that is not local,
       // so its "not synced" says nothing then.
       _ when _netBlock(st) == NetBlock.offline || _netBlock(st) == NetBlock.waitingForTor => netBlockReason(l, _netBlock(st))!,
+      _ when _onionNoTor => l.sendTorNotInVersion,
       _ when nodeBlocked => l.deskSendHintNode,
       _ when _netBlock(st) == NetBlock.epicboxOff => l.netBlockEpicboxOff,
       _ when _netBlock(st) == NetBlock.methodOff => methodOffReason(l, _kind),
@@ -1595,6 +1672,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
       strategy: _strategy,
       defaultStrategy: _prefs.strategy,
+      confirmations: balance?.minConfirmations ?? defaultMinimumConfirmations,
       updating: st.status?.syncProgress != null,
       hint: hint,
       reviewLabel: switch (_torWay(st)) {
@@ -1605,6 +1683,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       },
       reviewing: _reviewing,
       onReview: _canSend(st) && !_reviewing ? _review : null,
+      review: review,
     );
   }
 }
@@ -1625,10 +1704,18 @@ class _SendSummary extends StatelessWidget {
     this.extraFee = 0,
     this.strategy = SelectionStrategy.smallest,
     this.defaultStrategy = SelectionStrategy.smallest,
+    this.confirmations = defaultMinimumConfirmations,
+    this.review = true,
   });
+
+  /// The Review button sits in the panel; false when the narrow page pins it to the bottom.
+  final bool review;
 
   /// What the send spends, locks and leaves; null until it is estimated.
   final SendSummary? summary;
+
+  /// The wallet's minimum confirmations: blocks until the change confirms.
+  final int confirmations;
 
   /// What splitting the change adds to the fee.
   final int extraFee;
@@ -1685,11 +1772,13 @@ class _SendSummary extends StatelessWidget {
           ),
           Divider(height: Sp.x4, color: c.line),
           line(l.deskSendTotal, ready ? n + fee : null, strong: true),
-          SendLockRows(summary: ready ? summary : null, strategy: strategy, defaultStrategy: defaultStrategy),
+          SendLockRows(summary: ready ? summary : null, strategy: strategy, defaultStrategy: defaultStrategy, blocks: confirmations),
           if (updating) Text(l.deskSendUpdating, style: ts.caption),
           SizedBox(height: Sp.x4),
-          EButton.primary(label: reviewLabel, icon: EIcons.send, expand: true, busy: reviewing, onPressed: onReview),
-          SizedBox(height: Sp.x3),
+          if (review) ...[
+            EButton.primary(label: reviewLabel, icon: EIcons.send, expand: true, busy: reviewing, onPressed: onReview),
+            SizedBox(height: Sp.x3),
+          ],
           Semantics(liveRegion: true, child: Text(hint, style: ts.small, textAlign: TextAlign.center)),
         ],
       ),
@@ -1706,7 +1795,7 @@ class _MethodStrip extends StatelessWidget {
 
   static (String, String) words(AppLocalizations l, TxMethod m) => switch (m) {
     TxMethod.epicbox => (l.deskSendEpicboxLine1, l.deskSendEpicboxLine2),
-    TxMethod.http || TxMethod.tor => (l.deskSendDirectLine1, l.deskSendDirectLine2),
+    TxMethod.http || TxMethod.tor => (l.deskSendDirectLine1, DeskFeatures.tor ? l.deskSendDirectLine2 : l.deskNoTorSendDirectLine2),
     TxMethod.file => (l.deskSendFileLine1, l.deskSendFileLine2),
   };
 
@@ -2129,7 +2218,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     // A Direct payment from a code: the host on its own line, where a look-alike shows (§7.3).
     final directHost = code != null && d.to != null && (d.method == TxMethod.http || d.method == TxMethod.tor) ? directHostBesideOf(d.to!) : null;
     final sum = d.summary;
-    final lines = sum == null ? null : reviewOutputLines(l, sum, strategy: d.strategy, defaultStrategy: d.defaultStrategy, extraFee: d.extraFee, usesAll: l.deskSendUsesAll);
+    final lines = sum == null ? null : reviewOutputLines(l, sum, strategy: d.strategy, defaultStrategy: d.defaultStrategy, blocks: d.confirmations, extraFee: d.extraFee, usesAll: l.deskSendUsesAll);
     return EDialog(
       title: l.deskSendReviewTitle,
       description: l.deskSendReviewDesc,

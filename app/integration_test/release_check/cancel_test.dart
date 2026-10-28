@@ -87,7 +87,7 @@ Future<void> createA(WidgetTester tester, String password) async {
   await tapText(tester, 'Reveal phrase');
   final words = tester.widget<ESeedGrid>(find.byType(ESeedGrid)).words;
   record('A made (throwaway, phrase not kept)', words.length == 24, '${words.length} words');
-  await tapText(tester, 'Written down');
+  await tapText(tester, RegExp('[Ww]ritten down'));
   await tapText(tester, 'Continue', last: true);
   await unlockToOverview(tester, password);
 }
@@ -175,8 +175,8 @@ void main() {
 
     // Activity › the send: the Cancel button, the quiet line and its link.
     await go(tester, DeskRoute.activity, sentTx.id);
-    await waitText(tester, 'Not posted yet: cancelling frees your coins.', timeout: const Duration(seconds: 30));
-    record('the quiet line beside Cancel states the guarantee', hasText('Not posted yet: cancelling frees your coins.'), textMatching('cancelling frees'));
+    await waitText(tester, 'Not posted yet: cancelling frees the coins.', timeout: const Duration(seconds: 30));
+    record('the quiet line beside Cancel states the guarantee', hasText('Not posted yet: cancelling frees the coins.'), textMatching('cancelling frees'));
     record('…with a Help link', find.text('More in Help').evaluate().isNotEmpty, '${find.text('More in Help').evaluate().length} link(s)');
     // The Cancel row ends the detail panel, below the fold at this height: scroll to it.
     await tester.ensureVisible(find.text('More in Help').first);
@@ -184,9 +184,9 @@ void main() {
     await shot(tester, 'cancel-01-detail-waiting-send');
 
     // The dialog: the same guarantee, the same link.
-    await tester.tap(find.widgetWithText(EButton, 'Cancel').first);
+    await tester.tap(find.widgetWithText(EButton, 'Cancel payment').first);
     await settle(tester, ms: 1200);
-    record('the cancel dialog says the recipient cannot finish it', hasText('Cancel this send?') && hasText('cannot finish it without yours'), textMatching('cannot finish'));
+    record('the cancel dialog says the recipient cannot finish it', hasText('Cancel this payment?') && hasText('cannot finish it without yours'), textMatching('cannot finish'));
     await shot(tester, 'cancel-02-dialog');
     // The dialog's link: closes the dialog, opens Help at Sending.
     await tester.tap(find.text('More in Help').last);
@@ -196,12 +196,12 @@ void main() {
 
     // Back to the send and cancel it for real.
     await go(tester, DeskRoute.activity, sentTx.id);
-    await waitText(tester, 'Not posted yet: cancelling frees your coins.', timeout: const Duration(seconds: 30));
-    await tester.ensureVisible(find.widgetWithText(EButton, 'Cancel').first);
+    await waitText(tester, 'Not posted yet: cancelling frees the coins.', timeout: const Duration(seconds: 30));
+    await tester.ensureVisible(find.widgetWithText(EButton, 'Cancel payment').first);
     await settle(tester, ms: 600);
-    await tester.tap(find.widgetWithText(EButton, 'Cancel').first);
+    await tester.tap(find.widgetWithText(EButton, 'Cancel payment').first);
     await settle(tester, ms: 1200);
-    await tapText(tester, 'Cancel send', last: true);
+    await tapText(tester, 'Cancel payment', last: true);
     await waitText(tester, RegExp(r'^Cancelled\.?$'), timeout: const Duration(seconds: 60));
     await settle(tester, ms: 3000);
     final after = (await io(tester, api.transactions)).where((t) => t.id == sentTx.id).firstOrNull;
@@ -212,6 +212,6 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 50)));
 }
 
-String screenLine() => texts().take(12).join(' | ');
+String screenLine() => shownTexts(12);
 
 String textMatching(Pattern p) => texts().firstWhere((t) => p is RegExp ? p.hasMatch(t) : t.contains(p as String), orElse: () => '');

@@ -12,7 +12,6 @@ import '../net/tor_net.dart';
 import '../phone_tor.dart';
 import '../tor_phone.dart';
 import '../providers.dart';
-import '../push.dart';
 import '../restore_scan.dart';
 import '../scan/incoming_link.dart';
 import '../scan/scan_checks.dart' show CodeOrigin;
@@ -36,6 +35,7 @@ import 'receive_screen.dart' show ReceiveView;
 import 'restore_card.dart';
 import 'restore_screen.dart' show ScanProgressView;
 import 'scan_route.dart';
+import '../devices/phone_devices.dart' show DeviceLifecycle, watchHistory;
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
 import 'send_screen.dart' show SendView, trackedSendProvider;
 import 'shell_header.dart';
@@ -548,12 +548,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // A push only says a payment is waiting in epicbox. While connected, the listener
-    // collects it and gives the notice, so one payment gets one notice.
-    ref.listen(pushProvider.select((s) => s.last), (_, message) {
-      if (message == null || ref.read(listenerProvider).connected) return;
-      _showNotice(context.l10n.homePushNotice, level: NoticeLevel.info);
-    });
     ref.listen(incomingSlateProvider, (_, file) {
       if (file != null) _openIncoming();
     });
@@ -625,6 +619,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const InvoicesEntry(visible: false),
             // Pairing events as notices; draws nothing.
             const PairingNotices(),
+            // Linked devices' runs (resume, the 5 s reads while on screen); draws nothing.
+            const DeviceLifecycle(child: SizedBox.shrink()),
             if (scan)
               IconButton(
                 tooltip: l.homeScanTooltip,
@@ -718,7 +714,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final backedUp = demo || (ref.watch(backedUpProvider).value ?? true);
     final backupDismissed =
         ref.watch(backupCardDismissedProvider).value ?? false;
-    final transactions = data?.transactions ?? const <TxEntry>[];
+    final transactions = watchHistory(ref, data?.transactions ?? const <TxEntry>[]);
     Widget column(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
@@ -826,7 +822,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ? const TestCoinsButton()
                             : demo
                             ? null
-                            : TextButton(
+                            : FilledButton.tonal(
                                 onPressed: () => _goTab(ShellTab.receive),
                                 child: Text(l.homeReceiveButton),
                               ),
@@ -1140,7 +1136,8 @@ class _PendingSendsCard extends ConsumerWidget {
     final waiting = transactions
         .where(
           (t) =>
-              t.status == TxStatus.awaitingRecipient && !isFromBackupUnknown(t),
+              // Another linked device's payment is that device's to follow, not this one's.
+              t.status == TxStatus.awaitingRecipient && !isFromBackupUnknown(t) && t.origin != TxOrigin.linkedDevice,
         )
         .toList();
     if (waiting.isEmpty) return const SizedBox.shrink();
@@ -1153,8 +1150,9 @@ class _PendingSendsCard extends ConsumerWidget {
     final count = waiting.length;
     return Padding(
       padding: const EdgeInsets.only(top: homeCardGap),
+      // In progress, not a warning: the blue edge.
       child: EdgeCard(
-        edge: context.tokens.warn,
+        edge: context.tokens.info,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

@@ -5,6 +5,7 @@
 library;
 
 import 'advanced.dart';
+import 'tor_build.dart';
 
 /// What the Tor switch is doing now, shown the same everywhere (status card, Send, Receive,
 /// Settings › Privacy).
@@ -42,9 +43,6 @@ enum TorRoute {
 
   /// The clearnet HTTP listener (desktop Direct receiving without Tor).
   httpListener,
-
-  /// Push notifications (phone).
-  push,
 }
 
 /// How a [TorRoute] goes right now.
@@ -75,14 +73,16 @@ enum TorWay {
 const Set<TorRoute> torCovered = {TorRoute.epicbox, TorRoute.node, TorRoute.appHttp};
 
 /// Off while Tor is on: they would show this computer's address.
-const Set<TorRoute> torStops = {TorRoute.httpListener, TorRoute.push};
+const Set<TorRoute> torStops = {TorRoute.httpListener};
 
 /// A node on this computer (local or built-in) never goes over Tor: there is nothing to hide.
 const bool torSkipsLocalNode = true;
 
-/// How [route] goes while the switch is [state].
+/// How [route] goes while the switch is [state]. In the build without Tor ([torBuilt]) an
+/// onion is never offered ([TorWay.off]): nothing can turn Tor on for it.
 TorWay torWay(TorRoute route, TorState state) {
   if (route == TorRoute.onionDirect) {
+    if (!torBuilt) return TorWay.off;
     return switch (state) {
       TorState.off => TorWay.needsTor,
       TorState.starting => TorWay.wait,

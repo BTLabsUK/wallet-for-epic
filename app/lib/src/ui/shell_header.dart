@@ -63,6 +63,9 @@ const Duration landingSweepDuration = Duration(milliseconds: 1200);
 /// The size Wallet's figure starts at, and the least it shrinks to.
 const double figureSize = 60, figureMinSize = 34;
 
+/// The size the figure never scales under: its unit goes first.
+const double figureFloorSize = 14;
+
 /// How far the header is open, from the shell's page position: 1 on Wallet, 0 on Send and
 /// Receive, in between while a swipe or a tap moves the page.
 double headerOpenness(double page) =>
@@ -362,26 +365,31 @@ class _Figure extends StatelessWidget {
         builder: (context, constraints) {
           final unitWidth =
               8 + _textWidth('EPIC', unitStyle, unitScaler, direction);
-          bool fits(double size) =>
+          bool fits(double size, {bool unit = true}) =>
               _textWidth(text, figure(size), TextScaler.noScaling, direction) +
-                  unitWidth <=
+                  (unit ? unitWidth : 0) <=
               constraints.maxWidth;
           // The widths grow with the size, so a binary search over whole sizes finds it.
-          var size = figureMinSize;
-          if (fits(figureSize)) {
-            size = figureSize;
-          } else {
+          double best({required bool unit}) {
+            if (fits(figureSize, unit: unit)) return figureSize;
             var low = figureMinSize, high = figureSize;
             while (high - low > 1) {
               final mid = ((low + high) / 2).floorToDouble();
-              if (fits(mid)) {
+              if (fits(mid, unit: unit)) {
                 low = mid;
               } else {
                 high = mid;
               }
             }
-            size = low;
+            return low;
           }
+          var size = best(unit: true);
+          // Past the least size the figure scales down with its unit; before that scaling
+          // would take it under a readable 14, the unit goes instead, and the
+          // semantics still say EPIC.
+          final atMin = _textWidth(text, figure(figureMinSize), TextScaler.noScaling, direction) + unitWidth;
+          final showUnit = fits(figureMinSize) || figureMinSize * constraints.maxWidth / atMin >= figureFloorSize;
+          if (!showUnit) size = best(unit: false);
           // The figure and its unit are centred as one; the figure's Flexible is loose, so
           // the row's free space falls on both sides.
           return Row(
@@ -404,16 +412,17 @@ class _Figure extends StatelessWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8, top: 7),
-                child: Text(
-                  'EPIC',
-                  key: balanceUnitKey,
-                  maxLines: 1,
-                  textScaler: unitScaler,
-                  style: unitStyle,
+              if (showUnit)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8, top: 7),
+                  child: Text(
+                    'EPIC',
+                    key: balanceUnitKey,
+                    maxLines: 1,
+                    textScaler: unitScaler,
+                    style: unitStyle,
+                  ),
                 ),
-              ),
             ],
           );
         },

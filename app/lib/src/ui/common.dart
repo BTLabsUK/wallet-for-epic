@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../amount.dart';
+import '../devices/device_ending.dart';
+import 'info_hint.dart' show InfoHint;
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
 import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
@@ -411,7 +413,14 @@ String shownEpic(
 String shortAddress(String address, {String? ownServer}) {
   final text = address.trim();
   final lower = text.toLowerCase();
-  if (lower.startsWith('http://') || lower.startsWith('https://')) return text;
+  // A link: its host and port without the scheme, the ends kept, so two links that differ
+  // only at the end still tell apart ("pay.ex…m:3415"); the full link stays on the details.
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    final rest = text.substring(text.indexOf('://') + 3).replaceAll(RegExp(r'/+$'), '');
+    return rest.length <= 14
+        ? rest
+        : '${rest.substring(0, 6)}…${rest.substring(rest.length - 6)}';
+  }
   // An onion: the ends of its 56 characters, then `.onion`, which says what it is.
   if (lower.endsWith('.onion')) {
     final name = text.substring(0, text.length - '.onion'.length);
@@ -601,7 +610,12 @@ String? _specialTitle(
   TxEntry tx, {
   required bool hasCounterparty,
 }) {
+  if (tx.origin == TxOrigin.linkedDevice) return l.txSentFromDevice(tx.deviceName ?? '');
   if (tx.kind == TxKind.coinbase) return l.txMiningReward;
+  if (tx.origin == TxOrigin.otherWallet) {
+    if (!_outgoingKind(tx)) return l.txReceivedByOtherWallet;
+    return tx.unverified ? l.txSentFromOtherWalletUnverified : l.txSentFromOtherWallet;
+  }
   if (tx.source == TxSource.restored && !hasCounterparty) {
     return l.txRestoredFunds;
   }
@@ -717,6 +731,9 @@ String txStatusLabel(
   ),
   // A completed row says which way the money went, as the desktop does.
   TxPhase.completed => _outgoingKind(tx) ? l.txStatusSent : l.txStatusReceived,
+  // Another linked device's payment whose coins this device released: it may still send it.
+  TxPhase.cancelled when tx.origin == TxOrigin.linkedDevice =>
+    deviceEndingLabel(l, tx.deviceEnding ?? DeviceEnding.releasedHere, tx.deviceName ?? ''),
   TxPhase.cancelled => l.txStatusCancelled,
   TxPhase.fromBackup => l.txStatusFromBackup,
 };
@@ -728,9 +745,10 @@ String txStatusLabel(
   return switch (phase) {
     TxPhase.completed => (Icons.check_circle_outline, t.ok),
     TxPhase.confirming => (Icons.timelapse, t.info),
+    // Waiting for the other side is work under way, so the in-progress blue.
     TxPhase.waitingRecipient ||
     TxPhase.waitingSender ||
-    TxPhase.waitingPayer => (Icons.hourglass_empty, t.dim),
+    TxPhase.waitingPayer => (Icons.hourglass_empty, t.info),
     TxPhase.cancelled ||
     TxPhase.fromBackup => (Icons.radio_button_unchecked, t.dim),
   };
@@ -827,7 +845,8 @@ List<TimelineStep>? txTimeline(
   DateTime? now,
   ({String name, String relay, bool paused})? mailbox,
 }) {
-  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase) return null;
+  // Another wallet made it: this wallet saw only the coins move, so there are no steps.
+  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin == TxOrigin.otherWallet) return null;
   final phase = txPhase(tx, tip, target: target);
   final confirming = l.txStatusConfirming(
     txConfirmations(tx, tip) ?? 0,
@@ -869,17 +888,15 @@ List<TimelineStep>? txTimeline(
     final reported = now != null && senderReportsPosted(tx, now: now);
     steps = [
       (l.txStepArrived, l.txStepArrived, l.txStepArrived),
-      (
-        l.txStepSenderFinished,
-        reported ? l.txStatusSenderPosted : l.txStatusWaitingSender,
-        l.txStepSenderFinished,
-      ),
+      (l.txStepSenderFinished, l.txStatusWaitingSender, l.txStepSenderFinished),
+      // The sender's wallet posts it; this wallet only hears so from the sender.
+      (l.txStepPosted, reported ? l.txStatusSenderPosted : l.txStepPosted, l.txStepPosted),
       (l.txStepConfirmed, confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
     ];
     at = switch (phase) {
-      TxPhase.waitingSender => 1,
-      TxPhase.confirming => 2,
+      TxPhase.waitingSender => reported ? 2 : 1,
+      TxPhase.confirming => 3,
       TxPhase.completed => steps.length,
       _ => null,
     };
@@ -1008,14 +1025,15 @@ class TxStatusChip extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final tone = switch (txPhase(tx, tip, target: target)) {
       TxPhase.waitingSender when senderReportsPosted(tx, now: now) => BadgeTone.info,
+      // Waiting for the other side is work under way, not a warning.
       TxPhase.waitingRecipient ||
       TxPhase.waitingSender ||
-      TxPhase.waitingPayer => BadgeTone.warn,
+      TxPhase.waitingPayer => BadgeTone.info,
       TxPhase.confirming => BadgeTone.info,
       // Cancelled is over, not wrong: the same neutral badge as a completed payment.
       TxPhase.completed || TxPhase.fromBackup || TxPhase.cancelled => BadgeTone.neutral,
     };
-    return EBadge(
+    final badge = EBadge(
       txStatusLabel(
         context.l10n,
         tx,
@@ -1026,6 +1044,16 @@ class TxStatusChip extends ConsumerWidget {
         paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
       ),
       tone: tone,
+    );
+    // A status another device told, not yet the chain's: the mark says so.
+    if (tx.origin != TxOrigin.linkedDevice || tx.blockHeight != null) return badge;
+    final name = tx.deviceName ?? '';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        badge,
+        InfoHint(context.l10n.devicesStatusInfo(name), size: 32, title: context.l10n.txSentFromDevice(name)),
+      ],
     );
   }
 }
@@ -1498,6 +1526,8 @@ String txSpokenLabel(
   final String what;
   if (tx.kind == TxKind.coinbase) {
     what = l.txSpokenMiningReward(amount);
+  } else if (tx.origin == TxOrigin.otherWallet) {
+    what = out ? l.txSpokenSentFromOtherWallet(amount) : l.txSpokenReceivedByOtherWallet(amount);
   } else if (tx.source == TxSource.restored) {
     what = l.txSpokenRestoredFunds(amount);
   } else {
@@ -1571,9 +1601,11 @@ class TxTile extends ConsumerWidget {
       contactName: name,
       ownServer: ownEpicboxServer(ref),
     );
+    // The row's label field opens from a long press; the builder below hands its opener out.
+    VoidCallback? edit;
     // One sentence for screen readers instead of the pieces (title, chip, date, amount, fiat),
     // so the status is said once and in order. It sits under the row, which is on top of it
-    // only where there is something to read: the pen is its own button above it.
+    // only where there is something to read.
     return Stack(
       children: [
         Positioned.fill(
@@ -1605,10 +1637,17 @@ class TxTile extends ConsumerWidget {
               label: tx.label,
             ),
             onTap: open,
+            // A long press labels the payment in place; the pen left the row. Screen
+            // readers offer it as the row's long-press action, named Add or Edit label.
+            onLongPress: tx.origin == TxOrigin.linkedDevice ? null : () => edit?.call(),
+            onLongPressHint: tx.origin == TxOrigin.linkedDevice
+                ? null
+                : (tx.label == null ? l.txLabelAdd : l.txLabelEdit),
             excludeSemantics: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: open,
+              onLongPress: () => edit?.call(),
             ),
           ),
         ),
@@ -1640,23 +1679,20 @@ class TxTile extends ConsumerWidget {
                         horizontal: 12,
                         vertical: 4,
                       ),
-                      idle: (context, edit) => Row(
-                        children: [
-                          Expanded(
-                            child: IgnorePointer(
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyLarge,
-                                ),
-                              ),
+                      idle: (context, startEdit) {
+                        // Another linked device's payment has no record here to label.
+                        edit = tx.origin == TxOrigin.linkedDevice ? null : startEdit;
+                        return IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge,
                             ),
                           ),
-                          LabelPen(hasLabel: tx.label != null, onPressed: edit),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                   Transform.translate(
@@ -1783,18 +1819,21 @@ class ErrorText extends StatelessWidget {
   }
 }
 
-/// A primary button that shows a spinner and ignores taps while [busy].
+/// A primary button that shows a spinner beside its words and ignores taps while [busy];
+/// [busyLabel] replaces the words then ("Sending…"), so the state stays readable.
 class BusyButton extends StatelessWidget {
   const BusyButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.busy = false,
+    this.busyLabel,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
+  final String? busyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1802,12 +1841,45 @@ class BusyButton extends StatelessWidget {
       onPressed: busy ? null : onPressed,
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       child: busy
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Text(busyLabel ?? label),
+              ],
             )
           : Text(label),
     );
+  }
+}
+
+/// The one destructive look: an outlined button in the risk colour, for the action
+/// that cancels, removes or deletes, on screens and as a dialog's confirm. The safe choice
+/// beside it is a neutral [OutlinedButton].
+class DangerButton extends StatelessWidget {
+  const DangerButton({super.key, required this.onPressed, required this.child}) : icon = null, label = null;
+
+  const DangerButton.icon({super.key, required this.onPressed, required Widget this.icon, required Widget this.label}) : child = null;
+
+  final VoidCallback? onPressed;
+  final Widget? child;
+  final Widget? icon;
+  final Widget? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: t.risk,
+      side: BorderSide(color: t.risk),
+      minimumSize: const Size(48, 44),
+    );
+    if (icon != null) return OutlinedButton.icon(style: style, icon: icon, label: label!, onPressed: onPressed);
+    return OutlinedButton(style: style, onPressed: onPressed, child: child!);
   }
 }
 

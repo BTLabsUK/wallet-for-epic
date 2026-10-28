@@ -27,7 +27,8 @@ enum ReceivingDemo { comboOpen, picked, torOn, torStopped, epicboxDown, httpOn, 
 
 ETone epicboxTone(ServiceHealth h) => switch (h) {
   ServiceHealth.ok => ETone.ok,
-  ServiceHealth.slow || ServiceHealth.checking => ETone.warn,
+  ServiceHealth.checking => ETone.info,
+  ServiceHealth.slow => ETone.warn,
   ServiceHealth.down => ETone.risk,
   ServiceHealth.off => ETone.neutral,
 };
@@ -144,7 +145,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     try {
       return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
     } on ProbeNotRun {
-      return l.deskSlTorWait;
+      return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
     }
   }
 
@@ -154,11 +155,11 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   Widget _receivingRow(TxMethod m, String text, bool on, MethodLine line, {bool enabled = true, bool switchable = true, Widget? notice}) {
     final l = context.l10n;
     final busy = _busy.contains(m);
-    // In Settings the description sits above: an "Off" line needs no repeat of it.
+    // The row's info hint describes the method: an "Off" line needs no repeat of it.
     final shown = line.state == EState.off && m != TxMethod.epicbox ? MethodLine(line.word, line.state) : line;
     return ESetRow(
       title: l.deskSetRecvReceiving,
-      text: text,
+      hint: text,
       control: !switchable ? null : SizedBox(
         width: 40.u,
         height: 24.u,
@@ -275,7 +276,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     final full = MethodIcons.fullName(l, m);
     final hint = switch (m) {
       MethodKind.epicbox => l.deskSetTxEpicboxHint,
-      MethodKind.linkHttp => l.deskSetTxDirectHint,
+      MethodKind.linkHttp => DeskFeatures.tor ? l.deskSetTxDirectHint : l.deskNoTorSetTxDirectHint,
       MethodKind.linkTor => l.deskSetTxTorHint,
       MethodKind.directQr => '',
       MethodKind.directFile => l.deskSetTxFileHint,
@@ -348,7 +349,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   /// others by their short name (a segment is a tight place).
   String _startName(AppLocalizations l, MethodKind m) => switch (m) {
     MethodKind.linkHttp || MethodKind.linkTor => MethodIcons.familyName(l, MethodFamily.link),
-    _ => MethodIcons.shortName(l, m),
+    _ => MethodIcons.fullName(l, m),
   };
 
   /// Payment methods: one switch per method, grouped by family. Epicbox is its own family, so
@@ -410,12 +411,17 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
               title: l.deskSetTxStart,
               hint: l.deskSetTxStartHint,
               // Sized to its words: three segments with the family names do not fit the
-              // fixed row control. In a narrow window or long words they go under the title.
+              // fixed row control. In a narrow window or long words they go under the title,
+              // and shrink a little when even that width is short of their words.
               wrap: true,
-              control: ESegmented<MethodKind>(
-                segments: [for (final m in offered) ESegment(m, _startName(l, m), icon: m.family == MethodFamily.link ? MethodIcons.family(MethodFamily.link) : MethodIcons.of(m))],
-                value: offered.contains(start) ? start : offered.firstOrNull ?? MethodKind.epicbox,
-                onChanged: (m) => _savePayments((x) => x.copyWith(defaultMethod: m)),
+              control: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: ESegmented<MethodKind>(
+                  segments: [for (final m in offered) ESegment(m, _startName(l, m), icon: m.family == MethodFamily.link ? MethodIcons.family(MethodFamily.link) : MethodIcons.of(m))],
+                  value: offered.contains(start) ? start : offered.firstOrNull ?? MethodKind.epicbox,
+                  onChanged: (m) => _savePayments((x) => x.copyWith(defaultMethod: m)),
+                ),
               ),
             ),
           if (options) ...[

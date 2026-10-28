@@ -70,7 +70,7 @@ Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-Finder get _cancelButton => find.widgetWithText(EButton, 'Cancel');
+Finder get _cancelButton => find.widgetWithText(EButton, 'Cancel payment');
 
 /// Unmounts the detail and lets Riverpod's auto-dispose timer run before the test ends.
 Future<void> _end(WidgetTester tester) async {
@@ -148,7 +148,7 @@ void main() {
     testWidgets('while the sender reports it posted: no Cancel, the line says so', (tester) async {
       await _pump(tester, waiting(ago: const Duration(minutes: 40), senderPosted: true), _Desk());
       expect(_cancelButton, findsNothing);
-      expect(find.text('Cancel is not offered while the sender reports it posted.'), findsOneWidget);
+      expect(find.text('Cancel is unavailable while the sender reports it posted.'), findsOneWidget);
       expect(find.byKey(const ValueKey('tx-sender-posted')), findsOneWidget);
       await _end(tester);
     });
@@ -170,8 +170,8 @@ void main() {
       // The phone's words: never spendable, so nothing "leaves your balance".
       expect(find.textContaining('leaves your balance'), findsNothing);
       expect(find.textContaining('may already have posted'), findsOneWidget);
-      expect(find.textContaining('asks the node first'), findsOneWidget);
-      expect(find.textContaining('posts it later, it still arrives'), findsOneWidget);
+      expect(find.textContaining('cancels only if the network'), findsOneWidget);
+      expect(find.textContaining('a later post still arrives'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       expect(find.textContaining('locked amount'), findsNothing);
       await tester.tap(find.text('Keep'));
@@ -187,11 +187,12 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(find.text('Cancel this send?'), findsOneWidget);
+      expect(find.text('Cancel this payment?'), findsOneWidget);
       expect(find.textContaining('cannot finish it without yours: the locked amount returns to the balance'), findsOneWidget);
       // One beside the Cancel button, one in the dialog.
       expect(find.text('More in Help'), findsNWidgets(2));
-      expect(find.text('Cancel send'), findsOneWidget);
+      // The pane's button and the dialog's confirm say the same.
+      expect(find.text('Cancel payment'), findsNWidgets(2));
     });
   });
 
@@ -201,7 +202,7 @@ void main() {
       await _pump(tester, _tx(incoming: true), desk);
       await tester.tap(_cancelButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel payment'));
+      await tester.tap(find.text('Cancel payment').last);
       await tester.pumpAndSettle();
       expect(desk.cancelled, [77]);
       expect(find.text('Not cancelled: the network already has this payment. It completes when the blockchain confirms it.'), findsOneWidget);
@@ -215,7 +216,7 @@ void main() {
       await _pump(tester, _tx(incoming: true), desk);
       await tester.tap(_cancelButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel payment'));
+      await tester.tap(find.text('Cancel payment').last);
       await tester.pumpAndSettle();
       expect(desk.cancelled, [77]);
       expect(find.text('Transaction cancelled'), findsOneWidget);

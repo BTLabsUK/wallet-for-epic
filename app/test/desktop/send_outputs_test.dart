@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('Send all turns the strategy off', (tester) async {
     await pump(tester, const SendArgs(recipient: anna, advancedOpen: true));
-    await tester.tap(find.widgetWithText(EButton, 'All'));
+    await tester.tap(find.widgetWithText(EButton, 'Max'));
     await tester.pumpAndSettle();
     expect(find.text('Sending everything spends every output.'), findsOneWidget);
     for (final r in tester.widgetList<ERadioRow>(find.byType(ERadioRow))) {
@@ -115,7 +115,7 @@ void main() {
     await pump(tester, const SendArgs(recipient: anna, amount: '25', step: SendStep.review));
     expect(find.text('Check and send'), findsOneWidget);
     expect(find.text('Locks'), findsOneWidget);
-    expect(find.textContaining('until the change confirms (3 blocks)'), findsOneWidget);
+    expect(find.textContaining('until the change confirms (6 blocks)'), findsOneWidget);
   });
 
   testWidgets('Review right after a new strategy sends with that strategy, not the last plan', (tester) async {
@@ -125,7 +125,7 @@ void main() {
     wallet.hold = Completer<void>();
     await tester.tap(find.descendant(of: find.byType(ERadioRow), matching: find.text('All')));
     await tester.pump();
-    await tester.tap(find.widgetWithText(EButton, 'Review send'));
+    await tester.tap(find.widgetWithText(EButton, 'Review'));
     await tester.pump();
     wallet.hold!.complete();
     wallet.hold = null;

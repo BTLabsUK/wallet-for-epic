@@ -23,7 +23,7 @@
   "@deskInvPayerEmptyTitle": {
     "description": "Empty state title of Requests › To pay."
   },
-  "deskInvPayerEmptyText": "When a paired contact you allow asks you to pay, the request appears here and nothing is paid until you approve it.",
+  "deskInvPayerEmptyText": "Invoices from allowed paired contacts appear here; nothing is paid without approval.",
   "@deskInvPayerEmptyText": {
     "description": "Empty state text of Requests › To pay."
   },
@@ -36,7 +36,7 @@
       }
     }
   },
-  "deskInvPayerNotDeliveredText": "It is signed and kept on this device; the funds stay locked. Retry sends it again without a second approval.",
+  "deskInvPayerNotDeliveredText": "It is signed and kept on this computer; the EPIC stays locked. Retry sends it again without a second approval.",
   "@deskInvPayerNotDeliveredText": {
     "description": "Notice text for a payment that was not delivered."
   },
@@ -49,7 +49,7 @@
       }
     }
   },
-  "deskInvPayerWithdrawnText": "The payment may never reach the chain. Cancel it to unlock your funds.",
+  "deskInvPayerWithdrawnText": "The payment may never reach the chain. Cancel it to free the coins.",
   "@deskInvPayerWithdrawnText": {
     "description": "Notice text: a paid invoice was withdrawn; the user may cancel the payment."
   },
@@ -62,7 +62,7 @@
       }
     }
   },
-  "deskInvPayerPastTtlText": "Its time passed and the network has not seen it. Cancel it to unlock your funds.",
+  "deskInvPayerPastTtlText": "Its time passed and the network has not seen it. Cancel it to free the coins.",
   "@deskInvPayerPastTtlText": {
     "description": "Notice text for a paid invoice past its time and not on chain."
   },
@@ -157,19 +157,23 @@
   "@deskInvPayerReceived": {
     "description": "Label (Advanced): when the invoice arrived."
   },
-  "deskInvPayerShort": "Not enough spendable funds",
+  "deskInvPayerShort": "Not enough spendable EPIC",
   "@deskInvPayerShort": {
     "description": "Reason Approve is disabled: the spendable balance is below amount plus fee."
   },
-  "deskInvPayerShortText": "You need {total} EPIC spendable; you have {spendable} EPIC. Funds still confirming count once they have 3 confirmations.",
+  "deskInvPayerShortText": "You need {total} EPIC spendable; you have {spendable} EPIC. Funds still confirming count {confirmations, plural, one{once they have 1 confirmation} other{once they have {confirmations} confirmations}}.",
   "@deskInvPayerShortText": {
-    "description": "Text under the not-enough-funds reason. total and spendable are formatted amounts.",
+    "description": "Text under the not-enough-funds reason. total and spendable are formatted amounts. {confirmations} is the wallet's minimum confirmations (Settings > Advanced).",
     "placeholders": {
       "total": {
         "type": "String"
       },
       "spendable": {
         "type": "String"
+      },
+      "confirmations": {
+        "type": "int",
+        "example": "6"
       }
     }
   },
@@ -177,7 +181,7 @@
   "@deskInvPayerNodeDownTitle": {
     "description": "Reason Approve is disabled: the wallet's node cannot be reached."
   },
-  "deskInvPayerNodeDownText": "The wallet cannot check your funds, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.",
+  "deskInvPayerNodeDownText": "The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.",
   "@deskInvPayerNodeDownText": {
     "description": "Text under the node-down reason. The wallet never switches node by itself."
   },
@@ -273,7 +277,7 @@
   "@deskInvPayerCancelTitle": {
     "description": "Title of the cancel payment dialog."
   },
-  "deskInvPayerCancelText": "Cancelling unlocks your funds here. The service still holds your signed payment, so it could still complete until these funds are spent again.",
+  "deskInvPayerCancelText": "Cancelling frees the coins here. The service still holds your signed payment, so it could still complete until these coins are spent again.",
   "@deskInvPayerCancelText": {
     "description": "Cancel payment dialog text (decision): cancelling is local; the signed payment can still complete."
   },
@@ -305,7 +309,7 @@
   "@deskInvPayerCancelled": {
     "description": "Toast after a payment was cancelled."
   },
-  "deskInvPayerCancelledText": "Your funds are unlocked.",
+  "deskInvPayerCancelledText": "The coins are unlocked.",
   "@deskInvPayerCancelledText": {
     "description": "Toast text after a payment was cancelled."
   },
@@ -313,19 +317,19 @@
   "@deskInvPayerDeclined": {
     "description": "Toast after the user declined an invoice; it leaves To pay at once."
   },
-  "deskInvPayerSpendToSelf": "Spend them to myself now",
+  "deskInvPayerSpendToSelf": "Send them back to this wallet now",
   "@deskInvPayerSpendToSelf": {
     "description": "Checkbox on the Cancel payment confirm (decision): after the cancel, move the unlocked coins to this wallet itself."
   },
-  "deskInvPayerSpendToSelfHelp": "Makes the cancel final: the service's signed copy can no longer complete. Costs a network fee.",
+  "deskInvPayerSpendToSelfHelp": "Makes the cancel final: the service’s signed copy can no longer complete. Costs a network fee.",
   "@deskInvPayerSpendToSelfHelp": {
     "description": "Help under the Spend them to myself now checkbox."
   },
-  "deskInvPayerSpentText": "Your funds are unlocked and moved within this wallet. The cancel is final.",
+  "deskInvPayerSpentText": "The coins are unlocked and moved within this wallet. The cancel is final.",
   "@deskInvPayerSpentText": {
     "description": "Toast text after a cancel whose coins were spent to the wallet itself."
   },
-  "deskInvPayerSpendFailedText": "Your funds are unlocked, but moving them did not work. The cancel is not final yet.",
+  "deskInvPayerSpendFailedText": "The coins are unlocked, but moving them did not work. The cancel is not final yet.",
   "@deskInvPayerSpendFailedText": {
     "description": "Toast text after a cancel whose spend to the wallet itself failed."
   },
@@ -346,12 +350,21 @@
       }
     }
   },
-  "deskInvPayerStalledText": "Not delivered: it has not reached the network yet, and the funds stay locked. Send again sends it once more without a second approval.",
+  "deskInvPayerStalledText": "Not delivered: it has not reached the network yet, and the coins stay locked. Send again sends it once more without a second approval.",
   "@deskInvPayerStalledText": {
     "description": "Notice text and Invoice block text for a stalled invoice payment. Send again is a button."
   },
   "deskInvPayerPaidHead": "Paid",
   "@deskInvPayerPaidHead": {
     "description": "Section head on Invoices › To pay: a paid invoice opened from Activity, which To pay no longer lists."
+  },
+  "deskInvPayerAgoHoursOnly": "{hours} h",
+  "@deskInvPayerAgoHoursOnly": {
+    "description": "Duration in whole hours for the same-bill warning, e.g. \"5 h\".",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
   }
 }

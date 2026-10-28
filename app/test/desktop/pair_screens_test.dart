@@ -77,14 +77,11 @@ Future<void> _open(WidgetTester tester, Widget screen, {NetworkMode? mode, Clipb
   await _real(tester);
 }
 
-/// A desktop clipboard holding [text]: silent, no stamp.
+/// A desktop clipboard holding [text]: no stamp.
 class _DeskClip implements ClipboardProbe {
   _DeskClip(this.text);
 
   final String text;
-
-  @override
-  bool get silent => true;
 
   @override
   Future<ClipStamp?> stamp() async => const ClipStamp(hasText: true);
@@ -93,11 +90,11 @@ class _DeskClip implements ClipboardProbe {
   Future<String?> read() async => text;
 }
 
-/// The Pair page's look at the clipboard, as on the window coming back.
+/// The Pair page's look at the clipboard, as on the window coming back to Contacts.
 Future<void> _lookNow(WidgetTester tester) async {
   final element = tester.element(find.byType(DeskPairScreen));
   final ref = (element as StatefulElement).state as ConsumerState;
-  await deskLookForPairingLink(element, ref.ref, PairingClipTrigger.resume);
+  await deskLookForPairingLink(element, ref.ref, PairingClipTrigger.screen);
 }
 
 Future<void> _seenAs(WidgetTester tester, String name) async {
@@ -453,7 +450,7 @@ void main() {
     expect(inRow(find.text(_l.trustKeysChanged)), findsOneWidget);
     expect(inRow(find.textContaining(_l.contactKeysChangedStatus)), findsOneWidget);
     expect(inRow(find.textContaining(_l.invSetRowCheckFirst)), findsNothing, reason: 'not the paired text');
-    await tester.tap(inRow(find.widgetWithText(EButton, _l.sasTitle)));
+    await tester.tap(inRow(find.widgetWithText(EButton, _l.noticeCheckWords)));
     await _real(tester);
     expect(find.text(_l.sasMatch), findsOneWidget);
   });
@@ -546,15 +543,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a contact row with several addresses shows their kind tags, not one address', (tester) async {
+  testWidgets('a narrow contact row with several addresses shows their kind tags, not one address', (tester) async {
     const box = 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.epiccash.com';
     const tor = 'http://wfe7q3k2mz5xr4tbv6ld5yhnpjc7sgo2a3ue6iwq4fk7tr3mxzabcdid.onion';
     await _open(
       tester,
-      const SizedBox(width: 360, child: EAddressLines(name: 'Floo C', address: box, addresses: [box, 'http://10.0.0.2:3415', tor], note: 'shop')),
+      const SizedBox(width: 150, child: EAddressLines(name: 'Floo C', address: box, addresses: [box, 'http://10.0.0.2:3415', tor], note: 'shop')),
     );
     expect(find.byType(EKindTag), findsNWidgets(3));
     expect(find.byType(EShortAddress), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a wide contact row with several addresses shows the default one short, then the tags', (tester) async {
+    const box = 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.epiccash.com';
+    await _open(
+      tester,
+      const SizedBox(width: 600, child: EAddressLines(name: 'Floo C', address: box, addresses: [box, 'http://10.0.0.2:3415'], note: 'shop')),
+    );
+    expect(find.byType(EKindTag), findsNWidgets(2));
+    expect(find.byType(EShortAddress), findsOneWidget);
     expect(find.text(' · shop'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

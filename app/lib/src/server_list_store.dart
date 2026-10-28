@@ -13,7 +13,6 @@ import 'models.dart' show Chain;
 import 'network.dart';
 import 'providers.dart';
 import 'public_servers.dart';
-import 'push_registration.dart' show PushRegistration;
 import 'server_list.dart';
 
 export 'server_list.dart';
@@ -33,13 +32,13 @@ List<PublicNode> builtInNodesFor(NetworkPreset preset) => preset.chain == Chain.
     ? builtInNodes
     : [PublicNode(url: preset.nodeUrl, operator: preset.chain == Chain.floonet ? 'BT Labs' : '')];
 
-/// The built-in relays of a network: the public mainnet list and the push relay, else the
-/// network's own relay (on floonet that is the push relay).
+/// The built-in relays of a network: the public mainnet list and BT Labs' relay, else the
+/// network's own relay (on floonet that is BT Labs' relay).
 List<PublicRelay> builtInRelaysFor(NetworkPreset preset) => preset.chain == Chain.mainnet
     ? [
         ...builtInRelays,
         const PublicRelay(
-          relay: EpicboxRelay(host: PushRegistration.relayHost),
+          relay: EpicboxRelay(host: btlabsRelayHost),
           operator: 'BT Labs',
         ),
       ]
@@ -108,8 +107,8 @@ class ServerListNotifier extends AsyncNotifier<ServerList> {
   /// Directory servers seen now: those neither listed nor removed join the end.
   Future<void> absorb(Iterable<String> public) => _apply((l) => l.absorb(kind, public));
 
-  /// Adds [value] at [at], else last; it is no longer removed.
-  Future<void> add(String value, {int? at}) => _apply((l) => l.add(kind, value, at: at));
+  /// Adds [value] at [at], else last; it is no longer removed. [own]: the user typed it in.
+  Future<void> add(String value, {int? at, bool own = false}) => _apply((l) => l.add(kind, value, at: at, own: own));
 
   /// Takes [value] out and returns where it was, for Undo.
   Future<int?> remove(String value) async {

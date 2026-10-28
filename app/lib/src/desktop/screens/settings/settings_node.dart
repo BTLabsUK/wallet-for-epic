@@ -63,13 +63,14 @@ bool versionOld(String? v) {
 
 ETone nodeTone(ServiceHealth h) => switch (h) {
   ServiceHealth.ok => ETone.ok,
-  ServiceHealth.slow || ServiceHealth.checking => ETone.warn,
+  ServiceHealth.checking => ETone.info,
+  ServiceHealth.slow => ETone.warn,
   ServiceHealth.down => ETone.risk,
   ServiceHealth.off => ETone.neutral,
 };
 
 /// The picker's footer under the node list.
-String nodeListNoteText(AppLocalizations l) => '${l.deskSetNodeListNote} ${l.deskOwnListNote}';
+String nodeListNoteText(AppLocalizations l) => l.deskSetNodeListNote;
 
 /// Before the local node starts: what that means for this computer. True to go on.
 Future<bool> confirmLocalNode(BuildContext context) async {
@@ -329,7 +330,7 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
     final r = await ref.read(deskApiProvider).checkNode(url);
     if (r.health == ServiceHealth.down) return l.deskSlNodeNoAnswer;
     // Over Tor before tor connected: the node was never asked.
-    if (r.health == ServiceHealth.checking) return l.deskSlTorWait;
+    if (r.health == ServiceHealth.checking) return DeskFeatures.tor ? l.deskSlTorWait : l.deskSlNodeNoAnswer;
     await ref.read(deskProvider.notifier).addNode(NodeServer(url: url, label: r.label, health: r.health, latencyMs: r.latencyMs, height: r.height, version: r.version, own: true));
     return null;
   }
@@ -460,12 +461,7 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                         : failover != null
                         ? l.deskNodeFailoverInsteadOf(nodeHost(failover.chosen))
                         : (prefs.nodeLabels[current.url] ?? current.operator),
-                    tone: switch (view.state) {
-                      EState.ok => ETone.ok,
-                      EState.warn => ETone.warn,
-                      EState.risk => ETone.risk,
-                      EState.off => ETone.neutral,
-                    },
+                    tone: stateTone(view.state),
                     servers: nodePanelRows(all, released: released, labels: prefs.nodeLabels, ownLabel: (url) {
                       final c = nodeClassOf(url, mine: prefs.mineNodes.contains(url));
                       return c.own ? ownLabel(l, c, url) : null;

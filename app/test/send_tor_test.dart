@@ -25,6 +25,7 @@ import 'package:epic_wallet/src/ui/send_tracker.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/protocol.dart' show TimelineState;
 import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,6 +272,11 @@ List<String> _steps(WidgetTester tester, TimelineState state) => [
 ];
 
 void main() {
+  // Tor's own behaviour: nothing of it is in the build without Tor.
+  if (!torBuilt) {
+    test('Tor', () {}, skip: 'no Tor in this build');
+    return;
+  }
   group('recipient', () {
     testWidgets('an onion in any form becomes one Tor recipient', (
       tester,
@@ -338,7 +344,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       await _enter(tester, 'To', _onion);
-      expect(find.text('Needs Tor.'), findsOneWidget);
+      expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
       await _tap(tester, find.byKey(sendTurnOnTorKey));
       expect(h.session.torStarts, hasLength(1));
       expect(h.tor.phase, PhoneTorPhase.starting);
@@ -378,7 +384,7 @@ void main() {
       expect(_steps(tester, TimelineState.done), [
         'Sent',
         'Their wallet signed',
-        'Sent to the network',
+        'Posted to the network',
       ]);
       expect(_steps(tester, TimelineState.current).single, contains('onfirm'));
       expect(find.text('1 EPIC'), findsOneWidget);
@@ -420,7 +426,7 @@ void main() {
         find.textContaining('Their wallet was not reached over Tor.'),
         findsOneWidget,
       );
-      expect(find.textContaining('on hold until you cancel it'), findsOne);
+      expect(find.textContaining('stays locked until you cancel it'), findsOne);
       expect(find.byKey(sendTryAgainKey), findsOneWidget);
       expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
       expect(find.text('Send 1 EPIC'), findsNothing);

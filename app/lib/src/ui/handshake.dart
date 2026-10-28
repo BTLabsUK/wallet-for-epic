@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
+import '../tor_build.dart';
 import 'method_icons.dart';
 import 'theme/tokens.dart';
 
@@ -103,7 +104,7 @@ List<HandshakeStep> handshakeSteps(HandshakeFlow flow) {
           actor: _you,
           from: _you,
           to: _them,
-          caption: (l) => l.handshakeLink1,
+          caption: (l) => torBuilt ? l.handshakeLink1 : l.handshakeLink1NoTor,
         ),
         HandshakeStep(
           actor: _them,
@@ -384,12 +385,13 @@ class _HandshakeSheetState extends State<HandshakeSheet>
               ],
               selected: {_flow},
               showSelectedIcon: false,
-              // The chosen flow is filled with the accent, so it cannot pass for a shade.
+              // The chosen flow is a neutral fill with the text colour: gold is the brand
+              // and the primary action, never a selection.
               style: SegmentedButton.styleFrom(
                 backgroundColor: t.surface,
                 foregroundColor: t.dim,
-                selectedBackgroundColor: t.accent,
-                selectedForegroundColor: t.accentInk,
+                selectedBackgroundColor: t.selected,
+                selectedForegroundColor: t.text,
                 side: BorderSide(color: t.lineStrong),
                 textStyle: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w600,

@@ -38,15 +38,17 @@ void main() {
   test('state mapping', () {
     expect(stateOf(ServiceHealth.ok), EState.ok);
     expect(stateOf(ServiceHealth.slow), EState.warn);
-    expect(stateOf(ServiceHealth.checking), EState.warn);
+    // Checking is in progress (blue), not a warning.
+    expect(stateOf(ServiceHealth.checking), EState.active);
     expect(stateOf(ServiceHealth.down), EState.risk);
     expect(stateOf(ServiceHealth.off), EState.off);
-    expect([for (final s in EState.values) stateBars(s)], [3, 2, 1, 0]);
+    expect([for (final s in EState.values) stateBars(s)], [3, 2, 2, 1, 0]);
     expect(methodIcon(TxMethod.tor), EIcons.tor);
   });
 
-  testWidgets('bars and method icons at four tones (golden)', (tester) async {
-    tester.view.physicalSize = const Size(560, 320);
+  testWidgets('bars, method icons and status glyphs at every state (golden)', (tester) async {
+    // Five states: ok, in progress, warn, risk, off; the glyph's second cue.
+    tester.view.physicalSize = const Size(560, 440);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -64,6 +66,8 @@ void main() {
                       ESignalBars(s),
                       const SizedBox(width: 16),
                       for (final m in TxMethod.values) ...[EMethodIcon(m, s), const SizedBox(width: 10)],
+                      const SizedBox(width: 6),
+                      EStatusGlyph(icon: EIcons.node, state: s, label: s.name),
                     ],
                   ),
                 ),

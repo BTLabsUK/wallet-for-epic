@@ -129,6 +129,8 @@ void main() {
       messages: const [],
       origin: lepic.TxOrigin.wallet,
       outputCommits: const [],
+      spentCommits: const [],
+      unverified: false,
       senderReportedPostedAtMs: reportedAtMs,
     );
 
@@ -169,8 +171,10 @@ void main() {
         'Confirming 2/10',
       );
       final steps = txTimeline(_l, _waiting(), tip, now: _now)!;
-      expect(steps[1].label, 'Sender reports posted');
-      expect(steps[1].state, TimelineState.current);
+      expect(steps[1].label, 'Signed and returned');
+      expect(steps[1].state, TimelineState.done);
+      expect(steps[2].label, 'Sender reports posted');
+      expect(steps[2].state, TimelineState.current);
       expect(txExplanation(_l, _waiting(), tip, now: _now), _l.txDetailsSenderPosted);
     });
 
@@ -273,7 +277,7 @@ void main() {
     test('a waiting incoming payment waits for its sender; a paid request stays posted', () {
       final tx = deskTx(_waiting(reportedAgo: null), tip: 1000, minConf: 10, fallbackId: -1);
       expect(tx.state, TxState.waitingRecipient);
-      expect(statusOf(_l, tx).$1, 'Waiting for sender to finalize');
+      expect(statusOf(_l, tx).$1, 'Waiting for sender');
       final request = deskTx(
         fakeTx(slateId: 'r', kind: core.TxKind.received, status: core.TxStatus.awaitingConfirmation, flow: core.TxFlow.invoice),
         tip: 1000,

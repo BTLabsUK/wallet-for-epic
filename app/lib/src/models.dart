@@ -1027,29 +1027,6 @@ enum TorStatusKind {
   ready,
 }
 
-/// A push registration signed with the wallet's Epicbox address key: [address] is the full
-/// Epicbox address, [signature] the DER hex over the text `services/push/PROTOCOL.md` fixes.
-class PushSignature {
-  const PushSignature({required this.address, required this.signature});
-
-  final String address;
-  final String signature;
-
-  @override
-  int get hashCode => address.hashCode ^ signature.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PushSignature &&
-          address == other.address &&
-          signature == other.signature;
-
-  // Never the signature: it is only meant for the registration request.
-  @override
-  String toString() => 'PushSignature($address)';
-}
-
 /// The wallet's tor now.
 class TorStatus {
   final TorStatusKind kind;
@@ -1416,6 +1393,37 @@ enum SlateStage {
   requestAnswer,
 }
 
+/// Whose spend a transaction row is. A row of this wallet's own log is [thisWallet].
+enum TxOrigin {
+  thisWallet,
+
+  /// The chain shows coins of this wallet spent that this wallet's log has no send for: another
+  /// wallet using the same recovery phrase sent them. Outgoing and confirmed, the amount is the
+  /// spent inputs minus the change found; the fee and the recipient are unknown.
+  otherWallet,
+
+  /// A send another device linked to this wallet made (Linked devices); [TxEntry.deviceName]
+  /// says which.
+  linkedDevice,
+}
+
+/// How a linked device's payment that did not go through ended, as this device's row of it
+/// reads ([TxEntry.deviceEnding]).
+enum DeviceEnding {
+  /// The coins were released on this device (by hand, or the device was removed); the other
+  /// device may still send the payment.
+  releasedHere,
+
+  /// The other device cancelled it.
+  cancelled,
+
+  /// It failed on the other device; [TxEntry.deviceWhy] says why, as a code.
+  failed,
+
+  /// It ran out of time: the other device said so, or this device's fallback did.
+  expired,
+}
+
 /// One transaction: epic-wallet's log merged with the app's history archive.
 class TxEntry {
   /// Stable across restores: `s:<slate>`, else `k:<kernel>`, else `c:<commit>`, else `l:<id>`.
@@ -1446,6 +1454,17 @@ class TxEntry {
 
   /// Epicbox address or URL of the other side, when known.
   final String? counterparty;
+
+  /// The linked device that made this send, for a row of [TxOrigin.linkedDevice]; null else.
+  final String? deviceName;
+
+  /// For a row of [TxOrigin.linkedDevice] that did not go through (status cancelled): how it
+  /// ended. Null for a payment under way or confirmed.
+  final DeviceEnding? deviceEnding;
+
+  /// The other device's code for a failed payment (`notDelivered`, `refused`, `inputsSpent`,
+  /// `other`); null when it gave none.
+  final String? deviceWhy;
 
   /// What carried the slate, as LEPIC names it (`epicbox`, `file`, `http`, `tor`), when known.
   /// Not sent over the remote protocol.
@@ -1518,6 +1537,17 @@ class TxEntry {
   /// name the contact by it, as a mailbox payment has no address.
   final String? pairingId;
 
+  /// Whose spend this is; [TxOrigin.thisWallet] for everything this wallet sent or received.
+  final TxOrigin origin;
+
+  /// Hex commitments of the inputs the transaction spent, when LEPIC lists them (the rows of
+  /// [TxOrigin.otherWallet]); empty otherwise.
+  final List<String> spentCommits;
+
+  /// A [TxOrigin.otherWallet] send that only the node's answers show so far: no completed scan
+  /// has covered its blocks yet (LEPIC clears it after the next one). False for every other row.
+  final bool unverified;
+
   const TxEntry({
     required this.key,
     this.id,
@@ -1538,6 +1568,9 @@ class TxEntry {
     this.kernelExcess,
     required this.outputCommits,
     this.counterparty,
+    this.deviceName,
+    this.deviceEnding,
+    this.deviceWhy,
     this.transport,
     this.note,
     this.label,
@@ -1557,6 +1590,9 @@ class TxEntry {
     this.datedByBlock = true,
     this.senderReportedPostedAtUnix,
     this.pairingId,
+    this.origin = TxOrigin.thisWallet,
+    this.spentCommits = const [],
+    this.unverified = false,
   });
 
   /// A request this wallet sent: an invoice it issued, paid or not. LEPIC keeps it as an
@@ -1594,6 +1630,9 @@ class TxEntry {
       kernelExcess.hashCode ^
       outputCommits.hashCode ^
       counterparty.hashCode ^
+      deviceName.hashCode ^
+      deviceEnding.hashCode ^
+      deviceWhy.hashCode ^
       transport.hashCode ^
       note.hashCode ^
       label.hashCode ^
@@ -1612,7 +1651,10 @@ class TxEntry {
       foundDuring.hashCode ^
       datedByBlock.hashCode ^
       senderReportedPostedAtUnix.hashCode ^
-      pairingId.hashCode;
+      pairingId.hashCode ^
+      origin.hashCode ^
+      Object.hashAll(spentCommits) ^
+      unverified.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1638,6 +1680,9 @@ class TxEntry {
           kernelExcess == other.kernelExcess &&
           outputCommits == other.outputCommits &&
           counterparty == other.counterparty &&
+          deviceName == other.deviceName &&
+          deviceEnding == other.deviceEnding &&
+          deviceWhy == other.deviceWhy &&
           transport == other.transport &&
           note == other.note &&
           label == other.label &&
@@ -1657,7 +1702,10 @@ class TxEntry {
           foundDuring == other.foundDuring &&
           datedByBlock == other.datedByBlock &&
           senderReportedPostedAtUnix == other.senderReportedPostedAtUnix &&
-          pairingId == other.pairingId;
+          pairingId == other.pairingId &&
+          origin == other.origin &&
+          _listEquals(spentCommits, other.spentCommits) &&
+          unverified == other.unverified;
 }
 
 /// How long a sender's posted report shows, as LEPIC keeps it.
@@ -1956,6 +2004,10 @@ enum WalletErrorKind {
 
   /// A pairing step did not go through; the message is a [PairingFailure] name.
   pairingFailed,
+
+  /// Posting a send failed because the chain shows its inputs already spent: another wallet
+  /// using the same recovery phrase spent them. The send is released; a refresh follows.
+  inputsSpentElsewhere,
   io,
   other,
 }
@@ -2552,6 +2604,18 @@ class WalletSummary {
     required this.validatedWithNode,
   });
 
+  WalletSummary copyWith({BigInt? minimumConfirmations}) => WalletSummary(
+    lastConfirmedHeight: lastConfirmedHeight,
+    minimumConfirmations: minimumConfirmations ?? this.minimumConfirmations,
+    total: total,
+    spendable: spendable,
+    awaitingConfirmation: awaitingConfirmation,
+    awaitingFinalization: awaitingFinalization,
+    immature: immature,
+    locked: locked,
+    validatedWithNode: validatedWithNode,
+  );
+
   @override
   int get hashCode =>
       lastConfirmedHeight.hashCode ^
@@ -2581,11 +2645,16 @@ class WalletSummary {
 }
 
 /// Confirmations before an output counts as spendable, until a balance says otherwise: the
-/// count LEPIC's balance uses (3, as the GUI 6.1.6). The app never counts with its own number
-/// once a balance is there; see `countedConfirmationsProvider` in providers.dart. It lives
-/// here, in plain Dart, so the wallet core (lepic_wallet_service.dart and what it imports)
-/// builds without Flutter.
-const int defaultMinimumConfirmations = 3;
+/// core's default (6; LEPIC ADR 0027: the old GUI counted 3, upstream's CLI 10). Each wallet
+/// stores its own count, 1–30 ([WalletSession.minimumConfirmations]), and the app never counts
+/// with its own number once a balance is there; see `countedConfirmationsProvider` in
+/// providers.dart. It lives here, in plain Dart, so the wallet core
+/// (lepic_wallet_service.dart and what it imports) builds without Flutter.
+const int defaultMinimumConfirmations = 6;
+
+/// The smallest and largest minimum confirmations a wallet accepts, as LEPIC validates them.
+const int minMinimumConfirmations = 1;
+const int maxMinimumConfirmations = 30;
 
 // Pairing (LEPIC RFC 0002): two wallets pair once, then payment files and invoices between
 // them are sealed. The core keeps the records; these are the app's view of them. Event and
@@ -3210,3 +3279,18 @@ class PaidSealedRequest {
 /// Why the pairing mailboxes are collected now (RFC 8.4): the app opened, resumed or was
 /// unlocked; the foreground tick; a pull to refresh; a push wake-up.
 enum PairingCollectTrigger { open, foreground, pull, push }
+
+/// One opaque payload a private pairing received (`contact_post_payload` on the other side),
+/// kept by the engine until [PairingApi.ackPayloads] takes it off. Only private pairings
+/// (linked devices) carry payloads; the engine reads nothing in [bytes].
+class PairingPayload {
+  const PairingPayload({required this.id, required this.pairingId, required this.bytes, required this.receivedAt});
+
+  /// The engine's id for the payload, for [PairingApi.ackPayloads].
+  final String id;
+
+  /// The private pairing it came through.
+  final String pairingId;
+  final List<int> bytes;
+  final DateTime receivedAt;
+}

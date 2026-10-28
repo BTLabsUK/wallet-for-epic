@@ -27,7 +27,7 @@
   "@deskTxNoteBlock": {
     "description": "Small note under the Date step of a payment found by a scan, when the date comes from the block."
   },
-  "deskTxNoteScanTime": "Time of the scan; the block's time could not be read. The sender is not recorded.",
+  "deskTxNoteScanTime": "Time of the scan; the block’s time could not be read. The sender is not recorded.",
   "@deskTxNoteScanTime": {
     "description": "Small note under the Date step of a payment found by a scan, when the block's time could not be read so the time of the scan is shown."
   },
@@ -51,15 +51,15 @@
   "@deskTxFoundRestoredTip": {
     "description": "Tooltip on a payment found while restoring the wallet."
   },
-  "deskTxFoundRescanLabel": "Found by scan",
+  "deskTxFoundRescanLabel": "Found by recheck",
   "@deskTxFoundRescanLabel": {
     "description": "Name of a payment found by a scan (balance recheck or any scan). Activity table, narrow."
   },
-  "deskTxFoundRescanLine": "Found by a balance recheck",
+  "deskTxFoundRescanLine": "Found by recheck",
   "@deskTxFoundRescanLine": {
     "description": "Small line under the name of a payment found by a balance recheck. Activity table, narrow."
   },
-  "deskTxFoundRescanStep": "Found by a balance recheck",
+  "deskTxFoundRescanStep": "Found by recheck",
   "@deskTxFoundRescanStep": {
     "description": "First step on the transaction detail timeline for a payment found by a balance recheck."
   },
@@ -79,7 +79,7 @@
   "@deskTxFoundScanTip": {
     "description": "Tooltip on a payment found by a scan of unknown kind."
   },
-  "deskTxBackupTip": "Added from a wallet data file.",
+  "deskTxBackupTip": "Imported from a wallet data file.",
   "@deskTxBackupTip": {
     "description": "Tooltip on a payment that was added from a history backup file."
   },
@@ -91,7 +91,7 @@
   "@deskTxStatusImmature": {
     "description": "Status of a mining reward not yet spendable. Activity table status column, narrow; one word."
   },
-  "deskTxStatusWaitingSender": "Waiting for sender to finalize",
+  "deskTxStatusWaitingSender": "Waiting for sender",
   "@deskTxStatusWaitingSender": {
     "description": "Status of an incoming payment that waits for the sender to finalize it. Narrow status column."
   },
@@ -103,7 +103,7 @@
   "@deskTxStatusWaitingResponseFile": {
     "description": "Status of an outgoing file payment that waits for the response file from the recipient. Narrow status column."
   },
-  "deskTxStatusWaitingRecipient": "Waiting for recipient to sign",
+  "deskTxStatusWaitingRecipient": "Waiting for recipient",
   "@deskTxStatusWaitingRecipient": {
     "description": "Status of an outgoing payment that waits for the recipient to sign. Narrow status column."
   },
@@ -257,7 +257,7 @@
   "@deskTxHiddenAmount": {
     "description": "Screen reader words for an amount hidden by the 'hide amounts' setting."
   },
-  "deskTxNowBackup": "Imported; the chain was not asked.",
+  "deskTxNowBackup": "Imported from a wallet data file. Status not checked on the chain.",
   "@deskTxNowBackup": {
     "description": "Status line at the top of the transaction detail for a payment that came from a history backup."
   },
@@ -267,15 +267,16 @@
     "placeholders": {
       "count": {
         "type": "int",
-        "example": "100"
+        "example": "100",
+        "format": "decimalPattern"
       }
     }
   },
-  "deskTxNowWaitingSender": "Signed and returned. Waiting for the sender to finalize.",
+  "deskTxNowWaitingSender": "Waiting for the sender to post it.",
   "@deskTxNowWaitingSender": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back."
   },
-  "deskTxNowSenderPosted": "Signed and returned. The sender reports it posted this payment; it completes when the blockchain confirms it.",
+  "deskTxNowSenderPosted": "Signed and returned. The sender reports it posted; it completes when confirmed.",
   "@deskTxNowSenderPosted": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
   },
@@ -311,7 +312,8 @@
     "placeholders": {
       "confirmations": {
         "type": "int",
-        "example": "12"
+        "example": "12",
+        "format": "decimalPattern"
       }
     }
   },
@@ -339,7 +341,7 @@
   "@deskTxHeadFoundOnChain": {
     "description": "Small line under the big amount on the transaction detail: the payment was found by a scan. Lower case."
   },
-  "deskTxHeadBackup": "added from a wallet data file",
+  "deskTxHeadBackup": "imported from a wallet data file",
   "@deskTxHeadBackup": {
     "description": "Small line under the big amount on the transaction detail: the payment came from a history backup. Lower case."
   },
@@ -407,7 +409,7 @@
   "@deskTxFactMessage": {
     "description": "Label in the facts list on the transaction detail: the note attached to the payment. Narrow label column."
   },
-  "deskTxSignedByRecipient": "Signed by the recipient",
+  "deskTxSignedByRecipient": "Recipient signed",
   "@deskTxSignedByRecipient": {
     "description": "Payment proof line on the transaction detail, and a step of the timeline."
   },
@@ -467,7 +469,7 @@
   "@deskTxStepMined": {
     "description": "Timeline step of a mining reward."
   },
-  "deskTxStepSpendable": "Spendable",
+  "deskTxStepSpendable": "Completed",
   "@deskTxStepSpendable": {
     "description": "Timeline step: the payment can be spent. Also the status of a payment that has enough confirmations."
   },
@@ -481,11 +483,11 @@
       }
     }
   },
-  "deskTxStepReceivedSlate": "Received slate",
+  "deskTxStepReceivedSlate": "Payment arrived",
   "@deskTxStepReceivedSlate": {
     "description": "Timeline step of an incoming payment: the sender's first message arrived."
   },
-  "deskTxStepCreated": "Created and signed",
+  "deskTxStepCreated": "Payment started",
   "@deskTxStepCreated": {
     "description": "Timeline step of an outgoing payment."
   },
@@ -497,7 +499,7 @@
   "@deskTxStepWaitingFile": {
     "description": "Small line under a timeline step of an outgoing file payment."
   },
-  "deskTxStepWaitingRecipient": "Waiting for the recipient",
+  "deskTxStepWaitingRecipient": "Waiting for recipient",
   "@deskTxStepWaitingRecipient": {
     "description": "Small line under a timeline step of an outgoing payment."
   },
@@ -527,7 +529,7 @@
   "@deskTxCancelIncomingTitle": {
     "description": "Title of the dialog that asks before cancelling an incoming payment."
   },
-  "deskTxCancelOutgoingTitle": "Cancel this send?",
+  "deskTxCancelOutgoingTitle": "Cancel this payment?",
   "@deskTxCancelOutgoingTitle": {
     "description": "Title of the dialog that asks before cancelling an outgoing payment."
   },
@@ -545,7 +547,7 @@
       }
     }
   },
-  "deskTxCancelOutgoingBody": "{amount} EPIC to {who}. The recipient's wallet cannot finish it without yours: the locked amount returns to the balance.",
+  "deskTxCancelOutgoingBody": "{amount} EPIC to {who}. The recipient’s wallet cannot finish it without yours: the locked amount returns to the balance.",
   "@deskTxCancelOutgoingBody": {
     "description": "Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain.",
     "placeholders": {
@@ -581,7 +583,7 @@
   "@deskTxCancelIncomingAction": {
     "description": "Danger button in the cancel dialog for an incoming payment. Short."
   },
-  "deskTxCancelOutgoingAction": "Cancel send",
+  "deskTxCancelOutgoingAction": "Cancel payment",
   "@deskTxCancelOutgoingAction": {
     "description": "Danger button in the cancel dialog for an outgoing payment. Short."
   },
@@ -645,7 +647,7 @@
   "@deskTxThisWallet": {
     "description": "Activity and payment detail: who the other side is for a split or consolidation, where both sides are this wallet. Short, it sits in the name column."
   },
-  "deskTxNowUndelivered": "Not delivered. The payment did not reach the epicbox, so the recipient has not received it. Send it again, or cancel it to free the funds.",
+  "deskTxNowUndelivered": "Not delivered. The payment did not reach the Epicbox server, so the recipient has not received it. Send it again, or cancel it to free the coins.",
   "@deskTxNowUndelivered": {
     "description": "Payment detail, the line under the status of a send that never reached the Epicbox server (\"epicbox\" here means that server). Send again and Cancel are buttons below it."
   },
@@ -673,19 +675,19 @@
   "@deskTxStatusNotPosted": {
     "description": "Activity row status: a finished send the node refused; it is not on the network until it is broadcast again."
   },
-  "deskTxNowNotPosted": "Not on the network. The node did not take this payment. Broadcast it again; it cannot go through twice.",
+  "deskTxNowNotPosted": "Not on the network. The node did not take this payment. Post it again; it cannot go through twice.",
   "@deskTxNowNotPosted": {
     "description": "Payment detail, the line under the status of a finished send the node refused. Broadcast again is a button below; the wallet also retries by itself."
   },
-  "deskTxBroadcastAgain": "Broadcast again",
+  "deskTxBroadcastAgain": "Post again",
   "@deskTxBroadcastAgain": {
     "description": "Button on the payment detail of a send the node refused: posts it to the node again."
   },
-  "deskTxBroadcastDone": "Sent to the network",
+  "deskTxBroadcastDone": "Posted to the network",
   "@deskTxBroadcastDone": {
     "description": "Toast after Broadcast again worked."
   },
-  "deskTxNowUndeliveredDirect": "Not delivered. The recipient's wallet did not take the payment ({method}), so they have not received it. Send it again, or cancel it to free the funds.",
+  "deskTxNowUndeliveredDirect": "Not delivered. The recipient’s wallet did not take the payment ({method}), so they have not received it. Send it again, or cancel it to free the coins.",
   "@deskTxNowUndeliveredDirect": {
     "description": "Payment detail, the line under the status of a Link send that never reached the other wallet. method is HTTP or Tor. Send again and Cancel are buttons below it.",
     "placeholders": {
@@ -694,7 +696,7 @@
       }
     }
   },
-  "deskTxNowUndeliveredRelay": "Not delivered. {relay} did not answer, so the recipient has not received the payment. Send it again, or cancel it to free the funds.",
+  "deskTxNowUndeliveredRelay": "Not delivered. {relay} did not answer, so the recipient has not received the payment. Send it again, or cancel it to free the coins.",
   "@deskTxNowUndeliveredRelay": {
     "description": "Transaction detail, 'what is happening now' for a payment that was not delivered, naming the relay that did not answer. {relay} is its host name, as in the address.",
     "placeholders": {

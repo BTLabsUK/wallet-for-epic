@@ -33,7 +33,7 @@ import 'method_strip.dart';
 import 'payment_gate.dart';
 import 'receive_http_card.dart';
 import 'settings_screen.dart';
-import 'status.dart' show EpicboxState;
+import 'status.dart' show EpicboxState, relayLabel;
 import 'qr_scan_screen.dart';
 import 'relay_blocked.dart';
 import 'request_qr_screen.dart' show openQrRequest;
@@ -70,10 +70,10 @@ class ReceiveTabNotifier extends Notifier<ReceiveTab> {
 const Key receiveTabsKey = ValueKey('receive-tabs');
 
 /// The QR code's side on Receive: at most [receiveQrMaxSize], and less when the Epicbox tab
-/// would not fit the screen otherwise, down to [receiveQrMinSize]: 112 dp (18 mm) still scans
+/// would not fit the screen otherwise, down to [receiveQrMinSize]: 110 dp (17.5 mm) still scans
 /// from a phone held close, and lets the tab fit a 360 x 800 dp phone. Below that the page
 /// scrolls.
-const double receiveQrMaxSize = 240, receiveQrMinSize = 112;
+const double receiveQrMaxSize = 240, receiveQrMinSize = 110;
 
 /// Receiving: epicbox payments arrive by themselves while connected; with Link · Tor and Tor
 /// on, other wallets reach this one at its onion address while the app is open; with
@@ -149,7 +149,7 @@ class ReceiveView extends ConsumerWidget {
     // as Tor's own state did before the split); the HTTP card while Link · HTTP is on.
     final linkTor = torAvailable && (payments.linkTor || (tab == ReceiveTab.direct && !payments.linkHttp));
     final linkHttp = payments.linkHttp;
-    if (tab == ReceiveTab.direct && !linkTor && !linkHttp) tab = ReceiveTab.epicbox;
+    // The Link tab keeps its page with both Link methods off: it offers to turn one on.
     // Offline: the addresses stay to hand out, with a line that nothing arrives meanwhile.
     final offline = watchNetBlock(context, ref) == NetBlock.offline;
     final offlineNote = NetBlockNote(NetBlock.offline, line: l.receiveOfflineLine);
@@ -171,9 +171,9 @@ class ReceiveView extends ConsumerWidget {
         // Epicbox off (Settings › Transactions): no address to hand out, no tab.
         if (payments.epicbox)
           segment(ReceiveTab.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
-        // Settings › Transactions says which are offered: Link while either Link method is.
-        if (linkTor || linkHttp)
-          segment(ReceiveTab.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
+        // Link stays whatever Settings › Transactions says, so the strip never jumps:
+        // with both Link methods off its page offers to turn one on.
+        segment(ReceiveTab.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
         // QR is the phone next to this one: offered where the camera works.
         if (tab == ReceiveTab.qr || (payments.directQr && offersQrPayment(ref)))
           segment(ReceiveTab.qr, MethodIcons.of(MethodKind.directQr), MethodIcons.shortName(l, MethodKind.directQr)),
@@ -301,6 +301,16 @@ class ReceiveView extends ConsumerWidget {
       above = column([
         strip,
         const _FileCard(),
+        const SizedBox(height: 8),
+        help,
+      ]);
+      code = null;
+      below = const SizedBox.shrink();
+    } else if (tab == ReceiveTab.direct && !payments.linkHttp && !(payments.linkTor && torAvailable)) {
+      // Both Link methods off: say so and offer the switches.
+      above = column([
+        strip,
+        _LinkOff(payments: payments, tor: torAvailable),
         const SizedBox(height: 8),
         help,
       ]);
@@ -616,6 +626,26 @@ const Key receiveEpicboxKey = ValueKey('receive-epicbox');
 /// The full address in a full-width card that copies on a tap anywhere on it, with the copy
 /// icon and, where the device shares, Share stacked on its right. [label] names the kind of
 /// address above it: the same card for the epicbox and the Tor address.
+/// [address] for the Receive card: an Epicbox address breaks only before its "@",
+/// so the server name is never split, and the key's first and last six characters (the ones
+/// read out) are in [mark]; the server part is [dim]. Other addresses come back as they are.
+TextSpan addressSpans(String address, {required TextStyle base, required Color mark, required Color dim}) {
+  final at = address.indexOf('@');
+  if (at < 14) return TextSpan(text: address, style: base);
+  final key = address.substring(0, at);
+  final server = address.substring(at);
+  final marked = base.copyWith(color: mark, fontWeight: FontWeight.w600);
+  return TextSpan(
+    style: base,
+    children: [
+      TextSpan(text: key.substring(0, 6), style: marked),
+      TextSpan(text: key.substring(6, key.length - 6)),
+      TextSpan(text: key.substring(key.length - 6), style: marked),
+      TextSpan(text: '\n$server', style: base.copyWith(color: dim)),
+    ],
+  );
+}
+
 class _AddressRow extends ConsumerStatefulWidget {
   const _AddressRow({
     required this.address,
@@ -712,12 +742,14 @@ class _AddressRowState extends ConsumerState<_AddressRow> {
                               ),
                               const SizedBox(height: 4),
                               // Selectable for a long press; a tap copies, like the card.
-                              SelectableText(
-                                address,
-                                onTap: _copy,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontFamily: t.monoFamily,
+                              SelectableText.rich(
+                                addressSpans(
+                                  address,
+                                  base: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily) ?? const TextStyle(),
+                                  mark: t.accentText,
+                                  dim: t.dim,
                                 ),
+                                onTap: _copy,
                               ),
                             ],
                           ),
@@ -772,15 +804,18 @@ class _EpicboxLine extends ConsumerWidget {
     final epicbox = ref.watch(walletStatusProvider.select((s) => s.epicbox));
     final offline = epicbox == null || epicbox == EpicboxState.offline;
     final blocked = epicbox == EpicboxState.blocked;
+    final config = ref.watch(walletConfigProvider);
+    // State first, then the server: the server matters after a switch, as the
+    // address changes with it.
+    final host = config == null ? null : relayLabel(config);
     final (IconData icon, String word, Color color) =
         epicbox == EpicboxState.online
-        ? (EpicGlyphs.epicbox, l.statusEpicboxOnline, t.ok)
+        ? (EpicGlyphs.epicbox, host == null ? l.statusEpicboxOnline : l.receiveEpicboxConnected(host), t.ok)
         : blocked
         ? (EpicGlyphs.epicbox, l.statusEpicboxBlocked, t.risk)
         : offline
-        ? (EpicGlyphs.epicbox, l.statusEpicboxOffline, t.risk)
+        ? (EpicGlyphs.epicbox, host == null ? l.statusEpicboxOffline : l.receiveEpicboxNotConnected(host), t.risk)
         : (EpicGlyphs.epicbox, l.statusEpicboxConnecting, t.dim);
-    final config = ref.watch(walletConfigProvider);
     return Column(
       key: receiveEpicboxKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -837,11 +872,61 @@ class _EpicboxLine extends ConsumerWidget {
 }
 
 /// The key of Turn on Tor on Receive's Link tab, for tests.
+/// The Turn on buttons of Receive › Link while both Link methods are off, for tests.
+const Key receiveTurnOnHttpKey = ValueKey('receive-turn-on-http');
+const Key receiveTurnOnLinkTorKey = ValueKey('receive-turn-on-link-tor');
+
 const Key receiveTurnOnTorKey = ValueKey('receive-turn-on-tor');
 
 /// Receive's Link tab with Link · Tor on and Tor off: Link · Tor receiving needs Tor, the
 /// Epicbox address works meanwhile (while [epicbox] is on), and Turn on Tor (the one switch,
 /// as in Settings › Privacy).
+/// Receive › Link with both Link methods off: the reason and a Turn on for each.
+class _LinkOff extends ConsumerWidget {
+  const _LinkOff({required this.payments, required this.tor});
+
+  final PaymentPrefs payments;
+
+  /// Whether this build and phone run Tor: without it there is no Link · Tor to turn on.
+  final bool tor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    Future<void> turnOn(MethodKind m) =>
+        ref.read(appSettingsProvider.notifier).setPayments(payments.withMethod(m, true));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l.netBlockMethodOff(MethodIcons.familyName(l, MethodFamily.link)),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(color: context.tokens.dim),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          key: receiveTurnOnHttpKey,
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
+          icon: Icon(MethodIcons.of(MethodKind.linkHttp)),
+          label: Text(l.sendTurnOnMethod(MethodIcons.fullName(l, MethodKind.linkHttp))),
+          onPressed: () => turnOn(MethodKind.linkHttp),
+        ),
+        if (tor) ...[
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            key: receiveTurnOnLinkTorKey,
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
+            icon: Icon(MethodIcons.of(MethodKind.linkTor)),
+            label: Text(l.sendTurnOnMethod(MethodIcons.fullName(l, MethodKind.linkTor))),
+            onPressed: () => turnOn(MethodKind.linkTor),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _DirectNeedsTor extends ConsumerWidget {
   const _DirectNeedsTor({required this.epicbox, this.offline = false});
 
@@ -881,12 +966,6 @@ class _DirectNeedsTor extends ConsumerWidget {
             label: Text(l.torTurnOn),
             onPressed: () =>
                 ref.read(phoneTorProvider.notifier).setReceiving(true),
-          ),
-          TextButton(
-            key: torSettingsLinkKey,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-            onPressed: () => openPrivacySettings(context),
-            child: Text(l.torSettingsLink),
           ),
         ] else
           const SizedBox(height: 8),

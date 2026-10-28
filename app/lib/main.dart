@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,11 +11,11 @@ import 'src/data_folder.dart';
 import 'src/demo_web_platform.dart';
 import 'src/password_lists.dart';
 import 'src/phone_tor.dart';
-import 'src/push_controller.dart';
 import 'src/relay_directory.dart' show statusSite;
 import 'src/network_gate.dart';
 import 'src/settings.dart' show AppSettingsNotifier, readUseStatusSite;
 import 'src/net/tor_net.dart';
+import 'src/tor_build.dart';
 import 'src/tor_licence.dart';
 import 'src/tor_phone.dart';
 import 'src/ui/theme/fonts.dart';
@@ -51,7 +52,8 @@ Future<void> main() async {
       // Unknown: wait until the wallet's own switch is read at unlock rather than risk direct.
       torSavedOn = true;
     }
-    phoneTorAtLaunch(savedOn: torSavedOn);
+    // iOS has no tor: nothing waits for one.
+    phoneTorAtLaunch(savedOn: torSavedOn && defaultTargetPlatform != TargetPlatform.iOS);
     // Before any request too: Offline sends nothing and Tor only nothing direct (network_gate.dart).
     try {
       NetGate.set(await AppSettingsNotifier.savedNetworkMode(store).timeout(const Duration(seconds: 5)));
@@ -60,7 +62,7 @@ Future<void> main() async {
     }
     // The update check, price and status asked before tor connects wait for it, then go
     // through it.
-    TorNet.hold = const Duration(minutes: 3);
+    if (torBuilt) TorNet.hold = const Duration(minutes: 3);
     // Before anything asks status.btlabs.uk: opted out, nothing is asked.
     statusSite.loadFrom(readUseStatusSite(store));
     registerFontLicences();
@@ -77,8 +79,6 @@ Future<void> main() async {
           ...webDemoOverrides(),
           // The phone's Tor controller restarts tor when the network returns.
           networkChangesProvider.overrideWithValue(androidNetworkChanges()),
-          // Push notifications unregister before tor starts and register once it has stopped.
-          torSwitchHooksProvider.overrideWith((ref) => ref.watch(pushTorHooksProvider)),
         ],
         child: const WalletApp(),
       ),

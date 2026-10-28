@@ -22,11 +22,15 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import '../../data_folder_io.dart' show appDataDirectory;
 
 import '../../address_format.dart' show shortAddress;
 import '../../advanced.dart' show NetworkMode;
 import '../../btlabs_keys.dart' show btlabsKeyring;
+import '../../devices/device_history.dart' show mergeDeviceHistory;
+import '../../devices/device_model.dart' show DeviceBook;
+import '../../devices/device_service.dart' show DeviceHost, SessionDeviceHost;
 import '../../btlabs_onions.dart';
 import '../../btlabs_public.dart';
 import '../../builtin_node.dart';
@@ -46,6 +50,7 @@ import '../../providers.dart' show WalletDirResolver, defaultMinimumConfirmation
 import '../../public_servers.dart';
 import '../../net/http.dart' show NetError, httpGet;
 import '../../net/tor_net.dart';
+import '../../recipient.dart' show parseRecipient;
 import '../../net/tor_switch.dart';
 import '../../tor_routes.dart';
 import '../../relay_block.dart';
@@ -101,6 +106,13 @@ const String scanRunning = 'A scan is already running.'; // l10n-ok: the English
 /// Why a cancel was refused: LEPIC reports a payment in the pool or on chain as invalid input.
 const String cancelRefusedText = 'Not cancelled: the node already has this payment.'; // l10n-ok: the English the tests compare; the throws word deskErrCancelRefused
 
+/// A keychain read or write macOS refused (flutter_secure_storage reports the OSStatus as the
+/// code): the login keychain's password is wrong (-25293) or it is locked and may not ask
+/// (-25308), the user cancelled its prompt (-128), or the app lacks the entitlement (-34018).
+/// An unsigned app meets these after every update (a new signature) or a password change.
+bool isMacKeychainRefusal(Object error) =>
+    error is PlatformException && const {'-25293', '-25308', '-128', '-34018'}.contains(error.code);
+
 /// [error] in [l]'s language; English without [l] (logs, and callers not yet localised).
 String deskErrorText(Object error, [AppLocalizations? l]) {
   l ??= englishStrings;
@@ -111,6 +123,7 @@ String deskErrorText(Object error, [AppLocalizations? l]) {
     if (error.notLocal) return l.deskErrOfflineOnlyLocal;
     return error.mode == NetworkMode.offline ? l.deskShellOffline : l.deskSetAdvModeTorOnlyText;
   }
+  if (isMacKeychainRefusal(error)) return l.deskErrMacKeychain;
   if (error is! core.WalletError) return l.deskErrSomethingWrong;
   final detail = error.message.split('\n').first.trim();
   return switch (error.kind) {
@@ -145,6 +158,7 @@ String deskErrorText(Object error, [AppLocalizations? l]) {
     core.WalletErrorKind.io => detail.isEmpty ? l.deskErrDisk : l.deskErrDiskDetail(detail),
     core.WalletErrorKind.pairingFailed => pairingFailureText(l, core.pairingFailureOf(error) ?? core.PairingFailure.invalid),
     core.WalletErrorKind.restoreScanRequired => l.deskErrRestoreScanRequired,
+    core.WalletErrorKind.inputsSpentElsewhere => l.deskErrInputsSpentElsewhere,
     core.WalletErrorKind.phraseMismatch => l.deskOnbForgotOtherWallet(l.deskOnbUnlockThisWallet),
     core.WalletErrorKind.other => detail.isEmpty ? l.deskErrSomethingWrong : detail,
   };
@@ -1081,8 +1095,9 @@ class LepicDeskWallet implements DeskWalletApi {
     );
     _torSaved = torSwitch;
     // Tor starts with startAutostart, after the first node check and sync: those wait for it
-    // instead of asking the node directly first.
-    if (_settings.torAutostart && await _findTor() != null) await _expectTor(session);
+    // instead of asking the node directly first. In Tor only they wait even when no tor bundle
+    // is found: nothing may go out directly then.
+    if (_settings.torAutostart && (NetGate.torOnly || await _findTor() != null)) await _expectTor(session);
     await _setMeta({'opened': DateTime.now().millisecondsSinceEpoch ~/ 1000});
     await _seedContacts();
     if (entry.walletFingerprint == null) await _keepWalletFingerprint(entry, session);
@@ -1125,8 +1140,9 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       return;
     }
-    // Tor starts below: the first Epicbox connection waits for it, never going directly first.
-    if (_torFeature && _settings.torAutostart && await _findTor() != null) await _expectTor(session);
+    // Tor starts below: the first Epicbox connection waits for it, never going directly first;
+    // in Tor only also when no tor bundle is found, so it waits instead of going directly.
+    if (_torFeature && _settings.torAutostart && (NetGate.torOnly || await _findTor() != null)) await _expectTor(session);
     // The Epicbox switch off (Settings › Transactions): no listener, whatever Start with the
     // wallet says.
     if (_settings.epicboxAutostart && _settings.payments.epicbox) {
@@ -2226,10 +2242,12 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<Balance> balance() async {
     final s = _summary ?? await _open.summary(refresh: false, minimumConfirmations: _minConf);
     _summary ??= s;
+    // The coins another device is spending are spendable to the core and held here: Locked.
+    final held = await _heldValue();
     return Balance(
-      spendable: s.spendable.toInt(),
+      spendable: s.spendable.toInt() - held,
       awaitingConfirmation: s.awaitingConfirmation.toInt(),
-      locked: s.locked.toInt(),
+      locked: s.locked.toInt() + held,
       // An unpaid issued invoice is in no figure: LEPIC files its output apart (P-1).
       awaitingFinalization: s.awaitingFinalization.toInt(),
       immature: s.immature.toInt(),
@@ -2238,17 +2256,36 @@ class LepicDeskWallet implements DeskWalletApi {
     );
   }
 
+  /// What the coins other devices hold are worth among the spendable ones, in nano.
+  Future<int> _heldValue() async {
+    final held = _heldBy();
+    if (held.isEmpty) return 0;
+    try {
+      return (await _open.outputs())
+          .where((o) => o.status == core.WalletOutputStatus.unspent && o.category == core.OutputCategory.spendable && held.containsKey(o.commitment))
+          .fold<int>(0, (sum, o) => sum + o.value.toInt());
+    } on core.WalletError {
+      return 0;
+    }
+  }
+
   @override
   Future<List<Tx>> transactions() async {
-    final entries = _entries ?? await _open.transactions(refresh: false);
-    _entries = entries;
+    final raw = _entries ?? await _open.transactions(refresh: false);
+    _entries = raw;
+    final entries = _withDevices(raw);
     final contacts = await _open.contacts();
-    final names = {for (final c in contacts) c.address: c.name};
+    // Any of a contact's addresses names it, as the address reads in a row (an onion with or
+    // without its http://).
+    final names = {
+      for (final c in contacts)
+        for (final a in c.addresses) parseRecipient(a).address: c.name,
+    };
     // A payment through a pairing has no address: the contact it is attached to names it.
     final paired = entries.any((e) => e.pairingId != null) ? await _pairingNames(contacts) : const <String, String>{};
     return [
       for (final (i, e) in entries.indexed)
-        deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, contactName: names[e.counterparty] ?? paired[e.pairingId]),
+        deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, contactName: names[parseRecipient(e.counterparty ?? '').address] ?? paired[e.pairingId]),
     ];
   }
 
@@ -2274,7 +2311,8 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<List<Output>> outputs() async {
     try {
       final list = await _open.outputs();
-      return [for (final o in list) deskOutput(o, minConf: _minConf.toInt())];
+      final held = _heldBy();
+      return [for (final o in list) deskOutput(o, minConf: _minConf.toInt(), heldBy: held[o.commitment])];
     } on core.WalletError catch (e) {
       throw _deskError(e);
     }
@@ -2544,6 +2582,30 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<void> saveOutputPrefs(OutputPrefs prefs) => _store.saveOutputPrefs(_openEntry?.walletId, prefs);
 
   @override
+  Future<int> minimumConfirmations() async {
+    try {
+      return await _open.minimumConfirmations();
+    } on core.WalletError catch (e) {
+      throw _deskError(e);
+    }
+  }
+
+  @override
+  Future<void> setMinimumConfirmations(int count) async {
+    final session = _open;
+    try {
+      await session.setMinimumConfirmations(count);
+    } on core.WalletError catch (e) {
+      throw _deskError(e);
+    }
+    // The core re-split the balance: count with the new number from here (sends, the list) and
+    // read the balance, outputs and payments again without waiting for the node.
+    if (_session != session) return;
+    _summary = _summary?.copyWith(minimumConfirmations: BigInt.from(count));
+    await _reload();
+  }
+
+  @override
   Future<SendEstimate> estimateSplit(int outputs) async {
     try {
       return SendEstimate.fromFee(await _open.estimateSplit(outputs: outputs, minimumConfirmations: _minConf));
@@ -2627,6 +2689,7 @@ class LepicDeskWallet implements DeskWalletApi {
           final sent = await session.resendHttp(txId: id, url: to, allowPlainHttp: plainHttpNeedsConsent(to));
           if (!sent.posted && !await _repost(session, id)) throw DeskError.l10n((l) => l.deskErrNodeRefused);
         case 'tor':
+          if (!_torFeature) throw DeskError.l10n((l) => l.sendTorNotInVersion);
           if (!_settings.tor) throw DeskError.l10n((l) => l.deskErrTorOffSend);
           final sent = await session.resendTor(txId: id, onion: to);
           if (!sent.posted && !await _repost(session, id)) throw DeskError.l10n((l) => l.deskErrNodeRefused);
@@ -2695,6 +2758,8 @@ class LepicDeskWallet implements DeskWalletApi {
     // Send all sends the reviewed amount: when it no longer fits, LEPIC refuses (not enough
     // funds) and the user reviews again, rather than paying an amount they did not see.
     final amount = r.amount;
+    // The build without Tor reaches no onion, whatever the method (Send says so first).
+    if (!_torFeature && r.pairingId == null && addressKindOf(r.to ?? '') == AddressKind.tor) return SendFailed.l10n((l) => l.sendTorNotInVersion);
     // An onion pasted under Direct goes over Tor.
     final method = _torFeature && r.method == TxMethod.http && isOnionAddress(r.to ?? '') ? TxMethod.tor : r.method;
     // The rows before a direct send, to tell a send LEPIC stored from one it refused.
@@ -3879,6 +3944,11 @@ class LepicDeskWallet implements DeskWalletApi {
   /// Tor only refuses off; Offline refuses on (no tor starts).
   Future<void> setTor(bool on) async {
     _open;
+    // The build without Tor has no switch: nothing starts, and off is already so.
+    if (!_torFeature) {
+      if (on) logInfo('desk', 'tor: not in this build');
+      return;
+    }
     if (!on && NetGate.torOnly) throw DeskError.l10n((l) => l.deskSetAdvModeTorOnlyText);
     if (on && NetGate.offline) throw DeskError.l10n((l) => l.deskShellOffline);
     _settings = _settings.copyWith(tor: on);
@@ -4346,6 +4416,7 @@ class LepicDeskWallet implements DeskWalletApi {
           if ((start == null || t.timeUnix >= start) && (end == null || t.timeUnix < end)) t,
       ],
       _tip > 0 ? BigInt.from(_tip) : null,
+      target: _minConf.toInt(),
     );
   }
 
@@ -5109,6 +5180,36 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   core.PairingApi get pairing => _session?.pairing ?? const core.NoPairing();
 
+  /// Where the book of linked devices is read from ([useDevices]).
+  DeviceBook? Function()? _deviceBook;
+
+  @override
+  DeviceHost? deviceHost({required bool Function() online}) {
+    final session = _session;
+    return session == null ? null : SessionDeviceHost(session, online: online, minimumConfirmations: _minConf);
+  }
+
+  @override
+  void useDevices(DeviceBook? Function()? book) => _deviceBook = book;
+
+  /// [entries] with the other devices' payments merged in; the same list for every reader, so
+  /// the rows keep their fallback ids.
+  List<core.TxEntry> _withDevices(List<core.TxEntry> entries) {
+    final book = _deviceBook?.call();
+    return book == null ? entries : mergeDeviceHistory(entries, book);
+  }
+
+  /// The coins other devices hold here: commitment → the device's name.
+  Map<String, String> _heldBy() {
+    final book = _deviceBook?.call();
+    if (book == null) return const {};
+    return {
+      for (final h in book.holds)
+        if (h.state.holds)
+          for (final c in h.commitments) c: book.device(h.deviceId)?.name ?? h.deviceName ?? '',
+    };
+  }
+
   @override
   Future<void> setInvoiceExpiry(Duration expiry) async {
     _invoiceExpiry = expiry > maxInvoiceExpiry ? maxInvoiceExpiry : expiry;
@@ -5160,7 +5261,7 @@ class LepicDeskWallet implements DeskWalletApi {
   BlockWait _waitOf(core.TxEntry e) => _blockWaits.waitOf(e, now: DateTime.now(), tip: BigInt.from(_tip));
 
   List<Tx> _txs() {
-    final entries = _entries ?? const <core.TxEntry>[];
+    final entries = _withDevices(_entries ?? const <core.TxEntry>[]);
     _blockWaits.saw(entries, BigInt.from(_tip));
     return [
       for (final (i, e) in entries.indexed) deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, wait: _waitOf(e)),
@@ -5195,8 +5296,10 @@ DateTime? _time(Object? unix) => unix is int ? DateTime.fromMillisecondsSinceEpo
 /// One output as the Outputs page shows it. An unspent output under [minConf] confirmations
 /// is confirming, a mining reward below its lock height immature; an unconfirmed one (not on
 /// chain yet, or a reward still being mined) is unconfirmed.
-Output deskOutput(core.WalletOutput o, {required int minConf}) {
+Output deskOutput(core.WalletOutput o, {required int minConf, String? heldBy}) {
   final status = switch (o.status) {
+    // Spendable here, left out of every send while a payment of a linked device holds it.
+    core.WalletOutputStatus.unspent when heldBy != null && o.category == core.OutputCategory.spendable => OutputStatus.locked,
     core.WalletOutputStatus.spent => OutputStatus.spent,
     core.WalletOutputStatus.locked => OutputStatus.locked,
     core.WalletOutputStatus.unconfirmed => OutputStatus.unconfirmed,
@@ -5223,6 +5326,7 @@ Output deskOutput(core.WalletOutput o, {required int minConf}) {
     hasCategory: o.category != null,
     mmrIndex: o.mmrIndex?.toInt(),
     txId: o.txId,
+    heldBy: heldBy,
   );
 }
 
@@ -5281,9 +5385,12 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     contactName: e.transport == 'self' ? null : contactName,
     toSelf: e.transport == 'self',
     message: core.messageBy(e.messages, core.SlateRole.sender) ?? core.messageBy(e.messages, core.SlateRole.receiver),
+    messageBySender: core.messageBy(e.messages, core.SlateRole.sender) != null || core.messageBy(e.messages, core.SlateRole.receiver) == null,
     height: height,
     kernel: e.kernelExcess,
     coinbase: e.kind == core.TxKind.coinbase,
+    otherWallet: e.origin == core.TxOrigin.otherWallet,
+    unverified: e.unverified,
     foundByScan: e.source == core.TxSource.restored,
     foundDuring: switch (e.foundDuring) {
       core.TxFoundDuring.restore => FoundDuring.restore,
@@ -5308,6 +5415,9 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     pairingId: e.pairingId,
     blockWait: wait,
     credited: e.amountCredited.toInt(),
+    deviceName: e.origin == core.TxOrigin.linkedDevice ? e.deviceName : null,
+    deviceEnding: e.origin == core.TxOrigin.linkedDevice ? e.deviceEnding : null,
+    deviceWhy: e.origin == core.TxOrigin.linkedDevice ? e.deviceWhy : null,
   );
 }
 

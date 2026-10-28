@@ -320,8 +320,6 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     if (_failure != null) {
       return ProgressView(
         title: l.deskOnbUnlockFailed,
-        lead: l.deskOnbUnlockFailedLead,
-        failureTitle: l.deskOnbUnlockFailedBox,
         stages: _stages(l),
         failed: _failedStage,
         failure: _failure,
@@ -332,7 +330,6 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     if (_stage != null) {
       return ProgressView(
         title: l.deskOnbUnlockUnlocking(name),
-        lead: l.deskOnbUnlockStepsLead,
         stages: _stages(l),
         current: _stage!,
         note: l.deskOnbUnlockNote,
@@ -377,6 +374,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                   value: _id ?? wallets.first.id,
                   onChanged: _select,
                   openInitially: widget.arg == UnlockShow.listOpen,
+                  keepBelow: Ctl.md + Sp.x10,
                   items: [
                     for (final w in wallets)
                       ESelectItem(
@@ -461,9 +459,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                     size: EBtnSize.sm,
                     onPressed: selected == null ? null : () => _removeMissing(selected),
                   ),
+                  // The folder is what is missing: Try again is the way on, Unlock waits.
                   EButton(
                     label: l.deskOnbUnlockTryAgain,
                     icon: EIcons.refresh,
+                    kind: EBtnKind.primarySoft,
                     size: EBtnSize.sm,
                     onPressed: () => setState(() => _missing = false),
                   ),
@@ -471,7 +471,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               ),
             ],
             SizedBox(height: Sp.x6),
-            EButton.primary(label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: _unlock),
+            EButton.primary(label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: DeskFeatures.multiWallet && _missing ? null : _unlock),
           ],
         ),
       ),

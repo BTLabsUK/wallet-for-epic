@@ -20,6 +20,7 @@ import '../data/invoice_state.dart' show deskInvoiceBadgeProvider;
 import '../data/node_view.dart' show localNodeView, digits, percent;
 import 'desk_failover.dart' show deskFailoverProvider;
 import '../../l10n.dart' show localInt;
+import '../../tor_build.dart' show inAppUpdates;
 import '../desk_l10n.dart';
 import '../screens/settings/prefs.dart';
 import '../screens/settings/report_problem.dart' show showReportProblemDialog;
@@ -87,7 +88,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
         icon: EIcons.scan,
         tone: ETone.info,
         title: l.deskSlotScanning,
-        detail: scan.percent == null ? null : '${localInt(l, scan.percent!)} %',
+        detail: scan.percent == null ? null : '${localInt(l, scan.percent!)}%',
         progress: scan.percent == null ? -1 : scan.percent! / 100,
         hint: DeskRoute.settingsRescan == here ? null : l.deskSlotOpenRecheck, onTap: to(DeskRoute.settingsRescan),
       ),
@@ -108,10 +109,10 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   // 3. An update: out (download it, or the page), to restart, to try again; 8. one downloading.
   final u = ref.watch(deskUpdateProvider);
   NowItem? downloading;
-  if (u.offered) {
+  if (inAppUpdates && u.offered) {
     final w = deskUpdateWords(l, u);
     if (u.phase == DeskUpdatePhase.downloading) {
-      downloading = NowItem(id: 'update', icon: EIcons.download, tone: ETone.gold, title: w.title, progress: u.progress ?? -1);
+      downloading = NowItem(id: 'update', icon: EIcons.download, tone: ETone.info, title: w.title, progress: u.progress ?? -1);
     } else {
       items.add(
         NowItem(
@@ -175,7 +176,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
           icon: EIcons.node,
           tone: ETone.info,
           title: node.phase == LocalNodePhase.starting ? l.deskSlotNodeStarting : l.deskSlotNodeSyncing,
-          detail: v.marker,
+          detail: node.phase == LocalNodePhase.starting ? null : v.marker,
           progress: -1,
           hint: DeskRoute.settingsNode == here ? null : l.deskRailOpenNode, onTap: to(DeskRoute.settingsNode),
         ),

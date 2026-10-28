@@ -7,6 +7,9 @@ import '../../../l10n.dart' show localInt;
 import '../../widgets/kit.dart';
 import 'activity_screen.dart' show ListPager;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
+import '../../../devices/device_providers.dart' show holdOf;
+import '../../data/devices_state.dart' show deskDeviceBookProvider;
+import '../settings/settings_devices.dart' show deskReleaseHeld;
 import 'outputs_dialogs.dart';
 import 'tx_display.dart' show iconOf, shortDayMonth;
 
@@ -99,6 +102,13 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
   void dispose() {
     _query.dispose();
     super.dispose();
+  }
+
+  /// Release by hand on the coin another device's payment holds (the plan's confirm).
+  Future<void> _releaseHeld(Output o) async {
+    final book = ref.read(deskDeviceBookProvider);
+    final hold = book == null ? null : holdOf(book, o.commitment);
+    if (hold != null) await deskReleaseHeld(context, ref, hold);
   }
 
   Future<void> _refresh() async {
@@ -214,7 +224,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
   Widget _cards(Balance? b, OutputCounts counts, {required bool loaded}) {
     final l = context.l10n;
     final locked = (b?.locked ?? 0) > 0 || counts.locked > 0;
-    final wait = l.deskOutCardWait;
+    final wait = l.deskOutCardWait(deskMinConfirmations(ref));
     final splitOn = loaded && !locked && counts.spendable >= 1 && _split != null;
     final splitNote = !loaded
         ? ''
@@ -386,6 +396,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
                     tip: tip,
                     tx: txs[o.txId],
                     onTx: o.txId == null ? null : () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, o.txId),
+                    onRelease: o.heldBy == null ? null : () => _releaseHeld(o),
                   ),
                 ],
               ],
@@ -458,7 +469,14 @@ class _Tiles extends StatelessWidget {
           SizedBox(
             height: 24.u,
             child: n == null
-                ? Align(alignment: AlignmentDirectional.centerStart, child: SizedBox.square(dimension: 14.u, child: const ESpinner()))
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: 5.u),
+                    child: Container(
+                      key: const ValueKey('outputs-count-loading'),
+                      width: 56.u,
+                      decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(Rad.xs)),
+                    ),
+                  )
                 : Text(l.deskOutCount(n), style: ts.body.copyWith(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: n == 0 ? c.dim : c.text)),
           ),
           SizedBox(height: 2.u),
@@ -477,8 +495,8 @@ class _Tiles extends StatelessWidget {
           tile(l.deskOutTileSpendable, Icon(EIcons.okCircle, size: icon, color: c.ok), b.spendable, n?.spendable),
           // Its count takes the outputs awaiting finalization too, so its value does,
           // as the phone's: they are in no other figure and not in Total.
-          tile(l.deskOutTileConfirming, ERing(confirmations: 1, size: icon), b.awaitingConfirmation + b.awaitingFinalization, n?.confirming),
-          if (b.immature > 0) tile(l.deskOutTileImmature, Icon(EIcons.sand, size: icon, color: c.warn), b.immature, n?.immature),
+          tile(l.deskOutTileConfirming, ERing(confirmations: 1, needed: b.minConfirmations, size: icon), b.awaitingConfirmation + b.awaitingFinalization, n?.confirming),
+          if (b.immature > 0) tile(l.deskOutTileImmature, Icon(EIcons.sand, size: icon, color: c.info), b.immature, n?.immature),
           tile(l.deskOutTileLocked, Icon(EIcons.lock, size: icon, color: c.dim), b.locked, n?.locked, hint: b.locked > 0 ? l.deskOutLockedNote : null),
           tile(l.deskOutTileTotal, null, b.total, n?.total, total: true),
         ],
@@ -610,23 +628,26 @@ class _OutputHead extends StatelessWidget {
 }
 
 class _OutputRow extends StatelessWidget {
-  const _OutputRow({required this.output, required this.tip, this.tx, this.onTx});
+  const _OutputRow({required this.output, required this.tip, this.tx, this.onTx, this.onRelease});
 
   final Output output;
   final int tip;
   final Tx? tx;
   final VoidCallback? onTx;
 
+  /// Release by hand, for a coin another device's payment holds.
+  final VoidCallback? onRelease;
+
   (String, String?, Color) _status(AppLocalizations l, DeskColors c) {
     final o = output;
     return switch (o.word) {
       OutputWord.spendable => (l.deskOutStatusSpendable, null, c.ok),
-      OutputWord.confirming => (l.deskOutStatusConfirming, l.deskOutConfirmations(o.confirmations, _group(l, o.confirmations)), c.warn),
+      OutputWord.confirming => (l.deskOutStatusConfirming, l.deskOutConfirmations(o.confirmations, _group(l, o.confirmations)), c.info),
       OutputWord.finalizing => (l.deskOutStatusAwaiting, l.deskOutNoteWaitingSender, c.dim),
       OutputWord.unpaidInvoice => (l.deskOutStatusUnpaid, l.deskOutNoteNotInBalance, c.dim),
-      OutputWord.immature => (l.deskOutStatusImmature, o.lockHeight != null && o.lockHeight! > tip ? l.deskOutNoteBlocksToGo(o.lockHeight! - tip, _group(l, o.lockHeight! - tip)) : null, c.warn),
-      OutputWord.mining => (l.deskOutStatusMining, null, c.warn),
-      OutputWord.locked => (l.deskOutStatusLocked, o.txId == null ? null : l.deskOutNoteBySend(o.txId!), c.dim),
+      OutputWord.immature => (l.deskOutStatusImmature, o.lockHeight != null && o.lockHeight! > tip ? l.deskOutNoteBlocksToGo(o.lockHeight! - tip, _group(l, o.lockHeight! - tip)) : null, c.info),
+      OutputWord.mining => (l.deskOutStatusMining, null, c.info),
+      OutputWord.locked => (l.deskOutStatusLocked, o.heldBy != null ? l.devicesHeldBy(o.heldBy!) : (o.txId == null ? null : l.deskOutNoteBySend(o.txId!)), c.dim),
       OutputWord.spent => (l.deskOutStatusSpent, null, c.faint),
     };
   }
@@ -649,29 +670,36 @@ class _OutputRow extends StatelessWidget {
       OutputWord.confirming => ERing(confirmations: o.confirmations, needed: o.confirmationsNeeded, size: 18.u),
       OutputWord.finalizing => ERing(confirmations: 0, size: 18.u),
       OutputWord.unpaidInvoice => Icon(EIcons.invoice, size: Ctl.iconSm, color: c.dim),
-      OutputWord.immature || OutputWord.mining => Icon(EIcons.sand, size: Ctl.iconSm, color: c.warn),
+      OutputWord.immature || OutputWord.mining => Icon(EIcons.sand, size: Ctl.iconSm, color: c.info),
       OutputWord.locked => Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim),
       OutputWord.spent => Icon(EIcons.minusCircle, size: Ctl.iconSm, color: c.faint),
     };
-    Widget status({String? extra}) => Row(
-      children: [
-        SizedBox(width: 18.u, height: 18.u, child: Center(child: mark)),
-        SizedBox(width: Sp.x2),
-        Flexible(
-          child: Text.rich(
-            TextSpan(
+    Widget status({String? extra}) {
+      final detail = note ?? extra;
+      return Row(
+        children: [
+          SizedBox(width: 18.u, height: 18.u, child: Center(child: mark)),
+          SizedBox(width: Sp.x2),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                TextSpan(text: word, style: TextStyle(color: color)),
-                if ((note ?? extra) != null) TextSpan(text: ' · ${note ?? extra}', style: TextStyle(color: c.faint)),
+                Text(word, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.small.copyWith(color: color)),
+                if (detail != null)
+                  Text(
+                    detail,
+                    // A coin another device holds names the payment: two lines.
+                    maxLines: o.heldBy != null ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts.caption.copyWith(color: c.faint),
+                  ),
               ],
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ts.small,
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
     final commitment = Row(
       children: [
         Flexible(child: EShortAddress(o.commitment, style: ts.mono(size: Fs.xs, color: spent ? c.faint : c.dim))),
@@ -683,8 +711,10 @@ class _OutputRow extends StatelessWidget {
       child: EMoney(o.value, unit: false, color: spent ? c.faint : c.text),
     );
     final t = tx;
-    final txCell = t == null
-        ? Text(o.txId == null ? '–' : '#${o.txId}', style: ts.small.copyWith(color: c.faint))
+    final txCell = onRelease != null
+        ? Align(alignment: Alignment.centerLeft, child: ELink(key: ValueKey('out-release-${o.commitment}'), label: l.devicesRelease, onPressed: onRelease))
+        : t == null
+        ? Text('–', style: ts.small.copyWith(color: c.faint)) // l10n-ok: no payment known
         : Align(
             alignment: Alignment.centerLeft,
             child: Row(

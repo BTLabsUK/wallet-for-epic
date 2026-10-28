@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../devices/phone_devices.dart' show watchHistory;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -147,21 +148,24 @@ List<HistorySection> groupHistory(
 
 /// Every transaction, searchable and filtered, grouped by day.
 class HistoryScreen extends ConsumerStatefulWidget {
-  const HistoryScreen({super.key, this.filter = HistoryFilter.all});
+  const HistoryScreen({super.key, this.filter = HistoryFilter.all, this.query});
 
   /// The filter selected when the screen opens.
   final HistoryFilter filter;
+
+  /// The search text the screen opens with (a contact's name from its page).
+  final String? query;
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.query ?? '');
   late HistoryFilter _filter = widget.filter;
 
   /// The search text the list uses: [_search] after typing pauses for [searchDebounce].
-  String _query = '';
+  late String _query = widget.query ?? '';
   Timer? _debounce;
 
   /// The last list built, and what it was built from. Frames that change none of that (a
@@ -238,7 +242,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final home = ref.watch(homeProvider);
     final contacts = ref.watch(contactsProvider).value;
     final now = ref.watch(clockProvider)();
-    final all = home.value?.transactions;
+    final rows = home.value?.transactions;
+    // With the payments the linked devices make.
+    final all = rows == null ? null : watchHistory(ref, rows);
     final items = all == null
         ? const <HistoryItem>[]
         : _itemsFor(l, all, contacts, now);
@@ -301,6 +307,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 : Icons.search_off,
           ),
           message: empty,
+          // The way out of a search that matches nothing, as on the desktop.
+          action: _query.trim().isEmpty
+              ? null
+              : TextButton(onPressed: _clearSearch, child: Text(l.historyClearSearch)),
         ),
     ];
 

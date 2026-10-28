@@ -205,14 +205,14 @@ void main() {
     }
     expect(_continueEnabled(tester), isTrue, reason: 'the 12 typed words pass the checksum');
     expect(find.text('12 of 12 words'), findsOneWidget);
-    expect(_continue(tester).label, 'Use 12 words');
+    expect(_continue(tester).label, 'Continue');
     await _key(tester, LogicalKeyboardKey.enter);
     expect(find.byKey(const ValueKey('wallet-name-title')), findsNothing, reason: 'a typed phrase under 24 words goes on with the button only');
     expect(_focusedOn(tester, 12), isTrue);
-    await tester.tap(find.text('Use 12 words'));
+    await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(find.byKey(const ValueKey('wallet-name-title')), findsOneWidget);
-    expect(find.textContaining('The 12-word phrase checks out.'), findsOneWidget);
+    expect(find.textContaining('Set the password that unlocks this wallet'), findsOneWidget);
   });
 
   testWidgets('a 24-word phrase typed with Enter after each word never leaves early', (tester) async {
@@ -228,7 +228,7 @@ void main() {
       }
     }
     expect(find.byKey(const ValueKey('wallet-name-title')), findsOneWidget, reason: 'Enter on the 24th word continues');
-    expect(find.textContaining('The 24-word phrase checks out.'), findsOneWidget);
+    expect(find.textContaining('Set the password that unlocks this wallet'), findsOneWidget);
   });
 
   testWidgets('Enter takes the completion from four letters only; Tab always', (tester) async {
@@ -307,7 +307,7 @@ void main() {
     expect(find.text('24 of 24 words'), findsOneWidget);
     expect(find.text('All 24 words check out.'), findsOneWidget);
     expect(_continueEnabled(tester), isTrue);
-    await tester.tap(find.text('Use 24 words'));
+    await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(find.byKey(const ValueKey('wallet-name-title')), findsOneWidget);
     expect(find.byType(EditableText), findsNWidgets(2), reason: 'password and confirmation; the wallet name is the title, edited from its pen');
@@ -334,7 +334,7 @@ void main() {
   testWidgets('a pasted phrase with a bad checksum shows the one line', (tester) async {
     await _pump(tester);
     await _type(tester, 0, List.filled(12, 'abandon').join(' '));
-    expect(find.text("This phrase's check number does not match. Compare every word with the paper."), findsOneWidget);
+    expect(find.text('This phrase’s check number does not match. Compare every word with the paper.'), findsOneWidget);
     expect(_continueEnabled(tester), isFalse);
     await _type(tester, 0, _v24.join(' '));
     expect(find.text('All 24 words check out.'), findsOneWidget);

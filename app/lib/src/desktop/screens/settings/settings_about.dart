@@ -1,8 +1,9 @@
 import '../../../app_info.dart';
 import '../../../app_version.dart';
 import '../../../l10n.dart' show localInt;
+import '../../../tor_build.dart' show inAppUpdates;
 import '../../../tor_licence.dart' show torSourceNote;
-import '../../../ui/settings_screen.dart' show projectRepoPublic, projectRepoUrl;
+import '../../../ui/settings_screen.dart' show projectRepoPublic, projectRepoUrl, supportEmail;
 import '../../../ui/theme/fonts.dart' show flagsLicenceNote;
 
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ List<String> licenceLines(AppLocalizations l) => [
   l.deskSetAboutLicenceApp,
   l.licencesFlutter,
   l.licencesLepic,
-  l.licencesTor,
+  if (DeskFeatures.tor) l.licencesTor,
   l.licencesFonts,
   flagsLicenceNote,
 ];
@@ -46,7 +47,8 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(deskUpdateProvider.notifier).checkOnce();
+      // The build without Tor has no in-app updates: nothing asks update.json.
+      if (mounted && inAppUpdates) ref.read(deskUpdateProvider.notifier).checkOnce();
     });
   }
 
@@ -97,9 +99,10 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
             rows: [
               linkRow('Telegram', 't.me/EpicCash', telegramUrl), // l10n-ok: a name
               linkRow('epiccash.com', 'epiccash.com', websiteUrl),
+              _LinkRow(title: l.contactLabel, shown: supportEmail, url: 'mailto:$supportEmail', copy: supportEmail),
             ],
           ),
-          const _Updates(),
+          if (deskUpdatesSupported) const _Updates(),
           // A few sentences, not a catalogue: one line per component with its licence, the
           // bundled tor's source note (its GPL asks for it), and the full texts one click away.
           ESetGroup(
@@ -113,8 +116,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
                     Text(l.deskSetAboutLicencesLead, style: ts.small),
                     SizedBox(height: Sp.x3),
                     for (final line in licenceLines(l)) Padding(padding: EdgeInsets.only(bottom: Sp.x2), child: Text(line, style: ts.body)),
-                    SizedBox(height: Sp.x2),
-                    Text(torSourceNote, style: ts.caption),
+                    if (DeskFeatures.tor) ...[SizedBox(height: Sp.x2), Text(torSourceNote, style: ts.caption)],
                   ],
                 ),
               ),
@@ -139,11 +141,14 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
 
 /// A link: its title, Open (the browser), and the address under it with a copy button.
 class _LinkRow extends ConsumerWidget {
-  const _LinkRow({required this.title, required this.shown, required this.url});
+  const _LinkRow({required this.title, required this.shown, required this.url, this.copy});
 
   final String title;
   final String shown;
   final String url;
+
+  /// What the copy button puts on the clipboard, when it is not [url].
+  final String? copy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -161,7 +166,7 @@ class _LinkRow extends ConsumerWidget {
         children: [
           Flexible(child: Text(shown, style: context.ts.mono(size: Fs.sm, color: c.faint), overflow: TextOverflow.ellipsis)),
           SizedBox(width: Sp.x1),
-          LinkCopyButton(url: url),
+          LinkCopyButton(url: copy ?? url),
         ],
       ),
     );

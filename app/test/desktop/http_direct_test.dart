@@ -2,6 +2,7 @@
 // sendHttp and startHttpListener call. The password is a throwaway test value.
 import 'dart:io';
 
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/data/http_address.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
@@ -82,7 +83,7 @@ void main() {
       expect(httpAddressProblem('ftp://203.0.113.5'), 'Not an http(s) address');
       expect(httpAddressProblem('http://abc.onion'), 'Onion addresses need Tor');
       expect(httpAddressProblem(''), isNotNull);
-    });
+    }, skip: torBuilt ? null : 'no Tor in this build');
 
     test('consent only for plain http to another computer', () {
       expect(plainHttpNeedsConsent('http://203.0.113.5:3415'), isTrue);
@@ -255,7 +256,7 @@ void main() {
 
   group('send failures and reposts', () {
     const to = 'https://wallet.example.org';
-    const waits = 'The payment waits in Activity; cancel it there to unlock the funds.';
+    const waits = 'The payment waits in Activity; cancel it there to free the coins.';
 
     test('an error after the send was stored leaves it in Activity, whatever its kind', () async {
       session()
@@ -293,7 +294,7 @@ void main() {
         ..httpPosted = false
         ..repostFailures = 3;
       final r = await wallet.send(const SendRequest(method: TxMethod.http, amount: 1000, to: to));
-      expect((r as SendFailed).message, 'Signed by both wallets, but the node refused it. Cancel it in Activity to unlock the funds.');
+      expect((r as SendFailed).message, 'Signed by both wallets, but the node refused it. Cancel it in Activity to free the coins.');
       expect(r.inActivity, isTrue);
       expect(session().repostFailures, 2, reason: 'tried once');
       expect(session().repostedKeys, isEmpty);

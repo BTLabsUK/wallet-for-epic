@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/btlabs_public.dart' show WalletDesktopFile, walletDesktopDownloads;
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _v = '99.1.0';
-const _manual = "This copy of the app can't install updates by itself.";
+const _manual = 'This copy cannot install updates itself.';
 final _file = WalletDesktopFile(url: Uri.parse('${walletDesktopDownloads}EpicCashDesktop-$_v-x86_64.AppImage'), sha256: 'a' * 64, size: 100);
 
 DeskUpdateState _state(DeskUpdatePhase phase, {bool inApp = true, double? progress, String? problem}) => DeskUpdateState(
@@ -127,6 +128,9 @@ void main() {
 
   /// Taps [target] and lets the restart's real awaits (the quit) run.
   Future<void> tapAndRun(WidgetTester tester, Finder target) async {
+    // About is taller than the test window since the Contact row came in: scroll to it first.
+    await tester.ensureVisible(target);
+    await tester.pump();
     await tester.runAsync(() async {
       await tester.tap(target);
       await tester.pump();
@@ -158,15 +162,15 @@ void main() {
     expect(fake.downloads, 1);
     expect(opened, isEmpty);
     expect(ready(), findsOneWidget);
-    expect(find.text('Epic Cash $_v is ready'), findsOneWidget);
-    expect(find.text('Restart now to update. The wallet locks and the app opens again.'), findsOneWidget);
+    expect(find.text('Restart to update'), findsOneWidget);
+    expect(find.text('The wallet locks and the app opens again.'), findsOneWidget);
     await tester.tap(find.widgetWithText(EButton, 'Later'));
     await tester.pumpAndSettle();
     expect(ready(), findsNothing);
     expect(fake.restarts, 0);
     expect(find.descendant(of: line(), matching: find.text('Restart now')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('the ready dialog: Restart now restarts and quits', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready), restartOk: true);
@@ -176,7 +180,7 @@ void main() {
     expect(fake.restarts, 1);
     expect(quits, 1);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('no ready dialog during a send, nor after a download that failed', (tester) async {
     final container = await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready));
@@ -199,9 +203,9 @@ void main() {
     await tester.tap(line());
     await tester.pumpAndSettle();
     expect(ready(), findsNothing);
-    expect(find.descendant(of: line(), matching: find.text("Couldn't download the update")), findsOneWidget);
+    expect(find.descendant(of: line(), matching: find.text('Could not download the update')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('a copy that cannot install updates: the line opens the download page and says so', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.available, inApp: false));
@@ -213,7 +217,7 @@ void main() {
     expect(opened, [deskReleasesUrl]);
     expect(ready(), findsNothing);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('the narrow rail keeps the line as an icon with its words in the tooltip', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.available), size: const Size(900, 800));
@@ -221,7 +225,7 @@ void main() {
     expect(tip(tester), contains('Update available · $_v'));
     expect(find.descendant(of: line(), matching: find.byIcon(EIcons.download)), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('Update ready: the line restarts; one that fails does not quit', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.ready), restartOk: true);
@@ -236,7 +240,7 @@ void main() {
     expect(fake.restarts, 1);
     expect(quits, 0);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('Settings › About: the page address is always there, to open or copy', (tester) async {
     await pump(tester, const DeskUpdateState(DeskUpdatePhase.latest), home: about);
@@ -246,18 +250,20 @@ void main() {
     expect(find.descendant(of: row, matching: find.byType(LinkCopyButton)), findsOneWidget);
     expect(find.widgetWithText(EButton, 'Check now'), findsOneWidget);
     expect(act(), findsNothing);
+    await tester.ensureVisible(find.descendant(of: row, matching: find.widgetWithText(EButton, 'Open')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: row, matching: find.widgetWithText(EButton, 'Open')));
     await tester.pumpAndSettle();
     expect(opened, [deskReleasesUrl]);
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('Settings › About: each step has its button, and it does the step', (tester) async {
     for (final (s, title, label, inApp, checks) in [
       (_state(DeskUpdatePhase.available), 'Update available: $_v', 'Download and install', true, true),
-      (_state(DeskUpdatePhase.available, problem: 'The download stopped.'), "Couldn't download the update", 'Try again', true, true),
+      (_state(DeskUpdatePhase.available, problem: 'The download stopped.'), 'Could not download the update', 'Try again', true, true),
       (_state(DeskUpdatePhase.ready), '$_v is ready', 'Restart to update', true, false),
-      (_state(DeskUpdatePhase.ready, problem: 'The new version could not be put in place.'), "Couldn't install the update", 'Open the download page', true, true),
-      (_state(DeskUpdatePhase.unfinished, inApp: false), "Update didn't finish. Try again.", 'Try again', false, false),
+      (_state(DeskUpdatePhase.ready, problem: 'The new version could not be put in place.'), 'Could not install the update', 'Open the download page', true, true),
+      (_state(DeskUpdatePhase.unfinished, inApp: false), 'Update did not finish. Try again.', 'Try again', false, false),
       (_state(DeskUpdatePhase.available, inApp: false), 'Update available: $_v', 'Open the download page', false, true),
     ]) {
       final why = '${s.phase} ${s.problem} ${s.file != null}';
@@ -280,15 +286,15 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
     }
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('Settings › About while it downloads: the percent, and the button waits', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.downloading, progress: 0.42), home: about);
-    expect(find.text('Downloading 42 %'), findsOneWidget);
+    expect(find.text('Downloading 42%'), findsOneWidget);
     final b = tester.widget<EButton>(act());
     expect(b.busy, isTrue);
     expect(b.onPressed, isNull);
-  });
+  }, skip: !inAppUpdates);
 
   testWidgets('Restart to update from About: the app still quits when About is gone by then', (tester) async {
     final show = ValueNotifier(true);
@@ -306,7 +312,7 @@ void main() {
     expect(act(), findsNothing);
     expect(fake.restarts, 1);
     expect(quits, 1);
-  });
+  }, skip: !inAppUpdates);
 
   test('checks 20 s after the wallet opens, then every hour', () {
     expect(deskUpdateFirst, const Duration(seconds: 20));

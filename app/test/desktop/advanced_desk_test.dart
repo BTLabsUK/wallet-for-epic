@@ -2,6 +2,7 @@
 // switch, the sidebar and Overview in Offline and Tor only, Send and Receive held by the network
 // mode (File goes on), a pasted onion with Link off, Restore's start height for everyone, and
 // the tour's Advanced step.
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/tour.dart';
@@ -98,7 +99,7 @@ void main() {
       await _open(tester, DeskRoute.settingsPrivacy);
       expect(torSwitch(tester).onChanged, isNotNull);
       expect(find.byKey(const ValueKey('privacy-mode-line')), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Tor only: on and locked, with a link to Advanced', (tester) async {
       await _open(tester, DeskRoute.settingsPrivacy, advanced: _torOnly);
@@ -108,14 +109,14 @@ void main() {
       await tester.tap(find.text('Open Advanced'));
       await _settle(tester);
       expect(_container.read(deskNavProvider).route, DeskRoute.settingsAdvanced);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Offline: disabled, with the reason', (tester) async {
       await _open(tester, DeskRoute.settingsPrivacy, advanced: _offline);
       expect(torSwitch(tester).onChanged, isNull);
       expect(torSwitch(tester).value, isFalse);
-      expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
-    });
+      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
+    }, skip: !torBuilt);
   });
 
   group('sidebar and Overview', () {
@@ -129,15 +130,16 @@ void main() {
     testWidgets('Tor only without Tor: Node and Epicbox read Waiting for Tor', (tester) async {
       await _open(tester, DeskRoute.overview, advanced: _torOnly);
       // The status rows are in the title bar's status list.
+      // Waiting for Tor is in progress: its dots pulse, so the menu gets a fixed time to open.
       await tester.tap(find.byKey(const ValueKey('bar-status')));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(find.byKey(const ValueKey('status-row-epicbox')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('status-row-epicbox')), matching: find.text('Waiting for Tor')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('status-row-node')), matching: find.text('Waiting for Tor')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(find.byKey(const ValueKey('overview-offline')), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Standard: no Offline mark', (tester) async {
       await _open(tester, DeskRoute.overview);
@@ -152,7 +154,7 @@ void main() {
     testWidgets('Offline: Epicbox is disabled with the reason; File runs and its tooltip says the node is used', (tester) async {
       await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com', amount: '1'), advanced: _offline);
       expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
-      expect(find.text('Offline mode is on in Advanced.'), findsWidgets);
+      expect(find.text('Offline is on in Advanced.'), findsWidgets);
       expect(segment(tester, 'Epicbox').enabled, isFalse);
       expect(segment(tester, 'Direct · File').enabled, isTrue);
       expect(segment(tester, 'Direct · File').tooltip, 'Uses the node to read the chain and post. For the most privacy, use a local node.');
@@ -166,7 +168,7 @@ void main() {
       expect(find.text('Uses the node to read the chain and post. For the most privacy, use a local node.'), findsWidgets);
     });
 
-    testWidgets('Overview: what a sender reports posted leaves Awaiting finalization for its own line', (tester) async {
+    testWidgets('Overview: what a sender reports posted leaves Waiting for sender for its own line', (tester) async {
       await _open(tester, DeskRoute.overview);
       expect(find.text('Sender reports posted'), findsNothing);
       expect(find.textContaining('12.5'), findsWidgets, reason: 'the mock awaits 12.5 EPIC finalization');
@@ -184,7 +186,7 @@ void main() {
       expect(find.text('Waiting for the node to sync.'), findsNothing);
       expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
       // The banner and the summary's line.
-      expect(find.text('Offline mode is on in Advanced.'), findsNWidgets(2));
+      expect(find.text('Offline is on in Advanced.'), findsNWidgets(2));
     });
 
     testWidgets('Offline: an onion in To gives the Offline reason, never Needs Tor with Turn on Tor', (tester) async {
@@ -214,7 +216,7 @@ void main() {
       await tester.tap(find.text('Direct · File'));
       await _settle(tester);
       expect(find.byKey(const ValueKey('send-net-blocked')), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Standard: nothing is held', (tester) async {
       await _open(tester, DeskRoute.send);
@@ -231,16 +233,16 @@ void main() {
       expect(labels(), ['Epicbox', 'Link', 'Direct · File']);
       expect(tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).value, TxMethod.http);
       expect(_container.read(deskProvider).settings.payments.offersFamily(MethodFamily.link), isFalse, reason: 'nothing was switched on');
-    });
+    }, skip: !torBuilt);
   });
 
   group('Receive', () {
     testWidgets('Offline: the address stays, a line says it can’t receive, the Files panel runs and says the node is used', (tester) async {
       await _open(tester, DeskRoute.receive, advanced: _offline);
       expect(find.byKey(const ValueKey('rx-net-blocked')), findsOneWidget);
-      expect(find.text('Offline mode is on in Advanced.'), findsWidgets);
+      expect(find.text('Offline is on in Advanced.'), findsWidgets);
       expect(find.text('Epicbox address'), findsWidgets);
-      expect(find.textContaining('Can\'t receive offline'), findsWidgets);
+      expect(find.textContaining('Receiving paused'), findsWidgets);
       expect(find.byKey(tourKey('receive-files')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-files-offline-node')), findsOneWidget);
       expect(find.text('Uses the node to read the chain and post. For the most privacy, use a local node.'), findsOneWidget);
@@ -258,7 +260,7 @@ void main() {
       await _open(tester, DeskRoute.receive, advanced: _torOnly);
       expect(find.byKey(const ValueKey('rx-net-blocked')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-files-offline-node')), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Standard: no notice', (tester) async {
       await _open(tester, DeskRoute.receive);
@@ -270,14 +272,14 @@ void main() {
     testWidgets('Offline: Recheck balance is disabled with the reason', (tester) async {
       await _open(tester, DeskRoute.settingsRescan, advanced: _offline);
       expect(find.byKey(const ValueKey('rescan-net-blocked')), findsOneWidget);
-      final start = tester.widget<EButton>(find.widgetWithText(EButton, 'Start'));
+      final start = tester.widget<EButton>(find.widgetWithText(EButton, 'Recheck'));
       expect(start.onPressed, isNull);
     });
 
     testWidgets('Standard: Recheck balance starts', (tester) async {
       await _open(tester, DeskRoute.settingsRescan);
       expect(find.byKey(const ValueKey('rescan-net-blocked')), findsNothing);
-      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Start')).onPressed, isNotNull);
+      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Recheck')).onPressed, isNotNull);
       expect(find.text('Delete unconfirmed'), findsNothing, reason: 'behind Recheck from a height');
     });
   });
@@ -288,6 +290,10 @@ void main() {
       expect(_advanced.has(AdvancedFeature.recheckFromHeight), isFalse);
       expect(find.byKey(const ValueKey('restore-from-link')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('restore-from-link')));
+      await _settle(tester);
+      // The phone's choice: Date first on mainnet, Block height beside it.
+      expect(find.byKey(const ValueKey('start-date-pick')), findsOneWidget);
+      await tester.tap(find.text('Block height'));
       await _settle(tester);
       await tester.enterText(find.byKey(const ValueKey('restore-from-height')), 'x12');
       await _settle(tester);

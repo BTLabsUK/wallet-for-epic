@@ -293,8 +293,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final offline = net == NetBlock.offline;
     return ENotice(
       key: const ValueKey('rx-net-blocked'),
-      tone: ETone.warn,
-      icon: offline ? EIcons.lanOff : EIcons.tor,
+      // Waiting for Tor is in progress (blue ⓘ); Offline is the mode's hold.
+      tone: offline ? ETone.warn : ETone.info,
+      icon: offline ? EIcons.lanOff : null,
       title: netBlockReason(l, net)!,
       text: offline ? l.deskNetRecvOfflineText : l.deskNetRecvWaitTorText,
       actions: [EButton(label: l.deskNetOpenAdvanced, size: EBtnSize.inline, onPressed: () => openAdvanced(ref))],
@@ -324,9 +325,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final l = context.l10n;
     return ENotice(
       key: const ValueKey('rx-tor-notice'),
-      tone: failed ? ETone.risk : ETone.warn,
+      tone: failed ? ETone.risk : ETone.info,
       title: failed ? l.deskRecvTorNotConnected : l.deskRecvTorStarting,
-      text: failed ? l.deskRecvTorDownText(torWaitingText(l)) : l.deskRecvTorStartingText,
+      text: failed ? l.deskRecvTorDownText : l.deskRecvTorStartingText,
       actions: [
         if (failed) ...[
           EButton(label: l.commonRetry, icon: EIcons.refresh, size: EBtnSize.inline, busy: busy, onPressed: busy ? null : () => _toggle(TxMethod.tor, true)),
@@ -358,7 +359,8 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ExcludeSemantics(child: Text(l.deskRecvReceiving, style: ts.small.copyWith(color: c.dim))),
+          // The word only while something receives; with every method off it would claim it.
+          if (lines.values.any((m) => m != null && m.state != EState.off)) ExcludeSemantics(child: Text(l.deskRecvReceiving, style: ts.small.copyWith(color: c.dim))),
           for (final m in methods) ...[
             SizedBox(width: Sp.x2),
             Tooltip(
@@ -515,7 +517,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.deskRecvHttpIntro, style: ts.bodyDim),
+          Text(st.settings.publicMode ? l.deskRecvHttpIntroInternet : l.deskRecvHttpIntro, style: ts.bodyDim),
           SizedBox(height: Sp.x4),
           if (addr != null) ...[
             EQrReveal(

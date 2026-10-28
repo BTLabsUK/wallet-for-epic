@@ -201,7 +201,7 @@ Future<void> go(WidgetTester tester, DeskRoute r, [Object? arg]) async {
 Future<void> tapRowButton(WidgetTester tester, String label, {String? opens}) async {
   // On screen only and the whole label: pages kept offstage hold other buttons with it.
   final f = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().trim() == label, description: 'button $label');
-  expect(f, findsWidgets, reason: 'no "$label" on screen: ${texts().take(40).join(' | ')}');
+  expect(f, findsWidgets, reason: 'no "$label" on screen: ${shownTexts()}');
   log('tap $label: ${f.evaluate().length} on screen');
   final done = Scrollable.ensureVisible(f.evaluate().first, alignment: 0.5);
   for (var i = 0; i < 10; i++) {
@@ -276,7 +276,7 @@ Future<void> createA(WidgetTester tester, String password) async {
   final words = tester.widget<ESeedGrid>(find.byType(ESeedGrid)).words;
   writeSecret(hbPath('a-secret.json'), {'phrase': words.join(' '), 'password': password});
   record('build: A made, phrase kept (mode 600)', words.length == 24, '${words.length} words');
-  await tapText(tester, 'Written down');
+  await tapText(tester, RegExp('[Ww]ritten down'));
   await tapText(tester, 'Continue', last: true);
   await unlockToOverview(tester, password);
 }
@@ -284,12 +284,12 @@ Future<void> createA(WidgetTester tester, String password) async {
 /// Welcome › Restore from a phrase, with [phrase]; then Unlock. The scan is waited for by the
 /// caller.
 Future<void> restoreA(WidgetTester tester, String phrase, String password, {String offer = 'not-now', String tag = ''}) async {
-  await waitText(tester, 'Restore from a phrase', timeout: const Duration(seconds: 90));
-  await tapText(tester, 'Restore from a phrase');
+  await waitText(tester, 'Restore from phrase', timeout: const Duration(seconds: 90));
+  await tapText(tester, 'Restore from phrase');
   await typeIn(tester, 0, phrase);
   await settle(tester, ms: 1500);
   record('restore$tag: 24 words accepted', hasText('All 24 words check out.'), '');
-  await tapText(tester, 'Use 24 words', last: true);
+  await tapText(tester, 'Continue', last: true);
   await settle(tester);
   // Wallet name (optional) comes first; the name is left for the import to bring back.
   final first = hasText('Wallet name (optional)') ? 1 : 0;
@@ -338,8 +338,8 @@ Future<void> deleteA(WidgetTester tester, String password, {String tag = ''}) as
   await settle(tester);
   await tapText(tester, 'The recovery phrase is written down');
   await tapText(tester, 'Delete wallet', last: true);
-  await waitText(tester, 'Restore from a phrase', timeout: const Duration(minutes: 2));
-  record('delete$tag: A deleted in the app, Welcome opens', hasText('Restore from a phrase'), '');
+  await waitText(tester, 'Restore from phrase', timeout: const Duration(minutes: 2));
+  record('delete$tag: A deleted in the app, Welcome opens', hasText('Restore from phrase'), '');
 }
 
 /// Settings › This wallet › Backup › Export…, saved as [name] in [hbDir].
@@ -368,7 +368,7 @@ class ImportRun {
 
 /// Settings › This wallet › Backup › Import…, the file [path] picked. Answers the settings
 /// question with [settings] ("Use the backup's" or "Keep mine") and takes pairings over.
-Future<ImportRun> importUi(WidgetTester tester, String path, {String shotName = '', String settings = "Use the backup's", bool fromOffer = false}) async {
+Future<ImportRun> importUi(WidgetTester tester, String path, {String shotName = '', String settings = 'Use the file’s', bool fromOffer = false}) async {
   if (!fromOffer) {
     await go(tester, DeskRoute.settingsAccount);
     await tapRowButton(tester, 'Import…', opens: 'Choose file…');
@@ -383,7 +383,7 @@ Future<ImportRun> importUi(WidgetTester tester, String path, {String shotName = 
   var quiet = 0;
   while (DateTime.now().isBefore(end)) {
     await settle(tester, ms: 800);
-    if (hasText('Use the settings from this backup?')) {
+    if (hasText('Use the settings from this file?')) {
       asked++;
       await shot(tester, '$shotName-settings-question');
       dump('settings question');
@@ -406,7 +406,7 @@ Future<ImportRun> importUi(WidgetTester tester, String path, {String shotName = 
   await settle(tester, ms: 800);
   final screen = texts().join(' | ');
   // The summary line only (the dialog's description also says "changes nothing").
-  final summary = texts().where((t) => t.startsWith('Restored:') || t == 'Nothing new').join(' ');
+  final summary = texts().where((t) => t.startsWith('Imported:') || t == 'Nothing new').join(' ');
   if (shotName.isNotEmpty) await shot(tester, shotName);
   if (hasText('Done')) {
     await tapText(tester, 'Done', last: true);
@@ -794,7 +794,7 @@ Future<void> restorePhase(WidgetTester tester) async {
   record('restore 1: settings at their defaults', before.theme == const DeskSettings().theme && before.autoLockMinutes == const DeskSettings().autoLockMinutes, 'theme ${before.theme.name}, auto-lock ${before.autoLockMinutes}');
   final r1 = await importUi(tester, hbPath('F1.wfeh'), shotName: 'hb-05-import-summary');
   log('import F1: ${r1.screen}');
-  record('import F1: one summary', r1.summary.startsWith('Restored:'), r1.summary);
+  record('import F1: one summary', r1.summary.startsWith('Imported:'), r1.summary);
   record('import F1: payments, contacts, pairings, invoices and settings named', RegExp(r'payment').hasMatch(r1.summary) && r1.summary.contains('contact') && r1.summary.contains('pairing') && r1.summary.contains('invoice') && r1.summary.contains('settings'), r1.summary);
   record('import F1: no settings question after a restore', r1.settingsAsked == 0, '${r1.settingsAsked} asked');
   record('import F1: pairing question (use on this device)', r1.pairingAsked, '');
@@ -807,7 +807,7 @@ Future<void> restorePhase(WidgetTester tester) async {
   await settle(tester, ms: 800);
   final r2 = await importUi(tester, hbPath('F1.wfeh'), shotName: 'hb-07-import-again');
   final themeAfter = containerOf(tester).read(deskProvider).settings.theme;
-  record('settings conflict: "Use the settings from this backup?" asked once', r2.settingsAsked == 1, '${r2.settingsAsked} asked; ${r2.summary}');
+  record('settings conflict: "Use the settings from this file?" asked once', r2.settingsAsked == 1, '${r2.settingsAsked} asked; ${r2.summary}');
   record('settings conflict: Use the backup\'s takes the file\'s theme', themeAfter.name == want['settings']['theme'], themeAfter.name);
 
   // Step 9: another wallet's file is refused; nothing changes.
@@ -866,7 +866,7 @@ Future<void> restorePhase(WidgetTester tester) async {
   final rows3 = await waitScan(tester, total, tag: ' 3');
   record('restore 3: the same payments again (same commitments)', edited.every((t) => rows3.any((x) => x.key == t.key && x.amount == t.amount && x.height == t.height)), rows3.where((t) => t.restored).map((t) => t.key.substring(0, 10)).join(', '));
   final r4 = await importUi(tester, hbPath('F2.wfeh'), shotName: 'hb-06-import-f2');
-  record('import F2: summary', r4.summary.startsWith('Restored:'), r4.summary);
+  record('import F2: summary', r4.summary.startsWith('Imported:'), r4.summary);
   await io(tester, desk.refresh);
   final back = await io(tester, api.transactions);
   for (final (i, t) in edited.indexed) {
@@ -891,7 +891,7 @@ Future<void> restorePhase(WidgetTester tester) async {
     await tapRowButton(tester, 'Import…', opens: 'Choose file…');
   }
   final r5 = await importUi(tester, hbPath('V1.wfeh'), shotName: 'hb-08-import-v1', fromOffer: true);
-  record('version 1 file imports', r5.summary.startsWith('Restored:') && r5.refused == null, r5.summary);
+  record('version 1 file imports', r5.summary.startsWith('Imported:') && r5.refused == null, r5.summary);
   await io(tester, desk.refresh);
   final v1Txs = await io(tester, api.transactions);
   final v1Contacts = await io(tester, api.contacts);

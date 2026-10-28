@@ -1,7 +1,7 @@
 {
   "deskSlotNow": "Сейчас",
   "deskSlotHelp": "Справка",
-  "deskSlotOffline": "Режим офлайн",
+  "deskSlotOffline": "Офлайн",
   "deskSlotOfflineDetail": "ничего не отправляется и не принимается",
   "deskSlotScanning": "Сканирование цепочки",
   "deskSlotScanWaits": "Сканирование ждёт сети",
@@ -14,7 +14,7 @@
   "deskSlotPaymentsMoving": "Платежи в пути",
   "deskSlotOf": "{done} из {needed}",
   "deskSlotWaitingBlock": "ждёт блока",
-  "deskSlotRequests": "Новые запросы",
+  "deskSlotRequests": "Новые счета",
   "deskSlotNodeStarting": "Запуск локального узла",
   "deskSlotNodeSyncing": "Синхронизация локального узла",
   "deskSlotOpenAdvanced": "Открыть «Дополнительно»",

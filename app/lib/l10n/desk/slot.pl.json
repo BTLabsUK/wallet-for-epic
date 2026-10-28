@@ -1,7 +1,7 @@
 {
   "deskSlotNow": "Teraz",
   "deskSlotHelp": "Pomoc",
-  "deskSlotOffline": "Tryb offline",
+  "deskSlotOffline": "Offline",
   "deskSlotOfflineDetail": "nic nie jest wysyłane ani odbierane",
   "deskSlotScanning": "Skanowanie łańcucha",
   "deskSlotScanWaits": "Skanowanie czeka na sieć",
@@ -14,7 +14,7 @@
   "deskSlotPaymentsMoving": "Płatności w toku",
   "deskSlotOf": "{done} z {needed}",
   "deskSlotWaitingBlock": "czeka na blok",
-  "deskSlotRequests": "Nowe żądania",
+  "deskSlotRequests": "Nowe faktury",
   "deskSlotNodeStarting": "Uruchamianie węzła lokalnego",
   "deskSlotNodeSyncing": "Synchronizacja węzła lokalnego",
   "deskSlotOpenAdvanced": "Otwórz ustawienia zaawansowane",

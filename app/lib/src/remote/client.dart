@@ -781,24 +781,22 @@ class RemoteWalletSession implements WalletSession {
   @override
   Future<HttpListenerInfo?> httpListenerStatus() async => null;
 
-  // The push registration is signed on the phone that holds the key.
-  static const WalletError _noPush = WalletError(
-    kind: WalletErrorKind.other,
-    message: 'Push notifications are not offered remotely',
-  );
-
   // Tor runs a process and reaches other computers from the server: not offered here.
   static const WalletError _noTor = WalletError(
     kind: WalletErrorKind.other,
     message: 'Tor is not offered remotely',
   );
 
+  static const WalletError _noDeviceLink = WalletError(
+    kind: WalletErrorKind.other,
+    message: 'Linked devices are not offered remotely',
+  );
+
   @override
-  Future<PushSignature> pushSignature({
-    required String action,
-    required String token,
-    required int timestamp,
-  }) async => throw _noPush;
+  Future<String> signWithAddressKey(List<int> message) async => throw _noDeviceLink;
+
+  @override
+  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async => false;
 
   @override
   Future<String> onionAddress() async => throw _noTor;
@@ -917,6 +915,13 @@ class RemoteWalletSession implements WalletSession {
   });
 
   @override
+  Future<int> minimumConfirmations() => _call(SessionMember.minimumConfirmations, intWire);
+
+  @override
+  Future<void> setMinimumConfirmations(int count) =>
+      _call(SessionMember.setMinimumConfirmations, voidWire, {'count': count});
+
+  @override
   Stream<RefreshProgress> refresh({required BigInt minimumConfirmations}) =>
       _stream(SessionMember.refresh, refreshProgressWire, {
         'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
@@ -1015,6 +1020,10 @@ class RemoteWalletSession implements WalletSession {
       _call(SessionMember.estimateMax, feeEstimateWire, {
         'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
       });
+
+  // Linked devices hold coins in the app that holds the wallet, not over the remote protocol.
+  @override
+  Set<String> heldOutputs = const {};
 
   @override
   Future<List<WalletOutput>> outputs() =>
@@ -1159,6 +1168,10 @@ class RemotePairing implements PairingApi {
 
   @override
   bool get supported => true;
+
+  // The server session words with its own Connection servers setting.
+  @override
+  void setConnectionServers(List<String>? hosts) {}
 
   @override
   Future<List<PairingRecord>> pairings() => _call(SessionMember.pairingList, listOf(pairingRecordWire));
@@ -1326,4 +1339,31 @@ class RemotePairing implements PairingApi {
 
   @override
   Stream<PairingEvent> events() => _session._stream(SessionMember.pairingEvents, pairingEventWire);
+
+  // Linked devices run in the app that holds the wallet, not over the remote protocol.
+  @override
+  bool get privateSupported => false;
+
+  @override
+  Future<List<PairingRecord>> privatePairings() async => const [];
+
+  @override
+  Future<PairingRecord> makePrivateInvite({required String name, required String homeRelay, Duration expiry = privateInviteExpiry}) async =>
+      throw pairingUnsupported('makePrivateInvite');
+
+  @override
+  Future<PairingRecord> acceptPrivateInvite({required String link, required String name}) async =>
+      throw pairingUnsupported('acceptPrivateInvite');
+
+  @override
+  Future<int> collectPrivate({List<String>? only}) async => 0;
+
+  @override
+  Future<void> postPayload({required String id, required List<int> bytes}) async => throw pairingUnsupported('postPayload');
+
+  @override
+  Future<List<PairingPayload>> payloads() async => const [];
+
+  @override
+  Future<void> ackPayloads(List<String> ids) async {}
 }

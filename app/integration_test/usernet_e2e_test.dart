@@ -319,7 +319,7 @@ void main() {
       await _enter(tester, 'Epic address', _cliAddress);
       await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
       await _enter(tester, 'Amount (EPIC)', '0.3');
-      await _tapText(tester, 'Add a note');
+      await _tapText(tester, 'Add a message');
       await _enter(tester, 'Note', _note);
       await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
       final sendButton = find.textContaining(RegExp(r'^Send 0\.3'));
@@ -328,7 +328,7 @@ void main() {
       await _pumpUntil(
         tester,
         find.textContaining(
-          RegExp(r'^(Waiting for their wallet|Sent to the network)'),
+          RegExp(r'^(Waiting for their wallet|Posted to the network)'),
         ),
         timeout: const Duration(minutes: 1),
       );
@@ -386,7 +386,7 @@ void main() {
       expect(phrase.split(' '), hasLength(24));
 
       // Delete the wallet: confirm, type the word, enter the PIN.
-      await _tapText(tester, 'Delete this wallet');
+      await _tapText(tester, 'Delete wallet');
       await _tapText(tester, 'I have written down my recovery phrase');
       await _enter(tester, 'Type "delete" to confirm', 'delete');
       await _tap(tester, find.widgetWithText(FilledButton, 'Delete wallet'));

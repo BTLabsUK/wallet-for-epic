@@ -246,10 +246,11 @@ class ENotice extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
       decoration: BoxDecoration(
-        color: tone == ETone.neutral || tone == ETone.ok ? c.s1 : (tone == ETone.gold ? c.accentFaint : bg),
+        // In progress (info) is not a warning: the neutral panel with a blue icon.
+        color: tone == ETone.neutral || tone == ETone.ok || tone == ETone.info ? c.s1 : (tone == ETone.gold ? c.accentFaint : bg),
         borderRadius: BorderRadius.circular(Rad.sm),
         border: Border.all(
-          color: tone == ETone.neutral || tone == ETone.ok ? c.lineStrong : fg.withValues(alpha: 0.4),
+          color: tone == ETone.neutral || tone == ETone.ok || tone == ETone.info ? c.lineStrong : fg.withValues(alpha: 0.4),
         ),
       ),
       child: Row(
@@ -365,14 +366,34 @@ class EAddress extends StatelessWidget {
     final cut = at > 0 ? at : (onion ? address.length - 6 : address.length);
     final a = address.substring(0, cut);
     final rest = address.substring(cut);
-    final spans = a.length > 14 && !a.startsWith('http')
+    final marked = a.length > 14 && !a.startsWith('http');
+    final keySpans = marked
         ? [
             TextSpan(text: a.substring(0, 6), style: hl),
             TextSpan(text: a.substring(6, a.length - 6)),
             TextSpan(text: a.substring(a.length - 6), style: hl),
-            TextSpan(text: rest, style: base.copyWith(color: c.dim)),
           ]
-        : [TextSpan(text: address)];
+        : [TextSpan(text: a)];
+    final restStyle = base.copyWith(color: c.dim);
+    // When the address needs two lines it breaks only before "@": the server stays whole on
+    // the last line, never "epicca" / "sh.com".
+    final text = LayoutBuilder(
+      builder: (context, box) {
+        final whole = TextSpan(style: base, children: [...keySpans, TextSpan(text: rest, style: restStyle)]);
+        if (!rest.startsWith('@') || !box.maxWidth.isFinite) return SelectableText.rich(whole);
+        final tp = TextPainter(text: whole, textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+        final fits = tp.width <= box.maxWidth;
+        tp.dispose();
+        if (fits) return SelectableText.rich(whole);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText.rich(TextSpan(style: base, children: keySpans)),
+            Text(rest, style: restStyle, softWrap: false, overflow: TextOverflow.fade),
+          ],
+        );
+      },
+    );
     return Container(
       padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x3, Sp.x2, Sp.x3),
       decoration: BoxDecoration(
@@ -382,7 +403,7 @@ class EAddress extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: SelectableText.rich(TextSpan(style: base, children: spans))),
+          Expanded(child: text),
           if (extra != null) ...[SizedBox(width: Sp.x2), extra!],
           if (copy) ...[SizedBox(width: Sp.x2), ECopyButton(text: address, label: copyLabel ?? context.l10n.commonCopy, onCopied: onCopied)],
         ],
@@ -784,7 +805,7 @@ class EInfoHint extends StatefulWidget {
   final String text;
 
   /// With a title the tooltip is a hover card: [icon] and the title on one line, the text at
-  /// a reading width under it (the Tor Network row). The phone's info sheet has the same shape.
+  /// a reading width under it (the Tor network row). The phone's info sheet has the same shape.
   final String? title;
   final IconData? icon;
 
@@ -878,7 +899,8 @@ class EProgress extends StatelessWidget {
         value: value,
         minHeight: 4.u,
         backgroundColor: c.s3,
-        color: c.accent,
+        // Progress is in progress: blue, never the brand gold.
+        color: c.info,
       ),
     );
   }

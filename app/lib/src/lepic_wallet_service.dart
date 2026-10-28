@@ -33,17 +33,50 @@ import 'redact.dart';
 import 'secret_store_api.dart';
 import 'wallet_service.dart';
 
-/// Loads the LEPIC library, which the package's build hook bundles on Android, iOS and x86_64
-/// Linux (`tools/lepic.sh build`). Windows has none (deferred).
+/// Loads the LEPIC library, which the package's build hook bundles on Android, iOS, Linux and
+/// Windows (`tools/lepic.sh build`); macOS gets it from the app's own hook (`hook/build.dart`,
+/// libraries from `tools/build-apple.sh lepic`).
+///
+/// A release build opens the bundled file by its place in the bundle ([bundledLepicLibrary]),
+/// never through flutter_rust_bridge's search, which tries the directory in
+/// `FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR` and a path under the working directory
+/// first, so another file there would be loaded in place of the checked one. Debug and test
+/// runs keep that search, except on iOS and macOS, whose loader finds the framework only by its
+/// full path in the bundle.
 ///
 /// Outside a Flutter bundle (a plain `dart run`, the demo server) the load by name fails, so
 /// those pass [libraryPath], the library file itself, for example
 /// `third_party/lepic-flutter/native/x86_64-unknown-linux-gnu/liblepic_ffi.so`.
 Future<void> initLepic({String? libraryPath}) => lepic.RustLib.init(
-  externalLibrary: libraryPath == null
-      ? null
-      : ExternalLibrary.open(libraryPath),
+  externalLibrary: libraryPath != null
+      ? ExternalLibrary.open(libraryPath)
+      : _releaseBuild || Platform.isIOS || Platform.isMacOS
+      ? ExternalLibrary.open(bundledLepicLibrary())
+      : null,
 );
+
+const bool _releaseBuild = bool.fromEnvironment('dart.vm.product');
+
+/// Where a Flutter bundle keeps the LEPIC library: by name on Android, which looks only in the
+/// app's own native library folder; `lib/` beside the executable on Linux; beside the
+/// executable on Windows; the `lepic_ffi.framework` the build embeds on iOS and macOS, by its
+/// full path in the bundle.
+@visibleForTesting
+String bundledLepicLibrary({String? os, String? executable}) {
+  final system = os ?? Platform.operatingSystem;
+  final exe = executable ?? Platform.resolvedExecutable;
+  final dir = exe.substring(0, max(exe.lastIndexOf('/'), exe.lastIndexOf(r'\')));
+  return switch (system) {
+    'android' => 'liblepic_ffi.so',
+    'linux' => '$dir/lib/liblepic_ffi.so',
+    'windows' => '$dir\\lepic_ffi.dll',
+    // The framework the build embeds: Frameworks/ at the bundle's top on iOS, beside MacOS/
+    // in Contents on macOS.
+    'ios' => '$dir/Frameworks/lepic_ffi.framework/lepic_ffi',
+    'macos' => '${dir.substring(0, dir.lastIndexOf('/'))}/Frameworks/lepic_ffi.framework/lepic_ffi',
+    _ => 'lepic_ffi.framework/lepic_ffi',
+  };
+}
 
 /// LEPIC info lines that come on a timer and say nothing new (the refresh every minute was
 /// a third of a support log): logged as debug, so only Detailed logging keeps them.
@@ -104,7 +137,9 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.sealedForAnotherWallet ||
     lepic.WalletErrorKind.sealedUnopenable ||
     lepic.WalletErrorKind.pairingWordsNotFound ||
-    lepic.WalletErrorKind.invalidPairingWords => WalletErrorKind.pairingFailed,
+    lepic.WalletErrorKind.invalidPairingWords ||
+    // A device link scanned in the contact pairing flow, or a contact invite in Link a device.
+    lepic.WalletErrorKind.wrongPairingClass => WalletErrorKind.pairingFailed,
     // A contact that is not in the state the call needs; the screens check it first.
     lepic.WalletErrorKind.invalidContactName ||
     lepic.WalletErrorKind.contactNotFound ||
@@ -131,6 +166,7 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.chainBusy => WalletErrorKind.chainBusy,
     lepic.WalletErrorKind.walletBusy => WalletErrorKind.walletBusy,
     lepic.WalletErrorKind.paymentExpired => WalletErrorKind.paymentExpired,
+    lepic.WalletErrorKind.inputsSpentElsewhere => WalletErrorKind.inputsSpentElsewhere,
     lepic.WalletErrorKind.notUrCode => WalletErrorKind.notQrSlate,
     lepic.WalletErrorKind.foreignUrCode => WalletErrorKind.foreignQrCode,
     lepic.WalletErrorKind.mixedUrCodes => WalletErrorKind.mixedQrCodes,
@@ -374,14 +410,17 @@ String? lepicListenerBounce(lepic.ListenerEvent e) =>
 /// LEPIC's view of a peer as the app's.
 /// The app's send options as LEPIC's. Strategy All spends every output, a consolidating
 /// send, so its change is always one output, whatever count it was given.
-lepic.SendOptions lepicSendOptions(SendOptions o) => switch (o.strategy) {
+/// [exclude]: commitments no coin selection may take (coins another linked device holds).
+lepic.SendOptions lepicSendOptions(SendOptions o, {Set<String> exclude = const {}}) => switch (o.strategy) {
   SelectionStrategy.smallest => lepic.SendOptions(
     strategy: lepic.SelectionStrategy.smallest,
     changeOutputs: o.changeOutputs,
+    excludeOutputs: exclude.isEmpty ? const [] : [...exclude],
   ),
-  SelectionStrategy.all => const lepic.SendOptions(
+  SelectionStrategy.all => lepic.SendOptions(
     strategy: lepic.SelectionStrategy.all,
     changeOutputs: 1,
+    excludeOutputs: exclude.isEmpty ? const [] : [...exclude],
   ),
 };
 
@@ -601,6 +640,11 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, String? 
     numOutputs: imported?.outputCount ?? 0,
     kernelExcess: d.kernelExcess,
     outputCommits: d.outputCommits,
+    // A row for coins another wallet on this phrase spent or received: confirmed, no fee, no
+    // counterparty; the direction picks sent or received.
+    origin: d.origin == lepic.TxOrigin.otherWallet ? TxOrigin.otherWallet : TxOrigin.thisWallet,
+    spentCommits: d.spentCommits,
+    unverified: d.unverified,
     counterparty: d.counterparty,
     transport: d.transport,
     messages: lepicMessages(d.messages),
@@ -1253,10 +1297,29 @@ class LepicWalletSession implements WalletSession {
   /// and amount match.
   BigInt? _maxAmount;
 
-  static const _sendAll = lepic.SendOptions(
+  /// Send-all: every coin but the [heldOutputs] into one change output.
+  lepic.SendOptions get _sendAll => lepic.SendOptions(
     strategy: lepic.SelectionStrategy.all,
     changeOutputs: 1,
+    excludeOutputs: heldOutputs.isEmpty ? const [] : [...heldOutputs],
   );
+
+  // Every call that chooses coins passes [heldOutputs] to LEPIC: sends through [_optionsFor] or
+  // [estimateMax], invoice payments and request files through [_heldOnly]; a non-empty set turns
+  // LEPIC's default, null, into the standard options with the exclusion. Split and Consolidate
+  // take no exclusion in LEPIC, so they wait while any coin is held ([_noneHeld]).
+  @override
+  Set<String> heldOutputs = const {};
+
+  /// LEPIC's default options, or the standard ones without the [heldOutputs].
+  lepic.SendOptions? get _heldOnly =>
+      heldOutputs.isEmpty ? null : lepicSendOptions(const SendOptions(), exclude: heldOutputs);
+
+  /// Split and Consolidate spend every spendable coin: refused while another device holds some.
+  void _noneHeld(String what) {
+    if (heldOutputs.isEmpty) return;
+    throw WalletError(kind: WalletErrorKind.walletBusy, message: '$what waits: coins are held by a linked device');
+  }
 
   /// The caller's [options] when given. Else send-all when [amount] is still the wallet's
   /// maximum, checked again now: a max remembered from before the balance changed must not
@@ -1266,14 +1329,15 @@ class LepicWalletSession implements WalletSession {
     BigInt minimumConfirmations, [
     SendOptions? options,
   ]) async {
-    if (options != null) return lepicSendOptions(options);
-    if (_maxAmount == null || amount != _maxAmount) return null;
+    if (options != null) return lepicSendOptions(options, exclude: heldOutputs);
+    final standard = heldOutputs.isEmpty ? null : lepicSendOptions(const SendOptions(), exclude: heldOutputs);
+    if (_maxAmount == null || amount != _maxAmount) return standard;
     final now = await _wallet.estimateMax(
       minimumConfirmations: minimumConfirmations,
       options: _sendAll,
     );
     _maxAmount = now.amount;
-    return now.amount == amount ? _sendAll : null;
+    return now.amount == amount ? _sendAll : standard;
   }
 
   @override
@@ -1333,49 +1397,53 @@ class LepicWalletSession implements WalletSession {
   Future<FeeEstimate> estimateSplit({
     required int outputs,
     required BigInt minimumConfirmations,
-  }) => _nodeGuard('split estimate', 
-    () async => lepicFeeEstimate(
+  }) => _nodeGuard('split estimate', () async {
+    _noneHeld('split');
+    return lepicFeeEstimate(
       await _wallet.estimateSplit(
         outputs: outputs,
         minimumConfirmations: minimumConfirmations,
       ),
-    ),
-  );
+    );
+  });
 
   @override
   Future<SelfSentTx> splitOutputs({
     required int outputs,
     required BigInt minimumConfirmations,
-  }) => _nodeGuard('split', 
-    () async => lepicSelfSentTx(
+  }) => _nodeGuard('split', () async {
+    _noneHeld('split');
+    return lepicSelfSentTx(
       await _wallet.splitOutputs(
         outputs: outputs,
         minimumConfirmations: minimumConfirmations,
       ),
-    ),
-  );
+    );
+  });
 
   @override
   Future<FeeEstimate> estimateConsolidate({
     required BigInt minimumConfirmations,
-  }) => _nodeGuard('consolidate estimate', 
-    () async => lepicFeeEstimate(
+  }) => _nodeGuard('consolidate estimate', () async {
+    _noneHeld('consolidate');
+    return lepicFeeEstimate(
       await _wallet.estimateConsolidate(
         minimumConfirmations: minimumConfirmations,
       ),
-    ),
-  );
+    );
+  });
 
   @override
   Future<SelfSentTx> consolidateOutputs({
     required BigInt minimumConfirmations,
-  }) => _nodeGuard('consolidate', 
-    () async => lepicSelfSentTx(
+  }) => _nodeGuard('consolidate', () async {
+    _noneHeld('consolidate');
+    return lepicSelfSentTx(
       await _wallet.consolidateOutputs(
         minimumConfirmations: minimumConfirmations,
       ),
-    ),
-  );
+    );
+  });
 
   @override
   Future<void> setServers({required WalletConfig config}) => _guard(() async {
@@ -1406,14 +1474,15 @@ class LepicWalletSession implements WalletSession {
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
-  }) => _nodeGuard('spend to self', 
-    () async => lepicSelfSentTx(
+  }) => _nodeGuard('spend to self', () async {
+    if (commitments.any(heldOutputs.contains)) _noneHeld('spend to self');
+    return lepicSelfSentTx(
       await _wallet.spendOutputsToSelf(
         commitments: commitments,
         minimumConfirmations: minimumConfirmations,
       ),
-    ),
-  );
+    );
+  });
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) =>
@@ -1548,18 +1617,11 @@ class LepicWalletSession implements WalletSession {
   }
 
   @override
-  Future<PushSignature> pushSignature({
-    required String action,
-    required String token,
-    required int timestamp,
-  }) => _guard(() async {
-    final signed = await _wallet.pushSignature(
-      action: action,
-      token: token,
-      timestamp: BigInt.from(timestamp),
-    );
-    return PushSignature(address: signed.address, signature: signed.signature);
-  });
+  Future<String> signWithAddressKey(List<int> message) => _guard(() => _wallet.signWithAddressKey(message: message));
+
+  @override
+  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async =>
+      _guardSync(() => lepic.verifyAddressSignature(publicKey: key, message: message, signature: signature));
 
   @override
   Future<String> onionAddress() => _guard(_wallet.onionAddress);
@@ -1741,6 +1803,16 @@ class LepicWalletSession implements WalletSession {
     return _summary(await _wallet.summary(refresh: refresh));
   });
 
+  @override
+  Future<int> minimumConfirmations() =>
+      _guard(() async => (await _wallet.minimumConfirmations()).toInt());
+
+  /// LEPIC stores the count per wallet, re-splits every balance and emits balance events;
+  /// out of range (1–30) comes back as [WalletErrorKind.invalidArgument].
+  @override
+  Future<void> setMinimumConfirmations(int count) =>
+      _guard(() => _wallet.setMinimumConfirmations(count: BigInt.from(count)));
+
   /// As the old core: with the node out of reach the refresh still ends with the local balances,
   /// marked as not checked with the node, so Home shows them instead of an error.
   @override
@@ -1855,8 +1927,12 @@ class LepicWalletSession implements WalletSession {
 
   @override
   Future<String> exportHistoryCsv() => _guard(() async {
-    final tip = (await _wallet.summary(refresh: false)).lastConfirmedHeight;
-    return _history.csv(await _live(), tip);
+    final summary = await _wallet.summary(refresh: false);
+    return _history.csv(
+      await _live(),
+      summary.lastConfirmedHeight,
+      target: summary.minimumConfirmations.toInt(),
+    );
   });
 
   @override
@@ -2093,6 +2169,7 @@ class LepicWalletSession implements WalletSession {
           slateJson: slateJson,
           amount: amount,
           minimumConfirmations: await _balanceConfirmations(),
+          options: _heldOnly,
         );
         logInfo('invoices', 'request file paid');
         return PaidRequestFile(txId: paid.txId, slateId: paid.slateId, amount: paid.amount, fee: paid.fee, json: paid.json);
@@ -2177,6 +2254,7 @@ class LepicWalletSession implements WalletSession {
       slateId: slateId,
       amount: amount,
       minimumConfirmations: await _balanceConfirmations(),
+      options: _heldOnly,
       relayMode: lepicRelayMode(),
     );
     _deliverOutbox();
@@ -2624,6 +2702,13 @@ class _LepicPairing implements PairingApi {
 
   final StreamController<PairingEvent> _events = StreamController<PairingEvent>.broadcast();
 
+  /// The Connection servers (`host[:port]`) words meet on, or null for LEPIC's built-in list.
+  // ignore: unused_field -- read once LEPIC takes the per-call `meeting_relays` (see makeInvite and openWords)
+  List<String>? _meetingRelays;
+
+  @override
+  void setConnectionServers(List<String>? hosts) => _meetingRelays = hosts == null ? null : List.unmodifiable(hosts);
+
   /// What the engine does not list again: an invite's link and words, the answer to send by
   /// hand, the confirmation of a reply pasted by hand, how a pairing was made.
   final Map<String, String> _inviteLinks = {};
@@ -2675,12 +2760,14 @@ class _LepicPairing implements PairingApi {
 
   List<SasWord> _sas(List<lepic.SasEntry> e) => [for (final w in e) SasWord(w.emoji, w.name)];
 
-  PairingRecord _record(lepic.ContactView c) => PairingRecord(
+  /// [inviter], [inviteLink] and [way] are given for a private pairing (a device link).
+  PairingRecord _record(lepic.ContactView c, {bool? inviter, String? inviteLink, PairingWay? way}) => PairingRecord(
     id: c.contactId,
     state: lepicPairingState(c.state),
-    way: _ways[c.contactId] ?? PairingWay.inPerson,
+    way: way ?? _ways[c.contactId] ?? PairingWay.inPerson,
     // The inviter of a pairing whose answer came by hand: its confirm can be sent again.
-    inviter: _confirmLinks.containsKey(c.contactId),
+    inviter: inviter ?? _confirmLinks.containsKey(c.contactId),
+    inviteLink: inviteLink,
     createdAt: _ms(c.createdAtMs.toInt()),
     name: c.claimedName,
     label: c.label.isEmpty ? null : c.label,
@@ -2803,12 +2890,17 @@ class _LepicPairing implements PairingApi {
     String? label,
     String? contactId,
   }) => _call(() async {
+    // Words meet on the Connection servers (null: LEPIC's built-in list). In Tor only they
+    // wait for tor: the words go to the meeting relays.
+    if (words) checkTorReady('pairing words');
     final invite = await _w.pairingInvite(
       name: name.trim(),
       kind: lepic.ContactKind.person,
       expiry: _expiry(expiry),
       offerWords: words,
       relayMode: lepicRelayMode(),
+      meetingRelays: _meetingRelays,
+      pairingClass: lepic.PairingClass.contact,
     );
     final id = invite.contactId;
     _inviteLinks[id] = invite.link;
@@ -2878,7 +2970,8 @@ class _LepicPairing implements PairingApi {
 
   @override
   Future<PairingInvitePreview> openWords(List<String> words) => _call(() async {
-    final found = await _w.pairingFindWords(words: words, relayMode: lepicRelayMode());
+    checkTorReady('pairing words');
+    final found = await _w.pairingFindWords(words: words, relayMode: lepicRelayMode(), meetingRelays: _meetingRelays);
     await _refuseOwn(found.link, found.preview);
     return _preview(found.link, found.preview);
   }, words: true);
@@ -2904,7 +2997,13 @@ class _LepicPairing implements PairingApi {
     String? contactId,
     bool byHand = false,
   }) => _call(() async {
-    final answer = await _w.pairingAccept(link: token, name: name.trim(), byHand: byHand, relayMode: lepicRelayMode());
+    final answer = await _w.pairingAccept(
+      link: token,
+      name: name.trim(),
+      byHand: byHand,
+      relayMode: lepicRelayMode(),
+      pairingClass: lepic.PairingClass.contact,
+    );
     final id = answer.contactId;
     _replyLinks[id] = answer.replyLink;
     _ways[id] = PairingWay.link;
@@ -2956,6 +3055,7 @@ class _LepicPairing implements PairingApi {
     if (check == PairingCheck.match && _wantsInvoices.remove(id)) {
       await _w.contactSetAllowInvoices(contactId: id, allow: true);
     }
+    if (_privateLinks.containsKey(id) || (await _w.privatePairings()).any((c) => c.contactId == id)) return _privateOf(id);
     return _record(await _w.contact(contactId: id));
   });
 
@@ -3118,7 +3218,12 @@ class _LepicPairing implements PairingApi {
   @override
   Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount}) => _s._nodeGuard('pay sealed request', () async {
     final a = await _call(
-      () async => _w.sealedPay(text: text.trim(), amount: amount, minimumConfirmations: await _s._balanceConfirmations()),
+      () async => _w.sealedPay(
+        text: text.trim(),
+        amount: amount,
+        minimumConfirmations: await _s._balanceConfirmations(),
+        options: _s._heldOnly,
+      ),
     );
     logInfo('invoices', 'sealed request paid');
     return PaidSealedRequest(
@@ -3188,6 +3293,95 @@ class _LepicPairing implements PairingApi {
     _s._watchEvents();
     return _events.stream;
   }
+
+  // Private pairings (linked devices): LEPIC's private class, never listed with the contacts.
+
+  /// Private invites this run made, by id: their link for the QR, and that this side invited.
+  final Map<String, String> _privateLinks = {};
+
+  @override
+  bool get privateSupported => true;
+
+  PairingRecord _privateRecord(lepic.ContactView c) =>
+      _record(c, inviter: _privateLinks.containsKey(c.contactId), inviteLink: _privateLinks[c.contactId], way: PairingWay.link);
+
+  @override
+  Future<List<PairingRecord>> privatePairings() => _call(() async {
+    final all = [for (final c in await _w.privatePairings()) _privateRecord(c)];
+    return all.reversed.toList();
+  });
+
+  Future<PairingRecord> _privateOf(String id) async {
+    for (final c in await _w.privatePairings()) {
+      if (c.contactId == id) return _privateRecord(c);
+    }
+    throw pairingError(PairingFailure.notFound);
+  }
+
+  @override
+  Future<PairingRecord> makePrivateInvite({required String name, required String homeRelay, Duration expiry = privateInviteExpiry}) =>
+      _call(() async {
+        // The shortest expiry LEPIC offers; the link flow itself gives up after [expiry].
+        final invite = await _w.pairingInvite(
+          name: name.trim(),
+          kind: lepic.ContactKind.person,
+          expiry: lepic.InviteExpiry.oneHour,
+          offerWords: false,
+          relayMode: lepicRelayMode(),
+          homeRelay: homeRelay,
+          pairingClass: lepic.PairingClass.private,
+        );
+        _privateLinks[invite.contactId] = invite.link;
+        return _privateOf(invite.contactId);
+      });
+
+  @override
+  Future<PairingRecord> acceptPrivateInvite({required String link, required String name}) => _call(() async {
+    final answer = await _w.pairingAccept(
+      link: link.trim(),
+      name: name.trim(),
+      byHand: false,
+      relayMode: lepicRelayMode(),
+      pairingClass: lepic.PairingClass.private,
+    );
+    return _privateOf(answer.contactId);
+  });
+
+  @override
+  Future<int> collectPrivate({List<String>? only}) async {
+    if (NetGate.offline || !NetGate.linkedDevices) return 0;
+    _s._watchEvents();
+    try {
+      final ids = only ?? [for (final c in await _w.privatePairings()) c.contactId];
+      if (ids.isEmpty) return 0;
+      final report = await _w.contactsCollect(trigger: lepic.CollectTrigger.foreground, relayMode: lepicRelayMode(), only: ids);
+      try {
+        await _w.contactsOutboxDeliver(relayMode: lepicRelayMode());
+      } on lepic.WalletError catch (error) {
+        logWarn('devices', 'outbox not delivered: ${error.kind.name}');
+      }
+      return report.paired;
+    } on lepic.WalletError catch (error) {
+      logWarn('devices', 'collect failed: ${error.kind.name}');
+      return 0;
+    }
+  }
+
+  @override
+  Future<void> postPayload({required String id, required List<int> bytes}) => _call(() async {
+    await _w.contactPostPayload(contactId: id, payload: Uint8List.fromList(bytes), relayMode: lepicRelayMode());
+  });
+
+  @override
+  Future<List<PairingPayload>> payloads() => _call(() async => [
+    for (final p in await _w.contactPayloads())
+      PairingPayload(id: p.id, pairingId: p.contactId, bytes: p.payload, receivedAt: _ms(p.receivedAtMs.toInt())),
+  ]);
+
+  @override
+  Future<void> ackPayloads(List<String> ids) => _call(() async {
+    if (ids.isNotEmpty) await _w.contactPayloadsAck(ids: ids);
+  });
 
   /// A LEPIC wallet event about a contact, as the app's, or nothing for any other.
   Future<void> onWalletEvent(lepic.WalletEvent e) async {

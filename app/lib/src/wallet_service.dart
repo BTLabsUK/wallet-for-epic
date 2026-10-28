@@ -8,6 +8,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'history/wallet_history.dart';
 import 'models.dart';
 import 'pairing_api.dart';
@@ -305,14 +307,14 @@ abstract interface class WalletSession {
   /// This wallet's onion, `<56 characters>.onion`, known before tor runs.
   Future<String> onionAddress();
 
-  /// Signs a push registration for [token] with the wallet's Epicbox address key. [action] is
-  /// `register` or `unregister`, [timestamp] unix seconds. LEPIC builds the signed text itself
-  /// (`services/push/PROTOCOL.md`), so this can never sign anything else.
-  Future<PushSignature> pushSignature({
-    required String action,
-    required String token,
-    required int timestamp,
-  });
+  /// Signs [message] with the wallet's Epicbox address key (DER hex). LEPIC signs a tagged hash
+  /// that no relay challenge or push text can ever equal. Every device holding this wallet makes
+  /// the same signature, which is how linked devices prove they hold one wallet.
+  Future<String> signWithAddressKey(List<int> message);
+
+  /// Whether [signature] is [signWithAddressKey] of [message] by the wallet whose payments key
+  /// (its Epicbox address without the server) is [key]. False for anything malformed.
+  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature});
 
   /// Starts the wallet's own tor from [torBinary] (the bundled Tor Expert Bundle) and streams
   /// what it does until [stopTor], lock or [dispose]; [libDir] goes on the library path
@@ -394,6 +396,17 @@ abstract interface class WalletSession {
     required bool refresh,
     required BigInt minimumConfirmations,
   });
+
+  /// The confirmations a received or change output needs before the wallet counts it as
+  /// spendable and may spend it: this wallet's stored setting (the core keeps it per wallet,
+  /// 1–30, default [defaultMinimumConfirmations]). [WalletSummary.minimumConfirmations]
+  /// reports the same number.
+  Future<int> minimumConfirmations();
+
+  /// Stores [count] (1–30) as this wallet's minimum confirmations and re-splits the balance
+  /// at once; the next summary reports it. Out of range throws a [WalletError] with
+  /// [WalletErrorKind.invalidArgument].
+  Future<void> setMinimumConfirmations(int count);
 
   /// `summary(refresh: true)` with progress. Percentages never fall; the last event has
   /// [RefreshProgress.summary] set and `percent` 100. A failure ends the stream with the error.
@@ -477,6 +490,12 @@ abstract interface class WalletSession {
 
   /// Largest amount that can be sent now, with its fee.
   Future<FeeEstimate> estimateMax({required BigInt minimumConfirmations});
+
+  /// Coins another linked device is spending (`devices/`, LEPIC `SendOptions.exclude_outputs`):
+  /// every send, estimate and Send all of this session leaves these commitments out until the
+  /// set changes. Empty by default.
+  Set<String> get heldOutputs;
+  set heldOutputs(Set<String> commitments);
 
   // Outputs. A split and a consolidate are normal network transactions to the wallet
   // itself, never through its Epicbox address; each spends every output with
@@ -1030,6 +1049,11 @@ class FakeWalletService implements WalletService {
 
 /// The sealed text [FakeWalletService] hands out for [pin]. Not encryption.
 String fakeSealedPassword(String pin) => 'fake-sealed|$pin';
+
+/// The fakes' stand-in for an address key signature of [message] by the wallet with payments key
+/// [key]: deterministic, and another key never makes it.
+String fakeAddressSignature(String key, List<int> message) =>
+    '${sha256.convert([...utf8.encode('fake-address-signature/$key/'), ...message])}';
 
 /// Scripted open wallet for tests. Mutate the public fields to shape each scenario.
 class FakeWalletSession implements WalletSession {
@@ -1647,21 +1671,14 @@ class FakeWalletSession implements WalletSession {
   /// Holds [sendTor] until completed, as a send that takes a while over Tor.
   Completer<void>? torSendGate;
 
-  /// Every [pushSignature] call, in order.
-  final List<({String action, String token, int timestamp})> pushSignatures = [];
+  /// A deterministic stand-in for the address key's signature: a hash of the payments key of
+  /// [address] and the message, so only a session with the same address makes it.
+  @override
+  Future<String> signWithAddressKey(List<int> message) async => fakeAddressSignature(epicboxKey(address), message);
 
   @override
-  Future<PushSignature> pushSignature({
-    required String action,
-    required String token,
-    required int timestamp,
-  }) async {
-    pushSignatures.add((action: action, token: token, timestamp: timestamp));
-    return PushSignature(
-      address: address,
-      signature: 'sig:$action:$token:$timestamp',
-    );
-  }
+  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async =>
+      signature == fakeAddressSignature(key, message);
 
   @override
   Future<String> onionAddress() async => onion;
@@ -1863,6 +1880,34 @@ class FakeWalletSession implements WalletSession {
     required bool refresh,
     required BigInt minimumConfirmations,
   }) async => summaryValue;
+
+  /// What [setMinimumConfirmations] stored, or the default.
+  int minimumConfirmationsValue = defaultMinimumConfirmations;
+
+  /// Every count [setMinimumConfirmations] was asked to store, in order.
+  final List<int> minimumConfirmationsSets = [];
+
+  /// When set, [setMinimumConfirmations] throws it and stores nothing.
+  Object? setMinimumConfirmationsError;
+
+  /// The count [summaryValue] reports, as LEPIC answers from its stored setting.
+  @override
+  Future<int> minimumConfirmations() async => summaryValue.minimumConfirmations.toInt();
+
+  @override
+  Future<void> setMinimumConfirmations(int count) async {
+    minimumConfirmationsSets.add(count);
+    final error = setMinimumConfirmationsError;
+    if (error != null) throw error;
+    if (count < minMinimumConfirmations || count > maxMinimumConfirmations) {
+      throw const WalletError(
+        kind: WalletErrorKind.invalidArgument,
+        message: 'minimum confirmations must be 1–30',
+      );
+    }
+    minimumConfirmationsValue = count;
+    summaryValue = summaryValue.copyWith(minimumConfirmations: BigInt.from(count));
+  }
 
   /// Percentages [refresh] emits before its last event, which carries [summaryValue].
   List<int> refreshSteps = const [5, 15, 60];
@@ -2225,22 +2270,23 @@ class FakeWalletSession implements WalletSession {
   Future<FeeEstimate> estimateMax({
     required BigInt minimumConfirmations,
   }) async {
-    if (summaryValue.spendable <= fee) {
+    final spendable = summaryValue.spendable - _heldSpendable;
+    if (spendable <= fee) {
       throw const WalletError(
         kind: WalletErrorKind.notEnoughFunds,
         message: 'not enough funds',
       );
     }
     return FeeEstimate(
-      amount: summaryValue.spendable - fee,
+      amount: spendable - fee,
       fee: fee,
-      locked: summaryValue.spendable,
+      locked: spendable,
       inputCount: 1,
     );
   }
 
   void _checkFunds(BigInt amount) {
-    if (amount + fee > summaryValue.spendable) {
+    if (amount + fee > summaryValue.spendable - _heldSpendable) {
       throw const WalletError(
         kind: WalletErrorKind.notEnoughFunds,
         message: 'not enough funds',
@@ -2254,6 +2300,14 @@ class FakeWalletSession implements WalletSession {
 
   /// The wallet's outputs; empty keeps the estimates as they were (fee only).
   List<WalletOutput> outputsValue = [];
+
+  @override
+  Set<String> heldOutputs = const {};
+
+  /// What [heldOutputs] takes from the spendable balance: the held coins among [outputsValue].
+  BigInt get _heldSpendable => outputsValue
+      .where((o) => o.category == OutputCategory.spendable && heldOutputs.contains(o.commitment))
+      .fold(BigInt.zero, (a, o) => a + o.value);
 
   /// What one change or split output past the first adds to [fee].
   BigInt changeOutputFee = BigInt.from(400000);
@@ -2271,7 +2325,7 @@ class FakeWalletSession implements WalletSession {
   Future<List<WalletOutput>> outputs() async => List.unmodifiable(outputsValue);
 
   List<WalletOutput> get _spendableOutputs =>
-      outputsValue.where((o) => o.category == OutputCategory.spendable).toList()
+      outputsValue.where((o) => o.category == OutputCategory.spendable && !heldOutputs.contains(o.commitment)).toList()
         ..sort((a, b) => a.value.compareTo(b.value));
 
   static const WalletError _notEnough = WalletError(
@@ -3104,6 +3158,9 @@ TxEntry fakeTx({
   TxFlow flow = TxFlow.payment,
   int? senderReportedPostedAtUnix,
   String? pairingId,
+  TxOrigin origin = TxOrigin.thisWallet,
+  List<String> spentCommits = const [],
+  bool unverified = false,
 }) {
   final resolvedStatus =
       status ??
@@ -3153,6 +3210,9 @@ TxEntry fakeTx({
     flow: flow,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     pairingId: pairingId,
+    origin: origin,
+    spentCommits: spentCommits,
+    unverified: unverified,
   );
 }
 
@@ -3207,4 +3267,7 @@ TxEntry copyTx(
   datedByBlock: tx.datedByBlock,
   senderReportedPostedAtUnix:
       senderReportedPostedAtUnix ?? tx.senderReportedPostedAtUnix,
+  origin: tx.origin,
+  spentCommits: tx.spentCommits,
+  unverified: tx.unverified,
 );

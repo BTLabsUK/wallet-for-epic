@@ -139,18 +139,18 @@ void main() {
     expect(find.text('Receive when offline'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Check settings'), findsOneWidget);
+    expect(find.text('Review settings'), findsOneWidget);
     expect(find.text('Local node, bundled'), findsOneWidget);
     expect(find.text('node.epiccash.com'), findsOneWidget);
     expect(find.text(mockDataFolder), findsOneWidget);
-    expect(find.textContaining('Save starts the node. The first sync takes hours'), findsOneWidget);
+    expect(find.textContaining('Save starts the node; node.epiccash.com stands in'), findsOneWidget);
     expect(wallet.calls, isEmpty);
     expect(node.calls.where((c) => c.startsWith('start')), isEmpty);
 
     await tester.tap(find.text('Save settings'));
     await tester.pumpAndSettle();
     // Another node left chain data on the mock's computer: the reuse question first.
-    expect(find.text('Chain data found on this computer'), findsOneWidget);
+    expect(find.text('Chain data found'), findsOneWidget);
     await tester.tap(find.text('Download fresh'));
     await tester.tap(find.text('Continue'));
     await tester.pump(const Duration(milliseconds: 100));
@@ -245,7 +245,7 @@ void main() {
   }
 
   Future<void> toReviewAndSave(WidgetTester tester) async {
-    while (find.text('Check settings').evaluate().isEmpty) {
+    while (find.text('Review settings').evaluate().isEmpty) {
       await tester.tap(find.text('Continue'));
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
@@ -280,7 +280,7 @@ void main() {
     await tester.tap(find.text('Local node'));
     await tester.pumpAndSettle();
     await toReviewAndSave(tester);
-    expect(find.text('Chain data found on this computer'), findsOneWidget);
+    expect(find.text('Chain data found'), findsOneWidget);
     expect(node.calls.where((c) => c.startsWith('fallback')), isEmpty, reason: 'nothing answered while the question is open');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

@@ -1,7 +1,7 @@
 {
   "deskSlotNow": "Aktuell",
   "deskSlotHelp": "Hilfe",
-  "deskSlotOffline": "Offline-Modus",
+  "deskSlotOffline": "Offline",
   "deskSlotOfflineDetail": "nichts wird gesendet oder empfangen",
   "deskSlotScanning": "Chain wird durchsucht",
   "deskSlotScanWaits": "Durchsuchen wartet auf das Netzwerk",
@@ -14,7 +14,7 @@
   "deskSlotPaymentsMoving": "Zahlungen bestätigen",
   "deskSlotOf": "{done} von {needed}",
   "deskSlotWaitingBlock": "wartet auf einen Block",
-  "deskSlotRequests": "Neue Anfragen",
+  "deskSlotRequests": "Neue Rechnungen",
   "deskSlotNodeStarting": "Lokaler Node startet",
   "deskSlotNodeSyncing": "Lokaler Node synchronisiert",
   "deskSlotOpenAdvanced": "Erweiterte Einstellungen öffnen",

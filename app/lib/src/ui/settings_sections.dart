@@ -1,8 +1,7 @@
 /// The phone's Settings pages, one per group of the hub (`settings_screen.dart`): Security,
 /// Privacy & network, Wallet, Display and About. Each page is a short list of label-only rows
 /// (an explanation sits behind an info icon, a value or a state on the row's second line), so
-/// a page fits a 360 dp phone without a search. Help & feedback opens Help itself; the
-/// Notifications switch is the last row of Advanced.
+/// a page fits a 360 dp phone without a search. Help & feedback opens Help itself.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,7 +19,9 @@ import '../network.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
+import '../tor_build.dart';
 import '../price.dart';
+import '../devices/phone_devices.dart';
 import '../pairing_providers.dart' show invoicesShownProvider;
 import '../providers.dart';
 import '../restore_scan.dart' show restoreScanProvider;
@@ -32,7 +33,10 @@ import '../updater.dart';
 import '../wallet_service.dart';
 import 'backup_screen.dart';
 import 'common.dart';
+import 'confirmations_row.dart';
 import 'contacts_screen.dart';
+import 'devices/device_parts.dart' show devicesStateLine;
+import 'devices/linked_devices_screen.dart';
 import 'demo_screens.dart' show endDemo;
 import 'info_hint.dart';
 import 'language_flag.dart';
@@ -44,8 +48,8 @@ import 'payment_gate.dart' show pendingEpicboxSends;
 import 'network_status.dart';
 import 'home_parts.dart' show outputsShown;
 import 'outputs_screen.dart';
+import 'pairing/connection_servers_tile.dart';
 import 'pin.dart';
-import 'push_switch.dart';
 import 'restore_screen.dart'
     show RestoreScreen, ScanSlotLine, mainnetFirstDay, mainnetHeightForDate;
 import 'server_picker.dart' show showEpicboxPicker, showNodePicker;
@@ -71,6 +75,9 @@ const String projectRepoUrl = 'https://github.com/BTLabs-EPIC/wallet-for-epic';
 /// to true when they are, and the links come back.
 const bool projectRepoPublic = false;
 const String epicCashUrl = 'https://epiccash.com';
+
+/// The public contact address, shown in Help and About. Never translated.
+const String supportEmail = 'support@btlabs.uk';
 
 
 /// The app version and the core's: the installed package's on Android, else the one this
@@ -106,8 +113,8 @@ final biometricsProvider =
       return (available: available, enabled: enabled);
     });
 
-/// The groups of the Settings hub that open a page of their own. Help & feedback opens Help
-/// and Notifications is a switch on the hub, so neither is here.
+/// The groups of the Settings hub that open a page of their own. Help & feedback opens Help,
+/// so it is not here.
 enum SettingsSection { security, privacyNetwork, wallet, transactions, display, advanced, about }
 
 /// The group's title, on the hub's row and on its page's app bar.
@@ -146,6 +153,7 @@ String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) 
   AdvancedFeature.transactionFiles => l.advTransactionFiles,
   AdvancedFeature.pairing => l.expPairing,
   AdvancedFeature.invoices => l.expInvoices,
+  AdvancedFeature.linkedDevices => l.expLinkedDevices,
 };
 
 /// A network mode's name.
@@ -548,6 +556,12 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
                 ),
           onTap: _showPhrase,
         ),
+      ListTile(
+        leading: const Icon(Icons.lock_clock),
+        title: Text(l.settingsAutoLock),
+        subtitle: Text(autoLockLabel(l, s.autoLockMinutes)),
+        onTap: () => _pickAutoLock(s),
+      ),
       // The demo wallet opens with the demo PIN, filled in; another would lock the visitor
       // out.
       if (!demo)
@@ -563,12 +577,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           value: biometrics!.enabled,
           onChanged: _setBiometrics,
         ),
-      ListTile(
-        leading: const Icon(Icons.lock_clock),
-        title: Text(l.settingsAutoLock),
-        subtitle: Text(autoLockLabel(l, s.autoLockMinutes)),
-        onTap: () => _pickAutoLock(s),
-      ),
       const Divider(height: 24),
       ListTile(
         leading: const Icon(Icons.lock),
@@ -706,13 +714,27 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           subtitle: Text(l.settingsInvoicesSubtitle),
           onTap: () => _push(const InvoiceSettingsScreen()),
         ),
+      // Linked devices (Experimental, on unless turned off): the state line names the device
+      // seen last.
+      if (walletOpen && ref.watch(linkedDevicesOnProvider))
+        ListTile(
+          key: settingsLinkedDevicesKey,
+          leading: const Icon(Icons.devices_outlined),
+          title: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [Text(l.expLinkedDevices), EBadge(l.advExperimental)],
+          ),
+          subtitle: Text(devicesStateLine(l, ref.watch(phoneDevices.devices), ref.watch(clockProvider)())),
+          onTap: () => _push(const LinkedDevicesScreen()),
+        ),
       if (!demo) ...[
         SettingsHeader(l.settingsSectionHistory),
         ListTile(
           leading: const Icon(Icons.upload_file),
           title: TitleWithHint(
             l.settingsExportHistory,
-            hint: '${l.backupFileHolds} ${l.backupFileNoPhrase} ${l.backupFileRestoreOrder}',
+            hint: '${l.backupFileHolds} ${l.backupFileRestoreOrder}',
             icon: Icons.upload_file,
           ),
           onTap: _busy
@@ -811,7 +833,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final payments = s.payments;
     final torAvailable = ref.watch(phoneTorProvider.select(torShown));
     final torOff = ref.watch(phoneTorProvider.select((t) => t.settled && !t.receiving));
-    final t = context.tokens;
     // Send options on shows the defaults; one that is not at its default stays (never hide a
     // choice in use), as Outputs did before they moved here.
     final showDefaults = _txDefaultsShown |=
@@ -820,7 +841,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         !s.splitChange;
     // Link · HTTP works on any phone (this Wi-Fi network); Link · Tor needs Tor, so where the
     // app has none (and the switch is off) there is nothing to turn on.
-    final showTor = _txTorShown |= torAvailable || payments.linkTor;
+    final showTor = _txTorShown |= torBuilt && (torAvailable || payments.linkTor);
     // The phone's Direct methods: QR Payment for everyone, File Transfer behind Advanced ›
     // Transaction files (a phone that has it on keeps the row, so it can still be turned off).
     final phone = ref.watch(phonePaymentsProvider);
@@ -866,13 +887,14 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       await save(payments.withMethod(m, on));
     }
 
+    // The row is the label only; what the method does is behind its info icon.
     Widget methodTile(MethodKind m) {
-      final (line, hint) = switch (m) {
-        MethodKind.epicbox => (l.txEpicboxLine, l.txEpicboxHint),
-        MethodKind.linkHttp => (l.txLinkHttpLine, l.txLinkHttpHint),
-        MethodKind.linkTor => (l.txLinkTorLine, l.txLinkTorHint),
-        MethodKind.directQr => (l.txQrLine, l.txQrHint),
-        MethodKind.directFile => (l.txFileLine, l.txFileHint),
+      final hint = switch (m) {
+        MethodKind.epicbox => l.txEpicboxHint,
+        MethodKind.linkHttp => torBuilt ? l.txLinkHttpHint : l.txLinkHttpHintNoTor,
+        MethodKind.linkTor => l.txLinkTorHint,
+        MethodKind.directQr => l.txQrHint,
+        MethodKind.directFile => l.txFileHint,
       };
       return HintSwitchTile(
         key: txMethodKey(m),
@@ -880,7 +902,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         title: MethodIcons.groupName(l, m),
         sheetTitle: MethodIcons.fullName(l, m),
         hint: hint,
-        subtitle: Text(line),
         value: payments.offers(m),
         onChanged: (on) => set(m, on),
       );
@@ -889,12 +910,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     return [
       SettingsHeader(l.txMethodsHeader),
       for (final f in MethodFamily.values) ...[
-        // Epicbox is a family of one: its row stands alone, its line under the switch.
-        if (f != MethodFamily.epicbox)
-          _MethodFamilyHeader(
-            f,
-            line: f == MethodFamily.link ? l.txFamilyLinkLine : l.txFamilyDirectLine,
-          ),
+        // Epicbox is a family of one: its row stands alone.
+        if (f != MethodFamily.epicbox) _MethodFamilyHeader(f),
         for (final m in MethodKind.values)
           if (m.family == f && shown(m)) ...[
             methodTile(m),
@@ -924,13 +941,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
                   title: Text(startName(m)),
                 ),
             ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(
-            l.txStartNote,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
           ),
         ),
       ],
@@ -1038,7 +1048,11 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [EBadge(l.advExperimental)]),
       ),
-      value: f == AdvancedFeature.pairing ? adv.pairingOn : adv.invoicesOn,
+      value: switch (f) {
+        AdvancedFeature.pairing => adv.pairingOn,
+        AdvancedFeature.invoices => adv.invoicesOn,
+        _ => adv.has(f),
+      },
       onChanged: (on) => _settings.setExperimental(f, on),
     );
     Widget mode(NetworkMode m, String title, String line, {bool enabled = true}) =>
@@ -1050,8 +1064,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           subtitle: Text(line),
         );
     final note = switch (adv.networkMode) {
-      NetworkMode.torOnly => l.advTorOnlyNote,
-      NetworkMode.offline => l.advOfflineNote,
+      NetworkMode.offline => torBuilt ? l.advOfflineNote : l.advOfflineNoteNoTor,
       _ => null,
     };
     return [
@@ -1065,7 +1078,17 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           ),
         ),
       ),
-      SettingsHeader(l.advShowsHeader),
+      SettingsHeader(
+        l.advShowsHeader,
+        // As on the desktop: the way back sits in the section's header.
+        trailing: adv.shownFeatures.isEmpty
+            ? null
+            : TextButton(
+                key: const ValueKey('adv-reset'),
+                onPressed: () => _settings.setAdvanced(adv.withoutShown()),
+                child: Text(l.advReset),
+              ),
+      ),
       feature(AdvancedFeature.outputs, Icons.grain, l.advOutputs, l.advOutputsHint),
       feature(
         AdvancedFeature.technicalDetails,
@@ -1103,7 +1126,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         child: Row(
           children: [
             Expanded(child: SettingsHeader(l.advNetworkHeader)),
-            InfoHint(l.advNetworkHint, title: l.advNetworkHeader, icon: Icons.hub_outlined),
+            InfoHint(torBuilt ? l.advNetworkHint : l.advNetworkHintNoTor, title: l.advNetworkHeader, icon: Icons.hub_outlined),
           ],
         ),
       ),
@@ -1116,13 +1139,15 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         },
         child: Column(
           children: [
-            mode(NetworkMode.standard, l.advModeStandard, l.advModeStandardLine),
-            mode(
-              NetworkMode.torOnly,
-              l.advModeTorOnly,
-              l.advModeTorOnlyLine,
-              enabled: torAvailable,
-            ),
+            mode(NetworkMode.standard, l.advModeStandard, torBuilt ? l.advModeStandardLine : l.advModeStandardLineNoTor),
+            // No Tor only in the build without Tor.
+            if (torBuilt)
+              mode(
+                NetworkMode.torOnly,
+                l.advModeTorOnly,
+                l.advModeTorOnlyLine,
+                enabled: torAvailable,
+              ),
             mode(NetworkMode.offline, l.advModeOffline, l.advModeOfflineLine),
           ],
         ),
@@ -1133,7 +1158,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
             note,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.warn),
+            // Body text, not a warning.
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
           ),
         ),
       // On by default: the one switch here that keeps the simple app working.
@@ -1145,11 +1171,15 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         value: adv.nodeFailover,
         onChanged: _settings.setNodeFailover,
       ),
-      // Experimental, so last: Pairing and Invoices (off by default), then push, nothing
-      // where the phone cannot push.
+      // The wallet's own count, stored in the core: how long received coins wait.
+      const SizedBox(height: 8),
+      SettingsHeader(l.advBalanceHeader),
+      const ConfirmationsRow(),
+      // Experimental, so last: Pairing and Invoices (off by default).
       const SizedBox(height: 8),
       SettingsHeader(l.advExperimental, key: _experimentalKey),
       experimental(AdvancedFeature.pairing, Icons.handshake_outlined, l.expPairing, l.expPairingHint),
+      const ConnectionServersTile(),
       experimental(AdvancedFeature.invoices, Icons.request_quote_outlined, l.expInvoices, l.expInvoicesHint),
       Padding(
         key: const ValueKey('adv-exp-rule'),
@@ -1159,15 +1189,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
         ),
       ),
-      const PushNotificationsTile(),
-      const Divider(height: 24),
-      ListTile(
-        key: const ValueKey('adv-reset'),
-        leading: const Icon(Icons.visibility_off_outlined),
-        title: Text(l.advReset),
-        enabled: adv.shownFeatures.isNotEmpty,
-        onTap: adv.shownFeatures.isEmpty ? null : () => _settings.setAdvanced(adv.withoutShown()),
-      ),
+      // Linked devices stands on its own: it runs the pairing engine for the devices only.
+      experimental(AdvancedFeature.linkedDevices, Icons.devices_outlined, l.expLinkedDevices, l.expLinkedDevicesHint),
     ];
   }
 
@@ -1254,6 +1277,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       // A proper name, the same in every language.
       const LinkTile(title: 'Epic Cash', url: epicCashUrl),
       if (projectRepoPublic) LinkTile(title: l.settingsSourceCode, url: projectRepoUrl),
+      LinkTile(title: l.contactLabel, url: supportEmail, email: true),
     ];
   }
 }
@@ -1294,24 +1318,39 @@ Widget? withTorWay(Widget? subtitle, TorWay way) {
 }
 
 /// A small header over a run of rows on a Settings page.
+/// The Linked devices row on the Wallet page, for tests.
+const Key settingsLinkedDevicesKey = ValueKey('settings-linked-devices');
+
 class SettingsHeader extends StatelessWidget {
-  const SettingsHeader(this.title, {super.key});
+  const SettingsHeader(this.title, {super.key, this.trailing});
 
   final String title;
+
+  /// A small action at the header's end (the desktop's "Hide everything again").
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Neutral, as the desktop's section headers: gold is for the brand and the primary
+    // action only.
+    final text = Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall?.copyWith(color: context.tokens.dim),
+      ),
+    );
+    if (trailing == null) {
+      return Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 4), child: text);
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
-      child: Semantics(
-        header: true,
-        child: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
-        ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
+      child: Row(
+        children: [
+          Expanded(child: text),
+          trailing!,
+        ],
       ),
     );
   }
@@ -1320,10 +1359,9 @@ class SettingsHeader extends StatelessWidget {
 /// A family's subhead inside Payment methods (Settings › Transactions): its glyph and name,
 /// and one line on what the family is, over its methods' switches.
 class _MethodFamilyHeader extends StatelessWidget {
-  const _MethodFamilyHeader(this.family, {required this.line});
+  const _MethodFamilyHeader(this.family);
 
   final MethodFamily family;
-  final String line;
 
   @override
   Widget build(BuildContext context) {
@@ -1351,8 +1389,6 @@ class _MethodFamilyHeader extends StatelessWidget {
                     style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(line, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
               ],
             ),
           ),
@@ -1446,20 +1482,23 @@ void openFlutterLicences(BuildContext context, String? version) {
 
 /// A web link. The app has no browser launcher, so tapping copies the address.
 class LinkTile extends StatelessWidget {
-  const LinkTile({super.key, required this.title, required this.url});
+  const LinkTile({super.key, required this.title, required this.url, this.email = false});
 
   final String title;
   final String url;
+
+  /// [url] is an email address: a mail icon, and the notice says the address was copied.
+  final bool email;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     return ListTile(
-      leading: const Icon(Icons.link),
+      leading: Icon(email ? Icons.mail_outline : Icons.link),
       title: Text(title),
       subtitle: Text(url),
-      trailing: Icon(Icons.copy, semanticLabel: l.settingsCopyLink),
-      onTap: () => copyText(context, url, l.settingsLinkCopied),
+      trailing: Icon(Icons.copy, semanticLabel: email ? l.settingsCopyAddress : l.settingsCopyLink),
+      onTap: () => copyText(context, url, email ? l.settingsAddressCopied : l.settingsLinkCopied),
     );
   }
 }

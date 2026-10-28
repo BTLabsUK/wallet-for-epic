@@ -5,7 +5,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../devices/device_service.dart' show DeviceSyncTrigger;
 import 'api.dart';
+import 'devices_state.dart' show deskDeviceHandleProvider;
 import 'desk_store.dart';
 import 'mock_wallet.dart';
 import 'models.dart';
@@ -228,6 +230,19 @@ class DeskController extends Notifier<DeskState> {
     }
   }
 
+  /// Reads the balance and the rows again, without asking the node: linked devices changed what
+  /// they show (a payment of the other device, coins it holds).
+  Future<void> reloadWallet() async {
+    if (_changes == null) return;
+    try {
+      final balance = await api.balance();
+      final txs = await api.transactions();
+      if (_changes != null) state = state.copyWith(balance: balance, txs: txs);
+    } on Object {
+      // Locked meanwhile.
+    }
+  }
+
   /// Loads everything; called after unlock and by Refresh.
   Future<void> refresh() async {
     final a = api;
@@ -262,6 +277,9 @@ class DeskController extends Notifier<DeskState> {
   /// Refresh (Overview, Activity): asks the node now, then reloads everything. Rethrows why the
   /// node could not be asked; the lists are reloaded either way.
   Future<void> syncNow() async {
+    // The other devices are read at the same time, not after the node.
+    final devices = ref.read(deskDeviceHandleProvider).service;
+    if (devices != null) unawaited(devices.sync(DeviceSyncTrigger.refresh));
     try {
       await api.syncNow();
     } finally {
@@ -405,7 +423,15 @@ class DeskController extends Notifier<DeskState> {
   int get sending => ref.read(deskSendingProvider);
 
   Future<SendResult> send(SendRequest r) async {
-    final result = await ref.read(deskSendingProvider.notifier).during(() => api.send(r));
+    // One read of the other devices before coins are chosen (at most 3 s): what they hold is left out.
+    final devices = ref.read(deskDeviceHandleProvider).service;
+    // Counted from here on, so a Quit waits for it (the read of the other devices is part of it).
+    final result = await ref.read(deskSendingProvider.notifier).during(() async {
+      await devices?.beforeSend();
+      return api.send(r);
+    });
+    // The other devices hear of it at once, not at the next tick.
+    if (devices != null) unawaited(devices.announceNow());
     // The lists catch up; a failure here does not change what happened to the payment.
     try {
       final txs = await api.transactions();
@@ -421,6 +447,15 @@ class DeskController extends Notifier<DeskState> {
     await api.resendTx(id);
     final txs = await api.transactions();
     state = state.copyWith(txs: txs);
+  }
+
+  /// Stores the open wallet's minimum confirmations and takes the balance and payments counted
+  /// with it at once (Overview re-splits without waiting for the next sync).
+  Future<void> setMinConfirmations(int count) async {
+    await api.setMinimumConfirmations(count);
+    final balance = await api.balance();
+    final txs = await api.transactions();
+    state = state.copyWith(balance: balance, txs: txs);
   }
 
   Future<void> repostTx(int id) async {
@@ -449,18 +484,21 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(txs: txs);
   }
 
-  /// The contact's id as stored.
+  /// The contact's id as stored. The rows are read again: a payment to one of its addresses
+  /// takes its name.
   Future<String> saveContact(Contact c) async {
     final id = await api.saveContact(c);
     final contacts = await api.contacts();
-    state = state.copyWith(contacts: contacts);
+    final txs = state.txs == null ? null : await api.transactions();
+    state = state.copyWith(contacts: contacts, txs: txs);
     return id;
   }
 
   Future<void> deleteContact(String id) async {
     await api.deleteContact(id);
     final contacts = await api.contacts();
-    state = state.copyWith(contacts: contacts);
+    final txs = state.txs == null ? null : await api.transactions();
+    state = state.copyWith(contacts: contacts, txs: txs);
   }
 
   /// Saves [contacts] (an import: new ones with an empty id, saved ones with what they gain)
@@ -506,6 +544,30 @@ class DeskOutputPrefs extends AsyncNotifier<OutputPrefs> {
 }
 
 final deskOutputPrefsProvider = AsyncNotifierProvider<DeskOutputPrefs, OutputPrefs>(DeskOutputPrefs.new);
+
+/// The open wallet's minimum confirmations as the core stores it (Settings › Advanced). Reloads
+/// when another wallet opens or the balance's count moves; [set] shows the new count at once
+/// and goes back to the old one when the core refuses it.
+class DeskMinConfirmationsSetting extends AsyncNotifier<int> {
+  @override
+  Future<int> build() {
+    ref.watch(deskProvider.select((s) => (s.account?.id, s.balance?.minConfirmations)));
+    return ref.read(deskApiProvider).minimumConfirmations();
+  }
+
+  Future<void> set(int count) async {
+    final before = state;
+    state = AsyncData(count);
+    try {
+      await ref.read(deskProvider.notifier).setMinConfirmations(count);
+    } on Object {
+      state = before;
+      rethrow;
+    }
+  }
+}
+
+final deskMinConfirmationsSettingProvider = AsyncNotifierProvider<DeskMinConfirmationsSetting, int>(DeskMinConfirmationsSetting.new);
 
 /// Why the wallet closed by itself (a server change could not reopen it); the app returns to
 /// Unlock and shows it.

@@ -18,6 +18,7 @@ import '../../wallet_service.dart';
 import '../../pairing_text.dart';
 import '../../phone_tor.dart' show epicboxOverTorProvider;
 import '../../slate_files.dart';
+import '../../tor_build.dart';
 import '../../updater.dart' show updateProvider;
 import '../common.dart';
 import '../theme/tokens.dart';
@@ -53,6 +54,7 @@ Future<void> openPairingLink(
   String pasted, {
   Contact? contact,
   bool replace = false,
+  bool byCamera = false,
 }) async {
   final kind = pairingLinkKind(pasted);
   if (kind == null) return;
@@ -100,7 +102,7 @@ Future<void> openPairingLink(
         await show(CheckWordsScreen(pairingId: record.id));
       case PairingLinkKind.card:
         // Their code was scanned first: show this phone's, and the pairing follows.
-        await show(InPersonScreen(contact: contact, scanned: text));
+        await show(InPersonScreen(contact: contact, scanned: text, scannedByCamera: byCamera));
     }
   } catch (error) {
     final failure = pairingFailureOf(error);
@@ -687,8 +689,8 @@ class _PairFinishScreenState extends ConsumerState<PairFinishScreen> {
     );
     // Once it is sent, the words are the main step.
     final check = _shared
-        ? FilledButton(key: finishCheckKey, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _check, child: Text(l.sasTitle))
-        : OutlinedButton(key: finishCheckKey, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _check, child: Text(l.sasTitle));
+        ? FilledButton(key: finishCheckKey, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _check, child: Text(l.noticeCheckWords))
+        : OutlinedButton(key: finishCheckKey, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _check, child: Text(l.noticeCheckWords));
     return SlotScaffold(
       appBar: AppBar(title: Text(l.pairWayMessage)),
       body: ScreenBody(
@@ -865,7 +867,8 @@ class PairingOutcomeScreen extends ConsumerWidget {
           Expanded(child: close),
         ],
       ),
-      PairingFailure.newerVersion => Row(
+      // No in-app updates in the build without Tor: Close alone.
+      PairingFailure.newerVersion when inAppUpdates => Row(
         children: [
           Expanded(
             child: OutlinedButton(

@@ -32,6 +32,7 @@ import 'package:epic_wallet/src/ui/net_block.dart' show netBlockNoteKey, offline
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -486,7 +487,7 @@ void main() {
       // Back to an address method: the form again.
       await _tap(tester, _segment('Epicbox'));
       expect(find.widgetWithText(TextField, 'To'), findsOneWidget);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('the ? beside the shape opens help on the address kinds', (
       tester,
@@ -545,7 +546,7 @@ void main() {
       // Never a silent refusal: the note names the method that is off.
       expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Link · HTTP on, Link · Tor off: an http address goes, an onion waits with its reason', (tester) async {
       final h = _Harness();
@@ -558,7 +559,7 @@ void main() {
       await _enter(tester, 'To', _onion);
       expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('a saved contact with only an address whose method is off is named, with the way to Settings', (tester) async {
       final h = _Harness();
@@ -576,7 +577,7 @@ void main() {
       await _tap(tester, find.text(line));
       expect(find.byType(SettingsSectionScreen), findsOneWidget);
       expect(h.session.torSends, isEmpty);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Send opens on the default method', (tester) async {
       final h = _Harness();
@@ -748,7 +749,7 @@ void main() {
       expect(_toText(tester), _onion);
       expect(find.text('Link · Tor is off in Settings › Transactions.'), findsOneWidget);
       expect(find.textContaining('has only'), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('picks by method: a code with an Epicbox and an onion address fills the one that is on (qa-next)', (tester) async {
       String? clip = 'epic:$_bob?method=direct&direct=http://$_onion';
@@ -769,7 +770,7 @@ void main() {
       await _tap(tester, find.text('Paste'));
       expect(_toText(tester), _onion);
       expect(_method(tester), TransferMethod.direct);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('an onion contact picked moves it to Link', (tester) async {
       final h = _Harness();
@@ -818,7 +819,7 @@ void main() {
           );
           expect(tester.widget<FilledButton>(_continue).onPressed, isNull, reason: address);
         }
-      },
+      }, skip: !torBuilt,
     );
 
     testWidgets('choosing a method by hand never clears the field', (
@@ -842,7 +843,7 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
+    }, skip: !torBuilt);
   });
 
   group('HTTP send', () {
@@ -879,8 +880,8 @@ void main() {
       await _tap(tester, find.text('Send 1 EPIC'));
       expect(
         find.text(
-          'Their wallet was not reached. The amount is on hold until you cancel '
-          'it, or for at most 1 day.',
+          'Their wallet was not reached. The amount stays locked until you cancel '
+          'it, or for up to 1 day.',
         ),
         findsOneWidget,
       );
@@ -952,7 +953,7 @@ void main() {
         find.text('Cannot be cancelled once their wallet accepts it.'),
         findsOneWidget,
       );
-    });
+    }, skip: !torBuilt);
   });
 
   group('the Tor switch', () {
@@ -964,11 +965,11 @@ void main() {
         await _enter(tester, 'To', _onion);
         expect(_method(tester), TransferMethod.direct);
         expect(find.byKey(sendTorNoticeKey), findsOneWidget);
-        expect(find.text('Needs Tor.'), findsOneWidget);
+        expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
         // Continue goes on to the amount, where Review waits for Tor.
         await _tap(tester, _continue);
         await _enter(tester, 'Amount (EPIC)', '1');
-        expect(find.text('Needs Tor.'), findsOneWidget);
+        expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
         expect(
           tester.widget<FilledButton>(_continue).onPressed,
           isNull,
@@ -991,13 +992,13 @@ void main() {
               .onPressed,
           isNull,
         );
-        expect(find.text('Needs Tor.'), findsNothing);
+        expect(find.text('Link · Tor needs Tor.'), findsNothing);
         await h.emit(tester, TorEventKind.ready);
         expect(tester.widget<FilledButton>(_continue).onPressed, isNotNull);
         await _tap(tester, _continue);
         expect(find.text('Review'), findsOneWidget);
         expect(h.session.torSends, isEmpty);
-      },
+      }, skip: !torBuilt,
     );
 
     testWidgets('Tor not connected: Retry and Turn Tor off; nothing goes', (
@@ -1017,7 +1018,7 @@ void main() {
       await _tap(tester, find.byKey(sendTurnOffTorKey));
       expect(h.container.read(phoneTorProvider).receiving, isFalse);
       expect(find.text('Tor is not connected.'), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Tor on: Epicbox Over Tor, http Not over Tor, onion Over Tor', (
       tester,
@@ -1041,7 +1042,7 @@ void main() {
       await _enter(tester, 'To', _https);
       await h.toReview(tester, _https);
       expect(_reviewMethod('Link · HTTP · Not over Tor'), findsOneWidget);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Tor on: an Epicbox review says Over Tor', (tester) async {
       final h = _Harness();
@@ -1049,7 +1050,7 @@ void main() {
       await h.torOn(tester);
       await h.toReview(tester, _bob);
       expect(_reviewMethod('Epicbox · Over Tor'), findsOneWidget);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('with Tor off there are no Tor tags', (tester) async {
       final h = _Harness();
@@ -1064,7 +1065,7 @@ void main() {
   group('network modes', () {
     const offline = AdvancedPrefs(networkMode: NetworkMode.offline);
     const torOnly = AdvancedPrefs(networkMode: NetworkMode.torOnly);
-    Finder makeFile() => find.widgetWithText(FilledButton, 'Make payment file');
+    Finder makeFile() => find.widgetWithText(FilledButton, 'Make transaction file');
 
     testWidgets('Standard: Continue works and no reason shows', (tester) async {
       final h = _Harness();
@@ -1081,12 +1082,12 @@ void main() {
       await h.pump(tester, advanced: offline);
       await _enter(tester, 'To', _bob);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNull);
-      expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
+      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
       // File asks the node in use, a public one too: it runs, with the note (a warning).
       await _tap(tester, _segment('Direct · File'));
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
-      expect(find.text('Offline mode is on in Advanced.'), findsNothing);
+      expect(find.text('Offline is on in Advanced.'), findsNothing);
       expect(find.byKey(offlineNodeNoteKey), findsOneWidget);
       expect(find.text('Uses the node'), findsOneWidget);
       await _tap(tester, find.byKey(offlineNodeNoteKey));
@@ -1110,7 +1111,7 @@ void main() {
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
       await _tap(tester, makeFile());
-      expect(find.text('Open their reply'), findsOneWidget);
+      expect(find.text('Open response file'), findsOneWidget);
       expect(find.byKey(offlineNoPeersKey), findsOneWidget);
       expect(find.text('Your node has no peers: the payment waits in its pool until it reconnects.'), findsOneWidget);
     });
@@ -1120,7 +1121,7 @@ void main() {
       await h.pump(tester, advanced: offline, payments: _directOn);
       await _enter(tester, 'To', _onion);
       expect(find.byKey(sendTurnOnTorKey), findsNothing);
-      expect(find.text('Offline mode is on in Advanced.'), findsOneWidget);
+      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
     });
 
     testWidgets('Offline with a public node: File runs with the node note; no peers line (that is the local node\'s)', (tester) async {
@@ -1145,7 +1146,7 @@ void main() {
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(tester.widget<FilledButton>(makeFile()).onPressed, isNotNull);
       expect(find.text('Waiting for Tor.'), findsNothing);
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Epicbox off: Continue waits with the reason; a saved contact is named as Epicbox-only', (tester) async {
       final h = _Harness();
@@ -1182,7 +1183,7 @@ void main() {
       await _enter(tester, 'To', _bob);
       expect(tester.widget<FilledButton>(_continue).onPressed, isNotNull);
       expect(find.byKey(netBlockNoteKey), findsNothing);
-    });
+    }, skip: !torBuilt);
   });
 
   group('details', () {
@@ -1228,7 +1229,7 @@ void main() {
         payments: _directOn,
       );
       expect(find.text('Share it to get paid.'), findsOneWidget);
-      expect(find.text('Works with the wallet closed.'), findsOneWidget);
+      expect(find.text('Senders can pay while this wallet is closed.'), findsOneWidget);
       // The caption under the address went for room.
       expect(
         find.text(
@@ -1253,9 +1254,9 @@ void main() {
       await _tap(tester, find.text('Link'));
       expect(find.text('Straight to this wallet.'), findsOneWidget);
       expect(find.text('Works while the app is open.'), findsOneWidget);
-      expect(find.text('Link · Tor receiving needs Tor.'), findsOneWidget);
+      expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
       expect(
-        find.text('Senders use the Epicbox address meanwhile.'),
+        find.text('Meanwhile, share the Epicbox address.'),
         findsOneWidget,
       );
       expect(find.byKey(receiveTorAddressKey), findsNothing);
@@ -1280,14 +1281,14 @@ void main() {
         find.text('Works with no connection between the wallets.'),
         findsOneWidget,
       );
-    });
+    }, skip: !torBuilt);
 
     testWidgets('Epicbox with Tor on: the strip adds Over Tor', (tester) async {
       final h = _Harness();
       await h.pump(tester, body: const ReceiveView(), height: 3600);
       await h.torOn(tester);
-      expect(find.text('Works with the wallet closed. Over Tor.'), findsOneWidget);
-    });
+      expect(find.text('Senders can pay while this wallet is closed. Over Tor.'), findsOneWidget);
+    }, skip: !torBuilt);
 
     testWidgets('receiving help opens the Receive topic', (
       tester,
@@ -1303,7 +1304,7 @@ void main() {
 
   group('sealed files (SPEC 2.9)', () {
     final l = lookupAppLocalizations(const Locale('en'));
-    Finder makeFile() => find.widgetWithText(FilledButton, 'Make payment file');
+    Finder makeFile() => find.widgetWithText(FilledButton, 'Make transaction file');
 
     /// Bob as a paired, verified contact whose wallet opens sealed files.
     PairingRecord pairBob(_Harness h, {SealMode seal = SealMode.on, Duration quiet = const Duration(days: 1)}) {

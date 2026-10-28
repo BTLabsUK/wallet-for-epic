@@ -8,7 +8,6 @@ import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
-import 'package:epic_wallet/src/push.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/ui/common.dart';
@@ -19,7 +18,6 @@ import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,26 +36,6 @@ int _at(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
 class _NoPrice implements PriceSource {
   @override
   Future<double?> price(String currency) async => null;
-}
-
-class _NoPush implements PushPlatform {
-  @override
-  Future<bool> configured() async => false;
-
-  @override
-  Future<bool> start() async => false;
-
-  @override
-  Future<String?> token() async => null;
-
-  @override
-  Future<void> deleteToken() async {}
-
-  @override
-  Stream<String> get tokenRefresh => const Stream.empty();
-
-  @override
-  Stream<RemoteMessage> get foreground => const Stream.empty();
 }
 
 class _OpenSession extends SessionNotifier {
@@ -127,7 +105,6 @@ Future<ProviderContainer> _pump(
         updatePlatformProvider.overrideWithValue(null),
         priceSourceProvider.overrideWithValue(_NoPrice()),
         qrScannerProvider.overrideWithValue(FakeQrScanner()),
-        pushPlatformProvider.overrideWithValue(_NoPush()),
         historyFilesProvider.overrideWithValue(FakeHistoryFiles()),
         clockProvider.overrideWithValue(() => _now),
         sessionProvider.overrideWith(() => _OpenSession(session)),
@@ -253,22 +230,22 @@ void main() {
       expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '0');
       // Wallet says it in tiles: the 10 locked in sends and the 7.492 confirming.
       for (final (kind, text) in [
-        (BalanceKind.locked, '10'),
-        (BalanceKind.confirming, '7.492'),
+        (BalanceKind.locked, '10.0000'),
+        (BalanceKind.confirming, '7.4920'),
       ]) {
         expect(_inTile(kind, text).hitTestable(), findsOneWidget, reason: text);
       }
       // They stand still, and nothing runs to move them.
-      final at = tester.getRect(_inTile(BalanceKind.locked, '10'));
+      final at = tester.getRect(_inTile(BalanceKind.locked, '10.0000'));
       await tester.pump(const Duration(seconds: 3));
-      expect(tester.getRect(_inTile(BalanceKind.locked, '10')), at);
+      expect(tester.getRect(_inTile(BalanceKind.locked, '10.0000')), at);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
       // The title on Send and Receive agrees: the same 0, and the same words.
       for (final tab in [l.homeSendButton, l.homeReceiveButton]) {
         await _tab(tester, tab);
         expect(_titleText(tester), startsWith('0'), reason: tab);
-        for (final text in ['10 on hold', '+7.492 coming in']) {
+        for (final text in ['10 locked', '+7.492 coming in']) {
           expect(
             find.descendant(
               of: find.byType(ShellBarTitle),
@@ -303,11 +280,11 @@ void main() {
           (BalanceKind.locked, l.homeTileLocked, _epic(5)),
           (BalanceKind.total, l.homeTileTotal, _epic(26.25)),
         ]);
-        expect(_inTile(BalanceKind.confirming, '2'), findsOneWidget);
+        expect(_inTile(BalanceKind.confirming, '2.0000'), findsOneWidget);
         // Send and Receive keep the two items: 2 confirming and 16 maturing are coming in;
         // the 0.5 not on chain yet is not counted.
         await _tab(tester, l.homeSendButton);
-        for (final text in ['5 on hold', '+18 coming in']) {
+        for (final text in ['5 locked', '+18 coming in']) {
           expect(
             find.descendant(
               of: find.byType(ShellBarTitle),
@@ -341,7 +318,7 @@ void main() {
       expect(find.textContaining('coming in'), findsNothing);
       // Not a Confirming tile either: it waits for the sender, and says so.
       expect(find.byKey(balanceTileKey(BalanceKind.confirming)), findsNothing);
-      expect(_inTile(BalanceKind.waitingSender, '1,000,000'), findsOneWidget);
+      expect(_inTile(BalanceKind.waitingSender, '1,000,000.0000'), findsOneWidget);
       await _tab(tester, l.homeSendButton);
       expect(find.textContaining('coming in'), findsNothing);
       expect(find.textContaining('1,000,000'), findsNothing);
@@ -363,7 +340,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // The tiles grow with the text; the first is whole, the others scroll in.
       expect(
-        _inTile(BalanceKind.confirming, '6.48473625').hitTestable(),
+        _inTile(BalanceKind.confirming, '6.48473').hitTestable(),
         findsOneWidget,
       );
       expect(find.byKey(balanceTileKey(BalanceKind.locked)), findsOneWidget);
@@ -401,7 +378,7 @@ void main() {
         expect(_rowLabel(tester), isNot(contains('received,')));
         expect(find.textContaining(l.txStatusReceived), findsNothing);
         expect(find.textContaining(l.txStatusConfirming(0, 3)), findsOneWidget);
-        expect(_inTile(BalanceKind.confirming, '2.5'), findsOneWidget);
+        expect(_inTile(BalanceKind.confirming, '2.5000'), findsOneWidget);
 
         // The next refresh reaches block 228: three confirmations, both say so.
         session.summaryValue = _summary(

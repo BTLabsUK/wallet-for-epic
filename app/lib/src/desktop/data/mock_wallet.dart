@@ -10,8 +10,11 @@ import 'dart:typed_data';
 
 
 import '../../advanced.dart' show NetworkMode;
+import '../../devices/device_model.dart' show DeviceBook, HoldState;
+import '../../devices/device_service.dart' show DeviceHost;
+import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../network.dart' show EpicboxRelay;
-import '../../models.dart' show PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose;
+import '../../models.dart' show DeviceEnding, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../network_gate.dart';
 import '../../pairing_fake.dart';
 import '../../providers.dart' show defaultMinimumConfirmations;
@@ -30,6 +33,12 @@ import 'models.dart';
 export 'invoices.dart' show InvoiceError, InvoiceProblem;
 
 part 'mock_invoices.dart';
+
+/// The mock wallet's canned output [i] (1 to 24), for a linked device's hold on it.
+String mockCommitment(int i) => '08${List.generate(64, (k) => '0123456789abcdef'[(i * 7 + (i ~/ 16) * (k + 1) + k * 13 + k * k) % 16]).join()}';
+
+/// The mock wallet's payments key, which a [MockPhone] of the same wallet shares.
+const String mockEpicboxKey = _epicboxKey;
 
 const _epicboxKey = 'esWnT8kBf3yXqPZ2r9cLhVd7JmK4uA6gYsN1pQeRtC5vD8xHwF2b';
 
@@ -62,7 +71,11 @@ abstract interface class MockBacked {
 MockDeskWallet? mockBehind(DeskWalletApi api) => api is MockDeskWallet ? api : (api is MockBacked ? (api as MockBacked).mock : null);
 
 class MockDeskWallet implements DeskWalletApi {
-  MockDeskWallet({this.delay = const Duration(milliseconds: 350), this.seedInvoices = true});
+  MockDeskWallet({this.delay = const Duration(milliseconds: 350), this.seedInvoices = true, this.otherWalletRows = false});
+
+  /// Whether the history lists a send from another wallet and a receive by one (the chain check:
+  /// another wallet on this recovery phrase). The tour turns it on; most tests leave it off.
+  final bool otherWalletRows;
 
   /// Whether the history lists the invoices prototype's rows. A new install, with Invoices off,
   /// has none, so the screenshot tours leave them out of the shots that run with it off.
@@ -99,8 +112,12 @@ class MockDeskWallet implements DeskWalletApi {
   ];
 
   late final List<Tx> _txs = [
-    Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: 2, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 2914410),
-    Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: 'send_12.5_a1f9e8d7.slate.json'),
+    if (otherWalletRows) ...[
+      Tx(id: 107, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(35.4), fee: 0, created: _ago(hours: 20), confirmations: 14, height: 2917120, otherWallet: true, confirmedAt: _ago(hours: 20)),
+      Tx(id: 108, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(6.2), fee: 0, created: _ago(days: 2, hours: 3), confirmations: 410, height: 2916580, otherWallet: true, confirmedAt: _ago(days: 2, hours: 3)),
+    ],
+    Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 2914410),
+    Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: 'a1f9e8d7.tx'),
     Tx(id: 37, slateId: 'c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b', direction: TxDirection.sent, state: TxState.posted, method: TxMethod.epicbox, amount: _epic(3.2), fee: _epic(0.006), created: _ago(hours: 5), counterparty: _contacts[4].address, contactName: 'Merchant: Coffee'),
     Tx(id: 36, slateId: 'd4e5f607-1829-43a4-b5c6-d7e8f90a1b2c', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(148.73215), fee: 0, created: _ago(days: 1, hours: 2), confirmations: 1440, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 2913020, kernel: '09a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3', hasProof: true, proofSender: 'esMockSender1KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200011c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011'),
     Tx(id: 35, slateId: 'e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.http, amount: _epic(40), fee: _epic(0.008), created: _ago(days: 2, hours: 6), confirmations: 2810, counterparty: 'http://192.168.1.24:3415', contactName: 'Tom', height: 2911600, kernel: '08b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', hasProof: true, proofSender: 'esMockSender2KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200021c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', label: 'Rent, October', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 2)),
@@ -448,12 +465,15 @@ class MockDeskWallet implements DeskWalletApi {
   Future<Balance> balance() async {
     await _wait(0.3);
     final p = proto;
+    final held = _heldValue();
+    final lunch = _lunchCounted ? _epic(25) : 0;
     return Balance(
-      spendable: _epic(1284.73215) + p.spendDelta,
-      awaitingConfirmation: _epic(25) + p.confirmingDelta,
-      locked: _epic(15.713) + p.lockDelta,
+      spendable: _epic(1284.73215) + lunch + p.spendDelta - held,
+      awaitingConfirmation: _epic(25) - lunch + p.confirmingDelta,
+      locked: _epic(15.713) + p.lockDelta + held,
       awaitingFinalization: _epic(12.5),
       immature: _epic(2),
+      minConfirmations: _minConf,
     );
   }
 
@@ -461,21 +481,107 @@ class MockDeskWallet implements DeskWalletApi {
   Future<List<Tx>> transactions() async {
     await _wait(0.5);
     proto;
-    return List.unmodifiable(seedInvoices ? _txs : _txs.where((t) => t.flow != TxFlow.invoice));
+    final rows = [for (final t in seedInvoices ? _txs : _txs.where((t) => t.flow != TxFlow.invoice)) t.withConfirmationsNeeded(_minConf), ..._deviceTxs()];
+    return List.unmodifiable(rows..sort((a, b) => b.created.compareTo(a.created)));
   }
 
   @override
   Future<List<Output>> outputs() async {
     await _wait(0.5);
-    return _outputs;
+    final held = _heldBy();
+    if (held.isEmpty) return _counted;
+    return [
+      for (final o in _counted)
+        if (o.spendable && held.containsKey(o.commitment))
+          Output(commitment: o.commitment, value: o.value, status: OutputStatus.locked, height: o.height, confirmations: o.confirmations, heldBy: held[o.commitment])
+        else
+          o,
+    ];
   }
+
+  // Linked devices: the book the screens keep, read here as the real adapter reads it.
+  DeviceBook? Function()? _deviceBook;
+
+  @override
+  DeviceHost? deviceHost({required bool Function() online}) => _MockDeviceHost(pairing, online, walletOutputs);
+
+  /// The canned outputs as the core lists them, for linked devices.
+  Future<List<WalletOutput>> walletOutputs() async => [
+    for (final o in _outputs)
+      if (o.status == OutputStatus.unspent || o.status == OutputStatus.locked || o.status == OutputStatus.spent)
+        WalletOutput(
+          commitment: o.commitment,
+          value: BigInt.from(o.value),
+          status: switch (o.status) {
+            OutputStatus.locked => WalletOutputStatus.locked,
+            OutputStatus.spent => WalletOutputStatus.spent,
+            _ => WalletOutputStatus.unspent,
+          },
+          category: o.status == OutputStatus.unspent ? OutputCategory.spendable : null,
+          isCoinbase: false,
+          height: BigInt.from(o.height ?? 0),
+          lockHeight: BigInt.zero,
+          confirmations: BigInt.from(o.confirmations),
+          txId: o.txId,
+        ),
+  ];
+
+  @override
+  void useDevices(DeviceBook? Function()? book) => _deviceBook = book;
+
+  Map<String, String> _heldBy() {
+    final book = _deviceBook?.call();
+    if (book == null) return const {};
+    return {
+      for (final h in book.holds)
+        if (h.state.holds)
+          for (final c in h.commitments) c: book.device(h.deviceId)?.name ?? h.deviceName ?? '',
+    };
+  }
+
+  int _heldValue() {
+    final held = _heldBy();
+    return _outputs.where((o) => o.spendable && held.containsKey(o.commitment)).fold(0, (sum, o) => sum + o.value);
+  }
+
+  /// The other devices' payments as history rows (pending, or spent and in a block).
+  List<Tx> _deviceTxs() {
+    final book = _deviceBook?.call();
+    if (book == null) return const [];
+    return [
+      for (final (i, h) in book.holds.where((h) => h.state.holds || h.state == HoldState.spent || h.state.freed).indexed)
+        Tx(
+          id: -100 - i,
+          slateId: h.slateId,
+          direction: TxDirection.sent,
+          state: h.state == HoldState.spent
+              ? TxState.confirmed
+              : h.state.freed
+              ? TxState.cancelled
+              : (h.state == HoldState.posted ? TxState.posted : TxState.waitingRecipient),
+          method: TxMethod.epicbox,
+          amount: h.amount.toInt(),
+          fee: h.fee?.toInt() ?? 0,
+          created: h.createdAt ?? h.lockedAt,
+          counterparty: h.counterparty,
+          message: h.message,
+          deviceName: book.device(h.deviceId)?.name ?? h.deviceName,
+          deviceEnding: h.ending,
+          deviceWhy: h.ending == DeviceEnding.failed ? h.why : null,
+          key: 'd:${h.deviceId}:${h.slateId}',
+        ),
+    ];
+  }
+
+  /// [_outputs] counted with the wallet's minimum confirmations.
+  List<Output> get _counted => [for (final o in _outputs) o.withConfirmationsNeeded(_minConf)];
 
   late List<Output> _outputs = _cannedOutputs();
 
   List<Output> _cannedOutputs() {
-    String cmt(int i) => '08${List.generate(64, (k) => '0123456789abcdef'[(i * 7 + k * 13 + k * k) % 16]).join()}';
+    final cmt = mockCommitment;
     return [
-      Output(commitment: cmt(1), value: _epic(25), status: OutputStatus.confirming, height: 2914410, confirmations: 2),
+      Output(commitment: cmt(1), value: _epic(25), status: OutputStatus.confirming, height: 2914410, confirmations: _lunchConfirmations),
       Output(commitment: cmt(2), value: _epic(12.5), status: OutputStatus.unconfirmed, awaitingFinalization: true),
       Output(commitment: cmt(3), value: _epic(15.713), status: OutputStatus.locked, height: 2911600, confirmations: 2810),
       Output(commitment: cmt(4), value: _epic(2), status: OutputStatus.immature, height: 2913794, confirmations: 620, lockHeight: 2915234),
@@ -498,7 +604,7 @@ class MockDeskWallet implements DeskWalletApi {
   /// Epic's fee: 0.001 EPIC × (4 × outputs + inputs − 1).
   static int _fee(int inputs, int outputs) => _epic(0.001) * max(1, 4 * outputs + inputs - 1);
 
-  List<Output> get _spendable => _outputs.where((o) => o.spendable).toList()..sort((a, b) => a.value.compareTo(b.value));
+  List<Output> get _spendable => _counted.where((o) => o.spendable).toList()..sort((a, b) => a.value.compareTo(b.value));
 
   @override
   Future<SendEstimate> estimateSend(int amount, {SendOptions? options}) async {
@@ -530,6 +636,29 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   Future<void> saveOutputPrefs(OutputPrefs prefs) async => _prefs = prefs;
+
+  /// The wallet's minimum confirmations ([setMinimumConfirmations]).
+  int _minConf = defaultMinimumConfirmations;
+
+  /// Tests: [setMinimumConfirmations] fails, as a core error would.
+  bool refuseMinConfirmations = false;
+
+  /// The 25 EPIC lunch payment (transaction 39, the first output): in a block, a few
+  /// confirmations in, so a count at or below this makes it spendable.
+  static const _lunchConfirmations = 4;
+  bool get _lunchCounted => _lunchConfirmations >= _minConf;
+
+  @override
+  Future<int> minimumConfirmations() async => _minConf;
+
+  @override
+  Future<void> setMinimumConfirmations(int count) async {
+    await _wait(0.2);
+    if (refuseMinConfirmations) throw DeskError('Could not save the setting');
+    if (count < minMinimumConfirmations || count > maxMinimumConfirmations) throw DeskError('Minimum confirmations must be $minMinimumConfirmations–$maxMinimumConfirmations');
+    _minConf = count;
+    _changes.add(null);
+  }
 
   @override
   Future<void> repostTx(int id) => _wait();
@@ -571,7 +700,7 @@ class MockDeskWallet implements DeskWalletApi {
     final part = total ~/ count;
     _outputs = [
       for (final o in _outputs)
-        o.spendable
+        o.withConfirmationsNeeded(_minConf).spendable
             ? Output(commitment: o.commitment, value: o.value, status: OutputStatus.locked, height: o.height, confirmations: o.confirmations, txId: txId)
             : o,
       for (var i = 0; i < count; i++)
@@ -781,11 +910,24 @@ class MockDeskWallet implements DeskWalletApi {
     _contacts.add(
       Contact(id: id, name: contact.name, epicbox: contact.epicbox, http: contact.http, tor: contact.tor, note: contact.note, favourite: contact.favourite, lastUsed: contact.lastUsed, hasPicture: contact.hasPicture),
     );
+    // A payment to one of its addresses takes its name, as the real wallet's rows do.
+    for (final (i, t) in _txs.indexed) {
+      if (t.pairingId == null && !t.toSelf && t.counterparty != null && contact.addresses.contains(t.counterparty)) _txs[i] = t.withManual(contactName: contact.name);
+    }
     return id;
   }
 
   @override
-  Future<void> deleteContact(String id) async => _contacts.removeWhere((c) => c.id == id);
+  Future<void> deleteContact(String id) async {
+    final gone = _contacts.where((c) => c.id == id).expand((c) => c.addresses).toSet();
+    // The rows first: they are seeded from the book as it was.
+    final txs = _txs;
+    _contacts.removeWhere((c) => c.id == id);
+    // Its payments lose the name, as the real wallet's rows do (a pairing's keep theirs there).
+    for (final (i, t) in txs.indexed) {
+      if (t.contactName != null && t.pairingId == null && gone.contains(t.counterparty)) txs[i] = t.withManual(contactName: null);
+    }
+  }
 
   @override
   Future<void> saveSettings(DeskSettings settings) async {
@@ -1306,4 +1448,38 @@ class MockDeskWallet implements DeskWalletApi {
     if (next.length < 8) throw const DeskError('Use at least 8 characters');
     _remembered.remove(_current);
   }
+}
+
+/// The mock's linked-devices host: the prototype's pairing engine, no coins of its own.
+class _MockDeviceHost implements DeviceHost {
+  _MockDeviceHost(this.pairing, this._online, this._outputs);
+
+  @override
+  final FakePairing pairing;
+  final bool Function() _online;
+  final Future<List<WalletOutput>> Function() _outputs;
+
+  @override
+  bool get online => _online();
+
+  @override
+  Future<String> walletKey() async => _epicboxKey;
+
+  @override
+  Future<String> signProof(List<int> message) async => fakeAddressSignature(_epicboxKey, message);
+
+  @override
+  Future<bool> verifyProof(String key, List<int> message, String signature) async => signature == fakeAddressSignature(key, message);
+
+  @override
+  Future<List<WalletOutput>> outputs() => _outputs();
+
+  @override
+  Future<List<TxEntry>> transactions() async => const [];
+
+  @override
+  Future<int?> tipHeight() async => null;
+
+  @override
+  set heldOutputs(Set<String> commitments) {}
 }

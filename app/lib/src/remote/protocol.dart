@@ -42,6 +42,8 @@ enum SessionMember {
   receiveSlate,
   scan,
   summary,
+  minimumConfirmations,
+  setMinimumConfirmations,
   refresh,
   transactions,
   enrichHistory,
@@ -116,6 +118,21 @@ enum SessionMember {
   pairingEvents,
 }
 
+/// PairingApi members the client answers without the server: linked devices' private
+/// pairings (not offered through the protocol) and the Connection servers, which only apply to a
+/// wallet that pairs in this process.
+const Set<String> localPairingMembers = {
+  'privateSupported',
+  'privatePairings',
+  'makePrivateInvite',
+  'acceptPrivateInvite',
+  'collectPrivate',
+  'postPayload',
+  'payloads',
+  'ackPayloads',
+  'setConnectionServers',
+};
+
 /// Interface members the client answers without the server.
 const Set<String> localServiceMembers = {
   'validateMnemonic',
@@ -133,6 +150,9 @@ const Set<String> localServiceMembers = {
 };
 const Set<String> localSessionMembers = {
   'supportsInvoices',
+  // Linked devices are not offered through the remote protocol: no coins are held here;
+  // answered by the client.
+  'heldOutputs',
   'supportsRequestFiles',
   // Reach other computers or open a port on the server; refused by the client.
   'sendHttp',
@@ -158,8 +178,9 @@ const Set<String> localSessionMembers = {
   'importLegacyHistory',
   // Answered by the client: it cancels the scan stream, and the server stops the scan.
   'cancelScan',
-  // Push notifications are the phone's own; refused by the client.
-  'pushSignature',
+  // Linked devices are the app's own; refused by the client.
+  'signWithAddressKey',
+  'verifyAddressSignature',
 };
 
 /// The largest frame the dispatcher reads, in UTF-8 bytes.

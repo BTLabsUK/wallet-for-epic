@@ -56,7 +56,7 @@ void main() {
     test('the phone and the desktop share the structure and most of the words', () {
       final phone = helpTopics(3, platform: HelpPlatform.phone);
       final desk = helpTopics(3, platform: HelpPlatform.desktop);
-      expect(desk, hasLength(22));
+      expect(desk, hasLength(27));
       // The phone adds "What an address looks like" and keeps every desktop id but the
       // desktop-only folder cleanup.
       expect(phone.map((t) => t.id), containsAll(desk.map((t) => t.id).where((id) => id != HelpId.cleanup)));
@@ -87,7 +87,7 @@ void main() {
       expect(all.toLowerCase(), isNot(contains(' we ')));
       // The owner's Tor rule: one switch, nothing the user chose changes.
       final tor = helpTopics(3, platform: HelpPlatform.phone).firstWhere((t) => t.id == HelpId.tor);
-      expect(tor.bodyText, contains('Settings › Privacy & network › Tor Network'));
+      expect(tor.bodyText, contains('Settings › Privacy & network › Tor network'));
       // The owner: the switch names only what goes over Tor, never what does not.
       expect(tor.bodyText, isNot(contains('Not over Tor')));
       expect(tor.bodyText, contains('same address'));
@@ -125,6 +125,13 @@ void main() {
   });
 
   group('help screen', () {
+    testWidgets('the index ends with the contact address', (tester) async {
+      final h = AppHarness();
+      await h.pump(tester, const HelpScreen());
+      await tester.scrollUntilVisible(find.text('support@btlabs.uk'), 300, scrollable: _list.last);
+      expect(find.text('Contact'), findsOneWidget);
+    });
+
     testWidgets('the index lists every section with a phone topic, and its topics', (tester) async {
       final h = AppHarness();
       await h.pump(tester, const HelpScreen());
@@ -135,8 +142,9 @@ void main() {
         await tester.scrollUntilVisible(find.text(s.title), 300, scrollable: _list);
         expect(find.text(s.title), findsOneWidget);
       }
-      await tester.scrollUntilVisible(find.text('Troubleshooting'), 300, scrollable: _list);
-      expect(find.text('Troubleshooting'), findsOneWidget);
+      // The loop ended at the foot of the page, below the topics: scroll up to them.
+      await tester.scrollUntilVisible(find.text('Troubleshooting'), -300, scrollable: _list.last);
+      await tester.scrollUntilVisible(find.text('Payments by another wallet'), 300, scrollable: _list.last);
     });
 
     testWidgets('search narrows the list and marks the words; no match says so', (tester) async {

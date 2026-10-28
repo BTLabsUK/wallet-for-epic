@@ -27,7 +27,7 @@
   "@deskUpdOpensPage": {
     "description": "Tooltip of the update notice when the app cannot install the update itself: a click opens the download page in the browser."
   },
-  "deskUpdDownloading": "Downloading {percent} %",
+  "deskUpdDownloading": "Downloading {percent}%",
   "@deskUpdDownloading": {
     "description": "Sidebar notice and Settings › About while the update downloads. {percent} is a whole number from 0 to 100.",
     "placeholders": {
@@ -55,7 +55,7 @@
   "@deskUpdRestartHint": {
     "description": "Settings › About, under '{version} is ready': what Restart to update does."
   },
-  "deskUpdFailed": "Couldn't download the update",
+  "deskUpdFailed": "Could not download the update",
   "@deskUpdFailed": {
     "description": "Sidebar notice and Settings › About: the download failed (the reason is in the tooltip or under it)."
   },
@@ -63,7 +63,7 @@
   "@deskUpdTryAgain": {
     "description": "Second line of the notice and button: download the update again; it carries on from what already arrived."
   },
-  "deskUpdInstallFailed": "Couldn't install the update",
+  "deskUpdInstallFailed": "Could not install the update",
   "@deskUpdInstallFailed": {
     "description": "The downloaded update could not be started; the download page is offered instead."
   },
@@ -83,11 +83,11 @@
   "@deskUpdErrInstall": {
     "description": "Why Restart to update failed: the installer could not be started or the app file could not be replaced."
   },
-  "deskUpdUnfinished": "Update didn't finish. Try again.",
+  "deskUpdUnfinished": "Update did not finish. Try again.",
   "@deskUpdUnfinished": {
     "description": "Sidebar notice and Settings › About (Windows): an update was started but Setup did not finish (it was stopped or failed part way); the action runs the update again. The version is on the line under it."
   },
-  "deskUpdManual": "This copy of the app can't install updates by itself.",
+  "deskUpdManual": "This copy cannot install updates itself.",
   "@deskUpdManual": {
     "description": "Slot tooltip and Settings › About › Updates: this copy (not an installed Windows copy, an AppImage in a folder it cannot write, a build folder, a .deb) cannot install the update itself; its actions open the download page instead."
   },
@@ -95,17 +95,11 @@
   "@deskUpdDownloadInstall": {
     "description": "Settings › About › Updates, button: download the newer version in the app; after it is checked, a restart installs it."
   },
-  "deskUpdReadyTitle": "Epic Cash {version} is ready",
+  "deskUpdReadyTitle": "Restart to update",
   "@deskUpdReadyTitle": {
-    "description": "Dialog title when the update the user started downloading is downloaded and checked. 'Epic Cash' is the brand, not translated.",
-    "placeholders": {
-      "version": {
-        "type": "String",
-        "example": "26.10.19"
-      }
-    }
+    "description": "Dialog title when the update the user started downloading is downloaded and checked; the sidebar slot names the version."
   },
-  "deskUpdReadyBody": "Restart now to update. The wallet locks and the app opens again.",
+  "deskUpdReadyBody": "The wallet locks and the app opens again.",
   "@deskUpdReadyBody": {
     "description": "Dialog text under 'Epic Cash {version} is ready': Restart now locks the wallet, closes the app, installs the update and opens the app again."
   },
