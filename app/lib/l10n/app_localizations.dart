@@ -2149,6 +2149,12 @@ abstract class AppLocalizations {
   /// **'Balance hidden'**
   String get homeBalanceHiddenLabel;
 
+  /// Tooltip on the big balance figure (phone: tap; desktop: hover): the amount with every decimal, as the figure itself shows only two. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact amount: {amount}'**
+  String balanceExactTip(String amount);
+
   /// Tooltip of the eye button while amounts are hidden.
   ///
   /// In en, this message translates to:
@@ -5095,6 +5101,12 @@ abstract class AppLocalizations {
   /// **'Check for updates'**
   String get settingsCheckUpdates;
 
+  /// Settings › About, under the version, in a store build (F-Droid, Google Play) that has no in-app updater: where updates come from. {store} is the store's name, never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates come from {store}.'**
+  String settingsUpdatesFrom(String store);
+
   /// Settings row that opens the help page.
   ///
   /// In en, this message translates to:
@@ -5482,7 +5494,7 @@ abstract class AppLocalizations {
   /// Info sheet behind the status site switch: what it reads and shows, and what is lost when off. status.btlabs.uk is a web address and stays; BT Labs is a name.
   ///
   /// In en, this message translates to:
-  /// **'Reads which nodes and Epicbox servers are online, their block height and their response time from status.btlabs.uk, the BT Labs monitor, and shows them in the server lists and the status card. When off, the app never contacts status.btlabs.uk and the server lists show no status.'**
+  /// **'Shows which nodes and Epicbox servers are online. Only downloads a public list; nothing from the wallet is sent.'**
   String get settingsUseStatusSiteSubtitle;
 
   /// Payment details timeline, first step of a send: we created it and set the funds aside.
@@ -19325,7 +19337,7 @@ abstract class AppLocalizations {
   /// Settings > Privacy: hint under the status site switch. status.btlabs.uk is a web address and stays.
   ///
   /// In en, this message translates to:
-  /// **'Network status and information provided by status.btlabs.uk'**
+  /// **'Shows which nodes and Epicbox servers are online. Only downloads a public list; nothing from the wallet is sent.'**
   String get deskSetPrivUseStatusHint;
 
   /// Toast title when turning a receiving method on failed. {method} is a method name such as Epicbox, HTTP or Tor.

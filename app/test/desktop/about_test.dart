@@ -1,3 +1,4 @@
+import 'package:epic_wallet/src/dist_build.dart' show distStore;
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart';
 import 'package:epic_wallet/src/desktop/data/files.dart';
@@ -9,7 +10,7 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/btlabs_public.dart' show ManifestState;
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
-import 'package:epic_wallet/src/updater.dart' show updateKeyringProvider, updateStateKey;
+import 'package:epic_wallet/src/updater.dart' show updateManifestSources, updateKeyringProvider, updateStateKey;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +73,19 @@ void main() {
     expect(find.textContaining('Apache-2.0'), findsWidgets, reason: 'the licence line stays');
   });
 
+  // Run also with --dart-define=WFE_DIST=msstore (https://docs.btlabs.uk/developers/build/variants/).
+  testWidgets('a store build names its store and has no Updates group', (tester) async {
+    await pump(tester, (_) async => (200, newer));
+    final from = find.byKey(const ValueKey('about-updates-from'));
+    if (distStore == null) {
+      expect(from, findsNothing);
+    } else {
+      expect(find.text('Updates come from $distStore.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('about-update-act')), findsNothing);
+      expect(find.text('Check now'), findsNothing);
+    }
+  });
+
   testWidgets('About shows the contact address', (tester) async {
     await pump(tester, (_) async => (200, newer));
     expect(find.text('Contact'), findsOneWidget);
@@ -127,8 +141,9 @@ void main() {
 
   testWidgets('no manifest published: no update and no error; Check now asks again', (tester) async {
     var calls = 0;
-    await pump(tester, (_) async {
-      calls++;
+    await pump(tester, (url) async {
+      // Each check asks every source: count the checks by the first.
+      if ('$url' == updateManifestSources.first) calls++;
       return (404, 'Not Found');
     });
     expect(find.text('$deskAppVersion is the latest'), findsOneWidget);

@@ -32,12 +32,25 @@ import 'net/socks.dart' show SocksError;
 import 'providers.dart' show secretStoreProvider;
 import 'tor_build.dart';
 
-/// Where releases publish the signed `update.json`. Override with
-/// `--dart-define=WFE_UPDATE_URL=...`; an override must still be signed with the bundled keys.
-const String updateManifestUrl = String.fromEnvironment(
-  'WFE_UPDATE_URL',
-  defaultValue: 'https://btlabs-epic.github.io/update.json',
-);
+/// Where releases publish the signed `update.json`, in order. Every source is read and checked
+/// against the same keys and anti-rollback state; the valid copy with the highest serial is
+/// used, the first source on a tie. The release lead publishes the same signed file to each
+/// (https://docs.btlabs.uk/developers/releases/). Add, remove or reorder sources here only.
+const List<String> updateManifestSources = [
+  'https://btlabs-epic.github.io/update.json',
+  // BT Labs' own server, beside the download page: GitHub hid the Pages site on 2026-10-28
+  // and no app saw 26.10.20.
+  'https://examples.btlabs.uk/epic-cash-wallets/update.json',
+];
+
+/// `--dart-define=WFE_UPDATE_URL=...` replaces the sources with that one; it must still be
+/// signed with the bundled keys.
+const String _updateUrlOverride = String.fromEnvironment('WFE_UPDATE_URL');
+
+/// [updateManifestSources] (or the override) as addresses.
+final List<Uri> updateManifestUrls = [
+  for (final u in _updateUrlOverride.isEmpty ? updateManifestSources : const [_updateUrlOverride]) Uri.parse(u),
+];
 
 /// The installed app, as Android reports it.
 class InstalledApp {
@@ -456,8 +469,10 @@ class UpdateState {
   final String Function(AppLocalizations l)? text;
 }
 
+/// Null where the app cannot update itself: off Android, and in the builds without in-app
+/// updates ([inAppUpdates]), whose native side has no installer.
 final updatePlatformProvider = Provider<UpdatePlatform?>((ref) {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+  if (!inAppUpdates || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
   return AndroidUpdatePlatform();
 });
 
@@ -466,9 +481,16 @@ final updateTempDirProvider = Provider<Future<Directory> Function()>(
   (ref) => getTemporaryDirectory,
 );
 
+/// The first source; a test that puts a server of its own here reads only that one.
 final updateManifestUrlProvider = Provider<Uri>(
-  (ref) => Uri.parse(updateManifestUrl),
+  (ref) => updateManifestUrls.first,
 );
+
+/// Every source the check reads ([updateManifestSources]).
+final updateManifestUrlsProvider = Provider<List<Uri>>((ref) {
+  final first = ref.watch(updateManifestUrlProvider);
+  return first == updateManifestUrls.first ? updateManifestUrls : [first];
+});
 
 /// The keys `update.json` must be signed with; tests use the test keyring.
 final updateKeyringProvider = Provider<Keyring>((ref) => btlabsKeyring);
@@ -676,7 +698,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       if (state.phase == UpdatePhase.checking) state = next;
     }
 
-    final url = ref.read(updateManifestUrlProvider);
+    final urls = ref.read(updateManifestUrlsProvider);
     try {
       await _readState();
       await _readDismissed();
@@ -701,41 +723,56 @@ class UpdateNotifier extends Notifier<UpdateState> {
         );
       }
 
-      // A plain GET: no User-Agent, no cookies, nothing about this wallet.
-      final HttpReply response;
-      try {
-        response = await httpGet(
-          url,
-          timeout: const Duration(seconds: 30),
-          maxBytes: btlabsMaxEnvelopeBytes,
+      // Every source ([updateManifestSources]), read and checked alike: the valid copy with the
+      // highest serial is used, the first source on a tie. With none, a source that has no
+      // manifest or a bad one means nothing newer is known; only every source failing is an
+      // error (the first one's).
+      Future<(UpdateManifestRead?, Object?)> readOne(Uri url) async {
+        // A plain GET: no User-Agent, no cookies, nothing about this wallet.
+        final HttpReply response;
+        try {
+          response = await httpGet(
+            url,
+            timeout: const Duration(seconds: 30),
+            maxBytes: btlabsMaxEnvelopeBytes,
+          );
+        } on NetTooLarge {
+          logInfo('update', 'update.json not used: ${RejectReason.tooLarge.code} ($url)');
+          return (null, null);
+        } catch (error) {
+          logInfo('update', 'update.json not reached at $url: $error');
+          return (null, error);
+        }
+        if (response.status == HttpStatus.notFound) return (null, null);
+        if (response.status != HttpStatus.ok) {
+          final code = response.status;
+          logInfo('update', 'update.json at $url: HTTP $code');
+          return (null, UpdateError((l) => l.updateServerHttpStatus(code)));
+        }
+        final candidate = await readUpdateManifest(
+          response.body,
+          app,
+          keyring: ref.read(updateKeyringProvider),
+          now: ref.read(updateClockProvider)(),
+          state: _manifestState,
         );
-      } on NetTooLarge {
-        logInfo(
-          'update',
-          'update.json not used: ${RejectReason.tooLarge.code}',
-        );
-        if (ref.mounted) noInformation();
-        return;
+        if (candidate.rejected case final reason?) {
+          // Never shown as an error: the user cannot act on it (FORMAT.md §5).
+          logInfo('update', 'update.json not used: ${reason.code} ($url)');
+          return (null, null);
+        }
+        return (candidate, null);
       }
-      if (response.status == HttpStatus.notFound) {
-        if (ref.mounted) noInformation();
-        return;
-      }
-      if (response.status != HttpStatus.ok) {
-        final code = response.status;
-        throw UpdateError((l) => l.updateServerHttpStatus(code));
-      }
-      final read = await readUpdateManifest(
-        response.body,
-        app,
-        keyring: ref.read(updateKeyringProvider),
-        now: ref.read(updateClockProvider)(),
-        state: _manifestState,
-      );
+
+      final results = await Future.wait([for (final url in urls) readOne(url)]);
       if (!ref.mounted) return;
-      if (read.rejected case final reason?) {
-        // Never shown as an error: the user cannot act on it (FORMAT.md §5).
-        logInfo('update', 'update.json not used: ${reason.code}');
+      UpdateManifestRead? read;
+      for (final (candidate, _) in results) {
+        if (candidate == null) continue;
+        if (read == null || candidate.state!.serial > read.state!.serial) read = candidate;
+      }
+      if (read == null) {
+        if (results.every((r) => r.$2 != null)) throw results.first.$2!;
         noInformation();
         return;
       }

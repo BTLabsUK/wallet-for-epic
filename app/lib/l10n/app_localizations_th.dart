@@ -1294,6 +1294,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get homeBalanceHiddenLabel => 'ซ่อนยอดคงเหลืออยู่';
 
   @override
+  String balanceExactTip(String amount) {
+    return 'จำนวนที่แน่นอน: $amount';
+  }
+
+  @override
   String get homeShowBalances => 'แสดงยอดเงิน';
 
   @override
@@ -3111,6 +3116,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsCheckUpdates => 'ตรวจหาอัปเดต';
 
   @override
+  String settingsUpdatesFrom(String store) {
+    return 'การอัปเดตมาจาก $store';
+  }
+
+  @override
   String get settingsHelp => 'ช่วยเหลือ';
 
   @override
@@ -3328,7 +3338,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsUseStatusSiteSubtitle =>
-      'อ่านจาก status.btlabs.uk ระบบติดตามของ BT Labs ว่าโหนดและเซิร์ฟเวอร์ Epicbox ใดออนไลน์ ความสูงบล็อกและเวลาตอบสนอง แล้วแสดงในรายการเซิร์ฟเวอร์และการ์ดสถานะ เมื่อปิด แอปจะไม่ติดต่อ status.btlabs.uk เลย และรายการเซิร์ฟเวอร์จะไม่แสดงสถานะ';
+      'แสดงว่าโหนดและเซิร์ฟเวอร์ Epicbox ใดออนไลน์อยู่ ดาวน์โหลดเพียงรายการสาธารณะ ไม่มีการส่งข้อมูลใดจากกระเป๋าเงิน';
 
   @override
   String get txStepStarted => 'เริ่มรายการแล้ว';
@@ -11894,7 +11904,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetPrivUseStatusHint =>
-      'สถานะเครือข่ายและข้อมูลจาก status.btlabs.uk';
+      'แสดงว่าโหนดและเซิร์ฟเวอร์ Epicbox ใดออนไลน์อยู่ ดาวน์โหลดเพียงรายการสาธารณะ ไม่มีการส่งข้อมูลใดจากกระเป๋าเงิน';
 
   @override
   String deskSetRecvMethodOnFailed(String method) {
