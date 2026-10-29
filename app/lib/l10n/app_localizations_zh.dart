@@ -12976,7 +12976,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slRestored => '已恢复已移除的服务器。';
 
   @override
-  String get slRelayWarning => '你的 Epicbox 地址会改变。请分享新的地址。';
+  String get slRelayWarning => '更换服务器会改变你的 Epicbox 地址。请分享新的地址。';
 
   @override
   String get slNotAnAddress => '不是服务器地址。请使用 host 或 host:port。';
@@ -17202,4 +17202,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get deskErrMacKeychain =>
       'macOS 不允许应用读取其保存在钥匙串中的数据。请退出 Epic Cash Desktop 并重新打开；当 macOS 询问时，输入你的 Mac 登录密码并选择“始终允许”。';
+
+  @override
+  String get deskUpdOpenDmg => '打开磁盘映像';
+
+  @override
+  String get deskUpdDmgHint =>
+      '应用会关闭并打开磁盘映像：将 Epic Cash Desktop 拖到“应用程序”中替换旧版本，然后打开它。';
 }

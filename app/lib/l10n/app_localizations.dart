@@ -21800,10 +21800,10 @@ abstract class AppLocalizations {
   /// **'Switch to {host}?'**
   String slSwitchTitle(String host);
 
-  /// One line under that title: switching Epicbox changes the address senders pay to.
+  /// One line under that title: switching Epicbox will change the address senders pay to (future: the switch has not happened yet).
   ///
   /// In en, this message translates to:
-  /// **'Your Epicbox address changes. Share the new one.'**
+  /// **'Your Epicbox address will change. Share the new one.'**
   String get slSwitchBody;
 
   /// Button that confirms the Epicbox switch, and the action beside the Added foot line of the Node and Epicbox lists. Short.
@@ -21896,10 +21896,10 @@ abstract class AppLocalizations {
   /// **'Removed servers restored.'**
   String get slRestored;
 
-  /// Warning card under the Epicbox field.
+  /// Warning card always shown under the Epicbox field: a general rule (changing the server changes the address), not something happening now.
   ///
   /// In en, this message translates to:
-  /// **'Your Epicbox address changes. Share the new one.'**
+  /// **'Changing the server changes your Epicbox address. Share the new one.'**
   String get slRelayWarning;
 
   /// Under the field when Add is tapped on text that is no server address. "host" and "host:port" are literal forms; keep them as they are.
@@ -28615,6 +28615,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'macOS did not let the app read its saved data in the keychain. Quit Epic Cash Desktop and open it again; when macOS asks, enter your Mac login password and choose Always Allow.'**
   String get deskErrMacKeychain;
+
+  /// macOS: button and sidebar line once the update's disk image is downloaded and checked: the app closes and the disk image opens in Finder (the app cannot install itself there).
+  ///
+  /// In en, this message translates to:
+  /// **'Open the disk image'**
+  String get deskUpdOpenDmg;
+
+  /// macOS: what happens and what to do, one line under the downloaded update and in its dialog. Epic Cash Desktop is the app's name; Applications is the macOS folder (use its name in this language's macOS).
+  ///
+  /// In en, this message translates to:
+  /// **'The app closes and the disk image opens: drag Epic Cash Desktop into Applications, replace the old one, then open it.'**
+  String get deskUpdDmgHint;
 }
 
 class _AppLocalizationsDelegate

@@ -13448,7 +13448,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get slRelayWarning =>
-      'ที่อยู่ Epicbox ของคุณจะเปลี่ยน แชร์ที่อยู่ใหม่ด้วย';
+      'การเปลี่ยนเซิร์ฟเวอร์จะทำให้ที่อยู่ Epicbox ของคุณเปลี่ยน แชร์ที่อยู่ใหม่ด้วย';
 
   @override
   String get slNotAnAddress =>
@@ -17858,4 +17858,11 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskErrMacKeychain =>
       'macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ในพวงกุญแจ ปิด Epic Cash Desktop แล้วเปิดใหม่ เมื่อ macOS ถาม ให้ป้อนรหัสผ่านเข้าสู่ระบบ Mac แล้วเลือก \"อนุญาตเสมอ\"';
+
+  @override
+  String get deskUpdOpenDmg => 'เปิดดิสก์อิมเมจ';
+
+  @override
+  String get deskUpdDmgHint =>
+      'แอปจะปิดและดิสก์อิมเมจจะเปิดขึ้น: ลาก Epic Cash Desktop ไปไว้ในโฟลเดอร์แอปพลิเคชัน แทนที่เวอร์ชันเก่า แล้วเปิดแอป';
 }

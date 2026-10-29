@@ -13721,7 +13721,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slSwitchBody => 'Your Epicbox address changes. Share the new one.';
+  String get slSwitchBody =>
+      'Your Epicbox address will change. Share the new one.';
 
   @override
   String get slSwitch => 'Switch';
@@ -13794,7 +13795,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slRelayWarning =>
-      'Your Epicbox address changes. Share the new one.';
+      'Changing the server changes your Epicbox address. Share the new one.';
 
   @override
   String get slNotAnAddress => 'Not a server address. Use host or host:port.';
@@ -18273,4 +18274,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskErrMacKeychain =>
       'macOS did not let the app read its saved data in the keychain. Quit Epic Cash Desktop and open it again; when macOS asks, enter your Mac login password and choose Always Allow.';
+
+  @override
+  String get deskUpdOpenDmg => 'Open the disk image';
+
+  @override
+  String get deskUpdDmgHint =>
+      'The app closes and the disk image opens: drag Epic Cash Desktop into Applications, replace the old one, then open it.';
 }
