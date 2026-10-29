@@ -14,6 +14,7 @@ import '../data/state.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
+import 'selectable.dart';
 import 'surfaces.dart';
 
 /// Initials on a hairline square: wallets and contacts.
@@ -129,14 +130,14 @@ class EMoney extends ConsumerWidget {
   final bool unit;
   final FontWeight? weight;
 
-  /// At least this many decimals (default 4).
+  /// Decimals shown: 4 (the display rule) unless exact, 8 (`exactDecimals`).
   final int? decimals;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
     final c = context.dc;
-    final text = '${sign && nano > 0 ? '+' : ''}${formatEpicL(context.l10n, nano, minDecimals: decimals ?? 4)}';
+    final text = '${sign && nano > 0 ? '+' : ''}${formatEpicL(context.l10n, nano, decimals: decimals ?? 4)}';
     final style = context.ts.mono(size: size, color: color, weight: weight ?? FontWeight.w500);
     final row = Text.rich(
       TextSpan(
@@ -271,7 +272,9 @@ class ESeedGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    return LayoutBuilder(
+    // Never selectable by a drag: the words leave only through the copy button and its rules.
+    return NoSelect(
+      child: LayoutBuilder(
       builder: (context, box) {
         final cols = box.maxWidth < 480.u ? 2 : columns;
         final w = (box.maxWidth - (cols - 1) * Sp.x2) / cols;
@@ -307,6 +310,7 @@ class ESeedGrid extends StatelessWidget {
           ],
         );
       },
+      ),
     );
   }
 }
@@ -658,7 +662,7 @@ class _ENavItemState extends State<ENavItem> {
         child: Builder(
           builder: (context) => GestureDetector(
             onTap: widget.onTap,
-            child: FocusRing(focused: Focus.of(context).hasFocus, child: item),
+            child: FocusRing(focused: Focus.of(context).hasFocus, child: NoSelect(child: item)),
           ),
         ),
       ),

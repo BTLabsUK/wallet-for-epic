@@ -431,34 +431,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไฟล์นี้เป็นของกระเป๋าเงินอื่น เปิดได้เฉพาะกระเป๋าเงินที่กู้คืนจากวลีกู้คืนเดียวกัน';
 
   @override
-  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'ไฟล์ข้อมูลกระเป๋าเงินนี้มาจาก $fileNetwork แต่กระเป๋าเงินนี้อยู่บน $walletNetwork';
-  }
-
-  @override
-  String get networkMainnet => 'Mainnet';
-
-  @override
-  String get networkFloonet => 'Floonet';
-
-  @override
-  String get networkUsernet => 'Usernet';
-
-  @override
-  String get networkMainnetDescription => 'เครือข่าย Epic Cash จริง';
-
-  @override
-  String get networkFloonetDescription =>
-      'เครือข่ายทดสอบสาธารณะสำหรับลองใช้แอป เหรียญไม่มีมูลค่า รับฟรีได้ที่ floo-explorer.btlabs.uk';
-
-  @override
-  String get networkUsernetDescription =>
-      'เครือข่ายทดสอบบนคอมพิวเตอร์เครื่องนี้ สำหรับนักพัฒนา';
-
-  @override
-  String networkTestSuffix(String network) {
-    return ' ($network, เหรียญทดสอบ)';
-  }
+  String get errorHistoryOtherNetwork =>
+      'ไฟล์ข้อมูลกระเป๋าเงินนี้มาจากเครือข่ายอื่น';
 
   @override
   String get autoLockNever => 'ไม่ล็อก';
@@ -1413,11 +1387,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get netStatusBlocked => 'ถูกบล็อก';
 
   @override
-  String statusNodeTestNetwork(String network) {
-    return '$network, เหรียญทดสอบ';
-  }
-
-  @override
   String statusNodeHost(Object host) {
     return 'โหนด: $host';
   }
@@ -1938,12 +1907,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get setupRelayDownIconLabel => 'ล่ม';
 
   @override
-  String get setupRelayHealthUnavailable =>
-      'ไม่มีข้อมูลสถานะเซิร์ฟเวอร์จาก status.btlabs.uk';
+  String setupRelayHealthUnavailable(String site) {
+    return 'ไม่มีข้อมูลสถานะเซิร์ฟเวอร์จาก $site';
+  }
 
   @override
-  String get setupRelayHealthSource =>
-      'สถานะจาก status.btlabs.uk วัดจากเซิร์ฟเวอร์ของเว็บนั้น';
+  String setupRelayHealthSource(String site) {
+    return 'สถานะจาก $site วัดจากเซิร์ฟเวอร์ของเว็บนั้น';
+  }
 
   @override
   String get setupRelayNotMonitored => 'ไม่ได้ตรวจสอบ';
@@ -2938,7 +2909,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAny =>
-      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@epicbox.epiccash.com) ที่อยู่ลิงก์ (https://…) หรือที่อยู่ onion (….onion)';
+      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@เซิร์ฟเวอร์) ที่อยู่ลิงก์ (https://…) หรือที่อยู่ onion (….onion)';
 
   @override
   String get settingsTitle => 'การตั้งค่า';
@@ -3145,6 +3116,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsSourceCode => 'ซอร์สโค้ด';
 
   @override
+  String get settingsPrivacyPolicy => 'นโยบายความเป็นส่วนตัว';
+
+  @override
   String get contactLabel => 'ติดต่อ';
 
   @override
@@ -3345,7 +3319,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get settingsUseStatusSite => 'ใช้ status.btlabs.uk';
+  String settingsUseStatusSite(String site) {
+    return 'ใช้ $site';
+  }
 
   @override
   String get settingsUseStatusSiteSubtitle =>
@@ -3761,8 +3737,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get demoTestCoinsPill => 'เหรียญทดสอบ';
 
   @override
-  String get demoTestCoinsPillTip =>
-      'Floonet เครือข่ายทดสอบของ Epic เหรียญไม่มีมูลค่า';
+  String get demoTestCoinsPillTip => 'เครือข่ายทดสอบของ Epic เหรียญไม่มีมูลค่า';
 
   @override
   String demoLeftHours(int hours) {
@@ -3911,6 +3886,10 @@ class AppLocalizationsTh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sendTorTryEpicbox =>
+      'Epicbox ส่งการชำระเงินได้แม้กระเป๋าเงินของผู้รับออฟไลน์อยู่';
 
   @override
   String sendTorNothingSent(String reason) {
@@ -4562,11 +4541,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String netStatusTestHost(String network, String host) {
-    return '$network · $host';
-  }
-
-  @override
   String get netStatusTitle => 'สถานะเครือข่าย';
 
   @override
@@ -4617,8 +4591,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get serverPublicRelays => 'เซิร์ฟเวอร์สาธารณะ';
 
   @override
-  String get serverHealthUnknown =>
-      'เข้าถึง status.btlabs.uk ไม่ได้ ไม่ทราบสถานะ';
+  String serverHealthUnknown(String site) {
+    return 'เข้าถึง $site ไม่ได้ ไม่ทราบสถานะ';
+  }
 
   @override
   String get serverAtTip => 'ล่าสุด';
@@ -4690,8 +4665,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get serverOtherNode => 'โหนดอื่น host หรือ host:port';
 
   @override
-  String get serverOtherNodeInvalid =>
-      'ใส่ที่อยู่โหนด เช่น node.example.com:3413';
+  String serverOtherNodeInvalid(String port) {
+    return 'ใส่ที่อยู่โหนด เช่น node.example.com:$port';
+  }
 
   @override
   String get serverAdd => 'เพิ่ม';
@@ -4766,8 +4742,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String serverCheckedAt(String time) {
-    return 'status.btlabs.uk ตรวจเมื่อ $time';
+  String serverCheckedAt(String time, String site) {
+    return '$site ตรวจเมื่อ $time';
   }
 
   @override
@@ -5667,7 +5643,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get methodLinkPayment => 'จ่ายผ่านลิงก์';
 
   @override
-  String get methodDirectShape => 'http://host:3415 หรือ xxxx….onion';
+  String methodDirectShape(String port) {
+    return 'http://host:$port หรือ xxxx….onion';
+  }
 
   @override
   String get methodSendDirectLine =>
@@ -5854,7 +5832,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrOnionUnreachable =>
-      'ติดต่อกระเป๋าเงินของผู้รับผ่าน Tor ไม่ได้';
+      'ติดต่อกระเป๋าเงินของผู้รับผ่าน Tor ไม่ได้ Epicbox ส่งการชำระเงินได้แม้กระเป๋าเงินออฟไลน์อยู่';
 
   @override
   String get deskErrWalletBusy => 'กระเป๋าเงินไม่ว่าง ลองอีกครั้งในอีกสักครู่';
@@ -5975,8 +5953,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskErrTestNet =>
-      'กระเป๋าเงิน Floonet: นำเข้าได้เฉพาะกระเป๋าเงินเครือข่ายหลัก';
+  String get deskErrTestNet => 'นี่คือกระเป๋าเงินทดสอบ นำเข้าไม่ได้';
 
   @override
   String get deskErrWalletInApp => 'กระเป๋าเงินนี้อยู่ในแอปแล้ว';
@@ -6223,9 +6200,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskErrHistTooLarge => 'ไฟล์ใหญ่เกินกว่าจะเป็นข้อมูลสำรอง';
 
   @override
-  String deskErrHistChains(String from, String to) {
-    return 'ไฟล์มาจาก $from แต่กระเป๋าเงินนี้อยู่บน $to';
-  }
+  String get deskErrHistChains => 'ไฟล์มาจากเครือข่ายอื่น';
 
   @override
   String get deskErrHistOtherWalletText =>
@@ -6399,7 +6374,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskNodeStartIt => 'เริ่มได้ที่ การตั้งค่า › โหนด';
 
   @override
-  String get deskNodeFailPort => 'พอร์ต 3413 ถูกโปรแกรมอื่นใช้อยู่';
+  String deskNodeFailPort(String port) {
+    return 'พอร์ต $port ถูกโปรแกรมอื่นใช้อยู่';
+  }
 
   @override
   String get deskNodeFailDisk => 'พื้นที่ดิสก์ไม่พอ';
@@ -7755,7 +7732,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskConErrAddressInvalid =>
-      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@epicbox.epiccash.com) ที่อยู่ลิงก์ (https://…) หรือที่อยู่ onion (….onion)';
+      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@เซิร์ฟเวอร์) ที่อยู่ลิงก์ (https://…) หรือที่อยู่ onion (….onion)';
 
   @override
   String get deskConAddPicture => 'เพิ่มรูป';
@@ -8265,8 +8242,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOvNodeAddrTitle => 'อัปเดตที่อยู่โหนดแล้ว';
 
   @override
-  String get deskOvNodeAddrText =>
-      'ตอนนี้ใช้ node.epiccash.com แทน node.epiccash.com:3413';
+  String deskOvNodeAddrText(String node, String old) {
+    return 'ตอนนี้ใช้ $node แทน $old';
+  }
 
   @override
   String get deskOvNodeIncompatTitle => 'เวอร์ชันโหนดใช้ไม่ได้';
@@ -8911,10 +8889,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbWelcomeNetwork => 'เครือข่าย';
 
   @override
-  String get deskOnbWelcomeNetworkHelp =>
-      'Mainnet มี EPIC จริง Floonet และ Usernet เป็นเครือข่ายทดสอบ';
-
-  @override
   String get deskOnbWelcomeFolder => 'โฟลเดอร์ข้อมูลแอป';
 
   @override
@@ -9193,8 +9167,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'รหัสผ่านไม่ถูกต้อง ตรวจ Caps Lock และภาษาของแป้นพิมพ์';
 
   @override
-  String get deskOnbUnlockPortInUse =>
-      'พอร์ต 3415 ถูกโปรแกรมอื่นใช้อยู่ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง';
+  String deskOnbUnlockPortInUse(String port) {
+    return 'พอร์ต $port ถูกโปรแกรมอื่นใช้อยู่ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง';
+  }
 
   @override
   String get deskOnbUnlockStageCheck => 'กำลังตรวจไฟล์กระเป๋าเงิน';
@@ -10127,8 +10102,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskKitLimitedNetwork =>
-      'เข้าถึง status.btlabs.uk ไม่ได้ ข้อมูลมาจากโหนดเท่านั้น';
+  String deskKitLimitedNetwork(String site) {
+    return 'เข้าถึง $site ไม่ได้ ข้อมูลมาจากโหนดเท่านั้น';
+  }
 
   @override
   String get deskKitFactHeight => 'บล็อก';
@@ -10193,8 +10169,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskKitListedOfficial => 'อยู่ในรายการทางการ';
 
   @override
-  String deskKitSourceChecked(String time) {
-    return 'status.btlabs.uk ตรวจเมื่อ $time';
+  String deskKitSourceChecked(String time, String site) {
+    return '$site ตรวจเมื่อ $time';
   }
 
   @override
@@ -10232,7 +10208,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskKitLimitedInfo => 'ข้อมูลจำกัด';
 
   @override
-  String get deskKitFromStatusSite => 'จาก status.btlabs.uk';
+  String deskKitFromStatusSite(String site) {
+    return 'จาก $site';
+  }
 
   @override
   String get deskKitOverTor => 'ผ่าน Tor';
@@ -10693,9 +10671,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetBackupNeeds => 'ต้องใช้';
 
   @override
-  String deskSetBackupNeedsValue(String network) {
-    return 'ไฟล์จากกระเป๋าเงินนี้ (วลีกู้คืนเดียวกัน) บน $network กู้คืนกระเป๋าเงินจากวลีกู้คืนก่อน';
-  }
+  String get deskSetBackupNeedsValue =>
+      'ไฟล์จากกระเป๋าเงินนี้ (วลีกู้คืนเดียวกัน) กู้คืนกระเป๋าเงินจากวลีของมันก่อน';
 
   @override
   String get deskSetBackupChooseFile => 'เลือกไฟล์…';
@@ -11190,7 +11167,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetLnodeNoProgressText => 'เริ่มใหม่ หรือดูบันทึกของโหนด';
 
   @override
-  String get deskSetLnodePortInUse => 'พอร์ต 3413 ถูกโปรแกรมอื่นใช้อยู่';
+  String deskSetLnodePortInUse(String port) {
+    return 'พอร์ต $port ถูกโปรแกรมอื่นใช้อยู่';
+  }
 
   @override
   String get deskSetLnodePortInUseText =>
@@ -11525,8 +11504,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetPeersUnbannedToast => 'ยกเลิกการแบน peer แล้ว';
 
   @override
-  String get deskSetPeersNotAddress =>
-      'ไม่ใช่ IP address และพอร์ต เช่น 203.0.113.5:3414';
+  String deskSetPeersNotAddress(String port) {
+    return 'ไม่ใช่ IP address และพอร์ต เช่น 203.0.113.5:$port';
+  }
 
   @override
   String get deskSetPeersAlreadyPreferred => 'อยู่ในรายการแล้ว';
@@ -11719,11 +11699,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetLogsOpenFolder => 'เปิดโฟลเดอร์บันทึก';
 
   @override
-  String get deskSetNodePortNote => 'ตรวจที่อยู่และพอร์ต (ปกติคือ 3413)';
+  String deskSetNodePortNote(String port) {
+    return 'ตรวจที่อยู่และพอร์ต (ปกติคือ $port)';
+  }
 
   @override
-  String get deskSetNodeListNote =>
-      'สถานะจาก status.btlabs.uk เวลาตอบสนองวัดจากคอมพิวเตอร์นี้';
+  String deskSetNodeListNote(String site) {
+    return 'สถานะจาก $site เวลาตอบสนองวัดจากคอมพิวเตอร์นี้';
+  }
 
   @override
   String get deskSetNodeStartTitle => 'เริ่มโหนดในเครื่องไหม?';
@@ -11911,7 +11894,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetPrivStatusSite => 'เว็บสถานะ';
 
   @override
-  String get deskSetPrivUseStatus => 'ใช้ status.btlabs.uk';
+  String deskSetPrivUseStatus(String site) {
+    return 'ใช้ $site';
+  }
 
   @override
   String get deskSetPrivUseStatusHint =>
@@ -11972,7 +11957,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetRecvSwitchingServer => 'กำลังเปลี่ยนเซิร์ฟเวอร์ Epicbox…';
 
   @override
-  String get deskSetRecvListNote => 'สถานะจาก status.btlabs.uk';
+  String deskSetRecvListNote(String site) {
+    return 'สถานะจาก $site';
+  }
 
   @override
   String get deskSetRecvHttpText =>
@@ -13572,8 +13559,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txMethodsHeader => 'วิธีชำระเงิน';
 
   @override
-  String get txLinkHttpHint =>
-      'ลิงก์ · HTTP จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) และให้โทรศัพท์เครื่องนี้มีที่อยู่ที่กระเป๋าเงินในเครือข่าย Wi-Fi เดียวกันจ่ายมาได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ไม่เข้ารหัสระหว่างทาง เข้าถึงจากอินเทอร์เน็ตหรือผ่านเน็ตมือถือไม่ได้ และจะปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และ รับ';
+  String txLinkHttpHint(String port) {
+    return 'ลิงก์ · HTTP จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) และให้โทรศัพท์เครื่องนี้มีที่อยู่ที่กระเป๋าเงินในเครือข่าย Wi-Fi เดียวกันจ่ายมาได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ไม่เข้ารหัสระหว่างทาง เข้าถึงจากอินเทอร์เน็ตหรือผ่านเน็ตมือถือไม่ได้ และจะปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และ รับ';
+  }
 
   @override
   String get txLinkTorHint =>
@@ -13772,8 +13760,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'จ่ายและรับเงินผ่านเซิร์ฟเวอร์ Epicbox การชำระเงินส่วนใหญ่ใช้ทางนี้ เมื่อปิด กระเป๋าเงินจะไม่เชื่อมต่อเซิร์ฟเวอร์ Epicbox ใด ไม่มีการจ่ายผ่าน Epicbox หรือใบแจ้งหนี้ วิธีอื่นยังใช้ได้';
 
   @override
-  String get deskSetTxDirectHint =>
-      'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง และปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และที่อยู่ของมันใน รับ';
+  String deskSetTxDirectHint(String port) {
+    return 'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง และปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และที่อยู่ของมันใน รับ';
+  }
 
   @override
   String get deskSetTxFileHint =>
@@ -14365,7 +14354,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairWaysP1 =>
-      '**ทางวาจา** กระเป๋าเงินหนึ่งแสดงห้าคำและวางคำเชิญที่ปิดผนึกไว้บนเซิร์ฟเวอร์เชื่อมต่อ (ค่าเริ่มต้นคือ epicbox.epiccash.com, epicbox.stackwallet.com และเซิร์ฟเวอร์ของ BT Labs) อีกกระเป๋าเงินพิมพ์คำแล้วหาคำเชิญพบ กระเป๋าเงินทั้งสองต้องออนไลน์และเข้าถึงเซิร์ฟเวอร์เหล่านี้ได้อย่างน้อยหนึ่งแห่ง';
+      '**ทางวาจา** กระเป๋าเงินหนึ่งแสดงห้าคำและวางคำเชิญที่ปิดผนึกไว้บนเซิร์ฟเวอร์เชื่อมต่อ อีกกระเป๋าเงินพิมพ์คำแล้วหาคำเชิญพบ กระเป๋าเงินทั้งสองต้องออนไลน์และเข้าถึงเซิร์ฟเวอร์เหล่านี้ได้อย่างน้อยหนึ่งแห่ง';
 
   @override
   String get helpPairWaysP2 =>
@@ -16674,8 +16663,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskOwnSourceSite =>
-      'ถามโดยตรงทุก 15 วิ · ความสูงล่าสุดจาก status.btlabs.uk';
+  String deskOwnSourceSite(String site) {
+    return 'ถามโดยตรงทุก 15 วิ · ความสูงล่าสุดจาก $site';
+  }
 
   @override
   String deskOwnSourceNodes(int count) {
@@ -16830,8 +16820,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOwnMine => 'นี่คือโหนดของฉัน';
 
   @override
-  String get deskOwnMineHint =>
-      'ถามโหนดโดยตรงแทน status.btlabs.uk และให้เพิ่มสิทธิ์เจ้าของได้ สำหรับโหนดที่คุณดูแลเอง';
+  String deskOwnMineHint(String site) {
+    return 'ถามโหนดโดยตรงแทน $site และให้เพิ่มสิทธิ์เจ้าของได้ สำหรับโหนดที่คุณดูแลเอง';
+  }
 
   @override
   String get deskOwnSlotSyncing => 'โหนดของตัวเองกำลังซิงค์';
@@ -16932,7 +16923,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAnyNoTor =>
-      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@epicbox.epiccash.com) หรือที่อยู่ลิงก์ (https://…)';
+      'ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@เซิร์ฟเวอร์) หรือที่อยู่ลิงก์ (https://…)';
 
   @override
   String get handshakeLink1NoTor =>
@@ -16950,8 +16941,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'ออฟไลน์จะหยุด Epicbox และการตรวจสถานะ ชำระด้วย QR และโอนไฟล์ยังใช้ได้ โดยใช้โหนดที่ใช้อยู่เพื่ออ่านเชนและส่ง รวมถึงโหนดสาธารณะ ถ้ามีโหนดในเครือข่ายในพื้นที่ของคุณ ตรวจยอดใหม่และการส่งผ่านลิงก์ไปที่อยู่ในพื้นที่ก็ใช้ได้ด้วย เพียร์ของโหนดเป็นการตั้งค่าของตัวโหนดเอง';
 
   @override
-  String get txLinkHttpHintNoTor =>
-      'ลิงก์ · HTTP จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) และให้โทรศัพท์เครื่องนี้มีที่อยู่ที่กระเป๋าเงินในเครือข่าย Wi-Fi เดียวกันจ่ายมาได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ไม่เข้ารหัสระหว่างทาง และเข้าถึงจากอินเทอร์เน็ตหรือผ่านเน็ตมือถือไม่ได้ เพิ่ม ลิงก์ · HTTP ใน ส่ง และ รับ';
+  String txLinkHttpHintNoTor(String port) {
+    return 'ลิงก์ · HTTP จ่ายตรงถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) และให้โทรศัพท์เครื่องนี้มีที่อยู่ที่กระเป๋าเงินในเครือข่าย Wi-Fi เดียวกันจ่ายมาได้ ต้องเปิดกระเป๋าเงินทั้งสองฝั่ง ไม่เข้ารหัสระหว่างทาง และเข้าถึงจากอินเทอร์เน็ตหรือผ่านเน็ตมือถือไม่ได้ เพิ่ม ลิงก์ · HTTP ใน ส่ง และ รับ';
+  }
 
   @override
   String get tourPhoneWalletTextNoTor =>
@@ -16970,8 +16962,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'ที่อยู่ http(s) กระเป๋าเงินของผู้รับต้องเปิดอยู่';
 
   @override
-  String get deskNoTorSetTxDirectHint =>
-      'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่เว็บ (http://host:3415) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง เพิ่ม ลิงก์ · HTTP ใน ส่ง และที่อยู่ของมันใน รับ';
+  String deskNoTorSetTxDirectHint(String port) {
+    return 'จ่ายและรับเงินตรงจากกระเป๋าเงินสู่กระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง ใช้ได้เฉพาะตอนที่กระเป๋าเงินเปิดอยู่ทั้งสองฝั่ง เพิ่ม ลิงก์ · HTTP ใน ส่ง และที่อยู่ของมันใน รับ';
+  }
 
   @override
   String get deskNoTorAdvNetworkHint =>
@@ -17156,7 +17149,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get expLinkedDevicesHint =>
-      'ใช้กระเป๋าเงินนี้บนอุปกรณ์ของคุณสองเครื่องขึ้นไป แต่ละเครื่องแจ้งรายการของตนให้เครื่องอื่นทราบ เหรียญที่เครื่องหนึ่งกำลังใช้จึงถูกพักไว้บนเครื่องอื่น และรายการของมันจะแสดงในประวัติของเครื่องอื่น การเชื่อมโยงปกป้องสิ่งที่แชร์ ไม่ใช่เงิน อุปกรณ์ใดที่มีวลีกู้คืนก็ใช้จ่ายได้ เป็นฟีเจอร์ทดลอง: อาจยังเปลี่ยนแปลงได้';
+      'ใช้กระเป๋าเงินนี้บนอุปกรณ์สองเครื่อง: เครื่องนี้และอุปกรณ์ที่เชื่อมโยงหนึ่งเครื่อง แต่ละเครื่องแจ้งรายการของตนให้อีกเครื่องทราบ เหรียญที่เครื่องหนึ่งกำลังใช้จึงถูกพักไว้บนอีกเครื่อง และรายการของมันจะแสดงในประวัติของอีกเครื่อง การเชื่อมโยงปกป้องสิ่งที่แชร์ ไม่ใช่เงิน อุปกรณ์ใดที่มีวลีกู้คืนก็ใช้จ่ายได้ เป็นฟีเจอร์ทดลอง: อาจยังเปลี่ยนแปลงได้';
 
   @override
   String get devicesThisPhone => 'โทรศัพท์';
@@ -17227,7 +17220,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get devicesThisDevice => 'อุปกรณ์นี้';
 
   @override
-  String get devicesOthers => 'อุปกรณ์';
+  String get devicesOthers => 'อุปกรณ์ที่เชื่อมโยง';
 
   @override
   String get devicesEmpty => 'ยังไม่ได้เชื่อมโยงอุปกรณ์';
@@ -17240,7 +17233,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesServersNote =>
-      'ข้อความระหว่างอุปกรณ์ของคุณจะส่งผ่านทุกเซิร์ฟเวอร์ที่เลือก';
+      'ข้อความระหว่างอุปกรณ์ทั้งสองเครื่องจะส่งผ่านทุกเซิร์ฟเวอร์ที่เลือก';
 
   @override
   String devicesServersWaiting(String name) {
@@ -17317,8 +17310,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get devicesRemoving =>
+      'กำลังนำออก… อุปกรณ์อีกเครื่องจะได้รับแจ้งเมื่ออุปกรณ์นี้เชื่อมต่อเครือข่าย';
+
+  @override
   String get devicesMoneyNote =>
-      'การเชื่อมโยงแชร์รายการระหว่างอุปกรณ์ของคุณ แต่ไม่ได้ปกป้องเงิน อุปกรณ์ใดที่มีวลีกู้คืนก็ใช้จ่ายได้';
+      'การเชื่อมโยงแชร์รายการระหว่างอุปกรณ์ทั้งสองเครื่อง แต่ไม่ได้ปกป้องเงิน อุปกรณ์ใดที่มีวลีกู้คืนก็ใช้จ่ายได้';
 
   @override
   String get devicesUnsupported => 'เวอร์ชันนี้ยังเชื่อมโยงอุปกรณ์ไม่ได้';
@@ -17423,9 +17420,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'อุปกรณ์อีกเครื่องหยุด หรือไม่ได้ตรวจภาพทันเวลา';
 
   @override
-  String linkFailTooMany(int count) {
-    return 'เชื่อมโยงไว้แล้ว $count อุปกรณ์ นำออกหนึ่งเครื่องก่อน';
-  }
+  String get linkFailTooMany =>
+      'เชื่อมโยงอุปกรณ์ไว้แล้วหนึ่งเครื่อง นำออกก่อนจึงจะเชื่อมโยงเครื่องอื่นได้';
 
   @override
   String get linkFailUnreachable => 'ไม่มีเซิร์ฟเวอร์ตอบ ลองใหม่ภายหลัง';
@@ -17485,11 +17481,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskDevServersInfo1 =>
-      'อุปกรณ์ที่เชื่อมโยงส่งข้อความถึงกันผ่านเซิร์ฟเวอร์เหล่านี้ ทุกข้อความส่งไปยังเซิร์ฟเวอร์ที่เลือกทั้งหมด เซิร์ฟเวอร์ตัวหนึ่งล่มจึงไม่มีผล';
+      'อุปกรณ์ที่เชื่อมโยงทั้งสองเครื่องส่งข้อความถึงกันผ่านเซิร์ฟเวอร์เหล่านี้ ทุกข้อความส่งไปยังเซิร์ฟเวอร์ที่เลือกทั้งหมด เซิร์ฟเวอร์ตัวหนึ่งล่มจึงไม่มีผล';
 
   @override
   String get deskDevServersInfo2 =>
-      'การเปลี่ยนจะส่งไปยังอุปกรณ์อื่นก่อน และมีผลเมื่อทุกเครื่องยอมรับ ก่อนหน้านั้นยังใช้เซิร์ฟเวอร์เดิม และหลังจากนั้นยังอ่านจากเซิร์ฟเวอร์เดิมอีก 7 วัน';
+      'การเปลี่ยนจะส่งไปยังอุปกรณ์อีกเครื่องก่อน และมีผลเมื่อเครื่องนั้นยอมรับ ก่อนหน้านั้นยังใช้เซิร์ฟเวอร์เดิม และหลังจากนั้นยังอ่านจากเซิร์ฟเวอร์เดิมอีก 7 วัน';
 
   @override
   String get deskDevServersInfo3 =>
@@ -17865,4 +17861,236 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskUpdDmgHint =>
       'แอปจะปิดและดิสก์อิมเมจจะเปิดขึ้น: ลาก Epic Cash Desktop ไปไว้ในโฟลเดอร์แอปพลิเคชัน แทนที่เวอร์ชันเก่า แล้วเปิดแอป';
+
+  @override
+  String get balanceSheetTitle => 'ยอดคงเหลือ';
+
+  @override
+  String pendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'รอดำเนินการ $count รายการ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsSheetTitle => 'การเชื่อมต่อ';
+
+  @override
+  String settingsFileSyntaxError(String file, int line) {
+    return '$file บรรทัด $line: อ่านบรรทัดนี้ไม่ได้ ยังใช้การตั้งค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotText(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ข้อความในเครื่องหมายคำพูด ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotNumber(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่จำนวนเต็ม ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotSwitch(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ true หรือ false ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotList(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่รายการ ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotNodeAddress(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ที่อยู่โหนด ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotEpicboxServer(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่เซิร์ฟเวอร์ Epicbox ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotHostName(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ชื่อโฮสต์ ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotWebAddress(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ที่อยู่เว็บ ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotOnion(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ที่อยู่ onion ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotPort(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่หมายเลขพอร์ต ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotEmail(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ที่อยู่อีเมล ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileNotEpicboxAddress(String file, int line) {
+    return '$file บรรทัด $line: ไม่ใช่ที่อยู่ Epicbox ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
+  }
+
+  @override
+  String settingsFileUnknownKey(String file, int line, String key) {
+    return '$file บรรทัด $line: ไม่รู้จักคีย์ $key จึงข้ามไป';
+  }
+
+  @override
+  String settingsFileConflict(String file, String key) {
+    return 'มีการแก้ไข $file ในเวลาเดียวกัน จึงคงค่า $key ในไฟล์ไว้';
+  }
+
+  @override
+  String settingsFileBrokenSaved(String file, String backup) {
+    return '$file มีข้อผิดพลาด บันทึกไว้เป็น $backup แล้วเขียนไฟล์ใหม่';
+  }
+
+  @override
+  String settingsFileRecreated(String file) {
+    return 'ไม่พบ $file จึงเขียนไฟล์ใหม่แล้ว';
+  }
+
+  @override
+  String settingsFileWriteFailed(String file) {
+    return 'เขียน $file ไม่ได้ การเปลี่ยนแปลงนี้ใช้ได้จนกว่าจะปิดแอป';
+  }
+
+  @override
+  String settingsFileReadFailed(String file) {
+    return 'อ่าน $file ไม่ได้ จึงใช้การตั้งค่าในตัวแอป';
+  }
+
+  @override
+  String get deskKitReachTorOff => 'การตรวจนี้ต้องปิด Tor';
+
+  @override
+  String get deskSetBackupServersTitle => 'ใช้เซิร์ฟเวอร์จากไฟล์นี้?';
+
+  @override
+  String get deskSetBackupServersBody =>
+      'รายการโหนดและเซิร์ฟเวอร์ Epicbox ในไฟล์ต่างจากของคอมพิวเตอร์เครื่องนี้ กระเป๋าเงินทุกใบในเครื่องนี้ใช้รายการเดียวกัน';
+
+  @override
+  String get deskSetBackupServersKeep => 'ใช้ของเครื่องนี้';
+
+  @override
+  String get deskSetBackupServersUse => 'ใช้ของไฟล์';
+
+  @override
+  String get deskSlNoNodeTitle => 'ยังไม่ได้ตั้งโหนด';
+
+  @override
+  String get deskSlNoNodeText =>
+      'รายการโหนดว่างอยู่ เพิ่มโหนดเพื่อตรวจยอดเงินและส่ง';
+
+  @override
+  String get deskSlNoEpicboxTitle => 'ยังไม่ได้ตั้งเซิร์ฟเวอร์ Epicbox';
+
+  @override
+  String get deskSlNoEpicboxText =>
+      'รายการเซิร์ฟเวอร์ Epicbox ว่างอยู่ เพิ่มเซิร์ฟเวอร์เพื่อให้มีที่อยู่ Epicbox';
+
+  @override
+  String get devicesOneOnly =>
+      'เชื่อมโยงได้หนึ่งเครื่อง นำออกก่อนจึงจะเชื่อมโยงเครื่องอื่นได้';
+
+  @override
+  String devicesRelayAsk(String relay, String next) {
+    return 'อุปกรณ์ทั้งสองใช้ $relay ใช้ $next บนเครื่องนี้หรือไม่';
+  }
+
+  @override
+  String get devicesRelayUse => 'ใช้';
+
+  @override
+  String get devicesRelayKeep => 'คงไว้';
+
+  @override
+  String get devicesRelayWhy =>
+      'บนเซิร์ฟเวอร์ Epicbox เดียวกัน อุปกรณ์ทั้งสองจะตอบรายการเดียวกัน บนเซิร์ฟเวอร์ต่างกัน แต่ละเครื่องจะตอบรายการที่ส่งมายังที่อยู่ของตนเอง';
+
+  @override
+  String txReceivedOnDevice(String device) {
+    return 'รับบน $device';
+  }
+
+  @override
+  String txSpokenReceivedOnDevice(String device, String amount) {
+    return 'รับบน $device $amount';
+  }
+
+  @override
+  String txDetailsDeviceIn(String device) {
+    return '$device ซึ่งเชื่อมโยงกับกระเป๋าเงินนี้ ได้รับเหรียญเหล่านี้';
+  }
+
+  @override
+  String get deskOnbNodeAdvanced => 'ขั้นสูง';
+
+  @override
+  String deskOnbNodePortsSub(String api, String p2p) {
+    return 'API $api · P2P $p2p';
+  }
+
+  @override
+  String get deskOnbNodeApiPort => 'พอร์ต API';
+
+  @override
+  String get deskOnbNodeP2pPort => 'พอร์ต P2P';
+
+  @override
+  String get deskOnbNodePortsWhy =>
+      'จำเป็นเฉพาะเมื่อโหนดอื่นในคอมพิวเตอร์เครื่องนี้หรือในเครือข่ายใช้พอร์ตเหล่านี้';
+
+  @override
+  String deskOnbNodePortRange(String min, String max) {
+    return 'ตัวเลขตั้งแต่ $min ถึง $max';
+  }
+
+  @override
+  String get deskOnbNodePortsSame => 'พอร์ตทั้งสองต้องต่างกัน';
+
+  @override
+  String deskOnbNodePortTaken(String port, String next) {
+    return 'พอร์ต $port ถูกโปรแกรมอื่นใช้อยู่ $next ว่าง';
+  }
+
+  @override
+  String deskOnbNodePortUse(String port) {
+    return 'ใช้ $port';
+  }
+
+  @override
+  String get deskSetLnodePorts => 'พอร์ต';
+
+  @override
+  String get deskSetLnodePortsTitle => 'พอร์ตของโหนด';
+
+  @override
+  String get deskSetLnodePortsDesc => 'พอร์ตที่โหนดในตัวรับการเชื่อมต่อ';
+
+  @override
+  String get deskSetLnodePortsRestart => 'โหนดจะเริ่มใหม่ด้วยพอร์ตใหม่';
+
+  @override
+  String get deskSetLnodePortsSaved => 'บันทึกพอร์ตแล้ว';
+
+  @override
+  String get deskSetLnodePortsRestarting => 'โหนดกำลังเริ่มใหม่';
+
+  @override
+  String get deskSetLnodePortsNotSaved => 'ไม่ได้บันทึกพอร์ต';
 }

@@ -1601,6 +1601,55 @@ class TxEntry {
     this.unverified = false,
   });
 
+  /// This row as one the linked device [name] received (Linked devices).
+  TxEntry withDeviceName(String name) => TxEntry(
+    key: key,
+    id: id,
+    slateId: slateId,
+    kind: kind,
+    status: status,
+    source: source,
+    createdAtUnix: createdAtUnix,
+    timeUnix: timeUnix,
+    confirmed: confirmed,
+    blockHeight: blockHeight,
+    blockTimeUnix: blockTimeUnix,
+    amountCredited: amountCredited,
+    amountDebited: amountDebited,
+    fee: fee,
+    numInputs: numInputs,
+    numOutputs: numOutputs,
+    kernelExcess: kernelExcess,
+    outputCommits: outputCommits,
+    counterparty: counterparty,
+    deviceName: name,
+    deviceEnding: deviceEnding,
+    deviceWhy: deviceWhy,
+    transport: transport,
+    note: note,
+    label: label,
+    manualFields: manualFields,
+    manualEditedAtUnix: manualEditedAtUnix,
+    messages: messages,
+    ttlCutoffHeight: ttlCutoffHeight,
+    cancellable: cancellable,
+    repostable: repostable,
+    undelivered: undelivered,
+    statusDetail: statusDetail,
+    releasable: releasable,
+    finalizedAtUnix: finalizedAtUnix,
+    cancelReason: cancelReason,
+    flow: flow,
+    foundDuring: foundDuring,
+    datedByBlock: datedByBlock,
+    senderReportedPostedAtUnix: senderReportedPostedAtUnix,
+    senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    pairingId: pairingId,
+    origin: origin,
+    spentCommits: spentCommits,
+    unverified: unverified,
+  );
+
   /// A request this wallet sent: an invoice it issued, paid or not. LEPIC keeps it as an
   /// incoming transaction like a signed receive.
   bool get isRequest =>
@@ -1871,7 +1920,7 @@ class WalletConfig {
   final String dataDir;
   final Chain chain;
 
-  /// Node base URL, e.g. `https://node.btlabs.uk` or `http://127.0.0.1:23413`.
+  /// Node base URL, e.g. `https://node.example.org` or `http://127.0.0.1:<port>`.
   final String nodeUrl;
 
   /// Basic-auth secret (user `epic`) sent with every node request. Optional: public nodes need
@@ -1879,7 +1928,7 @@ class WalletConfig {
   /// judges sync from the foreign API tip (see `core/node.rs`).
   final String? nodeApiSecret;
 
-  /// Epicbox relay domain used for the wallet's address, e.g. `epicbox.epiccash.com`.
+  /// Epicbox relay domain used for the wallet's address, e.g. `epicbox.example.org`.
   final String epicboxDomain;
   final int epicboxPort;
 

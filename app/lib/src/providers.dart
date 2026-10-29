@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
 import 'demo.dart';
+import 'server_list_file.dart' show useServerValues;
+import 'settings_file/settings_providers.dart';
 import 'errors.dart';
 import 'l10n.dart' show englishStrings;
 import 'network.dart';
@@ -28,6 +30,7 @@ import 'wallet_service.dart';
 
 export 'models.dart' show defaultMinimumConfirmations;
 import 'phrase_clipboard.dart';
+import 'settings_file/host_settings.dart' show appConfig;
 import 'pairing_providers.dart' show invoiceSessionProvider;
 import 'devices/device_service.dart' show DeviceSyncTrigger;
 import 'devices/phone_devices.dart' show deviceServiceProvider;
@@ -60,7 +63,8 @@ final walletServiceProvider = Provider<WalletService>(
   (ref) => backend.createWalletService(ref.watch(secretStoreProvider)),
 );
 
-/// `<application support>/wallets/<chain>` on a device; a fixed name per chain on the web.
+/// `<application support>/wallet` on a device (a dev chain's under `dev/<chain>`); a fixed name
+/// per chain on the web.
 final walletDirProvider = Provider<WalletDirResolver>(
   (ref) => backend.defaultWalletDir,
 );
@@ -99,55 +103,60 @@ class NetworkChoice {
       preset.config(dataDir: dataDir, nodeUrl: nodeUrl, relay: relay);
 }
 
-/// The saved [NetworkChoice]. Mainnet on its default node and relay until the user picks others.
+/// The network the app runs on (saved, a dev build only), and the node and Epicbox server
+/// every wallet uses there: `node.use` and `epicbox.use` of the chain's settings file, shared
+/// by every wallet, never a wallet's own.
 final networkChoiceProvider =
     AsyncNotifierProvider<NetworkChoiceNotifier, NetworkChoice>(
       NetworkChoiceNotifier.new,
     );
 
 class NetworkChoiceNotifier extends AsyncNotifier<NetworkChoice> {
-  static const String _networkKey = 'app.network';
-  static String _nodeKey(Chain chain) => 'app.node.${chain.name}';
-  static String _relayKey(Chain chain) => 'app.relay.${chain.name}';
+  /// The chain a dev build runs on; mainnet when none (every release build).
+  static const String networkKey = 'app.network';
+
+  /// The chain a dev build chose last time ([networkKey]); mainnet in a release build, unless
+  /// [anyBuild] (the saved choice as it is).
+  static Future<Chain> savedChain(SecretStore store, {bool anyBuild = false}) async {
+    if (!devNetworksBuild && !anyBuild) return Chain.mainnet;
+    final saved = await store.read(networkKey);
+    return Chain.values.where((c) => c.name == saved).firstOrNull ?? Chain.mainnet;
+  }
 
   @override
   Future<NetworkChoice> build() async {
-    // The web demo runs on floonet's own node and relay, whatever was saved; its server
-    // forces them too.
+    // Only the two picks: a list edited elsewhere in the file changes no choice.
+    final (node, relay) = ref.watch(hostSettingsProvider.select((s) => (s.nodeUse, s.epicboxUse)));
+    // The web demo runs on floonet, whatever was saved; its settings are its server's.
     if (ref.watch(demoModeProvider)) {
-      return NetworkChoice(
-        preset: floonetPreset,
-        nodeUrl: floonetPreset.nodeUrl,
-        relay: floonetPreset.defaultRelay,
-      );
+      return NetworkChoice(preset: floonetPreset, nodeUrl: node, relay: _relayOf(relay));
     }
-    final store = ref.watch(secretStoreProvider);
-    final saved = await store.read(_networkKey);
-    final preset = networkPresets.firstWhere(
-      (p) => p.chain.name == saved,
-      orElse: () => mainnetPreset,
-    );
-    return NetworkChoice(
-      preset: preset,
-      nodeUrl: await nodeUrlFor(preset),
-      relay: await relayFor(preset),
-    );
+    final chain = await savedChain(ref.watch(secretStoreProvider), anyBuild: true);
+    return NetworkChoice(preset: presetOf(chain), nodeUrl: node, relay: _relayOf(relay));
   }
 
-  /// The saved node URL of [preset], or its default.
-  Future<String> nodeUrlFor(NetworkPreset preset) async =>
-      await ref.read(secretStoreProvider).read(_nodeKey(preset.chain)) ??
-      preset.nodeUrl;
+  static EpicboxRelay _relayOf(String label) => EpicboxRelay.parse(label) ?? EpicboxRelay(host: label);
 
-  /// The saved relay of [preset], or its default.
-  Future<EpicboxRelay> relayFor(NetworkPreset preset) async {
-    final saved = await ref
-        .read(secretStoreProvider)
-        .read(_relayKey(preset.chain));
-    return (saved == null ? null : EpicboxRelay.parse(saved)) ??
-        preset.defaultRelay;
+  /// The node every wallet of [preset]'s chain uses (`node.use`). Another chain's is read once
+  /// its settings are open ([switchChain]).
+  Future<String> nodeUrlFor(NetworkPreset preset) async => ref.read(hostSettingsProvider).nodeUse;
+
+  /// The Epicbox server every wallet uses (`epicbox.use`).
+  Future<EpicboxRelay> relayFor(NetworkPreset preset) async => _relayOf(ref.read(hostSettingsProvider).epicboxUse);
+
+  /// Opens [chain]'s settings (a dev chain's own file) and saves it as the network of the next
+  /// start. Throws [DevSettingsMissing] when a dev chain has no file; nothing changes then.
+  Future<void> switchChain(Chain chain) async {
+    if (ref.read(demoModeProvider)) return;
+    final store = ref.read(secretStoreProvider);
+    // Without a settings file open (tests), the settings in use stay.
+    if (installedSettingsFile != null) await openAppSettings(store: store, devChain: devChainOf(chain));
+    await store.write(networkKey, chain.name);
+    ref.invalidateSelf();
   }
 
+  /// Moves [nodeUrl] and [relay] to the top of their lists in `settings.toml`: every wallet uses
+  /// the first of each.
   Future<void> save(
     NetworkPreset preset,
     String nodeUrl, {
@@ -155,14 +164,13 @@ class NetworkChoiceNotifier extends AsyncNotifier<NetworkChoice> {
   }) async {
     // The demo's network cannot change.
     if (ref.read(demoModeProvider)) return;
-    final store = ref.read(secretStoreProvider);
     final r = relay ?? await relayFor(preset);
-    await store.write(_networkKey, preset.chain.name);
-    await store.write(_nodeKey(preset.chain), nodeUrl);
-    await store.write(_relayKey(preset.chain), r.label);
+    final values = useServerValues(ref.read(hostSettingsProvider), node: nodeUrl, relay: r.label);
+    if (values.isNotEmpty) await ref.read(hostSettingsProvider.notifier).setAll(values);
     logInfo(
       'network',
-      '${preset.chain.name}, node ${Uri.tryParse(nodeUrl)?.host ?? '?'}, relay ${r.label}',
+      // Logs reach support reports: mainnet is never named there.
+      '${preset.chain == Chain.mainnet ? '' : '${preset.chain.name}, '}node ${Uri.tryParse(nodeUrl)?.host ?? '?'}, relay ${r.label}',
     );
     state = AsyncData(
       NetworkChoice(preset: preset, nodeUrl: nodeUrl, relay: r),
@@ -836,6 +844,13 @@ class ScanNotifier extends Notifier<ScanState> {
       state = ScanState(error: failure);
       return false;
     }
+    // Ended without the core's `finished` event: stopped from elsewhere (a lock, a cancel), as
+    // the desktop reads it. Only a scan that reached its end says the balance was rechecked.
+    if (!finished) {
+      logInfo('scan', 'ended before its end: stopped');
+      state = const ScanState(stopped: true);
+      return false;
+    }
     state = ScanState(message: state.message, done: true);
     return true;
   }
@@ -850,6 +865,7 @@ class ListenerState {
     this.last,
     this.offline = false,
     this.blocked = false,
+    this.retrying = false,
   });
 
   /// Subscribed at the relay, so incoming payments and responses arrive.
@@ -857,6 +873,10 @@ class ListenerState {
 
   /// Was connected, lost the connection, and is retrying.
   final bool lost;
+
+  /// Started again by the app after a loss ([ListenerNotifier.restart] quiet), not yet connected:
+  /// it reads as the loss did, not as a new connection.
+  final bool retrying;
 
   /// The core stopped the listener. It does not retry, and the header shows no epicbox row.
   final bool stopped;
@@ -889,10 +909,10 @@ const Duration listenerStopWait = Duration(seconds: 5);
 /// it on its own. LEPIC retries a lost connection itself; this catches a listener that stays
 /// down anyway (a dead socket it never noticed, a stream that ended, a backoff on a clock that
 /// slept). Each restart that does not connect doubles the wait, up to [listenerHealMax].
-const Duration listenerHealAfter = Duration(seconds: 30);
+Duration get listenerHealAfter => appConfig.listenerHealAfter;
 
 /// The longest wait between two self-heal restarts of a listener that does not connect.
-const Duration listenerHealMax = Duration(minutes: 5);
+Duration get listenerHealMax => appConfig.listenerHealMax;
 
 class ListenerNotifier extends Notifier<ListenerState> {
   StreamSubscription<ListenerEvent>? _events;
@@ -1000,7 +1020,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
         'not connected for ${after.inSeconds} s'
             '${state.status == null ? '' : ' (${state.status})'}; restarting it',
       );
-      unawaited(restart());
+      unawaited(restart(quiet: true));
     });
   }
 
@@ -1015,7 +1035,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
     // Blocked here stays blocked on a resume; another network may not block it.
     if (state.blocked && why != 'network') return;
     logInfo('listener', 'reconnect on $why');
-    await restart();
+    await restart(quiet: true);
   }
 
 
@@ -1069,8 +1089,10 @@ class ListenerNotifier extends Notifier<ListenerState> {
 
   /// Stops the listener and starts it again, for Retry on Receive. The core starts a second
   /// listener only once the first has stopped, so this waits for that, at most
-  /// [listenerStopWait].
-  Future<void> restart() async {
+  /// [listenerStopWait]. A [quiet] restart (no one asked for it) of a lost connection is marked
+  /// [ListenerState.retrying], so the header holds one state while it retries instead of
+  /// flickering to connecting.
+  Future<void> restart({bool quiet = false}) async {
     final session = ref.read(sessionProvider);
     if (session == null || _restarting || state.offline) return;
     _restarting = true;
@@ -1078,7 +1100,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
     final ended = _ended;
     _events = null;
     _block.reset();
-    state = ListenerState(status: _connecting, last: state.last);
+    state = ListenerState(status: _connecting, last: state.last, retrying: quiet && (state.lost || state.retrying));
     logInfo('listener', 'restart');
     try {
       await session.stopListener();

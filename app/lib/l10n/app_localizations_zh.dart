@@ -416,33 +416,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorHistoryOtherWallet => '此文件属于另一个钱包。只有用同一助记词恢复的钱包才能打开它。';
 
   @override
-  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return '此钱包数据文件来自 $fileNetwork，但当前钱包位于 $walletNetwork。';
-  }
-
-  @override
-  String get networkMainnet => '主网';
-
-  @override
-  String get networkFloonet => 'Floonet';
-
-  @override
-  String get networkUsernet => 'Usernet';
-
-  @override
-  String get networkMainnetDescription => '真实的 Epic Cash 网络。';
-
-  @override
-  String get networkFloonetDescription =>
-      '用于试用本应用的公共测试网络。测试币没有价值，可在 floo-explorer.btlabs.uk 免费领取。';
-
-  @override
-  String get networkUsernetDescription => '在这台电脑上运行的测试网络，供开发者使用。';
-
-  @override
-  String networkTestSuffix(String network) {
-    return '（$network，测试币）';
-  }
+  String get errorHistoryOtherNetwork => '此钱包数据文件来自另一个网络。';
 
   @override
   String get autoLockNever => '从不';
@@ -1358,11 +1332,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get netStatusBlocked => '被拦截';
 
   @override
-  String statusNodeTestNetwork(String network) {
-    return '$network，测试币';
-  }
-
-  @override
   String statusNodeHost(Object host) {
     return '节点：$host';
   }
@@ -1860,10 +1829,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupRelayDownIconLabel => '不可用';
 
   @override
-  String get setupRelayHealthUnavailable => '无法从 status.btlabs.uk 获取服务器状态。';
+  String setupRelayHealthUnavailable(String site) {
+    return '无法从 $site 获取服务器状态。';
+  }
 
   @override
-  String get setupRelayHealthSource => '状态来自 status.btlabs.uk，由其服务器测得。';
+  String setupRelayHealthSource(String site) {
+    return '状态来自 $site，由其服务器测得。';
+  }
 
   @override
   String get setupRelayNotMonitored => '未监控';
@@ -2816,7 +2789,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAny =>
-      '地址无效。请使用 Epicbox 地址（es5x…@epicbox.epiccash.com）、链接地址（https://…）或 onion 地址（….onion）。';
+      '地址无效。请使用 Epicbox 地址（es5x…@服务器）、链接地址（https://…）或 onion 地址（….onion）。';
 
   @override
   String get settingsTitle => '设置';
@@ -3019,6 +2992,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSourceCode => '源代码';
 
   @override
+  String get settingsPrivacyPolicy => '隐私政策';
+
+  @override
   String get contactLabel => '联系方式';
 
   @override
@@ -3212,7 +3188,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsUseStatusSite => '使用 status.btlabs.uk';
+  String settingsUseStatusSite(String site) {
+    return '使用 $site';
+  }
 
   @override
   String get settingsUseStatusSiteSubtitle =>
@@ -3611,7 +3589,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get demoTestCoinsPill => '测试币';
 
   @override
-  String get demoTestCoinsPillTip => 'Floonet，Epic 的测试网络。这些币没有价值。';
+  String get demoTestCoinsPillTip => 'Epic 的测试网络。这些币没有价值。';
 
   @override
   String demoLeftHours(int hours) {
@@ -3751,6 +3729,9 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sendTorTryEpicbox => '即使对方钱包离线，Epicbox 也能送达付款。';
 
   @override
   String sendTorNothingSent(String reason) {
@@ -4391,11 +4372,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String netStatusTestHost(String network, String host) {
-    return '$network · $host';
-  }
-
-  @override
   String get netStatusTitle => '网络状态';
 
   @override
@@ -4446,7 +4422,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverPublicRelays => '公共服务器';
 
   @override
-  String get serverHealthUnknown => '无法访问 status.btlabs.uk；状态未知';
+  String serverHealthUnknown(String site) {
+    return '无法访问 $site；状态未知';
+  }
 
   @override
   String get serverAtTip => '已是最新';
@@ -4516,7 +4494,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverOtherNode => '其他节点，host 或 host:port';
 
   @override
-  String get serverOtherNodeInvalid => '请输入节点地址，例如 node.example.com:3413';
+  String serverOtherNodeInvalid(String port) {
+    return '请输入节点地址，例如 node.example.com:$port';
+  }
 
   @override
   String get serverAdd => '添加';
@@ -4591,8 +4571,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String serverCheckedAt(String time) {
-    return 'status.btlabs.uk，检查于 $time';
+  String serverCheckedAt(String time, String site) {
+    return '$site，检查于 $time';
   }
 
   @override
@@ -5451,7 +5431,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodLinkPayment => '链接付款';
 
   @override
-  String get methodDirectShape => 'http://host:3415 或 xxxx….onion';
+  String methodDirectShape(String port) {
+    return 'http://host:$port 或 xxxx….onion';
+  }
 
   @override
   String get methodSendDirectLine => '对方钱包必须处于打开状态。onion 地址经由 Tor。';
@@ -5632,7 +5614,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskErrTorNotConnected => 'Tor 未连接';
 
   @override
-  String get deskErrOnionUnreachable => '无法经由 Tor 连接接收方的钱包';
+  String get deskErrOnionUnreachable =>
+      '无法经由 Tor 连接接收方的钱包。即使钱包离线，Epicbox 也能送达付款';
 
   @override
   String get deskErrWalletBusy => '钱包正忙。请稍后重试。';
@@ -5753,7 +5736,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskErrTestNet => 'Floonet 钱包：只能导入主网钱包。';
+  String get deskErrTestNet => '这是测试钱包，无法导入。';
 
   @override
   String get deskErrWalletInApp => '此钱包已在应用中。';
@@ -5988,9 +5971,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskErrHistTooLarge => '文件太大，不可能是交易记录备份。';
 
   @override
-  String deskErrHistChains(String from, String to) {
-    return '该文件来自 $from；本钱包在 $to 上。';
-  }
+  String get deskErrHistChains => '该文件来自另一个网络。';
 
   @override
   String get deskErrHistOtherWalletText => '该文件是从一个助记词不同的钱包导出的。';
@@ -6161,7 +6142,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskNodeStartIt => '可在“设置 › 节点”中启动。';
 
   @override
-  String get deskNodeFailPort => '端口 3413 被其他程序占用';
+  String deskNodeFailPort(String port) {
+    return '端口 $port 被其他程序占用';
+  }
 
   @override
   String get deskNodeFailDisk => '磁盘空间不足';
@@ -7461,7 +7444,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskConErrAddressInvalid =>
-      '地址无效。请使用 Epicbox 地址（es5x…@epicbox.epiccash.com）、链接地址（https://…）或 onion 地址（….onion）。';
+      '地址无效。请使用 Epicbox 地址（es5x…@服务器）、链接地址（https://…）或 onion 地址（….onion）。';
 
   @override
   String get deskConAddPicture => '添加图片';
@@ -7961,8 +7944,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOvNodeAddrTitle => '节点地址已更新';
 
   @override
-  String get deskOvNodeAddrText =>
-      '现在使用 node.epiccash.com，而不是 node.epiccash.com:3413。';
+  String deskOvNodeAddrText(String node, String old) {
+    return '现在使用 $node，而不是 $old。';
+  }
 
   @override
   String get deskOvNodeIncompatTitle => '节点版本不兼容';
@@ -8596,10 +8580,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOnbWelcomeNetwork => '网络';
 
   @override
-  String get deskOnbWelcomeNetworkHelp =>
-      'Mainnet 上是真实的 EPIC。Floonet 和 Usernet 是测试网络。';
-
-  @override
   String get deskOnbWelcomeFolder => '应用数据文件夹';
 
   @override
@@ -8859,7 +8839,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOnbUnlockWrong => '密码错误。请检查大写锁定键和键盘布局。';
 
   @override
-  String get deskOnbUnlockPortInUse => '端口 3415 被其他程序占用。请关闭该程序，然后重试。';
+  String deskOnbUnlockPortInUse(String port) {
+    return '端口 $port 被其他程序占用。请关闭该程序，然后重试。';
+  }
 
   @override
   String get deskOnbUnlockStageCheck => '正在检查钱包文件';
@@ -9762,7 +9744,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskKitLimitedNetwork => '无法访问 status.btlabs.uk；信息仅来自节点本身。';
+  String deskKitLimitedNetwork(String site) {
+    return '无法访问 $site；信息仅来自节点本身。';
+  }
 
   @override
   String get deskKitFactHeight => '高度';
@@ -9827,8 +9811,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskKitListedOfficial => '官方列表';
 
   @override
-  String deskKitSourceChecked(String time) {
-    return 'status.btlabs.uk，检查于 $time';
+  String deskKitSourceChecked(String time, String site) {
+    return '$site，检查于 $time';
   }
 
   @override
@@ -9866,7 +9850,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskKitLimitedInfo => '信息有限';
 
   @override
-  String get deskKitFromStatusSite => '来自 status.btlabs.uk';
+  String deskKitFromStatusSite(String site) {
+    return '来自 $site';
+  }
 
   @override
   String get deskKitOverTor => '经由 Tor';
@@ -10316,9 +10302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetBackupNeeds => '需要';
 
   @override
-  String deskSetBackupNeedsValue(String network) {
-    return '这个钱包（同一助记词）在$network上导出的文件。请先用助记词恢复钱包。';
-  }
+  String get deskSetBackupNeedsValue => '这个钱包（同一助记词）导出的文件。请先用助记词恢复钱包。';
 
   @override
   String get deskSetBackupChooseFile => '选择文件…';
@@ -10801,7 +10785,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetLnodeNoProgressText => '请重启，或查看节点日志。';
 
   @override
-  String get deskSetLnodePortInUse => '端口 3413 被其他程序占用。';
+  String deskSetLnodePortInUse(String port) {
+    return '端口 $port 被其他程序占用。';
+  }
 
   @override
   String get deskSetLnodePortInUseText => '关闭另一个程序，或在“节点服务器”中选择那个节点。';
@@ -11128,7 +11114,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetPeersUnbannedToast => '已解封对等节点';
 
   @override
-  String get deskSetPeersNotAddress => '不是 IP 地址加端口，例如 203.0.113.5:3414。';
+  String deskSetPeersNotAddress(String port) {
+    return '不是 IP 地址加端口，例如 203.0.113.5:$port。';
+  }
 
   @override
   String get deskSetPeersAlreadyPreferred => '已在首选列表中。';
@@ -11319,10 +11307,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetLogsOpenFolder => '打开日志文件夹';
 
   @override
-  String get deskSetNodePortNote => '请检查地址和端口（通常是 3413）。';
+  String deskSetNodePortNote(String port) {
+    return '请检查地址和端口（通常是 $port）。';
+  }
 
   @override
-  String get deskSetNodeListNote => '状态来自 status.btlabs.uk；延迟从这台电脑测得。';
+  String deskSetNodeListNote(String site) {
+    return '状态来自 $site；延迟从这台电脑测得。';
+  }
 
   @override
   String get deskSetNodeStartTitle => '启动本地节点？';
@@ -11501,7 +11493,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetPrivStatusSite => '状态网站';
 
   @override
-  String get deskSetPrivUseStatus => '使用 status.btlabs.uk';
+  String deskSetPrivUseStatus(String site) {
+    return '使用 $site';
+  }
 
   @override
   String get deskSetPrivUseStatusHint =>
@@ -11560,7 +11554,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetRecvSwitchingServer => '正在切换 Epicbox 服务器…';
 
   @override
-  String get deskSetRecvListNote => '状态来自 status.btlabs.uk。';
+  String deskSetRecvListNote(String site) {
+    return '状态来自 $site。';
+  }
 
   @override
   String get deskSetRecvHttpText => '本钱包打开时，直接从另一个钱包经此电脑的网址接收。';
@@ -13093,8 +13089,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txMethodsHeader => '付款方式';
 
   @override
-  String get txLinkHttpHint =>
-      '链接 · HTTP 通过网址直接向对方钱包付款，并为这部手机提供一个同一 Wi-Fi 网络中的钱包可以付款的地址。双方钱包都必须打开。它在传输途中不加密，无法从互联网或移动数据访问，Tor 开启时也会关闭。会在“发送”和“接收”中加入 链接 · HTTP。';
+  String txLinkHttpHint(String port) {
+    return '链接 · HTTP 通过网址（http://host:$port）直接向对方钱包付款，并为这部手机提供一个同一 Wi-Fi 网络中的钱包可以付款的地址。双方钱包都必须打开。它在传输途中不加密，无法从互联网或移动数据访问，Tor 开启时也会关闭。会在“发送”和“接收”中加入 链接 · HTTP。';
+  }
 
   @override
   String get txLinkTorHint =>
@@ -13281,8 +13278,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '通过 Epicbox 服务器付款和收款。大多数付款都走这条路。关闭后，钱包不连接任何 Epicbox 服务器：没有 Epicbox 付款或账单。其他方式仍可使用。';
 
   @override
-  String get deskSetTxDirectHint =>
-      '通过网址（http://host:3415）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效；Tor 开启时关闭。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。';
+  String deskSetTxDirectHint(String port) {
+    return '通过网址（http://host:$port）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效；Tor 开启时关闭。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。';
+  }
 
   @override
   String get deskSetTxFileHint =>
@@ -13842,7 +13840,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get helpPairWaysP1 =>
-      '**口头。**一个钱包显示五个词，并把密封的邀请留在连接服务器上（默认为 epicbox.epiccash.com、epicbox.stackwallet.com 和 BT Labs 服务器）。另一个钱包输入这些词即可找到它。两个钱包都需在线，并能连上其中一个服务器。';
+      '**口头。**一个钱包显示五个词，并把密封的邀请留在连接服务器上。另一个钱包输入这些词即可找到它。两个钱包都需在线，并能连上其中一个服务器。';
 
   @override
   String get helpPairWaysP2 =>
@@ -16055,7 +16053,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskOwnSourceSite => '每 15 秒直接询问 · 最新高度来自 status.btlabs.uk';
+  String deskOwnSourceSite(String site) {
+    return '每 15 秒直接询问 · 最新高度来自 $site';
+  }
 
   @override
   String deskOwnSourceNodes(int count) {
@@ -16206,8 +16206,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOwnMine => '这是我的节点';
 
   @override
-  String get deskOwnMineHint =>
-      '直接询问节点本身而不是 status.btlabs.uk，并提供所有者访问。适用于你自己运行的节点。';
+  String deskOwnMineHint(String site) {
+    return '直接询问节点本身而不是 $site，并提供所有者访问。适用于你自己运行的节点。';
+  }
 
   @override
   String get deskOwnSlotSyncing => '自有节点正在同步';
@@ -16307,7 +16308,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAnyNoTor =>
-      '地址无效。请使用 Epicbox 地址（es5x…@epicbox.epiccash.com）或链接地址（https://…）。';
+      '地址无效。请使用 Epicbox 地址（es5x…@服务器）或链接地址（https://…）。';
 
   @override
   String get handshakeLink1NoTor => '你的钱包通过互联网把付款直接发到对方的钱包。这些币被锁定。';
@@ -16324,8 +16325,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '离线会暂停 Epicbox 和状态检查。二维码付款和文件传输仍可使用：它们通过正在使用的节点读取链并广播，公共节点也可以。如果你的本地网络中有节点，“重新核对余额”以及向本地地址的链接发送也可使用。节点自己的对等节点是节点本身的设置。';
 
   @override
-  String get txLinkHttpHintNoTor =>
-      '链接 · HTTP 通过网址直接向对方钱包付款，并为这部手机提供一个同一 Wi-Fi 网络中的钱包可以付款的地址。双方钱包都必须打开。它在传输途中不加密，也无法从互联网或移动数据访问。会在“发送”和“接收”中加入 链接 · HTTP。';
+  String txLinkHttpHintNoTor(String port) {
+    return '链接 · HTTP 通过网址（http://host:$port）直接向对方钱包付款，并为这部手机提供一个同一 Wi-Fi 网络中的钱包可以付款的地址。双方钱包都必须打开。它在传输途中不加密，也无法从互联网或移动数据访问。会在“发送”和“接收”中加入 链接 · HTTP。';
+  }
 
   @override
   String get tourPhoneWalletTextNoTor =>
@@ -16341,8 +16343,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskNoTorSendDirectLine2 => 'http(s) 地址。对方钱包必须处于打开状态。';
 
   @override
-  String get deskNoTorSetTxDirectHint =>
-      '通过网址（http://host:3415）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。';
+  String deskNoTorSetTxDirectHint(String port) {
+    return '通过网址（http://host:$port）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。';
+  }
 
   @override
   String get deskNoTorAdvNetworkHint =>
@@ -16519,7 +16522,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get expLinkedDevicesHint =>
-      '在你的两台或更多设备上使用这个钱包：每台设备把自己的付款告知其他设备，因此一台正在花费的币会在其他设备上被保留，它的付款也会显示在它们的记录中。关联保护的是共享的内容，而不是资金：任何拥有助记词的设备都能花费。实验性：仍可能变化。';
+      '在两台设备上使用这个钱包：本设备和一台关联设备。每台设备把自己的付款告知另一台，因此一台正在花费的币会在另一台上被保留，它的付款也会显示在另一台的记录中。关联保护的是共享的内容，而不是资金：任何拥有助记词的设备都能花费。实验性：仍可能变化。';
 
   @override
   String get devicesThisPhone => '手机';
@@ -16590,7 +16593,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesThisDevice => '本设备';
 
   @override
-  String get devicesOthers => '设备';
+  String get devicesOthers => '关联设备';
 
   @override
   String get devicesEmpty => '尚未关联设备。';
@@ -16602,7 +16605,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesServers => '服务器';
 
   @override
-  String get devicesServersNote => '你的设备之间的消息会经过每个所选服务器。';
+  String get devicesServersNote => '两台设备之间的消息会经过每个所选服务器。';
 
   @override
   String devicesServersWaiting(String name) {
@@ -16679,7 +16682,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get devicesMoneyNote => '关联会在你的设备之间共享付款信息。它不能保护资金：任何持有助记词的设备都能花费它。';
+  String get devicesRemoving => '正在移除… 本设备联网后会通知另一台设备。';
+
+  @override
+  String get devicesMoneyNote => '关联会在两台设备之间共享付款信息。它不能保护资金：任何持有助记词的设备都能花费它。';
 
   @override
   String get devicesUnsupported => '此版本暂不能关联设备。';
@@ -16781,9 +16787,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkFailCancelled => '另一台设备已停止，或未及时核对图片。';
 
   @override
-  String linkFailTooMany(int count) {
-    return '已关联 $count 台设备。请先移除一台。';
-  }
+  String get linkFailTooMany => '已关联一台设备。请先移除它，再关联另一台。';
 
   @override
   String get linkFailUnreachable => '没有服务器响应。请稍后再试。';
@@ -16839,11 +16843,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskDevServersInfo1 =>
-      '关联设备通过这些服务器互相发送消息。每条消息都会发往所有所选服务器，因此一个服务器故障不会有影响。';
+      '两台关联设备通过这些服务器互相发送消息。每条消息都会发往所有所选服务器，因此一个服务器故障不会有影响。';
 
   @override
   String get deskDevServersInfo2 =>
-      '更改会先发送给其他设备，待每台设备接受后才生效。在此之前继续使用原来的服务器，生效后原服务器还会被读取 7 天。';
+      '更改会先发送给另一台设备，待其接受后才生效。在此之前继续使用原来的服务器，生效后原服务器还会被读取 7 天。';
 
   @override
   String get deskDevServersInfo3 =>
@@ -17209,4 +17213,232 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get deskUpdDmgHint =>
       '应用会关闭并打开磁盘映像：将 Epic Cash Desktop 拖到“应用程序”中替换旧版本，然后打开它。';
+
+  @override
+  String get balanceSheetTitle => '余额';
+
+  @override
+  String pendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 项待处理',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsSheetTitle => '连接';
+
+  @override
+  String settingsFileSyntaxError(String file, int line) {
+    return '$file，第 $line 行：无法读取此行。仍使用上次有效的设置。';
+  }
+
+  @override
+  String settingsFileNotText(String file, int line) {
+    return '$file，第 $line 行：不是带双引号的文本。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotNumber(String file, int line) {
+    return '$file，第 $line 行：不是整数。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotSwitch(String file, int line) {
+    return '$file，第 $line 行：不是 true 或 false。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotList(String file, int line) {
+    return '$file，第 $line 行：不是列表。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotNodeAddress(String file, int line) {
+    return '$file，第 $line 行：不是节点地址。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotEpicboxServer(String file, int line) {
+    return '$file，第 $line 行：不是 Epicbox 服务器。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotHostName(String file, int line) {
+    return '$file，第 $line 行：不是主机名。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotWebAddress(String file, int line) {
+    return '$file，第 $line 行：不是网址。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotOnion(String file, int line) {
+    return '$file，第 $line 行：不是洋葱地址。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotPort(String file, int line) {
+    return '$file，第 $line 行：不是端口号。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotEmail(String file, int line) {
+    return '$file，第 $line 行：不是电子邮件地址。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileNotEpicboxAddress(String file, int line) {
+    return '$file，第 $line 行：不是 Epicbox 地址。仍使用上次有效的值。';
+  }
+
+  @override
+  String settingsFileUnknownKey(String file, int line, String key) {
+    return '$file，第 $line 行：未知的键 $key，已忽略。';
+  }
+
+  @override
+  String settingsFileConflict(String file, String key) {
+    return '$file 同时被编辑过；保留其中 $key 的值。';
+  }
+
+  @override
+  String settingsFileBrokenSaved(String file, String backup) {
+    return '$file 有错误。已另存为 $backup 并重新写入。';
+  }
+
+  @override
+  String settingsFileRecreated(String file) {
+    return '$file 不见了，已重新写入。';
+  }
+
+  @override
+  String settingsFileWriteFailed(String file) {
+    return '无法写入 $file。此更改在关闭应用前有效。';
+  }
+
+  @override
+  String settingsFileReadFailed(String file) {
+    return '无法读取 $file。正在使用内置设置。';
+  }
+
+  @override
+  String get deskKitReachTorOff => '此检查需要关闭 Tor。';
+
+  @override
+  String get deskSetBackupServersTitle => '使用此文件中的服务器？';
+
+  @override
+  String get deskSetBackupServersBody =>
+      '文件中的节点和 Epicbox 服务器列表与这台电脑的不同。这里的所有钱包都使用同一份列表。';
+
+  @override
+  String get deskSetBackupServersKeep => '保留这台电脑的';
+
+  @override
+  String get deskSetBackupServersUse => '使用文件的';
+
+  @override
+  String get deskSlNoNodeTitle => '未设置节点';
+
+  @override
+  String get deskSlNoNodeText => '节点列表为空。添加节点后才能核对余额和发送。';
+
+  @override
+  String get deskSlNoEpicboxTitle => '未设置 Epicbox 服务器';
+
+  @override
+  String get deskSlNoEpicboxText => 'Epicbox 服务器列表为空。添加服务器后才有 Epicbox 地址。';
+
+  @override
+  String get devicesOneOnly => '只能关联一台设备。请先移除它，再关联另一台。';
+
+  @override
+  String devicesRelayAsk(String relay, String next) {
+    return '两台设备都在使用 $relay。要在本设备上改用 $next 吗？';
+  }
+
+  @override
+  String get devicesRelayUse => '改用';
+
+  @override
+  String get devicesRelayKeep => '保持不变';
+
+  @override
+  String get devicesRelayWhy =>
+      '在同一个 Epicbox 服务器上，两台设备会回应相同的付款。在不同的服务器上，每台设备只回应发往自己地址的付款。';
+
+  @override
+  String txReceivedOnDevice(String device) {
+    return '在 $device 上收到';
+  }
+
+  @override
+  String txSpokenReceivedOnDevice(String device, String amount) {
+    return '在 $device 上收到，$amount';
+  }
+
+  @override
+  String txDetailsDeviceIn(String device) {
+    return '与本钱包关联的 $device 收到了这些币。';
+  }
+
+  @override
+  String get deskOnbNodeAdvanced => '高级';
+
+  @override
+  String deskOnbNodePortsSub(String api, String p2p) {
+    return 'API $api · P2P $p2p';
+  }
+
+  @override
+  String get deskOnbNodeApiPort => 'API 端口';
+
+  @override
+  String get deskOnbNodeP2pPort => 'P2P 端口';
+
+  @override
+  String get deskOnbNodePortsWhy => '仅当这台电脑或网络中的另一个节点使用这些端口时才需要更改。';
+
+  @override
+  String deskOnbNodePortRange(String min, String max) {
+    return '$min 到 $max 之间的数字。';
+  }
+
+  @override
+  String get deskOnbNodePortsSame => '两个端口必须不同。';
+
+  @override
+  String deskOnbNodePortTaken(String port, String next) {
+    return '端口 $port 被其他程序占用。$next 可用。';
+  }
+
+  @override
+  String deskOnbNodePortUse(String port) {
+    return '使用 $port';
+  }
+
+  @override
+  String get deskSetLnodePorts => '端口';
+
+  @override
+  String get deskSetLnodePortsTitle => '节点端口';
+
+  @override
+  String get deskSetLnodePortsDesc => '内置节点监听的端口。';
+
+  @override
+  String get deskSetLnodePortsRestart => '节点将使用新端口重新启动。';
+
+  @override
+  String get deskSetLnodePortsSaved => '端口已保存';
+
+  @override
+  String get deskSetLnodePortsRestarting => '节点正在重新启动。';
+
+  @override
+  String get deskSetLnodePortsNotSaved => '端口未保存';
 }

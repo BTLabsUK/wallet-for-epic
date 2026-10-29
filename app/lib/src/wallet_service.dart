@@ -11,10 +11,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'desktop/data/mock_hosts.dart' show fakeWalletOnion;
 import 'history/wallet_history.dart';
 import 'models.dart';
 import 'pairing_api.dart';
 import 'pairing_fake.dart';
+import 'settings_file/host_settings.dart' show hostSettings, hostSettingsLoaded;
 
 export 'models.dart';
 export 'pairing_api.dart';
@@ -360,8 +362,9 @@ abstract interface class WalletSession {
 
   /// Sends to the wallet at [onion] over Tor, then finalizes its answer and posts, as
   /// [sendHttp]. Needs tor connected, else [WalletErrorKind.torNotRunning] and nothing is
-  /// stored. Reaching an onion that is not online takes up to about 150 seconds before
-  /// [WalletErrorKind.onionUnreachable]; that, `torNotRunning` after the start and
+  /// stored. Reaching an onion that is not online takes up to about 150 seconds, and is tried
+  /// once more after `[tor] onion_retry_s`, before [WalletErrorKind.onionUnreachable]; that, `torNotRunning`
+  /// after the start and
   /// `transportFailed` leave the send stored as waiting: [resendTor] or cancel it.
   Future<HttpSent> sendTor({
     required BigInt amount,
@@ -1084,7 +1087,8 @@ class FakeWalletSession implements WalletSession {
   /// The pairing engine's fake, both sides in memory (`pairing_fake.dart`).
   @override
   late final FakePairing pairing = FakePairing(this);
-  String address = 'esFakeAddress1234567890@epicbox.epiccash.com';
+  /// On the settings' Epicbox server in use (the test settings' in tests).
+  late String address = 'esFakeAddress1234567890@${hostSettingsLoaded ? hostSettings.epicboxUse : 'relay.example.invalid'}';
   BigInt fee = BigInt.from(800000);
   Slate sendSlate = const Slate(slateId: 'slate-1', json: '{"id":"slate-1"}');
   Slate responseSlate = const Slate(
@@ -1676,8 +1680,7 @@ class FakeWalletSession implements WalletSession {
   Future<HttpListenerInfo?> httpListenerStatus() async => httpListenerInfo;
 
   /// What [onionAddress] answers.
-  String onion =
-      'wfe7q3k2mz5xr4tbv6ld5yhnpjc7sgo2a3ue6iwq4fk7tr3mxzabcdid.onion';
+  String onion = fakeWalletOnion;
 
   /// Events tor emits; tests add to them. [stopTor] adds `stopped`.
   final StreamController<TorEvent> torEvents =

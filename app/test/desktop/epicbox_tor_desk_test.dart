@@ -12,6 +12,7 @@ import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/tor_location.dart';
+import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,7 +29,7 @@ void main() {
   LepicDeskWallet make() => LepicDeskWallet(
     service: service,
     walletDir: (chain) async {
-      final dir = Directory('${support.path}/wallets/${chain.name}');
+      final dir = Directory(WalletRegistry.firstWalletDir(support.path, chain));
       await dir.create(recursive: true);
       return dir.path;
     },
@@ -66,7 +67,7 @@ void main() {
 
   test('the TLS onion routes reach the wallet at unlock', () async {
     expect(session().onionRoutes, onionRoutesOf(wallet.onions));
-    expect(session().onionRoutes!.map((r) => r.host), contains('flooepicbox.btlabs.uk'));
+    expect(session().onionRoutes!.map((r) => r.host), contains('box.lab.invalid'));
   });
 
   test('tor that starts with the wallet is announced before the first Epicbox connection', () async {

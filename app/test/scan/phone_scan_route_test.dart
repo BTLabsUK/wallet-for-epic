@@ -45,14 +45,14 @@ import '../support/send_pin.dart';
 const _key = 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK';
 
 /// A valid Epicbox address (the one the epic: URI examples use).
-const _e = '$_key@epicbox.epiccash.com';
+const _e = '$_key@box.epic.invalid';
 
 /// Another valid Epicbox address.
-final String _other = 'es${'x' * 50}@epicbox.epiccash.com';
+final String _other = 'es${'x' * 50}@box.epic.invalid';
 
 /// An Epicbox address of the other network, as [_OtherChainService] tells it.
 const _floonet =
-    'fsWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.epiccash.com';
+    'fsWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.epic.invalid';
 
 /// A Direct HTTP address.
 const _d = 'http://1.2.3.4:3415';
@@ -180,7 +180,7 @@ class _Harness {
           ),
           networkChangesProvider.overrideWithValue(const Stream<bool>.empty()),
           phoneTorTimingProvider.overrideWithValue(
-            const PhoneTorTiming(
+            PhoneTorTiming(
               backoff: [Duration(hours: 1)],
               sendWait: Duration(hours: 1),
             ),
@@ -896,10 +896,21 @@ void main() {
       await h.pump(tester, size: const Size(1080, 2400));
       await h.scan(tester, 'epic:$url?amount=1&message=$note');
       expect(tester.takeException(), isNull);
+      // The 264-character note takes the room above the field: it is built once scrolled to.
+      await tester.dragUntilVisible(
+        find.byKey(sendAmountFieldKey),
+        find.byType(Scrollable).first,
+        const Offset(0, -200),
+      );
       expect(_onAmount(), isTrue);
       expect(_inPayee(note), findsOneWidget);
       await _continue(tester);
       expect(tester.takeException(), isNull);
+      await tester.dragUntilVisible(
+        find.byKey(sendOriginPillKey),
+        find.byType(Scrollable).first,
+        const Offset(0, 200),
+      );
       expect(_origin('From a QR code'), findsOneWidget);
       final host = find.text('1.2.3.4:3415');
       await tester.ensureVisible(host);

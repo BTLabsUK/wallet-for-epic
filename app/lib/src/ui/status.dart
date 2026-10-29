@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../demo.dart' show devNetworksOf;
+
 import '../connection_state.dart';
 import '../l10n.dart';
 import '../network.dart';
@@ -106,7 +108,7 @@ WalletStatus walletStatus({
       ? EpicboxState.online
       : listener.blocked
       ? EpicboxState.blocked
-      : listener.lost && !waitingForTor
+      : (listener.lost || listener.retrying) && !waitingForTor
       ? EpicboxState.offline
       : EpicboxState.connecting;
   return (node: node, epicbox: epicbox);
@@ -173,9 +175,9 @@ _Face _nodeFace(BuildContext context, NodeStatus node, WalletConfig? config) {
   final version = node.tip?.nodeVersion ?? '';
   final chain = config?.chain;
   final detail = [
-    // A test network says so first: the app bar names no network.
-    if (chain != null && chain != Chain.mainnet)
-      l.statusNodeTestNetwork(chainName(l, chain)),
+    // A development build on a test network says so first: the app bar names no network.
+    if (chain != null && chain != Chain.mainnet && devNetworksOf(context))
+      '${chainName(l, chain)}, test coins',
     sentence,
     if (host != null && host.isNotEmpty) l.statusNodeHost(host),
     if (height != null && height > BigInt.zero)
@@ -318,20 +320,14 @@ enum StatusDot {
   };
 }
 
-/// The diameter of the state dot at a status glyph's bottom right, ring included.
-const double statusDotSize = 10;
+/// The diameter of the state mark at a status glyph's bottom right, ring included.
+const double statusDotSize = 8;
 
-/// The compact form's tap target width (its height is [statusTarget]), glyph and dot: the
-/// small row in Send's and Receive's app bar.
-const double statusCompactWidth = 30;
-const double statusCompactGlyph = 18;
-const double statusCompactDot = 9;
 
-/// One status as its glyph on a [statusTarget] square, in the dim colour, with the state's
-/// [dot] at its bottom right (ringed in the page colour so it stands off the glyph). A tap
-/// runs [onTap] (the service's screen); a long press or hover shows the tooltip with
-/// [detail]; a screen reader hears [label] (the service and its state word), then [detail]
-/// and [actionHint]. A [StatusDot.busy] status pulses.
+/// One status as its glyph on a [statusTarget] square ([StatusGlyph]). A tap runs [onTap]
+/// (the service's screen); a long press runs [onLongPress] (the connections sheet) or, without
+/// one, shows the tooltip with [detail]; a screen reader hears [label] (the service and its
+/// state word), then [detail] and [actionHint]. A [StatusDot.busy] status pulses.
 class StatusIcon extends StatelessWidget {
   const StatusIcon({
     super.key,
@@ -340,14 +336,14 @@ class StatusIcon extends StatelessWidget {
     required this.label,
     required this.detail,
     required this.onTap,
+    this.onLongPress,
     this.actionHint,
     this.pulse = false,
-    this.compact = false,
     this.enabled = true,
   });
 
-  /// Whether the service is on: the outline is green then and the dot shows its connection;
-  /// off, the glyph is faint and has no dot, and a tap opens the switch.
+  /// Whether the service is on: the glyph is neutral then and the mark shows its connection;
+  /// off, the glyph is faint with a slash and has no mark, and a tap opens the switch.
   final bool enabled;
 
   final IconData icon;
@@ -356,72 +352,103 @@ class StatusIcon extends StatelessWidget {
   final String detail;
   final String? actionHint;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final bool pulse;
 
-  /// The small form for the app bar: a narrower target, a smaller glyph and dot.
-  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final ring = Theme.of(context).scaffoldBackgroundColor;
+    final target = SizedBox.square(
+      dimension: statusTarget,
+      child: InkResponse(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        radius: statusTarget / 2,
+        child: Center(
+          child: Pulse(
+            active: pulse,
+            child: StatusGlyph(icon: icon, enabled: enabled, dot: dot, ring: ring),
+          ),
+        ),
+      ),
+    );
+    // The semantics node is the widget's root, so tests and screen readers find it by key;
+    // the tooltip inside it is excluded (its text is the hint).
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      // A detail that only repeats the state in the label is said once.
+      hint: [if (!label.toLowerCase().contains(detail.trim().toLowerCase())) detail, ?actionHint].join('\n'),
+      liveRegion: true,
+      excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: onLongPress != null
+          ? target
+          : Tooltip(
+              message: detail,
+              triggerMode: TooltipTriggerMode.longPress,
+              showDuration: const Duration(seconds: 6),
+              child: target,
+            ),
+    );
+  }
+}
+
+/// A status's glyph, [statusGlyph] across, with its state at the bottom right. One signal per
+/// state: the glyph itself stays neutral ([WalletTokens.dim]) and only the small mark carries
+/// colour, each state with its own shape beside the colour: a solid green dot = ready, a blue
+/// ring (pulsing) = in progress, a red dot with "!" = a problem. Off by choice is calm, not an
+/// error: the glyph faint with a thin slash and no mark. The Settings › Network rows, the
+/// connections sheet and the desktop's clusters use the same language.
+class StatusGlyph extends StatelessWidget {
+  const StatusGlyph({
+    super.key,
+    required this.icon,
+    required this.enabled,
+    required this.dot,
+    required this.ring,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final StatusDot dot;
+
+  /// The page colour the dot is ringed in, so it stands off the glyph.
+  final Color ring;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final glyph = compact ? statusCompactGlyph : statusGlyph;
-    final dotSize = compact ? statusCompactDot : statusDotSize;
-    final ring = Theme.of(context).scaffoldBackgroundColor;
-    // The semantics node is the widget's root, so tests and screen readers find it by key;
-    // the tooltip inside it is excluded (its text is the hint).
-    // The compact form only shows: the row around it is the one tap target (StatusIcons).
-    return Semantics(
-      container: true,
-      button: !compact,
-      label: label,
-      // A detail that only repeats the state in the label is said once.
-      hint: [if (!label.toLowerCase().contains(detail.trim().toLowerCase())) detail, if (!compact) ?actionHint].join('\n'),
-      liveRegion: true,
-      excludeSemantics: true,
-      onTap: compact && enabled ? null : onTap,
-      child: Tooltip(
-        message: detail,
-        triggerMode: TooltipTriggerMode.longPress,
-        showDuration: const Duration(seconds: 6),
-        child: SizedBox(
-          width: compact ? statusCompactWidth : statusTarget,
-          height: statusTarget,
-          child: InkResponse(
-            onTap: compact && enabled ? null : onTap,
-            radius: statusTarget / 2,
-            child: Center(
-              child: Pulse(
-                active: pulse,
-                child: SizedBox.square(
-                  dimension: glyph,
-                  // The outline says on (green) or off (faint, no dot); the dot says how an
-                  // enabled service's connection goes, with a second cue beside its colour:
-                  // ring = in progress, "!" = a problem, solid = ok.
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(icon, size: glyph, color: !enabled || dot == StatusDot.off ? t.dim.withValues(alpha: 0.4) : t.ok),
-                      if (enabled && dot != StatusDot.off)
-                        Positioned(
-                          right: -3,
-                          bottom: -3,
-                          child: StateDot(dot: dot, size: dotSize, ring: ring),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+    final off = !enabled || dot == StatusDot.off;
+    return SizedBox.square(
+      dimension: statusGlyph,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(icon, size: statusGlyph, color: off ? offGlyphColor(t) : t.dim),
+          if (off)
+            Positioned.fill(child: OffSlash(color: offGlyphColor(t), halo: ring))
+          else
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: StateDot(dot: dot, size: statusDotSize, ring: ring),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// The state dot at a status glyph's corner, [size] across with the page-colour [ring]: solid
-/// green for ok, a blue ring for work in progress, red with "!" for a problem. Off is drawn
-/// by [StatusIcon] as the faded glyph with a slash instead.
+/// The colour of a glyph whose service is off by choice: faint, well under the neutral glyph,
+/// and the same for the slash over it.
+Color offGlyphColor(WalletTokens t) => t.faint.withValues(alpha: 0.55);
+
+/// The state mark at a status glyph's corner, [size] across with the page-colour [ring]: a
+/// solid green dot for ok, a blue ring for work in progress, red with "!" for a problem. Off
+/// is drawn by [StatusGlyph] as the faint glyph with an [OffSlash] instead.
 class StateDot extends StatelessWidget {
   const StateDot({super.key, required this.dot, required this.size, required this.ring});
 
@@ -440,20 +467,57 @@ class StateDot extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: dot == StatusDot.busy ? ring : color,
-        border: Border.all(color: dot == StatusDot.busy ? color : ring, width: dot == StatusDot.busy ? 2 : 1.5),
+        border: Border.all(color: dot == StatusDot.busy ? color : ring, width: 1.5),
       ),
       child: dot == StatusDot.bad
           ? Text(
               '!',
               textScaler: TextScaler.noScaling,
-              style: TextStyle(color: ring, fontSize: size * 0.72, fontWeight: FontWeight.w800, height: 1),
+              style: TextStyle(color: ring, fontSize: size * 0.8, fontWeight: FontWeight.w800, height: 1),
             )
           : null,
     );
   }
 }
 
-/// A diagonal slash over a status glyph that is off, haloed in the page colour so it reads
+/// A thin diagonal slash over a status glyph that is off by choice, haloed in the page colour
+/// [halo] so it reads over the glyph's strokes: the shape cue beside the faint colour.
+class OffSlash extends StatelessWidget {
+  const OffSlash({super.key, required this.color, required this.halo});
+
+  final Color color;
+  final Color halo;
+
+  @override
+  Widget build(BuildContext context) =>
+      IgnorePointer(child: CustomPaint(painter: _SlashPainter(color, halo)));
+}
+
+class _SlashPainter extends CustomPainter {
+  const _SlashPainter(this.color, this.halo);
+
+  final Color color;
+  final Color halo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Bottom-left to top-right, a little past the box on both ends.
+    final a = Offset(-1, size.height + 1);
+    final b = Offset(size.width + 1, -1);
+    canvas.drawLine(a, b, Paint()
+      ..color = halo
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round);
+    canvas.drawLine(a, b, Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_SlashPainter old) => old.color != color || old.halo != halo;
+}
+
 
 /// The node's glyph, label word and tooltip for the status icons ([StatusIcon]): the state's
 /// cloud glyph as the header's icons had it (a shape cue beside the dot's colour), the word

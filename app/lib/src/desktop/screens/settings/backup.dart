@@ -72,11 +72,13 @@ String deskWalletFileLabel(String name) {
   return end > 0 ? cut.substring(0, end) : cut;
 }
 
-/// `epic-wallet-data-<wallet>-<network>-<yyyymmdd>.<extension>`: the phone's name with the open
+/// `epic-wallet-data-<wallet>-<yyyymmdd>.<extension>`: the phone's name with the open
 /// wallet's name ([deskWalletFileLabel]) after `data`, left out when [wallet] cleans to nothing.
 String deskHistoryFileName(String network, DateTime day, String extension, {String wallet = ''}) {
   final label = deskWalletFileLabel(wallet);
-  return 'epic-wallet-data-${label.isEmpty ? '' : '$label-'}$network-${DateFormat('yyyyMMdd').format(day)}.$extension';
+  // Mainnet, the only network a user sees, is never named; a dev chain is.
+  final tag = network.isEmpty || network == 'mainnet' ? '' : '$network-';
+  return 'epic-wallet-data-${label.isEmpty ? '' : '$label-'}$tag${DateFormat('yyyyMMdd').format(day)}.$extension';
 }
 
 /// The open wallet's name as the app shows it (the title bar's rule).
@@ -111,10 +113,14 @@ enum _Busy { export, import, csv }
 class _BackupGroupState extends ConsumerState<BackupGroup> {
   late _Busy? _busy = widget.demo == BackupDemo.busy ? _Busy.export : null;
 
-  Future<void> _run(_Busy what, Future<void> Function(BuildContext) dialog) async {
+  void _idle() {
+    if (mounted) setState(() => _busy = null);
+  }
+
+  Future<void> _run(_Busy what, Future<void> Function(BuildContext, VoidCallback) dialog) async {
     setState(() => _busy = what);
     try {
-      await dialog(context);
+      await dialog(context, _idle);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -142,7 +148,7 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
               icon: EIcons.download,
               size: EBtnSize.sm,
               busy: busy == _Busy.export,
-              onPressed: busy != null ? null : () => _run(_Busy.export, showExportHistoryDialog),
+              onPressed: busy != null ? null : () => _run(_Busy.export, (c, done) => showExportHistoryDialog(c, onSaved: done)),
             ),
           ),
         ),
@@ -154,7 +160,7 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
               label: l.deskSetBackupImportButton,
               icon: EIcons.upload,
               size: EBtnSize.sm,
-              onPressed: busy != null ? null : () => _run(_Busy.import, showImportHistoryDialog),
+              onPressed: busy != null ? null : () => _run(_Busy.import, (c, _) => showImportHistoryDialog(c)),
             ),
           ),
         ),
@@ -166,7 +172,7 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
               label: l.deskSetBackupExportButton,
               icon: EIcons.table,
               size: EBtnSize.sm,
-              onPressed: busy != null ? null : () => _run(_Busy.csv, showExportCsvDialog),
+              onPressed: busy != null ? null : () => _run(_Busy.csv, (c, done) => showExportCsvDialog(c, onSaved: done)),
             ),
           ),
         ),
@@ -283,10 +289,13 @@ Future<void> _openFolder(WidgetRef ref, String path) => ref.read(deskOpenFolderP
 
 // ---- Export wallet data.
 
-Future<void> showExportHistoryDialog(BuildContext context) => showEDialog<void>(context, builder: (_) => const ExportHistoryDialog());
+/// [onSaved] runs as soon as the save has finished, while the Saved dialog is still open.
+Future<void> showExportHistoryDialog(BuildContext context, {VoidCallback? onSaved}) => showEDialog<void>(context, builder: (_) => ExportHistoryDialog(onSaved: onSaved));
 
 class ExportHistoryDialog extends ConsumerStatefulWidget {
-  const ExportHistoryDialog({super.key, this.savedDemo});
+  const ExportHistoryDialog({super.key, this.savedDemo, this.onSaved});
+
+  final VoidCallback? onSaved;
 
   /// Opens in the saved state at this path (screenshots).
   final String? savedDemo;
@@ -322,6 +331,7 @@ class _ExportHistoryDialogState extends ConsumerState<ExportHistoryDialog> {
       if (mounted) setState(() => _failed = _notSaved(l, e));
     } finally {
       if (mounted) setState(() => _saving = false);
+      widget.onSaved?.call();
     }
   }
 
@@ -418,12 +428,31 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
         result = await api.importHistory(file.bytes, useBackup: choices);
       }
       // The settings and the wallet's name: those still as the app came are taken; any the user
-      // changed here that the file has otherwise ask once for all.
+      // changed here that the file has otherwise ask once for all. The server lists, shared by
+      // the other wallets here, ask on their own.
       var settings = 0;
       var named = false;
       if (mounted) {
         final plan = await planDeskBackupSettings(ref, result);
         if (!mounted) return;
+        var takeServers = false;
+        if (plan.asksServers) {
+          final l = context.l10n;
+          takeServers = await showEDialog<bool>(
+                context,
+                builder: (ctx) => EDialog(
+                  title: l.deskSetBackupServersTitle,
+                  description: l.deskSetBackupServersBody,
+                  icon: EIcons.settings,
+                  actions: [
+                    EButton(label: l.deskSetBackupServersKeep, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, false)),
+                    EButton.primary(label: l.deskSetBackupServersUse, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, true)),
+                  ],
+                ),
+              ) ==
+              true;
+          if (!mounted) return;
+        }
         var take = false;
         if (plan.conflicts.isNotEmpty) {
           final l = context.l10n;
@@ -443,7 +472,7 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
           if (!mounted) return;
         }
         named = plan.values(takeConflicts: take).containsKey(BackupItem.walletName);
-        final changed = await applyDeskBackupSettings(ref, plan, takeConflicts: take);
+        final changed = await applyDeskBackupSettings(ref, plan, takeConflicts: take, takeServers: takeServers);
         settings = named ? changed - 1 : changed;
       }
       if (mounted) setState(() => _done = (name: file.name, result: result, settings: settings, walletName: named));
@@ -485,7 +514,6 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
   Widget build(BuildContext context) {
     final ts = context.ts;
     final l = context.l10n;
-    final network = ref.watch(historyBackupProvider).value?.network ?? 'mainnet';
     final done = _done;
     final reading = _reading;
     final Widget body;
@@ -542,7 +570,7 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
                 if (_failed != null) _notice(l.deskSetBackupNotImported, _failed!),
                 _List([
                   (label: l.deskSetBackupBringsBack, value: Text(l.deskSetBackupBringsBackValue), sub: null),
-                  (label: l.deskSetBackupNeeds, value: Text(l.deskSetBackupNeedsValue(network == 'mainnet' ? network : toBeginningOfSentenceCase(network))), sub: null),
+                  (label: l.deskSetBackupNeeds, value: Text(l.deskSetBackupNeedsValue), sub: null),
                 ]),
               ],
             );
@@ -563,7 +591,7 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
 
 // ---- Payments as CSV.
 
-Future<void> showExportCsvDialog(BuildContext context) => showEDialog<void>(context, builder: (_) => const ExportCsvDialog());
+Future<void> showExportCsvDialog(BuildContext context, {VoidCallback? onSaved}) => showEDialog<void>(context, builder: (_) => ExportCsvDialog(onSaved: onSaved));
 
 enum CsvRange { all, thisYear, lastYear, custom }
 
@@ -588,7 +616,9 @@ DateTime? parseDay(String text) {
 }
 
 class ExportCsvDialog extends ConsumerStatefulWidget {
-  const ExportCsvDialog({super.key, this.initial = CsvRange.all});
+  const ExportCsvDialog({super.key, this.initial = CsvRange.all, this.onSaved});
+
+  final VoidCallback? onSaved;
 
   final CsvRange initial;
 
@@ -641,6 +671,7 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
       if (mounted) setState(() => _failed = _notSaved(l, e));
     } finally {
       if (mounted) setState(() => _saving = false);
+      widget.onSaved?.call();
     }
   }
 

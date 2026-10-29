@@ -35,6 +35,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:epic_wallet/src/settings_file/settings_providers.dart' show hostSettingsProvider;
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:flutter_test/flutter_test.dart';
 
 const _mainnetDir = '/fake/wallets/mainnet';
@@ -48,7 +50,7 @@ class _FakeRelays implements RelayDirectory {
   Future<List<RelayStatus>> relays(String chain) async => chain == 'mainnet'
       ? const [
           RelayStatus(
-            relay: EpicboxRelay(host: 'epicbox.epicnet.us'),
+            relay: EpicboxRelay(host: 'box.net.invalid'),
             healthy: true,
             verified: true,
             operator: 'epicnet.us',
@@ -455,12 +457,13 @@ void main() {
       await _enter(tester, 'Repeat PIN', _pin);
       expect(find.byKey(balanceFigureKey), findsOneWidget);
       expect(service.createdConfig?.chain, Chain.usernet);
-      expect(service.createdConfig?.nodeUrl, 'http://127.0.0.1:23413');
-      expect(service.createdConfig?.epicboxPort, 3423);
+      // Its node and Epicbox server come from usernet's own settings file; a test opens none, so
+      // the settings in use stay.
+      expect(service.createdConfig?.nodeUrl, hostSettings.nodeUse);
     });
   });
 
-  testWidgets('network settings pick a mainnet relay from the monitor', (
+  testWidgets('network settings pick another relay of the list (the monitor gives its health)', (
     tester,
   ) async {
     final service = FakeWalletService();
@@ -469,11 +472,11 @@ void main() {
     await _tap(tester, find.bySemanticsLabel('Node and Epicbox'));
     await _tap(tester, find.byKey(networkMenuEpicboxKey));
 
-    final row = find.byKey(serverListRowKey('epicbox.epicnet.us'));
+    final row = find.byKey(serverListRowKey('box.net.invalid'));
     await _reveal(tester, row);
     expect(row, findsOneWidget);
     expect(
-      find.textContaining('epicnet.us', findRichText: true),
+      find.textContaining('net.invalid', findRichText: true),
       findsWidgets,
     );
     // The sheet warns; the confirm says the address will change.
@@ -497,7 +500,7 @@ void main() {
 
     await _tap(tester, row);
     await _tap(tester, find.byKey(serverListSwitchKey));
-    expect(device.store.values['app.relay.mainnet'], 'epicbox.epicnet.us');
+    expect(ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first)).read(hostSettingsProvider).epicboxUse, 'box.net.invalid');
     await _tapText(tester, 'Create a new wallet');
     await _enter(tester, 'PIN', _pin);
     await _enter(tester, 'Repeat PIN', _pin);
@@ -507,7 +510,7 @@ void main() {
       tester.element(find.byKey(balanceFigureKey)),
     );
     final config = container.read(walletConfigProvider)!;
-    expect(config.epicboxDomain, 'epicbox.epicnet.us');
+    expect(config.epicboxDomain, 'box.net.invalid');
     expect(config.epicboxPort, 443);
   });
 
@@ -669,7 +672,7 @@ void main() {
       await _pumpApp(tester, service, _Device(sealedMainnet: true));
       await _unlockToHome(tester);
 
-      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '12.50');
+      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '12.5000');
       final handle = tester.ensureSemantics();
       await tester.pump();
       // Offline shows once it lasts (walletStatusProvider).
@@ -712,9 +715,9 @@ void main() {
         findsNothing,
       );
 
-      await _reveal(tester, find.text('+5 EPIC'));
+      await _reveal(tester, find.text('+5.0000 EPIC'));
       expect(find.text('Incoming payment'), findsOneWidget);
-      expect(find.text('-1 EPIC'), findsOneWidget);
+      expect(find.text('-1.0000 EPIC'), findsOneWidget);
       expect(find.textContaining('Waiting for recipient'), findsOneWidget);
       expect(find.textContaining('Received'), findsOneWidget);
       // No actions on rows: cancel lives in the details.
@@ -736,7 +739,7 @@ void main() {
       // The label tile above the rows pushes the fee below a short screen's first page.
       await _reveal(tester, find.text('Fee'));
       expect(find.text('Fee'), findsOneWidget);
-      expect(find.text('0.008 EPIC'), findsOneWidget);
+      expect(find.text('0.00800000 EPIC'), findsOneWidget);
       final cancel = find.widgetWithText(DangerButton, 'Cancel payment');
       await _tap(tester, cancel.first);
       await _tapText(tester, 'Keep');
@@ -1071,18 +1074,18 @@ void main() {
         ListenerEvent(
           kind: ListenerEventKind.received,
           slateId: 's',
-          message: 'Received 3 EPIC from zz…',
+          message: 'Received 3.0000 EPIC from zz…',
           amount: _epic(3),
         ),
       );
       await tester.pumpAndSettle();
       // A notice in words, not the listener's raw message.
       expect(
-        find.text('3 EPIC on the way. It completes when the sender finishes.'),
+        find.text('3.0000 EPIC on the way. It completes when the sender finishes.'),
         findsOneWidget,
       );
-      expect(find.text('Received 3 EPIC from zz…'), findsNothing);
-      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '0.00');
+      expect(find.text('Received 3.0000 EPIC from zz…'), findsNothing);
+      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '0.0000');
 
       await _clearNotices(tester);
       await _tap(tester, find.byTooltip('Lock wallet'));
@@ -1110,7 +1113,7 @@ void main() {
           .deliver(const SlateFile(name: 'shared.tx', json: incoming));
       await _unlockToHome(tester);
       await tester.pumpAndSettle();
-      expect(find.text('Someone is sending you 2 EPIC.'), findsOneWidget);
+      expect(find.text('Someone is sending you 2.00000000 EPIC.'), findsOneWidget);
     });
   });
 

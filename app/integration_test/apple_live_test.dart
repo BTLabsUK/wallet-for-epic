@@ -13,23 +13,25 @@ import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/providers.dart' show scanFailedPrefix;
 import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/settings_file/settings_providers.dart' show openAppSettings;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'live_hosts.dart';
 
 /// In the order the check tries them; the first that answers is used.
 const _nodes = [
-  'https://node.btlabs.uk',
-  'https://node.epicnet.us:3413',
-  'https://node.epiccash.com:3413',
+  liveNode,
+  liveNode2,
+  liveNode3,
 ];
 
 /// In the order the Epicbox check tries them; the first that connects passes.
 const _relays = [
-  EpicboxRelay(host: 'epicbox.stackwallet.com'),
-  EpicboxRelay(host: 'epicbox.epicnet.us'),
-  EpicboxRelay(host: 'epicbox.epiccash.com'),
+  EpicboxRelay(host: liveRelay),
+  EpicboxRelay(host: liveRelay2),
+  EpicboxRelay(host: liveRelay3),
 ];
 
 const _pin = '123456';
@@ -100,6 +102,7 @@ void main() {
 
   setUpAll(() async {
     await initLepic();
+    await openAppSettings(store: MemorySecretStore());
   });
 
   tearDownAll(() async {

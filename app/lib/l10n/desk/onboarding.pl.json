@@ -11,7 +11,6 @@
   "deskOnbWelcomeBack": "Wróć do odblokowania",
   "deskOnbWelcomeAdvanced": "Zaawansowane",
   "deskOnbWelcomeNetwork": "Sieć",
-  "deskOnbWelcomeNetworkHelp": "Mainnet zawiera prawdziwe EPIC. Floonet i Usernet to sieci testowe.",
   "deskOnbWelcomeFolder": "Folder danych aplikacji",
   "deskOnbWelcomeHideDetails": "Ukryj szczegóły",
   "deskOnbWelcomeMoreAbout": "Więcej o tym",
@@ -84,7 +83,7 @@
   "deskOnbUnlockWhoWindows": "Każdy, kto używa tego konta Windows, może otworzyć ten portfel.",
   "deskOnbUnlockWho": "Każdy, kto używa tego konta, może otworzyć ten portfel.",
   "deskOnbUnlockWrong": "Nieprawidłowe hasło. Sprawdź Caps Lock i układ klawiatury.",
-  "deskOnbUnlockPortInUse": "Port 3415 zajmuje inny program. Zamknij go i spróbuj ponownie.",
+  "deskOnbUnlockPortInUse": "Port {port} zajmuje inny program. Zamknij go i spróbuj ponownie.",
   "deskOnbUnlockStageCheck": "Sprawdzanie plików portfela",
   "deskOnbUnlockStageProcesses": "Szukanie wciąż działających procesów portfela",
   "deskOnbUnlockStageClosing": "Zamykanie starych procesów portfela",
@@ -220,5 +219,14 @@
   "deskOnbWalletNameEdit": "Zmień nazwę portfela",
   "deskOnbWalletNameField": "Nazwa portfela",
   "deskOnbWalletNameIs": "Nazwa portfela: {name}",
-  "deskOnbUnlockOpened": "Otwarty {when}"
+  "deskOnbUnlockOpened": "Otwarty {when}",
+  "deskOnbNodeAdvanced": "Zaawansowane",
+  "deskOnbNodePortsSub": "API {api} · P2P {p2p}",
+  "deskOnbNodeApiPort": "Port API",
+  "deskOnbNodeP2pPort": "Port P2P",
+  "deskOnbNodePortsWhy": "Potrzebne tylko wtedy, gdy inny węzeł na tym komputerze lub w sieci używa tych portów.",
+  "deskOnbNodePortRange": "Liczba od {min} do {max}.",
+  "deskOnbNodePortsSame": "Oba porty muszą się różnić.",
+  "deskOnbNodePortTaken": "Port {port} zajmuje inny program. {next} jest wolny.",
+  "deskOnbNodePortUse": "Użyj {port}"
 }

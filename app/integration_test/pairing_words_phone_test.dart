@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Live check of pairing by words on a phone (report utc3fhjj, 2026-10-26): the real app on the
 // device with the real LEPIC core and real mainnet relays. The phone's own relay is one outside
-// the words meeting list (epicbox.iniaku.my.id, as a tester had), which LEPIC 26.10.16 refused
+// the words meeting list (WFE_WORDS_RELAY, a relay a tester had), which LEPIC 26.10.16 refused
 // words for outright ("Can't reach the relay").
 //
 //   WFE_WORDS_MODE=filter: run the emulator with `-dns-server 194.168.4.100` (Virgin Media's DNS,
@@ -43,12 +43,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'live_hosts.dart';
 
 const _mode = String.fromEnvironment('WFE_WORDS_MODE', defaultValue: 'filter');
 // `desk`: the desktop app is the other side and pastes what the phone copied.
 const _joiner = String.fromEnvironment('WFE_WORDS_JOINER', defaultValue: 'here');
-const _node = 'https://node.btlabs.uk';
-const _ownRelay = EpicboxRelay(host: 'epicbox.iniaku.my.id');
+const _node = liveNode;
+// A live relay outside the words meeting list: WFE_WORDS_RELAY names it.
+const _ownRelay = EpicboxRelay(host: String.fromEnvironment('WFE_WORDS_RELAY', defaultValue: 'epicbox.other.example'));
 final _l = AppLocalizationsEn();
 
 const _pin = '123456';
@@ -223,9 +225,9 @@ void main() {
     final config = c.read(walletConfigProvider)!;
     record('the phone wallet is on ${config.epicboxDomain}', config.epicboxDomain == _ownRelay.host, '${config.chain.name} ${config.nodeUrl}');
     final lookup = await tester.runAsync(
-      () => InternetAddress.lookup('epicbox.epiccash.com').then((a) => a.map((e) => e.address).join(',')).catchError((Object e) => 'lookup failed'),
+      () => InternetAddress.lookup(liveRelay3).then((a) => a.map((e) => e.address).join(',')).catchError((Object e) => 'lookup failed'),
     );
-    note('epicbox.epiccash.com from here: $lookup');
+    note('$liveRelay3 from here: $lookup');
 
     await push(tester, const PairingWordsScreen());
     await pumpUntil(
@@ -285,7 +287,7 @@ void main() {
     final otherDir = Directory('${tmp!.path}/words-other-${DateTime.now().millisecondsSinceEpoch}')..createSync();
     final other = (await tester.runAsync(
       () => LepicWalletService(secrets: MemorySecretStore()).create(
-        config: mainnetPreset.config(dataDir: otherDir.path, nodeUrl: _node, relay: const EpicboxRelay(host: 'epicbox.stackwallet.com')),
+        config: mainnetPreset.config(dataDir: otherDir.path, nodeUrl: _node, relay: const EpicboxRelay(host: liveRelay)),
         password: 'words-other-$_pin',
       ),
     ))!;

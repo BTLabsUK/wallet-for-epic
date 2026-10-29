@@ -45,6 +45,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
                 if (!view.supported) ...[PairEdgeNotice(tone: BadgeTone.warn, title: l.devicesUnsupported), const SizedBox(height: 12)],
                 if (view.book.removedBy case final by?) _removedBy(context, ref, by),
                 if (view.book.proposal case final p? when !p.fromHere) _proposal(context, ref, view, p),
+                const RelayClashNotice(),
                 PairSection(l.devicesThisDevice),
                 PairCard(
                   children: [
@@ -61,21 +62,27 @@ class LinkedDevicesScreen extends ConsumerWidget {
                   ],
                 ),
                 PairSection(l.devicesOthers),
-                if (view.devices.isEmpty)
-                  Padding(padding: const EdgeInsets.only(bottom: 8), child: PairSmallPrint(l.devicesEmpty))
-                else
-                  PairCard(children: [for (final d in view.devices) _DeviceRow(device: d, now: now)]),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  key: devicesLinkKey,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  icon: const Icon(Icons.add_link),
-                  label: Text(l.devicesLink),
-                  onPressed: view.supported && ref.read(deviceServiceProvider)!.canLinkMore ? () => openLinkDevice(context, ref) : null,
-                ),
-                if (view.devices.length >= maxLinkedDevices - 1) ...[
+                // A device removed while this one was offline, until its notice goes.
+                if (view.book.removing.isNotEmpty) ...[
+                  PairCard(children: [for (final d in view.book.removing) _RemovingRow(device: d)]),
+                  const SizedBox(height: 8),
+                ],
+                // One device can be linked: Link a device until it is, then that device (Remove
+                // is on its row).
+                if (view.book.linked case final d?) ...[
+                  PairCard(children: [_DeviceRow(device: d, now: now)]),
                   const SizedBox(height: 4),
-                  PairSmallPrint(l.linkFailTooMany(maxLinkedDevices - 1)),
+                  PairSmallPrint(l.devicesOneOnly),
+                ] else ...[
+                  Padding(padding: const EdgeInsets.only(bottom: 8), child: PairSmallPrint(l.devicesEmpty)),
+                  const SizedBox(height: 4),
+                  FilledButton.icon(
+                    key: devicesLinkKey,
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: const Icon(Icons.add_link),
+                    label: Text(l.devicesLink),
+                    onPressed: view.supported ? () => openLinkDevice(context, ref) : null,
+                  ),
                 ],
                 const SizedBox(height: 12),
                 PairCard(
@@ -113,14 +120,8 @@ class LinkedDevicesScreen extends ConsumerWidget {
       key: devicesServersKey,
       leading: const Icon(Icons.dns_outlined),
       title: Text(l.devicesServers),
+      // Read-only: the first servers of the Epicbox list (Settings › Epicbox) are the link's.
       subtitle: Text(waiting.isEmpty ? servers.join(', ') : l.devicesServersWaiting(waiting.join(', '))),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () {
-        var chosen = servers;
-        pickLinkServers(context, ref, chosen: servers, onChanged: (next) => chosen = next).then((_) {
-          if (chosen.join(',') != servers.join(',')) ref.read(deviceServiceProvider)?.proposeServers(chosen);
-        });
-      },
     );
   }
 
@@ -211,6 +212,29 @@ class _DeviceRow extends ConsumerWidget {
       subtitle: Text(l.settingsStateJoin(deviceSeenLine(l, device.lastSeen, now), l.devicesServerCount(device.pairings.length))),
       trailing: const Icon(Icons.more_vert),
       onTap: () => _menu(context, ref),
+    );
+  }
+}
+
+/// A device removed here while offline: Removing… until the notice goes; Remove again forgets
+/// it here at once.
+class _RemovingRow extends ConsumerWidget {
+  const _RemovingRow({required this.device});
+
+  final LinkedDevice device;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    return ListTile(
+      key: ValueKey('device-removing-${device.deviceId}'),
+      leading: const Icon(Icons.link_off),
+      title: Text(device.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(l.devicesRemoving),
+      trailing: TextButton(
+        onPressed: () => ref.read(deviceServiceProvider)?.removeDevice(device.deviceId),
+        child: Text(l.devicesRemove, style: TextStyle(color: context.tokens.risk)),
+      ),
     );
   }
 }

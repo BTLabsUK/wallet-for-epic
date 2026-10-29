@@ -13,7 +13,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../builtin_node.dart' show NodeTomlOptions, NodeFailure;
+import '../../builtin_node.dart' show NodeTomlOptions, NodeFailure, realPortInUse;
 import '../../models.dart' show Chain;
 import '../../net/local_address.dart' show nodeClassOf;
 import '../../node/node.dart';
@@ -22,6 +22,7 @@ import '../../relay_directory.dart' show NodeHealthState, NetworkStatus;
 import '../../secret_store_api.dart' show MemorySecretStore;
 import '../screens/settings/prefs.dart' show settingsPrefsProvider;
 import 'own_node.dart';
+import '../../settings_file/host_settings.dart' show appConfig;
 
 export '../../builtin_node.dart' show NodeTomlOptions, NodeFailure;
 export '../../node/node.dart';
@@ -46,6 +47,10 @@ abstract interface class DeskNodeApi {
   /// Preferred peers and the two maxima; changes apply at the next start.
   Future<NodeTomlOptions> options();
   Future<void> setPeerOptions({List<String>? preferred, int? maxInbound, int? maxOutbound});
+
+  /// Whether [port] of this computer is taken (something answers on it). The built-in node's
+  /// own port counts as taken while it runs: a changed port is checked before the restart.
+  Future<bool> portInUse(int port);
 
   Future<List<String>> logTail({int lines = 200});
   Future<String> logPath();
@@ -371,6 +376,9 @@ class LepicDeskNode implements DeskNodeApi {
   Future<void> reuseChainData(ChainDataInfo source, ReuseMode how) async => (await _m).reuseChainData(source, how: how);
 
   @override
+  Future<bool> portInUse(int port) => realPortInUse(port);
+
+  @override
   Future<LocalNodeProbe> probe({String? url}) async {
     if (url == null) return _ref.read(localNodeProbeProvider(chain).future);
     return detectLocalNode(chain, url: url);
@@ -428,8 +436,14 @@ class MockDeskNode implements DeskNodeApi {
   int peerCount;
   bool _startWithApp = true;
   NodeTomlOptions _options = const NodeTomlOptions();
-  final Set<String> _banned = {'203.0.113.9:3414'};
+  final Set<String> _banned = {'203.0.113.9:${appConfig.localNodeP2pPort}'};
   int _deleted = 0;
+
+  /// Ports [portInUse] reports taken (a test's "another node runs here").
+  final Set<int> busyPorts = {};
+
+  @override
+  Future<bool> portInUse(int port) async => busyPorts.contains(port);
 
   LocalNodeState get state => _state;
 
@@ -528,7 +542,7 @@ class MockDeskNode implements DeskNodeApi {
     );
   }
 
-  static String _peerAddr(int i) => '${[95, 135, 51, 172, 88, 65][i % 6]}.${(i * 37) % 250 + 1}.${(i * 11) % 200 + 3}.${(i * 53) % 250 + 2}:3414';
+  static String _peerAddr(int i) => '${[95, 135, 51, 172, 88, 65][i % 6]}.${(i * 37) % 250 + 1}.${(i * 11) % 200 + 3}.${(i * 53) % 250 + 2}:${appConfig.localNodeP2pPort}';
 
   @override
   List<PeerCountSample> peerHistory() => [
@@ -581,7 +595,7 @@ class MockDeskNode implements DeskNodeApi {
 
   @override
   Future<LocalNodeProbe> probe({String? url}) async =>
-      probeAnswer ?? LocalNodeProbe(url: url ?? 'http://127.0.0.1:3413', answers: false);
+      probeAnswer ?? LocalNodeProbe(url: url ?? 'http://127.0.0.1:${appConfig.localNodeApiPort}', answers: false);
 
   @override
   Future<LocalNodeFacts> facts() async =>
@@ -651,7 +665,7 @@ class MockDeskNode implements DeskNodeApi {
 
 const int _gb = 1000 * 1000 * 1000;
 
-const String mockDataFolder = '~/.epic_cash_desktop/node/main';
+const String mockDataFolder = '~/.epic_cash_desktop/node';
 
 /// The mock's network tip.
 const int mockTip = 3764975;
@@ -835,7 +849,7 @@ const List<String> mockNodeLog = [
   '20261022 13:58:01.112 INFO epic_servers::epic::server - Starting server, genesis block: 0000…', // l10n-ok: mock node log (log lines are English)
   '20261022 13:58:01.530 INFO epic_p2p::serv - P2P server started on 0.0.0.0:3414', // l10n-ok: mock node log (log lines are English)
   '20261022 13:58:04.882 INFO epic_servers::epic::sync::syncer - sync: waiting for peers', // l10n-ok: mock node log (log lines are English)
-  '20261022 13:58:12.301 WARN epic_p2p::peers - connect to 51.38.4.1:3414 timed out', // l10n-ok: mock node log (log lines are English)
+  '20261022 13:58:12.301 WARN epic_p2p::peers - connect to 198.51.100.4:3414 timed out', // l10n-ok: mock node log (log lines are English)
   '20261022 13:58:19.004 INFO epic_servers::epic::sync::header_sync - header sync: 1480200 of 3764975', // l10n-ok: mock node log (log lines are English)
   '20261022 14:01:44.770 ERROR epic_p2p::protocol - bad block from 203.0.113.9:3414, banning', // l10n-ok: mock node log (log lines are English)
   '20261022 14:02:00.010 INFO epic_servers::epic::sync::header_sync - header sync: 1482900 of 3764975', // l10n-ok: mock node log (log lines are English)

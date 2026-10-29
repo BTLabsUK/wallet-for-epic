@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart' show SimpleKeyPair;
 import 'package:epic_wallet/src/btlabs_public.dart';
@@ -317,7 +318,7 @@ void main() {
       testApk(
         abi: 'x86_64',
         versionCode: 4002,
-        url: 'https://example.org/v1.0.1/app-x86_64-release.apk',
+        url: testApkUrl('app-x86_64-release.apk'),
       ),
       testApk(),
     ];
@@ -335,7 +336,7 @@ void main() {
       expect(update.apk.sha256, 'a' * 64);
       expect(
         update.apk.url.toString(),
-        'https://example.org/releases/v1.0.1/app-arm64-v8a-release.apk',
+        testApkUrl('app-arm64-v8a-release.apk'),
       );
       expect(r.state!.serial, 1790000000);
     });
@@ -440,9 +441,9 @@ void main() {
         notor: false,
         versionName: '1.0.1',
         notes: 'With Tor',
-        apks: [testApk(versionCode: 3002, url: 'https://example.org/v1.0.1/epic-cash-mobile-1.0.1-arm64-v8a.apk')],
+        apks: [testApk(versionCode: 3002, url: testApkUrl('epic-cash-mobile-1.0.1-arm64-v8a.apk'))],
       )..['notor'] = <String, Object?>{
-          'apks': [testApk(versionCode: 4002, url: 'https://example.org/v1.0.1/epic-cash-mobile-1.0.1-notor-arm64-v8a.apk')],
+          'apks': [testApk(versionCode: 4002, url: testApkUrl('epic-cash-mobile-1.0.1-notor-arm64-v8a.apk'))],
         };
       final env = await signedUpdate(payload);
       Future<UpdateManifestRead> as(String e, {required bool tor}) =>
@@ -486,6 +487,21 @@ void main() {
         ),
       );
       expect((await read(env)).rejected, RejectReason.expired);
+    });
+
+    test('an APK outside the update download folder makes the manifest unusable', () async {
+      // Audit 26.10.24: held to [updates] downloads as the desktop files are, in both parts.
+      for (final url in [
+        'https://example.org/a.apk',
+        '${walletUpdateDownloads!}sub/a.apk',
+        walletUpdateDownloads!,
+      ]) {
+        final top = testUpdatePayload(notor: false, apks: [testApk(url: url)]);
+        expect((await read(await signedUpdate(top))).rejected, RejectReason.malformed, reason: url);
+        final notor = testUpdatePayload(notor: false)..['notor'] = {'apks': [testApk(url: url)]};
+        expect((await read(await signedUpdate(notor))).rejected, RejectReason.malformed, reason: url);
+      }
+      expect((await read(await signedUpdate(testUpdatePayload()))).rejected, isNull);
     });
 
     test('an http APK URL or a bad hash makes the manifest unusable', () async {
@@ -881,12 +897,8 @@ void main() {
       expect(all.read(updateProvider).phase, UpdatePhase.upToDate);
     });
 
-    test('the sources live in one list: BT Labs\' own server, the GitLab copy, GitHub Pages', () {
-      expect(updateManifestSources, [
-        'https://examples.btlabs.uk/epic-cash-wallets/update.json',
-        'https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/update.json',
-        'https://btlabs-epic.github.io/update.json',
-      ]);
+    test('the sources live in one list, in the settings file', () {
+      expect(updateManifestSources, hostSettings.updateManifests);
       expect(updateManifestUrls.map((u) => '$u'), updateManifestSources);
     });
 
@@ -1207,7 +1219,7 @@ void main() {
 
     test("a key update.json revoked signs no btlabs.json either", () async {
       final keyA = testUpdateKeyring.keys.firstWhere((k) => k.rank == 1).keyid;
-      final d = [donation('btlabs', 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.stackwallet.com')];
+      final d = [donation('btlabs', 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.stack.invalid')];
       final file = await signedPublicFile(d, serial: 3);
       final at = DateTime.utc(2026, 11);
       expect(await verifyBtlabsPublic(file, keyring: testKeyring(), now: at), isA<Accepted<BtlabsPublic>>());
@@ -1252,10 +1264,10 @@ void main() {
 
   group('relays', () {
     test('parses host and port, and refuses junk', () {
-      final a = EpicboxRelay.parse(' Epicbox.EpicNet.us ')!;
-      expect(a.host, 'epicbox.epicnet.us');
+      final a = EpicboxRelay.parse(' Box.Net.Invalid ')!;
+      expect(a.host, 'box.net.invalid');
       expect(a.port, 443);
-      expect(a.label, 'epicbox.epicnet.us');
+      expect(a.label, 'box.net.invalid');
       final b = EpicboxRelay.parse('127.0.0.1:3423')!;
       expect(b.label, '127.0.0.1:3423');
       expect(EpicboxRelay.parse('wss://x'), isNull);

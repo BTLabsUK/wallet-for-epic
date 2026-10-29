@@ -5,9 +5,11 @@
 library;
 
 import '../../advanced.dart';
+import '../../amount.dart' show cutEpic, displayDecimals, exactDecimals, exactEpic;
 import '../../models.dart' show DeviceEnding;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
+import '../../settings_file/host_settings.dart' show appConfig;
 
 import 'package:intl/intl.dart' show NumberFormat;
 
@@ -29,22 +31,18 @@ export '../../send_summary.dart' show SendEstimate, SendSummary;
 /// Amounts are kept in nanoepic (1 EPIC = 10^8), as the wallet does.
 const int nanoPerEpic = 100000000;
 
-/// "1,234.5000": thousands grouped, trailing zeros trimmed down to [minDecimals] (4, as the
-/// GUI shows amounts, so a zero balance reads 0.0000 and never a bare 0).
-String formatEpic(int nano, {int decimals = 8, bool trim = true, int minDecimals = 4}) {
-  final neg = nano < 0;
-  final v = nano.abs();
-  final whole = v ~/ nanoPerEpic;
-  var frac = (v % nanoPerEpic).toString().padLeft(8, '0').substring(0, decimals);
-  if (trim) frac = frac.replaceFirst(RegExp(r'0+$'), '');
-  if (frac.length < minDecimals) frac = frac.padRight(minDecimals, '0');
-  final w = whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '${neg ? '-' : ''}$w${frac.isEmpty ? '' : '.$frac'}';
+/// The one display rule of both apps ([displayEpic] in amount.dart): four decimals, cut off,
+/// grouped, `1,234.5000`. [decimals] 8 gives the exact amount ([exactEpic]), for the places
+/// where exactness is the point; other values cut to that many. [trim] and [minDecimals] are
+/// kept for callers and ignored: every shown amount writes its decimals out.
+String formatEpic(int nano, {int decimals = displayDecimals, bool trim = true, int minDecimals = displayDecimals}) {
+  final atomic = BigInt.from(nano);
+  return decimals >= exactDecimals ? exactEpic(atomic) : cutEpic(atomic, decimals);
 }
 
-/// [formatEpic] in [l]'s separators (`1.281,52615` in German): for text shown, never for a field,
+/// [formatEpic] in [l]'s separators (`1.281,5261` in German): for text shown, never for a field,
 /// the clipboard or a file.
-String formatEpicL(AppLocalizations l, int nano, {int decimals = 8, bool trim = true, int minDecimals = 4}) =>
+String formatEpicL(AppLocalizations l, int nano, {int decimals = displayDecimals, bool trim = true, int minDecimals = displayDecimals}) =>
     localDigits(l, formatEpic(nano, decimals: decimals, trim: trim, minDecimals: minDecimals));
 
 /// [parseEpic]'s answer for more than 8 decimals.
@@ -318,6 +316,7 @@ class Tx {
     this.deviceName,
     this.deviceEnding,
     this.deviceWhy,
+    this.receivedOn,
   });
 
   final int id;
@@ -334,6 +333,10 @@ class Tx {
 
   /// The other device's code for why a payment failed there.
   final String? deviceWhy;
+
+  /// For an [otherWallet] receive: the linked device that received these coins of this wallet
+  /// (a payment, or its send's change); the row reads "Received on `<device>`".
+  final String? receivedOn;
 
   /// The row's stable key as the core names it (`s:<slate>`, `k:<kernel>`, `c:<commitment>`,
   /// `l:<id>`); what labels and details are stored under.
@@ -527,6 +530,7 @@ class Tx {
       deviceName: deviceName,
       deviceEnding: deviceEnding,
       deviceWhy: deviceWhy,
+      receivedOn: receivedOn,
     );
   }
 
@@ -583,6 +587,7 @@ class Tx {
     deviceName: deviceName,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
+    receivedOn: receivedOn,
   );
 
   bool get immature => coinbase && state != TxState.cancelled && confirmations > 0 && confirmations < coinbaseMaturity;
@@ -708,10 +713,10 @@ class NodeServer {
   /// Added by the user (the old "My nodes").
   final bool own;
 
-  /// The operator's icon on status.btlabs.uk, or null: the tile shows initials.
+  /// The operator's icon on the status site, or null: the tile shows initials.
   final ServerIcon? icon;
 
-  /// The operator's name as status.btlabs.uk lists it (the tile's initials), or null.
+  /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
 }
 
@@ -726,10 +731,10 @@ class EpicboxServer {
   final ServiceHealth health;
   final int? latencyMs;
 
-  /// The operator's icon on status.btlabs.uk, or null: the tile shows initials.
+  /// The operator's icon on the status site, or null: the tile shows initials.
   final ServerIcon? icon;
 
-  /// The operator's name as status.btlabs.uk lists it (the tile's initials), or null.
+  /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
 }
 
@@ -858,7 +863,7 @@ class RestoreScan {
 /// Why the HTTP listener is down: kept structured so every language words it ([httpProblemText]).
 enum HttpProblem { portInUse, portUnavailable, stopped }
 
-/// [ServiceStatus.httpProblem] in a few words: "Port 3415 in use".
+/// [ServiceStatus.httpProblem] in a few words: `Port <port> in use`.
 String httpProblemText(AppLocalizations l, HttpProblem p, int port) => switch (p) {
   HttpProblem.portInUse => l.deskErrPortInUse(port),
   HttpProblem.portUnavailable => l.deskErrPortUnavailable(port),
@@ -1141,7 +1146,7 @@ class DeskSettings {
     this.directHttp = false,
     this.tor = false,
     this.publicMode = false,
-    this.httpPort = 3415,
+    int? httpPort,
     this.httpAutostart = false,
     this.epicboxAutostart = true,
     this.torAutostart = false,
@@ -1157,7 +1162,7 @@ class DeskSettings {
     this.payments = PaymentPrefs.defaults,
     this.pairingSeenAs = '',
     this.pairingClipSeen = '',
-  });
+  }) : httpPortChosen = httpPort;
 
   final ThemeChoice theme;
 
@@ -1190,8 +1195,12 @@ class DeskSettings {
   /// not only this computer. Set only from the guide's explicit choice.
   final bool publicMode;
 
-  /// The HTTP listener's port.
-  final int httpPort;
+  /// The HTTP listener's port: the one the user chose, else `http.listen_port` of
+  /// `app-config.toml`.
+  int get httpPort => httpPortChosen ?? appConfig.httpListenPort;
+
+  /// The port the user chose; null: the configured one.
+  final int? httpPortChosen;
 
   /// The HTTP listener starts at unlock. Like [publicMode] and [httpPort] it is the open
   /// wallet's own, not app-wide.
@@ -1222,8 +1231,9 @@ class DeskSettings {
   /// shows once per install.
   final bool importWarningSeen;
 
-  /// Settings › Privacy: server health and node lists from status.btlabs.uk (`statusSite`).
-  /// Off, only the servers themselves are asked.
+  /// Settings › Privacy: server health and node lists from the status site (`statusSite`), the
+  /// settings file's `status.enabled` (not saved with the rest). Off, only the servers
+  /// themselves are asked.
   final bool useStatusSite;
 
   /// Settings › Transactions: the methods Send and Receive offer and Send's first one.
@@ -1266,7 +1276,7 @@ class DeskSettings {
     directHttp: directHttp ?? this.directHttp,
     tor: tor ?? this.tor,
     publicMode: publicMode ?? this.publicMode,
-    httpPort: httpPort ?? this.httpPort,
+    httpPort: httpPort ?? httpPortChosen,
     httpAutostart: httpAutostart ?? this.httpAutostart,
     epicboxAutostart: epicboxAutostart ?? this.epicboxAutostart,
     torAutostart: torAutostart ?? this.torAutostart,

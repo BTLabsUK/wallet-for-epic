@@ -432,34 +432,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.';
 
   @override
-  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'This wallet data file is from $fileNetwork, but this wallet is on $walletNetwork.';
-  }
-
-  @override
-  String get networkMainnet => 'Mainnet';
-
-  @override
-  String get networkFloonet => 'Floonet';
-
-  @override
-  String get networkUsernet => 'Usernet';
-
-  @override
-  String get networkMainnetDescription => 'The real Epic Cash network.';
-
-  @override
-  String get networkFloonetDescription =>
-      'A public test network for trying the app. Its coins have no value; get free ones from floo-explorer.btlabs.uk.';
-
-  @override
-  String get networkUsernetDescription =>
-      'A test network running on this computer, for developers.';
-
-  @override
-  String networkTestSuffix(String network) {
-    return ' ($network, test coins)';
-  }
+  String get errorHistoryOtherNetwork =>
+      'This wallet data file is from another network.';
 
   @override
   String get autoLockNever => 'Never';
@@ -1429,11 +1403,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get netStatusBlocked => 'Blocked';
 
   @override
-  String statusNodeTestNetwork(String network) {
-    return '$network, test coins';
-  }
-
-  @override
   String statusNodeHost(Object host) {
     return 'Node: $host';
   }
@@ -1970,12 +1939,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupRelayDownIconLabel => 'Down';
 
   @override
-  String get setupRelayHealthUnavailable =>
-      'Server health is unavailable from status.btlabs.uk.';
+  String setupRelayHealthUnavailable(String site) {
+    return 'Server health is unavailable from $site.';
+  }
 
   @override
-  String get setupRelayHealthSource =>
-      'Health from status.btlabs.uk, measured from its server.';
+  String setupRelayHealthSource(String site) {
+    return 'Health from $site, measured from its server.';
+  }
 
   @override
   String get setupRelayNotMonitored => 'Not monitored';
@@ -2992,7 +2963,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAny =>
-      'Not a valid address. Use an Epicbox address (es5x…@epicbox.epiccash.com), a Link address (https://…) or an onion address (….onion).';
+      'Not a valid address. Use an Epicbox address (es5x…@server), a Link address (https://…) or an onion address (….onion).';
 
   @override
   String get settingsTitle => 'Settings';
@@ -3201,6 +3172,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSourceCode => 'Source code';
 
   @override
+  String get settingsPrivacyPolicy => 'Privacy policy';
+
+  @override
   String get contactLabel => 'Contact';
 
   @override
@@ -3403,7 +3377,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsUseStatusSite => 'Use status.btlabs.uk';
+  String settingsUseStatusSite(String site) {
+    return 'Use $site';
+  }
 
   @override
   String get settingsUseStatusSiteSubtitle =>
@@ -3825,7 +3801,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get demoTestCoinsPillTip =>
-      'Floonet, Epic’s test network. The coins have no value.';
+      'Epic’s test network. The coins have no value.';
 
   @override
   String demoLeftHours(int hours) {
@@ -3976,6 +3952,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sendTorTryEpicbox =>
+      'Epicbox delivers a payment while their wallet is offline.';
 
   @override
   String sendTorNothingSent(String reason) {
@@ -4640,11 +4620,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String netStatusTestHost(String network, String host) {
-    return '$network · $host';
-  }
-
-  @override
   String get netStatusTitle => 'Network status';
 
   @override
@@ -4695,8 +4670,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverPublicRelays => 'Public servers';
 
   @override
-  String get serverHealthUnknown =>
-      'status.btlabs.uk not reachable; health unknown';
+  String serverHealthUnknown(String site) {
+    return '$site not reachable; health unknown';
+  }
 
   @override
   String get serverAtTip => 'at tip';
@@ -4768,8 +4744,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverOtherNode => 'Other node, host or host:port';
 
   @override
-  String get serverOtherNodeInvalid =>
-      'Enter a node address such as node.example.com:3413';
+  String serverOtherNodeInvalid(String port) {
+    return 'Enter a node address such as node.example.com:$port';
+  }
 
   @override
   String get serverAdd => 'Add';
@@ -4847,8 +4824,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String serverCheckedAt(String time) {
-    return 'status.btlabs.uk, checked $time';
+  String serverCheckedAt(String time, String site) {
+    return '$site, checked $time';
   }
 
   @override
@@ -5769,7 +5746,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get methodLinkPayment => 'Link Payment';
 
   @override
-  String get methodDirectShape => 'http://host:3415 or xxxx….onion';
+  String methodDirectShape(String port) {
+    return 'http://host:$port or xxxx….onion';
+  }
 
   @override
   String get methodSendDirectLine =>
@@ -5957,7 +5936,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrOnionUnreachable =>
-      'The recipient’s wallet is not reachable over Tor';
+      'The recipient’s wallet is not reachable over Tor. Epicbox delivers a payment while it is offline';
 
   @override
   String get deskErrWalletBusy => 'Wallet busy. Try again in a moment.';
@@ -6080,8 +6059,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskErrTestNet =>
-      'Floonet wallet: only mainnet wallets can be imported.';
+  String get deskErrTestNet => 'This is a test wallet and can’t be imported.';
 
   @override
   String get deskErrWalletInApp => 'This wallet is in the app already.';
@@ -6335,9 +6313,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskErrHistTooLarge => 'The file is too large to be one.';
 
   @override
-  String deskErrHistChains(String from, String to) {
-    return 'The file is from $from; this wallet is on $to.';
-  }
+  String get deskErrHistChains => 'The file is from another network.';
 
   @override
   String get deskErrHistOtherWalletText =>
@@ -6515,7 +6491,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskNodeStartIt => 'Start it under Settings › Node.';
 
   @override
-  String get deskNodeFailPort => 'port 3413 is used by another program';
+  String deskNodeFailPort(String port) {
+    return 'port $port is used by another program';
+  }
 
   @override
   String get deskNodeFailDisk => 'not enough disk space';
@@ -7954,7 +7932,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskConErrAddressInvalid =>
-      'Not a valid address. Use an Epicbox address (es5x…@epicbox.epiccash.com), a Link address (https://…) or an onion address (….onion).';
+      'Not a valid address. Use an Epicbox address (es5x…@server), a Link address (https://…) or an onion address (….onion).';
 
   @override
   String get deskConAddPicture => 'Add picture';
@@ -8517,8 +8495,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskOvNodeAddrTitle => 'Node address updated';
 
   @override
-  String get deskOvNodeAddrText =>
-      'Now using node.epiccash.com instead of node.epiccash.com:3413.';
+  String deskOvNodeAddrText(String node, String old) {
+    return 'Now using $node instead of $old.';
+  }
 
   @override
   String get deskOvNodeIncompatTitle => 'Node version not compatible';
@@ -9176,10 +9155,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskOnbWelcomeNetwork => 'Network';
 
   @override
-  String get deskOnbWelcomeNetworkHelp =>
-      'Mainnet holds real EPIC. Floonet and Usernet are test networks.';
-
-  @override
   String get deskOnbWelcomeFolder => 'App data folder';
 
   @override
@@ -9471,8 +9446,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wrong password. Check Caps Lock and the keyboard layout.';
 
   @override
-  String get deskOnbUnlockPortInUse =>
-      'Port 3415 is in use by another program. Close it, then try again.';
+  String deskOnbUnlockPortInUse(String port) {
+    return 'Port $port is in use by another program. Close it, then try again.';
+  }
 
   @override
   String get deskOnbUnlockStageCheck => 'Checking wallet files';
@@ -10425,8 +10401,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskKitLimitedNetwork =>
-      'status.btlabs.uk is not reachable; the facts come from the node only.';
+  String deskKitLimitedNetwork(String site) {
+    return '$site is not reachable; the facts come from the node only.';
+  }
 
   @override
   String get deskKitFactHeight => 'Height';
@@ -10492,8 +10469,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskKitListedOfficial => 'listed as official';
 
   @override
-  String deskKitSourceChecked(String time) {
-    return 'status.btlabs.uk, checked $time';
+  String deskKitSourceChecked(String time, String site) {
+    return '$site, checked $time';
   }
 
   @override
@@ -10531,7 +10508,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskKitLimitedInfo => 'Limited info';
 
   @override
-  String get deskKitFromStatusSite => 'from status.btlabs.uk';
+  String deskKitFromStatusSite(String site) {
+    return 'from $site';
+  }
 
   @override
   String get deskKitOverTor => 'over Tor';
@@ -10998,9 +10977,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetBackupNeeds => 'Needs';
 
   @override
-  String deskSetBackupNeedsValue(String network) {
-    return 'A file from this wallet (same recovery phrase) on $network. Restore the wallet from its phrase first.';
-  }
+  String get deskSetBackupNeedsValue =>
+      'A file from this wallet (same recovery phrase). Restore the wallet from its phrase first.';
 
   @override
   String get deskSetBackupChooseFile => 'Choose file…';
@@ -11503,7 +11481,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetLnodeNoProgressText => 'Restart, or check the node log.';
 
   @override
-  String get deskSetLnodePortInUse => 'Port 3413 is used by another program.';
+  String deskSetLnodePortInUse(String port) {
+    return 'Port $port is used by another program.';
+  }
 
   @override
   String get deskSetLnodePortInUseText =>
@@ -11842,8 +11822,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetPeersUnbannedToast => 'Peer unbanned';
 
   @override
-  String get deskSetPeersNotAddress =>
-      'Not an IP address and port, such as 203.0.113.5:3414.';
+  String deskSetPeersNotAddress(String port) {
+    return 'Not an IP address and port, such as 203.0.113.5:$port.';
+  }
 
   @override
   String get deskSetPeersAlreadyPreferred => 'Already preferred.';
@@ -12038,12 +12019,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetLogsOpenFolder => 'Open log folder';
 
   @override
-  String get deskSetNodePortNote =>
-      'Check the address and the port (usually 3413).';
+  String deskSetNodePortNote(String port) {
+    return 'Check the address and the port (usually $port).';
+  }
 
   @override
-  String get deskSetNodeListNote =>
-      'Status from status.btlabs.uk; latency measured from this computer.';
+  String deskSetNodeListNote(String site) {
+    return 'Status from $site; latency measured from this computer.';
+  }
 
   @override
   String get deskSetNodeStartTitle => 'Start the local node?';
@@ -12233,7 +12216,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetPrivStatusSite => 'Status site';
 
   @override
-  String get deskSetPrivUseStatus => 'Use status.btlabs.uk';
+  String deskSetPrivUseStatus(String site) {
+    return 'Use $site';
+  }
 
   @override
   String get deskSetPrivUseStatusHint =>
@@ -12294,7 +12279,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetRecvSwitchingServer => 'Switching the Epicbox server…';
 
   @override
-  String get deskSetRecvListNote => 'Status from status.btlabs.uk.';
+  String deskSetRecvListNote(String site) {
+    return 'Status from $site.';
+  }
 
   @override
   String get deskSetRecvHttpText =>
@@ -13918,8 +13905,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txMethodsHeader => 'Payment methods';
 
   @override
-  String get txLinkHttpHint =>
-      'Link · HTTP pays straight to a wallet at a web address (http://host:3415) and gives this phone an address that wallets on the same Wi-Fi network can pay. Both wallets must be open. It is not encrypted on the way, cannot be reached from the internet or over mobile data, and is off while Tor is on. Adds Link · HTTP to Send and Receive.';
+  String txLinkHttpHint(String port) {
+    return 'Link · HTTP pays straight to a wallet at a web address (http://host:$port) and gives this phone an address that wallets on the same Wi-Fi network can pay. Both wallets must be open. It is not encrypted on the way, cannot be reached from the internet or over mobile data, and is off while Tor is on. Adds Link · HTTP to Send and Receive.';
+  }
 
   @override
   String get txLinkTorHint =>
@@ -14120,8 +14108,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pay and get paid through an Epicbox server. Most payments go this way. Off, the wallet connects to no Epicbox server: no Epicbox payments or invoices. The other methods still work.';
 
   @override
-  String get deskSetTxDirectHint =>
-      'Pay and get paid straight from wallet to wallet at a web address (http://host:3415), with no server between. Works only while both wallets are open; off while Tor is on. Adds Link · HTTP to Send and its address to Receive.';
+  String deskSetTxDirectHint(String port) {
+    return 'Pay and get paid straight from wallet to wallet at a web address (http://host:$port), with no server between. Works only while both wallets are open; off while Tor is on. Adds Link · HTTP to Send and its address to Receive.';
+  }
 
   @override
   String get deskSetTxFileHint =>
@@ -14729,7 +14718,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWaysP1 =>
-      '**Spoken.** One wallet shows five words and leaves a sealed invite on the connection servers (the defaults are epicbox.epiccash.com, epicbox.stackwallet.com and the BT Labs server). The other wallet types the words and finds it. Both wallets must be online and reach one of these servers.';
+      '**Spoken.** One wallet shows five words and leaves a sealed invite on the connection servers. The other wallet types the words and finds it. Both wallets must be online and reach one of these servers.';
 
   @override
   String get helpPairWaysP2 =>
@@ -17066,8 +17055,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskOwnSourceSite =>
-      'Asked directly every 15 s · tip from status.btlabs.uk';
+  String deskOwnSourceSite(String site) {
+    return 'Asked directly every 15 s · tip from $site';
+  }
 
   @override
   String deskOwnSourceNodes(int count) {
@@ -17225,8 +17215,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskOwnMine => 'This is my node';
 
   @override
-  String get deskOwnMineHint =>
-      'Asks the node itself instead of status.btlabs.uk and offers owner access. For a node you run yourself.';
+  String deskOwnMineHint(String site) {
+    return 'Asks the node itself instead of $site and offers owner access. For a node you run yourself.';
+  }
 
   @override
   String get deskOwnSlotSyncing => 'Own node syncing';
@@ -17330,7 +17321,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAnyNoTor =>
-      'Not a valid address. Use an Epicbox address (es5x…@epicbox.epiccash.com) or a Link address (https://…).';
+      'Not a valid address. Use an Epicbox address (es5x…@server) or a Link address (https://…).';
 
   @override
   String get handshakeLink1NoTor =>
@@ -17348,8 +17339,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Offline pauses Epicbox and status checks. QR Payment and File Transfer still work: they use the node in use to read the chain and post, a public one too. With a node on your local network, Recheck balance and Link sends to local addresses work as well. The node’s own peers are the node’s setting.';
 
   @override
-  String get txLinkHttpHintNoTor =>
-      'Link · HTTP pays straight to a wallet at a web address (http://host:3415) and gives this phone an address that wallets on the same Wi-Fi network can pay. Both wallets must be open. It is not encrypted on the way and cannot be reached from the internet or over mobile data. Adds Link · HTTP to Send and Receive.';
+  String txLinkHttpHintNoTor(String port) {
+    return 'Link · HTTP pays straight to a wallet at a web address (http://host:$port) and gives this phone an address that wallets on the same Wi-Fi network can pay. Both wallets must be open. It is not encrypted on the way and cannot be reached from the internet or over mobile data. Adds Link · HTTP to Send and Receive.';
+  }
 
   @override
   String get tourPhoneWalletTextNoTor =>
@@ -17368,8 +17360,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'An http(s) address. Their wallet must be open.';
 
   @override
-  String get deskNoTorSetTxDirectHint =>
-      'Pay and get paid straight from wallet to wallet at a web address (http://host:3415), with no server between. Works only while both wallets are open. Adds Link · HTTP to Send and its address to Receive.';
+  String deskNoTorSetTxDirectHint(String port) {
+    return 'Pay and get paid straight from wallet to wallet at a web address (http://host:$port), with no server between. Works only while both wallets are open. Adds Link · HTTP to Send and its address to Receive.';
+  }
 
   @override
   String get deskNoTorAdvNetworkHint =>
@@ -17557,7 +17550,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get expLinkedDevicesHint =>
-      'Use this wallet on two or more of your devices: each tells the others about its payments, so coins one is spending are held on the others and its payments show in their history. Linking protects what is shared, not the money: any device with the recovery phrase can spend. Experimental: it can still change.';
+      'Use this wallet on two devices: this one and one linked device. Each tells the other about its payments, so coins one is spending are held on the other and its payments show in its history. Linking protects what is shared, not the money: any device with the recovery phrase can spend. Experimental: it can still change.';
 
   @override
   String get devicesThisPhone => 'Phone';
@@ -17633,7 +17626,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesThisDevice => 'This device';
 
   @override
-  String get devicesOthers => 'Devices';
+  String get devicesOthers => 'Linked device';
 
   @override
   String get devicesEmpty => 'No device linked yet.';
@@ -17646,7 +17639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesServersNote =>
-      'Notices between your devices go through each server chosen.';
+      'Notices between the two devices go through each server chosen.';
 
   @override
   String devicesServersWaiting(String name) {
@@ -17723,8 +17716,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get devicesRemoving =>
+      'Removing… The other device is told once this one is online.';
+
+  @override
   String get devicesMoneyNote =>
-      'Linking shares payments between your devices. It does not protect the money: any device that holds the recovery phrase can spend it.';
+      'Linking shares payments between the two devices. It does not protect the money: any device that holds the recovery phrase can spend it.';
 
   @override
   String get devicesUnsupported => 'This version cannot link devices yet.';
@@ -17833,9 +17830,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The other device stopped, or did not check the pictures in time.';
 
   @override
-  String linkFailTooMany(int count) {
-    return '$count devices are linked already. Remove one first.';
-  }
+  String get linkFailTooMany =>
+      'A device is linked already. Remove it to link another.';
 
   @override
   String get linkFailUnreachable => 'No server answered. Try again later.';
@@ -17895,11 +17891,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskDevServersInfo1 =>
-      'Linked devices send each other updates through these servers. Every update goes to all chosen servers, so one server down changes nothing.';
+      'The two linked devices send each other updates through these servers. Every update goes to all chosen servers, so one server down changes nothing.';
 
   @override
   String get deskDevServersInfo2 =>
-      'A change here is sent to the other devices first; it takes effect once every device has accepted it. The previous servers stay in use until then, and are still read for 7 days after.';
+      'A change here is sent to the other device first; it takes effect once that device has accepted it. The previous servers stay in use until then, and are still read for 7 days after.';
 
   @override
   String get deskDevServersInfo3 =>
@@ -18281,4 +18277,238 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskUpdDmgHint =>
       'The app closes and the disk image opens: drag Epic Cash Desktop into Applications, replace the old one, then open it.';
+
+  @override
+  String get balanceSheetTitle => 'Balances';
+
+  @override
+  String pendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pending',
+      one: '1 pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsSheetTitle => 'Connections';
+
+  @override
+  String settingsFileSyntaxError(String file, int line) {
+    return '$file, line $line: this line cannot be read. The last good settings are in use.';
+  }
+
+  @override
+  String settingsFileNotText(String file, int line) {
+    return '$file, line $line: not text in double quotes. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotNumber(String file, int line) {
+    return '$file, line $line: not a whole number. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotSwitch(String file, int line) {
+    return '$file, line $line: not true or false. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotList(String file, int line) {
+    return '$file, line $line: not a list. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotNodeAddress(String file, int line) {
+    return '$file, line $line: not a node address. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotEpicboxServer(String file, int line) {
+    return '$file, line $line: not an Epicbox server. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotHostName(String file, int line) {
+    return '$file, line $line: not a host name. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotWebAddress(String file, int line) {
+    return '$file, line $line: not a web address. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotOnion(String file, int line) {
+    return '$file, line $line: not an onion address. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotPort(String file, int line) {
+    return '$file, line $line: not a port number. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotEmail(String file, int line) {
+    return '$file, line $line: not an e-mail address. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileNotEpicboxAddress(String file, int line) {
+    return '$file, line $line: not an Epicbox address. The last good value is in use.';
+  }
+
+  @override
+  String settingsFileUnknownKey(String file, int line, String key) {
+    return '$file, line $line: unknown key $key, ignored.';
+  }
+
+  @override
+  String settingsFileConflict(String file, String key) {
+    return '$file was edited at the same time; its value for $key is kept.';
+  }
+
+  @override
+  String settingsFileBrokenSaved(String file, String backup) {
+    return '$file had errors. It was saved as $backup and written again.';
+  }
+
+  @override
+  String settingsFileRecreated(String file) {
+    return '$file was missing and has been written again.';
+  }
+
+  @override
+  String settingsFileWriteFailed(String file) {
+    return '$file could not be written. The change applies until the app closes.';
+  }
+
+  @override
+  String settingsFileReadFailed(String file) {
+    return '$file could not be read. The built-in settings are in use.';
+  }
+
+  @override
+  String get deskKitReachTorOff => 'The check needs Tor off.';
+
+  @override
+  String get deskSetBackupServersTitle => 'Use the servers from this file?';
+
+  @override
+  String get deskSetBackupServersBody =>
+      'Its node and Epicbox server lists differ from this computer’s. Every wallet here uses the same lists.';
+
+  @override
+  String get deskSetBackupServersKeep => 'Keep this computer’s';
+
+  @override
+  String get deskSetBackupServersUse => 'Use the file’s';
+
+  @override
+  String get deskSlNoNodeTitle => 'No node set';
+
+  @override
+  String get deskSlNoNodeText =>
+      'The node list is empty. Add a node to check balances and send.';
+
+  @override
+  String get deskSlNoEpicboxTitle => 'No Epicbox server set';
+
+  @override
+  String get deskSlNoEpicboxText =>
+      'The Epicbox server list is empty. Add a server for an Epicbox address.';
+
+  @override
+  String get devicesOneOnly =>
+      'One device can be linked. Remove it to link another.';
+
+  @override
+  String devicesRelayAsk(String relay, String next) {
+    return 'Both devices use $relay. Use $next on this device?';
+  }
+
+  @override
+  String get devicesRelayUse => 'Use';
+
+  @override
+  String get devicesRelayKeep => 'Keep';
+
+  @override
+  String get devicesRelayWhy =>
+      'On one Epicbox server, both devices answer the same payments. On different servers, each answers payments to its own address.';
+
+  @override
+  String txReceivedOnDevice(String device) {
+    return 'Received on $device';
+  }
+
+  @override
+  String txSpokenReceivedOnDevice(String device, String amount) {
+    return 'Received on $device, $amount';
+  }
+
+  @override
+  String txDetailsDeviceIn(String device) {
+    return '$device, linked to this wallet, received these coins.';
+  }
+
+  @override
+  String get deskOnbNodeAdvanced => 'Advanced';
+
+  @override
+  String deskOnbNodePortsSub(String api, String p2p) {
+    return 'API $api · P2P $p2p';
+  }
+
+  @override
+  String get deskOnbNodeApiPort => 'API port';
+
+  @override
+  String get deskOnbNodeP2pPort => 'P2P port';
+
+  @override
+  String get deskOnbNodePortsWhy =>
+      'Only needed if another node on this computer or network uses these ports.';
+
+  @override
+  String deskOnbNodePortRange(String min, String max) {
+    return 'A number from $min to $max.';
+  }
+
+  @override
+  String get deskOnbNodePortsSame => 'The two ports must differ.';
+
+  @override
+  String deskOnbNodePortTaken(String port, String next) {
+    return 'Port $port is used by another program. $next is free.';
+  }
+
+  @override
+  String deskOnbNodePortUse(String port) {
+    return 'Use $port';
+  }
+
+  @override
+  String get deskSetLnodePorts => 'Ports';
+
+  @override
+  String get deskSetLnodePortsTitle => 'Node ports';
+
+  @override
+  String get deskSetLnodePortsDesc => 'The ports the built-in node listens on.';
+
+  @override
+  String get deskSetLnodePortsRestart =>
+      'The node restarts with the new ports.';
+
+  @override
+  String get deskSetLnodePortsSaved => 'Ports saved';
+
+  @override
+  String get deskSetLnodePortsRestarting => 'The node is restarting.';
+
+  @override
+  String get deskSetLnodePortsNotSaved => 'Ports not saved';
 }

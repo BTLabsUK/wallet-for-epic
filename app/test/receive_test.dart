@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:epic_wallet/src/connection_state.dart';
+import 'package:epic_wallet/src/demo.dart' show devNetworksProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
@@ -27,7 +29,7 @@ final Finder _addressText = find.byWidgetPredicate(
 );
 
 const String _address =
-    'esVeVUhWwJT4HcFNwCw8wxqauG3SoQ3aKABLyaXWq6HUZ83es6TA@epicbox.epiccash.com';
+    'esVeVUhWwJT4HcFNwCw8wxqauG3SoQ3aKABLyaXWq6HUZ83es6TA@box.epic.invalid';
 
 /// Starts with [session] already unlocked.
 class _OpenSession extends SessionNotifier {
@@ -100,6 +102,7 @@ class _Harness {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          devNetworksProvider.overrideWithValue(true),
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
           slateFilesProvider.overrideWithValue(files),
@@ -127,7 +130,7 @@ class _Harness {
             dataDir: '/fake',
             chain: chain,
             nodeUrl: 'https://node.example',
-            epicboxDomain: 'epicbox.epiccash.com',
+            epicboxDomain: 'box.epic.invalid',
             epicboxPort: 443,
           ),
         );
@@ -289,6 +292,19 @@ void main() {
   });
 
   group('address', () {
+    testWidgets('an empty Epicbox list: no address, a short reason and the way to add a server', (tester) async {
+      final before = hostSettings;
+      hostSettings = before.withValues(const {'epicbox.servers': <String>[]});
+      addTearDown(() => hostSettings = before);
+      final h = _Harness();
+      await h.pump(tester);
+      expect(find.byKey(const ValueKey('receive-no-epicbox')), findsOneWidget);
+      expect(find.textContaining('No Epicbox server set'), findsOneWidget);
+      expect(find.byKey(receiveAddressKey), findsNothing);
+      expect(find.byType(PrettyQrView), findsNothing);
+      expect(find.byType(ErrorText), findsNothing, reason: 'no raw core error');
+    });
+
     testWidgets('the full address comes first, the QR code below it', (
       tester,
     ) async {
@@ -526,22 +542,22 @@ void main() {
       expect(find.text('Retry'), findsNothing);
 
       await h.listener(tester, ListenerEventKind.connected);
-      expect(find.text('Connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Connected · box.epic.invalid'), findsOneWidget);
       expect(find.byIcon(EpicGlyphs.epicbox), findsWidgets);
       expect(find.text('Retry'), findsNothing);
 
       await h.listener(tester, ListenerEventKind.disconnected);
-      expect(find.text('Not connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
       expect(find.textContaining('wait on the Epicbox server'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
 
       await h.listener(tester, ListenerEventKind.connected);
-      expect(find.text('Connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Connected · box.epic.invalid'), findsOneWidget);
       expect(find.textContaining('wait on the Epicbox server'), findsNothing);
 
       // A stopped listener receives nothing either.
       await h.listener(tester, ListenerEventKind.stopped);
-      expect(find.text('Not connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
 
@@ -568,7 +584,7 @@ void main() {
       expect(find.text('Epicbox connecting'), findsOneWidget);
 
       await h.listener(tester, ListenerEventKind.connected);
-      expect(find.text('Connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Connected · box.epic.invalid'), findsOneWidget);
     });
 
     testWidgets(
@@ -596,7 +612,7 @@ void main() {
       await h.session.listenerEvents.close();
       await tester.pumpAndSettle();
       expect(h.container.read(listenerProvider).stopped, isTrue);
-      expect(find.text('Not connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
 
@@ -619,13 +635,13 @@ void main() {
       tester,
     ) async {
       await _Harness().pump(tester);
-      expect(find.text('Server: epicbox.epiccash.com:443'), findsNothing);
+      expect(find.text('Server: box.epic.invalid:443'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await _Harness(advanced: true).pump(tester);
-      expect(find.text('Server: epicbox.epiccash.com:443'), findsOneWidget);
+      expect(find.text('Server: box.epic.invalid:443'), findsOneWidget);
     });
 
-    // Report gwuouzfy: a network filter refuses every handshake with epicbox.epiccash.com.
+    // Report gwuouzfy: a network filter refuses every handshake with box.epic.invalid.
     const refused = 'could not connect to the relay: received fatal alert: CloseNotify';
 
     testWidgets('blocked by the network: says so and switches to another relay in one tap', (
@@ -646,7 +662,7 @@ void main() {
       expect(find.text('Epicbox blocked'), findsOneWidget);
       expect(
         find.text(
-          'This network blocks epicbox.epiccash.com. A network filter may be the cause. '
+          'This network blocks box.epic.invalid. A network filter may be the cause. '
           'Try another Epicbox server or a private DNS.',
         ),
         findsOneWidget,
@@ -655,8 +671,8 @@ void main() {
       expect(find.textContaining('wait on the Epicbox server'), findsNothing);
       expect(find.text('Your Epicbox address will change. Share the new one.'), findsOneWidget);
 
-      await _tap(tester, find.text('Switch to epicbox.stackwallet.com'));
-      expect(h.session.serverSwitches.single.epicboxDomain, 'epicbox.stackwallet.com');
+      await _tap(tester, find.text('Switch to box.stack.invalid'));
+      expect(h.session.serverSwitches.single.epicboxDomain, 'box.stack.invalid');
       expect(
         h.session.serverSwitches.single.nodeUrl,
         h.container.read(networkChoiceProvider).value!.nodeUrl,
@@ -683,7 +699,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(statusSettle);
       await tester.pumpAndSettle();
-      expect(find.text('Not connected · epicbox.epiccash.com'), findsOneWidget);
+      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
       expect(find.text('Epicbox blocked'), findsNothing);
       expect(find.textContaining('Switch to'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
@@ -774,7 +790,7 @@ void main() {
       h.clipboard = '  $incoming\n';
       await _tap(tester, find.text('Paste'));
       expect(find.text('Pasted payment'), findsOneWidget);
-      expect(find.text('Someone is sending you 3 EPIC.'), findsOneWidget);
+      expect(find.text('Someone is sending you 3.00000000 EPIC.'), findsOneWidget);
       await _tap(tester, find.text('Accept payment'));
       expect(h.session.receivedSlates, [incoming]);
       expect(

@@ -49,16 +49,17 @@ import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tour/phone_tour.dart';
 import 'tx_details_screen.dart';
+import '../settings_file/host_settings.dart' show appConfig;
 
 /// How often home refreshes against the node while it is on screen and the app is in front.
-const Duration autoRefreshInterval = Duration(seconds: 60);
+Duration get autoRefreshInterval => appConfig.nodeRefresh;
 
 /// How often home asks the node for its tip between refreshes; a new block refreshes at once,
 /// as the desktop does. Epic's blocks come in bursts (three in a minute is common), so a
 /// refresh each minute alone could go from Confirming 0/3 to completed with nothing between.
 /// While a payment can move with the next block it asks more often (watch mode,
 /// watch_mode.dart).
-const Duration tipCheckInterval = Duration(seconds: 15);
+Duration get tipCheckInterval => appConfig.nodeTipCheck;
 
 /// Transactions shown under "Recent activity".
 const int recentActivityCount = 5;
@@ -611,13 +612,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           titleSpacing: 0,
-          title: AnimatedBuilder(
-            animation: _pages,
-            builder: (context, _) => ShellBarTitle(
-              openness: _openness(),
-              trailing: demo ? const DemoCountdown() : null,
-            ),
-          ),
+          // The name on every tab; Send and Receive carry the balance in their header below.
+          title: ShellTitle(trailing: demo ? const DemoCountdown() : null),
           actions: [
             // Invoices moved to the destinations row; the entry keeps its event wiring.
             const InvoicesEntry(visible: false),
@@ -668,13 +664,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onPageChanged: _pageChanged,
           children: [
             _KeepAlive(
-              child: SendView(
-                key: ValueKey('send-$_sendForm'),
-                onDone: _sendDone,
+              child: _withBalanceHeader(
+                SendView(
+                  key: ValueKey('send-$_sendForm'),
+                  onDone: _sendDone,
+                ),
               ),
             ),
             _KeepAlive(child: _walletTab(context)),
-            const _KeepAlive(child: ReceiveView()),
+            _KeepAlive(child: _withBalanceHeader(const ReceiveView())),
           ],
         ),
       ),
@@ -704,6 +702,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// The middle tab: the balance tiles, the destinations, reminders,
   /// pending sends and recent activity, with pull to refresh.
+  /// Send and Receive under the balance header ([BalanceHeader]): the figure with its
+  /// details and the status icons, pinned above the page.
+  Widget _withBalanceHeader(Widget page) => Column(
+    children: [
+      const BalanceHeader(),
+      Expanded(child: page),
+    ],
+  );
+
   Widget _walletTab(BuildContext context) {
     final config = ref.watch(walletConfigProvider);
     final home = ref.watch(homeProvider);

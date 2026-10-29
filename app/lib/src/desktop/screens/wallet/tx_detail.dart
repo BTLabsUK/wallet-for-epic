@@ -8,6 +8,7 @@ import '../../../known_relays.dart' show recipientRelay;
 import '../../../devices/device_ending.dart' show deviceEndingLabel, deviceEndingLine;
 import '../../../l10n.dart' show acceptedAgoText, messageHint;
 import '../../../models.dart' show IncomingCancel, PairingRecord, PairingState, SlatePurpose, incomingCancelAt;
+import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../../watch_mode.dart' show BlockWait;
 import '../../data/clock.dart';
 import '../../data/invoice_state.dart' show PayState, deskInvoicesProvider;
@@ -93,7 +94,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       ? l.deskTxNowBackup
       : t.otherWallet
       ? (t.incoming
-            ? l.txDetailsOtherWalletIn
+            ? (t.receivedOn != null ? l.txDetailsDeviceIn(t.receivedOn!) : l.txDetailsOtherWalletIn)
             : (t.unverified ? '${l.txDetailsOtherWallet} ${l.txDetailsUnverified}' : l.txDetailsOtherWallet))
       : t.immature
       ? l.deskTxNowImmature(coinbaseMaturity)
@@ -128,16 +129,13 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         };
 
   /// The core's own fields: ids, height, kernel, status and type.
-  /// The phone's block explorer link: the kernel on Floonet, the block on mainnet,
-  /// once the payment is confirmed; null before that.
+  /// The phone's block explorer link: the block by its height, once the payment is
+  /// confirmed; null before that, or when `app-config.toml` names no explorer.
   String? _explorerUrl(Tx t) {
     if (t.state != TxState.confirmed) return null;
-    final network = ref.watch(deskProvider.select((s) => s.account?.network)) ?? 'mainnet'; // l10n-ok: network id
-    return switch (network) {
-      'floonet' when t.kernel != null => 'https://floo-explorer.btlabs.uk/kernel/${t.kernel}', // l10n-ok: url
-      'mainnet' when t.height != null => 'https://explorer.epicmine.io/block/${t.height}', // l10n-ok: url
-      _ => null,
-    };
+    final settings = ref.watch(hostSettingsProvider);
+    final height = t.height;
+    return height == null ? null : settings.explorerBlock(height);
   }
 
   Widget _techFacts(Tx t, AppLocalizations l, DeskText ts) {
@@ -557,7 +555,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ],
         // The end of the details of a row another wallet made: the quiet "link this device" offer
         // goes here (Linked devices).
-        if (t.otherWallet) DeskSentFromOtherWalletOffer(incoming: t.incoming),
+        if (t.otherWallet && t.receivedOn == null) DeskSentFromOtherWalletOffer(incoming: t.incoming),
         if (cancelable || finalizable || t.undelivered || repostable) ...[
           SizedBox(height: Sp.x5),
           Divider(height: 1, color: c.line),

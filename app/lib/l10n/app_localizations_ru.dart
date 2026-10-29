@@ -444,35 +444,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Этот файл принадлежит другому кошельку. Открыть его может только кошелёк, восстановленный по той же фразе восстановления.';
 
   @override
-  String errorHistoryOtherNetwork(String fileNetwork, String walletNetwork) {
-    return 'Этот файл данных кошелька из сети $fileNetwork, а этот кошелёк работает в сети $walletNetwork.';
-  }
-
-  @override
-  String get networkMainnet => 'Mainnet';
-
-  @override
-  String get networkFloonet => 'Floonet';
-
-  @override
-  String get networkUsernet => 'Usernet';
-
-  @override
-  String get networkMainnetDescription =>
-      'Основная сеть Epic Cash с настоящими монетами.';
-
-  @override
-  String get networkFloonetDescription =>
-      'Публичная тестовая сеть, чтобы попробовать приложение. Её монеты ничего не стоят; бесплатные можно получить на floo-explorer.btlabs.uk.';
-
-  @override
-  String get networkUsernetDescription =>
-      'Тестовая сеть на этом компьютере, для разработчиков.';
-
-  @override
-  String networkTestSuffix(String network) {
-    return ' ($network, тестовые монеты)';
-  }
+  String get errorHistoryOtherNetwork =>
+      'Этот файл данных кошелька из другой сети.';
 
   @override
   String get autoLockNever => 'Никогда';
@@ -1471,11 +1444,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get netStatusBlocked => 'Заблокирован';
 
   @override
-  String statusNodeTestNetwork(String network) {
-    return '$network, тестовые монеты';
-  }
-
-  @override
   String statusNodeHost(Object host) {
     return 'Узел: $host';
   }
@@ -2024,12 +1992,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupRelayDownIconLabel => 'Не работает';
 
   @override
-  String get setupRelayHealthUnavailable =>
-      'Не удалось получить состояние серверов с status.btlabs.uk.';
+  String setupRelayHealthUnavailable(String site) {
+    return 'Не удалось получить состояние серверов с $site.';
+  }
 
   @override
-  String get setupRelayHealthSource =>
-      'Состояние по данным status.btlabs.uk, проверка ведётся с его сервера.';
+  String setupRelayHealthSource(String site) {
+    return 'Состояние по данным $site, проверка ведётся с его сервера.';
+  }
 
   @override
   String get setupRelayNotMonitored => 'Не отслеживается';
@@ -3075,7 +3045,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAny =>
-      'Недействительный адрес. Используйте адрес Epicbox (es5x…@epicbox.epiccash.com), адрес ссылки (https://…) или onion-адрес (….onion).';
+      'Недействительный адрес. Используйте адрес Epicbox (es5x…@сервер), адрес ссылки (https://…) или onion-адрес (….onion).';
 
   @override
   String get settingsTitle => 'Настройки';
@@ -3284,6 +3254,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSourceCode => 'Исходный код';
 
   @override
+  String get settingsPrivacyPolicy => 'Политика конфиденциальности';
+
+  @override
   String get contactLabel => 'Контакт';
 
   @override
@@ -3489,7 +3462,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get settingsUseStatusSite => 'Использовать status.btlabs.uk';
+  String settingsUseStatusSite(String site) {
+    return 'Использовать $site';
+  }
 
   @override
   String get settingsUseStatusSiteSubtitle =>
@@ -3914,7 +3889,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get demoTestCoinsPillTip =>
-      'Floonet, тестовая сеть Epic. Монеты ничего не стоят.';
+      'Тестовая сеть Epic. Монеты ничего не стоят.';
 
   @override
   String demoLeftHours(int hours) {
@@ -4070,6 +4045,10 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sendTorTryEpicbox =>
+      'Epicbox доставляет платёж, даже когда кошелёк получателя не в сети.';
 
   @override
   String sendTorNothingSent(String reason) {
@@ -4755,11 +4734,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String netStatusTestHost(String network, String host) {
-    return '$network · $host';
-  }
-
-  @override
   String get netStatusTitle => 'Состояние сети';
 
   @override
@@ -4810,8 +4784,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serverPublicRelays => 'Публичные серверы';
 
   @override
-  String get serverHealthUnknown =>
-      'status.btlabs.uk недоступен; состояние неизвестно';
+  String serverHealthUnknown(String site) {
+    return '$site недоступен; состояние неизвестно';
+  }
 
   @override
   String get serverAtTip => 'актуален';
@@ -4885,8 +4860,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serverOtherNode => 'Другой узел, host или host:port';
 
   @override
-  String get serverOtherNodeInvalid =>
-      'Введите адрес узла, например node.example.com:3413';
+  String serverOtherNodeInvalid(String port) {
+    return 'Введите адрес узла, например node.example.com:$port';
+  }
 
   @override
   String get serverAdd => 'Добавить';
@@ -4970,8 +4946,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String serverCheckedAt(String time) {
-    return 'status.btlabs.uk, проверено $time';
+  String serverCheckedAt(String time, String site) {
+    return '$site, проверено $time';
   }
 
   @override
@@ -5910,7 +5886,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get methodLinkPayment => 'Платёж по ссылке';
 
   @override
-  String get methodDirectShape => 'http://host:3415 или xxxx….onion';
+  String methodDirectShape(String port) {
+    return 'http://host:$port или xxxx….onion';
+  }
 
   @override
   String get methodSendDirectLine =>
@@ -6100,7 +6078,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrOnionUnreachable =>
-      'Кошелёк получателя недоступен через Tor';
+      'Кошелёк получателя недоступен через Tor. Epicbox доставляет платёж, даже когда кошелёк не в сети';
 
   @override
   String get deskErrWalletBusy => 'Кошелёк занят. Повторите через минуту.';
@@ -6228,7 +6206,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrTestNet =>
-      'Кошелёк Floonet: импортировать можно только кошельки основной сети.';
+      'Это тестовый кошелёк, его нельзя импортировать.';
 
   @override
   String get deskErrWalletInApp => 'Этот кошелёк уже есть в приложении.';
@@ -6490,9 +6468,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskErrHistTooLarge => 'Файл слишком большой для резервной копии.';
 
   @override
-  String deskErrHistChains(String from, String to) {
-    return 'Файл из сети $from; этот кошелёк в сети $to.';
-  }
+  String get deskErrHistChains => 'Файл из другой сети.';
 
   @override
   String get deskErrHistOtherWalletText =>
@@ -6672,7 +6648,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskNodeStartIt => 'Запустите его в разделе «Настройки › Узел».';
 
   @override
-  String get deskNodeFailPort => 'порт 3413 занят другой программой';
+  String deskNodeFailPort(String port) {
+    return 'порт $port занят другой программой';
+  }
 
   @override
   String get deskNodeFailDisk => 'недостаточно места на диске';
@@ -8259,7 +8237,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskConErrAddressInvalid =>
-      'Недействительный адрес. Используйте адрес Epicbox (es5x…@epicbox.epiccash.com), адрес ссылки (https://…) или onion-адрес (….onion).';
+      'Недействительный адрес. Используйте адрес Epicbox (es5x…@сервер), адрес ссылки (https://…) или onion-адрес (….onion).';
 
   @override
   String get deskConAddPicture => 'Добавить фото';
@@ -8872,8 +8850,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskOvNodeAddrTitle => 'Адрес узла обновлён';
 
   @override
-  String get deskOvNodeAddrText =>
-      'Теперь используется node.epiccash.com вместо node.epiccash.com:3413.';
+  String deskOvNodeAddrText(String node, String old) {
+    return 'Теперь используется $node вместо $old.';
+  }
 
   @override
   String get deskOvNodeIncompatTitle => 'Несовместимая версия узла';
@@ -9551,10 +9530,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskOnbWelcomeNetwork => 'Сеть';
 
   @override
-  String get deskOnbWelcomeNetworkHelp =>
-      'В Mainnet настоящие EPIC. Floonet и Usernet — тестовые сети.';
-
-  @override
   String get deskOnbWelcomeFolder => 'Папка данных приложения';
 
   @override
@@ -9858,8 +9833,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Неверный пароль. Проверьте Caps Lock и раскладку клавиатуры.';
 
   @override
-  String get deskOnbUnlockPortInUse =>
-      'Порт 3415 занят другой программой. Закройте её и повторите попытку.';
+  String deskOnbUnlockPortInUse(String port) {
+    return 'Порт $port занят другой программой. Закройте её и повторите попытку.';
+  }
 
   @override
   String get deskOnbUnlockStageCheck => 'Проверка файлов кошелька';
@@ -10843,8 +10819,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskKitLimitedNetwork =>
-      'status.btlabs.uk недоступен; сведения получены только от узла.';
+  String deskKitLimitedNetwork(String site) {
+    return '$site недоступен; сведения получены только от узла.';
+  }
 
   @override
   String get deskKitFactHeight => 'Высота';
@@ -10912,8 +10889,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskKitListedOfficial => 'в списке официальных';
 
   @override
-  String deskKitSourceChecked(String time) {
-    return 'status.btlabs.uk, проверено в $time';
+  String deskKitSourceChecked(String time, String site) {
+    return '$site, проверено в $time';
   }
 
   @override
@@ -10951,7 +10928,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskKitLimitedInfo => 'Неполные данные';
 
   @override
-  String get deskKitFromStatusSite => 'с status.btlabs.uk';
+  String deskKitFromStatusSite(String site) {
+    return 'с $site';
+  }
 
   @override
   String get deskKitOverTor => 'через Tor';
@@ -11423,9 +11402,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetBackupNeeds => 'Нужен';
 
   @override
-  String deskSetBackupNeedsValue(String network) {
-    return 'Файл этого кошелька (та же фраза восстановления), сеть $network. Сначала восстановите кошелёк по его фразе.';
-  }
+  String get deskSetBackupNeedsValue =>
+      'Файл этого кошелька (та же фраза восстановления). Сначала восстановите кошелёк по его фразе.';
 
   @override
   String get deskSetBackupChooseFile => 'Выбрать файл…';
@@ -11945,7 +11923,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Перезапустите или проверьте журнал узла.';
 
   @override
-  String get deskSetLnodePortInUse => 'Порт 3413 занят другой программой.';
+  String deskSetLnodePortInUse(String port) {
+    return 'Порт $port занят другой программой.';
+  }
 
   @override
   String get deskSetLnodePortInUseText =>
@@ -12289,8 +12269,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetPeersUnbannedToast => 'Пир разблокирован';
 
   @override
-  String get deskSetPeersNotAddress =>
-      'Это не IP-адрес с портом, например 203.0.113.5:3414.';
+  String deskSetPeersNotAddress(String port) {
+    return 'Это не IP-адрес с портом, например 203.0.113.5:$port.';
+  }
 
   @override
   String get deskSetPeersAlreadyPreferred => 'Уже в предпочтительных.';
@@ -12489,11 +12470,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetLogsOpenFolder => 'Открыть папку журналов';
 
   @override
-  String get deskSetNodePortNote => 'Проверьте адрес и порт (обычно 3413).';
+  String deskSetNodePortNote(String port) {
+    return 'Проверьте адрес и порт (обычно $port).';
+  }
 
   @override
-  String get deskSetNodeListNote =>
-      'Состояние по данным status.btlabs.uk; задержка измерена с этого компьютера.';
+  String deskSetNodeListNote(String site) {
+    return 'Состояние по данным $site; задержка измерена с этого компьютера.';
+  }
 
   @override
   String get deskSetNodeStartTitle => 'Запустить локальный узел?';
@@ -12686,7 +12670,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetPrivStatusSite => 'Сайт статуса';
 
   @override
-  String get deskSetPrivUseStatus => 'Использовать status.btlabs.uk';
+  String deskSetPrivUseStatus(String site) {
+    return 'Использовать $site';
+  }
 
   @override
   String get deskSetPrivUseStatusHint =>
@@ -12747,7 +12733,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetRecvSwitchingServer => 'Переключение сервера Epicbox…';
 
   @override
-  String get deskSetRecvListNote => 'Состояние по данным status.btlabs.uk.';
+  String deskSetRecvListNote(String site) {
+    return 'Состояние по данным $site.';
+  }
 
   @override
   String get deskSetRecvHttpText =>
@@ -14403,8 +14391,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txMethodsHeader => 'Способы оплаты';
 
   @override
-  String get txLinkHttpHint =>
-      'Ссылка · HTTP платит прямо в кошелёк по веб-адресу (http://host:3415) и даёт этому телефону адрес, на который могут платить кошельки из той же сети Wi-Fi. Оба кошелька должны быть открыты. По дороге он не шифруется, недоступен из интернета и по мобильным данным и выключен, пока включён Tor. Добавляет Ссылка · HTTP в «Отправить» и «Получить».';
+  String txLinkHttpHint(String port) {
+    return 'Ссылка · HTTP платит прямо в кошелёк по веб-адресу (http://host:$port) и даёт этому телефону адрес, на который могут платить кошельки из той же сети Wi-Fi. Оба кошелька должны быть открыты. По дороге он не шифруется, недоступен из интернета и по мобильным данным и выключен, пока включён Tor. Добавляет Ссылка · HTTP в «Отправить» и «Получить».';
+  }
 
   @override
   String get txLinkTorHint =>
@@ -14615,8 +14604,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Платите и получайте платежи через сервер Epicbox. Так идёт большинство платежей. Выключен: кошелёк не подключается ни к одному серверу Epicbox, то есть без платежей Epicbox и счетов. Остальные способы по-прежнему работают.';
 
   @override
-  String get deskSetTxDirectHint =>
-      'Платите и получайте платежи напрямую от кошелька к кошельку по веб-адресу (http://host:3415), без сервера посередине. Работает, только пока оба кошелька открыты; выключен, пока включён Tor. Добавляет Ссылка · HTTP в «Отправить», а его адрес — в «Получить».';
+  String deskSetTxDirectHint(String port) {
+    return 'Платите и получайте платежи напрямую от кошелька к кошельку по веб-адресу (http://host:$port), без сервера посередине. Работает, только пока оба кошелька открыты; выключен, пока включён Tor. Добавляет Ссылка · HTTP в «Отправить», а его адрес — в «Получить».';
+  }
 
   @override
   String get deskSetTxFileHint =>
@@ -15236,7 +15226,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairWaysP1 =>
-      '**Устно.** Один кошелёк показывает пять слов и оставляет запечатанное приглашение на серверах подключения (по умолчанию это epicbox.epiccash.com, epicbox.stackwallet.com и сервер BT Labs). Второй кошелёк вводит слова и находит его. Оба кошелька должны быть онлайн и иметь доступ к одному из этих серверов.';
+      '**Устно.** Один кошелёк показывает пять слов и оставляет запечатанное приглашение на серверах подключения. Второй кошелёк вводит слова и находит его. Оба кошелька должны быть онлайн и иметь доступ к одному из этих серверов.';
 
   @override
   String get helpPairWaysP2 =>
@@ -17645,8 +17635,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskOwnSourceSite =>
-      'Опрашивается напрямую каждые 15 с · вершина от status.btlabs.uk';
+  String deskOwnSourceSite(String site) {
+    return 'Опрашивается напрямую каждые 15 с · вершина от $site';
+  }
 
   @override
   String deskOwnSourceNodes(int count) {
@@ -17810,8 +17801,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskOwnMine => 'Это мой узел';
 
   @override
-  String get deskOwnMineHint =>
-      'Опрашивает сам узел вместо status.btlabs.uk и предлагает доступ владельца. Для узла, который вы держите сами.';
+  String deskOwnMineHint(String site) {
+    return 'Опрашивает сам узел вместо $site и предлагает доступ владельца. Для узла, который вы держите сами.';
+  }
 
   @override
   String get deskOwnSlotSyncing => 'Свой узел синхронизируется';
@@ -17920,7 +17912,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get contactsAddressInvalidAnyNoTor =>
-      'Недействительный адрес. Используйте адрес Epicbox (es5x…@epicbox.epiccash.com) или адрес ссылки (https://…).';
+      'Недействительный адрес. Используйте адрес Epicbox (es5x…@сервер) или адрес ссылки (https://…).';
 
   @override
   String get handshakeLink1NoTor =>
@@ -17938,8 +17930,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Офлайн приостанавливает Epicbox и проверки состояния. «Оплата по QR» и «Передача файла» по-прежнему работают: они используют текущий узел для чтения цепочки и отправки, в том числе публичный. С узлом в вашей локальной сети также работают «Сверка баланса» и отправка через «Ссылку» на локальные адреса. Пиры узла — настройка самого узла.';
 
   @override
-  String get txLinkHttpHintNoTor =>
-      'Ссылка · HTTP платит прямо в кошелёк по веб-адресу (http://host:3415) и даёт этому телефону адрес, на который могут платить кошельки из той же сети Wi-Fi. Оба кошелька должны быть открыты. По дороге он не шифруется и недоступен из интернета и по мобильным данным. Добавляет Ссылка · HTTP в «Отправить» и «Получить».';
+  String txLinkHttpHintNoTor(String port) {
+    return 'Ссылка · HTTP платит прямо в кошелёк по веб-адресу (http://host:$port) и даёт этому телефону адрес, на который могут платить кошельки из той же сети Wi-Fi. Оба кошелька должны быть открыты. По дороге он не шифруется и недоступен из интернета и по мобильным данным. Добавляет Ссылка · HTTP в «Отправить» и «Получить».';
+  }
 
   @override
   String get tourPhoneWalletTextNoTor =>
@@ -17958,8 +17951,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Адрес http(s). Кошелёк получателя должен быть открыт.';
 
   @override
-  String get deskNoTorSetTxDirectHint =>
-      'Платите и получайте платежи напрямую от кошелька к кошельку по веб-адресу (http://host:3415), без сервера посередине. Работает, только пока оба кошелька открыты. Добавляет Ссылка · HTTP в «Отправить», а его адрес — в «Получить».';
+  String deskNoTorSetTxDirectHint(String port) {
+    return 'Платите и получайте платежи напрямую от кошелька к кошельку по веб-адресу (http://host:$port), без сервера посередине. Работает, только пока оба кошелька открыты. Добавляет Ссылка · HTTP в «Отправить», а его адрес — в «Получить».';
+  }
 
   @override
   String get deskNoTorAdvNetworkHint =>
@@ -18151,7 +18145,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get expLinkedDevicesHint =>
-      'Этот кошелёк на двух и более своих устройствах: каждое сообщает остальным о своих платежах, поэтому монеты, которые тратит одно, удерживаются на остальных, а его платежи видны в их истории. Связь защищает то, чем устройства делятся, а не деньги: любое устройство с фразой восстановления может тратить. Экспериментально: может ещё измениться.';
+      'Этот кошелёк на двух устройствах: этом и одном связанном. Каждое сообщает другому о своих платежах, поэтому монеты, которые тратит одно, удерживаются на другом, а его платежи видны в истории другого. Связь защищает то, чем устройства делятся, а не деньги: любое устройство с фразой восстановления может тратить. Экспериментально: может ещё измениться.';
 
   @override
   String get devicesThisPhone => 'Телефон';
@@ -18237,7 +18231,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesThisDevice => 'Это устройство';
 
   @override
-  String get devicesOthers => 'Устройства';
+  String get devicesOthers => 'Связанное устройство';
 
   @override
   String get devicesEmpty => 'Устройства ещё не связаны.';
@@ -18250,7 +18244,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get devicesServersNote =>
-      'Сообщения между вашими устройствами идут через каждый выбранный сервер.';
+      'Сообщения между двумя устройствами идут через каждый выбранный сервер.';
 
   @override
   String devicesServersWaiting(String name) {
@@ -18327,8 +18321,12 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get devicesRemoving =>
+      'Удаление… Другое устройство узнает об этом, когда это будет в сети.';
+
+  @override
   String get devicesMoneyNote =>
-      'Связь делится платежами между вашими устройствами. Она не защищает деньги: любое устройство с фразой восстановления может их потратить.';
+      'Связь делится платежами между двумя устройствами. Она не защищает деньги: любое устройство с фразой восстановления может их потратить.';
 
   @override
   String get devicesUnsupported =>
@@ -18439,9 +18437,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Другое устройство прервало связь или не проверило картинки вовремя.';
 
   @override
-  String linkFailTooMany(int count) {
-    return 'Уже связано $count устройств. Сначала удалите одно.';
-  }
+  String get linkFailTooMany =>
+      'Одно устройство уже связано. Чтобы связать другое, сначала удалите его.';
 
   @override
   String get linkFailUnreachable =>
@@ -18502,11 +18499,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskDevServersInfo1 =>
-      'Связанные устройства обмениваются сообщениями через эти серверы. Каждое сообщение уходит на все выбранные серверы, поэтому отказ одного ничего не меняет.';
+      'Два связанных устройства обмениваются сообщениями через эти серверы. Каждое сообщение уходит на все выбранные серверы, поэтому отказ одного ничего не меняет.';
 
   @override
   String get deskDevServersInfo2 =>
-      'Изменение сначала отправляется другим устройствам и вступает в силу, когда каждое его примет. До этого используются прежние серверы, а после замены они ещё читаются 7 дней.';
+      'Изменение сначала отправляется другому устройству и вступает в силу, когда оно его примет. До этого используются прежние серверы, а после замены они ещё читаются 7 дней.';
 
   @override
   String get deskDevServersInfo3 =>
@@ -18905,4 +18902,242 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskUpdDmgHint =>
       'Приложение закроется и откроется образ диска: перетащите Epic Cash Desktop в «Программы», замените старую версию и откройте её.';
+
+  @override
+  String get balanceSheetTitle => 'Балансы';
+
+  @override
+  String pendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count в ожидании',
+      many: '$count в ожидании',
+      few: '$count в ожидании',
+      one: '$count в ожидании',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsSheetTitle => 'Подключения';
+
+  @override
+  String settingsFileSyntaxError(String file, int line) {
+    return '$file, строка $line: строку не удаётся прочитать. Действуют последние верные настройки.';
+  }
+
+  @override
+  String settingsFileNotText(String file, int line) {
+    return '$file, строка $line: это не текст в кавычках. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotNumber(String file, int line) {
+    return '$file, строка $line: это не целое число. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotSwitch(String file, int line) {
+    return '$file, строка $line: это не true и не false. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotList(String file, int line) {
+    return '$file, строка $line: это не список. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotNodeAddress(String file, int line) {
+    return '$file, строка $line: это не адрес узла. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotEpicboxServer(String file, int line) {
+    return '$file, строка $line: это не сервер Epicbox. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotHostName(String file, int line) {
+    return '$file, строка $line: это не имя хоста. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotWebAddress(String file, int line) {
+    return '$file, строка $line: это не веб-адрес. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotOnion(String file, int line) {
+    return '$file, строка $line: это не onion-адрес. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotPort(String file, int line) {
+    return '$file, строка $line: это не номер порта. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotEmail(String file, int line) {
+    return '$file, строка $line: это не адрес электронной почты. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileNotEpicboxAddress(String file, int line) {
+    return '$file, строка $line: это не адрес Epicbox. Действует последнее верное значение.';
+  }
+
+  @override
+  String settingsFileUnknownKey(String file, int line, String key) {
+    return '$file, строка $line: неизвестный ключ $key, пропущен.';
+  }
+
+  @override
+  String settingsFileConflict(String file, String key) {
+    return '$file изменили одновременно с приложением; его значение $key сохранено.';
+  }
+
+  @override
+  String settingsFileBrokenSaved(String file, String backup) {
+    return 'В $file были ошибки. Файл сохранён как $backup и записан заново.';
+  }
+
+  @override
+  String settingsFileRecreated(String file) {
+    return 'Файл $file отсутствовал и записан заново.';
+  }
+
+  @override
+  String settingsFileWriteFailed(String file) {
+    return 'Не удалось записать $file. Изменение действует до закрытия приложения.';
+  }
+
+  @override
+  String settingsFileReadFailed(String file) {
+    return 'Не удалось прочитать $file. Действуют встроенные настройки.';
+  }
+
+  @override
+  String get deskKitReachTorOff =>
+      'Проверка работает только с выключенным Tor.';
+
+  @override
+  String get deskSetBackupServersTitle =>
+      'Использовать серверы из этого файла?';
+
+  @override
+  String get deskSetBackupServersBody =>
+      'Его списки узлов и серверов Epicbox отличаются от списков этого компьютера. Все кошельки здесь используют одни и те же списки.';
+
+  @override
+  String get deskSetBackupServersKeep => 'Этого компьютера';
+
+  @override
+  String get deskSetBackupServersUse => 'Из файла';
+
+  @override
+  String get deskSlNoNodeTitle => 'Узел не задан';
+
+  @override
+  String get deskSlNoNodeText =>
+      'Список узлов пуст. Добавьте узел, чтобы проверять баланс и отправлять.';
+
+  @override
+  String get deskSlNoEpicboxTitle => 'Сервер Epicbox не задан';
+
+  @override
+  String get deskSlNoEpicboxText =>
+      'Список серверов Epicbox пуст. Добавьте сервер, чтобы получить адрес Epicbox.';
+
+  @override
+  String get devicesOneOnly =>
+      'Можно связать одно устройство. Чтобы связать другое, сначала удалите его.';
+
+  @override
+  String devicesRelayAsk(String relay, String next) {
+    return 'Оба устройства используют $relay. Использовать $next на этом устройстве?';
+  }
+
+  @override
+  String get devicesRelayUse => 'Использовать';
+
+  @override
+  String get devicesRelayKeep => 'Оставить';
+
+  @override
+  String get devicesRelayWhy =>
+      'На одном сервере Epicbox оба устройства отвечают на одни и те же платежи. На разных серверах каждое отвечает на платежи на свой адрес.';
+
+  @override
+  String txReceivedOnDevice(String device) {
+    return 'Получено на $device';
+  }
+
+  @override
+  String txSpokenReceivedOnDevice(String device, String amount) {
+    return 'Получено на $device, $amount';
+  }
+
+  @override
+  String txDetailsDeviceIn(String device) {
+    return 'Эти монеты получило устройство $device, связанное с этим кошельком.';
+  }
+
+  @override
+  String get deskOnbNodeAdvanced => 'Дополнительно';
+
+  @override
+  String deskOnbNodePortsSub(String api, String p2p) {
+    return 'API $api · P2P $p2p';
+  }
+
+  @override
+  String get deskOnbNodeApiPort => 'Порт API';
+
+  @override
+  String get deskOnbNodeP2pPort => 'Порт P2P';
+
+  @override
+  String get deskOnbNodePortsWhy =>
+      'Нужно только если другой узел на этом компьютере или в сети использует эти порты.';
+
+  @override
+  String deskOnbNodePortRange(String min, String max) {
+    return 'Число от $min до $max.';
+  }
+
+  @override
+  String get deskOnbNodePortsSame => 'Порты должны различаться.';
+
+  @override
+  String deskOnbNodePortTaken(String port, String next) {
+    return 'Порт $port занят другой программой. $next свободен.';
+  }
+
+  @override
+  String deskOnbNodePortUse(String port) {
+    return 'Использовать $port';
+  }
+
+  @override
+  String get deskSetLnodePorts => 'Порты';
+
+  @override
+  String get deskSetLnodePortsTitle => 'Порты узла';
+
+  @override
+  String get deskSetLnodePortsDesc => 'Порты, которые слушает встроенный узел.';
+
+  @override
+  String get deskSetLnodePortsRestart =>
+      'Узел перезапустится с новыми портами.';
+
+  @override
+  String get deskSetLnodePortsSaved => 'Порты сохранены';
+
+  @override
+  String get deskSetLnodePortsRestarting => 'Узел перезапускается.';
+
+  @override
+  String get deskSetLnodePortsNotSaved => 'Порты не сохранены';
 }

@@ -11,7 +11,6 @@
   "deskOnbWelcomeBack": "Zurück zum Entsperren",
   "deskOnbWelcomeAdvanced": "Erweitert",
   "deskOnbWelcomeNetwork": "Netzwerk",
-  "deskOnbWelcomeNetworkHelp": "Im Mainnet liegen echte EPIC. Floonet und Usernet sind Testnetzwerke.",
   "deskOnbWelcomeFolder": "Datenordner der App",
   "deskOnbWelcomeHideDetails": "Details ausblenden",
   "deskOnbWelcomeMoreAbout": "Mehr dazu",
@@ -84,7 +83,7 @@
   "deskOnbUnlockWhoWindows": "Jeder, der dieses Windows-Konto nutzt, kann diese Wallet öffnen.",
   "deskOnbUnlockWho": "Jeder, der dieses Benutzerkonto nutzt, kann diese Wallet öffnen.",
   "deskOnbUnlockWrong": "Falsches Passwort. Prüfen Sie die Feststelltaste und das Tastaturlayout.",
-  "deskOnbUnlockPortInUse": "Port 3415 wird von einem anderen Programm genutzt. Schließen Sie es und versuchen Sie es erneut.",
+  "deskOnbUnlockPortInUse": "Port {port} wird von einem anderen Programm genutzt. Schließen Sie es und versuchen Sie es erneut.",
   "deskOnbUnlockStageCheck": "Wallet-Dateien werden geprüft",
   "deskOnbUnlockStageProcesses": "Suche nach noch laufenden Wallet-Prozessen",
   "deskOnbUnlockStageClosing": "Alte Wallet-Prozesse werden geschlossen",
@@ -220,5 +219,14 @@
   "deskOnbWalletNameEdit": "Wallet-Namen ändern",
   "deskOnbWalletNameField": "Wallet-Name",
   "deskOnbWalletNameIs": "Wallet-Name: {name}",
-  "deskOnbUnlockOpened": "Geöffnet {when}"
+  "deskOnbUnlockOpened": "Geöffnet {when}",
+  "deskOnbNodeAdvanced": "Erweitert",
+  "deskOnbNodePortsSub": "API {api} · P2P {p2p}",
+  "deskOnbNodeApiPort": "API-Port",
+  "deskOnbNodeP2pPort": "P2P-Port",
+  "deskOnbNodePortsWhy": "Nur nötig, wenn ein anderer Node auf diesem Computer oder im Netzwerk diese Ports nutzt.",
+  "deskOnbNodePortRange": "Eine Zahl von {min} bis {max}.",
+  "deskOnbNodePortsSame": "Die beiden Ports müssen sich unterscheiden.",
+  "deskOnbNodePortTaken": "Port {port} wird von einem anderen Programm genutzt. {next} ist frei.",
+  "deskOnbNodePortUse": "{port} nutzen"
 }

@@ -12,17 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../devices/device_model.dart';
 import '../../../devices/device_providers.dart' show DeviceView;
 import '../../../devices/device_service.dart';
-import '../../../net/probe_not_run.dart' show ProbeNotRun;
-import '../../../network.dart' show EpicboxRelay;
 import '../../../relay_directory.dart' show NodeHealthState;
-import '../../../send_preflight.dart' show relayProbeProvider;
-import '../../../tor_build.dart' show torBuilt;
 import '../../data/devices_state.dart';
 import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider;
 import '../../data/server_lists.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
-import '../../widgets/server_list_panel.dart';
 import '../devices/link_flow.dart';
 import 'settings_frame.dart' show SettingsFrame;
 
@@ -108,6 +103,7 @@ class DevicesSettingsBlock extends ConsumerWidget {
             ENotice(title: l.devicesUnsupported, tone: ETone.info, icon: EIcons.info),
             SizedBox(height: Sp.x4),
           ],
+          const DeskRelayClashNotice(),
           _DevicesGroup(view: view, service: service),
           _ServersGroup(view: view, service: service),
           _SyncGroup(view: view, service: service, net: net),
@@ -141,56 +137,84 @@ class _DevicesGroup extends ConsumerWidget {
     final ts = context.ts;
     final book = view.book;
     final now = ref.watch(deskDeviceClockProvider)();
-    final canLink = view.supported && service.canLinkMore;
-    return ESetGroup(
-      title: l.devicesOthers,
-      trailing: EButton.primary(
-        key: devicesLinkKey,
-        label: l.devicesLink,
-        icon: EIcons.link,
-        size: EBtnSize.sm,
-        onPressed: canLink ? () => unawaited(showDeskLinkDevice(context)) : null,
-      ),
-      rows: [
-        ESetRow(
-          key: const ValueKey('dev-this'),
-          leading: EIcons.computer,
-          title: book.deviceName,
-          text: l.devicesThisDevice,
-          control: EButton(
-            label: l.devicesRename,
-            size: EBtnSize.sm,
-            onPressed: () => unawaited(_rename(context, ref, service, book.deviceName, thisDevice: true)),
-          ),
-        ),
-        if (book.devices.isEmpty)
-          ESetRow(key: const ValueKey('dev-none'), text: l.devicesEmpty)
-        else
-          for (final d in book.devices)
+    // This device, then the linked one: Link a device until one is, then that device with
+    // Remove (one device can be linked).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ESetGroup(
+          title: l.devicesThisDevice,
+          rows: [
             ESetRow(
-              key: ValueKey('dev-${d.deviceId}'),
-              leading: EIcons.phone,
-              title: d.name,
-              text: deviceSeen(l, d.lastSeen, now),
-              below: d.servers.isEmpty
-                  ? null
-                  : Text(d.servers.join(' · '), style: ts.mono(size: Fs.xs).copyWith(color: context.dc.faint), overflow: TextOverflow.ellipsis),
-              control: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  EButton(label: l.devicesRename, size: EBtnSize.sm, onPressed: () => unawaited(_rename(context, ref, service, d.name, id: d.deviceId))),
-                  SizedBox(width: Sp.x2),
-                  EButton(
-                    key: ValueKey('dev-remove-${d.deviceId}'),
-                    label: l.devicesRemove,
-                    kind: EBtnKind.danger,
-                    size: EBtnSize.sm,
-                    onPressed: () => unawaited(_remove(context, service, d)),
-                  ),
-                ],
+              key: const ValueKey('dev-this'),
+              leading: EIcons.computer,
+              title: book.deviceName,
+              control: EButton(
+                label: l.devicesRename,
+                size: EBtnSize.sm,
+                onPressed: () => unawaited(_rename(context, ref, service, book.deviceName, thisDevice: true)),
               ),
             ),
-        if (!canLink && book.devices.isNotEmpty && !service.canLinkMore) ESetRow(text: l.linkFailTooMany(maxLinkedDevices)),
+          ],
+        ),
+        ESetGroup(
+          title: l.devicesOthers,
+          trailing: book.linked != null
+              ? null
+              : EButton.primary(
+                  key: devicesLinkKey,
+                  label: l.devicesLink,
+                  icon: EIcons.link,
+                  size: EBtnSize.sm,
+                  onPressed: view.supported ? () => unawaited(showDeskLinkDevice(context)) : null,
+                ),
+          rows: [
+            // A device removed while this one was offline, until its notice goes; Remove again
+            // forgets it here at once.
+            for (final d in book.removing)
+              ESetRow(
+                key: ValueKey('dev-removing-${d.deviceId}'),
+                leading: EIcons.phone,
+                title: d.name,
+                text: l.devicesRemoving,
+                control: EButton(
+                  key: ValueKey('dev-remove-${d.deviceId}'),
+                  label: l.devicesRemove,
+                  kind: EBtnKind.danger,
+                  size: EBtnSize.sm,
+                  onPressed: () => unawaited(service.removeDevice(d.deviceId)),
+                ),
+              ),
+            if (book.linked case final d?)
+              ESetRow(
+                key: ValueKey('dev-${d.deviceId}'),
+                leading: EIcons.phone,
+                title: d.name,
+                text: deviceSeen(l, d.lastSeen, now),
+                below: d.servers.isEmpty
+                    ? null
+                    : Text(d.servers.join(' · '), style: ts.mono(size: Fs.xs).copyWith(color: context.dc.faint), overflow: TextOverflow.ellipsis),
+                control: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    EButton(label: l.devicesRename, size: EBtnSize.sm, onPressed: () => unawaited(_rename(context, ref, service, d.name, id: d.deviceId))),
+                    SizedBox(width: Sp.x2),
+                    EButton(
+                      key: ValueKey('dev-remove-${d.deviceId}'),
+                      label: l.devicesRemove,
+                      kind: EBtnKind.danger,
+                      size: EBtnSize.sm,
+                      onPressed: () => unawaited(removeLinkedDevice(context, service, d)),
+                    ),
+                  ],
+                ),
+              ),
+            if (book.linked == null)
+              ESetRow(key: const ValueKey('dev-none'), text: l.devicesEmpty)
+            else
+              ESetRow(key: const ValueKey('dev-one-only'), text: l.devicesOneOnly),
+          ],
+        ),
       ],
     );
   }
@@ -228,7 +252,8 @@ Future<void> _rename(BuildContext context, WidgetRef ref, DeviceService service,
   }
 }
 
-Future<void> _remove(BuildContext context, DeviceService service, LinkedDevice d) async {
+/// Asks, then ends the link with [d] on both devices.
+Future<void> removeLinkedDevice(BuildContext context, DeviceService service, LinkedDevice d) async {
   final l = context.l10n;
   final ok = await showEDialog<bool>(
     context,
@@ -256,17 +281,6 @@ class _ServersGroup extends ConsumerWidget {
   final DeviceView view;
   final DeviceService service;
 
-  static Future<String?> _test(WidgetRef ref, BuildContext context, String value) async {
-    final l = context.l10n;
-    final relay = EpicboxRelay.parse(value);
-    if (relay == null) return l.slNotAnAddress;
-    try {
-      return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
-    } on ProbeNotRun {
-      return torBuilt ? l.deskSlTorWait : l.slRelayNoAnswer;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
@@ -291,11 +305,6 @@ class _ServersGroup extends ConsumerWidget {
       _ when down >= chosen.length => (l.deskDevServersAllDown, c.risk),
       _ => (l.deskDevServersDown(down, chosen.length), c.warn),
     };
-    final listed = {for (final b in boxes) serverKeyOf(ServerKind.relay, relayLabel(b))};
-    final extra = [
-      for (final v in {...chosen, ...?proposal?.servers})
-        if (!listed.contains(serverKeyOf(ServerKind.relay, v))) v,
-    ];
     final waiting = proposal != null && proposal.fromHere;
     final incoming = proposal != null && !proposal.fromHere;
     final from = incoming ? view.nameOf(proposal.accepted.firstOrNull ?? '') : '';
@@ -310,34 +319,8 @@ class _ServersGroup extends ConsumerWidget {
           hintIcon: EIcons.epicbox,
           text: l.devicesServersNote,
           stacked: true,
-          control: ServerListPanel(
-            kind: ServerKind.relay,
-            label: l.devicesServers,
-            value: '',
-            fieldText: chosen.join(', '),
-            tone: down == 0 ? ETone.ok : (down >= chosen.length ? ETone.risk : ETone.warn),
-            servers: [
-              ...relayPanelRows(boxes),
-              for (final v in extra) PanelServer.bare(ServerKind.relay, v),
-            ],
-            source: DeskServerSource(
-              public: [
-                for (final b in boxes) relayLabel(b),
-                for (final v in [...defaults, ...chosen])
-                  if (!listed.contains(serverKeyOf(ServerKind.relay, v))) v,
-              ],
-            ),
-            onChoose: (_) async {},
-            onTest: (v) => _test(ref, context, v),
-            selection: RelaySelection(
-              limit: maxLinkServers,
-              chosen: chosen,
-              defaults: defaults,
-              onChanged: (set) => unawaited(service.proposeServers(set)),
-              title: l.devicesServers,
-              note: l.deskDevServersNote,
-            ),
-          ),
+          // Read-only: the first servers of the Epicbox list (Settings › Receiving) are the link's.
+          control: Text(chosen.join(', '), key: const ValueKey('devices-servers-value'), style: ts.body),
           below: line == null
               ? null
               : Semantics(

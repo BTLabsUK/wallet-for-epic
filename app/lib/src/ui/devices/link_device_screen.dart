@@ -40,7 +40,6 @@ class LinkDeviceScreen extends ConsumerStatefulWidget {
 
 class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
   final _paste = TextEditingController();
-  List<String>? _servers;
   bool _busy = false;
 
   @override
@@ -122,7 +121,7 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
 
   Widget _start(BuildContext context) {
     final l = context.l10n;
-    final servers = _servers ?? phoneLinkServers(ref);
+    final servers = phoneLinkServers(ref);
     final scanner = ref.watch(qrScannerProvider);
     return ScreenBody(
       children: [
@@ -134,9 +133,8 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
               key: linkServersKey,
               leading: const Icon(Icons.dns_outlined),
               title: Text(l.devicesServers),
+              // Read-only: the first servers of the Epicbox list (Settings › Epicbox).
               subtitle: Text(servers.join(', ')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => pickLinkServers(context, ref, chosen: servers, onChanged: (next) => setState(() => _servers = next)),
             ),
           ],
         ),
@@ -268,6 +266,8 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
         Text(l.linkDoneTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: t.headFamily)),
         const SizedBox(height: 8),
         PairLead(l.linkDone(flow.device?.name ?? flow.otherName ?? '')),
+        const SizedBox(height: 16),
+        const RelayClashNotice(),
       ],
     );
   }
@@ -275,16 +275,37 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
   Widget _failed(BuildContext context, LinkFlow flow) {
     final l = context.l10n;
     final t = context.tokens;
+    final linked = flow.failure == LinkFailure.tooMany ? _service?.book.devices.firstOrNull : null;
     return ScreenBody(
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: () => _service?.closeLink(),
-            child: Text(l.linkTryAgain),
-          ),
+          // Two devices at most: a refused link offers to remove the one linked, not to try again.
+          if (linked != null)
+            FilledButton(
+              key: linkRemoveKey,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () async {
+                final yes = await confirmDeviceAction(
+                  context,
+                  title: l.devicesRemoveTitle(linked.name),
+                  body: l.devicesRemoveBody(linked.name),
+                  action: l.devicesRemove,
+                  risky: true,
+                );
+                if (!yes || !context.mounted) return;
+                await _service?.removeDevice(linked.deviceId);
+                if (context.mounted) await Navigator.of(context).maybePop();
+              },
+              child: Text(l.devicesRemove),
+            )
+          else if (flow.failure != LinkFailure.tooMany)
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => _service?.closeLink(),
+              child: Text(l.linkTryAgain),
+            ),
           const SizedBox(height: 8),
           TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.commonClose)),
         ],

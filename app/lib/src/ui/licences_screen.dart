@@ -10,7 +10,7 @@ import '../l10n.dart';
 import '../tor_build.dart';
 import '../tor_licence.dart';
 import 'common.dart';
-import 'settings_screen.dart' show openFlutterLicences, projectRepoPublic, projectRepoUrl;
+import 'settings_screen.dart' show openFlutterLicences, projectRepoUrl;
 import 'theme/fonts.dart' show flagsLicenceNote;
 import 'theme/tokens.dart';
 
@@ -53,14 +53,13 @@ class LicencesScreen extends StatelessWidget {
           // source is. English, as the licence texts themselves.
           // No tor in the build without Tor ([torBuilt]): nothing to name.
           if (torBuilt)
-            Text(
-              torSourceNote,
+            TorSourceNote(
               style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
             ),
-          if (projectRepoPublic) ...[
+          if (projectRepoUrl != null) ...[
             const SizedBox(height: 8),
             SelectableText(
-              projectRepoUrl,
+              projectRepoUrl!,
               style: TextStyle(fontFamily: t.monoFamily, fontSize: 12, color: t.dim),
             ),
           ],

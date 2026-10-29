@@ -47,9 +47,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
 import 'package:path_provider/path_provider.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
+import 'live_hosts.dart';
 
 const _pin = '123456';
-const _faucet = 'https://floo-explorer.btlabs.uk/api/faucet/claim';
+const _faucet = liveFaucet;
 const _v1File = String.fromEnvironment('WFE_V1_FILE');
 const _v1Phrase = String.fromEnvironment('WFE_V1_PHRASE');
 const _v1Start = String.fromEnvironment('WFE_V1_START');
@@ -402,6 +404,7 @@ Future<HistoryPayload> decodeFile(WidgetTester tester, String phrase, Uint8List 
         nodeUrl: 'http://127.0.0.1:9',
         epicboxDomain: preset.epicboxDomain,
         epicboxPort: preset.epicboxPort,
+        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
       ),
       store: lepic.lepicSecretStore(_MemoryLepicStore()),
       mnemonic: phrase,

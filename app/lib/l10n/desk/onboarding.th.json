@@ -11,7 +11,6 @@
   "deskOnbWelcomeBack": "กลับไปปลดล็อก",
   "deskOnbWelcomeAdvanced": "ขั้นสูง",
   "deskOnbWelcomeNetwork": "เครือข่าย",
-  "deskOnbWelcomeNetworkHelp": "Mainnet มี EPIC จริง Floonet และ Usernet เป็นเครือข่ายทดสอบ",
   "deskOnbWelcomeFolder": "โฟลเดอร์ข้อมูลแอป",
   "deskOnbWelcomeHideDetails": "ซ่อนรายละเอียด",
   "deskOnbWelcomeMoreAbout": "ข้อมูลเพิ่มเติม",
@@ -84,7 +83,7 @@
   "deskOnbUnlockWhoWindows": "ใครที่ใช้บัญชี Windows นี้ก็เปิดกระเป๋าเงินนี้ได้",
   "deskOnbUnlockWho": "ใครที่ใช้บัญชีนี้ก็เปิดกระเป๋าเงินนี้ได้",
   "deskOnbUnlockWrong": "รหัสผ่านไม่ถูกต้อง ตรวจ Caps Lock และภาษาของแป้นพิมพ์",
-  "deskOnbUnlockPortInUse": "พอร์ต 3415 ถูกโปรแกรมอื่นใช้อยู่ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง",
+  "deskOnbUnlockPortInUse": "พอร์ต {port} ถูกโปรแกรมอื่นใช้อยู่ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง",
   "deskOnbUnlockStageCheck": "กำลังตรวจไฟล์กระเป๋าเงิน",
   "deskOnbUnlockStageProcesses": "กำลังหาโปรเซสกระเป๋าเงินที่ยังทำงานอยู่",
   "deskOnbUnlockStageClosing": "กำลังปิดโปรเซสกระเป๋าเงินเดิม",
@@ -220,5 +219,14 @@
   "deskOnbWalletNameEdit": "แก้ไขชื่อกระเป๋าเงิน",
   "deskOnbWalletNameField": "ชื่อกระเป๋าเงิน",
   "deskOnbWalletNameIs": "ชื่อกระเป๋าเงิน: {name}",
-  "deskOnbUnlockOpened": "เปิดล่าสุด {when}"
+  "deskOnbUnlockOpened": "เปิดล่าสุด {when}",
+  "deskOnbNodeAdvanced": "ขั้นสูง",
+  "deskOnbNodePortsSub": "API {api} · P2P {p2p}",
+  "deskOnbNodeApiPort": "พอร์ต API",
+  "deskOnbNodeP2pPort": "พอร์ต P2P",
+  "deskOnbNodePortsWhy": "จำเป็นเฉพาะเมื่อโหนดอื่นในคอมพิวเตอร์เครื่องนี้หรือในเครือข่ายใช้พอร์ตเหล่านี้",
+  "deskOnbNodePortRange": "ตัวเลขตั้งแต่ {min} ถึง {max}",
+  "deskOnbNodePortsSame": "พอร์ตทั้งสองต้องต่างกัน",
+  "deskOnbNodePortTaken": "พอร์ต {port} ถูกโปรแกรมอื่นใช้อยู่ {next} ว่าง",
+  "deskOnbNodePortUse": "ใช้ {port}"
 }

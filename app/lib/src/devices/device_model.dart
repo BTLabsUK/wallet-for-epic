@@ -10,12 +10,14 @@ library;
 import 'dart:math';
 
 import '../models.dart' show DeviceEnding;
+import '../settings_file/host_settings.dart';
 
-/// The most devices one wallet links, this one included.
-const int maxLinkedDevices = 5;
+/// The most devices one wallet links, this one included: this device and one linked device.
+/// Links are pairwise, so a third device would not hear the other's payments.
+const int maxLinkedDevices = 2;
 
-/// The most servers a link uses.
-const int maxLinkServers = 2;
+/// The most servers a link uses: `epicbox.link_servers` of `app-config.toml`.
+int get maxLinkServers => appConfig.linkServerCount;
 
 /// A random 128-bit id, 32 lowercase hex characters: a device id or a notice id.
 String randomHexId([Random? random]) {
@@ -54,10 +56,17 @@ class ServerProposal {
 }
 
 /// A private pairing being made on [server] over the confirmed channel: the second server of a
-/// link, a server change or a re-key after a device was removed. Its four pictures are compared
+/// link, a server change, or a pairing the link lost made again. Its four pictures are compared
 /// over the channel, not by the user ([DeviceService]).
 class PendingPairing {
-  const PendingPairing({required this.server, required this.pairingId, required this.inviter, this.replaces, this.okSent = false});
+  const PendingPairing({
+    required this.server,
+    required this.pairingId,
+    required this.inviter,
+    required this.startedAt,
+    this.replaces,
+    this.okSent = false,
+  });
 
   final String server;
   final String pairingId;
@@ -65,15 +74,27 @@ class PendingPairing {
   /// This device made the invite (and confirms once the other's pictures match).
   final bool inviter;
 
-  /// The pairing on [server] it replaces (a re-key), dropped once it is confirmed.
+  /// When the invite was made or answered: one not done within [pairingWait] is dropped and
+  /// made again.
+  final DateTime startedAt;
+
+  /// The pairing on [server] it replaces, dropped once it is confirmed.
   final String? replaces;
 
   /// The answerer sent its pictures (`pair2ok`).
   final bool okSent;
 
-  PendingPairing sent() => PendingPairing(server: server, pairingId: pairingId, inviter: inviter, replaces: replaces, okSent: true);
+  PendingPairing sent() =>
+      PendingPairing(server: server, pairingId: pairingId, inviter: inviter, startedAt: startedAt, replaces: replaces, okSent: true);
 
-  Map<String, Object?> toJson() => {'server': server, 'id': pairingId, 'inviter': inviter, 'replaces': replaces, 'ok': okSent};
+  Map<String, Object?> toJson() => {
+    'server': server,
+    'id': pairingId,
+    'inviter': inviter,
+    'at': startedAt.millisecondsSinceEpoch,
+    'replaces': replaces,
+    'ok': okSent,
+  };
 
   static PendingPairing? fromJson(Object? j) {
     if (j is! Map || j['server'] is! String || j['id'] is! String) return null;
@@ -81,11 +102,15 @@ class PendingPairing {
       server: j['server'] as String,
       pairingId: j['id'] as String,
       inviter: j['inviter'] == true,
+      startedAt: _time(j['at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       replaces: j['replaces'] as String?,
       okSent: j['ok'] == true,
     );
   }
 }
+
+/// How long a further pairing may take before it is dropped and made again.
+const Duration pairingWait = Duration(minutes: 5);
 
 /// Another device of this wallet.
 class LinkedDevice {
@@ -100,10 +125,15 @@ class LinkedDevice {
     this.waiting = const {},
     this.seenIds = const [],
     this.pending = const [],
+    this.relay,
   });
 
   final String deviceId;
   final String name;
+
+  /// The Epicbox relay its payments arrive at (`host`, or `host:port` off 443), as it last told;
+  /// null until it did.
+  final String? relay;
 
   /// Its private pairings, one per server: server → pairing id.
   final Map<String, String> pairings;
@@ -144,9 +174,11 @@ class LinkedDevice {
     Map<int, ({String json, DateTime at})>? waiting,
     List<String>? seenIds,
     List<PendingPairing>? pending,
+    String? relay,
   }) => LinkedDevice(
     deviceId: deviceId,
     name: name ?? this.name,
+    relay: relay ?? this.relay,
     pairings: pairings ?? this.pairings,
     linkedAt: linkedAt,
     lastSeen: lastSeen ?? this.lastSeen,
@@ -168,6 +200,7 @@ class LinkedDevice {
     'waiting': {for (final e in waiting.entries) '${e.key}': {'json': e.value.json, 'at': e.value.at.millisecondsSinceEpoch}},
     'ids': seenIds,
     'pending': [for (final p in pending) p.toJson()],
+    'relay': relay,
   };
 
   static LinkedDevice? fromJson(Object? j) {
@@ -190,6 +223,7 @@ class LinkedDevice {
       },
       seenIds: [for (final s in (j['ids'] as List? ?? const [])) '$s'],
       pending: [for (final p in (j['pending'] as List? ?? const [])) ?PendingPairing.fromJson(p)],
+      relay: j['relay'] as String?,
     );
   }
 }
@@ -382,6 +416,7 @@ class DeviceBook {
     required this.deviceId,
     required this.deviceName,
     this.devices = const [],
+    this.removing = const [],
     this.holds = const [],
     this.servers = const [],
     this.serversVersion = 0,
@@ -390,6 +425,10 @@ class DeviceBook {
     this.announced = const {},
     this.outbox = const [],
     this.removedBy,
+    this.relaySent,
+    this.relayAsk,
+    this.relayKept,
+    this.theirReceives = const {},
   });
 
   /// A fresh book: a new random device id, [name] as this device's name.
@@ -398,6 +437,12 @@ class DeviceBook {
   final String deviceId;
   final String deviceName;
   final List<LinkedDevice> devices;
+
+  /// Devices the user removed here whose `unlink` notice no server took yet (this device was
+  /// offline): their outbox entries and pairings stay until a post goes through, then they are
+  /// forgotten. Not a link any more: nothing is read from or sent to them but that notice, and
+  /// they do not count toward [maxLinkedDevices].
+  final List<LinkedDevice> removing;
   final List<HeldPayment> holds;
 
   /// The link's servers, up to [maxLinkServers]; empty until the first link.
@@ -418,7 +463,28 @@ class DeviceBook {
   /// The name of a device that removed this one, until the user saw it.
   final String? removedBy;
 
+  /// This device's Epicbox relay as last told to the linked device.
+  final String? relaySent;
+
+  /// The relay both devices use, while the question to move this one is waiting for the user.
+  /// Both answer payments to one address when they share a relay (the key is the wallet's).
+  final String? relayAsk;
+
+  /// The shared relay the user chose to keep: not asked again until either device changes.
+  final String? relayKept;
+
+  /// Payments the linked device answered (its receives): slate id → the commitments of its
+  /// outputs. When the chain shows one of them, this device's own answer to the same payment
+  /// was not used ([mergeDeviceHistory], [DeviceService]).
+  final Map<String, List<String>> theirReceives;
+
+  /// The one linked device, or null ([maxLinkedDevices]).
+  LinkedDevice? get linked => devices.firstOrNull;
+
   LinkedDevice? device(String id) => devices.where((d) => d.deviceId == id).firstOrNull;
+
+  /// The device [id] being removed ([removing]), or null.
+  LinkedDevice? removingDevice(String id) => removing.where((d) => d.deviceId == id).firstOrNull;
 
   /// The device a private pairing [pairingId] belongs to, pending pairings included.
   LinkedDevice? deviceOfPairing(String pairingId) => devices.where((d) => d.pairingIds.contains(pairingId)).firstOrNull;
@@ -432,6 +498,7 @@ class DeviceBook {
   DeviceBook copyWith({
     String? deviceName,
     List<LinkedDevice>? devices,
+    List<LinkedDevice>? removing,
     List<HeldPayment>? holds,
     List<String>? servers,
     int? serversVersion,
@@ -442,10 +509,17 @@ class DeviceBook {
     List<({String deviceId, String json})>? outbox,
     String? removedBy,
     bool clearRemovedBy = false,
+    String? relaySent,
+    String? relayAsk,
+    bool clearRelayAsk = false,
+    String? relayKept,
+    bool clearRelayKept = false,
+    Map<String, List<String>>? theirReceives,
   }) => DeviceBook(
     deviceId: deviceId,
     deviceName: deviceName ?? this.deviceName,
     devices: devices ?? this.devices,
+    removing: removing ?? this.removing,
     holds: holds ?? this.holds,
     servers: servers ?? this.servers,
     serversVersion: serversVersion ?? this.serversVersion,
@@ -454,6 +528,10 @@ class DeviceBook {
     announced: announced ?? this.announced,
     outbox: outbox ?? this.outbox,
     removedBy: clearRemovedBy ? null : removedBy ?? this.removedBy,
+    relaySent: relaySent ?? this.relaySent,
+    relayAsk: clearRelayAsk ? null : relayAsk ?? this.relayAsk,
+    relayKept: clearRelayKept ? null : relayKept ?? this.relayKept,
+    theirReceives: theirReceives ?? this.theirReceives,
   );
 
   /// [device] put in place of the one with its id, or added.
@@ -469,6 +547,7 @@ class DeviceBook {
     'id': deviceId,
     'name': deviceName,
     'devices': [for (final d in devices) d.toJson()],
+    'removing': [for (final d in removing) d.toJson()],
     'holds': [for (final h in holds) h.toJson()],
     'servers': servers,
     'serversVersion': serversVersion,
@@ -477,6 +556,10 @@ class DeviceBook {
     'announced': {for (final e in announced.entries) e.key: e.value.name},
     'outbox': [for (final o in outbox) {'dev': o.deviceId, 'json': o.json}],
     'removedBy': removedBy,
+    'relaySent': relaySent,
+    'relayAsk': relayAsk,
+    'relayKept': relayKept,
+    'theirReceives': theirReceives,
   };
 
   static DeviceBook? fromJson(Object? j) {
@@ -486,6 +569,7 @@ class DeviceBook {
       deviceId: j['id'] as String,
       deviceName: j['name'] as String,
       devices: [for (final d in (j['devices'] as List? ?? const [])) ?LinkedDevice.fromJson(d)],
+      removing: [for (final d in (j['removing'] as List? ?? const [])) ?LinkedDevice.fromJson(d)],
       holds: [for (final h in (j['holds'] as List? ?? const [])) ?HeldPayment.fromJson(h)],
       servers: [for (final s in (j['servers'] as List? ?? const [])) '$s'],
       serversVersion: (j['serversVersion'] as num?)?.toInt() ?? 0,
@@ -501,19 +585,26 @@ class DeviceBook {
           if (o is Map && o['dev'] is String && o['json'] is String) (deviceId: o['dev'] as String, json: o['json'] as String),
       ],
       removedBy: j['removedBy'] as String?,
+      relaySent: j['relaySent'] as String?,
+      relayAsk: j['relayAsk'] as String?,
+      relayKept: j['relayKept'] as String?,
+      theirReceives: {
+        if (j['theirReceives'] case final Map m)
+          for (final e in m.entries)
+            if (e.value is List) '${e.key}': [for (final c in e.value as List) '$c'],
+      },
     );
   }
 }
 
 DateTime? _time(Object? ms) => ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null;
 
-/// The servers a first link proposes: this wallet's Epicbox server, then on mainnet one
-/// built-in server of another operator (epiccash.com → stackwallet, stackwallet → epiccash.com,
-/// any other → stackwallet). Values as the server list writes them: `host`, or `host:port` off
-/// 443.
-List<String> defaultLinkServers({required String ownHost, int ownPort = 443, required bool mainnet}) {
+/// The servers a link proposes: this wallet's Epicbox server, then the others of the first
+/// `epicbox.link_servers` of the Epicbox list ([servers] in tests), [maxLinkServers] in all.
+/// Values as the server list writes them: `host`, or `host:port` off 443.
+List<String> defaultLinkServers({required String ownHost, int ownPort = 443, List<String>? servers}) {
   final own = ownPort == 443 ? ownHost : '$ownHost:$ownPort';
-  if (!mainnet) return [own];
-  final other = ownHost.endsWith('stackwallet.com') ? 'epicbox.epiccash.com' : 'epicbox.stackwallet.com';
-  return other == ownHost ? [own] : [own, other];
+  String key(String v) => v.toLowerCase().endsWith(':443') ? v.substring(0, v.length - 4).toLowerCase() : v.toLowerCase();
+  final others = (servers ?? hostSettings.deviceLinkServers).where((v) => key(v) != key(own));
+  return [own, ...others].take(maxLinkServers).toList();
 }

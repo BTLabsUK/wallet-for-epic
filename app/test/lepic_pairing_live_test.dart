@@ -18,12 +18,13 @@ import 'dart:io';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
 import 'package:lepic/lepic.dart' as lepic;
 
 final String? _lib = Platform.environment['WFE_LEPIC_MOCK_LIB'];
 
 /// A built-in floonet relay, so pairing words are offered; the mock relay serves it.
-const _relay = 'flooepicbox.btlabs.uk';
+const _relay = 'epicbox.btlabs.uk';
 const _password = 'test-pass-1234';
 final _epic = BigInt.from(100000000);
 
@@ -82,6 +83,7 @@ void main() {
         nodeUrl: 'http://127.0.0.1:1',
         epicboxDomain: _relay,
         epicboxPort: 443,
+        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
       ),
       store: lepic.lepicSecretStore(_MemoryStore()),
       mnemonic: mnemonic,

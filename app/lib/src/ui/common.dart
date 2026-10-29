@@ -379,17 +379,15 @@ class CenteredScroll extends StatelessWidget {
   }
 }
 
-/// `1,234.5 EPIC`, with [l]'s separators (`1.234,5 EPIC` in German), by the app's display
-/// rule ([displayEpic]): large amounts lose decimals, cut off, never rounded up. For balances,
-/// lists and notices. Display only; see [localDigits].
+/// [atomic] as text with its unit, by the one display rule ([displayEpic]: four decimals, cut
+/// off, never rounded). For everything shown; the exact amount is [epicExact].
 String epicText(AppLocalizations l, BigInt atomic) =>
     '${localDigits(l, displayEpic(atomic))} EPIC';
 
-/// [epicText] with every decimal there is: `1,234,567.12345678 EPIC`. For the places that hold
-/// the full value one tap from a balance or a row: the balance help, transaction details, the
-/// Send form's fee and total, the review and its result, payment files and invoice reviews.
+/// [atomic] with every decimal and its unit ([exactEpic]): the balance sheet, a payment's
+/// exact amount, fees.
 String epicExact(AppLocalizations l, BigInt atomic) =>
-    '${localDigits(l, formatEpic(atomic, grouped: true))} EPIC';
+    '${localDigits(l, exactEpic(atomic))} EPIC';
 
 /// What an amount shows while balances are hidden.
 const String hiddenAmount = '•••••';
@@ -433,7 +431,7 @@ String shortAddress(String address, {String? ownServer}) {
   final text = address.trim();
   final lower = text.toLowerCase();
   // A link: its host and port without the scheme, the ends kept, so two links that differ
-  // only at the end still tell apart ("pay.ex…m:3415"); the full link stays on the details.
+  // only at the end still tell apart ("pay.ex…m:<port>"); the full link stays on the details.
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
     final rest = text.substring(text.indexOf('://') + 3).replaceAll(RegExp(r'/+$'), '');
     return rest.length <= 14
@@ -632,7 +630,7 @@ String? _specialTitle(
   if (tx.origin == TxOrigin.linkedDevice) return l.txSentFromDevice(tx.deviceName ?? '');
   if (tx.kind == TxKind.coinbase) return l.txMiningReward;
   if (tx.origin == TxOrigin.otherWallet) {
-    if (!_outgoingKind(tx)) return l.txReceivedByOtherWallet;
+    if (!_outgoingKind(tx)) return tx.deviceName != null ? l.txReceivedOnDevice(tx.deviceName!) : l.txReceivedByOtherWallet;
     return tx.unverified ? l.txSentFromOtherWalletUnverified : l.txSentFromOtherWallet;
   }
   if (tx.source == TxSource.restored && !hasCounterparty) {
@@ -1553,7 +1551,11 @@ String txSpokenLabel(
   if (tx.kind == TxKind.coinbase) {
     what = l.txSpokenMiningReward(amount);
   } else if (tx.origin == TxOrigin.otherWallet) {
-    what = out ? l.txSpokenSentFromOtherWallet(amount) : l.txSpokenReceivedByOtherWallet(amount);
+    what = out
+        ? l.txSpokenSentFromOtherWallet(amount)
+        : tx.deviceName != null
+        ? l.txSpokenReceivedOnDevice(tx.deviceName!, amount)
+        : l.txSpokenReceivedByOtherWallet(amount);
   } else if (tx.source == TxSource.restored) {
     what = l.txSpokenRestoredFunds(amount);
   } else {

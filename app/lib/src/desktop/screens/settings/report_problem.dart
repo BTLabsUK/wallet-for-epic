@@ -16,6 +16,7 @@ import '../../data/logs.dart';
 import '../../data/net_mode_view.dart';
 import '../../../network_gate.dart' show NetBlock;
 import '../../widgets/kit.dart';
+import '../../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 
 /// Settings › Help › Report a problem: what happened, an optional contact and the app log,
 /// cleaned, previewed, sealed to the developer and sent to the support intake. The same report
@@ -122,9 +123,15 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     final log = _attachLogs ? (_log ?? '') : null;
     final at = _at;
     final context = ref.read(feedbackCleanContextProvider);
-    return Isolate.run(
-      () => buildFeedbackReport(message: message, email: email, details: details, log: log, at: at, ui: 'desktop', context: context),
-    );
+    // The cleaning keeps the hosts the shipped files name: the other isolate gets a copy of the
+    // settings in use and of the default copy (its own would fall back to the user's).
+    final settings = hostSettings;
+    final shipped = shippedHostSettings;
+    return Isolate.run(() {
+      hostSettings = settings;
+      shippedHostSettings = shipped;
+      return buildFeedbackReport(message: message, email: email, details: details, log: log, at: at, ui: 'desktop', context: context);
+    });
   }
 
   bool get _empty => _description.text.trim().isEmpty;
@@ -309,13 +316,12 @@ class ReportPreview extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(color: c.s1, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(Rad.sm)),
-      child: SelectionArea(
-        child: Scrollbar(
-          child: ListView.builder(
-            padding: EdgeInsets.all(Sp.x3),
-            itemCount: lines.length,
-            itemBuilder: (context, i) => Text(lines[i], style: style),
-          ),
+      // Selectable through the dialog's own selection area (selectable.dart).
+      child: Scrollbar(
+        child: ListView.builder(
+          padding: EdgeInsets.all(Sp.x3),
+          itemCount: lines.length,
+          itemBuilder: (context, i) => Text(lines[i], style: style),
         ),
       ),
     );

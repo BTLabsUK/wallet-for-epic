@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Builds the split-per-ABI release APKs and writes the signed update.json, the manifest the
-# in-app updater reads (lib/src/updater.dart; btlabs-public FORMAT.md section 6). One file serves
+# Builds the split-per-ABI release APKs and writes the two signed manifests of the release
+# (btlabs-public FORMAT.md section 6; https://docs.btlabs.uk/developers/releases/, Release addresses): update.json, the
+# old format installed apps up to 26.10.23 read, with file URLs under download-base-url, and
+# update-v2.json, the new format the current app reads ([updates] manifests of
+# app/assets/config/app-config.toml), the same release and serial with file URLs under
+# [updates] downloads of that file. One file serves
 # both variants: its top-level release names the builds with Tor, its `notor` section the builds
 # without Tor (-notor files), which read only that section. Publish the release files first, then
 # update.json with tools/publish-update-json.sh.
 # Usage: tool/release_android.sh <download-base-url> [notes]
-#   download-base-url  where the APKs will be served (https), e.g.
-#                      https://github.com/BTLabs-EPIC/wallet-for-epic/releases/download/v1.0.1
+#   download-base-url  where the APKs will be served (https): the old format's folder,
+#                      [old_update] downloads of tool/config/old-update.toml
 #   notes              plain text; line feeds allowed, no tabs or carriage returns
 #
 # It writes update.payload.json (unsigned; serial = issued_at in Unix seconds, expiry in 182
@@ -28,7 +32,13 @@
 # names instead of building one: epic-cash-mobile-<version>-arm64-v8a.apk for the top level and
 # epic-cash-mobile-<version>-notor-arm64-v8a.apk for the notor section, both required, as a
 # release builds and ships both variants (https://docs.btlabs.uk/developers/releases/). The manifest names them under
-# download-base-url by those names, e.g. https://examples.btlabs.uk/epic-cash-wallets/downloads.
+# download-base-url by those names: https://examples.btlabs.uk/epic-cash-wallets/downloads, the
+# release folder that https://epiccash.btlabs.uk/releases/downloads/ also serves. The manifest keeps
+# the examples.btlabs.uk address while installed apps need it: with Tor on, apps up to 26.10.23
+# reach only that name through the downloads onion (https://docs.btlabs.uk/developers/releases/, Release addresses).
+# update-v2.json names each file by its name under [updates] downloads, and
+# tool/check_update_urls.sh stops the script before signing when any file URL of either payload
+# is off its folder.
 # WFE_DESKTOP_DIR=<folder> adds the per-system desktop blocks (tool/desktop_update_entry.sh) from
 # the published setups, AppImages and dmgs in that folder, the -notor ones into the notor section.
 #
@@ -51,6 +61,12 @@ if [[ "$notes" == *$'\r'* || "$notes" == *$'\t'* ]]; then
   echo "notes: no tabs or carriage returns (FORMAT.md section 6)" >&2
   exit 64
 fi
+# The old format's folder and address (tool/config/old-update.toml): download-base-url must be
+# that folder, checked with every file URL before signing.
+old_config="$app_dir/tool/config/old-update.toml"
+old_base="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["old_update"]["downloads"])' "$old_config")"
+old_base="${old_base%/}"
+old_manifest_url="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["old_update"]["manifest"])' "$old_config")"
 btlabs_public="${BTLABS_PUBLIC:-$HOME/code/btlabs-public}"
 signing_key="${BTLABS_SIGNING_KEY:-$HOME/.config/btlabs/signing/btlabs-2026-a.key}"
 
@@ -99,7 +115,7 @@ for abi in arm64-v8a; do
   [[ "$version_name" == "$version" && "$code" == "$want_code" ]] \
     || { echo "$apk is $version_name ($code), not $version ($want_code)" >&2; exit 1; }
   sha="$(sha256sum "$apk" | cut -d' ' -f1)"
-  size="$(stat -c %s "$apk")"
+  size="$(stat -L -c %s "$apk")"
   entry="$(jq -n --arg abi "$abi" --argjson code "$code" --arg url "$base_url/$file" \
     --arg sha "$sha" --argjson size "$size" \
     '{abi: $abi, versionCode: $code, url: $url, sha256: $sha, size: $size}')"
@@ -116,7 +132,9 @@ issued_at="$(date -u -d "@$issued_epoch" +%Y-%m-%dT%H:%M:%SZ)"
 expires_at="$(date -u -d "@$((issued_epoch + 182 * 86400))" +%Y-%m-%dT%H:%M:%SZ)"
 payload="$out/update.payload.json"
 manifest="$out/update.json"
-rm -f "$manifest"
+payload2="$out/update-v2.payload.json"
+manifest2="$out/update-v2.json"
+rm -f "$manifest" "$manifest2"
 printf '%s\n' "${entries[@]}" | jq -s --arg package "$package" --arg name "$version_name" --arg notes "$notes" \
   --arg page "$desktop_page" --argjson serial "$issued_epoch" --arg issued "$issued_at" --arg expires "$expires_at" \
   '($notes | sub("^\\s+"; "") | sub("\\s+$"; "")) as $n
@@ -131,10 +149,23 @@ if [[ ${#notor_entries[@]} -gt 0 ]]; then
 fi
 if [[ -n "${WFE_DESKTOP_DIR:-}" ]]; then
   # Deep merge: the top-level desktop block and, for the -notor files, notor.desktop.
-  desktop_block="$("$app_dir/tool/desktop_update_entry.sh" "$version" "$WFE_DESKTOP_DIR")"
+  desktop_block="$(WFE_DOWNLOADS_BASE="$old_base" "$app_dir/tool/desktop_update_entry.sh" "$version" "$WFE_DESKTOP_DIR")"
   jq --argjson d "$desktop_block" '. * $d' "$payload" >"$payload.tmp"
   mv "$payload.tmp" "$payload"
 fi
+
+# The new format: the same payload, its file URLs under the app's own download address.
+config="$app_dir/assets/config/app-config.toml"
+base2="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["updates"]["downloads"])' "$config")"
+base2="${base2%/}"
+manifest2_url="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["updates"]["manifests"][0])' "$config")"
+# Every file URL by its file name, whatever folder the old one names: the same files.
+jq --arg new "$base2/" \
+  'walk(if type == "object" and (.url | type) == "string" then .url = $new + (.url | split("/") | last) else . end)' \
+  "$payload" >"$payload2"
+# Both before signing: a URL off its folder makes the apps reject the whole manifest.
+"$app_dir/tool/check_update_urls.sh" "$payload" "$old_base"
+"$app_dir/tool/check_update_urls.sh" "$payload2" "$base2"
 
 echo "Wrote $payload for $package $version_name (serial $issued_epoch, expires $expires_at):"
 jq -r '(.apks[] | "  \(.abi) versionCode \(.versionCode) \(.size) bytes \(.url)"),
@@ -156,10 +187,14 @@ echo "Wrote $legacy for 0.1.0 (\"Update to $legacy_name\")."
 tool="$btlabs_public/tool/btlabs_sign.py"
 keyring="$btlabs_public/keys/btlabs-keyring.json"
 sign=(python3 "$tool" sign --type update --key "$signing_key" --keyring "$keyring" --payload "$payload" --out "$manifest")
+# update-v2.json's links are checked against [updates] of the app's app-config.toml.
+sign2=(python3 "$tool" sign --type update --app-config "$config" --key "$signing_key" --keyring "$keyring" --payload "$payload2" --out "$manifest2")
 if [[ ! -f "$tool" || ! -f "$keyring" || ! -f "$signing_key" ]]; then
   echo "Not signed: needs $tool, $keyring and the signing key $signing_key." >&2
   echo "On the signing machine run:" >&2
   printf '  %q' "${sign[@]}" >&2
+  echo >&2
+  printf '  %q' "${sign2[@]}" >&2
   echo >&2
   exit 1
 fi
@@ -176,7 +211,7 @@ PY
 # published copy is read from BT Labs' own server, the first source the apps read.
 published="$out/update.published.json"
 rm -f "$published"
-status="$(curl -sS --max-time 20 -o "$published" -w '%{http_code}' https://examples.btlabs.uk/epic-cash-wallets/update.json || true)"
+status="$(curl -sS --max-time 20 -o "$published" -w '%{http_code}' "$old_manifest_url" || true)"
 case "$status" in
   200) sign+=(--prev "$published") ;;
   404) rm -f "$published"; echo "No update.json published yet: signing without --prev." ;;
@@ -184,7 +219,17 @@ case "$status" in
 esac
 "${sign[@]}"
 python3 "$tool" verify --type update --keyring "$keyring" --envelope "$manifest"
+published2="$out/update-v2.published.json"
+rm -f "$published2"
+status="$(curl -sS --max-time 20 -o "$published2" -w '%{http_code}' "$manifest2_url" || true)"
+case "$status" in
+  200) sign2+=(--prev "$published2") ;;
+  404) rm -f "$published2"; echo "No update-v2.json published yet: signing it without --prev." ;;
+  *) echo "Cannot read the published update-v2.json (HTTP ${status:-none}); not signing it." >&2; exit 1 ;;
+esac
+"${sign2[@]}"
+python3 "$tool" verify --type update --keyring "$keyring" --envelope "$manifest2"
 echo "1. Publish the files it names: $(jq -r '[.apks[].url, .notor.apks[]?.url] | join(" ")' "$payload")"
-echo "2. Then publish $manifest: tools/publish-update-json.sh $manifest"
+echo "2. Then publish both: tools/publish-update-json.sh $manifest $manifest2"
 echo "3. For 0.1.0 phones, publish $legacy as update.json on the latest GitHub release of"
 echo "   blacktyger/wallet-for-epic (https://github.com/blacktyger/wallet-for-epic/releases/latest/download/update.json)."

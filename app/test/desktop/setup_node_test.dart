@@ -11,9 +11,12 @@ import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_node.dart' show nodeUrlOf;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/test_settings.dart';
 
 /// The mock wallet with a shuffled node list, recording the node calls.
 class _Wallet extends MockDeskWallet {
@@ -23,10 +26,10 @@ class _Wallet extends MockDeskWallet {
 
   @override
   Future<List<NodeServer>> nodes() async => const [
-    NodeServer(url: 'https://epic-node.iniaku.my.id', label: 'Iniaku pool', operator: 'Iniaku pool', health: ServiceHealth.down, version: '4.1.1'),
-    NodeServer(url: 'https://node.epiccash.com:3413', label: 'Epic Cash', operator: 'Epic Cash', health: ServiceHealth.slow, latencyMs: 940, height: 2914413, version: '4.1.1'),
-    NodeServer(url: 'https://epic.stackwallet.com:3413', label: 'Cypher Stack', operator: 'Cypher Stack', health: ServiceHealth.ok, latencyMs: 210, height: 2914414, version: '4.1.1'),
-    NodeServer(url: 'https://node.epicnet.us:3413', label: 'EpicNet', operator: 'EpicNet', health: ServiceHealth.ok, latencyMs: 132, height: 2914414, version: '4.1.1'),
+    NodeServer(url: 'https://node.pool.example.org', label: 'Pool op', operator: 'Pool op', health: ServiceHealth.down, version: '4.1.1'),
+    NodeServer(url: 'https://node.epic.invalid:3413', label: 'Epic Cash', operator: 'Epic Cash', health: ServiceHealth.slow, latencyMs: 940, height: 2914413, version: '4.1.1'),
+    NodeServer(url: 'https://node.stack.invalid:3413', label: 'Cypher Stack', operator: 'Cypher Stack', health: ServiceHealth.ok, latencyMs: 210, height: 2914414, version: '4.1.1'),
+    NodeServer(url: 'https://node.net.invalid:3413', label: 'EpicNet', operator: 'EpicNet', health: ServiceHealth.ok, latencyMs: 132, height: 2914414, version: '4.1.1'),
   ];
 
   @override
@@ -51,6 +54,13 @@ class _Checking extends _Wallet {
   Future<List<NodeServer>> nodes() async => answered
       ? super.nodes()
       : [for (final n in await super.nodes()) NodeServer(url: n.url, label: n.label, operator: n.operator, health: ServiceHealth.checking)];
+}
+
+/// No network: every node's check came back down.
+class _AllDown extends _Wallet {
+  @override
+  Future<List<NodeServer>> nodes() async =>
+      [for (final n in await super.nodes()) NodeServer(url: n.url, label: n.label, operator: n.operator, health: ServiceHealth.down)];
 }
 
 void main() {
@@ -91,10 +101,28 @@ void main() {
     expect(find.text('Choose a node'), findsOneWidget);
     expect(find.text('The wallet reads the chain and sends through an Epic node.'), findsOneWidget);
     final combo = tester.widget<ServerListPanel>(find.byType(ServerListPanel));
-    expect(combo.value, 'https://node.epicnet.us:3413', reason: 'healthy, the lowest latency');
-    expect(combo.fieldText, 'node.epicnet.us:3413');
+    expect(combo.value, 'https://node.net.invalid:3413', reason: 'healthy, the lowest latency');
+    expect(combo.fieldText, 'node.net.invalid:3413');
     expect(find.text('default'), findsNothing);
     expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Continue')).onPressed, isNotNull);
+    await end(tester);
+  });
+
+  testWidgets('no node answers (no network): nothing preselected, and the step says why', (tester) async {
+    wallet = _AllDown();
+    container.dispose();
+    container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet), deskNodeProvider.overrideWithValue(node)]);
+    await show(tester, SetupStep.node);
+    expect(tester.widget<ServerListPanel>(find.byType(ServerListPanel)).value, '');
+    expect(find.byKey(const ValueKey('setup-no-node-answers')), findsOneWidget);
+    expect(find.text('No node answers'), findsOneWidget);
+    expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Continue')).onPressed, isNull);
+    await end(tester);
+  });
+
+  testWidgets('a healthy node: no "No node answers" line', (tester) async {
+    await show(tester, SetupStep.node);
+    expect(find.byKey(const ValueKey('setup-no-node-answers')), findsNothing);
     await end(tester);
   });
 
@@ -107,7 +135,7 @@ void main() {
     expect(find.text('What running the node here means, and which node to use.'), findsOneWidget);
     expect(find.textContaining('A separate program.', findRichText: true), findsOneWidget);
     expect(find.text('Start the bundled node'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Use node.epiccash.com until the local node is synced')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Use node.epic.invalid until the local node is synced')), findsOneWidget);
     expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Continue')).onPressed, isNotNull, reason: 'bundled is preselected when nothing answers');
 
     await tester.tap(find.text('Use a node already running on this computer'));
@@ -129,6 +157,34 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('an empty Node list: no fallback is offered, Review says the wallet waits, Save declines it', (tester) async {
+    // Audit 26.10.24: the checkbox read "Use  until…" with no host and a yes stored an empty node.
+    hostSettings = testSettings().withValues({'node.servers': <String>[]});
+    expect(hasFallbackNode, isFalse);
+    await show(tester, SetupStep.node);
+    await tester.tap(find.text('Local node'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the bundled node'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('until the local node is synced')), findsNothing);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review settings'), findsOneWidget);
+    expect(find.text('wait'), findsOneWidget);
+    expect(find.textContaining('stands in'), findsNothing);
+    await tester.tap(find.text('Save settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download fresh'));
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(node.calls.where((c) => c.startsWith('fallback accepted')), isEmpty);
+    await end(tester);
+  });
+
   testWidgets('the bundled node: Review names the type, the fallback and the folder; Save is the only start and answers the fallback question', (tester) async {
     await show(tester, SetupStep.node);
     await tester.tap(find.text('Local node'));
@@ -142,9 +198,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Review settings'), findsOneWidget);
     expect(find.text('Local node, bundled'), findsOneWidget);
-    expect(find.text('node.epiccash.com'), findsOneWidget);
+    expect(find.text('node.epic.invalid'), findsOneWidget);
     expect(find.text(mockDataFolder), findsOneWidget);
-    expect(find.textContaining('Save starts the node; node.epiccash.com stands in'), findsOneWidget);
+    expect(find.textContaining('Save starts the node; node.epic.invalid stands in'), findsOneWidget);
     expect(wallet.calls, isEmpty);
     expect(node.calls.where((c) => c.startsWith('start')), isEmpty);
 
@@ -170,11 +226,11 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Remote node'), findsOneWidget);
-    expect(find.text('https://node.epicnet.us:3413'), findsOneWidget);
+    expect(find.text('https://node.net.invalid:3413'), findsOneWidget);
     await tester.tap(find.text('Save settings'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(wallet.calls, ['node https://node.epicnet.us:3413']);
+    expect(wallet.calls, ['node https://node.net.invalid:3413']);
     expect(node.calls, isEmpty);
     await end(tester);
   });
@@ -194,7 +250,7 @@ void main() {
     await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
     await tester.pump();
     combo = tester.widget<ServerListPanel>(find.byType(ServerListPanel));
-    expect(combo.value, 'https://node.epicnet.us:3413', reason: 'healthy, the lowest latency');
+    expect(combo.value, 'https://node.net.invalid:3413', reason: 'healthy, the lowest latency');
     expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Continue')).onPressed, isNotNull);
     await end(tester);
   });
@@ -205,12 +261,12 @@ void main() {
     container.dispose();
     container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(checking), deskNodeProvider.overrideWithValue(node)]);
     await show(tester, SetupStep.node);
-    tester.widget<ServerListPanel>(find.byType(ServerListPanel)).onChoose('epic.stackwallet.com:3413');
+    tester.widget<ServerListPanel>(find.byType(ServerListPanel)).onChoose('node.stack.invalid:3413');
     await tester.pump();
     checking.answered = true;
     await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
     await tester.pump();
-    expect(tester.widget<ServerListPanel>(find.byType(ServerListPanel)).value, 'https://epic.stackwallet.com:3413', reason: 'typed without a scheme: https');
+    expect(tester.widget<ServerListPanel>(find.byType(ServerListPanel)).value, 'https://node.stack.invalid:3413', reason: 'typed without a scheme: https');
     await end(tester);
   });
 
@@ -315,6 +371,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(out?.how, LocalNodeHow.bundled);
     expect(out?.useFallback, isTrue);
+    expect(out?.ports.api, hostSettings.localNodeApiPort, reason: 'Advanced untouched: the default ports');
     expect(node.calls.where((c) => c == 'start'), isEmpty, reason: 'the dialog starts nothing');
+  });
+
+  group('the Settings dialog, Advanced: the ports', () {
+    Future<LocalNodeChoice? Function()> openDialog(WidgetTester tester) async {
+      // Tall enough for the open fold and its error lines above the dialog's actions.
+      tester.view.physicalSize = const Size(1280, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      LocalNodeChoice? out;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildDeskTheme(Brightness.dark),
+            home: Scaffold(body: Builder(builder: (c) => EButton(label: 'open', onPressed: () async => out = await showLocalNodeSetupDialog(c, demo: LocalNodeDemo.notFound)))),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start local node'), findsOneWidget, reason: 'nothing found: the bundled node is chosen');
+      return () => out;
+    }
+
+    Finder field(String label) => find.bySemanticsLabel(label);
+
+    /// What the field with [label] holds (its hint shows the default, so the text is not unique).
+    String textOf(WidgetTester tester, String label) =>
+        tester.widget<EditableText>(find.descendant(of: field(label), matching: find.byType(EditableText))).controller.text;
+
+    testWidgets('closed by default, with the defaults in the fields and no subtitle; the choice carries the typed ports', (tester) async {
+      final out = await openDialog(tester);
+      expect(find.text('Advanced'), findsOneWidget);
+      expect(find.text('API port'), findsNothing, reason: 'the fold is closed');
+      expect(find.textContaining('API ${hostSettings.localNodeApiPort}', findRichText: true), findsNothing, reason: 'no subtitle at the defaults');
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      expect(find.text('API port'), findsOneWidget);
+      expect(find.text('P2P port'), findsOneWidget);
+      expect(textOf(tester, 'API port'), '${hostSettings.localNodeApiPort}');
+      expect(textOf(tester, 'P2P port'), '${hostSettings.localNodeP2pPort}');
+      await tester.enterText(field('API port'), '13413');
+      await tester.enterText(field('P2P port'), '13414');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('API 13413 · P2P 13414', findRichText: true), findsOneWidget, reason: 'the subtitle names changed ports');
+      await tester.tap(find.text('Start local node'));
+      await tester.pumpAndSettle();
+      expect(out()?.ports.api, 13413);
+      expect(out()?.ports.p2p, 13414);
+    });
+
+    testWidgets('out of range or equal: an error under the field and the primary action off', (tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('API port'), '80');
+      await tester.pumpAndSettle();
+      expect(find.text('A number from 1024 to 65535.'), findsOneWidget);
+      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Start local node')).onPressed, isNull);
+      await tester.enterText(field('API port'), '13414');
+      await tester.enterText(field('P2P port'), '13414');
+      await tester.pumpAndSettle();
+      expect(find.text('The two ports must differ.'), findsOneWidget);
+      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Start local node')).onPressed, isNull);
+      await tester.enterText(field('P2P port'), '13415');
+      await tester.pumpAndSettle();
+      expect(find.text('The two ports must differ.'), findsNothing);
+      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Start local node')).onPressed, isNotNull);
+    });
+
+    testWidgets('a port another program uses: named with the next free one on Save, a link fills it in, nothing is returned until free', (tester) async {
+      node.busyPorts.addAll({13413, 13414});
+      final out = await openDialog(tester);
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('API port'), '13413');
+      await tester.enterText(field('P2P port'), '13500');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start local node'));
+      await tester.pumpAndSettle();
+      expect(out(), isNull, reason: 'the dialog stays open');
+      expect(find.text('Port 13413 is used by another program. 13415 is free.'), findsOneWidget, reason: '13414 is taken too');
+      await tester.tap(find.text('Use 13415'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('is used by another program'), findsNothing);
+      expect(textOf(tester, 'API port'), '13415', reason: 'the link filled the field');
+      await tester.tap(find.text('Start local node'));
+      await tester.pumpAndSettle();
+      expect(out()?.ports.api, 13415);
+      expect(out()?.ports.p2p, 13500);
+    });
   });
 }

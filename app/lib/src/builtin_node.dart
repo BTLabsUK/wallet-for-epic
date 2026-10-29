@@ -12,8 +12,10 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+import 'chain_folders.dart';
 import 'models.dart' show Chain;
 import 'node/node_api_types.dart';
+import 'settings_file/host_settings.dart' show hostSettings;
 
 /// Settings-store key that holds whether the built-in node is on for [chain] ("true"/"false").
 String builtInNodeSettingKey(Chain chain) => 'node.builtin.${chain.name}';
@@ -228,8 +230,8 @@ bool _sameList(List<String> a, List<String> b) {
   return true;
 }
 
-/// True for a peer address the node accepts in `peers_preferred`: "1.2.3.4:3414" or
-/// "[2001:db8::1]:3414", port 1..65535. Host names are not (the node wants a socket address).
+/// True for a peer address the node accepts in `peers_preferred`: `203.0.113.4:<port>` or
+/// `[2001:db8::1]:<port>`, port 1..65535. Host names are not (the node wants a socket address).
 bool isPeerAddress(String addr) {
   final m = RegExp(r'^(?:\[([0-9A-Fa-f:.]+)\]|(\d{1,3}(?:\.\d{1,3}){3})):(\d{1,5})$')
       .firstMatch(addr.trim());
@@ -296,17 +298,17 @@ typedef NodeApi = Future<Map<String, dynamic>?> Function(
   String? secret,
 });
 
-/// The ports a chain's node uses, as the Electron GUI 6.1 used them.
+/// The ports a chain's node uses: `[local_node] api_port` and `p2p_port` of the user's
+/// `settings.toml` when set, else `[node.local]` of the chain's `app-config.toml` (each dev
+/// chain has its own pair), the wallet listener and stratum after them as the Electron GUI 6.1
+/// laid them out.
 class NodePorts {
   const NodePorts(this.api, this.p2p, this.walletListener, this.stratum);
 
+  /// [chain]'s ports: the settings in use are that chain's own.
   factory NodePorts.of(Chain chain) {
-    final base = switch (chain) {
-      Chain.mainnet => 3413,
-      Chain.floonet => 13413,
-      Chain.usernet => 23413,
-    };
-    return NodePorts(base, base + 1, base + 2, base + 3);
+    final api = hostSettings.localNodeApiPort;
+    return NodePorts(api, hostSettings.localNodeP2pPort, api + 2, api + 3);
   }
 
   final int api;
@@ -448,7 +450,7 @@ class BuiltInNode {
     bool? isWindows,
   }) : _start = startProcess ?? _startRealProcess,
        _clock = clock ?? DateTime.now,
-       _portInUse = portInUse ?? _realPortInUse,
+       _portInUse = portInUse ?? realPortInUse,
        _freeBytes = freeBytes ?? realFreeBytes,
        _api = api ?? _realApi,
        _windows = isWindows ?? Platform.isWindows,
@@ -567,13 +569,9 @@ class BuiltInNode {
   /// loopback only, which is where this is. Follows the port of a toml the user edited.
   String get url => 'http://127.0.0.1:$_apiPort';
 
-  String get folderName => switch (chain) {
-    Chain.mainnet => 'main',
-    Chain.floonet => 'floo',
-    Chain.usernet => 'user',
-  };
-
-  String get folder => _join(root, folderName);
+  /// The node's own folder: [root] itself on mainnet; a dev chain's sits apart from all mainnet
+  /// data ([chainFolder]).
+  String get folder => chainFolder(root, chain);
   String get tomlPath => _join(folder, _tomlName);
 
   /// The chain data folder: the `db_root` of the user's own toml, else [options]'
@@ -1557,7 +1555,8 @@ Future<NodeProcess> _startRealProcess(
   return _IoNodeProcess(process, Platform.isWindows);
 }
 
-Future<bool> _realPortInUse(int port) async {
+/// Whether something answers on [port] of this computer (loopback): the port is taken.
+Future<bool> realPortInUse(int port) async {
   try {
     final s = await Socket.connect(
       InternetAddress.loopbackIPv4,
