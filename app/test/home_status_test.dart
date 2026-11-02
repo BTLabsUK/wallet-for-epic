@@ -11,10 +11,12 @@ import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart' as dir;
 import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/settings.dart' show networkModeProvider;
 import 'package:epic_wallet/src/ui/home_status.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart'
     show ReceiveTab, receiveTabProvider;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart' show ServerListSheet;
+import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey, networkSectionKey;
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
@@ -191,6 +193,7 @@ Future<void> _pump(
           MemorySecretStore({'app.network': 'mainnet'}),
         ),
         phoneTorProvider.overrideWith(() => _Tor(tor)),
+        networkModeProvider.overrideWithValue(advanced.networkMode),
         dir.relayDirectoryProvider.overrideWithValue(_Directory()),
         priceSourceProvider.overrideWithValue(_Price()),
       ],
@@ -255,9 +258,6 @@ Color _dot(WidgetTester tester, Key key) {
   return tester.widget<StateDot>(dots).dot.color(t);
 }
 
-WalletTokens _tokens2(WidgetTester tester) =>
-    tester.element(find.byKey(netModeStatusKey)).tokens;
-
 WalletTokens _tokens(WidgetTester tester) =>
     tester.element(find.byKey(nodeStatusKey)).tokens;
 
@@ -289,7 +289,7 @@ void main() {
       // A screen reader hears the detail, then what a tap does.
       expect(
         _hint(tester, nodeStatusKey),
-        '${_tip_(tester, nodeStatusKey)}\nShows the servers',
+        '${_tip_(tester, nodeStatusKey)}\nShows details',
       );
       expect(_label(tester, epicboxStatusKey), 'Epicbox, Connected');
       expect(_icon(tester, epicboxStatusKey), EpicGlyphs.epicbox);
@@ -305,7 +305,7 @@ void main() {
       expect(_dot(tester, torIconKey), t.faint);
       expect(find.byKey(directIconKey), findsOneWidget);
       expect(_label(tester, directIconKey), 'Link, Off');
-      expect(_hint(tester, directIconKey), contains('Turn on in Settings › Transactions'));
+      expect(_hint(tester, directIconKey), contains('Turn on in Settings\u00a0›\u00a0Transactions'));
       expect(_label(tester, nodeStatusKey), isNot(contains('Tor')));
     });
 
@@ -319,7 +319,7 @@ void main() {
         ),
         percent: 40,
       );
-      expect(_label(tester, nodeStatusKey), 'Node, Syncing 40 %');
+      expect(_label(tester, nodeStatusKey), 'Node, Syncing 40%');
       expect(_icon(tester, nodeStatusKey), Icons.sync);
       expect(_dot(tester, nodeStatusKey), _tokens(tester).info);
       expect(_tip_(tester, nodeStatusKey), startsWith('Syncing… 40%'));
@@ -363,7 +363,7 @@ void main() {
         final dot = tester.getRect(
           find.descendant(
             of: find.byKey(key),
-            matching: find.byType(Container),
+            matching: find.byType(StateDot),
           ),
         );
         expect(dot.size, const Size(statusDotSize, statusDotSize));
@@ -410,7 +410,7 @@ void main() {
         listener: _lost,
       );
       final t = _tokens(tester);
-      expect(_label(tester, nodeStatusKey), 'Node, Offline');
+      expect(_label(tester, nodeStatusKey), 'Node, Not answering');
       expect(_icon(tester, nodeStatusKey), Icons.cloud_off);
       expect(_dot(tester, nodeStatusKey), t.risk);
       expect(_tip_(tester, nodeStatusKey), startsWith('Node unreachable.'));
@@ -432,7 +432,7 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
       expect(
         _tip_(tester, epicboxStatusKey),
-        'Off. Turn on in Settings › Transactions.',
+        'Off. Turn on in Settings\u00a0›\u00a0Transactions.',
       );
     });
 
@@ -446,7 +446,30 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a tap opens the picker; a long press the connections sheet', (
+    testWidgets('a screen reader opens a connections row as a tap does', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      final row = find.descendant(
+        of: find.byKey(connectionsSheetKey),
+        matching: find.bySemanticsLabel('Node, Synced'),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        tester.getSemantics(row),
+        isSemantics(label: 'Node, Synced', isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel('Node, Synced'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(connectionsSheetKey), findsNothing);
+      expect(find.byType(ServerListSheet), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a long press opens the connections sheet with one line per row; a tap too', (
       tester,
     ) async {
       await _pump(tester);
@@ -460,7 +483,8 @@ void main() {
         final label = _label(tester, key);
         expect(find.descendant(of: sheet, matching: find.text(label)), findsOneWidget, reason: label);
       }
-      expect(find.descendant(of: sheet, matching: find.text(_tip_(tester, nodeStatusKey))), findsOneWidget);
+      // One line per row: the first line of the tip with the host, never the whole tooltip.
+      expect(find.descendant(of: sheet, matching: find.text('Up to date\u00A0· node.example.org')), findsOneWidget);
       // A row closes the sheet and opens the service as its icon does.
       await tester.tap(find.descendant(of: sheet, matching: find.text('Node, Synced')));
       await tester.pumpAndSettle();
@@ -469,10 +493,11 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(find.byType(ServerListSheet), findsNothing);
+      // A tap on an icon opens the connections sheet too: the one entry point at every View.
       await tester.tap(find.byKey(nodeStatusKey));
       await tester.pumpAndSettle();
-      expect(find.byType(ServerListSheet), findsOneWidget);
-      expect(find.text('Node'), findsWidgets);
+      expect(find.byKey(connectionsSheetKey), findsOneWidget);
+      expect(find.byType(ServerListSheet), findsNothing);
     });
   });
 
@@ -482,11 +507,11 @@ void main() {
     ) async {
       await _pump(tester, tor: _torStarting);
       final t = _tokens(tester);
-      expect(_label(tester, torIconKey), 'Tor, Starting…');
+      expect(_label(tester, torIconKey), 'Tor, Starting');
       expect(_icon(tester, torIconKey), torIcon);
       expect(_dot(tester, torIconKey), t.info);
       expect(_tip_(tester, torIconKey), 'Connecting to Tor… 40%');
-      expect(_hint(tester, torIconKey), endsWith('\nOpens the privacy settings'));
+      expect(_hint(tester, torIconKey), endsWith('\nShows details'));
       // Link waits for Tor too: on, with a blue ring, publishing.
       expect(find.byKey(directIconKey), findsOneWidget);
       for (final key in [nodeStatusKey, epicboxStatusKey]) {
@@ -509,16 +534,16 @@ void main() {
     ) async {
       await _pump(tester, tor: _torReady);
       final t = _tokens(tester);
-      expect(_label(tester, torIconKey), 'Tor, On');
+      expect(_label(tester, torIconKey), 'Tor, Connected');
       expect(_dot(tester, torIconKey), t.ok);
-      expect(_tip_(tester, torIconKey), 'On');
+      expect(_tip_(tester, torIconKey), 'Connected');
       expect(_label(tester, directIconKey), 'Link, Reachable');
       expect(_icon(tester, directIconKey), EpicGlyphs.link);
       expect(_dot(tester, directIconKey), t.ok);
       expect(_tip_(tester, directIconKey), 'Tor receiving is on');
       expect(
         _hint(tester, directIconKey),
-        'Tor receiving is on\nOpens the Link receive address',
+        'Tor receiving is on\nShows details',
       );
       expect(_label(tester, nodeStatusKey), 'Node, Synced, Over Tor');
       expect(_dot(tester, nodeStatusKey), t.ok);
@@ -554,16 +579,12 @@ void main() {
       }
     });
 
-    testWidgets('no Tor on this phone: nothing of it', (tester) async {
-      await _pump(
-        tester,
-        tor: const PhoneTorState(
-          phase: PhoneTorPhase.unavailable,
-          receiving: true,
-        ),
-      );
+    testWidgets('no Tor on this phone: nothing of it, and no Link', (tester) async {
+      // As PhoneTor.build gives it in the build without Tor: unavailable, the switch never on.
+      // (Unavailable with the switch on is a missing tor bundle: blocked, Waiting for Tor.)
+      await _pump(tester, tor: const PhoneTorState(phase: PhoneTorPhase.unavailable));
       expect(find.byKey(torIconKey), findsNothing, reason: 'no Tor on this phone: nothing to switch on');
-      expect(find.byKey(directIconKey), findsOneWidget);
+      expect(find.byKey(directIconKey), findsNothing, reason: 'Link · HTTP only sends: nothing to receive, not shown as off');
       expect(_label(tester, nodeStatusKey), 'Node, Synced');
     });
 
@@ -574,90 +595,105 @@ void main() {
       );
       expect(container.read(shellTabProvider), ShellTab.wallet);
       await tester.tap(find.byKey(directIconKey));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text(_label(tester, directIconKey))));
+      await tester.pumpAndSettle();
       expect(container.read(shellTabProvider), ShellTab.receive);
       expect(container.read(receiveTabProvider), ReceiveTab.direct);
     });
   });
 
   group('network mode', () {
-    const offline = AdvancedPrefs(networkMode: NetworkMode.offline);
+    const nodeOnly = AdvancedPrefs(networkMode: NetworkMode.nodeOnly);
+    const kill = AdvancedPrefs(networkMode: NetworkMode.killSwitch);
     const torOnly = AdvancedPrefs(networkMode: NetworkMode.torOnly);
 
-    testWidgets('Standard: the icons, no mode word', (tester) async {
+    testWidgets('Normal: the icons, no mode mark', (tester) async {
       await _pump(tester);
       expect(find.byKey(netModeStatusKey), findsNothing);
       expect(find.byKey(nodeStatusKey), findsOneWidget);
       expect(find.byKey(epicboxStatusKey), findsOneWidget);
     });
 
-    testWidgets('Offline: the word in a neutral colour, still, in place of the icons', (
+    testWidgets('Node only: the mark leads the strip, Epicbox and Link read Off (Node only), the node stays on', (
       tester,
     ) async {
-      await _pump(tester, advanced: offline, tor: _torOff);
-      final t = _tokens2(tester);
-      expect(find.byKey(nodeStatusKey), findsNothing);
-      expect(find.byKey(epicboxStatusKey), findsNothing);
+      await _pump(tester, advanced: nodeOnly, tor: _torOff);
+      expect(find.byKey(netModeStatusKey), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(netModeStatusKey),
-          matching: find.text('Offline'),
-        ),
+        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text('Node only')),
         findsOneWidget,
       );
-      final word = tester.widget<Text>(
-        find.descendant(
-          of: find.byKey(netModeStatusKey),
-          matching: find.text('Offline'),
-        ),
+      expect(_label(tester, netModeStatusKey), 'Network mode: Node only. Opens the Network section.');
+      // The mark comes before the first icon.
+      expect(
+        tester.getTopLeft(find.byKey(netModeStatusKey)).dx,
+        lessThan(tester.getTopLeft(find.byKey(nodeStatusKey)).dx),
       );
-      expect(word.style?.color, t.dim);
-      // No pulse: nothing animates, so the tree settles.
-      await tester.pumpAndSettle();
-      expect(_label(tester, netModeStatusKey), 'Offline');
-      expect(_hint(tester, netModeStatusKey), contains('Offline is on in Advanced.'));
+      expect(_label(tester, nodeStatusKey), 'Node, Synced');
+      expect(_label(tester, epicboxStatusKey), 'Epicbox, Off (Node only)');
+      expect(_label(tester, directIconKey), 'Link, Off (Node only)');
+      // Calm: faint with a slash, no problem colour.
+      expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
+      expect(_tip_(tester, epicboxStatusKey), 'Turned off by the network mode. Change it in Settings\u00a0›\u00a0Network & privacy.');
     });
 
-    testWidgets('Tor only without Tor: Waiting for Tor in the in-progress colour', (
+    testWidgets('Kill switch: every service reads Off (Kill switch); a tap opens the Network section', (
+      tester,
+    ) async {
+      await _pump(tester, advanced: kill, tor: _torOff);
+      expect(
+        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text('Kill switch')),
+        findsOneWidget,
+      );
+      expect(_label(tester, nodeStatusKey), 'Node, Off (Kill switch)');
+      expect(_label(tester, epicboxStatusKey), 'Epicbox, Off (Kill switch)');
+      expect(_label(tester, directIconKey), 'Link, Off (Kill switch)');
+      await tester.tap(find.byKey(epicboxStatusKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text('Epicbox, Off (Kill switch)')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(networkSectionKey), findsOneWidget);
+      expect(find.byKey(networkModeRowKey(NetworkMode.killSwitch)), findsOneWidget);
+    });
+
+    testWidgets('the mark opens the Network section too', (tester) async {
+      await _pump(tester, advanced: nodeOnly, tor: _torOff);
+      await tester.tap(find.byKey(netModeStatusKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(networkSectionKey), findsOneWidget);
+    });
+
+    testWidgets('Tor only without Tor: the mark, and the node and Epicbox wait for Tor', (
       tester,
     ) async {
       await _pump(tester, advanced: torOnly, tor: _torStarting);
-      final t = _tokens2(tester);
-      final word = tester.widget<Text>(
-        find.descendant(
-          of: find.byKey(netModeStatusKey),
-          matching: find.text('Waiting for Tor'),
-        ),
+      expect(
+        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text('Tor only')),
+        findsOneWidget,
       );
-      expect(word.style?.color, t.info);
-      expect(find.byKey(nodeStatusKey), findsNothing);
+      expect(_label(tester, nodeStatusKey), contains('Waiting for Tor'));
+      expect(_label(tester, epicboxStatusKey), contains('Waiting for Tor'));
       // Tor's own icon stays: it is how the user sees Tor start.
       expect(find.byKey(torIconKey), findsOneWidget);
     }, skip: !torBuilt);
 
-    testWidgets('Tor only with Tor connected: the icons are back', (
-      tester,
-    ) async {
-      await _pump(tester, advanced: torOnly, tor: _torReady);
-      expect(find.byKey(netModeStatusKey), findsNothing);
-      expect(find.byKey(nodeStatusKey), findsOneWidget);
-    });
-
-    testWidgets('Offline keeps the last balance and marks the caption', (
+    testWidgets('Kill switch keeps the last balance, marks the caption, and shows no fiat value', (
       tester,
     ) async {
       await _pump(
         tester,
         child: const WalletBalance(),
-        advanced: offline,
+        advanced: kill,
         tor: _torOff,
       );
       await tester.pumpAndSettle();
       expect(find.byKey(balanceFigureKey), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(balanceCaptionKey)).data,
-        'Available to spend · Offline',
+        'Available to spend · last known',
       );
+      expect(find.byKey(fiatValueKey), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await _pump(tester, child: const WalletBalance(), tor: _torOff);
       await tester.pumpAndSettle();
@@ -767,7 +803,7 @@ void main() {
         listener: _lost,
       );
       final t = tokens(tester);
-      expect(_label(tester, barNodeIconKey), 'Node, Offline');
+      expect(_label(tester, barNodeIconKey), 'Node, Not answering');
       expect(_dot(tester, barNodeIconKey), t.risk);
       expect(_label(tester, barEpicboxIconKey), 'Epicbox, Not connected');
       expect(_dot(tester, barEpicboxIconKey), t.risk);
@@ -775,7 +811,7 @@ void main() {
 
     testWidgets('Tor on: its icon lights up', (tester) async {
       await _pump(tester, child: header(), tor: _torReady);
-      expect(_label(tester, barTorIconKey), 'Tor, On');
+      expect(_label(tester, barTorIconKey), 'Tor, Connected');
       expect(_dot(tester, barTorIconKey), tokens(tester).ok);
     });
 
@@ -786,7 +822,7 @@ void main() {
       await _pump(
         tester,
         child: header(),
-        tor: const PhoneTorState(phase: PhoneTorPhase.unavailable, receiving: true),
+        tor: const PhoneTorState(phase: PhoneTorPhase.unavailable),
       );
       expect(find.byKey(barTorIconKey), findsNothing);
       expect(find.bySemanticsLabel(RegExp('Tor')), findsNothing);
@@ -794,9 +830,12 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a tap opens the same picker as on Wallet; a long press the connections sheet', (tester) async {
+    testWidgets('a tap opens the connections sheet, its Node row the picker; a long press the sheet too', (tester) async {
       await _pump(tester, child: header());
       await tester.tap(find.byKey(barNodeIconKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(connectionsSheetKey), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text('Node, Synced')));
       await tester.pumpAndSettle();
       expect(find.byType(ServerListSheet), findsOneWidget);
       await tester.tapAt(const Offset(5, 5));
@@ -812,7 +851,7 @@ void main() {
       (360.0, 1.3, true),
       (320.0, 1.0, true),
     ]) {
-      testWidgets('$width dp at $scale${big ? ', big balance' : ''}: icons and figure fit, the figure at its one size', (
+      testWidgets('$width dp at $scale${big ? ', big balance' : ''}: icons and figure fit, the figure clear of them', (
         tester,
       ) async {
         final home = HomeData(
@@ -837,10 +876,18 @@ void main() {
           final r = tester.getRect(find.byKey(key));
           expect(r.width, statusTarget, reason: '$key target');
           expect(r.right, lessThanOrEqualTo(header_.right + 0.5), reason: '$key');
-          expect(r.left, greaterThanOrEqualTo(figure.right - 0.5), reason: '$key after the figure');
+          // Beside the figure, or on a row of their own when it takes the whole width.
+          expect(
+            r.left >= figure.right - 0.5 || r.top >= figure.bottom - 0.5 || r.bottom <= figure.top + 0.5,
+            isTrue,
+            reason: '$key clear of the figure',
+          );
         }
-        // The figure never shrinks: its style is the fixed size whatever the width.
-        expect(tester.widget<Text>(find.byKey(titleFigureKey)).style?.fontSize, titleFigureSize);
+        // The figure keeps its size while it fits, then shrinks to the floor at the least
+        //; it never runs past the header.
+        final size = (tester.widget<Text>(find.byKey(titleFigureKey)).textSpan! as TextSpan).style?.fontSize;
+        expect(size, inInclusiveRange(titleFigureFloor, titleFigureSize));
+        expect(figure.right, lessThanOrEqualTo(header_.right + 0.5));
         expect(figure.height, greaterThan(0));
       });
     }

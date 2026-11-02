@@ -151,18 +151,19 @@ Future<UnlockAdded> addedWallet(DeskWalletApi api, Set<String> before, String fa
   return UnlockAdded(fallback, notice: notice);
 }
 
-/// The "Wallet N" an unnamed wallet gets: N is the first number no listed wallet has (the list
-/// the app holds; none on a first run), as the list names it.
+/// The name an unnamed wallet gets: "Wallet", or "Wallet 2", "Wallet 3"… (the lowest free
+/// number) when a listed wallet has the plain one (the list the app holds; none on a first run).
 String defaultWalletName(WidgetRef ref) {
   final names = {for (final w in ref.read(deskProvider).wallets ?? const <WalletEntry>[]) w.name};
-  var n = 1;
+  if (!names.contains('Wallet')) return 'Wallet'; // l10n-ok: the stored default name
+  var n = 2;
   while (names.contains('Wallet $n')) { // l10n-ok: the stored default name
     n++;
   }
   return 'Wallet $n'; // l10n-ok: the stored default name
 }
 
-/// The wallet's name as the step's title, with a pen: [fallback] ("Wallet N") until one is
+/// The wallet's name as the step's title, with a pen: [fallback] ("Wallet") until one is
 /// typed. Edited in place like a transaction's label, with the same field: Enter, blur and a
 /// tap outside save, Esc keeps the title, an empty field goes back to the default. Not a step
 /// and never required: the name lands with the wallet ([DeskWalletApi.createWallet]'s name).
@@ -516,10 +517,20 @@ class ProgressView extends StatelessWidget {
     this.note,
     this.onBack,
     this.onRetry,
+    this.progress,
+    this.progressText,
+    this.topAnchored = false,
   });
 
   final String title;
   final String? lead;
+
+  /// The tile at the height of the form it follows ([EHeroScreen.topAnchored]): Unlock's.
+  final bool topAnchored;
+
+  /// A bar under the running stage, 0..1, with [progressText] under it; null for none.
+  final double? progress;
+  final String? progressText;
   final List<Stage> stages;
   final String current;
   final String failed;
@@ -537,19 +548,22 @@ class ProgressView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ts = context.ts;
     final failure = this.failure;
+    final short = isShortWindow(context);
     // Back goes to [onBack] after a failure; while the action runs it is held.
     return DeskStepBack(
       onBack: (failure != null ? onBack : null) ?? () {},
       child: EHeroScreen(
       footer: const AuthFoot(),
+      topAnchored: topAnchored,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 480.u),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(child: EGlyphTile(size: 72.u, icon: failure != null ? EIcons.alert : null, risk: failure != null)),
-            SizedBox(height: Sp.x5),
+            // The tile and the gap under it as on [EAuthCard], so a form and its progress share them.
+            Center(child: EGlyphTile(size: short ? 48.u : 72.u, icon: failure != null ? EIcons.alert : null, risk: failure != null)),
+            SizedBox(height: short ? Sp.x3 : Sp.x5),
             Semantics(
               header: true,
               liveRegion: true,
@@ -565,6 +579,21 @@ class ProgressView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   StageList(stages: stages, current: current, failed: failure != null ? failed : ''),
+                  if (progress != null && failure == null) ...[
+                    Padding(
+                      padding: EdgeInsets.only(left: Ctl.iconLg + Sp.x3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          EProgress(value: progress),
+                          if (progressText != null) ...[
+                            SizedBox(height: Sp.x1),
+                            Text(progressText!, style: ts.caption),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   if (note != null && failure == null) ...[
                     SizedBox(height: Sp.x3),
                     Row(
@@ -581,7 +610,8 @@ class ProgressView extends StatelessWidget {
             ),
             SizedBox(height: Sp.x5),
             if (failure != null) ...[
-              ENotice(title: failure, tone: ETone.risk, icon: EIcons.alert),
+              // A short bold heading; the sentence under it, regular (#39).
+              ENotice(title: context.l10n.deskOnbFailedTitle, text: failure, tone: ETone.risk, icon: EIcons.alert),
               SizedBox(height: Sp.x5),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

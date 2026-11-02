@@ -1,7 +1,7 @@
 {
   "deskBarMenu": "{app} menu",
   "@deskBarMenu": {
-    "description": "Screen-reader label of the brand button at the left of the window's title bar, which opens the app menu. {app} is the product name, Epic Cash Desktop.",
+    "description": "Screen-reader label of the brand button at the left of the window's title bar, which opens the app menu. {app} is the product name, BT Wallet.",
     "placeholders": {
       "app": {
         "type": "String"
@@ -18,7 +18,7 @@
   },
   "deskBarAbout": "About {app}",
   "@deskBarAbout": {
-    "description": "App menu item: opens Settings › About. {app} is the product name, Epic Cash Desktop.",
+    "description": "App menu item: opens Settings › About. {app} is the product name, BT Wallet.",
     "placeholders": {
       "app": {
         "type": "String"
@@ -105,6 +105,14 @@
   "@deskBarKeyList": {
     "description": "Keyboard-shortcuts row: the ? key opens this list."
   },
+  "deskBarKeySearch": "Search settings",
+  "@deskBarKeySearch": {
+    "description": "Keyboard-shortcuts row: Ctrl+K (Cmd+K on macOS) opens Settings with its search field focused, from any page."
+  },
+  "deskBarKeySearchHere": "Search, while in Settings",
+  "@deskBarKeySearchHere": {
+    "description": "Keyboard-shortcuts row: the / key focuses the search field while a Settings page is open (on Help, Help's own search). Settings is the name of the Settings area."
+  },
   "deskBarCopyBuild": "Copy build info",
   "@deskBarCopyBuild": {
     "description": "App menu item (title bar): copies the running build (version, rebuild, commit, core, system) for a bug report."
@@ -113,48 +121,16 @@
   "@deskBarBuildCopied": {
     "description": "Toast after the build info was copied; the copied line shows under it."
   },
-  "deskBarBuildTip": "Version {version}, commit {commit}. Click copies the build info.",
-  "@deskBarBuildTip": {
-    "description": "Tooltip of the small build label under the brand in the title bar. {version} e.g. 26.10.16, {commit} a short git commit like 810de1e.",
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "commit": {
-        "type": "String"
-      }
-    }
-  },
-  "deskBarBuildTipRebuild": "Version {version}, rebuild {rebuild}, commit {commit}. Click copies the build info.",
-  "@deskBarBuildTipRebuild": {
-    "description": "As deskBarBuildTip, for a rebuild of the same version. {rebuild} is e.g. r2.",
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "rebuild": {
-        "type": "String"
-      },
-      "commit": {
-        "type": "String"
-      }
-    }
-  },
-  "deskBarBuildTipDev": "Version {version}. A development build. Click copies the build info.",
-  "@deskBarBuildTipDev": {
-    "description": "As deskBarBuildTip, for a development build without a commit.",
-    "placeholders": {
-      "version": {
-        "type": "String"
-      }
-    }
-  },
   "deskBarKeyMenu": "Open the app menu",
   "@deskBarKeyMenu": {
     "description": "Keyboard-shortcuts row: F10 opens the app menu in the title bar."
   },
-  "deskBarTurnOnHint": "Off. Turn on in Settings › Transactions.",
+  "deskBarTurnOnHint": "Off. Turn on in Settings › Transactions.",
   "@deskBarTurnOnHint": {
     "description": "Title bar status glyphs: appended to the tooltip and label of a service that is off; its row in the list opens the switch."
+  },
+  "deskDemoStripe": "Demo · sample data",
+  "@deskDemoStripe": {
+    "description": "The stripe under the title bar in the desktop web demo (sample data, no real wallet). Short."
   }
 }

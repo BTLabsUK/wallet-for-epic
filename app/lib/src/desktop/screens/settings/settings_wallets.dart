@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
 import '../../data/files.dart' show deskOpenFolderProvider;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../widgets/kit.dart';
+import 'setting_ids.dart';
 import '../onboarding/import_warning.dart';
 import 'dialogs.dart';
 import 'settings_frame.dart';
@@ -89,10 +90,10 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ESetGroup(
-                  title: l.deskSetFrameAllWallets,
+                  title: l.deskSetWalletsOnComputer,
                   rows: [
-                    for (final w in wallets)
-                      Padding(
+                    for (final (i, w) in wallets.indexed)
+                      _anchorFirst(i == 0, Padding(
                         padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x3),
                         child: Row(
                           children: [
@@ -113,8 +114,9 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                                       if (w.missing) EBadge(l.deskSetWalletsFolderMissing, tone: ETone.risk),
                                     ],
                                   ),
-                                  Tooltip(
-                                    message: w.folder,
+                                  ETip.value(
+                                    w.folder,
+                                    mono: true,
                                     child: Text(shortPath(w.folder), style: ts.mono(size: Fs.xs, color: c.faint), overflow: TextOverflow.ellipsis),
                                   ),
                                 ],
@@ -131,7 +133,7 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                                 : EIconButton(icon: EIcons.trash, label: l.deskSetWalletsRemove(w.name), onPressed: () => _remove(w)),
                           ],
                         ),
-                      ),
+                      )),
                   ],
                 ),
                 if (_removed.isNotEmpty)
@@ -149,43 +151,56 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                 ESectionHead(l.deskSetWalletsAdd, top: 0),
                 LayoutBuilder(
                   builder: (context, box) {
+                    // In a row the title block is two lines tall, so the subtitles align.
+                    // Three short cards across from Lay.md, else one column (never two and a lone one).
+                    final perRow = box.maxWidth >= Lay.md ? 3 : 1;
+                    final row = perRow > 1;
                     final cards = [
-                      EChoiceCard(
+                      SetAnchor(id: SetId.createWallet, child: EChoiceCard(
+                        titleLines: row ? 2 : null,
                         title: l.deskSetWalletsCreate,
                         description: l.deskSetWalletsCreateText,
                         icon: EIcons.plus,
                         selected: false,
                         onTap: () => nav.go(DeskRoute.create),
-                      ),
-                      if (DeskFeatures.importWizard)
-                        EChoiceCard(
-                          title: l.deskSetWalletsImport,
-                          description: l.deskSetWalletsImportText,
-                          icon: EIcons.folderOpen,
-                          selected: false,
-                          onTap: () => importAfterWarning(context, ref, () => nav.go(DeskRoute.importWallets)),
-                        ),
-                      EChoiceCard(
+                      )),
+                      SetAnchor(id: SetId.importWallets, child: EChoiceCard(
+                        titleLines: row ? 2 : null,
+                        title: l.deskSetWalletsImport,
+                        description: l.deskSetWalletsImportText,
+                        icon: EIcons.folderOpen,
+                        selected: false,
+                        onTap: () => importAfterWarning(context, ref, () => nav.go(DeskRoute.importWallets)),
+                      )),
+                      SetAnchor(id: SetId.restoreWallet, child: EChoiceCard(
+                        titleLines: row ? 2 : null,
                         title: l.deskSetWalletsRestore,
                         description: l.deskSetWalletsRestoreText,
                         icon: EIcons.backup,
                         selected: false,
                         onTap: () => nav.go(DeskRoute.restore),
-                      ),
+                      )),
                     ];
-                    if (box.maxWidth < 600.u) {
+                    if (!row) {
                       return Column(children: [for (final w in cards) Padding(padding: EdgeInsets.only(bottom: Sp.x3), child: w)]);
                     }
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < cards.length; i++) ...[
-                            if (i > 0) SizedBox(width: Sp.x3),
-                            Expanded(child: cards[i]),
-                          ],
+                    return Column(
+                      children: [
+                        for (var r = 0; r < cards.length; r += perRow) ...[
+                          if (r > 0) SizedBox(height: Sp.x3),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = 0; i < perRow; i++) ...[
+                                  if (i > 0) SizedBox(width: Sp.x3),
+                                  Expanded(child: r + i < cards.length ? cards[r + i] : const SizedBox.shrink()),
+                                ],
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
+                      ],
                     );
                   },
                 ),
@@ -194,3 +209,6 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
     );
   }
 }
+
+/// The wallet list's first row carries the list's anchor (search lands at the list).
+Widget _anchorFirst(bool first, Widget row) => first ? SetAnchor(id: SetId.walletRows, child: row) : row;

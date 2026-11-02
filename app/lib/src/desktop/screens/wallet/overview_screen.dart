@@ -4,29 +4,36 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../network_gate.dart' show NetBlock;
+import '../../../connection_grace.dart' show connectionGraceProvider;
+import '../../../network_gate.dart' show NetBlock, NetBlockByMode, NetGate;
+import '../../../price.dart' show fiatChoiceProvider, fiatText, priceProvider;
+import '../../app/relay_offer.dart' show DeskRelayNotice;
+import '../../app/shell_notices.dart' show DeskShellNotices, deskShellNoticesShownProvider;
 import '../../app/tour.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
+import '../../../levels/level_features.dart' show LevelWording;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
-import '../../../amount.dart' show displayEpic;
+import '../../../amount.dart' show AmountSurface, surfaceEpic;
 import '../../../l10n.dart' show localDigits, localInt;
 import '../../../ui/common.dart' show epicExact, exactAmountTip;
 import '../../widgets/kit.dart';
+import '../../widgets/pay_steps.dart' show DeskPaymentSteps, PayStepDots, payInFlight, payStepList, payStepNowText;
 import '../invoices/overview_card.dart';
 import '../settings/backup.dart' show HistoryReminder, historyBackupProvider, showHistoryImportOffer;
-import '../settings/prefs.dart' show settingsPrefsProvider;
+import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
+import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
+import '../../../ui/theme/lattice.dart' show BrandLattice, latticeCellDesktop, latticeStrength;
+import 'activity_screen.dart' show ActivityArgs;
 import 'restore_scan_panel.dart';
 import 'tx_display.dart';
-import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature, openAdvanced;
+import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 
 /// States the tour can start Overview in.
 enum OverviewDemo { loading, empty, nodeDown, starting, syncing, nodeProblem }
-
-/// Mock price for the fiat line.
-const double _usdPerEpic = 0.42;
 
 /// Mock sync state for [OverviewDemo.syncing].
 const double _syncPart = 0.62;
@@ -47,6 +54,9 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   bool _restarting = false;
   bool _problemHidden = false;
   bool _addressNoteHidden = false;
+
+  /// Shallow's first-open notice was answered on this Overview.
+  bool _readyHidden = false;
 
   /// The history import offer was asked on this Overview.
   bool _importOffered = false;
@@ -80,6 +90,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final l = context.l10n;
     final demo = widget.arg is OverviewDemo ? widget.arg! as OverviewDemo : null;
     final s = ref.watch(deskProvider);
+    final lv = ref.watch(deskLevelUiProvider);
+    final shallow = lv.heroSentence;
     final hidden = s.settings.hideAmounts;
     final loading = demo == OverviewDemo.loading || s.balance == null;
     // The scan a restore owes: its progress, not the empty-wallet state.
@@ -90,8 +102,11 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     // Offline (but with a local node) and Tor only: the node is not asked, so its last answer
     // is not news.
     final netBlock = demo == null ? deskNetBlock(s, nodeOnly: true) : NetBlock.none;
-    final offline = netBlock == NetBlock.offline;
+    final offline = netBlock.byMode;
     final nodeDown = demo == OverviewDemo.nodeDown || (demo == null && netBlock == NetBlock.none && s.status?.nodeHealth == ServiceHealth.down);
+    // Its notice waits out the connection grace after the start or a return (item 11): the
+    // status icon alone says Connecting meanwhile.
+    final nodeDownSaid = nodeDown && (demo != null || !ref.watch(connectionGraceProvider));
     // The wallet's own sync (a refresh or a scan), not the node's.
     final walletSync = demo == null && s.status?.syncProgress != null;
     final balance = empty ? const Balance(spendable: 0, awaitingConfirmation: 0, locked: 0, awaitingFinalization: 0) : s.balance;
@@ -99,7 +114,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final nav = ref.read(deskNavProvider.notifier);
     final nodeUrl = (s.status?.node.url ?? hostSettings.nodeFallback).replaceFirst(RegExp(r'^https?://'), '');
 
-    final recent = _Recent(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
+    final recent = _Recent(txs: txs, shallow: shallow, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
     final pending = empty ? 0 : s.pendingFiles;
     final gap = SizedBox(height: Sp.x4);
 
@@ -113,15 +128,31 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
       });
     }
     final notices = <Widget>[
+      // The one notice about levels (the shell's); the Epicbox server offer is a toast.
+      if (ref.watch(deskShellNoticesShownProvider)) const DeskShellNotices(),
+      if (shallow && empty && !_readyHidden)
+        ENotice(
+          key: const ValueKey('overview-ready'),
+          tone: ETone.ok,
+          title: l.deskLvPayReadyHead,
+          text: l.deskLvPayReadyText,
+          actionsBelow: true,
+          actions: [
+            EButton(label: l.deskOvShowAddress, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.receive)),
+            EButton(label: l.commonOk, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => setState(() => _readyHidden = true)),
+          ],
+        ),
       if (restore != null) RestoreScanPanel(scan: restore),
       if (s.status?.notice != null) ENotice(tone: ETone.warn, icon: EIcons.alert, title: s.status!.notice!),
+      // This session runs on the unencrypted records; the next unlock copies them again.
+      if (s.status?.recordsPlain ?? false) ENotice(key: const ValueKey('overview-records-plain'), tone: ETone.info, icon: EIcons.info, title: l.storeRecordsPlain),
       if (ref.watch(historyBackupProvider).value case final backup? when backup.reminder != null && !backup.importOffer) HistoryReminder(state: backup),
       if (starting) const _Steps(),
       if (demo == OverviewDemo.nodeProblem && !_addressNoteHidden)
         ENotice(
           icon: EIcons.info,
           title: l.deskOvNodeAddrTitle,
-          text: l.deskOvNodeAddrText(Uri.tryParse(hostSettings.nodeUse)?.host ?? hostSettings.nodeUse, Uri.tryParse(hostSettings.nodeUse)?.authority ?? hostSettings.nodeUse),
+          text: l.deskOvNodeAddrText(hostPort(hostSettings.nodeUse)),
           actionsBelow: true,
           actions: [EButton(label: l.commonOk, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => setState(() => _addressNoteHidden = true))],
         ),
@@ -133,12 +164,12 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           actionsBelow: true,
           actions: [
             EButton(label: l.deskOvUsePublicNode, icon: EIcons.web, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsNode)),
-            if (DeskFeatures.builtInNode && advancedHas(ref, AdvancedFeature.builtInNode)) EButton(label: l.deskOvUseLocalNode, icon: EIcons.server, size: EBtnSize.inline, busy: _restarting, onPressed: _restartNode),
+            if (advancedHas(ref, AdvancedFeature.builtInNode)) EButton(label: l.deskOvUseLocalNode, icon: EIcons.server, size: EBtnSize.inline, busy: _restarting, onPressed: _restartNode),
             EButton(label: l.deskOvHide, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => setState(() => _problemHidden = true)),
           ],
         ),
       // The Node list is empty: nothing to reach, so no "Cannot reach the node at …".
-      if (nodeDown && ref.watch(hostSettingsProvider.select((h) => h.nodeUrls.isEmpty)))
+      if (nodeDownSaid && ref.watch(hostSettingsProvider.select((h) => h.nodeUrls.isEmpty)))
         ENotice(
           key: const ValueKey('overview-no-node'),
           tone: ETone.warn,
@@ -148,14 +179,14 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           actionsBelow: true,
           actions: [EButton(label: l.deskOvNodeSettings, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsNode))],
         )
-      else if (nodeDown)
+      else if (nodeDownSaid)
         ENotice(
           tone: ETone.risk,
           title: l.deskOvCantReachNode(nodeUrl),
           text: l.deskOvCantReachNodeText,
           actionsBelow: true,
           actions: [
-            if (DeskFeatures.builtInNode && ref.watch(settingsPrefsProvider).builtin)
+            if (ref.watch(settingsPrefsProvider).builtin)
             EButton(
               label: _restarting ? l.deskOvStarting : l.deskOvStartNode,
               icon: EIcons.refresh,
@@ -172,21 +203,34 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         ENotice(
           key: const ValueKey('overview-waiting-tor'),
           tone: ETone.info,
-          title: l.deskNetWaitingTorReason,
-          actions: [EButton(label: l.deskNetOpenAdvanced, size: EBtnSize.inline, onPressed: () => openAdvanced(ref))],
+          title: l.netBlockWaitingForTorLong,
+          actions: [EButton(label: l.netChangeLink, size: EBtnSize.inline, onPressed: () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.network))],
         ),
     ];
 
-    return EPage(
+    // The Epicbox server offer and the move as toasts (item 16), not cards in the layout.
+    return DeskRelayNotice(
+      child: EPage(
       title: l.deskOvTitle,
       width: EPageWidth.full,
+      // The BT Labs lattice in the room a short Recent activity leaves, fading as rows come.
+      fill: restore == null || (s.txs?.isNotEmpty ?? false)
+          ? BrandLattice(
+              color: context.dc.text,
+              strength: latticeStrength(txs?.length),
+              cell: latticeCellDesktop.u,
+              vignette: true,
+            )
+          : null,
       actions: [
-        EIconButton(
-          icon: hidden ? EIcons.eyeOff : EIcons.eye,
-          label: hidden ? l.deskOvShowAmounts : l.deskOvHideAmounts,
-          selected: hidden,
-          onPressed: () => ref.read(deskProvider.notifier).saveSettings(s.settings.copyWith(hideAmounts: !hidden)),
-        ),
+        // Shallow moves the eye to Settings › Appearance.
+        if (lv.hideAmountsInHeader)
+          EIconButton(
+            icon: hidden ? EIcons.eyeOff : EIcons.eye,
+            label: hidden ? l.deskOvShowAmounts : l.deskOvHideAmounts,
+            selected: hidden,
+            onPressed: () => ref.read(deskProvider.notifier).saveSettings(s.settings.copyWith(hideAmounts: !hidden)),
+          ),
         _refreshing
             ? SizedBox.square(
                 dimension: Ctl.sm,
@@ -194,7 +238,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
               )
             : EIconButton(
                 icon: EIcons.refresh,
-                label: netBlockReason(l, netBlock) ?? l.deskOvRefresh,
+                label: netBlock == NetBlock.killSwitch ? l.recheckOffKill : (netBlockReason(l, netBlock) ?? l.deskOvRefresh),
                 onPressed: netBlock == NetBlock.none ? _refresh : null,
               ),
       ],
@@ -215,8 +259,12 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
               asOfBlock: syncing ? _walletTip : null,
               sendBlocked: syncing || nodeDown || demo == OverviewDemo.nodeProblem,
               nodeAnswers: !(nodeDown || demo == OverviewDemo.nodeProblem),
+              shallow: shallow,
+              casual: lv.casualWords,
             ),
           ),
+          // A payment in progress, at every level: its steps live.
+          if (txs != null) _InFlight(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onMore: () => nav.go(DeskRoute.activity, const ActivityArgs(pending: true))),
           SizedBox(height: Sp.x2),
           // While the restore scan runs, Recent activity shows what it finds, never "No
           // transactions yet".
@@ -225,6 +273,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           const OverviewInvoicesCard(),
         ],
       ),
+    ),
     );
   }
 }
@@ -298,34 +347,31 @@ class _SyncNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final ts = context.ts;
     final l = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ENotice(
-          tone: ETone.info,
-          title: l.deskOvSyncTitle((part * 100).round()),
-          text: l.deskOvSyncText,
-        ),
-        SizedBox(height: Sp.x2),
-        Semantics(
-          label: l.deskOvSyncProgress,
-          value: '${(part * 100).round()}%',
-          child: EProgress(value: part),
-        ),
-        SizedBox(height: Sp.x1),
-        Text(l.deskOvSyncOfChain((part * 100).round()), style: ts.caption),
-      ],
+    // The bar and its caption inside the notice, under the text.
+    return ENotice(
+      tone: ETone.info,
+      title: l.deskOvSyncTitle((part * 100).round()),
+      text: l.deskOvSyncText,
+      below: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: l.deskOvSyncProgress,
+            value: percentText(l, part * 100),
+            child: EProgress(value: part),
+          ),
+          SizedBox(height: Sp.x1),
+          Text(l.deskOvSyncOfChain((part * 100).round()), style: ts.caption, textAlign: TextAlign.end),
+        ],
+      ),
     );
   }
 }
 
 String _group(AppLocalizations l, int n) => localInt(l, n);
 
-/// The decimals [nano] needs, trailing zeros dropped.
-int _decimalsOf(int nano) => (nano.abs() % nanoPerEpic).toString().padLeft(8, '0').replaceFirst(RegExp(r'0+$'), '').length;
-
 class _BalancePanel extends ConsumerWidget {
-  const _BalancePanel({required this.balance, required this.empty, required this.hidden, this.updating = false, this.asOfBlock, this.sendBlocked = false, this.nodeAnswers = true, this.offline = false});
+  const _BalancePanel({required this.balance, required this.empty, required this.hidden, this.updating = false, this.asOfBlock, this.sendBlocked = false, this.nodeAnswers = true, this.offline = false, this.shallow = false, this.casual = false});
 
   final Balance? balance;
   final bool empty;
@@ -344,6 +390,12 @@ class _BalancePanel extends ConsumerWidget {
   /// Offline mode: the amounts are the last known ones, marked as such.
   final bool offline;
 
+  /// Shallow: one number and one sentence, no tiles, no fiat line.
+  final bool shallow;
+
+  /// Deeper: the tiles in casual words.
+  final bool casual;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.dc;
@@ -351,6 +403,13 @@ class _BalancePanel extends ConsumerWidget {
     final l = context.l10n;
     final nav = ref.read(deskNavProvider.notifier);
     final b = balance;
+    // The price as the phone has it (price.dart), only while settings.toml's `[online] price` is
+    // on. Off in Node only and Kill switch: the figure is hidden, never a stale one.
+    final price = b == null || empty || NetGate.restricted || !ref.watch(hostSettingsProvider.select((h) => h.priceEnabled))
+        ? null
+        : ref.watch(priceProvider).value;
+    // The currency the price is in (main_desktop.dart sets it).
+    final currency = ref.watch(fiatChoiceProvider).value?.currency ?? '';
     // What senders report posted leaves Awaiting finalization for its own line, named as its
     // rows are; it is still not in a block, so not in Total.
     final txs = ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[];
@@ -404,19 +463,21 @@ class _BalancePanel extends ConsumerWidget {
                         Text(l.deskOvAvailable, style: ts.bodyDim.copyWith(fontWeight: FontWeight.w500)),
                         if (asOfBlock != null) EBadge(l.deskOvAsOfBlock(_group(l, asOfBlock!)), tone: ETone.warn),
                         if (updating && asOfBlock == null) const _UpdatingTag(),
-                        if (offline) EBadge(l.deskRailOffline, key: const ValueKey('overview-offline')),
+                        if (offline) EBadge(l.lastKnownCaption, key: const ValueKey('overview-offline')),
                       ],
                     ),
                     SizedBox(height: 6.u),
                     amount,
                     SizedBox(height: 6.u),
                     if (empty)
-                      Text(l.deskOvEmptyHint, style: ts.bodyDim)
-                    else if (DeskFeatures.fiatPrice && b != null)
+                      Text(shallow ? l.deskLvPayHeroNothing : l.deskOvEmptyHint, style: ts.bodyDim)
+                    else if (shallow)
+                      _HeroSentence(txs: txs, hidden: hidden)
+                    else if (price != null && b != null)
                       Text.rich(
                         TextSpan(
                           children: [
-                            TextSpan(text: hidden ? '≈ \$•••' : '≈ \$${(b.total / nanoPerEpic * _usdPerEpic).toStringAsFixed(2)}'), // l10n-ok: the dollar sign and digits
+                            TextSpan(text: hidden ? '≈ ••• ${currency.toUpperCase()}' : '≈ ${localDigits(l, fiatText(BigInt.from(b.total), price, currency))}'), // l10n-ok: digits and the currency code
                             TextSpan(
                               text: l.deskOvFiatNote,
                               style: TextStyle(color: c.faint),
@@ -448,21 +509,24 @@ class _BalancePanel extends ConsumerWidget {
               },
             ),
           ),
-          SizedBox(height: Sp.x5),
-          Divider(height: 1, color: c.line),
+          SizedBox(height: shallow ? Sp.x6 : Sp.x5),
+          if (!shallow) Divider(height: 1, color: c.line),
+          if (!shallow)
           LayoutBuilder(
             builder: (context, box) {
               // The phone's order; Available to spend is the big figure above.
               final items = <(String, int?, Widget?)>[
-                (l.deskOvBreakConfirming, b?.awaitingConfirmation, ERing(confirmations: 1, needed: deskMinConfirmations(ref), size: Ctl.iconSm)),
-                if (b == null || b.immature > 0) (l.deskOvBreakImmature, b?.immature, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
-                (l.deskOvBreakAwaiting, b == null ? null : b.awaitingFinalization - own - posted, Icon(EIcons.pencil, size: Ctl.iconSm, color: c.dim)),
+                (casual ? l.deskLvPayTileConfirming : l.deskOvBreakConfirming, b?.awaitingConfirmation, ERing(confirmations: 1, needed: deskMinConfirmations(ref), size: Ctl.iconSm)),
+                // Loading draws the tiles most wallets have: no Immature (a miner's tile).
+                if (b != null && b.immature > 0) (casual ? l.deskLvPayTileMining : l.deskOvBreakImmature, b.immature, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
+                (casual ? l.deskLvPayTileAwaiting : l.deskOvBreakAwaiting, b == null ? null : b.awaitingFinalization - own - posted, Icon(EIcons.pencil, size: Ctl.iconSm, color: c.dim)),
                 if (posted > 0) (l.deskTxStatusSenderPosted, posted, Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim)),
-                (l.deskOvBreakLocked, b?.locked, Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim)),
+                (casual ? l.deskLvPayTileLocked : l.deskOvBreakLocked, b?.locked, Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim)),
                 (l.deskOvBreakTotal, b?.total, Icon(EIcons.wallet, size: Ctl.iconSm, color: c.dim)),
               ];
-              // One precision for every tile: the most any of them needs, never under 4.
-              final decimals = [for (final it in items) if (it.$2 != null) _decimalsOf(it.$2!)].fold(4, (a, d) => d > a ? d : a);
+              // One precision for every tile, the row surface as the phone's tiles:
+              // never computed from the data; the exact value is each tile's tooltip.
+              const surface = AmountSurface.row;
               // One row when it fits; else rows of three (two for four tiles), the last row's
               // tiles stretching, so no tile is left alone beside an empty cell.
               final perRow = box.maxWidth >= items.length * 180.u ? items.length : (items.length == 4 ? 2 : 3);
@@ -481,9 +545,10 @@ class _BalancePanel extends ConsumerWidget {
                                 label: it.$1,
                                 nano: it.$2,
                                 lead: it.$3,
-                                decimals: decimals,
+                                surface: surface,
                                 width: box.maxWidth / row.length,
                                 dim: updating,
+                                hidden: hidden,
                                 first: i == 0,
                                 right: i < row.length - 1,
                                 bottom: r < rows.length - 1,
@@ -509,7 +574,7 @@ class _UpdatingTag extends StatelessWidget {
   Widget build(BuildContext context) => EBadge(context.l10n.deskOvUpdating, busy: true, liveRegion: true);
 }
 
-/// The balance in Montserrat 44: whole part bright, the four decimals ([displayEpic], the one
+/// The balance in Montserrat 44: whole part bright, the four decimals ([AmountSurface.hero], the one
 /// display rule) dim, unit in mono. A hover shows the exact amount.
 class _BigAmount extends StatelessWidget {
   const _BigAmount({required this.nano, required this.hidden, this.dim = false});
@@ -523,7 +588,7 @@ class _BigAmount extends StatelessWidget {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    final canonical = displayEpic(BigInt.from(nano));
+    final canonical = surfaceEpic(BigInt.from(nano), AmountSurface.hero);
     final dot = canonical.indexOf('.');
     final whole = localDigits(l, dot < 0 ? canonical : canonical.substring(0, dot));
     final frac = dot < 0 ? '' : localDigits(l, canonical.substring(dot));
@@ -533,7 +598,7 @@ class _BigAmount extends StatelessWidget {
         final base = ts.display.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
         final unitStyle = ts.mono(size: Fs.md, weight: FontWeight.w500);
         final unitPainter = TextPainter(
-          text: TextSpan(text: 'EPIC', style: unitStyle),
+          text: TextSpan(text: epicUnit, style: unitStyle),
           textDirection: TextDirection.ltr,
           textScaler: MediaQuery.textScalerOf(context),
         )..layout();
@@ -576,18 +641,23 @@ class _BigAmount extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
+                  // Past the least size the figure scales down rather than cut to an
+                  // ellipsis: a clipped balance reads as a different number.
                   Flexible(
-                    child: Text.rich(
-                      TextSpan(children: spans),
-                      style: style,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text.rich(
+                        TextSpan(children: spans),
+                        style: style,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
                     ),
                   ),
                   SizedBox(width: 10.u),
                   Text(
-                    'EPIC',
+                    epicUnit,
                     style: ts.mono(size: Fs.md, color: c.dim, weight: FontWeight.w500),
                   ),
                 ],
@@ -631,11 +701,15 @@ class _Break extends StatelessWidget {
     this.right = false,
     this.bottom = false,
     this.dim = false,
-    this.decimals = 4,
+    this.surface = AmountSurface.row,
+    this.hidden = false,
   });
 
-  /// Decimals shown: the same in every tile of the row.
-  final int decimals;
+  /// Where the amounts sit, so their decimals: the same in every tile of the row.
+  final AmountSurface surface;
+
+  /// Amounts hidden: no exact value in the tooltip.
+  final bool hidden;
 
   /// The cell's width, for fitting the amount.
   final double width;
@@ -676,12 +750,17 @@ class _Break extends StatelessWidget {
             padding: EdgeInsets.only(top: Sp.x1),
             child: nano == null
               ? _Skeleton(width: 90.u, height: 16.u)
-              : FitMoney(
-                  nano!,
-                  decimals: decimals,
-                  sizes: const [Fs.lg, Fs.md, Fs.sm, Fs.xs],
-                  width: width - (first ? Sp.x8 : Sp.x5) - Sp.x5,
-                  color: zero || dim ? c.faint : c.text,
+              : exactAmountTip(
+                  context,
+                  BigInt.from(nano!),
+                  hidden: hidden,
+                  child: FitMoney(
+                    nano!,
+                    surface: surface,
+                    sizes: const [Fs.lg, Fs.md, Fs.sm, Fs.xs],
+                    width: width - (first ? Sp.x8 : Sp.x5) - Sp.x5,
+                    color: zero || dim ? c.faint : c.text,
+                  ),
                 ),
           ),
         ],
@@ -754,9 +833,12 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Recent extends StatelessWidget {
-  const _Recent({required this.txs, required this.onOpen, required this.onAll});
+  const _Recent({required this.txs, required this.onOpen, required this.onAll, this.shallow = false});
 
   final List<Tx>? txs;
+
+  /// Shallow: no mining rows, and an empty state that is only its title.
+  final bool shallow;
   final ValueChanged<Tx> onOpen;
   final VoidCallback onAll;
 
@@ -781,32 +863,39 @@ class _Recent extends StatelessWidget {
     } else if (list.isEmpty) {
       body = Builder(
         builder: (context) => Consumer(
-          builder: (context, ref, _) => EEmpty(
-            icon: EIcons.receive,
-            title: l.deskOvEmptyTitle,
-            text: l.deskOvEmptyText(deskMinConfirmations(ref)),
-            actions: [
-              EButton.primary(label: l.deskOvShowAddress, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.receive)),
-              EButton.ghost(label: l.deskOvReceiveFile, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.importTx)),
-            ],
-          ),
+          builder: (context, ref, _) => shallow
+              ? EEmpty(icon: EIcons.receive, title: l.deskOvEmptyTitle)
+              : EEmpty(
+                  icon: EIcons.receive,
+                  title: l.deskOvEmptyTitle,
+                  text: l.deskOvEmptyText(deskMinConfirmations(ref)),
+                  actions: [
+                    // The hero's Receive EPIC is the primary: one per screen.
+                    EButton(label: l.deskOvShowAddress, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.receive)),
+                    EButton.ghost(label: l.deskOvReceiveFile, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.importTx)),
+                  ],
+                ),
         ),
       );
     } else {
       body = Column(
         children: [
-          for (final (i, t) in list.take(5).indexed) ...[if (i > 0) Divider(height: 1, color: c.line), TxRow(tx: t, compact: true, onTap: () => onOpen(t))],
+          for (final (i, t) in (shallow ? list.where((t) => !t.immature) : list).take(recentActivityCount).indexed) ...[if (i > 0) Divider(height: 1, color: c.line), TxRow(tx: t, compact: true, onTap: () => onOpen(t))],
         ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ESectionHead(
-          l.deskOvRecent,
-          top: Sp.x6,
-          trailing: list == null || list.isEmpty ? null : ELink(label: l.deskOvViewAll(list.length), onPressed: onAll),
-        ),
+        // No title over the empty state: it comes back with the first payment.
+        if (list != null && list.isEmpty)
+          SizedBox(height: Sp.x6)
+        else
+          ESectionHead(
+            l.deskOvRecent,
+            top: Sp.x6,
+            trailing: list == null || !showViewAll(list.length) ? null : ELink(label: l.deskOvViewAll(list.length), onPressed: onAll),
+          ),
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -819,6 +908,260 @@ class _Recent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shallow's one sentence under the balance: what is moving, in two parts at most ("+12.5000
+/// arriving from Bob · 25.0000 on hold until Alice signs"). Nothing when nothing moves.
+class _HeroSentence extends StatelessWidget {
+  const _HeroSentence({required this.txs, required this.hidden});
+
+  final List<Tx> txs;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    final arriving = [for (final t in txs) if (t.incoming && payInFlight(t)) t];
+    final held = [for (final t in txs) if (!t.incoming && t.state == TxState.waitingRecipient && !t.notPosted && payInFlight(t)) t];
+    String money(List<Tx> of) => hidden ? '••••••' : formatEpicL(l, of.fold<int>(0, (sum, t) => sum + t.amount));
+    final parts = <(IconData, Color, String)>[
+      if (arriving.isNotEmpty)
+        (
+          EIcons.clock,
+          c.info,
+          arriving.length == 1 && arriving.first.contactName != null ? l.deskLvPayHeroArriving(money(arriving), arriving.first.contactName!) : l.deskLvPayHeroArrivingMany(money(arriving)),
+        ),
+      if (held.isNotEmpty)
+        (
+          EIcons.lock,
+          c.dim,
+          held.length == 1 && held.first.contactName != null ? l.deskLvPayHeroHold(money(held), held.first.contactName!) : l.deskLvPayHeroHoldMany(money(held)),
+        ),
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      key: const ValueKey('overview-hero-sentence'),
+      spacing: Sp.x2,
+      runSpacing: Sp.x1,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (i, (icon, color, text)) in parts.indexed) ...[
+          if (i > 0) Text('·', style: ts.small.copyWith(color: c.faint)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: Icon(icon, size: Ctl.iconSm, color: color)),
+              SizedBox(width: Sp.x1),
+              Flexible(child: Text(text, style: ts.small.copyWith(color: color))),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The payments under way, above Recent activity at every level: the newest as a card with
+/// its live steps ("On its way to Alice"), the next three as one line each in a box under it,
+/// then "N more · View" (Activity, Pending) for the rest.
+class _InFlight extends ConsumerWidget {
+  const _InFlight({required this.txs, required this.onOpen, required this.onMore});
+
+  final List<Tx> txs;
+  final ValueChanged<Tx> onOpen;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final live = txs.where(payInFlight).toList();
+    if (live.isEmpty) return const SizedBox.shrink();
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    final technical = ref.watch(deskLevelFeaturesProvider.select((f) => f.wording)) == LevelWording.technical;
+    final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
+    final t = live.first;
+    final rows = live.skip(1).take(3).toList();
+    final more = live.length - 1 - rows.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: Sp.x4),
+          child: _AccentBox(
+            key: ValueKey('overview-inflight-${t.id}'),
+            child: Semantics(
+              button: true,
+              onTap: () => onOpen(t),
+              child: EInkWell(
+                onTap: () => onOpen(t),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          ExcludeSemantics(child: TxIcon(t)),
+                          SizedBox(width: Sp.x4),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_inFlightTitle(l, t, technical), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.strong),
+                                Text(
+                                  l.deskLvPayStartedAt(hidden ? '••••••' : formatEpicL(l, t.amount), timeOf(t)),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ts.small,
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: Sp.x4),
+                          ExcludeSemantics(child: TxAmount(t, showFee: false)),
+                        ],
+                      ),
+                      SizedBox(height: Sp.x4),
+                      DeskPaymentSteps(tx: t, dense: true),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (rows.isNotEmpty || more > 0)
+          Padding(
+            padding: EdgeInsets.only(top: Sp.x3),
+            child: _AccentBox(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, r) in rows.indexed) ...[
+                    if (i > 0) Divider(height: 1, color: c.line),
+                    _InFlightRow(key: ValueKey('overview-inflight-row-${r.id}'), tx: r, technical: technical, onOpen: onOpen),
+                  ],
+                  if (more > 0) ...[
+                    if (rows.isNotEmpty) Divider(height: 1, color: c.line),
+                    Padding(
+                      key: const ValueKey('overview-inflight-more'),
+                      padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x2),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(l.deskOvInflightMore(more), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.small.copyWith(color: c.dim)),
+                          ),
+                          SizedBox(width: Sp.x3),
+                          ELink(label: l.deskOvInflightView, onPressed: onMore),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The box of a payment under way: s1 fill, line border and the info bar at the start. The bar is
+/// drawn under the content, not laid out beside it: the steps measure their own width (no
+/// intrinsic sizes here).
+class _AccentBox extends StatelessWidget {
+  const _AccentBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: c.s1,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(Rad.sm),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(width: 3, child: ColoredBox(color: c.info, child: const SizedBox.expand())),
+            ),
+          ),
+          Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// A payment under way on one line: who, the step it is at in words, the five steps as dots
+/// (dropped when the row is narrow), the amount.
+class _InFlightRow extends ConsumerWidget {
+  const _InFlightRow({super.key, required this.tx, required this.technical, required this.onOpen});
+
+  final Tx tx;
+  final bool technical;
+  final ValueChanged<Tx> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    final style = ref.watch(deskLevelFeaturesProvider.select((f) => f.timeline));
+    final steps = payStepList(l, tx, style, name: deskTxMailboxName(ref, tx, any: true) ?? tx.contactName);
+    final title = _inFlightTitle(l, tx, technical);
+    final step = payStepNowText(steps);
+    return Semantics(
+      button: true,
+      label: '$title, $step',
+      excludeSemantics: true,
+      onTap: () => onOpen(tx),
+      child: EInkWell(
+        onTap: () => onOpen(tx),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x2),
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                TxIcon(tx, size: 28.u),
+                SizedBox(width: Sp.x3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.strong),
+                      Text(step, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.small.copyWith(color: c.info)),
+                    ],
+                  ),
+                ),
+                if (box.maxWidth >= Lay.sm) ...[SizedBox(width: Sp.x4), PayStepDots(steps)],
+                SizedBox(width: Sp.x4),
+                TxAmount(tx, showFee: false),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "On its way to Alice" (Deep end: "Sending to Alice"); a payment coming in reads "Arriving
+/// from Bob". The Deep end names an address when no contact does.
+String _inFlightTitle(AppLocalizations l, Tx t, bool technical) {
+  final name = t.contactName ?? (technical ? whoOf(l, t) : null);
+  if (t.incoming) return name == null ? l.lvPayArriving : l.deskLvPayArrivingFrom(name);
+  if (name == null) return l.lvPayOnItsWay;
+  return technical ? l.deskLvPaySendingTo(name) : l.deskLvPayOnItsWayTo(name);
 }
 
 class _PendingFiles extends ConsumerWidget {

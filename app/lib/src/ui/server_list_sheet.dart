@@ -9,6 +9,8 @@
 /// operator's icon from the monitor, else initials, and the health as a dot.
 library;
 
+import 'app_dialog.dart';
+import 'phone_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -17,8 +19,10 @@ import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state_language.dart' show ShownState, serverHealthState;
 import '../connection_state.dart' show walletStatusProvider;
 import '../errors.dart';
+import '../text_join.dart';
 import '../l10n.dart';
 import '../network.dart';
 import '../node_failover_phone.dart';
@@ -38,19 +42,21 @@ import '../node/node_info_types.dart' show NodeInfo, NodeHead;
 import '../node/node_info_provider.dart' if (dart.library.js_interop) '../node/node_info_provider_web.dart' show nodeInfoProvider;
 import '../net/tor_net.dart' show isLoopbackUrl;
 import '../tor_routes.dart' show TorRoute, torSkipsLocalNode;
+import 'address_view.dart' show HostText;
 import 'badge.dart';
 import 'common.dart' show groupDigits;
 import 'help_screen.dart' show HelpButton, HelpId;
+import 'levels/relay_down.dart' show relayMovedNoticeTag, showNewAddress;
 import 'notices.dart';
 import 'server_picker.dart'
     show localNodeStatusProvider, networkStatusProvider, publicNodeStatusProvider, relaunchAfterSwitch;
 import 'server_tile.dart';
 import 'status.dart' hide NodeStatus;
 import 'relay_blocked.dart';
-import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart' show TorWayLine;
 import '../settings_file/status_site.dart' show statusSiteHost;
+import 'inline_button.dart';
 
 // The sheet.
 
@@ -60,12 +66,7 @@ Future<void> showNodeListSheet(BuildContext context) => _show(context, ServerKin
 /// Opens the Epicbox list over the current screen.
 Future<void> showEpicboxListSheet(BuildContext context) => _show(context, ServerKind.relay);
 
-/// Opens the Epicbox list over the current screen as a set to choose from ([RelaySelection]):
-/// Connection servers, the linked devices' Servers.
-Future<void> showRelaySelectionSheet(BuildContext context, {required RelaySelection selection}) =>
-    _show(context, ServerKind.relay, selection: selection);
-
-Future<void> _show(BuildContext context, ServerKind kind, {RelaySelection? selection}) => showModalBottomSheet<void>(
+Future<void> _show(BuildContext context, ServerKind kind) => showPhoneSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -79,7 +80,7 @@ Future<void> _show(BuildContext context, ServerKind kind, {RelaySelection? selec
       minChildSize: 0.5,
       maxChildSize: 1,
       builder: (context, scroll) =>
-          ServerListSheet(kind: kind, scrollController: scroll, sheetController: sheet, selection: selection),
+          ServerListSheet(kind: kind, scrollController: scroll, sheetController: sheet),
     );
   },
 );
@@ -202,6 +203,17 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// Whether a switch is running.
   bool _busy = false;
 
+  /// The server a switch is going to while it runs, then until [_connectedTimer] ends: its row
+  /// says Connecting…, then Connected.
+  String? _switching;
+  bool _connected = false;
+  Timer? _connectedTimer;
+
+  /// The last status the directory gave each server: a refresh or a switch that empties the
+  /// directory's answer keeps the dots as they were.
+  final Map<String, RelayStatus> _lastRelay = {};
+  final Map<String, NodeStatus> _lastNode = {};
+
   /// Whether the typed server is being tested before it joins the list.
   bool _adding = false;
 
@@ -251,6 +263,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   @override
   void dispose() {
     _lineTimer?.cancel();
+    _connectedTimer?.cancel();
     _field.dispose();
     _focus.dispose();
     super.dispose();
@@ -315,26 +328,17 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
     if (_node) return _switchTo(value, choice);
     final l = context.l10n;
     final host = serverHost(value);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: _FitTitle(l.slSwitchTitle(host)),
-        content: Text(l.slSwitchBody),
-        actions: [
-          TextButton(
-            key: serverListCancelKey,
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            key: serverListSwitchKey,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.slSwitch),
-          ),
-        ],
-      ),
+    final sure = await confirmAppDialog(
+      context,
+      title: l.slSwitchTitle(host),
+      icon: _node ? EpicGlyphs.node : MethodIcons.epicbox,
+      description: l.slSwitchBody,
+      cancelLabel: l.commonCancel,
+      confirmLabel: l.slSwitch,
+      cancelKey: serverListCancelKey,
+      confirmKey: serverListSwitchKey,
     );
-    if (sure == true && mounted) await _switchTo(value, choice);
+    if (sure && mounted) await _switchTo(value, choice);
   }
 
   /// Done on the field: a listed address is picked, anything else goes to [_add], which says
@@ -353,21 +357,16 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// A plain-http node at a shared (CGNAT) address may be the user's tailnet or the provider's
   /// network, which cannot be told apart: a dialog asks before it is used.
   Future<bool> _plainHttpAgreed(String value) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final l = context.l10n;
-        return AlertDialog(
-          title: Text(l.slPlainHttpTitle),
-          content: Text(l.slPlainHttpBody(Uri.tryParse(value)?.authority ?? value)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.slPlainHttpUse)),
-          ],
-        );
-      },
+    final l = context.l10n;
+    return confirmAppDialog(
+      context,
+      title: l.slPlainHttpTitle,
+      icon: Icons.lan_outlined,
+      tone: DialogTone.warn,
+      description: l.slPlainHttpBody(Uri.tryParse(value)?.authority ?? value),
+      cancelLabel: l.commonCancel,
+      confirmLabel: l.slPlainHttpUse,
     );
-    return sure == true;
   }
 
   /// Add: a typed text that is no address is answered under the field; an address is tested
@@ -556,27 +555,70 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   }
 
   Future<void> _switchTo(String value, NetworkChoice choice) async {
-    setState(() => _busy = true);
+    _connectedTimer?.cancel();
+    setState(() {
+      _busy = true;
+      _switching = value;
+      _connected = false;
+    });
     try {
       final nodeUrl = _node ? value : choice.nodeUrl;
       final relay = _node ? choice.relay : EpicboxRelay.parse(value);
       if (relay == null) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _switching = null;
+        });
         return;
       }
       final live = await widget.liveSwitch(ref, nodeUrl: nodeUrl, relay: relay);
       if (!mounted) return;
       if (live) {
         _field.clear();
-        setState(() => _busy = false);
-        _say(context.l10n.serverSwitched(serverHost(value)));
+        setState(() {
+          _busy = false;
+          _connected = true;
+        });
+        _connectedTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) {
+            setState(() {
+              _switching = null;
+              _connected = false;
+            });
+          }
+        });
+        if (_node) {
+          _say(context.l10n.serverSwitched(serverHost(value)));
+        } else {
+          // The address changed with the server: the notice the other moves give, with Show.
+          final l = context.l10n;
+          ref
+              .read(noticeProvider.notifier)
+              .show(
+                l.lvShellSwitchedNotice(serverHost(value)),
+                level: NoticeLevel.success,
+                tag: relayMovedNoticeTag,
+                action: NoticeAction(
+                  l.lvShellShowNewAddress,
+                  () => showNewAddress(ref),
+                ),
+              );
+        }
         return;
       }
       widget.afterSave(context);
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _switching = null;
+        });
+      }
     } catch (error) {
       if (mounted) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _switching = null;
+        });
         _say(describeError(context.l10n, error), note: true);
       }
     }
@@ -602,9 +644,14 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
             final p = public.where((n) => _same(n.url, v)).firstOrNull;
             // A local node is asked from this phone; the monitor cannot reach it.
             final local = isLocalNodeUrl(v);
-            final s = local
+            var s = local
                 ? ref.watch(localNodeStatusProvider((url: v, preset: preset))).value
                 : p?.status ?? nodeStatusFor(nodes.value ?? const [], v);
+            if (s != null) {
+              _lastNode[v] = s;
+            } else {
+              s = _lastNode[v];
+            }
             // The user's own node: "Your node · home network" where a public node names its operator.
             final operator = local ? ownNodeLabel(context.l10n, nodeClassOf(v)) : operatorFor(ServerKind.node, v, listed: s?.operator);
             return _Entry(
@@ -614,7 +661,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
               tileName: s?.operator ?? operator,
               node: s,
               icon: serverIconFor(s?.icon, s?.operator ?? operator, known),
-              directoryAnswered: !local && nodes is AsyncData,
+              directoryAnswered: !local && (nodes is AsyncData || s != null),
               local: local,
             );
           }(),
@@ -626,15 +673,21 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
         () {
           final relay = EpicboxRelay.parse(v);
           final p = relay == null ? null : public.where((r) => r.relay == relay).firstOrNull;
-          final operator = operatorFor(ServerKind.relay, v, listed: p?.status?.operator);
+          var status = p?.status;
+          if (status != null) {
+            _lastRelay[v] = status;
+          } else {
+            status = _lastRelay[v];
+          }
+          final operator = operatorFor(ServerKind.relay, v, listed: status?.operator);
           return _Entry(
             value: v,
             host: v,
             operator: operator,
-            tileName: p?.status?.operator ?? operator,
-            relay: p?.status,
-            icon: serverIconFor(p?.status?.icon, p?.status?.operator ?? operator, known),
-            directoryAnswered: relays is AsyncData,
+            tileName: status?.operator ?? operator,
+            relay: status,
+            icon: serverIconFor(status?.icon, status?.operator ?? operator, known),
+            directoryAnswered: relays is AsyncData || status != null,
           );
         }(),
     ];
@@ -772,8 +825,8 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
             hintMaxLines: 1,
             helperText: helper,
             helperMaxLines: 2,
-            helperStyle: _fieldError != null ? TextStyle(color: t.risk) : null,
             border: const OutlineInputBorder(),
+            helperStyle: _fieldError != null ? TextStyle(color: t.risk) : null,
             prefixIcon: Icon(
               filtering ? Icons.search : (_node ? EpicGlyphs.node : EpicGlyphs.epicbox),
               size: 20,
@@ -819,19 +872,9 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
                     if (_node)
                       _CurrentNodeFacts(choice: choice)
                     else
-                      EdgeCard(
-                        edge: t.warn,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.warning_amber_rounded, size: 20, color: t.warn),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(l.slRelayWarning)),
-                            ],
-                          ),
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(l.slRelayWarning, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim)),
                       ),
                     if (!nodeLocal) ...[
                       const SizedBox(height: 8),
@@ -860,6 +903,9 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
               ? _sel!.defaults.any((d) => _same(d, e.value))
               : !_node && EpicboxRelay.parse(e.value) == EpicboxRelay.parse(shippedHostSettings.epicboxUse),
           addedByYou: listState?.isAddedByUser(widget.kind, e.value) ?? false,
+          connect: _switching != null && _same(e.value, _switching!)
+              ? (_connected ? _Connect.connected : _Connect.connecting)
+              : null,
           current: _sel == null && _same(e.value, current),
           selected: _sel != null ? _isChosen(e.value) : _same(e.value, current),
           check: _sel == null && _same(e.value, current),
@@ -915,6 +961,9 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
 
 // Rows.
 
+/// Where a switch has got to on the row it goes to.
+enum _Connect { connecting, connected }
+
 /// One server: the operator's tile with the health dot, host in mono and its lag, under it
 /// the facts; the check on the selected row and a remove button on every row.
 class _ServerRow extends StatelessWidget {
@@ -924,6 +973,7 @@ class _ServerRow extends StatelessWidget {
     required this.entry,
     required this.isDefault,
     this.addedByYou = false,
+    this.connect,
     required this.current,
     required this.selected,
     required this.check,
@@ -939,6 +989,9 @@ class _ServerRow extends StatelessWidget {
 
   /// The user typed this server in: the "Added by you" badge.
   final bool addedByYou;
+
+  /// This is the server a switch is going to: its line says Connecting…, then Connected.
+  final _Connect? connect;
   final bool current;
   final bool selected;
   final bool check;
@@ -960,12 +1013,8 @@ class _ServerRow extends StatelessWidget {
     final state = e.state;
     final down = state == NodeHealthState.down;
     final unknown = state == null && e.directoryAnswered;
-    final healthWord = switch (state) {
-      NodeHealthState.healthy => l.serverHealthy,
-      NodeHealthState.degraded => l.serverDegraded,
-      NodeHealthState.down => e.local ? l.serverLocalNotReachablePhone : l.serverNotResponding,
-      _ => l.serverHealthNone,
-    };
+    // One word per state (state_language.dart), as the tile's dot.
+    final healthWord = down && e.local ? l.serverLocalNotReachablePhone : serverHealthState(state).word(l);
     final n = e.node;
     final lag = n?.tipLag;
     final tip = down || lag == null
@@ -979,11 +1028,15 @@ class _ServerRow extends StatelessWidget {
           );
     final latency = n?.latencyMs ?? e.relay?.latencyMs;
     final facts = [
-      if (current) l.serverCurrent,
+      if (connect != null)
+        connect == _Connect.connected
+            ? l.netStatusConnected
+            : l.netStatusConnecting
+      else if (current)
+        l.serverCurrent,
       if (tip != null) tip.text,
-      if (state == NodeHealthState.degraded) l.serverDegraded,
       if (down) e.local ? l.serverLocalNotReachablePhone : l.serverNotResponding,
-      if (unknown) l.serverHealthNone,
+      if (unknown) ShownState.unchecked.word(l),
       if (e.operator != null && e.operator!.isNotEmpty) e.operator!,
       if (!down && latency != null) l.serverLatency(groupDigits(l, latency)),
       if (!down && n?.nodeVersion != null && n!.nodeVersion!.isNotEmpty) n.nodeVersion!,
@@ -1032,6 +1085,11 @@ class _ServerRow extends StatelessWidget {
                       icon: e.icon,
                       state: state,
                       dimmed: down,
+                      busyDot: switch (connect) {
+                        _Connect.connecting => t.info,
+                        _Connect.connected => t.ok,
+                        null => null,
+                      },
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1044,17 +1102,9 @@ class _ServerRow extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
+                                  // Shrunk rather than cut: a host is read whole.
                                   Flexible(
-                                    child: Text(
-                                      e.host,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontFamily: t.monoFamily,
-                                        fontSize: 13,
-                                        color: words,
-                                      ),
-                                    ),
+                                    child: HostText(e.host, style: TextStyle(fontSize: 13, color: words)),
                                   ),
                                   if (isDefault) ...[
                                     const SizedBox(width: 8),
@@ -1090,13 +1140,13 @@ class _ServerRow extends StatelessWidget {
                               )
                             : null,
                       ),
-                    // The server in use cannot go: switch first.
+                    // The server in use cannot go: switch first. Its icon shows so.
                     IconButton(
                       key: serverListRemoveKey(e.value),
                       tooltip: current ? l.slSwitchFirst : l.slRemove,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                      icon: Icon(Icons.delete_outline, color: t.dim),
+                      icon: Icon(Icons.delete_outline, color: current ? t.dim.withValues(alpha: 0.4) : t.dim),
                       onPressed: current ? null : onRemove,
                     ),
                   ],
@@ -1212,12 +1262,12 @@ class _ResetRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
+        child: InlineTextButton(
           key: serverListResetKey,
-          style: TextButton.styleFrom(foregroundColor: t.dim, minimumSize: const Size(48, 44)),
+          style: TextButton.styleFrom(foregroundColor: t.dim),
           onPressed: onTap,
           icon: const Icon(Icons.restart_alt, size: 18),
-          label: Text(l.slResetDefaults),
+          child: Text(l.slResetDefaults),
         ),
       ),
     );
@@ -1275,9 +1325,9 @@ class _Facts extends StatelessWidget {
       TextSpan(
         children: [
           for (var i = 0; i < facts.length; i++) ...[
-            if (i > 0) const TextSpan(text: ' · '),
+            if (i > 0) const TextSpan(text: metaSeparator),
             TextSpan(
-              text: facts[i],
+              text: keepWhole(facts[i].trim()),
               style: tip != null && facts[i] == tip!.text
                   ? TextStyle(color: tip!.color, fontFamily: t.monoFamily)
                   : facts[i] == l.serverNotResponding || facts[i] == l.serverLocalNotReachablePhone
@@ -1291,7 +1341,8 @@ class _Facts extends StatelessWidget {
           ],
         ],
       ),
-      maxLines: 1,
+      // Two lines, broken only between facts: "4.1.1" and "40 s ago" stay whole.
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: style,
     );
@@ -1311,6 +1362,7 @@ class ServerTile extends StatelessWidget {
     required this.icon,
     required this.state,
     this.dimmed = false,
+    this.busyDot,
     this.size = 36,
   });
 
@@ -1319,6 +1371,9 @@ class ServerTile extends StatelessWidget {
   final ServerIcon? icon;
   final NodeHealthState? state;
   final bool dimmed;
+
+  /// A colour for the dot while a switch runs, over the health.
+  final Color? busyDot;
   final double size;
 
   @override
@@ -1330,6 +1385,7 @@ class ServerTile extends StatelessWidget {
       icon: icon,
       state: state,
       dimmed: dimmed,
+      dotColor: busyDot,
       size: size,
       radius: t.radiusSmall,
       fontFamily: montserrat,
@@ -1346,6 +1402,7 @@ class ServerTile extends StatelessWidget {
         warn: t.warn,
         risk: t.risk,
         unknown: t.faint,
+        info: t.info,
         ring: Theme.of(context).colorScheme.surface,
       ),
     );
@@ -1591,7 +1648,7 @@ class _CurrentNodeFactsState extends ConsumerState<_CurrentNodeFacts> {
       if (version != null && version.isNotEmpty) (l.serverFactVersion, version),
       if (dirNode?.peers != null) (l.serverFactPeers, groupDigits(l, dirNode!.peers!)),
       if (dirNode?.uptime24h != null)
-        (l.serverFactUptime, '${localDigits(l, (dirNode!.uptime24h! * 100).toStringAsFixed(1))} %'),
+        (l.serverFactUptime, percentText(l, dirNode!.uptime24h! * 100, decimals: 1)),
     ];
     final age = net?.tipAgeSeconds;
     final network = [
@@ -1675,7 +1732,7 @@ class _CurrentNodeFactsState extends ConsumerState<_CurrentNodeFacts> {
           ],
           if (network.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(network.join(' · '), style: small),
+            Text(metaLine(network, whole: true), style: small),
           ],
           if (checked != null)
             Text(l.serverCheckedAt(localClock(l, checked.toLocal()), statusSiteHost), style: small),
@@ -1774,35 +1831,5 @@ extension on _CurrentNodeFactsState {
         ],
       ),
     );
-  }
-}
-
-/// A dialog title that carries a host: the usual title size when every word fits the line,
-/// else the next size down, so a long host never breaks mid-word on a narrow phone. The line
-/// is measured from the screen (an AlertDialog sizes its title intrinsically, so no
-/// LayoutBuilder): the dialog's inset and its title padding, 24 dp each side.
-class _FitTitle extends StatelessWidget {
-  const _FitTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final usual = theme.dialogTheme.titleTextStyle ?? theme.textTheme.headlineSmall!;
-    final sizes = [usual, theme.textTheme.titleLarge!, theme.textTheme.titleMedium!];
-    final longest = text.split(' ').reduce((a, b) => a.length >= b.length ? a : b);
-    final media = MediaQuery.of(context);
-    final line = math.min(media.size.width, 560.0) - 2 * 40 - 2 * 24;
-    final style = sizes.firstWhere((s) {
-      final painter = TextPainter(
-        text: TextSpan(text: longest, style: s),
-        textDirection: Directionality.of(context),
-        textScaler: media.textScaler,
-        maxLines: 1,
-      )..layout();
-      return painter.width <= line;
-    }, orElse: () => sizes.last);
-    return Text(text, style: style);
   }
 }

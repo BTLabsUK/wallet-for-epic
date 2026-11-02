@@ -3,6 +3,7 @@ import 'advanced.dart' show NetworkMode;
 import 'l10n.dart';
 import 'network_gate.dart';
 import 'pairing_text.dart';
+import 'pin_wrap.dart' show PinKeyLost;
 import 'wallet_service.dart';
 
 /// Turns anything thrown by the wallet layer into a sentence for the user, in [l]'s language.
@@ -15,6 +16,7 @@ import 'wallet_service.dart';
 /// fixed history-file messages, and otherwise a translated summary with the core's first line
 /// as detail.
 String describeError(AppLocalizations l, Object error) {
+  if (error is PinKeyLost) return l.errorPinKeyLost;
   if (error is WalletError) {
     return switch (error.kind) {
       WalletErrorKind.invalidMnemonic => l.errorInvalidMnemonic,
@@ -40,6 +42,7 @@ String describeError(AppLocalizations l, Object error) {
       ),
       WalletErrorKind.chainBusy => l.errorChainBusy,
       WalletErrorKind.walletBusy => l.errorWalletBusy,
+      WalletErrorKind.networkOff => l.netBlockKillSwitch,
       // The core's sentence says whether the funds are unlocked now or at the next refresh;
       // the fallback claims neither.
       WalletErrorKind.paymentExpired =>
@@ -71,18 +74,31 @@ String describeError(AppLocalizations l, Object error) {
       // Receive, send or an invoice before the restore's scan from block 0 has finished; Home
       // shows that scan (restore_scan.dart).
       WalletErrorKind.restoreScanRequired => l.errorRestoreScanRequired,
+      // The key check beside the encrypted records did not match: nothing was touched.
+      WalletErrorKind.wrongKey => l.errorStoreWrongKey,
       // Another wallet with this phrase spent the coins; the send is released and a refresh follows.
       WalletErrorKind.inputsSpentElsewhere => l.errorInputsSpentElsewhere,
+      // A late post of a cancelled payment whose coins were moved: the node only says "internal
+      // error", LEPIC tells which coins were gone (a spend back refused is CancelResult.alreadyPaid).
+      WalletErrorKind.inputsSpentByOwnPayment ||
+      WalletErrorKind.peerInputsSpent => l.errorPaymentCancelledCoinsMoved,
       WalletErrorKind.phraseMismatch ||
+      WalletErrorKind.unsupported ||
+      WalletErrorKind.cancelled ||
       WalletErrorKind.other => _withDetail(l.errorOther, error.message),
     };
   }
   if (error is ScanFailed) return _withDetail(l.errorScanFailed, error.detail);
+  // Plain http:// to another device with the Tor switch on: a Tor exit could take it.
+  if (error is PlainHttpOffWithTor) return l.sendPlainHttpOffWithTor;
   // The network mode refused it (network_gate.dart). The Advanced page's own lines say why.
   if (error is NetBlocked) {
-    if (error.notLocal) return l.netOfflineOnlyLocal;
     if (error.epicboxOff) return l.netBlockEpicboxOff;
-    return error.mode == NetworkMode.offline ? l.advHomeOffline : l.advModeTorOnlyLine;
+    return switch (error.mode) {
+      NetworkMode.torOnly => l.advModeTorOnlyLine,
+      NetworkMode.killSwitch => l.netBlockKillSwitch,
+      _ => l.netBlockNodeOnly,
+    };
   }
   if (error is LocalizedFormatException) return error.text(l);
   if (error is FormatException) return error.message;

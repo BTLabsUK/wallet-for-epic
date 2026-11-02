@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // TorWayLine: what a connection does under the Tor switch, in the words the status card and
-// the server lists share: nothing with Tor off, "Over Tor", or "Waiting for Tor" (warn while
+// the server lists share: nothing with Tor off, "Over Tor", or "Waiting for Tor" (in-progress blue while
 // Tor starts, risk with "Tor is not connected" when it failed).
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/tor_routes.dart';
+import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/ui/tor_ui.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -59,12 +60,17 @@ void main() {
     expect(find.byType(Text), findsNothing);
   });
 
-  testWidgets('no Tor in this build: nothing', (tester) async {
+  testWidgets('the switch on without its tor files: blocked, as failed', (tester) async {
     await _pump(
       tester,
       const PhoneTorState(receiving: true, phase: PhoneTorPhase.unavailable),
     );
-    expect(find.byType(Text), findsNothing);
+    if (torBuilt) {
+      final text = tester.widget<Text>(find.text('Waiting for Tor'));
+      expect(text.style?.color, _tokens(tester).risk);
+    } else {
+      expect(find.byType(Text), findsNothing);
+    }
   });
 
   for (final (name, state, word, color, spoken) in [
@@ -72,7 +78,7 @@ void main() {
       'starting',
       const PhoneTorState(receiving: true, phase: PhoneTorPhase.starting),
       'Waiting for Tor',
-      (WalletTokens t) => t.warn,
+      (WalletTokens t) => t.info,
       'Waiting for Tor',
     ),
     (
@@ -121,7 +127,7 @@ void main() {
     await _pump(
       tester,
       const PhoneTorState(receiving: true, phase: PhoneTorPhase.ready),
-      route: TorRoute.httpDirect,
+      route: TorRoute.httpListener,
     );
     expect(find.byType(Text), findsNothing);
   });

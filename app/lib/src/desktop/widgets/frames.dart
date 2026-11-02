@@ -2,11 +2,13 @@
 import 'package:flutter/material.dart';
 
 import '../desk_l10n.dart';
-import '../../ui/theme/brand.dart' show BrandLockup, BrandVariant, EpicMark;
+import '../../ui/theme/brand.dart' show EpicMark;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'keyboard.dart';
+import 'phrase_layout.dart' show EPhraseLayout;
+import 'tip.dart';
 
 /// Content widths for [EPage].
 enum EPageWidth { narrow, mid, full }
@@ -26,9 +28,14 @@ class EPage extends StatelessWidget {
     this.scroll = true,
     this.titleTrailing,
     this.footer,
+    this.fill,
   });
 
   final String title;
+
+  /// Fills the room the scrolling content leaves under it, inside the gutters (a quiet
+  /// graphic). Scrolling pages only; nothing when the content is taller than the page.
+  final Widget? fill;
 
   /// Pinned under the scrolling content, full width (a narrow form's main action).
   final Widget? footer;
@@ -43,8 +50,12 @@ class EPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < Bp.phone;
-    final pad = compact ? Sp.x4 : Sp.x8;
+    // The gutter follows the page's own width: a page beside the sidebar at a 1000 px window
+    // is as narrow as an 800 px one with the rail.
+    return LayoutBuilder(builder: (context, box) => _page(context, MediaQuery.sizeOf(context).width < Bp.phone ? Sp.x4 : (box.maxWidth < Lay.xl ? Sp.x6 : Sp.x8)));
+  }
+
+  Widget _page(BuildContext context, double pad) {
     final maxW = switch (width) {
       EPageWidth.narrow => Ctl.narrow,
       EPageWidth.mid => Ctl.mid,
@@ -83,10 +94,24 @@ class EPage extends StatelessWidget {
             ],
           ),
         ),
+        // A breath between the title row and the content (its first row of tabs or tiles).
         Expanded(
-          child: scroll
-              ? SingleChildScrollView(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: body)
-              : Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: body),
+          child: scroll && fill != null
+              ? CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(pad, Sp.x2, pad, 0),
+                      sliver: SliverToBoxAdapter(child: body),
+                    ),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: fill),
+                    ),
+                  ],
+                )
+              : scroll
+              ? SingleChildScrollView(padding: EdgeInsets.fromLTRB(pad, Sp.x2, pad, pad), child: body)
+              : Padding(padding: EdgeInsets.fromLTRB(pad, Sp.x2, pad, pad), child: body),
         ),
         ?footer,
       ],
@@ -103,8 +128,8 @@ class _BackButton extends StatelessWidget {
   @override
   // Not a Tab stop: Alt+Left and the mouse Back button do the same.
   Widget build(BuildContext context) => ExcludeFocusTraversal(
-    child: Tooltip(
-    message: context.l10n.deskKitBackAlt,
+    child: ETip(
+    context.l10n.deskKitBackAlt,
     child: IconButton(
       onPressed: onBack,
       icon: Icon(EIcons.arrowLeft, size: Ctl.icon, color: context.dc.dim),
@@ -118,17 +143,37 @@ class _BackButton extends StatelessWidget {
   );
 }
 
+/// A window too short for the opening screens' full spacing (under 640 u tall).
+bool isShortWindow(BuildContext context) => MediaQuery.sizeOf(context).height < 640.u;
+
 /// The full-window backdrop of the screens that open the app: a pool of accent light at the
 /// top and a measurement grid fading out.
 class EHeroScreen extends StatelessWidget {
-  const EHeroScreen({super.key, required this.child, this.footer});
+  const EHeroScreen({super.key, required this.child, this.footer, this.topAnchored = false});
 
   final Widget child;
   final Widget? footer;
 
+  /// The content starts at one height from the top whatever its length, instead of being
+  /// centred: for a screen whose states differ in height (Unlock's form, its missing-folder
+  /// notice, its progress), so the tile and the title stay where they were.
+  final bool topAnchored;
+
+  /// Where a [topAnchored] screen's content starts: a tenth of the window, within bounds.
+  static double topInset(BuildContext context) =>
+      isShortWindow(context) ? Sp.x4 : (MediaQuery.sizeOf(context).height * 0.1).clamp(Sp.x8, 120.u);
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
+    final short = isShortWindow(context);
+    final pad = short ? Sp.x4 : Sp.x8;
+    final body = topAnchored
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(pad, topInset(context), pad, pad),
+            child: Align(alignment: Alignment.topCenter, child: child),
+          )
+        : Center(child: Padding(padding: EdgeInsets.all(pad), child: child));
     return ColoredBox(
       color: c.bg,
       child: Stack(
@@ -164,8 +209,8 @@ class EHeroScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    SizedBox(height: footer == null ? 0 : Sp.x10),
-                    Center(child: Padding(padding: EdgeInsets.all(Sp.x8), child: child)),
+                    if (!topAnchored) SizedBox(height: footer == null ? 0 : (short ? Sp.x4 : Sp.x10)),
+                    body,
                     if (footer != null)
                       Padding(
                         padding: EdgeInsets.only(bottom: Sp.x5),
@@ -259,7 +304,7 @@ class EAuthCard extends StatelessWidget {
     this.lead,
     required this.child,
     this.alternatives = const [],
-    this.width = 400,
+    this.width,
     this.icon,
   });
 
@@ -267,29 +312,33 @@ class EAuthCard extends StatelessWidget {
   final String? lead;
   final Widget child;
   final List<Widget> alternatives;
-  final double width;
+
+  /// The card's width; [Max.auth] when null.
+  final double? width;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
+    // A short window keeps the form and its button in view: a smaller tile, tighter gaps.
+    final short = isShortWindow(context);
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: width),
+      constraints: BoxConstraints(maxWidth: width ?? Max.auth),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(child: EGlyphTile(icon: icon)),
-          SizedBox(height: Sp.x5),
+          Center(child: EGlyphTile(icon: icon, size: short ? 48.u : null)),
+          SizedBox(height: short ? Sp.x3 : Sp.x5),
           Semantics(header: true, child: Text(title, style: ts.h1, textAlign: TextAlign.center)),
           if (lead != null) ...[
             SizedBox(height: 6.u),
             Text(lead!, style: ts.bodyDim, textAlign: TextAlign.center),
           ],
-          SizedBox(height: Sp.x6),
+          SizedBox(height: short ? Sp.x4 : Sp.x6),
           Container(
-            padding: EdgeInsets.all(Sp.x8),
+            padding: short ? EdgeInsets.all(Sp.x6) : EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x8),
             decoration: BoxDecoration(
               color: c.s1,
               border: Border.all(color: c.line),
@@ -328,8 +377,20 @@ class EOnbFrame extends StatelessWidget {
     this.lead,
     required this.child,
     this.actions = const [],
+    this.back,
+    this.status,
     this.sideFoot,
+    this.fill = false,
   });
+
+  /// [child] gets the height left under the title instead of scrolling with it, so it can keep
+  /// parts of its own in view ([EPhraseLayout]: only the words scroll). With less room than
+  /// [fillMinHeight] the whole step scrolls as usual.
+  final bool fill;
+
+  /// The room [fill] needs: the title, the phrase step's warning, actions and checkbox, and two
+  /// rows of words.
+  static double get fillMinHeight => 450.u;
 
   /// Under the brand: "New wallet", "Restore", …
   final String sideTitle;
@@ -341,47 +402,83 @@ class EOnbFrame extends StatelessWidget {
   final String? lead;
   final Widget child;
 
-  /// Left to right; put the primary last.
+  /// The right group of the action bar, left to right: secondary actions (Skip, Paste, …), the
+  /// primary last.
   final List<Widget> actions;
+
+  /// The bar's fixed left slot: Back (`backButton`), on every step that has one. Steps without
+  /// Back leave the slot empty, so Skip and the primary never move.
+  final Widget? back;
+
+  /// A short line in the bar, between Back and the actions, set against the actions it explains
+  /// ("Imported 1 of 3", "Reveal the words first").
+  final String? status;
   final Widget? sideFoot;
+
+  bool get _hasBar => actions.isNotEmpty || back != null;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
-    final narrow = MediaQuery.sizeOf(context).width < 760.u;
+    // The step rail beside the form from a window of Lay.xl; below, "Step 2 of 4" above it.
+    final narrow = MediaQuery.sizeOf(context).width < Lay.xl;
     final current = steps.indexWhere((s) => s.current);
+    final pad = EdgeInsets.fromLTRB(narrow ? Sp.x5 : Sp.x12, narrow ? Sp.x6 : Sp.x12, narrow ? Sp.x5 : Sp.x12, Sp.x8);
+    Widget body(Widget content) => Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 600.u),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (narrow && current >= 0) ...[
+              Text(context.l10n.deskKitStepOf(current + 1, steps.length), style: ts.caption),
+              SizedBox(height: Sp.x2),
+            ],
+            heading ?? Semantics(header: true, child: Text(title, style: ts.h1)),
+            if (lead != null) ...[
+              SizedBox(height: Sp.x2),
+              Text(lead!, style: ts.lead),
+            ],
+            SizedBox(height: Sp.x8),
+            content,
+          ],
+        ),
+      ),
+    );
+    final scrolled = SingleChildScrollView(padding: pad, child: body(child));
     final main = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(narrow ? Sp.x5 : Sp.x12, narrow ? Sp.x6 : Sp.x12, narrow ? Sp.x5 : Sp.x12, Sp.x8),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 600.u),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (narrow && current >= 0) ...[
-                      Text(context.l10n.deskKitStepOf(current + 1, steps.length), style: ts.caption),
-                      SizedBox(height: Sp.x2),
-                    ],
-                    heading ?? Semantics(header: true, child: Text(title, style: ts.h1)),
-                    if (lead != null) ...[
-                      SizedBox(height: Sp.x2),
-                      Text(lead!, style: ts.lead),
-                    ],
-                    SizedBox(height: Sp.x8),
-                    child,
-                  ],
+          child: Stack(
+            children: [
+              if (fill)
+                LayoutBuilder(builder: (context, box) => box.maxHeight < fillMinHeight ? scrolled : Padding(padding: pad, child: body(Flexible(child: child))))
+              else
+                scrolled,
+              // Content cut by the footer line fades out over 24 u first, so it reads as
+              // scrollable rather than chopped.
+              if (_hasBar)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: Sp.x6,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.bg.withValues(alpha: 0), c.bg]),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+            ],
           ),
         ),
-        if (actions.isNotEmpty)
+        if (_hasBar)
           Container(
             padding: EdgeInsets.symmetric(horizontal: narrow ? Sp.x5 : Sp.x12, vertical: Sp.x5),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
@@ -389,11 +486,19 @@ class EOnbFrame extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: 600.u),
+                // One bar on every step: Back in the left slot, the status line beside the
+                // actions it explains, then secondary actions and the primary on the right.
                 child: Row(
                   children: [
+                    ?back,
+                    if (back != null) SizedBox(width: Sp.x4),
+                    Expanded(
+                      child: status == null
+                          ? const SizedBox.shrink()
+                          : Text(status!, style: ts.caption, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ),
                     for (var i = 0; i < actions.length; i++) ...[
-                      if (i == actions.length - 1) const Spacer(),
-                      if (i > 0 && i < actions.length - 1) SizedBox(width: Sp.x3),
+                      SizedBox(width: Sp.x3),
                       actions[i],
                     ],
                   ],
@@ -416,22 +521,13 @@ class EOnbFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // The title bar carries the brand: the panel only names the job (New wallet,
+                // Restore, Set a new password), so the logo never shows twice.
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: Sp.x2),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: BrandLockup(variant: BrandVariant.desktop, size: 28.u, textRatio: 0.56),
-                        ),
-                      ),
-                      SizedBox(width: Sp.x3),
-                      // A long title (Set a new password, in German say) ends in an ellipsis
-                      // instead of pushing past the panel.
-                      Flexible(child: Text(sideTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.caption, textAlign: TextAlign.end)),
-                    ],
+                  child: Semantics(
+                    header: true,
+                    child: Text(sideTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts.strong),
                   ),
                 ),
                 SizedBox(height: Sp.x6),

@@ -2,8 +2,7 @@
   "deskSetRescanComplete": "Skanowanie zakończone",
   "deskSetRescanStoppedLine": "Skanowanie zatrzymane",
   "deskSetRescanLog": "Log sprawdzania salda",
-  "deskSetRescanText": "Ponownie czyta łańcuch i odbudowuje saldo. Użyj tego, gdy saldo wygląda na błędne albo wyjścia zostają zablokowane.",
-  "deskSetRescanStartAgain": "Zacznij od nowa",
+  "deskSetRescanText": "Ponownie sprawdza łańcuch pod kątem środków tego portfela. Użyj tego, gdy saldo wygląda na błędne.",
   "deskSetRescanRecheck": "Sprawdź",
   "deskSetRescanRecheckAgain": "Sprawdź ponownie",
   "deskSetRescanFromDate": "Od daty",
@@ -13,7 +12,7 @@
   "deskSetRescanDeleteHint": "Anuluje też niepotwierdzone transakcje i odblokowuje ich wyjścia. Płatność, która jest już w drodze, może się wtedy nie udać.",
   "deskSetRescanScanning": "Skanowanie łańcucha. Portfela można dalej używać; saldo zaktualizuje się po zakończeniu skanowania.",
   "deskSetRescanStopping": "Zatrzymywanie…",
-  "deskSetRescanChecking": "Sprawdzanie… {percent} %",
+  "deskSetRescanChecking": "Sprawdzanie… {percent} %",
   "deskSetRescanFailed": "Skanowanie nie powiodło się",
   "deskSetRescanNoneFound": "Nie znaleziono niepotwierdzonych transakcji.",
   "deskSetRescanCancelled": "Niepotwierdzone transakcje zostały anulowane, a ich wyjścia odblokowane.",
@@ -27,7 +26,7 @@
   "deskSetRescanAfter": "Saldo po",
   "deskSetRescanFound": "Znalezione wyjścia",
   "deskSetRescanRestored": "Przywrócone",
-  "deskSetRescanRevived": "Znów niewydane",
+  "deskSetRescanRevived": "Znów odblokowane",
   "deskSetRescanUnlocked": "Odblokowane",
   "deskSetRescanDeleted": "Usunięte"
 }

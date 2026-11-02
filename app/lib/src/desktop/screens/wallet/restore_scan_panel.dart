@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../l10n.dart' show localInt;
 import '../../widgets/kit.dart';
 
@@ -44,7 +44,7 @@ class _RestoreScanPanelState extends ConsumerState<RestoreScanPanel> {
           tone: ETone.warn,
           icon: EIcons.clock,
           title: l.deskOvRestoreTitle,
-          text: scan.offline ? '${l.deskOvRestoreWaiting} ${l.deskNetOfflineReason}' : l.deskOvRestoreWaiting,
+          text: scan.offline ? '${l.deskOvRestoreWaiting} ${l.netBlockKillSwitch}' : l.deskOvRestoreWaiting,
         );
       case RestoreScanState.failed:
         return ENotice(

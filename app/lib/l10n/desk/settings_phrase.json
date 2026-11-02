@@ -23,7 +23,7 @@
   "@deskSetPhraseWrongPassword": {
     "description": "Settings > Recovery phrase: error under the password field."
   },
-  "deskSetPhraseIntro": "Write the words on paper, in this order. Never type them into a website or a chat.",
+  "deskSetPhraseIntro": "Write these words on paper, in order. They are the only way to restore this wallet.",
   "@deskSetPhraseIntro": {
     "description": "Settings > Recovery phrase: text under the page heading."
   },
@@ -73,7 +73,7 @@
   "@deskSetPhraseBackUp": {
     "description": "Settings > Recovery phrase: title of the warning under the words."
   },
-  "deskSetPhraseBackUpText": "Anyone with these words can take the EPIC. Check that nobody can see the screen.",
+  "deskSetPhraseBackUpText": "Anyone with these words can take the coins. Check that nobody can see the screen.",
   "@deskSetPhraseBackUpText": {
     "description": "Settings > Recovery phrase: text of the warning under the words."
   },

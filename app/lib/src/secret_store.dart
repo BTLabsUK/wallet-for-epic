@@ -14,12 +14,50 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:local_auth_android/local_auth_android.dart' show AndroidAuthMessages;
 
 import 'app_log.dart';
+import 'pin_wrap.dart';
 import 'secret_store_api.dart';
 
 export 'secret_store_api.dart';
+
+/// [KeyWrap] over `PinKeyWrap.kt`. Android only.
+class PlatformKeyWrap implements KeyWrap {
+  const PlatformKeyWrap();
+
+  static const _channel = MethodChannel('epic_wallet/pin_wrap');
+
+  Future<T?> _call<T>(String method, Map<String, Object> args) async {
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on PlatformException catch (error) {
+      if (error.code == 'lost') throw PinKeyLost(error.message ?? 'lost');
+      throw KeyWrapUnavailable(error.message ?? error.code);
+    }
+  }
+
+  @override
+  Future<Map<String, bool>> create(String alias) async {
+    final got = await _call<Map<Object?, Object?>>('create', {'alias': alias});
+    return {for (final e in (got ?? const {}).entries) '${e.key}': e.value == true};
+  }
+
+  @override
+  Future<String> seal(String alias, String name, String text) async =>
+      (await _call<String>('seal', {'alias': alias, 'name': name, 'text': text}))!;
+
+  @override
+  Future<String> open(String alias, String name, String blob) async =>
+      (await _call<String>('open', {'alias': alias, 'name': name, 'blob': blob}))!;
+
+  @override
+  Future<void> delete(String alias) => _call<void>('delete', {'alias': alias});
+
+  @override
+  Future<List<String>> aliases(String prefix) async =>
+      (await _call<List<Object?>>('aliases', {'prefix': prefix}) ?? const [])
+          .cast<String>();
+}
 
 /// Biometric storage. [read] and [write] show the system prompt and throw
 /// [BiometricCancelled] when the user dismisses it or the check fails.
@@ -154,9 +192,9 @@ class PlatformBiometricStore implements BiometricStore {
   /// confirmed prompt answers within moments; one dismissed with "Use PIN" never does.
   static const Duration answerGrace = Duration(seconds: 3);
 
-  Future<T> _guard<T>(Future<T> Function() action) async {
+  Future<T> _guard<T>(Future<T> Function() action, {bool mustPrompt = false}) async {
     try {
-      return await _promptAnswer(action()).timeout(promptLimit);
+      return await _promptAnswer(action(), mustPrompt: mustPrompt).timeout(promptLimit);
     } on TimeoutException {
       logInfo('biometrics', 'not unlocked: no answer');
       throw const BiometricCancelled('no answer');
@@ -171,9 +209,9 @@ class PlatformBiometricStore implements BiometricStore {
 
   /// [call], or [BiometricCancelled] once the app was covered by a prompt, came back to the
   /// front and [answerGrace] passed with no answer: the prompt was dismissed and the store will
-  /// not say so. Covered again meanwhile (the store's own prompt after local_auth's),
-  /// the wait starts over.
-  Future<T> _promptAnswer<T>(Future<T> call) {
+  /// not say so. Covered again meanwhile, the wait starts over. With [mustPrompt], an answer that came while no prompt ever covered
+  /// the app is [BiometricCancelled]: no fresh biometric check unlocked it.
+  Future<T> _promptAnswer<T>(Future<T> call, {bool mustPrompt = false}) {
     final done = Completer<T>();
     Timer? grace;
     var covered = false;
@@ -191,7 +229,13 @@ class PlatformBiometricStore implements BiometricStore {
     });
     WidgetsBinding.instance.addObserver(watch);
     call.then((v) {
-      if (!done.isCompleted) done.complete(v);
+      if (done.isCompleted) return;
+      if (mustPrompt && !covered) {
+        logWarn('biometrics', 'read answered without a prompt; not used');
+        done.completeError(const BiometricCancelled('no prompt'));
+      } else {
+        done.complete(v);
+      }
     }, onError: (Object e, StackTrace st) {
       if (!done.isCompleted) done.completeError(e, st);
     });
@@ -201,39 +245,26 @@ class PlatformBiometricStore implements BiometricStore {
     });
   }
 
-  // flutter_secure_storage 11.2.0 keeps the key it unlocked for the first write of a new
-  // namespace for the rest of the process, so later reads skip the prompt despite
-  // requireBiometricsPerOperation (seen on the API 36 emulator; a cold start prompts every time).
-  // Until the process restarts, reads after a write therefore ask local_auth first.
+  // flutter_secure_storage 11.2.0 kept the key it unlocked for the first write of a new
+  // namespace for the rest of the process, so later reads skipped the prompt despite
+  // requireBiometricsPerOperation: its algorithm migration cached that cipher (seen on the API 36
+  // emulator). Since migrateOnAlgorithmChange is off (above), a new namespace is set up without
+  // a migration and every read and write unlocks the Keystore key behind its own prompt. Should a
+  // later version cache again, a read after a write in this process must still have shown a
+  // prompt ([_promptAnswer]'s mustPrompt), or it is not used and the PIN opens the wallet.
   bool _wroteThisProcess = false;
 
-  /// local_auth's prompt with [prompt]'s words, as the store's own prompt has them (its
-  /// defaults are English).
-  Future<bool> _authenticate() => _auth.authenticate(
-    localizedReason: prompt.subtitle,
-    authMessages: [
-      // No hint line: the reason above already says it, and the prompt hides an empty one.
-      AndroidAuthMessages(signInTitle: prompt.title, signInHint: '', cancelButton: prompt.usePin),
-    ],
-    biometricOnly: true,
-    sensitiveTransaction: false,
+  @override
+  Future<String?> read(String key) => _guard(
+    () => _storage.read(key: key, aOptions: _promptOptions),
+    mustPrompt: _wroteThisProcess,
   );
 
   @override
-  Future<String?> read(String key) => _guard(() async {
-    if (_wroteThisProcess && !await _authenticate()) {
-      throw const BiometricCancelled('dismissed');
-    }
-    return _storage.read(key: key, aOptions: _promptOptions);
-  });
-
-  @override
   Future<void> write(String key, String value) => _guard(() async {
-    // local_auth first: it answers a dismissed prompt, which the store's own prompt does not
-    //. The store then asks once more, for its key.
-    if (!await _authenticate()) {
-      throw const BiometricCancelled('dismissed');
-    }
+    // One prompt, the store's own for its key: a "Use PIN" it never answers is told by
+    // [_promptAnswer], as for a read. A local_auth prompt before it made turning biometrics on
+    // (and creating a wallet with them) ask twice.
     await _storage.write(key: key, value: value, aOptions: _promptOptions);
     _wroteThisProcess = true;
   });

@@ -171,6 +171,11 @@ class DeskStore {
 
   Future<void> writeJson(String key, Object? value) => _secrets.write(key, jsonEncode(value));
 
+  /// The stored text of [key] as it is, for what parses it itself (the update state).
+  Future<String?> readText(String key) => _secrets.read(key);
+
+  Future<void> writeText(String key, String text) => _secrets.write(key, text);
+
   Future<void> delete(String key) => _secrets.delete(key);
 
   Future<DeskSettings> settings() async {
@@ -270,7 +275,6 @@ Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
   'language': s.language,
   'helpLanguage': s.helpLanguage,
   'hideAmounts': s.hideAmounts,
-  'newLookSeen': s.newLookSeen,
   'internetGuideSeen': s.internetGuideSeen,
   'tourSeen': s.tourSeen,
   'importWarningSeen': s.importWarningSeen,
@@ -278,7 +282,7 @@ Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
   'autoLockOn': s.autoLockOn,
   'publicMode': s.publicMode,
   'httpPort': ?s.httpPortChosen,
-  'advanced': s.advanced.toJson(),
+  'advanced': s.advanced.toJson(mode: false),
   'payments': s.payments.toJson(),
   if (s.pairingSeenAs.isNotEmpty) 'pairingSeenAs': s.pairingSeenAs,
   if (s.pairingClipSeen.isNotEmpty) 'pairingClipSeen': s.pairingClipSeen,
@@ -292,7 +296,6 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
   final hide = j['hideAmounts'];
   final language = j['language'];
   final helpLanguage = j['helpLanguage'];
-  final seen = j['newLookSeen'];
   final guide = j['internetGuideSeen'];
   final tour = j['tourSeen'];
   final importWarned = j['importWarningSeen'];
@@ -311,7 +314,6 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
     language: language is String && appLanguages.any((a) => a.code == language) ? language : null,
     helpLanguage: helpLanguage is String && appLanguages.any((a) => a.code == helpLanguage) ? helpLanguage : null,
     hideAmounts: hide is bool ? hide : d.hideAmounts,
-    newLookSeen: seen is bool ? seen : d.newLookSeen,
     internetGuideSeen: guide is bool ? guide : d.internetGuideSeen,
     tourSeen: tour is bool ? tour : d.tourSeen,
     importWarningSeen: importWarned is bool ? importWarned : d.importWarningSeen,
@@ -340,6 +342,10 @@ class DeskBoot {
 
   /// The settings screens' saved choices (`prefs.dart`), as JSON.
   final Map<String, dynamic>? prefs;
+
+  /// These settings with the network mode [mode] (settings.toml's; the store keeps none).
+  DeskBoot withNetworkMode(NetworkMode mode) =>
+      DeskBoot(settings: settings.copyWith(advanced: settings.advanced.withMode(mode)), prefs: prefs);
 
   static Future<DeskBoot> load(DeskStore store) async {
     final prefs = await store.readJson(DeskStore.prefsKey);

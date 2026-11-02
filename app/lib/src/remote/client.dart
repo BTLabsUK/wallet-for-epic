@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../models.dart';
+import '../trust/policy.dart' show PeerCompat;
 import '../pairing_api.dart';
 import '../wallet_service.dart'
     show PinWallet, WalletService, WalletSession, onionAddressFormat;
@@ -464,6 +465,10 @@ class RemoteWalletService implements WalletService {
   bool validateOnionAddress({required String address}) =>
       onionAddressFormat(address);
 
+  /// Not carried over the remote protocol: a remote wallet learns nothing about peers here.
+  @override
+  Future<PeerCompat?> peerCompat(String address) async => null;
+
   @override
   Future<SlateInfo> inspectSlate({required String json}) =>
       _call(ServiceMember.inspectSlate.name, {'json': json}, slateInfoWire);
@@ -558,6 +563,10 @@ class RemoteWalletService implements WalletService {
     'sealedPassword': sealedPassword,
   });
 
+  /// The demo server's wallets are made in this build's format: nothing is ever copied.
+  @override
+  Stream<StoreMigrationProgress> get storeMigrationProgress => const Stream.empty();
+
   @override
   Future<int> pinFailures({required WalletConfig config}) => _call(
     ServiceMember.pinFailures.name,
@@ -626,9 +635,21 @@ class RemoteWalletSession implements WalletSession {
   @override
   void dispose() => _service._notify(SessionMember.dispose.name, handle);
 
+  /// The server's wallets are made encrypted; the server keeps its own book.
+  @override
+  StoreOpenOutcome get storeOpen => StoreOpenOutcome.encrypted;
+
+  @override
+  bool get contactsAvailable => true;
+
   @override
   Future<String> mnemonic({required String password}) =>
       _call(SessionMember.mnemonic, stringWire, {'password': password});
+
+  /// Remote wallets are PIN wallets: they never ask the password again.
+  @override
+  Future<bool> checkPassword({required String password}) async =>
+      throw _notRemote('check password');
 
   @override
   Future<void> changePassword({
@@ -644,6 +665,15 @@ class RemoteWalletSession implements WalletSession {
     required String pin,
     required String sealedPassword,
   }) => _call(SessionMember.mnemonicWithPin, stringWire, {
+    'pin': pin,
+    'sealedPassword': sealedPassword,
+  });
+
+  @override
+  Future<void> checkPin({
+    required String pin,
+    required String sealedPassword,
+  }) => _call(SessionMember.checkPin, voidWire, {
     'pin': pin,
     'sealedPassword': sealedPassword,
   });
@@ -670,6 +700,10 @@ class RemoteWalletSession implements WalletSession {
   Future<void> cancelTransaction({required int txId}) =>
       _call(SessionMember.cancelTransaction, voidWire, {'txId': txId});
 
+  // The wallet behind the service prunes its own rows on its open; nothing to send.
+  @override
+  Future<void> forgetPeers({required Duration olderThan}) async {}
+
   @override
   Future<void> repostTransaction({required String key}) =>
       _call(SessionMember.repostTransaction, voidWire, {'key': key});
@@ -677,6 +711,18 @@ class RemoteWalletSession implements WalletSession {
   @override
   Future<void> resendEpicbox({required String key}) =>
       _call(SessionMember.resendEpicbox, voidWire, {'key': key});
+
+  // The cold flow (Kill switch) is the wallet's own device's: not over the remote link.
+  @override
+  Future<String> finishedPaymentText({required int txId}) async => throw _notRemote('finished payment');
+
+  @override
+  Future<FinishedPayment> inspectFinished(String text) async => throw _notRemote('inspect finished');
+
+  @override
+  Future<void> postFinished(String text) async => throw _notRemote('post finished');
+
+  static WalletError _notRemote(String what) => WalletError(kind: WalletErrorKind.other, message: '$what is not offered remotely');
 
   @override
   Future<void> releaseStuckSend({required String key}) =>
@@ -779,9 +825,6 @@ class RemoteWalletSession implements WalletSession {
   @override
   Future<void> stopHttpListener() async {}
 
-  @override
-  Future<HttpListenerInfo?> httpListenerStatus() async => null;
-
   // Tor runs a process and reaches other computers from the server: not offered here.
   static const WalletError _noTor = WalletError(
     kind: WalletErrorKind.other,
@@ -794,10 +837,16 @@ class RemoteWalletSession implements WalletSession {
   );
 
   @override
-  Future<String> signWithAddressKey(List<int> message) async => throw _noDeviceLink;
+  Future<String> signDeviceLink(List<int> transcript) async => throw _noDeviceLink;
 
   @override
-  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async => false;
+  Future<bool> verifyDeviceLink({required List<int> transcript, required String signature}) async => false;
+
+  @override
+  Stream<UnmatchedNotice> unmatchedNotices() => const Stream.empty();
+
+  @override
+  Future<bool> applyForwardedNotice({required String sender, required String notice}) async => false;
 
   @override
   Future<String> onionAddress() async => throw _noTor;
@@ -811,6 +860,9 @@ class RemoteWalletSession implements WalletSession {
 
   @override
   Future<void> setEpicboxOverTor(bool on) async {}
+
+  @override
+  Future<void> setNodeAndHttpOverTor(bool on) async {}
 
   @override
   Future<void> expectTor() async {}
@@ -1026,6 +1078,11 @@ class RemoteWalletSession implements WalletSession {
   @override
   Set<String> heldOutputs = const {};
 
+  // Nor do they look kernels up over it.
+  @override
+  Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight}) =>
+      Future.error(UnsupportedError('kernelOnChain over the remote wallet'));
+
   @override
   Future<List<WalletOutput>> outputs() =>
       _call(SessionMember.outputs, listOf(walletOutputWire));
@@ -1066,9 +1123,11 @@ class RemoteWalletSession implements WalletSession {
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
+    int outputs = 1,
   }) => _call(SessionMember.spendOutputsToSelf, selfSentTxWire, {
     'commitments': listOf(stringWire).encode(commitments),
     'minimumConfirmations': bigIntWire.encode(minimumConfirmations),
+    'outputs': intWire.encode(outputs),
   });
 
   @override
@@ -1086,8 +1145,8 @@ class RemoteWalletSession implements WalletSession {
   );
 
   @override
-  Future<InvoiceDrainReport> drainInvoices() =>
-      _call(SessionMember.drainInvoices, invoiceDrainReportWire);
+  Future<InvoiceCollectReport> collectInvoices() =>
+      _call(SessionMember.collectInvoices, invoiceCollectReportWire);
 
   @override
   Future<List<PendingInvoice>> pendingInvoices() =>
@@ -1191,19 +1250,14 @@ class RemotePairing implements PairingApi {
   Future<void> removeStray(String id) => _call(SessionMember.pairingRemoveStray, voidWire, {'id': id});
 
   @override
-  Future<PairingRecord> makeInvite({
-    required String name,
-    required Duration expiry,
-    bool words = false,
-    String? label,
-    String? contactId,
-  }) => _call(SessionMember.pairingMakeInvite, pairingRecordWire, {
-    'name': name,
-    'expirySecs': expiry.inSeconds,
-    'words': words,
-    'label': label,
-    'contactId': contactId,
-  });
+  Future<PairingRecord> standingCode({required String name}) => _call(SessionMember.pairingStandingCode, pairingRecordWire, {'name': name});
+
+  @override
+  Future<int> setOwnName(String name) => _call(SessionMember.pairingSetOwnName, intWire, {'name': name});
+
+  @override
+  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId}) =>
+      _call(SessionMember.pairingRequest, pairingRecordWire, {'toAddress': toAddress, 'name': name, 'contactId': contactId});
 
   @override
   Future<void> cancelInvite(String id) => _call(SessionMember.pairingCancelInvite, voidWire, {'id': id});
@@ -1219,8 +1273,22 @@ class RemotePairing implements PairingApi {
       _call(SessionMember.pairingOpenInvite, pairingPreviewWire, {'link': link});
 
   @override
-  Future<PairingInvitePreview> openWords(List<String> words) =>
-      _call(SessionMember.pairingOpenWords, pairingPreviewWire, {'words': words});
+  Future<List<PairRequest>> requests() => _call(SessionMember.pairingRequests, listOf(pairRequestWire));
+
+  @override
+  Future<PairingInvitePreview> openRequest(String requestId) =>
+      _call(SessionMember.pairingOpenRequest, pairingPreviewWire, {'requestId': requestId});
+
+  @override
+  Future<void> dismissRequest(String requestId) => _call(SessionMember.pairingDismissRequest, voidWire, {'requestId': requestId});
+
+  @override
+  Future<void> requestHandledOn(String requestId, String device) =>
+      _call(SessionMember.pairingRequestHandledOn, voidWire, {'requestId': requestId, 'device': device});
+
+  // Linked devices are not offered through the protocol: nothing is passed on to a remote wallet.
+  @override
+  Future<void> takeForwardedRequest(PairRequest request) async {}
 
   @override
   Future<PairingRecord> acceptInvite({
@@ -1244,13 +1312,6 @@ class RemotePairing implements PairingApi {
   Future<PairingRecord> openConfirm(String link) => _call(SessionMember.pairingOpenConfirm, pairingRecordWire, {'link': link});
 
   @override
-  Future<PairingCard> showCard({required String name}) => _call(SessionMember.pairingShowCard, pairingCardWire, {'name': name});
-
-  @override
-  Future<PairingRecord> scanCard({required String cardId, required String text}) =>
-      _call(SessionMember.pairingScanCard, pairingRecordWire, {'cardId': cardId, 'text': text});
-
-  @override
   Future<PairingRecord?> checkWords(String id, PairingCheck check) => _call(
     SessionMember.pairingCheckWords,
     nullable(pairingRecordWire),
@@ -1271,8 +1332,8 @@ class RemotePairing implements PairingApi {
   Future<int> setAllowInvoices(String id, bool on) => _call(SessionMember.pairingSetAllowInvoices, intWire, {'id': id, 'on': on});
 
   @override
-  Future<PairingRecord> attach(String id, String? contactId) =>
-      _call(SessionMember.pairingAttach, pairingRecordWire, {'id': id, 'contactId': contactId});
+  Future<PairingRecord> attach(String id, String? contactId, {String? contactAddress}) =>
+      _call(SessionMember.pairingAttach, pairingRecordWire, {'id': id, 'contactId': contactId, 'contactAddress': contactAddress});
 
   @override
   Future<PairingRecord> resolveKeysChanged(String id, KeysChoice choice) => _call(

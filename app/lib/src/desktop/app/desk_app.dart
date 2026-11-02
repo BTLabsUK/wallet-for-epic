@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'settings_file_watch.dart';
+import '../../invite_links.dart' show inviteInboxProvider;
 import '../../app_info.dart';
 import '../../l10n.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desk_l10n.dart' show deskStrings;
 import '../theme/theme.dart';
+import '../../ui/more_below.dart';
 import '../widgets/kit.dart';
 import 'screens.dart';
 import 'auto_lock.dart';
@@ -32,6 +34,7 @@ class DeskApp extends ConsumerWidget {
     // Theme's 100 % is a 17 px root (6.1.6's MODERN_BASE), the tokens are written for 16.
     deskScale = (deskScales.contains(scale) ? scale : 100) / 100 * deskBase;
     return MaterialApp(
+      scrollBehavior: const MoreBelowScrollBehavior(),
       navigatorKey: deskNavigatorKey,
       navigatorObservers: [ref.watch(deskModalWatchProvider)],
       title: appName,
@@ -87,6 +90,9 @@ class _DeskRootState extends ConsumerState<DeskRoot> {
     if (_started[container] ?? false) return;
     _started[container] = true;
     ref.read(deskProvider.notifier).loadSettings();
+    // Invite links from the command line or the runner wait from the start, not only from the
+    // unlock (the shell routes them: invite_link_gate.dart).
+    ref.read(inviteInboxProvider);
     // Started straight on an in-app page (WFE_DESK_START, the tour): load the mock wallet.
     if (!ref.read(deskNavProvider).route.bare) ref.read(deskProvider.notifier).refresh();
   }

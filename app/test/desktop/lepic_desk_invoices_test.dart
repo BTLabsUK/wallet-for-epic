@@ -6,16 +6,18 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/data/invoice_scheduler.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
-import 'package:epic_wallet/src/desktop/data/models.dart' show DeskError, OutputWord, Tx, TxState;
+import 'package:epic_wallet/src/desktop/data/models.dart' show OutputWord, Tx, TxState;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/network_gate.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
+import 'package:epic_wallet/src/watch_mode.dart' show postingFor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
 
@@ -105,6 +107,8 @@ class _Wallet implements lepic.EpicWallet {
       contactId: _shopContact,
       label: 'Shop',
       state: lepic.PairingState.verified,
+      status: lepic.PairingStatus.verified,
+      peerFeatures: 0,
       sas: [],
       allowInvoices: true,
       seal: lepic.SealState.on_,
@@ -176,6 +180,9 @@ class _Wallet implements lepic.EpicWallet {
   }
 
   @override
+  Future<bool> checkPassword({required String password}) async => password == _password;
+
+  @override
   Future<lepic.ContactCollectReport> contactsCollect({
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
@@ -183,7 +190,7 @@ class _Wallet implements lepic.EpicWallet {
   }) async {
     invoiceDrains++;
     if (drainError != null) throw _lepicError(drainError!);
-    return const lepic.ContactCollectReport(mailboxes: 1, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: []);
+    return const lepic.ContactCollectReport(mailboxes: 1, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
   }
 
   @override
@@ -251,9 +258,9 @@ class _Wallet implements lepic.EpicWallet {
   ];
 
   @override
-  Future<lepic.SelfSentTx> spendOutputsToSelf({required List<String> commitments, required BigInt minimumConfirmations}) async {
+  Future<lepic.SelfSentTx> spendOutputsToSelf({required List<String> commitments, required int outputs, required BigInt minimumConfirmations}) async {
     spentToSelf.add([...commitments]);
-    return lepic.SelfSentTx(txId: 20, receivedTxId: 21, amount: BigInt.from(19000), fee: BigInt.from(1000), inputCount: commitments.length, outputCount: 1);
+    return lepic.SelfSentTx(txId: 20, receivedTxId: 21, amount: BigInt.from(19000), fee: BigInt.from(1000), inputCount: commitments.length, outputCount: outputs);
   }
 
   @override
@@ -436,9 +443,7 @@ void main() {
         secrets: MemorySecretStore(),
         filesDir: () async => support,
         nodePoll: const Duration(hours: 1),
-        invoicesEvery: const Duration(milliseconds: 40),
         paymentsEvery: const Duration(milliseconds: 40),
-        invoiceFocus: false,
       );
       // Invoices (Experimental) on: the wallet's default settings have it off.
       NetGate.setExperimental(AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true));
@@ -556,12 +561,12 @@ void main() {
       expect(lepicWallet.invoiceDrains, 0);
     });
 
-    test('the scheduler drains on its timers while open and stops on lock', () async {
+    test('the scheduler drains the payments address while open, stops on lock, and opens no contact mailbox', () async {
       lepicWallet.stored.add(_tx(txId: 5, slateId: 'req-1', direction: lepic.TxDirection.incoming, status: lepic.TxStatus.received, counterparty: _payer, credited: BigInt.from(7000)));
       await wallet.sync();
       expect(wallet.invoiceTimersRunning, isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(lepicWallet.invoiceDrains, greaterThan(0));
+      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the shell\'s collect');
       expect(lepicWallet.paymentDrains, greaterThan(0), reason: 'an issued invoice waits and the listener is off');
       await wallet.lock();
       expect(wallet.invoiceTimersRunning, isFalse);
@@ -574,6 +579,11 @@ void main() {
       lepicWallet.stored.add(_tx(txId: 5, slateId: 'req-1', direction: lepic.TxDirection.incoming, status: lepic.TxStatus.finalized, counterparty: _payer, credited: BigInt.from(7000)));
       lepicWallet.events$.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.invoiceFinalized, slateId: 'req-1'));
       await _settle();
+      // Finalized moments ago, its post may still be under way (Posting…): past postingFor it
+      // reads Not posted.
+      final later = DateTime.now().add(postingFor + const Duration(seconds: 1));
+      LepicWalletSession.postingClock = () => later;
+      addTearDown(() => LepicWalletSession.postingClock = DateTime.now);
       await wallet.sync();
       expect((await wallet.invoices()).request('req-1')!.state, RequestState.notPosted);
       lepicWallet.cancelError = lepic.WalletErrorKind.inPool;
@@ -637,23 +647,19 @@ void main() {
       await expectLater(wallet.cancelInvoicePayment('inv-1'), throwsA(isA<InvoiceError>()), reason: 'LEPIC asks the node first');
     });
 
-    test('Cancel payment, then Spend them to myself now: exactly the coins the payment locked', () async {
+    test('Cancel payment spends exactly the coins the payment locked back to the wallet, in the same action', () async {
       lepicWallet.park('inv-1', 12000);
       await wallet.invoices();
       final paid = await wallet.payInvoice('inv-1', amount: 12000, password: _password);
       lepicWallet.lockedBy.addAll({'c-in-1': paid.txId!, 'c-other': 77});
-      await wallet.cancelInvoicePayment('inv-1');
+      expect(await wallet.cancelInvoicePayment('inv-1'), CancelResult.spentBack);
       expect(lepicWallet.cancelled, [paid.txId]);
-      final cancelled = (await wallet.invoices()).invoice('inv-1')!;
-      expect(cancelled.state, PayState.cancelled);
-      expect(cancelled.spendToSelf, isTrue, reason: 'the details offer it while the coins are known');
-      final sent = await wallet.spendCancelledToSelf('inv-1');
-      expect((await wallet.invoices()).invoice('inv-1')!.spendToSelf, isFalse);
       expect(lepicWallet.spentToSelf, [
         ['c-in-1'],
-      ]);
-      expect(sent.fee, 1000);
-      await expectLater(wallet.spendCancelledToSelf('inv-1'), throwsA(isA<DeskError>()), reason: 'once only');
+      ], reason: 'no other coin, no extra step');
+      final cancelled = (await wallet.invoices()).invoice('inv-1')!;
+      expect(cancelled.state, PayState.cancelled);
+      expect(cancelled.cancelNotFinal, isFalse, reason: 'its coin is spent again');
     });
 
     test('a failed check keeps the lists and says the relay', () async {
@@ -667,19 +673,31 @@ void main() {
   });
 
   test('the scheduler leaves the payments address alone while nothing waits', () async {
-    var invoices = 0, payments = 0;
+    var payments = 0;
     final s = InvoiceScheduler(
-      drainInvoices: () async => invoices++,
       drainPayments: () async => payments++,
       paymentsWanted: () => false,
-      invoicesEvery: const Duration(milliseconds: 20),
       paymentsEvery: const Duration(milliseconds: 20),
-      watchFocus: false,
     )..start();
     await Future<void>.delayed(const Duration(milliseconds: 90));
     s.stop();
-    expect(invoices, greaterThan(0));
     expect(payments, 0);
+  });
+
+  test('the scheduler drains the payments address while one is wanted, and not after stop', () async {
+    var payments = 0;
+    final s = InvoiceScheduler(
+      drainPayments: () async => payments++,
+      paymentsWanted: () => true,
+      paymentsEvery: const Duration(milliseconds: 20),
+    )..start();
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    expect(payments, greaterThan(0));
+    s.stop();
+    expect(s.running, isFalse);
+    final drains = payments;
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    expect(payments, drains);
   });
 
   test('payInvoice has one caller on the desktop: Review\'s Approve', () {

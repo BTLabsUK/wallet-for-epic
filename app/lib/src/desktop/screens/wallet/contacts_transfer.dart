@@ -16,7 +16,7 @@ import '../../../contacts_file.dart';
 import '../../../legacy/gui_contacts.dart' show AddressChecks;
 import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/history_files.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../../../ui/method_names.dart' show recipientMethodWord;
@@ -58,14 +58,6 @@ class ContactsMoreButton extends ConsumerWidget {
     );
     return MenuAnchor(
       consumeOutsideTap: true,
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.s4),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        padding: WidgetStatePropertyAll(EdgeInsets.all(Sp.x2)),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
-        ),
-      ),
       menuChildren: [
         item(deskContactsImportKey, EIcons.fileDown, l.contactsImport, () => deskImportContacts(context)),
         item(deskContactsExportKey, EIcons.fileUp, l.contactsExport, canExport ? () => deskExportContacts(context) : null),
@@ -96,7 +88,7 @@ Future<void> deskExportContacts(BuildContext context) async {
     builder: (context) => EDialog(
       title: l.contactsExport,
       icon: EIcons.fileUp,
-      width: 520.u,
+      size: DialogWidth.standard,
       body: Text(l.contactsExportHolds, style: context.ts.body),
       actions: [
         EButton(label: l.commonCancel, onPressed: () => Navigator.pop(context, false)),
@@ -198,7 +190,7 @@ Future<void> _failed(BuildContext context, String message) => showEDialog<void>(
   builder: (context) => EDialog(
     title: context.l10n.contactsImport,
     icon: EIcons.fileDown,
-    width: 520.u,
+    size: DialogWidth.standard,
     body: ENotice(title: message, tone: ETone.risk),
     actions: [EButton(label: context.l10n.commonClose, onPressed: () => Navigator.pop(context))],
   ),
@@ -219,7 +211,7 @@ class _ImportConfirm extends StatelessWidget {
       if (plan.add.isNotEmpty) (EIcons.userPlus, l.contactsImportNew(plan.add.length), true),
       if (plan.update.isNotEmpty) (EIcons.pencil, l.contactsImportMerged(plan.update.length), true),
       for (final a in plan.addedToSaved)
-        (EIcons.link, l.contactsImportAddsAddress(a.name, recipientMethodWord(l, a.kind), a.address), true),
+        (EIcons.link, l.contactsImportAddsAddress(a.name, recipientMethodWord(l, a.kind), shortAddress(a.address)), true),
       if (plan.same > 0) (EIcons.check, l.contactsImportSame(plan.same), false),
       if (plan.leftOut > 0) (EIcons.close, l.contactsImportLeftOut(plan.leftOut), false),
       if (plan.otherNetwork > 0) (EIcons.close, l.contactsImportOtherNet(plan.otherNetwork), false),
@@ -228,7 +220,7 @@ class _ImportConfirm extends StatelessWidget {
       title: l.contactsImportTitle,
       description: plan.hasChanges ? null : l.contactsImportNothing,
       icon: EIcons.fileDown,
-      width: 520.u,
+      size: DialogWidth.standard,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

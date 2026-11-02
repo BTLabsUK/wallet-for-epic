@@ -1,12 +1,6 @@
 {
   "deskSetNodePortNote": "Проверьте адрес и порт (обычно {port}).",
   "deskSetNodeListNote": "Состояние по данным {site}; задержка измерена с этого компьютера.",
-  "deskSetNodeStartTitle": "Запустить локальный узел?",
-  "deskSetNodeStartDesc": "Отдельная программа синхронизирует блокчейн Epic на этом компьютере.",
-  "deskSetNodeStartLine1": "Загружает весь блокчейн: несколько ГБ места на диске и трафика.",
-  "deskSetNodeStartLine2": "Первая синхронизация занимает часы. Пока она не закончится, у узла статус «Синхронизация».",
-  "deskSetNodeStartLine3": "Брандмауэр может спросить, разрешить ли программу узла.",
-  "deskSetNodeStartButton": "Запустить локальный узел",
   "deskSetNodeRowNotSetUp": "Не настроен",
   "deskSetNodeRowStopped": "Остановлен",
   "deskSetNodeRowStarting": "Запуск",
@@ -21,5 +15,12 @@
   "deskSetNodeServerHint": "Узел, через который кошелёк читает блокчейн и отправляет платежи.",
   "deskSetNodeChecking": "Проверка узла…",
   "deskSetNodeBackground": "Синхронизация в фоне",
-  "deskSetNodeBackgroundHint": "Продолжает синхронизацию, когда приложение закрыто."
+  "deskSetNodeBackgroundHint": "Продолжает синхронизацию, когда приложение закрыто.",
+  "deskNodeSwitchConnecting": "Подключение к {host}…",
+  "deskNodeSwitchStarting": "Запуск локального узла…",
+  "deskNodeSwitchStopping": "Остановка локального узла…",
+  "deskNodeSwitchStoppingWord": "Остановка",
+  "deskSetNodeConnection": "Подключение",
+  "deskSetNodeFailover": "Менять узел автоматически",
+  "deskSetNodeStatus": "Состояние"
 }

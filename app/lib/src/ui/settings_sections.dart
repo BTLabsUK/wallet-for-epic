@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The phone's Settings pages, one per group of the hub (`settings_screen.dart`): Security,
-/// Privacy & network, Wallet, Display and About. Each page is a short list of label-only rows
+/// Network & privacy, Wallet, Display and About. Each page is a short list of label-only rows
 /// (an explanation sits behind an info icon, a value or a state on the row's second line), so
 /// a page fits a 360 dp phone without a search. Help & feedback opens Help itself.
 library;
 
+import 'phone_sheet.dart';
+import '../address_format.dart' show shownUrl;
+import 'address_view.dart' show HostText;
+import '../seed_contacts.dart' show projectRepoUrl;
 import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_info.dart';
 import '../app_log.dart';
-import '../app_version.dart';
 import '../settings_file/host_settings.dart' show appConfig, hostSettings;
 import '../demo.dart';
 import '../dist_build.dart';
@@ -22,9 +25,9 @@ import '../network.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
+import '../tor_pay.dart';
 import '../tor_build.dart';
 import '../price.dart';
-import '../devices/phone_devices.dart';
 import '../pairing_providers.dart' show invoicesShownProvider;
 import '../providers.dart';
 import '../restore_scan.dart' show restoreScanProvider;
@@ -34,18 +37,23 @@ import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../updater.dart';
 import '../wallet_service.dart';
+import 'app_dialog.dart';
 import 'backup_screen.dart';
 import 'common.dart';
 import 'confirmations_row.dart';
 import 'contacts_screen.dart';
-import 'devices/device_parts.dart' show devicesStateLine;
-import 'devices/linked_devices_screen.dart';
 import 'demo_screens.dart' show endDemo;
-import 'info_hint.dart';
 import 'language_flag.dart';
 import 'launch_screen.dart';
+import 'level_step_screen.dart';
+import 'levels/change_level_screen.dart';
+import '../levels/level_features.dart' show AdvancedPageKind;
+import '../levels/level_providers.dart' show currentLevelProvider, levelFeaturesProvider;
 import 'licences_screen.dart';
+import 'month_picker.dart' show StartMonthChoice;
 import 'network_menu.dart';
+import 'network_mode_phone.dart';
+import 'network_mode_text.dart' show blockMode, networkModeName;
 import 'net_block.dart';
 import 'payment_gate.dart' show pendingEpicboxSends;
 import 'network_status.dart';
@@ -53,12 +61,12 @@ import 'home_parts.dart' show outputsShown;
 import 'outputs_screen.dart';
 import 'pin.dart';
 import 'restore_screen.dart'
-    show RestoreScreen, ScanSlotLine, mainnetFirstDay, mainnetHeightForDate;
+    show RestoreScreen, ScanSlotLine, mainnetHeightForDate;
 import 'server_picker.dart' show showEpicboxPicker, showNodePicker;
 import 'settings_history.dart';
 import 'settings_invoices.dart';
 import 'settings_pin.dart';
-import 'settings_screen.dart' show openPrivacySettings;
+import 'settings_rows.dart';
 import 'status.dart' show serverHost;
 import 'theme/advanced.dart';
 import 'theme/brand.dart' show BrandLockup, BrandVariant;
@@ -70,17 +78,13 @@ import '../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../settings_file/status_site.dart' show statusSiteConfigured, statusSiteHost;
 
 export 'wallet_delete.dart' show sharedFilesCleanupProvider;
-
-/// The project's source code; null when `app-config.toml` leaves it out (no link).
-String? get projectRepoUrl => hostSettings.linkSource;
+export 'settings_rows.dart' show SettingsHeader, SettingsSubHeader, NavChevron, RadioRow;
+export '../seed_contacts.dart' show projectRepoUrl;
 
 /// BT Labs' privacy policy; null when `app-config.toml` leaves it out (no link).
 String? get privacyPolicyUrl => hostSettings.linkPrivacy;
 
 String? get epicCashUrl => hostSettings.linkWebsite;
-
-/// The Epic Cash community chat; null: no link.
-String? get communityUrl => hostSettings.linkCommunity;
 
 /// The public contact address, shown in Help and About. Never translated. Null: not shown.
 String? get supportEmail => hostSettings.supportEmail;
@@ -106,7 +110,7 @@ final appVersionProvider = FutureProvider<String?>((ref) async {
   return _withCore(name);
 });
 
-String _withCore(String name) => withBuildId(withCoreVersion(name));
+String _withCore(String name) => versionLine(name);
 
 /// Whether this device offers biometric unlock, and whether the open wallet uses it.
 final biometricsProvider =
@@ -127,7 +131,7 @@ enum SettingsSection { security, privacyNetwork, wallet, transactions, display, 
 String settingsSectionTitle(AppLocalizations l, SettingsSection section) =>
     switch (section) {
       SettingsSection.security => l.settingsSectionSecurity,
-      SettingsSection.privacyNetwork => l.settingsSectionPrivacyNetwork,
+      SettingsSection.privacyNetwork => l.settingsSectionNetworkPrivacy,
       SettingsSection.wallet => l.settingsSectionWallet,
       SettingsSection.transactions => l.settingsSectionTransactions,
       SettingsSection.display => l.settingsSectionDisplay,
@@ -162,22 +166,21 @@ String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) 
   AdvancedFeature.linkedDevices => l.expLinkedDevices,
 };
 
-/// A network mode's name.
-String networkModeName(AppLocalizations l, NetworkMode m) => switch (m) {
-  NetworkMode.standard => l.advModeStandard,
-  NetworkMode.torOnly => l.advModeTorOnly,
-  NetworkMode.offline => l.advModeOffline,
-};
-
-/// The key of the Privacy header on the Privacy & network page, for tests.
+/// The key of the Tor header on the Network & privacy page, for tests.
 const Key settingsPrivacyKey = ValueKey('settings-privacy');
+
+/// The key of the Servers header on the Network & privacy page, for tests.
+const Key settingsServersKey = ValueKey('settings-servers');
 
 /// The Node and Epicbox rows of Privacy & network, for tests: the status card's rows while a
 /// wallet is open, the plain rows otherwise.
 const Key settingsNodeKey = netStatusNodeKey;
 const Key settingsEpicboxKey = netStatusEpicboxKey;
 
-/// The key of the Node failover switch on the Advanced page, for tests.
+/// The Tor caption under the Epicbox row, for tests.
+const Key torRelayCaptionKey = ValueKey('tor-relay-caption');
+
+/// The key of the Node failover switch on the Network & privacy page, for tests.
 const Key advNodeFailoverKey = ValueKey('adv-nodeFailover');
 
 /// The key of the Licences row in About, for tests.
@@ -188,22 +191,26 @@ Key settingsSectionKey(SettingsSection section) =>
     ValueKey('settings-section-${section.name}');
 
 /// Opens [section]'s page over the current route.
-Future<void> openSettingsSection(BuildContext context, SettingsSection section, {bool toExperimental = false}) =>
+Future<void> openSettingsSection(BuildContext context, SettingsSection section, {bool toExperimental = false, bool toNetwork = false}) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsSectionScreen(section: section, toExperimental: toExperimental),
+        builder: (_) => SettingsSectionScreen(section: section, toExperimental: toExperimental, toNetwork: toNetwork),
       ),
     );
 
 /// One group's page: its rows under the group's title, with the actions they need.
 class SettingsSectionScreen extends ConsumerStatefulWidget {
-  const SettingsSectionScreen({super.key, required this.section, this.toExperimental = false});
+  const SettingsSectionScreen({super.key, required this.section, this.toExperimental = false, this.toNetwork = false});
 
   final SettingsSection section;
 
   /// Advanced opened from an "experimental" sheet: scrolled to the Pairing and Invoices
   /// switches, not its top.
   final bool toExperimental;
+
+  /// Network & privacy opened from the mode mark or an Off (mode) status: scrolled to the
+  /// Network section (its first group, so the page opens on it).
+  final bool toNetwork;
 
   @override
   ConsumerState<SettingsSectionScreen> createState() =>
@@ -214,11 +221,13 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
   bool _busy = false;
   final _scroll = ScrollController();
   final _experimentalKey = GlobalKey();
+  final _networkKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     if (widget.toExperimental) WidgetsBinding.instance.addPostFrameCallback((_) => _showExperimental());
+    if (widget.toNetwork) WidgetsBinding.instance.addPostFrameCallback((_) => _showNetwork());
   }
 
   @override
@@ -236,6 +245,19 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       if (tries > 2) return;
       _scroll.jumpTo(_scroll.position.maxScrollExtent);
       WidgetsBinding.instance.addPostFrameCallback((_) => _showExperimental(tries + 1));
+      return;
+    }
+    Scrollable.ensureVisible(at, alignment: 0);
+  }
+
+  /// The Network section heads the page; the list is built that far first if it ever moves.
+  void _showNetwork([int tries = 0]) {
+    if (!mounted || !_scroll.hasClients) return;
+    final at = _networkKey.currentContext;
+    if (at == null) {
+      if (tries > 3) return;
+      _scroll.jumpTo((_scroll.position.maxScrollExtent * (tries + 1) / 4).clamp(0, _scroll.position.maxScrollExtent));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showNetwork(tries + 1));
       return;
     }
     Scrollable.ensureVisible(at, alignment: 0);
@@ -269,30 +291,33 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   Future<T?> _choose<T>({
     required String title,
+    required IconData icon,
     required List<({T value, String label})> options,
     required T current,
     Widget? Function(T value)? leadingOf,
   }) {
-    return showDialog<T>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(title),
-        children: [
-          RadioGroup<T>(
-            groupValue: current,
-            onChanged: (value) => Navigator.pop(context, value),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final option in options)
-                  RadioListTile<T>(
-                    value: option.value,
-                    title: Text(option.label),
-                    secondary: leadingOf?.call(option.value),
-                  ),
-              ],
-            ),
+    return showAppDialog<T>(
+      context,
+      builder: (context) => AppDialog(
+        title: title,
+        icon: icon,
+        body: RadioGroup<T>(
+          groupValue: current,
+          onChanged: (value) => Navigator.pop(context, value),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in options)
+                RadioRow<T>(
+                  value: option.value,
+                  title: option.label,
+                  leading: leadingOf?.call(option.value),
+                ),
+            ],
           ),
+        ),
+        actions: [
+          DialogButton.secondary(label: context.l10n.commonCancel, onPressed: () => Navigator.pop(context)),
         ],
       ),
     );
@@ -304,6 +329,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final l = context.l10n;
     final code = await _choose(
       title: l.settingsCurrency,
+      icon: Icons.payments_outlined,
       current: s.fiatCurrency,
       options: [
         for (final c in fiatCurrencies) (value: c, label: currencyLabel(l, c)),
@@ -316,6 +342,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final l = context.l10n;
     final mode = await _choose(
       title: l.settingsTheme,
+      icon: Icons.palette_outlined,
       current: s.themeMode,
       options: [
         for (final m in ThemeMode.values) (value: m, label: themeLabel(l, m)),
@@ -330,6 +357,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     const system = '';
     final code = await _choose<String>(
       title: context.l10n.languageSetting,
+      icon: Icons.translate,
       current: s.language ?? system,
       options: [
         (value: system, label: context.l10n.languageSystem),
@@ -368,6 +396,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final current = s.autoLockMinutes;
     final minutes = await _choose<int>(
       title: l.settingsAutoLock,
+      icon: Icons.lock_clock_outlined,
       current: current == null ? never : autoLockChoice(current),
       options: [
         for (final m in autoLockChoices) (value: m, label: autoLockLabel(l, m)),
@@ -392,18 +421,16 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     } else {
       final ok = await askPin(
         context,
-        reason: context.l10n.settingsBiometricsPinReason,
+        reason: usesPassphrase(ref)
+            ? context.l10n.settingsBiometricsPassphraseReason
+            : context.l10n.settingsBiometricsPinReason,
         allowBiometrics: false,
         action: (pin) => vault.enableBiometrics(session, config, pin),
       );
       if (ok == null) return;
-      if (mounted) {
-        final l = context.l10n;
-        if (ok) {
-          _say(l.settingsBiometricsOn, level: NoticeLevel.success);
-        } else {
-          _say(l.settingsBiometricsFailed, level: NoticeLevel.error);
-        }
+      // On: the switch says so, and the next unlock offers biometrics.
+      if (!ok && mounted) {
+        _say(context.l10n.settingsBiometricsFailed, level: NoticeLevel.error);
       }
     }
     ref.invalidate(biometricsProvider);
@@ -421,8 +448,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   Future<void> _rescan() async {
     final chain = ref.read(walletConfigProvider)?.chain;
-    final start = await showDialog<BigInt>(
-      context: context,
+    final start = await showAppDialog<BigInt>(
+      context,
       builder: (_) => _RescanDialog(
         datesSupported: chain == Chain.mainnet,
         // Advanced › Recheck from a height: without it the dialog only confirms.
@@ -448,8 +475,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       _say(context.l10n.settingsDeleteDuringScan, level: NoticeLevel.warning);
       return;
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
+    final confirmed = await showAppDialog<bool>(
+      context,
       builder: (_) => const DeleteWalletDialog(),
     );
     if (confirmed != true || !mounted) return;
@@ -458,7 +485,9 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final vault = ref.read(vaultProvider);
     final checked = await askPin(
       context,
-      reason: context.l10n.settingsDeletePinReason,
+      reason: usesPassphrase(ref)
+          ? context.l10n.settingsDeletePassphraseReason
+          : context.l10n.settingsDeletePinReason,
       allowBiometrics: false,
       action: (pin) async {
         await vault.checkPin(session, config, pin);
@@ -560,6 +589,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
                   l.settingsStateNotBackedUp,
                   style: TextStyle(color: t.warn),
                 ),
+          trailing: const NavChevron(),
           onTap: _showPhrase,
         ),
       ListTile(
@@ -574,12 +604,25 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         ListTile(
           leading: const Icon(Icons.pin),
           title: Text(l.settingsChangePin),
+          trailing: const NavChevron(),
           onTap: () => _push(const ChangePinScreen()),
         ),
+      // Optional: a passphrase in place of the 6-digit PIN. Change PIN goes back to a PIN.
+      if (!demo)
+        ListTile(
+          leading: const Icon(Icons.password),
+          title: Text(
+            ref.watch(usesPassphraseProvider).value ?? false
+                ? l.settingsChangePassphrase
+                : l.settingsUsePassphrase,
+          ),
+          trailing: const NavChevron(),
+          onTap: () => _push(const ChangePinScreen(passphrase: true)),
+        ),
       if (!demo && (biometrics?.available ?? false))
-        SwitchListTile(
-          secondary: const Icon(Icons.fingerprint),
-          title: Text(l.settingsBiometrics),
+        HintSwitchTile(
+          icon: Icons.fingerprint,
+          title: l.settingsBiometrics,
           value: biometrics!.enabled,
           onChanged: _setBiometrics,
         ),
@@ -592,8 +635,9 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     ];
   }
 
-  /// Privacy & network: the status card from Home first (its rows open the pickers), then the
-  /// one Tor switch, the status site, and the servers.
+  /// Network & privacy: the network mode (Tor only is the one whole-wallet Tor control), then
+  /// the servers (the status card from Home, its rows opening the pickers), the status site
+  /// and Node failover.
   List<Widget> _privacyNetwork(AppLocalizations l) {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final walletOpen = ref.watch(sessionProvider) != null;
@@ -605,11 +649,20 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final devNetworks = ref.watch(devNetworksProvider);
     final advanced = AdvancedOptions.of(context);
     final chain = config == null ? l.commonUnknown : chainName(l, config.chain);
-    // One row per thing (26.10.11): Node and Epicbox with their host and health, each
-    // opening its picker (the status card's rows, the same pickers as the icons on Home), the
-    // Tor switch, then the other privacy settings. With no wallet open there is no health to
-    // show: plain rows open the same pickers.
+    // Level 2 and up (the levels that had Advanced's Network section): the mode and failover.
+    final networkShown = ref.watch(levelFeaturesProvider).serverSettings;
+    final adv = s.advanced;
+    // One page for how the wallet reaches the network, in the desktop's order: the
+    // mode, then the servers (Node and Epicbox with their host and
+    // health, each opening its picker; with no wallet open, plain rows open the same
+    // pickers), the status site and Node failover.
     return [
+      if (networkShown)
+        NetworkModeSection(
+          headerKey: _networkKey,
+          tourId: (rows) => PhoneTourTarget(id: 'tour-privacy-modes', child: rows),
+        ),
+      SettingsHeader(l.netPageServers, key: settingsServersKey),
       if (walletOpen)
         const PhoneTourTarget(
           id: 'tour-privacy-servers',
@@ -624,7 +677,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           leading: const Icon(EpicGlyphs.node),
           title: Text(l.serverNodeTitle),
           subtitle: withTorWay(
-            network == null ? null : Text(serverHost(network.nodeUrl)),
+            network == null ? null : HostText(serverHost(network.nodeUrl), style: TextStyle(color: context.tokens.dim)),
             nodeTorWay(network?.nodeUrl, torState),
           ),
           onTap: () => showNodePicker(context),
@@ -634,25 +687,22 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           leading: const Icon(EpicGlyphs.epicbox),
           title: Text(l.serverEpicboxTitle),
           subtitle: withTorWay(
-            Text(
-              network?.relay.label ??
-                  (config == null
-                      ? l.commonUnknown
-                      : EpicboxRelay(
-                          host: config.epicboxDomain,
-                          port: config.epicboxPort,
-                        ).label),
-            ),
+            switch (network?.relay.label ??
+                (config == null ? null : EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort).label)) {
+              final host? => HostText(host, style: TextStyle(color: context.tokens.dim)),
+              null => Text(l.commonUnknown),
+            },
             torWay(TorRoute.epicbox, torState),
           ),
           onTap: () => showEpicboxPicker(context),
         ),
       ],
-      // The one Tor switch (phoneTorProvider): Send, Receive and the status card read its
-      // state; it moves nothing the user chose.
-      SettingsHeader(l.settingsSectionPrivacy, key: settingsPrivacyKey),
-      if (walletOpen && torAvailable)
-        const PhoneTourTarget(id: 'tour-privacy-tor', child: TorSwitchTile()),
+      // While Tor is off: where the relay would not see this phone's address.
+      if (!demo && torAvailable && torState == TorState.off && (walletOpen || config != null))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(l.torRelayCaption, key: torRelayCaptionKey, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.tokens.dim)),
+        ),
       // No status site in app-config.toml: no switch.
       if (statusSiteConfigured)
       HintSwitchTile(
@@ -662,6 +712,16 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         value: s.useStatusSite,
         onChanged: _settings.setUseStatusSite,
       ),
+      // On by default: the one switch here that keeps the simple app working.
+      if (networkShown)
+        HintSwitchTile(
+          key: advNodeFailoverKey,
+          icon: Icons.alt_route,
+          title: l.advNodeFailover,
+          hint: l.advNodeFailoverHint,
+          value: adv.nodeFailover,
+          onChanged: _settings.setNodeFailover,
+        ),
       // Development builds only: the network itself, each with its own wallet.
       if (!demo && advanced.has(AdvancedFeature.serverDetails) && devNetworks)
         ListTile(
@@ -694,12 +754,13 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             ),
           );
     final error = Theme.of(context).colorScheme.error;
-    // Recheck balance asks the node only: Offline lets it run on a local one.
-    final block = watchNetBlock(context, ref, localNode: ref.watch(localNodeProvider));
+    // Recheck balance asks the node only: Node only lets it run.
+    final block = watchNetBlock(context, ref, node: true);
     return [
       ListTile(
         leading: const Icon(Icons.contacts_outlined),
         title: Text(l.settingsContacts),
+        trailing: const NavChevron(),
         onTap: () => _push(const ContactsScreen()),
       ),
       // Advanced › Outputs; a split or consolidation mid-way keeps the row (never hide what is
@@ -709,6 +770,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           leading: const Icon(Icons.grain),
           title: Text(l.outputsTitle),
           subtitle: outputsSubtitle,
+          trailing: const NavChevron(),
           onTap: () => _push(const OutputsScreen()),
         ),
       if (invoices)
@@ -720,22 +782,10 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             icon: Icons.request_quote_outlined,
           ),
           subtitle: Text(l.settingsInvoicesSubtitle),
+          trailing: const NavChevron(),
           onTap: () => _push(const InvoiceSettingsScreen()),
         ),
-      // Linked devices (Experimental, on unless turned off): the state line names the device
-      // seen last.
-      if (walletOpen && ref.watch(linkedDevicesOnProvider))
-        ListTile(
-          key: settingsLinkedDevicesKey,
-          leading: const Icon(Icons.devices_outlined),
-          title: Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [Text(l.expLinkedDevices), EBadge(l.advExperimental)],
-          ),
-          subtitle: Text(devicesStateLine(l, ref.watch(phoneDevices.devices), ref.watch(clockProvider)())),
-          onTap: () => _push(const LinkedDevicesScreen()),
-        ),
+      // Linked devices is a hub row of its own (item 10).
       if (!demo) ...[
         SettingsHeader(l.settingsSectionHistory),
         ListTile(
@@ -772,9 +822,9 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         ListTile(
           leading: const Icon(Icons.sync),
           title: Text(l.settingsRescan),
-          subtitle: netBlockReason(l, block) == null
+          subtitle: block == NetBlock.none
               ? null
-              : Text(netBlockReason(l, block)!),
+              : Text(block == NetBlock.killSwitch ? l.recheckOffKill : netBlockReason(l, block)!),
           enabled: !scan.running && block == NetBlock.none,
           onTap: block == NetBlock.none ? _rescan : null,
         ),
@@ -787,6 +837,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           leading: const Icon(Icons.restore),
           title: Text(l.firstRunRestore),
           enabled: !_busy,
+          trailing: const NavChevron(),
           onTap: _restoreFromPhrase,
         ),
       ListTile(
@@ -815,16 +866,18 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   /// "Turn Epicbox off?" while [waiting] sends still wait for their replies over Epicbox.
   Future<bool> _confirmEpicboxOff(int waiting) async {
-    final yes = await showDialog<bool>(
-      context: context,
+    final yes = await showAppDialog<bool>(
+      context,
       builder: (context) {
         final l = context.l10n;
-        return AlertDialog(
-          title: Text(l.txEpicboxOffTitle),
-          content: Text(l.txEpicboxOffPending(waiting)),
+        return AppDialog(
+          title: l.txEpicboxOffTitle,
+          icon: MethodIcons.epicbox,
+          tone: DialogTone.warn,
+          description: l.txEpicboxOffPending(waiting),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.txEpicboxOffAction)),
+            DialogButton.secondary(label: l.commonCancel, onPressed: () => Navigator.pop(context, false)),
+            DialogButton.primary(label: l.txEpicboxOffAction, onPressed: () => Navigator.pop(context, true)),
           ],
         );
       },
@@ -840,15 +893,14 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final payments = s.payments;
     final torAvailable = ref.watch(phoneTorProvider.select(torShown));
-    final torOff = ref.watch(phoneTorProvider.select((t) => t.settled && !t.receiving));
     // Send options on shows the defaults; one that is not at its default stays (never hide a
     // choice in use), as Outputs did before they moved here.
     final showDefaults = _txDefaultsShown |=
         s.advanced.has(AdvancedFeature.sendOptions) ||
         s.sendStrategy != SelectionStrategy.smallest ||
         !s.splitChange;
-    // Link · HTTP works on any phone (this Wi-Fi network); Link · Tor needs Tor, so where the
-    // app has none (and the switch is off) there is nothing to turn on.
+    // Link · Tor needs Tor, so where the app has none (and the switch is off) there is nothing
+    // to turn on. The phone's Link · HTTP only sends, always: no switch there.
     final showTor = _txTorShown |= torBuilt && (torAvailable || payments.linkTor);
     // The phone's Direct methods: QR Payment for everyone, File Transfer behind Advanced ›
     // Transaction files (a phone that has it on keeps the row, so it can still be turned off).
@@ -859,7 +911,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             (payments.directFile ||
                 s.advanced.has(AdvancedFeature.transactionFiles)));
     bool shown(MethodKind m) => switch (m) {
-      MethodKind.epicbox || MethodKind.linkHttp => true,
+      MethodKind.epicbox => true,
+      MethodKind.linkHttp => !phone,
       MethodKind.linkTor => showTor,
       MethodKind.directQr => phone,
       MethodKind.directFile => showFile,
@@ -877,13 +930,15 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         offered.add(m);
       }
     }
+    // The desktop's list in the short names: Epicbox, Link, Direct · QR, Direct · File.
     String startName(MethodKind m) =>
-        m.family == MethodFamily.link ? l.methodDirect : MethodIcons.fullName(l, m);
+        m.family == MethodFamily.link ? MethodIcons.familyName(l, MethodFamily.link) : MethodIcons.shortName(l, m);
     Future<void> save(PaymentPrefs next) => _settings.setPayments(next);
     // The last method on stays on: Send and Receive always keep a way. The switch does not
     // move; the notice says why.
     Future<void> set(MethodKind m, bool on) async {
-      if (!on && !payments.canTurnOff(m)) {
+      // On the phone a stored Link · HTTP switch receives nothing: it keeps no way open.
+      if (!on && !(phone ? payments.copyWith(linkHttp: false) : payments).canTurnOff(m)) {
         _say(l.txLastMethodNotice, level: NoticeLevel.warning);
         return;
       }
@@ -900,7 +955,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       final hint = switch (m) {
         MethodKind.epicbox => l.txEpicboxHint,
         MethodKind.linkHttp => torBuilt ? l.txLinkHttpHint('${appConfig.httpListenPort}') : l.txLinkHttpHintNoTor('${appConfig.httpListenPort}'),
-        MethodKind.linkTor => l.txLinkTorHint,
+        MethodKind.linkTor => l.deskSetRowTorPayInfo,
         MethodKind.directQr => l.txQrHint,
         MethodKind.directFile => l.txFileHint,
       };
@@ -911,7 +966,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         sheetTitle: MethodIcons.fullName(l, m),
         hint: hint,
         value: payments.offers(m),
-        onChanged: (on) => set(m, on),
+        onChanged: m == MethodKind.linkTor && !torPayCanSwitch(ref.watch(phoneTorPayProvider)) ? null : (on) => set(m, on),
       );
     }
 
@@ -919,12 +974,17 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       SettingsHeader(l.txMethodsHeader),
       for (final f in MethodFamily.values) ...[
         // Epicbox is a family of one: its row stands alone.
-        if (f != MethodFamily.epicbox) _MethodFamilyHeader(f),
+        if (f != MethodFamily.epicbox)
+          SettingsSubHeader(
+            MethodIcons.familyName(l, f),
+            key: ValueKey('tx-family-${f.name}'),
+            icon: MethodIcons.family(f),
+          ),
         for (final m in MethodKind.values)
           if (m.family == f && shown(m)) ...[
             methodTile(m),
-            if (m == MethodKind.linkTor && payments.linkTor && torOff)
-              _TorNeededLine(onTap: () => openPrivacySettings(context)),
+            // Tor for payments (item 2): its state, never a "turn Tor on" card.
+            if (m == MethodKind.linkTor && payments.linkTor) const _TorPayLine(),
           ],
       ],
       // Only a choice when there is one: a single method is what Send opens on.
@@ -938,15 +998,13 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           child: Column(
             children: [
               for (final m in offered)
-                RadioListTile<MethodKind>(
+                RadioRow<MethodKind>(
                   key: txStartKey(m),
                   value: m,
-                  secondary: Icon(
-                    m.family == MethodFamily.link
-                        ? MethodIcons.family(MethodFamily.link)
-                        : MethodIcons.of(m),
-                  ),
-                  title: Text(startName(m)),
+                  icon: m.family == MethodFamily.link
+                      ? MethodIcons.family(MethodFamily.link)
+                      : MethodIcons.of(m),
+                  title: startName(m),
                 ),
             ],
           ),
@@ -984,42 +1042,25 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
   /// The strategy a send spends outputs by: the two choices, each with its one line.
   Future<void> _pickStrategy(SelectionStrategy current) async {
     final l = context.l10n;
-    final picked = await showModalBottomSheet<SelectionStrategy>(
+    final picked = await showPhoneSheet<SelectionStrategy>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final strategy in SelectionStrategy.values)
-              Semantics(
-                inMutuallyExclusiveGroup: true,
-                checked: strategy == current,
-                child: ListTile(
+        child: RadioGroup<SelectionStrategy>(
+          groupValue: current,
+          onChanged: (strategy) => Navigator.pop(context, strategy),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final strategy in SelectionStrategy.values)
+                RadioRow<SelectionStrategy>(
                   key: ValueKey('tx-strategy-${strategy.name}'),
-                  minVerticalPadding: 12,
-                  leading: Icon(
-                    strategy == current
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: strategy == current
-                        ? context.tokens.accent
-                        : context.tokens.dim,
-                  ),
-                  title: Text(
-                    strategy == SelectionStrategy.smallest
-                        ? l.outputsSmallest
-                        : l.outputsAll,
-                  ),
-                  subtitle: Text(
-                    strategy == SelectionStrategy.smallest
-                        ? l.outputsSmallestText
-                        : l.outputsAllText,
-                  ),
-                  onTap: () => Navigator.pop(context, strategy),
+                  value: strategy,
+                  title: strategy == SelectionStrategy.smallest ? l.outputsSmallest : l.outputsAll,
+                  subtitle: strategy == SelectionStrategy.smallest ? l.outputsSmallestText : l.outputsAllText,
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1032,7 +1073,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final adv = s.advanced;
     final t = context.tokens;
-    final torAvailable = ref.watch(phoneTorProvider.select(torShown));
     Widget feature(
       AdvancedFeature f,
       IconData icon,
@@ -1057,25 +1097,30 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         child: Row(children: [EBadge(l.advExperimental)]),
       ),
       value: switch (f) {
-        AdvancedFeature.pairing => adv.pairingOn,
         AdvancedFeature.invoices => adv.invoicesOn,
         _ => adv.has(f),
       },
       onChanged: (on) => _settings.setExperimental(f, on),
     );
-    Widget mode(NetworkMode m, String title, String line, {bool enabled = true}) =>
-        RadioListTile<NetworkMode>(
-          key: ValueKey('adv-mode-${m.name}'),
-          value: m,
-          enabled: enabled,
-          title: Text(title),
-          subtitle: Text(line),
-        );
-    final note = switch (adv.networkMode) {
-      NetworkMode.offline => torBuilt ? l.advOfflineNote : l.advOfflineNoteNoTor,
-      _ => null,
-    };
     return [
+      ListTile(
+        key: const ValueKey('adv-level'),
+        leading: const Icon(Icons.tune),
+        title: Text(l.levelRowTitle),
+        subtitle: Text(levelTitle(l, ref.watch(currentLevelProvider))),
+        trailing: const NavChevron(),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ChangeLevelScreen())),
+      ),
+      // Level 1: the level row alone, and what more levels do.
+      if (ref.watch(levelFeaturesProvider).advancedPage == AdvancedPageKind.changeLevelOnly)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+            l.lvShellLevelCaption,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.dim),
+          ),
+        )
+      else ...[
       PhoneTourTarget(
         id: 'tour-advanced-top',
         child: Padding(
@@ -1128,57 +1173,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         l.advTransactionFiles,
         l.advTransactionFilesHint,
       ),
-      const SizedBox(height: 8),
-      Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Row(
-          children: [
-            Expanded(child: SettingsHeader(l.advNetworkHeader)),
-            InfoHint(torBuilt ? l.advNetworkHint : l.advNetworkHintNoTor, title: l.advNetworkHeader, icon: Icons.hub_outlined),
-          ],
-        ),
-      ),
-      PhoneTourTarget(
-        id: 'tour-advanced-modes',
-        child: RadioGroup<NetworkMode>(
-        groupValue: adv.networkMode,
-        onChanged: (v) {
-          if (v != null) _settings.setNetworkMode(v);
-        },
-        child: Column(
-          children: [
-            mode(NetworkMode.standard, l.advModeStandard, torBuilt ? l.advModeStandardLine : l.advModeStandardLineNoTor),
-            // No Tor only in the build without Tor.
-            if (torBuilt)
-              mode(
-                NetworkMode.torOnly,
-                l.advModeTorOnly,
-                l.advModeTorOnlyLine,
-                enabled: torAvailable,
-              ),
-            mode(NetworkMode.offline, l.advModeOffline, l.advModeOfflineLine),
-          ],
-        ),
-      ),
-      ),
-      if (note != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(
-            note,
-            // Body text, not a warning.
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
-          ),
-        ),
-      // On by default: the one switch here that keeps the simple app working.
-      HintSwitchTile(
-        key: advNodeFailoverKey,
-        icon: Icons.alt_route,
-        title: l.advNodeFailover,
-        hint: l.advNodeFailoverHint,
-        value: adv.nodeFailover,
-        onChanged: _settings.setNodeFailover,
-      ),
+      // The network mode and Node failover live on Network & privacy.
       // The wallet's own count, stored in the core: how long received coins wait.
       const SizedBox(height: 8),
       SettingsHeader(l.advBalanceHeader),
@@ -1186,7 +1181,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       // Experimental, so last: Pairing and Invoices (off by default).
       const SizedBox(height: 8),
       SettingsHeader(l.advExperimental, key: _experimentalKey),
-      experimental(AdvancedFeature.pairing, Icons.handshake_outlined, l.expPairing, l.expPairingHint),
       experimental(AdvancedFeature.invoices, Icons.request_quote_outlined, l.expInvoices, l.expInvoicesHint),
       Padding(
         key: const ValueKey('adv-exp-rule'),
@@ -1196,8 +1190,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
         ),
       ),
-      // Linked devices stands on its own: it runs the pairing engine for the devices only.
-      experimental(AdvancedFeature.linkedDevices, Icons.devices_outlined, l.expLinkedDevices, l.expLinkedDevicesHint),
+      ],
     ];
   }
 
@@ -1216,17 +1209,17 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         subtitle: Text(languageLabel(l, s.language)),
         onTap: () => _pickLanguage(s),
       ),
-      SwitchListTile(
-        secondary: const Icon(Icons.visibility_off),
-        title: Text(l.settingsHideBalances),
+      HintSwitchTile(
+        icon: Icons.visibility_off,
+        title: l.settingsHideBalances,
         value: s.hideBalances,
         onChanged: _settings.setHideBalances,
       ),
       // No price source in app-config.toml, or `[online] price` off in settings.toml: no rows.
       if (pricesOffered(ref.watch(hostSettingsProvider))) ...[
-        SwitchListTile(
-          secondary: const Icon(Icons.show_chart),
-          title: Text(l.settingsShowPrices),
+        HintSwitchTile(
+          icon: Icons.show_chart,
+          title: l.settingsShowPrices,
           value: s.showFiat,
           onChanged: _setShowFiat,
         ),
@@ -1268,9 +1261,11 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         ListTile(
           leading: const Icon(Icons.system_update),
           title: Text(l.settingsCheckUpdates),
-          subtitle: netBlockReason(l, block) == null
+          subtitle: block == NetBlock.none
               ? null
-              : Text(netBlockReason(l, block)!),
+              : Text(
+                  blockMode(block) != null ? l.updatesOffMode(networkModeName(l, blockMode(block)!)) : netBlockReason(l, block)!,
+                ),
           enabled: block == NetBlock.none,
           onTap: block != NetBlock.none
               ? null
@@ -1280,16 +1275,11 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
                   _say(l.updateChecking, level: NoticeLevel.info);
                 },
         ),
-      // The short Licences screen; the full texts (the packages', the fonts', the word
-      // lists' and the bundled tor's) are one tap further.
-      ListTile(
-        key: settingsLicencesKey,
-        leading: const Icon(Icons.article_outlined),
-        title: Text(l.settingsLicences),
-        onTap: () => _push(LicencesScreen(version: version.value)),
-      ),
-      // A proper name, the same in every language.
-      if (epicCashUrl case final site?) LinkTile(title: 'Epic Cash', url: site),
+      // Licences, folded until tapped (item 5); the full texts (the packages', the fonts',
+      // the word lists' and the bundled tor's) are one tap further.
+      const LicencesFold(rowKey: settingsLicencesKey),
+      // The site's address as its name, the same in every language and on the desktop.
+      if (epicCashUrl case final site?) LinkTile(title: shownUrl(site), url: site),
       if (projectRepoUrl != null) LinkTile(title: l.settingsSourceCode, url: projectRepoUrl!),
       if (privacyPolicyUrl case final url?) LinkTile(title: l.settingsPrivacyPolicy, url: url),
       if (supportEmail case final email?) LinkTile(title: l.contactLabel, url: email, email: true),
@@ -1332,86 +1322,8 @@ Widget? withTorWay(Widget? subtitle, TorWay way) {
   );
 }
 
-/// A small header over a run of rows on a Settings page.
 /// The Linked devices row on the Wallet page, for tests.
 const Key settingsLinkedDevicesKey = ValueKey('settings-linked-devices');
-
-class SettingsHeader extends StatelessWidget {
-  const SettingsHeader(this.title, {super.key, this.trailing});
-
-  final String title;
-
-  /// A small action at the header's end (the desktop's "Hide everything again").
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // Neutral, as the desktop's section headers: gold is for the brand and the primary
-    // action only.
-    final text = Semantics(
-      header: true,
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(color: context.tokens.dim),
-      ),
-    );
-    if (trailing == null) {
-      return Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 4), child: text);
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
-      child: Row(
-        children: [
-          Expanded(child: text),
-          trailing!,
-        ],
-      ),
-    );
-  }
-}
-
-/// A family's subhead inside Payment methods (Settings › Transactions): its glyph and name,
-/// and one line on what the family is, over its methods' switches.
-class _MethodFamilyHeader extends StatelessWidget {
-  const _MethodFamilyHeader(this.family);
-
-  final MethodFamily family;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.tokens;
-    return Padding(
-      key: ValueKey('tx-family-${family.name}'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(MethodIcons.family(family), size: 18, color: t.dim),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    MethodIcons.familyName(context.l10n, family),
-                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// The key of a method's switch on Settings › Transactions, for tests and the tour:
 /// `tx-epicbox`, `tx-http`, `tx-tor`, `tx-qr`, `tx-file`.
@@ -1430,69 +1342,26 @@ String _txKeyName(MethodKind m) => switch (m) {
 };
 
 /// The key of the line under Link · Tor that Tor is off, for tests.
-const Key txTorNeededKey = ValueKey('tx-tor-needs-tor');
+const Key txTorPayLineKey = ValueKey('tx-tor-pay-line');
 
-/// Under the Link · Tor switch while it is on and Tor is off: "Needs Tor. Turn it on under
-/// Privacy & network." A tap opens Privacy & network, where the one Tor switch is.
-class _TorNeededLine extends StatelessWidget {
-  const _TorNeededLine({required this.onTap});
-
-  final VoidCallback onTap;
+/// Under the Link · Tor switch while it is on: what Tor for payments does now (starting,
+/// receiving, off in Node only or Kill switch) and whether Tor also carries the rest.
+class _TorPayLine extends ConsumerWidget {
+  const _TorPayLine();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    final text = context.l10n.txLinkTorNeedsTor;
-    return Semantics(
-      key: txTorNeededKey,
-      button: true,
-      label: text,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          // Lined up with the switch's title, past its icon.
-          padding: const EdgeInsets.fromLTRB(56, 0, 16, 10),
-          child: Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: t.info),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  text,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.info),
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: t.info),
-            ],
-          ),
-        ),
-      ),
+    final l = context.l10n;
+    final p = ref.watch(phoneTorPayProvider);
+    final text = p.kind == TorPayKind.ready ? '${torPayLine(l, p)} · ${torPayRestLine(l, p)}' : torPayLine(l, p);
+    return Padding(
+      key: txTorPayLineKey,
+      // Lined up with the switch's title, past its icon.
+      padding: const EdgeInsets.fromLTRB(56, 0, 16, 10),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim)),
     );
   }
-}
-
-/// Flutter's licence page under the app's name and [version]. The app writes British English
-/// ("Licences", "Cancelled"), and Flutter's own strings for `en` are American ("Licenses"):
-/// in English the page takes the `en_GB` Material strings so its title matches the row.
-void openFlutterLicences(BuildContext context, String? version) {
-  final locale = Localizations.localeOf(context);
-  final page = LicensePage(
-    applicationName: context.l10n.appTitle,
-    applicationVersion: version,
-  );
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => locale.languageCode == 'en'
-          ? Localizations.override(
-              context: context,
-              locale: const Locale('en', 'GB'),
-              child: page,
-            )
-          : page,
-    ),
-  );
 }
 
 /// A web link. The app has no browser launcher, so tapping copies the address.
@@ -1549,17 +1418,6 @@ class _RescanDialogState extends State<_RescanDialog> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: mainnetFirstDay,
-      lastDate: now,
-    );
-    if (picked != null) setState(() => _date = picked);
-  }
-
   void _start() {
     final l = context.l10n;
     final BigInt? start;
@@ -1567,7 +1425,7 @@ class _RescanDialogState extends State<_RescanDialog> {
       case _RescanFrom.date:
         final date = _date;
         if (date == null) {
-          setState(() => _error = l.settingsRescanPickDateFirst);
+          setState(() => _error = l.restorePickMonthFirst);
           return;
         }
         start = mainnetHeightForDate(date);
@@ -1589,16 +1447,14 @@ class _RescanDialogState extends State<_RescanDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final date = _date;
-    return AlertDialog(
-      title: Text(l.settingsRescanTitle),
-      content: SingleChildScrollView(
-        child: Column(
+    return AppDialog(
+      title: l.settingsRescanTitle,
+      icon: Icons.manage_search,
+      description: widget.choice ? l.settingsRescanBody : l.settingsRescanBodyPlain,
+      body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.choice ? l.settingsRescanBody : l.settingsRescanBodyPlain),
-            const SizedBox(height: 8),
             if (widget.choice)
               RadioGroup<_RescanFrom>(
                 groupValue: _from,
@@ -1606,34 +1462,27 @@ class _RescanDialogState extends State<_RescanDialog> {
                   _from = value ?? _from;
                   _error = null;
                 }),
-                child: Column(
-                  children: [
-                    if (widget.datesSupported)
-                      RadioListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: _RescanFrom.date,
-                        title: Text(l.settingsRescanFromDate),
-                      ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RescanFrom.height,
-                      title: Text(l.settingsRescanFromHeight),
-                    ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RescanFrom.start,
-                      title: Text(l.settingsRescanWholeChain),
-                    ),
-                  ],
+                // On the dialog's own inset, so the titles line up with its text.
+                child: ListTileTheme.merge(
+                  contentPadding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      if (widget.datesSupported)
+                        RadioRow(value: _RescanFrom.date, title: l.settingsRescanFromMonth),
+                      RadioRow(value: _RescanFrom.height, title: l.settingsRescanFromHeight),
+                      RadioRow(value: _RescanFrom.start, title: l.settingsRescanWholeChain),
+                    ],
+                  ),
                 ),
               ),
             if (_from == _RescanFrom.date)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.calendar_today),
-                label: Text(
-                  date == null ? l.settingsRescanPickDate : localDay(l, date),
-                ),
-                onPressed: _pickDate,
+              StartMonthChoice(
+                date: _date,
+                label: l.restorePickMonthShort,
+                onChanged: (d) => setState(() {
+                  _date = d;
+                  _error = null;
+                }),
               ),
             if (_from == _RescanFrom.height)
               TextField(
@@ -1642,19 +1491,14 @@ class _RescanDialogState extends State<_RescanDialog> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelText: l.settingsRescanStartHeight,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             if (_error != null) ErrorText(_error!),
           ],
         ),
-      ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.commonCancel),
-        ),
-        FilledButton(onPressed: _start, child: Text(l.settingsRescanButton)),
+        DialogButton.secondary(label: l.commonCancel, onPressed: () => Navigator.pop(context)),
+        DialogButton.primary(label: l.settingsRescanButton, onPressed: _start),
       ],
     );
   }
@@ -1694,31 +1538,25 @@ class _DeleteWalletDialogState extends State<DeleteWalletDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final word = l.settingsDeleteConfirmWord;
-    final error = Theme.of(context).colorScheme.error;
-    return AlertDialog(
-      icon: Icon(
-        Icons.warning_amber,
-        color: error,
-        semanticLabel: l.settingsDeleteWarningIcon,
-      ),
-      title: Text(l.settingsDeleteTitle),
-      content: SingleChildScrollView(
-        child: Column(
+    return AppDialog(
+      icon: Icons.delete_outline,
+      tone: DialogTone.risk,
+      title: l.settingsDeleteTitle,
+      description: widget.restore ? l.settingsRestoreReplaces : null,
+      body: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.restore) ...[
-              Text(l.settingsRestoreReplaces),
-              const SizedBox(height: 12),
-            ],
             Text(l.settingsDeleteBody),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
+            const SizedBox(height: 8),
+            // The box first, as every consent in the app: body text, on the body's
+            // edge (#65).
+            DialogCheckRow(
               value: _understood,
-              onChanged: (value) =>
-                  setState(() => _understood = value ?? false),
-              title: Text(l.settingsDeleteHavePhrase),
+              onChanged: (value) => setState(() => _understood = value),
+              label: l.settingsDeleteHavePhrase,
             ),
+            const SizedBox(height: 8),
             TextField(
               controller: _word,
               autocorrect: false,
@@ -1726,22 +1564,13 @@ class _DeleteWalletDialogState extends State<DeleteWalletDialog> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l.settingsDeleteTypeToConfirm(word),
-                border: const OutlineInputBorder(),
               ),
             ),
           ],
         ),
-      ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l.settingsDeleteKeep),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: error),
-          onPressed: _ready(word) ? () => Navigator.pop(context, true) : null,
-          child: Text(l.settingsDeleteConfirm),
-        ),
+        DialogButton.secondary(label: l.settingsDeleteKeep, onPressed: () => Navigator.pop(context, false)),
+        DialogButton.risk(label: l.settingsDeleteConfirm, onPressed: _ready(word) ? () => Navigator.pop(context, true) : null),
       ],
     );
   }

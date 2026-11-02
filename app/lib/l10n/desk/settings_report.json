@@ -73,13 +73,25 @@
   "@deskSetReportContactHint": {
     "description": "Report a problem dialog: placeholder of the contact field."
   },
-  "deskSetReportAttach": "Attach logs (recommended)",
+  "deskSetReportAttach": "Attach logs",
   "@deskSetReportAttach": {
     "description": "Report a problem dialog: checkbox label."
   },
-  "deskSetReportAttachHint": "The newest part of the app log, cleaned of phrases, passwords, addresses, IPs and home folders.",
+  "deskSetReportAttachHint": "The newest part of the app log, without the recovery phrase, password and other secrets.",
   "@deskSetReportAttachHint": {
     "description": "Report a problem dialog: small text under the Attach logs checkbox."
+  },
+  "deskSetReportFullDetails": "Include full details",
+  "@deskSetReportFullDetails": {
+    "description": "Report a problem dialog: checkbox under Attach logs. When ticked, wallet addresses and amounts the log holds are sent as they are instead of shortened."
+  },
+  "deskSetReportFullDetailsInfo": "Sends addresses and amounts in full instead of shortened. Recovery phrases, keys and passwords are never sent.",
+  "@deskSetReportFullDetailsInfo": {
+    "description": "Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (addresses and amounts the log holds go whole instead of shortened) and that seeds, keys and passwords are never in the report."
+  },
+  "deskSetReportPartFullDetails": "Full details",
+  "@deskSetReportPartFullDetails": {
+    "description": "Report a problem dialog, What is sent: the part listed when Include full details is ticked, after the app log."
   },
   "deskSetReportSentWhat": "What is sent",
   "@deskSetReportSentWhat": {

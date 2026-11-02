@@ -7,8 +7,11 @@ import '../desk_l10n.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
+import 'data.dart' show ESelect, ESelectItem;
 import 'keyboard.dart';
 import 'selectable.dart';
+import 'tip.dart';
+import '../../text_join.dart';
 
 /// Label, control, then help or error. [aside] sits at the label's right (e.g. "Available …").
 class EField extends StatelessWidget {
@@ -72,7 +75,7 @@ class EField extends StatelessWidget {
         _EFieldLabel(label: label, child: child),
         if (error != null) ...[
           SizedBox(height: 6.u),
-          Row(
+          _line(Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
@@ -84,17 +87,21 @@ class EField extends StatelessWidget {
                 child: Text(error!, style: ts.small.copyWith(color: c.risk, fontWeight: FontWeight.w500)),
               ),
             ],
-          ),
+          )),
         ] else if (help != null) ...[
           SizedBox(height: 6.u),
-          Text(help!, style: ts.small),
+          _line(Text(help!, style: ts.small)),
         ] else if (reserveError) ...[
-          SizedBox(height: 6.u),
-          Text('', style: ts.small),
+          // One fixed line the error or hint fills, no more.
+          SizedBox(height: 6.u + 20.u),
         ],
       ],
     );
   }
+
+  /// With [reserveError], an error or hint line takes at least the reserved line, so the field
+  /// below stays put when one comes or goes.
+  Widget _line(Widget child) => reserveError ? ConstrainedBox(constraints: BoxConstraints(minHeight: 20.u), child: child) : child;
 }
 
 /// Hands an [EField]'s label to the [EInput] inside it, as the field's accessible name.
@@ -133,7 +140,16 @@ class EInput extends StatefulWidget {
     this.semanticLabel,
     this.textInputAction,
     this.size = EBtnSize.md,
+    this.fadeEnd = false,
+    this.line = false,
   });
+
+  /// No box: a hairline under the text, as [ESearch] draws it. One line only.
+  final bool line;
+
+  /// A long one-line value fades out over its last 24 u before [trailing] instead of being cut
+  /// through a glyph (an address under the field's buttons).
+  final bool fadeEnd;
 
   final TextEditingController? controller;
   final String? hint;
@@ -220,24 +236,39 @@ class _EInputState extends State<EInput> {
         : (_hover ? c.dim : c.lineField);
     final style = widget.mono ? ts.mono(size: Fs.sm) : ts.body;
     final multi = widget.maxLines > 1;
-    final sm = widget.size == EBtnSize.sm && !multi;
+    final line = widget.line && !multi;
+    final sm = (widget.size == EBtnSize.sm || line) && !multi;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
+      // The line look with focus: the accent outline all round as well, so the focus shows by
+      // more than a line's colour (review 9).
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: line && focused
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(Rad.sm),
+                border: Border.all(color: border, width: 1.5, strokeAlign: BorderSide.strokeAlignOutside),
+              )
+            : const BoxDecoration(),
+        child: AnimatedContainer(
         duration: Dur.fast,
         height: sm ? Ctl.sm : null,
         constraints: sm ? null : BoxConstraints(minHeight: multi ? 80.u : Ctl.md),
-        decoration: BoxDecoration(
-          color: c.s2,
-          borderRadius: BorderRadius.circular(Rad.sm),
-          border: Border.all(color: border),
-          boxShadow: focused
-              ? [
-                  BoxShadow(color: widget.invalid ? c.riskSoft : c.accentSoft, spreadRadius: 3.u),
-                ]
-              : null,
-        ),
+        decoration: line
+            // The line look: no fill, no box; the hairline under the text takes the
+            // field's states (dim on hover, the accent with focus).
+            ? BoxDecoration(border: Border(bottom: BorderSide(color: border, width: focused ? 1.5 : 1)))
+            : BoxDecoration(
+                color: c.s2,
+                borderRadius: BorderRadius.circular(Rad.sm),
+                border: Border.all(color: border),
+                boxShadow: focused
+                    ? [
+                        BoxShadow(color: widget.invalid ? c.riskSoft : c.accentSoft, spreadRadius: 3.u),
+                      ]
+                    : null,
+              ),
         child: Opacity(
           opacity: widget.enabled ? 1 : 0.5,
           child: Row(
@@ -245,11 +276,13 @@ class _EInputState extends State<EInput> {
             children: [
               if (widget.leading != null)
                 Padding(
-                  padding: EdgeInsets.only(left: Sp.x3),
-                  child: Icon(widget.leading, size: Ctl.icon, color: c.faint),
+                  padding: EdgeInsets.only(left: line ? Sp.x1 : Sp.x3),
+                  child: Icon(widget.leading, size: line ? Ctl.iconSm + 2.u : Ctl.icon, color: line && focused ? c.dim : c.faint),
                 ),
               Expanded(
-                child: Semantics(
+                child: _FadeEnd(
+                  on: widget.fadeEnd && !multi && widget.trailing != null,
+                  child: Semantics(
                   label: widget.semanticLabel ?? _EFieldLabel.of(context) ?? widget.hint,
                   child: TextField(
                     controller: widget.controller,
@@ -277,10 +310,11 @@ class _EInputState extends State<EInput> {
                       hintText: widget.hint,
                       hintStyle: ts.body.copyWith(color: c.faint),
                       contentPadding: EdgeInsets.symmetric(
-                        horizontal: Sp.x3,
+                        horizontal: line ? Sp.x2 : Sp.x3,
                         vertical: multi ? Sp.x3 : (sm ? 0 : 12),
                       ),
                     ),
+                  ),
                   ),
                 ),
               ),
@@ -294,7 +328,102 @@ class _EInputState extends State<EInput> {
           ),
         ),
       ),
+      ),
     );
+  }
+}
+
+/// The one search field of the desktop: a search glyph, the words on a hairline (no box), a
+/// clear button once there is text. [Ctl.sm] tall, so it sits on one centre line with the tabs
+/// and buttons of its row; [width] wide (260 u), or its parent's width when null.
+/// [label] names it to a screen reader; [clearLabel] the clear button. Clearing empties
+/// [controller] and reports it through [onChanged] (or [onClear] when given).
+class ESearch extends StatefulWidget {
+  const ESearch({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.label,
+    required this.clearLabel,
+    this.onChanged,
+    this.onSubmitted,
+    this.onClear,
+    this.focusNode,
+    this.enabled = true,
+    this.autofocus = false,
+    this.width,
+    this.clearKey,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final String label;
+  final String clearLabel;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onClear;
+  final FocusNode? focusNode;
+  final bool enabled;
+  final bool autofocus;
+
+  /// Null fills the parent; [double.nan] takes the standard width, [standardWidth].
+  final double? width;
+  final Key? clearKey;
+
+  static double get standardWidth => 260.u;
+
+  @override
+  State<ESearch> createState() => _ESearchState();
+}
+
+class _ESearchState extends State<ESearch> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(ESearch old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_changed);
+      widget.controller.addListener(_changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  void _clear() {
+    if (widget.onClear != null) return widget.onClear!();
+    widget.controller.clear();
+    widget.onChanged?.call('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = EInput(
+      controller: widget.controller,
+      line: true,
+      enabled: widget.enabled,
+      autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
+      hint: widget.hint,
+      leading: EIcons.search,
+      semanticLabel: widget.label,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      trailing: widget.controller.text.isEmpty ? null : EIconButton(key: widget.clearKey, icon: EIcons.close, label: widget.clearLabel, size: EBtnSize.inline, onPressed: _clear),
+    );
+    final w = widget.width;
+    if (w == null) return field;
+    return SizedBox(width: w.isNaN ? ESearch.standardWidth : w, child: field);
   }
 }
 
@@ -386,9 +515,11 @@ class ESwitch extends StatelessWidget {
       height: 24.u,
       padding: EdgeInsets.all(3.u),
       decoration: BoxDecoration(
-        color: value ? c.accent : c.s3,
+        // On is neutral (text colour, knob in the background colour): gold is the brand and
+        // the primary action only.
+        color: value ? c.text : c.s3,
         borderRadius: BorderRadius.circular(12.u),
-        border: Border.all(color: value ? c.accent : c.lineField),
+        border: Border.all(color: value ? c.text : c.lineField),
       ),
       child: AnimatedAlign(
         duration: Dur.base,
@@ -397,7 +528,7 @@ class ESwitch extends StatelessWidget {
         child: Container(
           width: 16.u,
           height: 16.u,
-          decoration: BoxDecoration(color: value ? c.accentInk : c.dim, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: value ? c.bg : c.dim, shape: BoxShape.circle),
         ),
       ),
     );
@@ -410,6 +541,8 @@ class ESwitch extends StatelessWidget {
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onChanged?.call(!value))},
         child: Builder(
           builder: (context) => GestureDetector(
+            // The whole row takes the click, the gap between the track and the label too.
+            behavior: HitTestBehavior.opaque,
             onTap: enabled ? () => onChanged!(!value) : null,
             child: Opacity(
               opacity: enabled ? 1 : 0.4,
@@ -433,7 +566,7 @@ class ESwitch extends StatelessWidget {
 
 /// A segment of [ESegmented].
 class ESegment<T> {
-  const ESegment(this.value, this.label, {this.icon, this.count, this.enabled = true, this.tooltip});
+  const ESegment(this.value, this.label, {this.icon, this.count, this.enabled = true, this.tooltip, this.badge});
 
   final T value;
   final String label;
@@ -443,6 +576,9 @@ class ESegment<T> {
   /// False: shown dimmed and not pressable (a choice that comes later); [tooltip] says why.
   final bool enabled;
   final String? tooltip;
+
+  /// After the label: an "Off" badge on a choice that is not available now.
+  final Widget? badge;
 }
 
 /// Segmented control: the selected segment is raised, neutral (never gold), with a hairline.
@@ -456,6 +592,7 @@ class ESegmented<T> extends StatelessWidget {
     required this.onChanged,
     this.size = EBtnSize.sm,
     this.stretch = false,
+    this.shrink = false,
   });
 
   final List<ESegment<T>> segments;
@@ -464,22 +601,87 @@ class ESegmented<T> extends StatelessWidget {
   final EBtnSize size;
   final bool stretch;
 
+  /// Short of room, the control shrinks before it clips: first the counts go (into
+  /// each segment's tooltip), then the segments wrap onto a second row, or become a dropdown past two; a label is
+  /// never cut.
+  final bool shrink;
+
+  /// The width the segments take with their words whole.
+  double _natural(BuildContext context, {required bool counts}) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    double text(String s, TextStyle st) {
+      final tp = TextPainter(text: TextSpan(text: s, style: st), textDirection: dir, textScaler: scaler, maxLines: 1)..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+    // As the segment draws it: the inherited style (family, spacing) under its own.
+    final label = DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500));
+    final count = context.ts.mono(size: 11);
+    var w = 2 * 3.u + 2 + 2.0 * (segments.length - 1);
+    for (final s in segments) {
+      w += _segWidth(s, label, count, text, counts: counts);
+    }
+    return w.ceilToDouble() + 2;
+  }
+
+  double _segWidth(ESegment<T> s, TextStyle label, TextStyle count, double Function(String, TextStyle) text, {required bool counts}) {
+    var w = 2 * Sp.x3 + text(s.label, label);
+    if (s.icon != null) w += Ctl.iconSm + 6.u;
+    if (counts && s.count != null) w += 6.u + text('${s.count}', count);
+    if (s.badge != null) w += 6.u + 40.u;
+    return w;
+  }
+
+  /// Rows the segments need when they wrap inside [room] (greedy, as [Wrap] lays them out).
+  int _rowsIn(BuildContext context, double room) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    double text(String s, TextStyle st) {
+      final tp = TextPainter(text: TextSpan(text: s, style: st), textDirection: dir, textScaler: scaler, maxLines: 1)..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+    final label = DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500));
+    final count = context.ts.mono(size: 11);
+    final inner = room - 2 * 3.u - 4;
+    var rows = 1;
+    var used = 0.0;
+    for (final s in segments) {
+      final w = _segWidth(s, label, count, text, counts: false) + 2;
+      if (used > 0 && used + w > inner) {
+        rows++;
+        used = 0;
+      }
+      used += w;
+    }
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final md = size == EBtnSize.md;
-    return Container(
+    Widget control(List<ESegment<T>> segs, bool stretch, {bool wrap = false}) => Container(
       padding: EdgeInsets.all(3.u),
       decoration: BoxDecoration(
         color: c.s2,
         borderRadius: BorderRadius.circular(Rad.sm),
         border: Border.all(color: c.line),
       ),
-      child: Row(
+      child: wrap
+          ? Wrap(
+              spacing: 2,
+              runSpacing: 2,
+              children: [for (final s in segs) _Seg(seg: s, selected: s.value == value, md: md, stretch: false, onTap: s.enabled ? () => onChanged(s.value) : null)],
+            )
+          : Row(
         mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          for (final s in segments) ...[
-            if (s != segments.first) const SizedBox(width: 2),
+          for (final s in segs) ...[
+            if (s != segs.first) const SizedBox(width: 2),
             if (stretch)
               Expanded(child: _Seg(seg: s, selected: s.value == value, md: md, stretch: true, onTap: s.enabled ? () => onChanged(s.value) : null))
             else
@@ -487,6 +689,27 @@ class ESegmented<T> extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (!shrink) return control(segments, stretch);
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!box.maxWidth.isFinite || _natural(context, counts: true) <= box.maxWidth) return control(segments, stretch);
+        // Counts into the tooltips.
+        final bare = [
+          for (final s in segments)
+            ESegment<T>(s.value, s.label, icon: s.icon, enabled: s.enabled, badge: s.badge, tooltip: s.tooltip ?? (s.count == null ? null : metaLine([s.label, '${s.count}']))),
+        ];
+        if (_natural(context, counts: false) <= box.maxWidth) return control(bare, stretch);
+        // Still too wide: the labels stay whole and the segments wrap onto a second row; past two
+        // rows the control is a dropdown, so every choice stays visible and clickable.
+        if (_rowsIn(context, box.maxWidth) <= 2) return control(bare, false, wrap: true);
+        return ESelect<T>(
+          size: size,
+          items: [for (final s in segments) ESelectItem<T>(s.value, s.count == null ? s.label : metaLine([s.label, '${s.count}']), tooltip: s.tooltip)],
+          value: value,
+          onChanged: onChanged,
+        );
+      },
     );
   }
 }
@@ -562,6 +785,10 @@ class _SegState<T> extends State<_Seg<T>> {
                       SizedBox(width: 6.u),
                       Text('${widget.seg.count}', style: context.ts.mono(size: 11, color: c.faint)),
                     ],
+                    if (widget.seg.badge case final badge?) ...[
+                      SizedBox(width: 6.u),
+                      badge,
+                    ],
                   ],
                 ),
               ),
@@ -570,7 +797,7 @@ class _SegState<T> extends State<_Seg<T>> {
         ),
       ),
     );
-    return tip == null ? seg : Tooltip(message: tip, child: seg);
+    return ETip(tip, child: seg);
   }
 }
 
@@ -585,6 +812,7 @@ class EChoiceCard extends StatefulWidget {
     this.description,
     this.icon,
     this.tag,
+    this.titleLines,
   });
 
   final String title;
@@ -593,6 +821,10 @@ class EChoiceCard extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final Widget? tag;
+
+  /// Reserve this many title lines, so the subtitles of cards in one row share a baseline
+  /// whether a title wraps or not.
+  final int? titleLines;
 
   @override
   State<EChoiceCard> createState() => _EChoiceCardState();
@@ -638,7 +870,10 @@ class _EChoiceCardState extends State<EChoiceCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.title, style: ts.strong),
+                          if (widget.titleLines case final n?)
+                            SizedBox(height: n * (ts.strong.fontSize ?? Fs.md) * (ts.strong.height ?? 1.4), child: Text(widget.title, style: ts.strong, maxLines: n, overflow: TextOverflow.ellipsis))
+                          else
+                            Text(widget.title, style: ts.strong),
                           if (widget.description != null) ...[
                             SizedBox(height: Sp.x1),
                             Text(widget.description!, style: ts.small),
@@ -684,6 +919,8 @@ class ECheckbox extends StatelessWidget {
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onChanged(!value))},
         child: Builder(
           builder: (context) => GestureDetector(
+            // The whole row takes the click, the gap between the box and the label too.
+            behavior: HitTestBehavior.opaque,
             onTap: () => onChanged(!value),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -711,6 +948,35 @@ class ECheckbox extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fades [child]'s last 24 u to transparent when [on] (a one-line field whose text runs under
+/// its trailing buttons).
+class _FadeEnd extends StatelessWidget {
+  const _FadeEnd({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    // The shader paints outside the widget tree: the reading direction is resolved here.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        final fade = (24.u / rect.width).clamp(0.0, 1.0);
+        return LinearGradient(
+          begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+          end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+          colors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          stops: [0, 1 - fade, 1],
+        ).createShader(rect);
+      },
+      child: child,
     );
   }
 }

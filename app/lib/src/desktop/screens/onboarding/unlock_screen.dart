@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
+import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/mock_wallet.dart' show MockDeskWallet;
 import '../../data/remember.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
+import '../../../models.dart' show StoreMigrationProgress, WalletError, WalletErrorKind;
 import '../../widgets/kit.dart';
 import '../settings/prefs.dart' show settingsPrefsProvider;
 import '../settings/dialogs.dart' show RemoveMode, showRemoveWalletDialog;
-import 'kill_process_dialog.dart';
 import 'onboarding_parts.dart';
 import '../../../settings_file/host_settings.dart' show appConfig;
 import 'reset_password_screen.dart' show ResetPasswordArg;
 import 'setup_screen.dart' show SetupFirstRun, setupSkippedThisSession;
 
 /// What [UnlockScreen] starts on, for the screenshot tour.
-enum UnlockShow { wrongPassword, progress, failed, missing, listOpen }
+enum UnlockShow { wrongPassword, progress, encrypting, failed, missing, listOpen }
 
 /// Unlock with the wallet [id] selected, then [then] instead of Overview: Settings › This
 /// wallet when "Unlock this wallet" was chosen in the remove dialog of another wallet.
@@ -36,8 +38,7 @@ class UnlockPick {
 
 /// Opens the app. [arg] is an [UnlockShow], an [UnlockAdded] or an [UnlockPick].
 ///
-/// Mock passwords: `wrong` is refused, `busy` finds old processes (the kill-process dialog),
-/// `fail` stops at the wallet service.
+/// Mock passwords: `wrong` is refused, `fail` stops at the wallet service.
 class UnlockScreen extends ConsumerStatefulWidget {
   const UnlockScreen({super.key, this.arg});
 
@@ -53,6 +54,9 @@ String rememberWho(AppLocalizations l) => !kIsWeb && Platform.isWindows ? l.desk
 class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
+
+  /// The wallet list opens no further down than this button.
+  final _unlockKey = GlobalKey();
   List<WalletEntry>? _wallets;
   String? _id;
   String? _error;
@@ -67,7 +71,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   /// The stage running now; null while the form shows.
   String? _stage;
-  bool _closingStage = false;
+
+  /// The copy step of a first unlock after the update, while it runs; null otherwise.
+  StoreMigrationProgress? _copy;
 
   /// The message of a failure before the password step.
   String? _failure;
@@ -85,6 +91,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         _password.text = 'secret';
       case UnlockShow.progress:
         _stage = 'wallet';
+      // The first unlock after the update, a large wallet copying its records.
+      case UnlockShow.encrypting:
+        _stage = 'encrypt';
+        _copied = true;
+        _copy = const StoreMigrationProgress(done: 4200, total: 10000);
       case UnlockShow.failed:
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() => _failure = context.l10n.deskOnbUnlockPortInUse('${appConfig.httpListenPort}'));
@@ -210,13 +221,27 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   WalletEntry? get _selected => _wallets?.where((w) => w.id == _id).firstOrNull;
 
+  /// The copy step shows only on an unlock that copies the records ([_copied]).
+  bool _copied = false;
+
   List<Stage> _stages(AppLocalizations l) => [
     Stage('check', l.deskOnbUnlockStageCheck),
-    if (DeskFeatures.walletProcesses) Stage('processes', l.deskOnbUnlockStageProcesses),
-    if (_closingStage) Stage('closing', l.deskOnbUnlockStageClosing),
     Stage('wallet', l.deskOnbUnlockStageWallet),
+    // The label carries its own "…": the running stage adds none ([StageList]).
+    if (_copied) Stage('encrypt', l.storeEncrypting.replaceAll('…', '')),
     Stage('unlock', l.deskOnbUnlockStageUnlock),
   ];
+
+  /// A copy-step event of LEPIC's open: the stage runs while rows are copied, then the open goes
+  /// on. Idempotent on LEPIC's side, so nothing here asks the user to wait or not to close.
+  void _onCopy(StoreMigrationProgress p) {
+    if (!mounted || _stage == null) return;
+    setState(() {
+      _copied = true;
+      _copy = p.finished ? null : p;
+      _stage = p.finished ? 'unlock' : 'encrypt';
+    });
+  }
 
   /// Shows [stage] running; false when the screen went away.
   Future<bool> _run(String stage) async {
@@ -240,7 +265,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   /// Opens the wallet with the typed password, or with the one remembered on this computer.
   Future<void> _unlock({bool remembered = false}) async {
-    if (_stage != null) return;
+    // Enter in the password field of a wallet whose folder is missing opens nothing.
+    if (_stage != null || _missing) return;
     final password = _password.text;
     if (password.isEmpty && !remembered) {
       setState(() => _error = context.l10n.deskOnbUnlockEnter);
@@ -249,20 +275,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     setState(() {
       _error = null;
       _failure = null;
-      _closingStage = false;
     });
-    if (!await _run('check') || (DeskFeatures.walletProcesses && !await _run('processes'))) return;
+    if (!await _run('check')) return;
     final mock = ref.read(deskApiProvider) is MockDeskWallet;
-    if (DeskFeatures.walletProcesses && mock && !remembered && password == 'busy' && mounted) {
-      final closed = await showKillProcessDialog(context);
-      if (!mounted) return;
-      if (!closed) {
-        _backToForm(error: context.l10n.deskOnbUnlockCloseOthers);
-        return;
-      }
-      setState(() => _closingStage = true);
-      if (!await _run('closing')) return;
-    }
     if (!await _run('wallet')) return;
     if (mock && !remembered && password == 'fail') {
       setState(() {
@@ -272,10 +287,15 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       });
       return;
     }
-    setState(() => _stage = 'unlock');
+    setState(() {
+      _stage = 'unlock';
+      _copied = false;
+      _copy = null;
+    });
     final bool ok;
+    final api = ref.read(deskApiProvider);
+    final copying = api.storeMigration.listen(_onCopy);
     try {
-      final api = ref.read(deskApiProvider);
       if (_id != null) await api.selectWallet(_id!);
       ok = remembered ? await api.unlockRemembered() : await api.unlock(password, remember: _remember);
     } on RememberUnavailable {
@@ -284,12 +304,20 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       return;
     } on Object catch (e) {
       if (!mounted) return;
+      if (e is WalletError && e.kind == WalletErrorKind.wrongKey) {
+        // Nothing was changed: the message sits under the password and Unlock stays ready.
+        _backToForm(error: deskErrorText(e, context.l10n));
+        return;
+      }
       setState(() {
         _failure = deskErrorText(e, context.l10n);
         _failedStage = 'unlock';
         _stage = null;
       });
       return;
+    } finally {
+      // Not awaited: the open is through, and the screen moves on at once.
+      unawaited(copying.cancel());
     }
     if (!mounted) return;
     if (!ok) {
@@ -332,14 +360,20 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         failure: _failure,
         onBack: _backToForm,
         onRetry: _unlock,
+        topAnchored: true,
       );
     }
     if (_stage != null) {
+      final copy = _copy;
+      // How far the copy is, while it runs (LEPIC counts pages, so no number is shown).
+      final fraction = _stage == 'encrypt' ? copy?.fraction : null;
       return ProgressView(
         title: l.deskOnbUnlockUnlocking(name),
         stages: _stages(l),
         current: _stage!,
         note: l.deskOnbUnlockNote,
+        progress: fraction,
+        topAnchored: true,
       );
     }
     return _form(context);
@@ -352,16 +386,19 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final wallets = _wallets;
     final selected = _selected;
     final added = widget.arg is UnlockAdded ? (widget.arg as UnlockAdded).notice ?? context.l10n.deskSetupNewWalletAdded : null;
+    // Top-anchored: the tile stays put across the list, a missing folder, a wrong password
+    // and the progress that follows; a form taller than the window scrolls.
     return EHeroScreen(
       footer: const AuthFoot(),
+      topAnchored: true,
       child: EAuthCard(
         title: l.deskOnbUnlockTitle,
-        lead: l.deskOnbUnlockLead,
         alternatives: [
           // The wallet's phrase sets a new password.
           if (selected != null && !selected.missing)
             ELink(key: const ValueKey('unlock-forgot'), label: l.deskOnbForgotLink, dim: true, onPressed: () => nav.go(DeskRoute.resetPassword, ResetPasswordArg(selected.id))),
-          if (DeskFeatures.multiWallet) ELink(label: l.deskOnbWelcomeAdd, dim: true, onPressed: () => nav.go(DeskRoute.welcome, 'add')),
+          // Shallow: one wallet, no Add a wallet.
+          if (ref.watch(deskLevelUiProvider).addWallet) ELink(label: l.deskOnbWelcomeAdd, dim: true, onPressed: () => nav.go(DeskRoute.welcome, 'add')),
         ],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -373,7 +410,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               ),
               SizedBox(height: Sp.x5),
             ],
-            if (DeskFeatures.multiWallet && wallets != null && wallets.length > 1) ...[
+            if (wallets != null && wallets.length > 1) ...[
               EField(
                 label: l.deskOnbSameWallet,
                 child: ESelect<String>(
@@ -381,7 +418,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                   value: _id ?? wallets.first.id,
                   onChanged: _select,
                   openInitially: widget.arg == UnlockShow.listOpen,
-                  keepBelow: Ctl.md + Sp.x10,
+                  keepClear: _unlockKey,
                   items: [
                     for (final w in wallets)
                       ESelectItem(
@@ -418,6 +455,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
             EField(
               label: l.deskOnbStepPassword,
               error: _error,
+              // The error line keeps its room: a wrong password moves nothing under it.
+              reserveError: true,
               child: PasswordBox(
                 controller: _password,
                 focusNode: _passwordFocus,
@@ -431,54 +470,61 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               ),
             ),
             SizedBox(height: Sp.x4),
-            Tooltip(
-              message: rememberWho(l),
-              child: ECheckbox(
-                value: _remember,
-                label: l.deskOnbUnlockRemember,
-                onChanged: (v) => setState(() => _remember = _rememberChosen = v),
-              ),
+            ECheckbox(
+              value: _remember,
+              label: l.deskOnbUnlockRemember,
+              onChanged: (v) => setState(() => _remember = _rememberChosen = v),
             ),
-            if (_remember) ...[
-              SizedBox(height: Sp.x1),
-              Padding(
-                padding: EdgeInsets.only(left: Sp.x8),
-                child: Text(l.deskOnbUnlockRememberFor(rememberWho(l)), style: ts.caption),
-              ),
-            ],
-            if (DeskFeatures.multiWallet && _missing) ...[
-              SizedBox(height: Sp.x5),
-              ENotice(
-                title: l.deskOnbUnlockMissingTitle,
-                text: l.deskOnbUnlockMissingText(selected?.folder ?? ''),
-                tone: ETone.risk,
-                icon: EIcons.alert,
-              ),
-              SizedBox(height: Sp.x3),
-              Wrap(
-                spacing: Sp.x2,
-                runSpacing: Sp.x2,
-                children: [
-                  EButton(
-                    label: l.deskOnbUnlockRemove,
-                    icon: EIcons.trash,
-                    kind: EBtnKind.danger,
-                    size: EBtnSize.sm,
-                    onPressed: selected == null ? null : () => _removeMissing(selected),
-                  ),
-                  // The folder is what is missing: Try again is the way on, Unlock waits.
-                  EButton(
-                    label: l.deskOnbUnlockTryAgain,
-                    icon: EIcons.refresh,
-                    kind: EBtnKind.primarySoft,
-                    size: EBtnSize.sm,
-                    onPressed: () => setState(() => _missing = false),
-                  ),
-                ],
+            SizedBox(height: Sp.x1),
+            // Who else can open it, under the ticked box; unticked, its room is kept, so Unlock
+            // does not move under the pointer.
+            Padding(
+              padding: EdgeInsets.only(left: Sp.x8),
+              child: _remember
+                  ? Text(l.deskOnbUnlockRememberFor(rememberWho(l)), style: ts.caption)
+                  : ReservedSlot.like(model: Text(l.deskOnbUnlockRememberFor(rememberWho(l)), style: ts.caption)),
+            ),
+            if (_missing) ...[
+              SizedBox(height: Sp.x4),
+              Semantics(
+                liveRegion: true,
+                child: ENotice(
+                  title: l.deskOnbUnlockMissingTitle,
+                  text: l.deskOnbUnlockMissingText(selected?.folder ?? ''),
+                  tone: ETone.risk,
+                  icon: EIcons.alert,
+                ),
               ),
             ],
             SizedBox(height: Sp.x6),
-            EButton.primary(label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: DeskFeatures.multiWallet && _missing ? null : _unlock),
+            if (_missing)
+              // The folder is what is missing: Remove and Try again take Unlock's place (a
+              // disabled Unlock beside them only said what could not be done), on its line.
+              Row(
+                key: _unlockKey,
+                children: [
+                  Expanded(
+                    child: EButton(
+                      label: l.deskOnbUnlockRemove,
+                      icon: EIcons.trash,
+                      kind: EBtnKind.danger,
+                      expand: true,
+                      onPressed: selected == null ? null : () => _removeMissing(selected),
+                    ),
+                  ),
+                  SizedBox(width: Sp.x3),
+                  Expanded(
+                    child: EButton.primary(
+                      label: l.deskOnbUnlockTryAgain,
+                      icon: EIcons.refresh,
+                      expand: true,
+                      onPressed: () => setState(() => _missing = false),
+                    ),
+                  ),
+                ],
+              )
+            else
+              EButton.primary(key: _unlockKey, label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: _unlock),
           ],
         ),
       ),
@@ -494,10 +540,13 @@ bool inWalletsFolder(String folder) =>
 
 /// [folder] with the home folder as `~`, the way the list shows it.
 String shortFolder(String folder, {String? home}) {
-  final h = home ?? Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'];
+  // A browser has no home folder (and no Platform: reading it threw before the first frame).
+  if (kIsWeb && home == null) return folder;
+  final windows = !kIsWeb && Platform.isWindows;
+  final h = home ?? Platform.environment[windows ? 'USERPROFILE' : 'HOME'];
   if (h == null || h.isEmpty) return folder;
   final base = h.endsWith('/') || h.endsWith(r'\') ? h.substring(0, h.length - 1) : h;
-  final same = Platform.isWindows ? folder.toLowerCase().startsWith(base.toLowerCase()) : folder.startsWith(base);
+  final same = windows ? folder.toLowerCase().startsWith(base.toLowerCase()) : folder.startsWith(base);
   if (!same || (folder.length > base.length && !r'/\'.contains(folder[base.length]))) return folder;
   return '~${folder.substring(base.length)}';
 }

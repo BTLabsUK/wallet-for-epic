@@ -4,13 +4,15 @@
 /// to the next working node in the user's list for this session only. The chosen node stays
 /// saved; the next start opens on it, and a node the user picks becomes the chosen one.
 ///
-/// Never in Offline, never away from a node on this computer, never while Tor is still
+/// Never in Node only or Kill switch (only the node in use), never away from a node on this computer, never while Tor is still
 /// starting (the node waits for Tor, it is not gone), and in Tor only only to a node reachable
 /// over Tor. Epicbox has no failover: another relay is another address.
 ///
 /// Pure Dart: the phone (`node_failover_phone.dart`) and the desktop
 /// (`desktop/data/desk_failover.dart`) watch their own status and call these.
 library;
+
+import 'dart:math' show min;
 
 import 'advanced.dart';
 import 'network_gate.dart';
@@ -24,6 +26,21 @@ Duration get nodeFailoverAfter => appConfig.nodeFailoverAfter;
 
 /// How long a node the wallet may move to has to answer a tip request (`node.failover_probe_s`).
 Duration get nodeFailoverProbe => appConfig.nodeFailoverProbe;
+
+/// The waits after the first retry while no other node answers either: each try asks the
+/// whole list, so a wallet with no network does not ask it every 30 s for hours.
+const List<Duration> nodeFailoverBackoff = [
+  Duration(minutes: 1),
+  Duration(minutes: 2),
+  Duration(minutes: 5),
+];
+
+/// How long to wait before the next try after [failed] tries in a row found no node:
+/// [first] (`node.failover_after_s`) after one, then [nodeFailoverBackoff], its last at most.
+/// A new network, the app's return or the node's answer starts over.
+Duration failoverRetryAfter(int failed, Duration first) => failed <= 1
+    ? first
+    : nodeFailoverBackoff[min(failed - 1, nodeFailoverBackoff.length) - 1];
 
 /// What is known of a node in the list before it is asked.
 enum FailoverHealth {
@@ -42,7 +59,7 @@ enum FailoverHold {
   /// The switch on the Advanced page is off.
   off,
 
-  /// Offline mode: no network at all.
+  /// Node only or Kill switch: only the node in use, or none.
   offline,
 
   /// The node is on this computer: the user's own, never left.
@@ -64,7 +81,7 @@ FailoverHold? failoverHold({
   bool busy = false,
 }) {
   if (!on) return FailoverHold.off;
-  if (netModeOf(mode) == NetworkMode.offline) return FailoverHold.offline;
+  if (netModeOf(mode) == NetworkMode.nodeOnly || netModeOf(mode) == NetworkMode.killSwitch) return FailoverHold.offline;
   if (isLocalNodeUrl(nodeUrl)) return FailoverHold.localNode;
   final torWanted = netModeOf(mode) == NetworkMode.torOnly || tor != TorState.off;
   if (torWanted && tor != TorState.on) return FailoverHold.waitingForTor;

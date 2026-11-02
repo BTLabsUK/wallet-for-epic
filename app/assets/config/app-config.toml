@@ -1,4 +1,4 @@
-# Built-in configuration of Epic Cash Desktop and Epic Cash Mobile (wallet-for-epic).
+# Built-in configuration of BT Wallet (wallet-for-epic).
 # Shipped read-only with the app; not user settings. See docs/settings-file.md, ADR 0030 in LEPIC.
 
 # Who runs a server, by its domain, for the server lists (the status site may name others).
@@ -12,7 +12,7 @@
 # Talking to a node (the wallet core).
 connect_timeout_s = 15
 request_timeout_s = 90
-idle_timeout_s = 10            # below the node server's keep-alive
+idle_timeout_s = 40            # above the new-block checks (15 s, 30 s), so they reuse one connection
 retry_attempts = 3
 retry_backoff_min_ms = 500
 retry_backoff_max_ms = 4000
@@ -115,24 +115,23 @@ download_stall_s = 60
 manifests = [
   "https://epiccash.btlabs.uk/api/v1/update.json",
   "https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/update-v2.json",
-  "https://btlabs-epic.github.io/update-v2.json",
+  "https://github.com/BTLabsUK/wallet-for-epic/releases/latest/download/update-v2.json",
 ]
 downloads = "https://epiccash.btlabs.uk/releases/downloads/"
 releases_page = "https://epiccash.btlabs.uk/releases/"
-pages = ["https://epiccash.btlabs.uk/releases/", "https://github.com/BTLabs-EPIC/"]
+pages = ["https://epiccash.btlabs.uk/releases/", "https://github.com/BTLabsUK/"]
 
 [support]
 timeout_s = 20
 report = "https://support.btlabs.uk/v1/report"
 email = "support@btlabs.uk"
 # BT Labs' donation contact. Comment this line out to hide the donation entry everywhere.
-donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.epiccash.com"
-signed_file = "https://btlabs-epic.github.io/btlabs.json"
+donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.btlabs.uk"
+signed_file = "https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/btlabs.json"
 
 [links]
 website = "https://epiccash.com"
-community = "https://t.me/EpicCash"
-source = "https://gitlab.com/epic-cash-bt/wallet-for-epic"
+source = "https://github.com/BTLabsUK/wallet-for-epic"   # a signed btlabs.json may replace it (links id wallet-source, same host)
 privacy = "https://btlabs.uk/privacy/"   # the privacy policy; comment out to hide its link
 
 [explorer]
@@ -151,6 +150,11 @@ keep_domains = ["epiccash.com", "epicnet.us", "stackwallet.com", "btlabs.uk", "g
 
 [network]
 vpn_suffixes = [".ts.net"]
+
+[notices]
+# After the app starts or comes back to the front, warnings about the node, Epicbox and Tor wait
+# this long: meanwhile only the title-bar icons show the state ("Connecting").
+server_grace_s = 20
 
 [payments]
 # After a payment is posted: how often the tip is read, then how long, then how often after.

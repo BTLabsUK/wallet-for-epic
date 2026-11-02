@@ -58,11 +58,14 @@ void main() {
     test('the phone and the desktop share the structure and most of the words', () {
       final phone = helpTopics(3, platform: HelpPlatform.phone);
       final desk = helpTopics(3, platform: HelpPlatform.desktop);
-      expect(desk, hasLength(28));
-      // The phone adds "What an address looks like" and keeps every desktop id but the
-      // desktop-only folder cleanup.
-      expect(phone.map((t) => t.id), containsAll(desk.map((t) => t.id).where((id) => id != HelpId.cleanup)));
-      expect(phone.map((t) => t.id), isNot(contains(HelpId.cleanup)));
+      expect(desk, hasLength(29));
+      // The phone adds "What an address looks like" (and its own QR and passphrase topics)
+      // and keeps every desktop id but the desktop-only folder cleanup and local node.
+      const deskOnly = {HelpId.cleanup, HelpId.localNode};
+      expect(phone.map((t) => t.id), containsAll(desk.map((t) => t.id).where((id) => !deskOnly.contains(id))));
+      for (final id in deskOnly) {
+        expect(phone.map((t) => t.id), isNot(contains(id)));
+      }
       expect(phone.where((t) => t.id == HelpId.addresses), hasLength(1));
       for (final t in phone) {
         expect(helpSections.map((s) => s.id), contains(t.section), reason: t.title);
@@ -89,22 +92,36 @@ void main() {
       expect(all.toLowerCase(), isNot(contains(' we ')));
       // the Tor rule: one switch, nothing the user chose changes.
       final tor = helpTopics(3, platform: HelpPlatform.phone).firstWhere((t) => t.id == HelpId.tor);
-      expect(tor.bodyText, contains('Settings › Privacy & network › Tor network'));
+      expect(tor.bodyText, contains('Settings › Network & privacy › Tor only'));
       // the owner: the switch names only what goes over Tor, never what does not.
       expect(tor.bodyText, isNot(contains('Not over Tor')));
       expect(tor.bodyText, contains('same address'));
       expect(helpTopics(3, platform: HelpPlatform.phone, tor: false).where((t) => t.id == HelpId.tor), isEmpty);
     });
 
-    test('Offline names the node by its IP address, on both platforms, in every language', () {
+    test('Network modes names the four modes, the own-node reason and the cold payment steps, in every language', () {
       for (final platform in HelpPlatform.values) {
         final modes = helpTopics(3, platform: platform).firstWhere((t) => t.id == HelpId.modes);
-        expect(modes.bodyText, contains('In Offline, give the node by its IP address, for example  192.168.1.20:3413 . Names are not looked up.'));
+        expect(modes.title, 'Network modes');
+        for (final mode in ['Normal', 'Tor only', 'Node only', 'Kill switch']) {
+          expect(modes.bodyText, contains(mode), reason: '$mode ${platform.name}');
+        }
+        expect(modes.body.where((b) => b.kind == HelpBlockKind.h).map((b) => b.anchor), [HelpAnchor.ownNode, HelpAnchor.coldStorage]);
+        expect(modes.body.where((b) => b.kind == HelpBlockKind.ol).single.items, hasLength(5));
+        expect(modes.bodyText, contains('Finished, not posted'));
+        expect(modes.bodyText, contains('To be posted elsewhere'));
+        expect(modes.bodyText, isNot(contains('Offline')));
         for (final lang in ['de', 'pl', 'ru', 'zh', 'th']) {
           final local = localizedHelpTopics(lang, 3, platform: platform).firstWhere((t) => t.id == HelpId.modes);
-          expect(local.bodyText, contains('192.168.1.20:3413'), reason: '$lang ${platform.name}');
+          expect(local.body.where((b) => b.kind == HelpBlockKind.ol).single.items, hasLength(5), reason: '$lang ${platform.name}');
+          expect(local.body.where((b) => b.kind == HelpBlockKind.h).map((b) => b.anchor), [HelpAnchor.ownNode, HelpAnchor.coldStorage]);
         }
       }
+      // No Tor: no Tor only line, no Tor sentence.
+      final noTor = helpTopics(3, platform: HelpPlatform.phone, tor: false).firstWhere((t) => t.id == HelpId.modes);
+      expect(noTor.bodyText, isNot(contains('Tor only')));
+      expect(noTor.body.first.kind, HelpBlockKind.p);
+      expect(noTor.body.firstWhere((b) => b.kind == HelpBlockKind.ul).items, hasLength(3));
     });
 
     test('search matches every word, in any field', () {
@@ -113,14 +130,18 @@ void main() {
       final hits = topics.where((t) => helpMatches(t, helpQueryWords('split change'))).map((t) => t.id);
       expect(hits, contains(HelpId.split));
       expect(topics.where((t) => helpMatches(t, helpQueryWords('zzzz'))), isEmpty);
+      // Word starts only: "tor" finds Tor, not restore.
+      final tor = topics.where((t) => helpMatches(t, helpQueryWords('tor'))).map((t) => t.id);
+      expect(tor, contains(HelpId.tor));
+      expect(tor, isNot(contains(HelpId.backup)));
       expect(topics.where((t) => helpMatches(t, const [])), hasLength(topics.length));
     });
 
     test('places the phone can go to', () {
       expect(helpPlaceGoes('Receive'), isTrue);
       expect(helpPlaceGoes('Settings › Security › Back up recovery phrase'), isTrue);
-      expect(helpPlaceGoes('Settings › Privacy & network › Node'), isTrue);
-      expect(helpPlaceGoes('Settings › Privacy & network › Epicbox'), isTrue);
+      expect(helpPlaceGoes('Settings › Network & privacy › Node'), isTrue);
+      expect(helpPlaceGoes('Settings › Network & privacy › Epicbox'), isTrue);
       expect(helpPlaceGoes('Settings › Recovery phrase'), isFalse);
       expect(helpPlaceGoes('Restore from a recovery phrase'), isFalse);
     });

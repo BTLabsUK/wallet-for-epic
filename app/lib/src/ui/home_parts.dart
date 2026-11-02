@@ -44,6 +44,9 @@ enum BalanceKind {
   /// In a block, confirming.
   confirming,
 
+  /// Mining rewards not spendable yet (maturing).
+  immature,
+
   /// Offered to this wallet, not in a block yet (awaiting finalization).
   waitingSender,
 
@@ -69,10 +72,9 @@ typedef BalanceTileData = ({
   BigInt? value,
 });
 
-/// The tiles for [summary], in a fixed order: every pending balance that is not zero
-/// (confirming, waiting for sender, locked in sends), then Total. Maturing mining rewards get
-/// no tile on a phone (nobody mines to one); they are in Total and in Outputs. With nothing
-/// pending, Total and a calm tile ("All confirmed", or "Nothing here yet" while the wallet
+/// The tiles for [summary], in a fixed order, the desktop Overview's: every pending balance
+/// that is not zero (confirming, mining rewards, waiting for sender, locked in sends), then
+/// Total. With nothing pending, Total and a calm tile ("All confirmed", or "Nothing here yet" while the wallet
 /// has had no payments, [empty]).
 List<BalanceTileData> balanceTiles(
   AppLocalizations l,
@@ -97,6 +99,14 @@ List<BalanceTileData> balanceTiles(
         icon: Icons.timelapse,
         label: l.homeBalanceConfirming,
         value: summary.awaitingConfirmation,
+      ),
+    // The same tile set as the desktop; like there, only while there is any.
+    if (summary.immature > BigInt.zero)
+      (
+        kind: BalanceKind.immature,
+        icon: Icons.bolt,
+        label: l.homeBalanceImmature,
+        value: summary.immature,
       ),
     if (waiting > BigInt.zero)
       (
@@ -195,13 +205,13 @@ class BalanceTiles extends ConsumerWidget {
           ? null
           : hidden
           ? hiddenAmount
-          : localDigits(l, displayEpic(value));
+          : epicFor(l, value, unit: false);
       return _BalanceTile(
         key: balanceTileKey(tile.kind),
         icon: tile.icon,
         label: tile.label,
         value: text,
-        accent: tile.kind == BalanceKind.confirming,
+        inProgress: tile.kind == BalanceKind.confirming,
         onTap: value == null || !outputs ? null : () => onTap(tile.kind),
         semanticsLabel: text == null
             ? tile.label
@@ -248,7 +258,7 @@ class _BalanceTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    required this.accent,
+    required this.inProgress,
     required this.onTap,
     required this.semanticsLabel,
   });
@@ -256,7 +266,7 @@ class _BalanceTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? value;
-  final bool accent;
+  final bool inProgress;
   final VoidCallback? onTap;
   final String semanticsLabel;
 
@@ -272,7 +282,7 @@ class _BalanceTile extends StatelessWidget {
       fontFamily: t.monoFamily,
       fontSize: 15,
       height: 1.2,
-      color: accent ? t.accentText : t.text,
+      color: inProgress ? t.info : t.text,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Semantics(
@@ -310,8 +320,8 @@ class _BalanceTile extends StatelessWidget {
                         size: 15,
                         color: calm
                             ? t.faint
-                            : accent
-                            ? t.accentText
+                            : inProgress
+                            ? t.info
                             : t.dim,
                       ),
                       const SizedBox(width: 6),
@@ -331,11 +341,19 @@ class _BalanceTile extends StatelessWidget {
                   ),
                   if (value != null) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      value!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: valueStyle,
+                    // The whole number, a little smaller, before any ellipsis.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: valueStyle,
+                        ),
+                      ),
                     ),
                   ],
                 ],

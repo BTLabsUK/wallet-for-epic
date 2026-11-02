@@ -4,6 +4,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
+import 'trust/contact_trust.dart' show peerCompatRetention;
+import 'wallet/held_coins.dart' show heldSpendable;
+import 'wallet/upkeep.dart' show releaseSenderCancelled, resendUndelivered, retrySpendBack, retryStalled;
 import 'demo.dart';
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/settings_providers.dart';
@@ -21,6 +24,7 @@ import 'net/node_peers.dart';
 import 'network_gate.dart';
 import 'relay_block.dart';
 import 'settings.dart' show appSettingsProvider, clockProvider, networkModeProvider;
+import 'cancel_final.dart';
 import 'sender_cancel.dart';
 import 'stall_retry.dart';
 import 'watch_mode.dart' show BlockWatch;
@@ -137,10 +141,6 @@ class NetworkChoiceNotifier extends AsyncNotifier<NetworkChoice> {
 
   static EpicboxRelay _relayOf(String label) => EpicboxRelay.parse(label) ?? EpicboxRelay(host: label);
 
-  /// The node every wallet of [preset]'s chain uses (`node.use`). Another chain's is read once
-  /// its settings are open ([switchChain]).
-  Future<String> nodeUrlFor(NetworkPreset preset) async => ref.read(hostSettingsProvider).nodeUse;
-
   /// The Epicbox server every wallet uses (`epicbox.use`).
   Future<EpicboxRelay> relayFor(NetworkPreset preset) async => _relayOf(ref.read(hostSettingsProvider).epicboxUse);
 
@@ -184,19 +184,39 @@ final walletConfigProvider =
       WalletConfigNotifier.new,
     );
 
-/// The node in use is on this phone or the local network (`net/local_address.dart`): Offline
-/// still refreshes against it and lets the File method and Direct sends to local addresses run.
+/// Whether the wallet opens with a passphrase instead of the PIN ([WalletVault.usesPassphrase]).
+/// Invalidated after a PIN or passphrase change.
+final usesPassphraseProvider = FutureProvider<bool>((ref) async {
+  final chain = ref.watch(walletConfigProvider.select((c) => c?.chain));
+  if (chain == null) return false;
+  return ref.watch(vaultProvider).usesPassphrase(chain);
+});
+
+/// Whether the wallet ever had a passphrase ([WalletVault.passphraseEverUsed]): only then does
+/// the unlock screen offer to switch between PIN and passphrase entry.
+final passphraseEverUsedProvider = FutureProvider<bool>((ref) async {
+  final chain = ref.watch(walletConfigProvider.select((c) => c?.chain));
+  if (chain == null) return false;
+  return ref.watch(vaultProvider).passphraseEverUsed(chain);
+});
+
+/// The node in use is on this phone or the local network (`net/local_address.dart`): Node only
+/// does not say that File and QR payments use a public node.
 final localNodeProvider = Provider<bool>(
   (ref) => isLocalAddressUrl(ref.watch(walletConfigProvider.select((c) => c?.nodeUrl))),
 );
 
-/// The local node's peer count while Offline ([nodePeerCount]); null otherwise or when it does
-/// not say. With 0 a payment waits in the node's pool until it reconnects.
+/// The local node's peer count while Node only ([nodePeerCount]); null otherwise or when it
+/// does not say. With 0 a payment waits in the node's pool until it reconnects.
 final offlineNodePeersProvider = FutureProvider.autoDispose<int?>((ref) async {
   final url = ref.watch(walletConfigProvider.select((c) => c?.nodeUrl));
-  if (ref.watch(networkModeProvider) != NetworkMode.offline || url == null || !isLocalAddressUrl(url)) return null;
+  if (ref.watch(networkModeProvider) != NetworkMode.nodeOnly || url == null || !isLocalAddressUrl(url)) return null;
   return nodePeerCount(url);
 });
+
+/// The balance and history show as last known: Kill switch asks no node, so Home reads the
+/// wallet's own files only and the screens mark them so.
+final balanceLastKnownProvider = Provider<bool>((ref) => ref.watch(networkModeProvider) == NetworkMode.killSwitch);
 
 class WalletConfigNotifier extends Notifier<WalletConfig?> {
   @override
@@ -230,7 +250,15 @@ class SessionNotifier extends Notifier<WalletSession?> {
   void unlocked(WalletSession session) {
     final previous = state;
     if (previous != null && !identical(previous, session)) previous.dispose();
-    if (!identical(previous, session)) logInfo('session', 'wallet unlocked');
+    if (!identical(previous, session)) {
+      logInfo('session', 'wallet unlocked');
+      // What the wallet learned about keys silent since: dropped on every open.
+      unawaited(
+        session
+            .forgetPeers(olderThan: peerCompatRetention)
+            .catchError((Object e) => logDebug('session', 'peers not pruned: ${e.runtimeType}')),
+      );
+    }
     state = session;
   }
 
@@ -337,19 +365,34 @@ final senderCancelReleaseProvider = Provider<SenderCancelRelease>((ref) {
   return SenderCancelRelease();
 });
 
+/// The open wallet's cancels, with the spends back still owed ([CancelFinal]), kept across
+/// reloads.
+final cancelFinalProvider = Provider<CancelFinal>((ref) {
+  ref.watch(sessionProvider);
+  return CancelFinal();
+});
+
 class HomeNotifier extends AsyncNotifier<HomeData> {
   bool _enriching = false;
 
+  /// Counts the builds. The notifier lives on across rebuilds, so `ref.mounted` stays true
+  /// after a reload replaced a build; [_current] tells whether one is still the newest.
+  int _build = 0;
+
+  bool _current(int gen) => gen == _build && ref.mounted;
+
   @override
   Future<HomeData> build() async {
+    final gen = ++_build;
     final session = _requireSession(ref);
-    // Offline reads the wallet's own files only, or refreshes against a local node; leaving it
-    // refreshes against the node again.
+    // Kill switch reads the wallet's own files only (the last known balance and history);
+    // leaving it refreshes against the node again. Node only refreshes against the node in use.
     final mode = ref.watch(networkModeProvider);
-    final offline = mode == NetworkMode.offline && !ref.watch(localNodeProvider);
+    final offline = mode == NetworkMode.killSwitch;
+    await _followKillSwitch(session, offline);
     final shown = state.value;
     if (!offline && shown != null && identical(shown.session, session)) {
-      return _refreshed(session);
+      return _refreshed(session, gen);
     }
     final summary = await _withHeld(
       session,
@@ -359,18 +402,35 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       ),
     );
     final transactions = await session.transactions(refresh: false);
-    if (offline) {
+    if (offline || !_current(gen)) {
+      // A newer build replaced this one before it was shown: that one refreshes.
       return HomeData(summary: summary, transactions: transactions, session: session);
     }
-    Future<void>.delayed(Duration.zero, () => _syncInBackground(session));
-    // Epicbox resends wait for Offline to end.
-    if (mode != NetworkMode.offline) unawaited(_retryUndelivered(session, transactions));
+    Future<void>.delayed(Duration.zero, () => _syncInBackground(session, gen));
+    // Epicbox resends wait for Node only to end.
+    if (mode != NetworkMode.nodeOnly) unawaited(_retryUndelivered(session, transactions));
     return HomeData(
       summary: summary,
       transactions: transactions,
       syncing: true,
       session: session,
     );
+  }
+
+  /// Kill switch makes the open session an offline one and leaving it an online one again
+  /// ([WalletConfig.offline], through LEPIC's live server switch), once the wallet core takes
+  /// it ([walletOfflineSessions]). A refusal is logged; the app's gate holds either way.
+  Future<void> _followKillSwitch(WalletSession session, bool kill) async {
+    final opened = ref.read(walletConfigProvider);
+    if (!walletOfflineSessions || opened == null || opened.offline == kill) return;
+    final next = opened.withOffline(kill);
+    try {
+      await session.setServers(config: next);
+    } on WalletError catch (e) {
+      logWarn('network', 'kill switch session not switched: ${e.kind.name}');
+      return;
+    }
+    if (ref.mounted && ref.read(sessionProvider) == session) ref.read(walletConfigProvider.notifier).select(next);
   }
 
   /// [summary] with the coins a linked device is spending ([WalletSession.heldOutputs]) moved
@@ -380,9 +440,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     if (held.isEmpty) return summary;
     BigInt value;
     try {
-      value = (await session.outputs())
-          .where((o) => o.status == WalletOutputStatus.unspent && o.category == OutputCategory.spendable && held.contains(o.commitment))
-          .fold(BigInt.zero, (sum, o) => sum + o.value);
+      value = await heldSpendable(session, held);
     } catch (error) {
       logWarn('home', 'held coins not read: ${error.runtimeType}');
       return summary;
@@ -402,8 +460,8 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
   }
 
   /// Refreshes against the node, publishing its progress in [syncProgressProvider], and reads
-  /// the list.
-  Future<HomeData> _refreshed(WalletSession session) async {
+  /// the list. Build [gen]'s refresh stops once a newer build replaced it.
+  Future<HomeData> _refreshed(WalletSession session, int gen) async {
     final progress = ref.read(syncProgressProvider.notifier);
     WalletSummary? summary;
     try {
@@ -411,7 +469,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
         minimumConfirmations: ref.read(minimumConfirmationsProvider),
       )) {
         // A reload replaced this one; it shows its own progress.
-        if (!ref.mounted) throw StateError('Refresh replaced');
+        if (!_current(gen)) throw StateError('Refresh replaced');
         progress.report(step.percent);
         summary = step.summary ?? summary;
       }
@@ -429,6 +487,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     Future<void>.delayed(Duration.zero, () => _enrich(session));
     unawaited(_retryStalled(session, transactions));
     unawaited(_releaseSenderCancelled(session, transactions));
+    unawaited(_retrySpendBack(session));
     return HomeData(
       summary: summary,
       transactions: transactions,
@@ -442,16 +501,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     WalletSession session,
     List<TxEntry> transactions,
   ) async {
-    var retried = false;
-    // An HTTP or Tor send waits for the user's Send again: its recipient may be offline.
-    for (final tx in transactions.where((t) => t.undelivered && t.transport == 'epicbox')) {
-      try {
-        await session.resendEpicbox(key: tx.key);
-        retried = true;
-      } catch (error) {
-        logWarn('home', 'resend at start failed: ${error.runtimeType}');
-      }
-    }
+    final retried = await resendUndelivered(session, transactions, tag: 'home');
     if (retried && ref.mounted) unawaited(reload());
   }
 
@@ -461,17 +511,9 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     WalletSession session,
     List<TxEntry> transactions,
   ) async {
-    try {
-      final retry = ref.read(stallRetryProvider);
-      final sent = await retry.run(
-        session,
-        transactions,
-        ref.read(clockProvider)(),
-      );
-      if (sent && ref.mounted) unawaited(reload());
-    } catch (error) {
-      logWarn('home', 'automatic retry failed: ${error.runtimeType}');
-    }
+    if (!ref.mounted) return;
+    final sent = await retryStalled(ref.read(stallRetryProvider), session, transactions, ref.read(clockProvider)(), tag: 'home');
+    if (sent && ref.mounted) unawaited(reload());
   }
 
   /// Releases the incoming payments their senders cancelled (sender_cancel.dart), then reads
@@ -480,12 +522,25 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     WalletSession session,
     List<TxEntry> transactions,
   ) async {
+    if (!ref.mounted) return;
+    final released = await releaseSenderCancelled(ref.read(senderCancelReleaseProvider), session, transactions, tag: 'home');
+    await _relistAfter(released);
+  }
+
+  /// Reads the list again after an automatic change [done]; a failure is logged.
+  Future<void> _relistAfter(bool done) async {
+    if (!done || !ref.mounted) return;
     try {
-      final released = await ref.read(senderCancelReleaseProvider).run(session, transactions);
-      if (released && ref.mounted) await relist();
+      await relist();
     } catch (error) {
-      logWarn('home', 'release of a cancelled payment failed: ${error.runtimeType}');
+      logWarn('home', 'list not read again: ${error.runtimeType}');
     }
+  }
+
+  /// Spends back the coins of a payment cancelled while the wallet is open whose spend back
+  /// failed (cancel_final.dart), then reads the list again when one went.
+  Future<void> _retrySpendBack(WalletSession session) async {
+    await _relistAfter(await retrySpendBack(ref.read(cancelFinalProvider), session, tag: 'home'));
   }
 
   /// A payment's sender reports it cancelled ([paymentCancelledProvider]): the row says so at
@@ -500,17 +555,17 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
 
   /// The refresh after a local first load. A failure keeps the local figures and shows the
   /// error; a reload that started meanwhile replaces this one.
-  Future<void> _syncInBackground(WalletSession session) async {
-    if (!ref.mounted) return;
+  Future<void> _syncInBackground(WalletSession session, int gen) async {
+    if (!_current(gen)) return;
     try {
-      final data = await _refreshed(session);
-      if (ref.mounted) state = AsyncData(data);
+      final data = await _refreshed(session, gen);
+      if (_current(gen)) state = AsyncData(data);
     } catch (error, stack) {
+      if (!_current(gen)) return;
       logWarn(
         'sync',
         'refresh failed: ${describeError(englishStrings, error)}',
       );
-      if (!ref.mounted) return;
       // The local figures stay, no longer marked as syncing, under the error.
       final shown = state.value;
       if (shown != null) {
@@ -638,8 +693,8 @@ final nodeTipProvider = FutureProvider.autoDispose<NodeTip>((ref) {
   final session = _requireSession(ref);
   final config = ref.watch(walletConfigProvider);
   if (config == null) throw StateError('No network selected');
-  if (ref.watch(networkModeProvider) == NetworkMode.offline && !isLocalAddressUrl(config.nodeUrl)) {
-    throw const NetBlocked(NetworkMode.offline, 'node tip');
+  if (ref.watch(networkModeProvider) == NetworkMode.killSwitch) {
+    throw const NetBlocked(NetworkMode.killSwitch, 'node tip');
   }
   return session.nodeTipFor(config: config);
 });
@@ -652,8 +707,8 @@ Future<NodeTip> askNodeTip(
   WalletSession? session,
   WalletConfig config,
 ) async {
-  // Offline asks no node but a local one, also before a wallet is open.
-  NetGate.check('node tip', local: isLocalAddressUrl(config.nodeUrl));
+  // Kill switch asks no node, also before a wallet is open; Node only none but the one in use.
+  NetGate.dial(NetDial.http, config.nodeUrl);
   return session != null
       ? session.nodeTipFor(config: config)
       : service.nodeTip(config: config);
@@ -716,6 +771,13 @@ class ScanNotifier extends Notifier<ScanState> {
   /// Completes when the app is back, or the scan is stopped or its session gone.
   Completer<void>? _back;
 
+  /// A server switch under way ([duringSwitch]); completes when it is done.
+  Completer<void>? _switch;
+
+  /// A server switch began since the scan's stream started: the stream it cancelled may end
+  /// just before or just after the switch returns.
+  bool _switched = false;
+
   @override
   ScanState build() {
     ref.watch(sessionProvider);
@@ -755,6 +817,20 @@ class ScanNotifier extends Notifier<ScanState> {
     _wake();
   }
 
+  /// Runs [switchServers], the open wallet's [WalletSession.setServers], which cancels a running
+  /// scan. That scan, a restore's or a Recheck balance, goes on once the switch returns,
+  /// with the same start, as after a [pause]; a [stop] meanwhile still stops it.
+  Future<T> duringSwitch<T>(Future<T> Function() switchServers) async {
+    final done = _switch = Completer<void>();
+    _switched = true;
+    try {
+      return await switchServers();
+    } finally {
+      if (identical(_switch, done)) _switch = null;
+      done.complete();
+    }
+  }
+
   void _wake() {
     final back = _back;
     _back = null;
@@ -765,9 +841,9 @@ class ScanNotifier extends Notifier<ScanState> {
   Future<bool> run({BigInt? startHeight}) async {
     final session = ref.read(sessionProvider);
     if (session == null || state.running) return false;
-    // Recheck balance asks the node: Offline refuses it before it starts, unless it is local.
-    if (NetGate.offline && !ref.read(localNodeProvider)) {
-      state = const ScanState(error: NetBlocked(NetworkMode.offline, 'scan'));
+    // Recheck balance asks the node: Kill switch refuses it before it starts.
+    if (NetGate.killSwitch) {
+      state = const ScanState(error: NetBlocked(NetworkMode.killSwitch, 'scan'));
       return false;
     }
     _stopping = false;
@@ -790,6 +866,7 @@ class ScanNotifier extends Notifier<ScanState> {
         state = ScanState(running: true, resuming: true, percent: state.percent);
       }
       failure = null;
+      _switched = _switch != null;
       var first = true;
       try {
         await for (final progress in session.scan(startHeight: startHeight)) {
@@ -827,6 +904,17 @@ class ScanNotifier extends Notifier<ScanState> {
         failure = error;
       }
       if (!ref.mounted) return false;
+      // A server switch cancelled it: the same scan goes on once the switch is done.
+      if (!finished && !_stopping && _switched) {
+        for (var pending = _switch; pending != null; pending = _switch) {
+          await pending.future;
+        }
+        if (!ref.mounted || !identical(ref.read(sessionProvider), session)) return false;
+        if (_stopping) break;
+        logInfo('scan', 'goes on after the server switch');
+        state = ScanState(running: true, resuming: true, percent: state.percent);
+        continue;
+      }
       // A failure while away is the network Android cut: the scan goes on at the return.
       if (finished || _stopping || !_away) break;
     }
@@ -952,8 +1040,9 @@ class ListenerNotifier extends Notifier<ListenerState> {
       _block.reset();
     });
     if (session == null) return const ListenerState();
-    // Offline: nothing listens; leaving it rebuilds this, which starts the listener again.
-    if (ref.watch(networkModeProvider) == NetworkMode.offline) {
+    // Node only and Kill switch: nothing listens; leaving them rebuilds this, which starts the
+    // listener again.
+    if (ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch))) {
       unawaited(session.stopListener().catchError((Object _) {}));
       return const ListenerState(offline: true, status: 'Offline mode');
     }
@@ -1235,6 +1324,10 @@ class PaymentPostedNotifier extends Notifier<InvoiceEvent?> {
     return null;
   }
 
+  /// The linked device heard the sender's report instead ([DeviceService.forwarded]): the
+  /// same list read and chain check.
+  Future<void> forwarded(InvoiceEvent event) => _onPosted(event);
+
   Future<void> _onPosted(InvoiceEvent event) async {
     logInfo('home', 'sender reports a payment posted');
     try {
@@ -1282,6 +1375,10 @@ class PaymentCancelledNotifier extends Notifier<InvoiceEvent?> {
     ref.onDispose(events.cancel);
     return null;
   }
+
+  /// The linked device heard the sender's report instead ([DeviceService.forwarded]); the
+  /// service dropped this device's answer, so only the list is read again.
+  Future<void> forwarded(InvoiceEvent event) => _onCancelled(event);
 
   Future<void> _onCancelled(InvoiceEvent event) async {
     logInfo('home', 'sender reports a payment cancelled');
@@ -1389,11 +1486,12 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
     ref.onDispose(() => _expiry?.cancel());
     final session = _invoiceSession(ref);
     if (session == null) return const [];
-    // Offline drains nothing: the invoices already in the wallet show; leaving it drains.
-    if (ref.watch(networkModeProvider) == NetworkMode.offline) {
+    // Node only and Kill switch collect nothing: the invoices already in the wallet show;
+    // leaving them collects.
+    if (ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch))) {
       return _unexpired(await session.pendingInvoices());
     }
-    final report = await session.drainInvoices();
+    final report = await session.collectInvoices();
     if (!ref.mounted) return const [];
     // A receipt or a withdrawal changes what a paid invoice's details show.
     if (report.notices > 0) ref.invalidate(paidInvoiceProvider);
@@ -1420,14 +1518,14 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
     return live;
   }
 
-  /// Drains the invoice address again and reloads the list.
+  /// Collects the paired contacts' mailboxes again and reloads the list.
   Future<void> refresh() async {
     ref.invalidateSelf();
     await future;
   }
 
-  /// Reads the wallet's waiting invoices again without a drain: one that arrived another way
-  /// (a paired contact's mailbox) or a drain's own event.
+  /// Reads the wallet's waiting invoices again without a collect: one a background collect
+  /// of the contacts' mailboxes parked, or a collect's own event.
   Future<void> reload() async {
     final session = _invoiceSession(ref);
     if (session == null || !state.hasValue) return;
@@ -1435,7 +1533,7 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
     if (ref.mounted) state = AsyncData(_unexpired(fresh));
   }
 
-  /// Takes an invoice the user paid or declined off the list, without another drain.
+  /// Takes an invoice the user paid or declined off the list, without another collect.
   void answered(String slateId) {
     final shown = state.value;
     if (shown == null) return;
@@ -1446,14 +1544,14 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
   }
 }
 
-/// How many pending invoices wait, for Home's badge. 0 until the first drain is done.
+/// How many pending invoices wait, for Home's badge. 0 until the first collect is done.
 final pendingInvoiceCountProvider = Provider.autoDispose<int>(
   (ref) => ref.watch(pendingInvoicesProvider).value?.length ?? 0,
 );
 
 /// The invoice behind the transaction with that slate id, once paid, or null. Reloads when
 /// a receipt or a withdrawal for it arrives: LEPIC reports those as events, which may come
-/// after the drain that found them has returned.
+/// after the collect that found them has returned.
 final paidInvoiceProvider = FutureProvider.autoDispose
     .family<PaidInvoice?, String>((ref, slateId) {
       final session = _invoiceSession(ref);
@@ -1565,8 +1663,8 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
     final session = _invoiceSession(ref);
     // Subscribed before the first drain, so its events reach a notice.
     ref.listen(issuerNoticeProvider, (_, _) {});
-    // Leaving Offline drains what arrived meanwhile.
-    final offline = ref.watch(networkModeProvider) == NetworkMode.offline;
+    // Leaving Node only or Kill switch drains what arrived meanwhile.
+    final offline = ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch));
     if (session != null && !offline) Future<void>.delayed(Duration.zero, drain);
     return null;
   }
@@ -1575,7 +1673,7 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
   Future<void> drain() async {
     if (!ref.mounted || _running) return;
     final session = ref.read(sessionProvider);
-    if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.offline) return;
+    if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.restricted) return;
     _running = true;
     try {
       final report = await session.drainPayments();

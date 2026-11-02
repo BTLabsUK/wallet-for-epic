@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../transfer/contact_picker.dart';
@@ -88,7 +88,7 @@ class _TxDetailsDialogState extends ConsumerState<TxDetailsDialog> {
       title: _had ? l.deskTxDetailsTitleEdit : l.deskTxDetailsTitleAdd,
       description: l.deskTxDetailsTip,
       icon: EIcons.pencil,
-      width: 560.u,
+      size: DialogWidth.wide,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -96,18 +96,16 @@ class _TxDetailsDialogState extends ConsumerState<TxDetailsDialog> {
             label: l.deskTxFactMethod,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ESegmented<String>(
-                  segments: [
-                    ESegment('', l.deskKitUnknown),
-                    // The build without Tor lists Link · Tor only for a payment that already says it.
-                    for (final m in TxMethod.values)
-                      if (DeskFeatures.tor || m != TxMethod.tor || widget.tx.transport == m.name) ESegment(m.name, methodLabel(l, m)),
-                  ],
-                  value: _via,
-                  onChanged: _busy ? (_) {} : (v) => setState(() => _via = v),
-                ),
+              child: ESegmented<String>(
+                shrink: true,
+                segments: [
+                  ESegment('', l.deskKitUnknown),
+                  // The build without Tor lists Link · Tor only for a payment that already says it.
+                  for (final m in TxMethod.values)
+                    if (DeskFeatures.tor || m != TxMethod.tor || widget.tx.transport == m.name) ESegment(m.name, methodLabel(l, m)),
+                ],
+                value: _via,
+                onChanged: _busy ? (_) {} : (v) => setState(() => _via = v),
               ),
             ),
           ),
@@ -119,16 +117,23 @@ class _TxDetailsDialogState extends ConsumerState<TxDetailsDialog> {
               child: EInfoHint(l.deskTxDetailsFromTip),
             ),
             error: _badFrom ? (DeskFeatures.tor ? l.deskTxDetailsFromBad : l.deskNoTorTxDetailsFromBad) : null,
-            child: EInput(
-              controller: _from,
-              mono: true,
-              hint: l.deskTxDetailsFromHint,
-              invalid: _badFrom,
-              enabled: !_busy,
-              semanticLabel: l.deskTxDetailsFrom,
-              onChanged: (_) => setState(() => _badFrom = false),
-              trailing: EButton(label: l.deskSendPickTitle, icon: EIcons.contacts, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: _busy ? null : _pick),
-              trailingTabStop: true,
+            // In a narrow field (a small window at a large scale, the body indented to the
+            // title) the picker is its icon alone, named by its tooltip, so the address keeps
+            // room and the row never overflows.
+            child: LayoutBuilder(
+              builder: (context, box) => EInput(
+                controller: _from,
+                mono: true,
+                hint: l.deskTxDetailsFromHint,
+                invalid: _badFrom,
+                enabled: !_busy,
+                semanticLabel: l.deskTxDetailsFrom,
+                onChanged: (_) => setState(() => _badFrom = false),
+                trailing: box.maxWidth < Lay.xs
+                    ? EIconButton(icon: EIcons.contacts, label: l.deskSendPickTitle, size: EBtnSize.inline, color: context.dc.accentText, onPressed: _busy ? null : _pick)
+                    : EButton(label: l.deskSendPickTitle, icon: EIcons.contacts, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: _busy ? null : _pick),
+                trailingTabStop: true,
+              ),
             ),
           ),
           SizedBox(height: Sp.x4),
@@ -146,8 +151,8 @@ class _TxDetailsDialogState extends ConsumerState<TxDetailsDialog> {
         ],
       ),
       actions: [
-        EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: _busy ? null : () => Navigator.of(context).pop()),
-        EButton.primary(label: l.commonSave, size: EBtnSize.sm, busy: _busy, onPressed: _busy ? null : _save),
+        EButton(label: l.commonCancel, onPressed: _busy ? null : () => Navigator.of(context).pop()),
+        EButton.primary(label: l.commonSave, busy: _busy, onPressed: _busy ? null : _save),
       ],
     );
   }

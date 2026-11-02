@@ -1,11 +1,10 @@
 {
   "deskSetAboutLicencesLead": "Open-Source-Software in dieser Wallet, jede unter ihrer eigenen Lizenz.",
-  "deskSetAboutLicenceApp": "Epic Cash Desktop von BT Labs: Apache-2.0.",
+  "deskSetAboutLicenceApp": "BT Wallet von BT Labs: Apache-2.0.",
   "deskSetAboutBrowserNotOpened": "Browser nicht geöffnet",
   "deskSetAboutOpen": "Öffnen",
-  "deskSetAboutVersion": "Version  {version}",
-  "deskSetAboutNode": "Node  {version}",
-  "deskSetAboutCommunity": "Community",
+  "deskSetAboutVersion": "Version {version}",
+  "deskSetAboutNode": "Node {version}",
   "deskSetAboutLicences": "Lizenzen",
   "deskSetAboutSource": "Quellcode",
   "deskSetAboutView": "Ansehen",
@@ -14,7 +13,7 @@
   "deskSetAboutAvailable": "Update verfügbar: {version}",
   "deskSetAboutCouldNotCheck": "Prüfung fehlgeschlagen",
   "deskSetAboutUpdates": "Updates",
-  "deskSetAboutCheckNow": "Jetzt prüfen",
+  "deskSetAboutCheckNow": "Prüfen",
   "deskSetAboutAgoNow": "gerade eben",
   "deskSetAboutAgoMin": "vor {count} Min.",
   "deskSetAboutAgoHours": "vor {count} h",
@@ -22,5 +21,7 @@
   "deskSetAboutCopyLink": "Link kopieren",
   "deskSetAboutCopied": "Kopiert",
   "deskSetAboutNotCopied": "Nicht kopiert",
-  "deskSetAboutDownloadPage": "Download-Seite"
+  "deskSetAboutDownloadPage": "Download-Seite",
+  "deskSetAboutVersionLabel": "Version",
+  "deskSetAboutNodeLabel": "Node"
 }

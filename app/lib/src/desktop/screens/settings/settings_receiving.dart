@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../tor_routes.dart' show TorState;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 
-import '../../../advanced.dart' show NetworkMode;
+import '../../../levels/wallet_level.dart';
+import '../../../models.dart' show defaultMinimumConfirmations, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../../payment_prefs.dart';
+import '../../../advanced.dart' show NetworkModeRestricted;
+import '../../../tor_pay.dart';
 import '../../data/method_names.dart';
 import '../../data/net_mode_view.dart' show netTorState;
 import '../../desk_l10n.dart';
@@ -12,16 +16,20 @@ import '../../../net/probe_not_run.dart';
 import '../../../network.dart' show EpicboxRelay;
 import '../../../settings_file/host_settings.dart' show appConfig, shippedHostSettings;
 import '../../../send_preflight.dart' show relayProbeProvider;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
+import '../../widgets/http_reach.dart' show deskLastHttpReachProvider;
 import '../../widgets/kit.dart';
 import '../../widgets/server_list_panel.dart';
 import '../../data/server_lists.dart';
 import '../transfer/epicbox_notice.dart';
+import '../../data/desk_levels.dart' show deskLevelProvider;
+import '../wallet/outputs_dialogs.dart' show EStepper;
 import 'prefs.dart';
+import 'search/settings_sections.dart' show setJoinReasons;
+import 'setting_ids.dart';
 import 'settings_frame.dart';
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
 import 'settings_http.dart';
-import 'settings_privacy.dart' show torStateLine;
 import '../../../settings_file/status_site.dart' show statusSiteHost;
 
 /// Start states of Settings › Transactions (once Receiving), for the tour. [directOn] has the
@@ -36,14 +44,20 @@ ETone epicboxTone(ServiceHealth h) => switch (h) {
   ServiceHealth.off => ETone.neutral,
 };
 
-/// Settings › Transactions (26.10.13; one switch per method 26.10.16): how payments
-/// are made. Payment methods grouped by family (Epicbox; Link › HTTP, Tor; Direct › File
+/// Settings › Payments (once Transactions; one switch per method 26.10.16): how payments
+/// are made, then Sending and Receiving (Confirmations). Payment methods grouped by family (Epicbox; Link › HTTP, Tor; Direct › File
 /// Transfer), each one switch, at least one on; what Send starts on and, with Advanced › Send
 /// options, its defaults. Each method's receiving details sit under its own switch, shown
 /// only while it is on (no scrolling to the bottom to see them): Epicbox its
 /// listener switch, Start with the wallet and the server; Link · HTTP its state line and
 /// options (the method switch is the one HTTP switch, there is no second one) while it is on
-/// or its listener still runs; Link · Tor its state line (Tor itself is Settings › Privacy's).
+/// or its listener still runs; Link · Tor the state of Tor for payments under its switch (item 2).
+/// The Tor caption under the Epicbox rows, for tests.
+const Key deskTorRelayCaptionKey = ValueKey('tor-relay-caption');
+
+/// Link · Tor's state under its switch, for tests.
+const Key deskTorPayLineKey = ValueKey('st-torPay-line');
+
 class SettingsReceivingScreen extends ConsumerStatefulWidget {
   const SettingsReceivingScreen({super.key, this.arg});
 
@@ -65,9 +79,8 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       final n = ref.read(deskProvider.notifier);
       final s = ref.read(deskProvider).settings;
       if (arg == ReceivingDemo.torOn || arg == ReceivingDemo.torStopped) {
-        // Link · Tor on with Tor: its group shows with the Tor state.
-        if (!s.payments.linkTor) await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkTor: true)));
-        await n.setTor(true);
+        // Link · Tor on: Tor for payments starts, the Tor switch of Network & privacy stays off.
+        await n.setLinkTor(true);
       }
       if (arg == ReceivingDemo.httpOn || arg == ReceivingDemo.httpFailed || arg == ReceivingDemo.httpPublic) await n.setHttp(true);
       if (arg == ReceivingDemo.httpPublic && !s.publicMode) await n.saveSettings(ref.read(deskProvider).settings.copyWith(publicMode: true));
@@ -116,7 +129,13 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
         case TxMethod.http:
           await n.setHttp(on);
         case TxMethod.tor:
-          await n.setTor(on);
+          // Link · Tor (item 2): tor for payments alone; Retry starts it again. The Tor switch
+          // of Network & privacy is never touched here.
+          if (ref.read(deskProvider).settings.payments.linkTor == on) {
+            await n.retryTorPay();
+          } else {
+            await n.setLinkTor(on);
+          }
         case TxMethod.file:
           break;
       }
@@ -155,12 +174,13 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   /// The group's first row: the switch (a spinner while it runs) and the state line. Without
   /// [switchable] the row is the state alone: the method's switch in Payment methods is the
   /// one switch (Link · HTTP), so none is repeated here.
-  Widget _receivingRow(TxMethod m, String text, bool on, MethodLine line, {bool enabled = true, bool switchable = true, Widget? notice}) {
+  Widget _receivingRow(TxMethod m, String text, bool on, MethodLine line, {bool enabled = true, bool switchable = true, Widget? notice, Widget? picker, String? anchor}) {
     final l = context.l10n;
     final busy = _busy.contains(m);
     // The row's info hint describes the method: an "Off" line needs no repeat of it.
     final shown = line.state == EState.off && m != TxMethod.epicbox ? MethodLine(line.word, line.state) : line;
     return ESetRow(
+      anchor: anchor,
       title: l.deskSetRecvReceiving,
       hint: text,
       control: !switchable ? null : SizedBox(
@@ -178,6 +198,8 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       below: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Epicbox: the server picker is the row's first line; the state line follows it.
+          if (picker != null) ...[picker, SizedBox(height: Sp.x3)],
           EStateLine(
             shown,
             key: ValueKey('st-state-${m.name}'),
@@ -206,9 +228,10 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     }
   }
 
-  Widget _autostart(TxMethod m, bool value, ValueChanged<bool>? onChanged) {
+  Widget _autostart(TxMethod m, bool value, ValueChanged<bool>? onChanged, {String? anchor}) {
     final l = context.l10n;
     return ESetRow(
+      anchor: anchor,
       title: l.deskSetRecvAutostart,
       hint: l.deskSetRecvAutostartHint,
       control: ESwitch(key: ValueKey('st-autostart-${m.name}'), value: value, semanticLabel: l.deskSetRecvMethodAutostart(methodLabel(l, m)), onChanged: onChanged),
@@ -266,28 +289,33 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
         return _setEpicbox(on);
       case MethodKind.linkHttp:
         return _toggle(TxMethod.http, on);
-      case MethodKind.linkTor || MethodKind.directQr || MethodKind.directFile:
+      // Tor for payments alone (item 2): the Tor switch of Network & privacy stays as it is.
+      case MethodKind.linkTor:
+        return _toggle(TxMethod.tor, on);
+      case MethodKind.directQr || MethodKind.directFile:
         return _savePayments((x) => x.withMethod(m, on));
     }
   }
 
   /// A method's row in Payment methods: its icon, its name under the family's subhead, one
-  /// hint, and its switch. Link · Tor on while Tor is off says what it needs.
-  Widget _methodRow(MethodKind m, PaymentPrefs p, DeskSettings s) {
+  /// hint, and its switch. Link · Tor starts Tor for its payments by itself (item 2).
+  Widget _methodRow(MethodKind m, PaymentPrefs p, DeskSettings s, {required String anchor, TorPay? torPay}) {
     final l = context.l10n;
     final name = MethodIcons.groupName(l, m);
     final full = MethodIcons.fullName(l, m);
     final hint = switch (m) {
       MethodKind.epicbox => l.deskSetTxEpicboxHint,
       MethodKind.linkHttp => DeskFeatures.tor ? l.deskSetTxDirectHint('${appConfig.httpListenPort}') : l.deskNoTorSetTxDirectHint('${appConfig.httpListenPort}'),
-      MethodKind.linkTor => l.deskSetTxTorHint,
+      MethodKind.linkTor => l.deskSetTxTorPayHint,
       MethodKind.directQr => '',
       MethodKind.directFile => l.deskSetTxFileHint,
     };
-    final busy = m == MethodKind.linkHttp && _busy.contains(TxMethod.http);
-    final needsTor = m == MethodKind.linkTor && p.linkTor && !s.tor;
+    final busy = (m == MethodKind.linkHttp && _busy.contains(TxMethod.http)) || (m == MethodKind.linkTor && _busy.contains(TxMethod.tor));
+    // Link · Tor is locked while Node only or Kill switch blocks it; its line says why.
+    final locked = m == MethodKind.linkTor && torPay != null && !torPayCanSwitch(torPay);
     return ESetRow(
       key: ValueKey('st-method-${m.name}'),
+      anchor: anchor,
       leading: MethodIcons.of(m),
       title: name,
       hint: hint,
@@ -302,24 +330,54 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
                 key: ValueKey('st-offer-${m.name}'),
                 value: p.offers(m),
                 semanticLabel: full,
-                onChanged: (v) => _setMethod(m, v),
+                onChanged: locked ? null : (v) => _setMethod(m, v),
               ),
       ),
-      below: needsTor
-          ? ENotice(
-              key: const ValueKey('st-tor-needs-tor'),
-              icon: EIcons.tor,
-              title: l.deskSetTxTorNeedsTor,
-              // Offline: Tor never runs there, so no way to turn it on here; the reason instead.
-              text: s.advanced.networkMode == NetworkMode.offline ? l.netBlockOffline : null,
-              actions: [
-                if (s.advanced.networkMode != NetworkMode.offline) ...[
-                  EButton(label: l.deskSetHttpTurnOnTor, icon: EIcons.tor, size: EBtnSize.inline, onPressed: () => _toggle(TxMethod.tor, true)),
-                  EButton.ghost(label: l.deskSetRecvPrivacySettings, size: EBtnSize.inline, onPressed: () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.tor)),
-                ],
-              ],
-            )
-          : null,
+      below: m == MethodKind.linkTor && torPay != null && torPay.kind != TorPayKind.off ? _torPayBelow(torPay) : null,
+    );
+  }
+
+  /// Under the Link · Tor switch: what Tor for payments does now (starting, receiving at the
+  /// onion with Copy, off in Node only or Kill switch and why, failed with Retry), then whether
+  /// Tor also carries every other connection (Network & privacy's switch).
+  Widget _torPayBelow(TorPay p) {
+    final l = context.l10n;
+    final c = context.dc;
+    final busy = _busy.contains(TxMethod.tor);
+    final text = torPayLine(l, p);
+    final cut = text.indexOf(' · ');
+    final state = switch (p.kind) {
+      TorPayKind.ready => EState.ok,
+      TorPayKind.starting => EState.active,
+      TorPayKind.failed => EState.risk,
+      TorPayKind.off || TorPayKind.blocked => EState.off,
+    };
+    final line = cut < 0 ? MethodLine(text, state) : MethodLine(text.substring(0, cut), state, detail: text.substring(cut + 3));
+    final onion = p.kind == TorPayKind.ready ? p.onion : null;
+    return Column(
+      key: deskTorPayLineKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EStateLine(
+          line,
+          key: const ValueKey('st-state-torPay'),
+          trailing: torPayRetry(p)
+              ? EButton(
+                  key: const ValueKey('st-torPay-retry'),
+                  label: l.commonRetry,
+                  icon: EIcons.refresh,
+                  size: EBtnSize.inline,
+                  busy: busy,
+                  onPressed: busy ? null : () => _toggle(TxMethod.tor, true),
+                )
+              : null,
+        ),
+        if (onion != null) ...[SizedBox(height: Sp.x2), EAddress(onion, copyLabel: l.deskRecvCopyTor)],
+        if (p.kind != TorPayKind.blocked) ...[
+          SizedBox(height: Sp.x2),
+          Text(torPayRestLine(l, p), key: const ValueKey('st-torPay-rest'), style: context.ts.small.copyWith(color: c.dim)),
+        ],
+      ],
     );
   }
 
@@ -341,29 +399,23 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     );
   }
 
-  /// The methods this build has, by family: Epicbox; Link › HTTP, Tor; Direct › File Transfer
-  /// (QR Payment is the phone's).
-  static List<MethodKind> _familyMethods(MethodFamily f) => [
-    for (final m in MethodKind.values)
-      if (m.family == f && m != MethodKind.directQr && (m != MethodKind.linkHttp || DeskFeatures.httpDirect) && (m != MethodKind.linkTor || DeskFeatures.tor)) m,
-  ];
-
   /// Send starts on names Link once for the family (the address picks HTTP or Tor), the
   /// others by their short name (a segment is a tight place).
   String _startName(AppLocalizations l, MethodKind m) => switch (m) {
     MethodKind.linkHttp || MethodKind.linkTor => MethodIcons.familyName(l, MethodFamily.link),
-    _ => MethodIcons.fullName(l, m),
+    // The phone's list and the short tier: Epicbox, Link, Direct · File.
+    _ => MethodIcons.shortName(l, m),
   };
 
   /// Payment methods: one switch per method, grouped by family. Epicbox is its own family, so
   /// its row stands alone; Link and Direct get a subhead on their first method's row. A method
   /// that is on carries its receiving [details] right under its row, so the feedback (the
   /// state line, the server, the options) is where the switch is.
-  Widget _methodsGroup(PaymentPrefs p, DeskSettings s, Map<MethodKind, (SettingsJump, List<Widget>)> details) {
+  Widget _methodsGroup(PaymentPrefs p, DeskSettings s, Map<MethodKind, (SettingsJump, List<Widget>)> details, TorPay torPay) {
     final l = context.l10n;
-    Widget row(MethodKind m) {
+    Widget row(MethodKind m, {required String anchor}) {
       final d = details[m];
-      final body = _methodRow(m, p, s);
+      final body = _methodRow(m, p, s, anchor: anchor, torPay: m == MethodKind.linkTor ? torPay : null);
       if (d == null) return body;
       final (jump, rows) = d;
       return JumpSection(
@@ -380,37 +432,74 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     return ESetGroup(
       title: l.deskSetTxMethods,
       rows: [
-        for (final f in MethodFamily.values)
-          for (final (i, m) in _familyMethods(f).indexed)
-            if (i == 0 && f != MethodFamily.epicbox)
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyRow(f), row(m)])
-            else
-              row(m),
+        // Epicbox stands alone; Link (HTTP, Tor in a Tor build) and Direct get their subhead.
+        row(MethodKind.epicbox, anchor: SetId.epicbox),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyRow(MethodFamily.link), row(MethodKind.linkHttp, anchor: SetId.http)]),
+        if (DeskFeatures.tor) row(MethodKind.linkTor, anchor: SetId.torPay),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyRow(MethodFamily.direct), row(MethodKind.directFile, anchor: SetId.file)]),
       ],
     );
   }
 
   /// Send: the method it starts on, and with Advanced › Send options its defaults (the strategy
   /// and Split change that Outputs kept before).
-  Widget? _sendGroup(PaymentPrefs p) {
+  Widget _sendGroup(PaymentPrefs p) {
     final l = context.l10n;
     // Link once, whichever of its methods is on (the address decides the route).
     final offered = [
       if (p.epicbox) MethodKind.epicbox,
-      if ((DeskFeatures.httpDirect || DeskFeatures.tor) && p.offersFamily(MethodFamily.link)) MethodKind.linkHttp,
+      if (p.offersFamily(MethodFamily.link)) MethodKind.linkHttp,
       if (p.directFile) MethodKind.directFile,
     ];
     final start = p.startMethod.family == MethodFamily.link ? MethodKind.linkHttp : p.startMethod;
-    final options = advancedHas(ref, AdvancedFeature.sendOptions);
-    if (offered.length < 2 && !options) return null;
+    // Deep end with Advanced › Send options; otherwise behind the group's ⇕, saying both.
+    final deep = ref.watch(deskLevelProvider) == WalletLevel.everything;
+    final options = deep && advancedHas(ref, AdvancedFeature.sendOptions);
+    final by = options
+        ? null
+        : setJoinReasons(l, [if (!deep) advancedByView(l, 3), if (!advancedHas(ref, AdvancedFeature.sendOptions)) advancedByFeature(l, AdvancedFeature.sendOptions)]);
     final out = ref.watch(deskOutputPrefsProvider).value ?? const OutputPrefs();
     final save = ref.read(deskOutputPrefsProvider.notifier).save;
+    final optionRows = [
+            ESetRow(
+              key: const ValueKey('st-strategy'),
+              anchor: SetId.strategy,
+              advancedBy: by,
+              title: l.deskOutStrategyTitle,
+              hint: l.deskOutStrategyHint,
+              hintTitle: l.deskOutStrategyHelpTitle,
+              hintIcon: EIcons.coins,
+              control: ERowControl(
+                child: ESegmented<SelectionStrategy>(
+                  stretch: true,
+                  segments: [ESegment(SelectionStrategy.smallest, l.deskOutStrategySmallest), ESegment(SelectionStrategy.all, l.deskOutStrategyAll)],
+                  value: out.strategy,
+                  onChanged: (v) => save(OutputPrefs(strategy: v, smartOutputs: out.smartOutputs)),
+                ),
+              ),
+            ),
+            ESetRow(
+              key: const ValueKey('st-split'),
+              anchor: SetId.splitChange,
+              advancedBy: by,
+              title: l.deskOutSplitChangeTitle,
+              hint: l.deskOutSplitChangeText,
+              control: ESwitch(
+                value: out.smartOutputs,
+                semanticLabel: l.deskOutSplitChangeTitle,
+                onChanged: (v) => save(OutputPrefs(strategy: out.strategy, smartOutputs: v)),
+              ),
+            ),
+    ];
     return ESetGroup(
-        title: l.deskSetTxSend,
+        title: l.deskSetTxSending,
+        hidden: options ? const [] : optionRows,
+        revealKey: 'pay-sending',
         rows: [
           if (offered.length > 1)
             ESetRow(
               key: const ValueKey('st-start-method'),
+              anchor: SetId.defaultMethod,
               title: l.deskSetTxStart,
               hint: l.deskSetTxStartHint,
               // Sized to its words: three segments with the family names do not fit the
@@ -427,35 +516,18 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
                 ),
               ),
             ),
-          if (options) ...[
-            ESetRow(
-              key: const ValueKey('st-strategy'),
-              title: l.deskOutStrategyTitle,
-              hint: l.deskOutStrategyHint,
-              hintTitle: l.deskOutStrategyHelpTitle,
-              hintIcon: EIcons.coins,
-              control: ERowControl(
-                child: ESegmented<SelectionStrategy>(
-                  stretch: true,
-                  segments: [ESegment(SelectionStrategy.smallest, l.deskOutStrategySmallest), ESegment(SelectionStrategy.all, l.deskOutStrategyAll)],
-                  value: out.strategy,
-                  onChanged: (v) => save(OutputPrefs(strategy: v, smartOutputs: out.smartOutputs)),
-                ),
-              ),
-            ),
-            ESetRow(
-              key: const ValueKey('st-split'),
-              title: l.deskOutSplitChangeTitle,
-              hint: l.deskOutSplitChangeText,
-              control: ESwitch(
-                value: out.smartOutputs,
-                semanticLabel: l.deskOutSplitChangeTitle,
-                onChanged: (v) => save(OutputPrefs(strategy: out.strategy, smartOutputs: v)),
-              ),
-            ),
-          ],
+          if (options) ...optionRows,
         ],
     );
+  }
+
+  /// Tor for payments as the line shows it: Node only and Kill switch say why the switch is
+  /// locked even while it is off; the tour's stopped state fails without a reason.
+  TorPay _torPay(DeskSettings s) {
+    final p = ref.watch(deskTorPayProvider);
+    if (p.kind == TorPayKind.off && s.advanced.networkMode.restricted) return TorPay(TorPayKind.blocked, mode: p.mode, torAll: p.torAll);
+    if (widget.arg == ReceivingDemo.torStopped && s.payments.linkTor) return TorPay(TorPayKind.failed, mode: p.mode, torAll: p.torAll);
+    return p;
   }
 
   @override
@@ -475,8 +547,8 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     final ebLine = ebOff
         ? MethodLine(l.deskKitMethodOff, EState.off, detail: l.netBlockEpicboxOff)
         : methodStateLine(l, TxMethod.epicbox, status, s);
-    final httpLine = methodStateLine(l, TxMethod.http, status, s);
-    final torLine = torStateLine(l, netTorState(s, status), status, included: status.torIncluded);
+    final httpLine = methodStateLine(l, TxMethod.http, status, s, reachClosed: ref.watch(deskLastHttpReachProvider)?.reachable == false);
+    final torPay = _torPay(s);
 
     // Each method's receiving rows, under its switch while it is on.
     final details = <MethodKind, (SettingsJump, List<Widget>)>{
@@ -484,17 +556,14 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
         if (!ebOff) ...[
           _receivingRow(
             TxMethod.epicbox,
-            l.deskSetRecvEpicboxText,
+            // The server's hint lived on its own row; the picker is here now, so its ⓘ is too.
+            '${l.deskSetRecvEpicboxText}\n\n${status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint}',
             status.epicboxHealth != ServiceHealth.off,
-            ebLine,
+            // The picker names the server: the line keeps its word and any detail beyond the host.
+            ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state) : ebLine,
+            anchor: SetId.epicboxRecv,
             notice: status.epicboxHealth == ServiceHealth.down ? const EpicboxDownNotice(sentence: false) : null,
-          ),
-          _autostart(TxMethod.epicbox, s.epicboxAutostart, (v) => _saveAutostart(s.copyWith(epicboxAutostart: v))),
-          ESetRow(
-            title: l.deskSetRecvEpicboxServer,
-            hint: status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint,
-            stacked: true,
-            control: ServerListPanel(
+            picker: SetAnchor(id: SetId.epicboxServer, child: ServerListPanel(
               kind: ServerKind.relay,
               label: l.deskSetRecvEpicboxServer,
               value: relayLabel(box),
@@ -511,13 +580,18 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
               onChoose: _switch,
               onTest: _test,
             ),
+            ),
           ),
+          _autostart(TxMethod.epicbox, s.epicboxAutostart, (v) => _saveAutostart(s.copyWith(epicboxAutostart: v)), anchor: SetId.epicboxStart),
+          // While Tor is off: where the relay would not see this computer's address.
+          if (status.torIncluded && netTorState(s, status) == TorState.off)
+            _DetailsNote(key: deskTorRelayCaptionKey, text: l.torRelayCaption),
         ],
       ]),
       // Link · HTTP on; a listener that is on keeps its rows. The switch is the method's: these
       // rows hold its state and options.
       MethodKind.linkHttp: (SettingsJump.http, [
-        if (DeskFeatures.httpDirect && (s.payments.linkHttp || status.httpListener != ServiceHealth.off)) ...[
+        if (s.payments.linkHttp || status.httpListener != ServiceHealth.off) ...[
           _receivingRow(
             TxMethod.http,
             l.deskSetRecvHttpText,
@@ -532,9 +606,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
                     text: l.deskSetRecvHttpOffText,
                     actions: [
                       EButton(
-                        label: l.deskSetRecvPrivacySettings,
+                        label: l.settingsSectionNetworkPrivacy,
                         size: EBtnSize.inline,
-                        onPressed: () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.tor),
+                        onPressed: () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.network),
                       ),
                     ],
                   )
@@ -543,10 +617,8 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
           const HttpOptions(),
         ],
       ]),
-      // Link · Tor on: where its address stands (Tor itself is Settings › Privacy's switch).
-      MethodKind.linkTor: (SettingsJump.tor, [
-        if (DeskFeatures.tor && s.payments.linkTor) _receivingRow(TxMethod.tor, l.deskSetRecvTorText, s.tor, torLine, switchable: false),
-      ]),
+      // Link · Tor: its state line is under its own switch (_torPayBelow).
+      MethodKind.linkTor: (SettingsJump.tor, const []),
     };
 
     return SettingsFrame(
@@ -554,8 +626,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _methodsGroup(s.payments, s, details),
-          ?_sendGroup(s.payments),
+          _methodsGroup(s.payments, s, details, torPay),
+          _sendGroup(s.payments),
+          const JumpSection(section: SettingsJump.confirmations, child: ReceivingGroup()),
         ],
       ),
     );
@@ -563,7 +636,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
 }
 
 /// A method's receiving rows under its switch: set in from the icon column, on the next
-/// surface step, so they read as the method's own and not as more methods.
+/// surface step, so they read as the method's own and not as more methods. One divider style:
+/// full-width hairlines between rows, none before a [_DetailsNote]; the rows are indented to
+/// the method's title (ESetRow's leading, 18 px and a gap), with no rail.
 class _MethodDetails extends StatelessWidget {
   const _MethodDetails({required this.method, required this.rows});
 
@@ -576,21 +651,96 @@ class _MethodDetails extends StatelessWidget {
     return Container(
       key: ValueKey('st-details-${method.name}'),
       decoration: BoxDecoration(color: c.s2, border: Border(top: BorderSide(color: c.line))),
-      // The icon column (ESetRow's leading, 18 px and a gap) is the indent; a hairline in it
-      // ties the rows to the switch above.
-      padding: EdgeInsets.only(left: 18.u + Sp.x3),
-      child: Container(
-        decoration: BoxDecoration(border: Border(left: BorderSide(color: c.lineStrong, width: 2))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-              rows[i],
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0 && rows[i] is! _DetailsNote) Divider(height: 1, thickness: 1, color: c.line),
+            // HttpOptions indents its own rows, so its divider spans the card too.
+            if (rows[i] is HttpOptions) rows[i] else Padding(padding: methodDetailsIndent, child: rows[i]),
           ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// A quiet line at the end of a method's details: inside the group, under the row before it
+/// with no line of its own, and the rows' own bottom padding.
+class _DetailsNote extends StatelessWidget {
+  const _DetailsNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(Sp.panel, 0, Sp.panel, Sp.x4),
+    child: Text(text, style: context.ts.small),
+  );
+}
+
+/// Payments › Receiving: the wallet's minimum confirmations (the core keeps it per wallet): a
+/// stepper that applies each step at once, a Default tag at the default and Reset elsewhere,
+/// and a quiet line under it below the default. A refused count goes back and says why in a
+/// toast.
+class ReceivingGroup extends ConsumerWidget {
+  const ReceivingGroup({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final c = context.dc;
+    final count = ref.watch(deskMinConfirmationsSettingProvider).value ?? deskMinConfirmations(ref);
+    Future<void> set(int n) async {
+      if (n == count) return;
+      try {
+        await ref.read(deskMinConfirmationsSettingProvider.notifier).set(n);
+      } on Object catch (e) {
+        if (context.mounted) showEToast(context, l.deskSetAdvConfirmationsNotSaved, text: deskErrorText(e, l), tone: ETone.risk);
+      }
+    }
+
+    return ESetGroup(
+      key: const ValueKey('adv-balance'),
+      title: l.deskSetRecvReceiving,
+      rows: [
+        ESetRow(
+          key: const ValueKey('adv-minConfirmations'),
+          anchor: SetId.confirmations,
+          title: l.deskSetAdvConfirmations,
+          hint: l.deskSetAdvConfirmationsHint(defaultMinimumConfirmations, minMinimumConfirmations, maxMinimumConfirmations),
+          hintTitle: l.deskSetAdvConfirmations,
+          wrap: true,
+          control: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (count == defaultMinimumConfirmations)
+                EBadge(l.deskSetAdvConfirmationsDefault)
+              else
+                EButton.ghost(
+                  key: const ValueKey('adv-minConfirmations-reset'),
+                  label: l.deskSetAdvConfirmationsReset(defaultMinimumConfirmations),
+                  size: EBtnSize.inline,
+                  onPressed: () => set(defaultMinimumConfirmations),
+                ),
+              SizedBox(width: Sp.x3),
+              EStepper(
+                value: count,
+                min: minMinimumConfirmations,
+                max: maxMinimumConfirmations,
+                label: l.deskSetAdvConfirmations,
+                fewerLabel: l.deskSetAdvConfirmationsFewer,
+                moreLabel: l.deskSetAdvConfirmationsMore,
+                valueText: l.deskSetAdvConfirmationsCount,
+                onChanged: set,
+              ),
+            ],
+          ),
+          below: count < defaultMinimumConfirmations
+              ? Text(l.deskSetAdvConfirmationsLowNote, key: const ValueKey('adv-minConfirmations-note'), style: context.ts.small.copyWith(color: c.dim))
+              : null,
+        ),
+      ],
     );
   }
 }

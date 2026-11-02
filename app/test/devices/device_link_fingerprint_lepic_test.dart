@@ -51,13 +51,13 @@ void main() {
 
   /// A mainnet wallet [name] on the Epicbox server [relay], from [mnemonic] (a new one when null).
   Future<LepicWalletSession> install(String name, String relay, {String? mnemonic, bool pin = false}) async {
-    final config = lepic.WalletConfig(
+    final config = lepic.WalletConfig(torWanted: false, hostFeatures: 0, 
       dataDir: (Directory('${dir.path}/$name')..createSync()).path,
       chain: lepic.Chain.mainnet,
       nodeUrl: 'https://node.btlabs.uk',
       epicboxDomain: relay,
       epicboxPort: 443,
-      onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
+      onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig), offline: false,
     );
     final store = lepic.lepicSecretStore(_MemoryStore());
     final wallet = pin

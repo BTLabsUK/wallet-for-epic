@@ -84,7 +84,7 @@ class InvButton extends StatelessWidget {
     PayState.notDelivered => (l.deskInvPayNotDelivered, ETone.risk),
     PayState.delivered => (l.deskInvPayDelivered, ETone.neutral),
     PayState.stalled => (l.deskInvPayStalled, ETone.risk),
-    PayState.posted => (l.deskInvPayPosted, ETone.neutral),
+    PayState.posted => (l.deskInvPayPosted(i.label), ETone.neutral),
     PayState.confirming => (l.deskInvConfirming(i.confirmations, needed), ETone.neutral),
     PayState.completed => (l.deskInvCompleted, ETone.ok),
     PayState.withdrawnAfterPay => (l.deskInvPayWithdrawnAfterPay, ETone.warn),
@@ -151,8 +151,8 @@ class InvCountdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = expiresAt.difference(now);
     final text = left.isNegative ? context.l10n.deskInvExpired : invTimeLeft(context, left);
-    return Tooltip(
-      message: context.l10n.deskInvExpiresAt(invWhen(context, expiresAt)),
+    return ETip.value(
+      context.l10n.deskInvExpiresAt(invWhen(context, expiresAt)),
       child: Text(text, style: style ?? context.ts.small.copyWith(color: left.inHours < 1 ? context.dc.warn : context.dc.dim)),
     );
   }

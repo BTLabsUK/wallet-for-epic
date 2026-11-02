@@ -11,13 +11,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../log.dart';
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../data/desk_node.dart';
-import '../../../network_gate.dart' show NetBlock;
+import '../../../network_gate.dart' show NetBlockByMode;
 import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/net_mode_view.dart';
 import '../../data/node_view.dart';
 import '../../widgets/kit.dart';
+import 'setting_ids.dart';
+import '../../../help/help_content.dart' show HelpId;
+import 'help_pairing.dart' show HelpAt;
 import 'local_node_dialogs.dart';
 import 'local_node_peers.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings;
@@ -108,13 +113,14 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
     try {
       await go();
     } on Object catch (e) {
+      logWarn('desk', 'built-in node $what failed: $e');
       if (mounted) {
         final l = context.l10n;
         showEToast(context, switch (what) {
           'start' => l.deskSetLnodeDidNotStart,
           'stop' => l.deskSetLnodeDidNotStop,
           _ => l.deskSetLnodeDidNotRestart,
-        }, text: '$e', tone: ETone.risk);
+        }, text: deskErrorText(e, l), tone: ETone.risk);
       }
     } finally {
       if (mounted) setState(() => _busy = null);
@@ -133,7 +139,8 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
       });
       if (mounted) showEToast(context, how.$2 == FolderChange.move ? l.deskSetLnodeMoved : l.deskSetLnodeFolderChanged, text: how.$1, tone: ETone.ok);
     } on Object catch (e) {
-      if (mounted) showEToast(context, l.deskSetLnodeFolderFailed, text: '$e', tone: ETone.risk);
+      logWarn('desk', 'node data folder not changed: $e');
+      if (mounted) showEToast(context, l.deskSetLnodeFolderFailed, text: deskErrorText(e, l), tone: ETone.risk);
     } finally {
       if (mounted) setState(() => _moving = null);
     }
@@ -162,7 +169,7 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
     }
     final running = s.phase != LocalNodePhase.stopped && s.phase != LocalNodePhase.error;
     // Offline mode: the node would only sit without a network.
-    final offline = ref.watch(deskNetBlockProvider) == NetBlock.offline;
+    final offline = ref.watch(deskNetBlockProvider).byMode;
     final noBinary = s.phase == LocalNodePhase.error && s.failure == NodeFailure.binaryMissing;
     final controls = <Widget>[
       if (!running && !noBinary)
@@ -193,6 +200,7 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
         peerHistory: api.peerHistory(),
         moving: _moving,
         onUseFallback: () => ref.read(deskFallbackProvider.notifier).answer(true),
+        onStart: _busy == null ? () => _run('start', api.start) : null,
         onRestart: _busy == null ? () => _run('restart', api.restart) : null,
         onLog: () => showNodeLogDialog(context, api),
         onChangeFolder: () => _changeFolder(s),
@@ -234,22 +242,19 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  ESegmented<LocalTab>(
+              // The buttons at the card's right edge beside the tabs; on their own row under
+              // them, side by side from the left, when the card is narrow.
+              EBesideOrUnder(
+                minWords: 200.u,
+                words: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ESegmented<LocalTab>(
                     segments: [ESegment(LocalTab.status, l.deskSetLnodeTabStatus), ESegment(LocalTab.peers, l.deskSetLnodeTabPeers)],
                     value: _tab,
                     onChanged: (t) => setState(() => _tab = t),
                   ),
-                  SizedBox(width: Sp.x3),
-                  // Row buttons at the card's right edge; under each other when the card is narrow.
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: buttons,
-                    ),
-                  ),
-                ],
+                ),
+                control: Wrap(spacing: Sp.x2, runSpacing: Sp.x2, children: controls),
               ),
               SizedBox(height: Sp.x4),
               AnimatedSwitcher(
@@ -304,7 +309,7 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
                     EMiddleEllipsis(s.dataFolder, style: ts.mono(size: Fs.sm, color: c.text)),
                     SizedBox(height: 2.u),
                     Text(
-                      [if (s.chainDataBytes != null) l.deskSetLnodeUsed(bytesText(s.chainDataBytes!, l)), s.freeBytes == null ? l.deskSetLnodeFreeUnknown : l.deskSetLnodeFree(bytesText(s.freeBytes!, l))].join(' · '),
+                      metaLine([if (s.chainDataBytes != null) l.deskSetLnodeUsed(bytesText(s.chainDataBytes!, l)), s.freeBytes == null ? l.deskSetLnodeFreeUnknown : l.deskSetLnodeFree(bytesText(s.freeBytes!, l))]),
                       style: ts.caption.copyWith(color: c.dim),
                     ),
                   ],
@@ -335,10 +340,8 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
         ),
         Divider(height: 1, thickness: 1, color: c.line),
         // Two row buttons: under the text when the card leaves the words too little room.
-        LayoutBuilder(
-          builder: (context, box) => ESetRow(
+        ESetRow(
           title: l.deskSetLnodeChainData,
-          stacked: box.maxWidth < 720.u,
           text: s.chainDataOrigin == ChainDataOrigin.pointed ? l.deskSetLnodeChainPointed : l.deskSetLnodeChainText,
           control: Wrap(
             spacing: Sp.x2,
@@ -354,13 +357,16 @@ class _LocalNodePanelState extends ConsumerState<LocalNodePanel> {
                 ),
               ),
             ],
-          ),
         ),
         ),
       ],
     );
   }
 }
+
+/// Opens Help › Running the local node: the "More in Help" link of the local-node rows'
+/// popovers.
+VoidCallback localNodeHelp(WidgetRef ref) => () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(HelpId.localNode));
 
 class _AutostartRow extends ConsumerWidget {
   const _AutostartRow({required this.api});
@@ -372,8 +378,10 @@ class _AutostartRow extends ConsumerWidget {
     final on = ref.watch(localAutostartProvider).value ?? false;
     final l = context.l10n;
     return ESetRow(
+      anchor: SetId.localStart,
       title: l.deskSetLnodeAutostart,
       hint: l.deskSetLnodeAutostartHint,
+      hintHelp: localNodeHelp(ref),
       control: ESwitch(
         value: on,
         semanticLabel: l.deskSetLnodeAutostart,
@@ -401,6 +409,7 @@ class _PortsRow extends ConsumerWidget {
       title: l.deskSetLnodePorts,
       text: l.deskOnbNodePortsSub('${s.localNodeApiPort}', '${s.localNodeP2pPort}'),
       hint: l.deskOnbNodePortsWhy,
+      hintHelp: localNodeHelp(ref),
       control: ERowControl(
         child: EButton(
           key: const ValueKey('local-node-ports-change'),
@@ -423,10 +432,11 @@ class StatusWords {
 }
 
 /// What a Status notice's button does.
-enum NodeAct { restart, log, folder, fallback }
+enum NodeAct { start, restart, log, folder, fallback }
 
 /// The label of a notice's button; [fallback] is the host the fallback act names.
 String nodeActLabel(AppLocalizations l, NodeAct a, String fallback) => switch (a) {
+  NodeAct.start => l.deskSetLnodeStart,
   NodeAct.restart => l.deskSetLnodeRestart,
   NodeAct.log => l.deskSetLnodeViewLog,
   NodeAct.folder => l.deskSetLnodeChangeFolder,
@@ -445,12 +455,14 @@ StatusWords statusWords(AppLocalizations l, LocalNodeState s, {required String f
         notice: (tone: ETone.neutral, title: l.deskSetLnodeNothingUntilSynced, text: null, action: NodeAct.fallback),
       );
     case LocalNodePhase.synced:
-      return StatusWords(detail: [if (s.height != null) digits(l, s.height!), l.deskSetLnodeAtTip].join(' · '));
+      return StatusWords(detail: metaLine([if (s.height != null) digits(l, s.height!), l.deskSetLnodeAtTip]));
     case LocalNodePhase.error:
       if (s.stalled) {
         return StatusWords(
           detail: l.deskSetLnodeStalledDetail,
-          notice: (tone: ETone.risk, title: l.deskSetLnodeNoProgress, text: l.deskSetLnodeNoProgressText, action: NodeAct.restart),
+          // The node has stopped: the notice says so; Start and View log are the header's and
+          // the status foot's, each once on the page.
+          notice: (tone: ETone.risk, title: l.deskSetLnodeNoProgress, text: l.deskSetLnodeNoProgressText, action: null),
         );
       }
       return StatusWords(
@@ -460,11 +472,12 @@ StatusWords statusWords(AppLocalizations l, LocalNodeState s, {required String f
             tone: ETone.risk,
             title: l.deskSetLnodePortInUse('${hostSettings.localNodeApiPort}'),
             text: l.deskSetLnodePortInUseText,
-            action: NodeAct.log,
+            action: null,
           ),
-          NodeFailure.diskLow => (tone: ETone.risk, title: l.deskSetLnodeDiskLow, text: l.deskSetLnodeDiskLowText, action: NodeAct.folder),
+          // The data folder row has Change.
+          NodeFailure.diskLow => (tone: ETone.risk, title: l.deskSetLnodeDiskLow, text: l.deskSetLnodeDiskLowText, action: null),
           NodeFailure.binaryMissing => (tone: ETone.risk, title: l.deskSetLnodeMissing, text: l.deskSetLnodeMissingText, action: null),
-          _ => (tone: ETone.risk, title: l.deskSetLnodeStopped, text: l.deskSetLnodeStoppedText, action: NodeAct.log),
+          _ => (tone: ETone.risk, title: l.deskSetLnodeStopped, text: l.deskSetLnodeStoppedText, action: null),
         },
       );
     case LocalNodePhase.stopped:
@@ -485,6 +498,7 @@ class _StatusTab extends StatelessWidget {
     required this.peerHistory,
     required this.moving,
     required this.onUseFallback,
+    required this.onStart,
     required this.onRestart,
     required this.onLog,
     required this.onChangeFolder,
@@ -502,6 +516,7 @@ class _StatusTab extends StatelessWidget {
   final List<PeerCountSample> peerHistory;
   final (int, int)? moving;
   final VoidCallback onUseFallback;
+  final VoidCallback? onStart;
   final VoidCallback? onRestart;
   final VoidCallback onLog;
   final VoidCallback onChangeFolder;
@@ -519,10 +534,11 @@ class _StatusTab extends StatelessWidget {
     final syncing = s.phase == LocalNodePhase.syncing || s.phase == LocalNodePhase.starting;
     final live = s.phase != LocalNodePhase.stopped && s.phase != LocalNodePhase.error;
     final overall = p?.overall;
-    final pct = overall == null ? null : percent(overall);
+    final pct = overall == null ? null : syncPercent(l, overall);
     final startedAgo = s.startedAt == null ? null : now.difference(s.startedAt!);
 
     VoidCallback? actionOf(NodeAct? act) => switch (act) {
+      NodeAct.start => onStart,
       NodeAct.restart => onRestart,
       NodeAct.log => onLog,
       NodeAct.folder => onChangeFolder,
@@ -544,7 +560,7 @@ class _StatusTab extends StatelessWidget {
         series: [for (final h in peerHistory) (h.inbound + h.outbound).toDouble()],
         chart: nodeChartHeight(wide: wide),
       ),
-      NodeTile(label: l.deskSetLnodeTileSync, value: pct ?? (s.phase == LocalNodePhase.synced ? '100%' : '–'), series: [for (final x in sync) x.value], chart: nodeChartHeight(wide: wide)),
+      NodeTile(label: l.deskSetLnodeTileSync, value: pct ?? (s.phase == LocalNodePhase.synced ? percentText(l, 100) : '–'), series: [for (final x in sync) x.value], chart: nodeChartHeight(wide: wide)),
       if (p?.stage == SyncStage.chainStateDownload)
         NodeTile(
           label: l.deskSetLnodeTileDownload,
@@ -565,12 +581,12 @@ class _StatusTab extends StatelessWidget {
         ),
     ];
 
-    final meta = [
+    final meta = metaLine([
       if (s.version != null) l.deskSetLnodeVersion(s.version!),
       if (live && s.uptime != null) l.deskSetLnodeRunning(duration(l, s.uptime!)),
       if (!live) l.deskSetLnodeStoppedAt(hhmm(s.at)),
       if (live && s.peers != null) l.deskSetLnodePeersCount(s.peers!),
-    ].join(' · ');
+    ]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -584,7 +600,7 @@ class _StatusTab extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(text: v.word, style: ts.body.copyWith(fontWeight: FontWeight.w600, color: stateColor(c, v.state))),
-                    TextSpan(text: ' · ', style: ts.body.copyWith(color: c.faint)),
+                    TextSpan(text: metaSeparator, style: ts.body.copyWith(color: c.faint)),
                     TextSpan(text: words.detail, style: ts.small.copyWith(color: c.dim)),
                   ],
                 ),
@@ -610,7 +626,7 @@ class _StatusTab extends StatelessWidget {
               Text(
                 p?.stage == SyncStage.waitingForPeers || p == null
                     ? (startedAgo == null ? '' : (startedAgo.inSeconds < 90 ? l.deskSetLnodeStartedSecAgo(startedAgo.inSeconds) : l.deskSetLnodeStartedAgo(duration(l, startedAgo))))
-                    : pct ?? '',
+                    : metaLine([?pct, syncEtaText(l, s.etaTotal)]),
                 style: ts.small.copyWith(color: c.dim),
               ),
             ],
@@ -627,15 +643,15 @@ class _StatusTab extends StatelessWidget {
             child: n == null ? const SizedBox.shrink() : Padding(padding: EdgeInsets.only(top: Sp.x4), child: notice(n)),
           ),
         ),
+        // Wide, the Peers panel beside says it; Restart is the header's.
         ExpandFade(
-          open: s.restartNeeded && live,
+          open: s.restartNeeded && live && !wide,
           child: Padding(
             padding: EdgeInsets.only(top: Sp.x4),
             child: ENotice(
               tone: ETone.warn,
               title: l.deskSetLnodeSettingsChanged,
               text: l.deskSetLnodeSettingsChangedText,
-              actions: [EButton(label: l.deskSetLnodeRestartNow, size: EBtnSize.inline, onPressed: onRestart)],
             ),
           ),
         ),
@@ -701,18 +717,18 @@ class NodeSyncBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(3.u),
       child: SizedBox(
         height: 6.u,
-        // Reduced motion: no sweep for an unknown amount; a still, dimmed full bar instead.
+        // No sweep here: the rail's status line is the one place a sync moves. An unknown amount
+        // shows the empty track; the words above say what runs.
         child: LinearProgressIndicator(
-          value: value ?? (reduced ? 1 : null),
+          value: value ?? 0,
           backgroundColor: c.s3,
-          color: value == null && reduced ? c.info.withValues(alpha: 0.35) : c.info,
+          color: c.info,
           semanticsLabel: context.l10n.deskSetLnodeSyncProgress,
-          semanticsValue: value == null ? null : '${(value! * 100).floor()}%',
+          semanticsValue: value == null ? null : percentText(context.l10n, (value! * 100).floor()),
         ),
       ),
     );
@@ -785,21 +801,21 @@ class NodeTile extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.all(Sp.x3),
-        decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.line)),
+        decoration: c.well,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: ts.caption.copyWith(color: c.faint)),
             SizedBox(height: 2.u),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: value, style: ts.body.copyWith(fontSize: 15.u, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
-                  if (suffix != null) TextSpan(text: '  $suffix', style: ts.caption.copyWith(color: c.dim)),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            // The suffix goes under the value when both do not fit: never cut ("+300 MB this
+            // session").
+            Wrap(
+              spacing: Sp.x2,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                Text(value, style: ts.body.copyWith(fontSize: 15.u, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+                if (suffix != null) Text(suffix!, style: ts.caption.copyWith(color: c.dim)),
+              ],
             ),
             SizedBox(height: Sp.x2),
             SizedBox(height: chart ?? 32.u, width: double.infinity, child: CustomPaint(painter: Sparkline(series, c.accent))),

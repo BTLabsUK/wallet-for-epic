@@ -2,8 +2,11 @@
 import '../../data/mock_hosts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../levels/wallet_level.dart';
+import '../../data/desk_levels.dart' show deskLevelControlProvider;
 import '../../../tor_routes.dart';
 import '../../app/shots.dart';
+import '../settings/shots.dart' show openInfoHint;
 import '../../widgets/kit.dart';
 import 'contact_picker.dart';
 import 'finalize_screen.dart';
@@ -14,15 +17,23 @@ import 'send_screen.dart';
 
 final _onion = 'http://$fakeWalletOnion';
 final _anna = 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@$mockBox';
+/// Tom's wallet on the LAN (the mock's contact c4).
+const _tomLan = 'http://192.168.1.24:3415';
 // No saved contact has it.
 final _payee = 'esTk4wRm8Nq2Vx7Lc5Bh9Jd3Fg6Hs1Ka8Pz4Yu2Wn7Ec5Rt9Q@$mockBox';
 final _request = 'epic:$_payee?amount=12.5&message=Table%204%2C%20lunch%20for%20two&label=Corner%20Caf%C3%A9';
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
+/// Shows the screen at [level] (the tour's wallet stands on its own, so the pick is its own).
+Future<void> Function(ProviderContainer) _level(WalletLevel level) => (c) => c.read(deskLevelControlProvider).setLevel(level);
+
 final List<DeskShot> transferShots = [
   DeskShot(id: '13-send', title: 'Send', route: DeskRoute.send),
   DeskShot(id: '13-send-narrow', title: 'Send at 1000x700', route: DeskRoute.send, width: 1000, height: 700),
+  // Wallet levels: Send at Shallow and Deeper.
+  DeskShot(id: '13-send-l1', title: 'Send, Shallow', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5'), before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '13-send-l2', title: 'Send, Deeper', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5'), before: _level(WalletLevel.casual)),
   DeskShot(id: '13b-send-node-syncing', title: 'Send, node not synced', route: DeskRoute.send, arg: SendArgs(nodeSync: 0.62, recipient: _anna, amount: '12.5')),
   DeskShot(id: '13c-send-epicbox-off', title: 'Send, Epicbox not connected', route: DeskRoute.send, arg: SendArgs(epicboxHealth: ServiceHealth.off)),
   DeskShot(id: '13d-send-epicbox-down', title: 'Send, Epicbox down', route: DeskRoute.send, arg: SendArgs(epicboxHealth: ServiceHealth.down)),
@@ -39,22 +50,28 @@ final List<DeskShot> transferShots = [
     arg: SendArgs(recipient: _anna, amount: '25', strategy: SelectionStrategy.all, advancedOpen: true),
     height: 1000,
   ),
-  DeskShot(id: '13n-review-lock', title: 'Send, review with the lock', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '25', step: SendStep.review)),
+  DeskShot(id: '13n-review-lock', title: 'Send, review with the lock', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '25', step: SendStep.review), opensDialog: true),
   DeskShot(id: '13h-send-tor-off', title: 'Send, onion with Tor off', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5')),
   DeskShot(id: '13o-send-tor-starting', title: 'Send, Tor starting', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5', tor: TorState.starting)),
   DeskShot(id: '13p-send-tor-failed', title: 'Send, Tor not connected', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5', tor: TorState.failed)),
   DeskShot(id: '13q-send-http-tor-on', title: 'Send, Link · HTTP with Tor on', route: DeskRoute.send, arg: const SendArgs(method: TxMethod.http, recipient: 'https://pay.example.org:3415', amount: '5', tor: TorState.on), prepare: (c, _) => _linkOn(c)),
+  // Plain http to another computer with Tor on: off, with the reason as the summary's hint.
+  DeskShot(id: '13v-send-plain-http-tor-on', title: 'Send, plain HTTP off with Tor on', route: DeskRoute.send, arg: const SendArgs(method: TxMethod.http, recipient: _tomLan, amount: '5', tor: TorState.on), before: _linkOn),
+  DeskShot(id: '13v2-send-plain-http-tor-on-why', title: 'Send, plain HTTP off with Tor on: the why behind the info icon', route: DeskRoute.send, arg: const SendArgs(method: TxMethod.http, recipient: _tomLan, amount: '5', tor: TorState.on), before: _linkOn, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.sendPlainHttpOffWithTor)),
   DeskShot(id: '13r-send-onion-tor-on', title: 'Send, Link · Tor over Tor', route: DeskRoute.send, arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '5', tor: TorState.on), prepare: (c, _) => _linkOn(c)),
   DeskShot(
     id: '13i-send-switched',
     title: 'Send, Direct set by a pasted onion',
     route: DeskRoute.send,
-    arg: SendArgs(recipient: 'http://${fakeWalletOnion.toUpperCase()}/', switched: true),
+    arg: SendArgs(recipient: 'http://${fakeWalletOnion.toUpperCase()}/'),
   ),
   const DeskShot(id: '15-send-file', title: 'Send, file', route: DeskRoute.send, arg: SendArgs(method: TxMethod.file, amount: '12.5')),
+  // More than the balance: Review off on the keystroke, the field says why (next-fixes 12).
+  DeskShot(id: '15c-send-over-balance', title: 'Send, amount above the balance', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '5000')),
   const DeskShot(id: '15b-send-errors', title: 'Send, validation errors', route: DeskRoute.send, arg: SendArgs(step: SendStep.errors, recipient: 'not an address', amount: '0.123456789')),
-  DeskShot(id: '16-send-review', title: 'Send, review', route: DeskRoute.send, arg: SendArgs(step: SendStep.review, recipient: _anna, amount: '12.5', message: 'Invoice 0042')),
-  DeskShot(id: '16b-send-sending', title: 'Send, sending', route: DeskRoute.send, arg: SendArgs(step: SendStep.sending, recipient: _anna, amount: '12.5', message: 'Invoice 0042')),
+  DeskShot(id: '16-send-review', title: 'Send, review', route: DeskRoute.send, arg: SendArgs(step: SendStep.review, recipient: _anna, amount: '12.5', message: 'Invoice 0042'), opensDialog: true),
+  DeskShot(id: '16-send-review-narrow', title: 'Send, review at 800x700', route: DeskRoute.send, arg: SendArgs(step: SendStep.review, recipient: _anna, amount: '12.5', message: 'Invoice 0042'), width: 800, height: 700, opensDialog: true),
+  DeskShot(id: '16b-send-sending', title: 'Send, sending', route: DeskRoute.send, arg: SendArgs(step: SendStep.sending, recipient: _anna, amount: '12.5', message: 'Invoice 0042'), opensDialog: true),
   DeskShot(id: '16c-send-done', title: 'Send, done', route: DeskRoute.send, arg: SendArgs(step: SendStep.done, recipient: _anna, amount: '12.5')),
   const DeskShot(id: '16d-send-file-ready', title: 'Send, file ready', route: DeskRoute.send, arg: SendArgs(step: SendStep.fileReady, amount: '12.5')),
   // A pasted `epic:` payment request.
@@ -71,6 +88,7 @@ final List<DeskShot> transferShots = [
     title: 'Send, review of a pasted request',
     route: DeskRoute.send,
     arg: SendArgs(step: SendStep.review, code: _request, codeOrigin: CodeOrigin.paste),
+    opensDialog: true,
     height: 1000,
     prepare: (_, _) => Future<void>.delayed(const Duration(milliseconds: 800)),
   ),
@@ -79,6 +97,7 @@ final List<DeskShot> transferShots = [
     title: 'Send, review of a Link request from a link',
     route: DeskRoute.send,
     arg: const SendArgs(step: SendStep.review, code: 'epic:https://pay.example.org:3415?amount=5&label=Corner%20Caf%C3%A9'),
+    opensDialog: true,
     height: 1000,
     prepare: (_, _) => Future<void>.delayed(const Duration(milliseconds: 800)),
   ),
@@ -89,6 +108,10 @@ final List<DeskShot> transferShots = [
   DeskShot(id: '16g-receive-epicbox-off', title: 'Receive, Epicbox off', route: DeskRoute.receive, prepare: (c, _) => _epicboxOff(c)),
   DeskShot(id: '16h-transactions-epicbox-off', title: 'Settings › Transactions, Epicbox off', route: DeskRoute.settingsReceiving, prepare: (c, _) => _epicboxOff(c)),
   const DeskShot(id: '17-receive', title: 'Receive', route: DeskRoute.receive, arg: ReceiveArgs()),
+  const DeskShot(id: '17-receive-narrow', title: 'Receive at 800x700, QR under', route: DeskRoute.receive, arg: ReceiveArgs(), width: 800, height: 700),
+  // Wallet levels: Receive at Shallow and Deeper.
+  DeskShot(id: '17-receive-l1', title: 'Receive, Shallow', route: DeskRoute.receive, arg: const ReceiveArgs(), before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '17-receive-l2', title: 'Receive, Deeper', route: DeskRoute.receive, arg: const ReceiveArgs(), before: _level(WalletLevel.casual)),
   const DeskShot(id: '17b-receive-all-off', title: 'Receive, all off', route: DeskRoute.receive, arg: ReceiveArgs(epicbox: RxEpicbox.off)),
   const DeskShot(id: '17c-receive-http-tor-on', title: 'Receive, HTTP and Tor on', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, tor: RxTor.on)),
   const DeskShot(id: '17d-receive-connecting', title: 'Receive, connecting', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.starting, tor: RxTor.connecting)),
@@ -101,7 +124,16 @@ final List<DeskShot> transferShots = [
   const DeskShot(id: '17z-receive-epicbox-blocked', title: 'Receive, the network blocks the Epicbox server', route: DeskRoute.receive, arg: ReceiveArgs(epicbox: RxEpicbox.blocked)),
   const DeskShot(id: '17f-receive-wide', title: 'Receive at 1440x900', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, tor: RxTor.on), width: 1440, height: 900),
   const DeskShot(id: '17g-receive-qr-epicbox', title: 'Receive, Epicbox QR shown', route: DeskRoute.receive, arg: ReceiveArgs(qr: RxQr.epicbox), width: 1440, height: 900),
-  const DeskShot(id: '17h-receive-qr-http', title: 'Receive, HTTP QR shown', route: DeskRoute.receive, arg: ReceiveArgs(http: RxHttp.on, qr: RxQr.http), width: 1280, height: 900),
+  // The QR code is the Internet address's (127.0.0.1 has none): Internet on.
+  DeskShot(
+    id: '17h-receive-qr-http',
+    title: 'Receive, Internet on, its HTTP QR shown',
+    route: DeskRoute.receive,
+    arg: const ReceiveArgs(http: RxHttp.on, qr: RxQr.http),
+    width: 1280,
+    height: 1100,
+    before: (c) => c.read(deskProvider.notifier).saveSettings(c.read(deskProvider).settings.copyWith(publicMode: true)),
+  ),
   DeskShot(
     id: '19-import',
     title: 'Sign a transaction file',

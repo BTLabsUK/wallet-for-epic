@@ -42,14 +42,32 @@ void main() {
     for (final platform in HelpPlatform.values) {
       final topic = helpTopics(3, platform: platform).firstWhere((t) => t.id == HelpId.cancel);
 
-      test('${platform.name}: three headings in order, under When something goes wrong', () {
+      test('${platform.name}: four headings in order, under When something goes wrong', () {
         expect(topic.section, 'trouble');
         expect(topic.title, 'Cancelling a payment');
-        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests]);
-        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Sending', 'Receiving', 'Invoices (experimental)']);
+        // The two ways first, named as their buttons are, then the three cases.
+        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.twoWays, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests]);
+        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Move coins back, or unlock them', 'Sending', 'Receiving', 'Invoices (experimental)']);
         // Every other block has no anchor; a heading is never a list.
         for (final b in topic.body) {
           expect(b.anchor.isNotEmpty, b.kind == HelpBlockKind.h, reason: b.text);
+        }
+      });
+
+      // once the other side holds what it needs to finish the payment, Cancel offers two
+      // ways: Move coins back (one network fee) and the free Unlock coins.
+      test('${platform.name}: names the two ways to cancel, the fee, and what may still finish means', () {
+        final all = topic.bodyText;
+        // The bold names render with their own spacing: check the name and its sentence apart.
+        expect(all, contains('Move coins back'));
+        expect(all, contains('moves the coins back to this wallet first, for the normal network fee'));
+        expect(all, contains('Unlock coins'));
+        expect(all, contains('is free and moves nothing'));
+        expect(all, contains('if it does, it shows as paid'));
+        expect(all, isNot(contains('offered with the cancel')));
+        // Plain words (the owner, 2026-10-30): no signatures, halves or kernels anywhere.
+        for (final jargon in ['signature', 'signed', 'half', 'output', 'input']) {
+          expect(all, isNot(contains(jargon)), reason: jargon);
         }
       });
 
@@ -64,7 +82,7 @@ void main() {
         // The rules: a waiting send is certain, a signed receive is not, a paid request is not.
         expect(all, contains('Cancel is certain'));
         expect(all, contains('It is not certain'));
-        expect(all, contains('could still post the payment'));
+        expect(all, contains('could still finish the payment'));
         expect(all, contains('1,440 blocks'));
       });
     }
@@ -73,7 +91,7 @@ void main() {
       for (final lang in ['de', 'pl', 'ru', 'zh', 'th']) {
         for (final platform in HelpPlatform.values) {
           final t = localizedHelpTopics(lang, 3, platform: platform).firstWhere((t) => t.id == HelpId.cancel);
-          expect([for (final b in t.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests], reason: lang);
+          expect([for (final b in t.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.twoWays, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests], reason: lang);
           expect(t.title, isNot('Cancelling a payment'), reason: lang);
         }
       }
@@ -84,11 +102,11 @@ void main() {
     testWidgets('says its case, then More in Help opens the topic at the heading', (tester) async {
       await _pump(
         tester,
-        Scaffold(body: Center(child: CancelNote(text: englishStrings.cancelNoteSendWaiting, anchor: HelpAnchor.receiving))),
+        Scaffold(body: Center(child: CancelNote(text: englishStrings.txDetailsCancelWhileReported, anchor: HelpAnchor.receiving))),
       );
-      expect(find.text('Not posted yet: cancelling frees the coins.'), findsOneWidget);
-      expect(find.text('More in Help'), findsOneWidget);
-      await tester.tap(find.text('More in Help'));
+      expect(find.text('Cancel is unavailable while the sender reports it posted.'), findsOneWidget);
+      expect(find.text('How cancelling works'), findsOneWidget);
+      await tester.tap(find.text('How cancelling works'));
       await tester.pumpAndSettle();
       expect(find.byType(HelpTopicScreen), findsOneWidget);
       expect(tester.widget<HelpTopicScreen>(find.byType(HelpTopicScreen)).topic.id, HelpId.cancel);

@@ -17,6 +17,8 @@ import '../screens/settings/settings_account.dart';
 import '../screens/settings/settings_advanced.dart';
 import '../screens/settings/settings_appearance.dart';
 import '../screens/settings/settings_devices.dart';
+import '../screens/settings/settings_donate.dart';
+import '../screens/settings/settings_files.dart';
 import '../screens/settings/settings_help.dart';
 import '../screens/settings/settings_invoices.dart';
 import '../screens/settings/settings_node.dart';
@@ -24,6 +26,7 @@ import '../screens/settings/settings_phrase.dart';
 import '../screens/settings/settings_privacy.dart';
 import '../screens/settings/settings_receiving.dart';
 import '../screens/settings/settings_rescan.dart';
+import '../screens/settings/settings_security.dart';
 import '../screens/settings/settings_wallets.dart';
 import '../screens/transfer/finalize_screen.dart';
 import '../screens/transfer/import_tx_screen.dart';
@@ -58,7 +61,6 @@ Widget deskScreen(DeskLocation at) {
     DeskRoute.outputs => OutputsScreen(arg: a),
     DeskRoute.contacts => ContactsScreen(arg: a),
     DeskRoute.pair => DeskPairScreen(arg: a),
-    DeskRoute.pairPending => DeskPendingScreen(arg: a),
     DeskRoute.settingsNode => SettingsNodeScreen(arg: a),
     DeskRoute.settingsReceiving => SettingsReceivingScreen(arg: a),
     DeskRoute.settingsPrivacy => SettingsPrivacyScreen(arg: a),
@@ -68,9 +70,14 @@ Widget deskScreen(DeskLocation at) {
     DeskRoute.settingsDevices => SettingsDevicesScreen(arg: a),
     DeskRoute.settingsWallets => SettingsWalletsScreen(arg: a),
     DeskRoute.settingsPhrase => SettingsPhraseScreen(arg: a),
+    DeskRoute.settingsSecurity => SettingsSecurityScreen(arg: a),
     DeskRoute.settingsRescan => SettingsRescanScreen(arg: a),
     DeskRoute.settingsAdvanced => SettingsAdvancedScreen(arg: a),
+    // Change view is Advanced › View now.
+    DeskRoute.settingsLevel => SettingsAdvancedScreen(arg: a),
     DeskRoute.settingsAbout => SettingsAboutScreen(arg: a),
     DeskRoute.settingsHelp => SettingsHelpScreen(arg: a),
+    DeskRoute.settingsFiles => SettingsFilesScreen(arg: a),
+    DeskRoute.settingsDonate => SettingsDonateScreen(arg: a),
   };
 }

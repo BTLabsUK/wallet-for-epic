@@ -23,17 +23,22 @@ import 'history/wallet_history.dart';
 import 'seed_contacts.dart';
 import 'advanced.dart' show NetworkMode;
 import 'contact_store.dart';
+import 'finished_payment.dart';
 import 'legacy/gui_contacts.dart' show AddressChecks;
+import 'listener_receives.dart';
 import 'log.dart';
 import 'net/lan_node_relay.dart';
-import 'net/local_address.dart';
-import 'net/tor_net.dart' show isLoopbackUrl;
 import 'network_gate.dart';
-import 'relay_refused.dart' show refusedHandshake;
+import 'pin_wrap.dart';
+import 'tor_build.dart';
+import 'trust/policy.dart' show PeerCompat, appHostFeatures;
+import 'send_route.dart' show HostScope, plainHttpGoesDirect, plainHttpHeldNow, urlHostScope;
 import 'redact.dart';
+import 'sealed_file.dart';
 import 'secret_store_api.dart';
 import 'settings_file/host_settings.dart';
 import 'wallet_service.dart';
+import 'watch_mode.dart' show postingFor;
 
 /// Loads the LEPIC library, which the package's build hook bundles on Android, iOS, Linux and
 /// Windows (`tools/lepic.sh build`); macOS gets it from the app's own hook (`hook/build.dart`,
@@ -49,13 +54,16 @@ import 'wallet_service.dart';
 /// Outside a Flutter bundle (a plain `dart run`, the demo server) the load by name fails, so
 /// those pass [libraryPath], the library file itself, for example
 /// `third_party/lepic-flutter/native/x86_64-unknown-linux-gnu/liblepic_ffi.so`.
-Future<void> initLepic({String? libraryPath}) => lepic.RustLib.init(
-  externalLibrary: libraryPath != null
-      ? ExternalLibrary.open(libraryPath)
-      : _releaseBuild || Platform.isIOS || Platform.isMacOS
-      ? ExternalLibrary.open(bundledLepicLibrary())
-      : null,
-);
+Future<void> initLepic({String? libraryPath}) async {
+  await lepic.RustLib.init(
+    externalLibrary: libraryPath != null
+        ? ExternalLibrary.open(libraryPath)
+        : _releaseBuild || Platform.isIOS || Platform.isMacOS
+        ? ExternalLibrary.open(bundledLepicLibrary())
+        : null,
+  );
+}
+
 
 const bool _releaseBuild = bool.fromEnvironment('dart.vm.product');
 
@@ -89,8 +97,10 @@ const Set<(String, String)> lepicRoutineLines = {
 /// Logs one entry of `LepicRuntime.logs()` under its own target:
 /// `lepic_wallet::send: slate received in send slate_id=… height=…`. Trace entries are
 /// dropped; debug ones, and [lepicRoutineLines], reach the log only while [AppLog.detailed]
-/// is on.
+/// is on. The app's own lines, which also go to LEPIC's log ring ([AppLog.ring]) and come back
+/// on this stream under `dart`, are in the log already and are dropped.
 void logLepicEntry(lepic.LogEntry entry) {
+  if (entry.target == dartTarget || entry.target.startsWith('$dartTarget.')) return;
   final level = switch (entry.level) {
     lepic.LogLevel.error => LogLevel.error,
     lepic.LogLevel.warn => LogLevel.warn,
@@ -141,7 +151,19 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.pairingWordsNotFound ||
     lepic.WalletErrorKind.invalidPairingWords ||
     // A device link scanned in the contact pairing flow, or a contact invite in Link a device.
-    lepic.WalletErrorKind.wrongPairingClass => WalletErrorKind.pairingFailed,
+    lepic.WalletErrorKind.wrongPairingClass ||
+    // Pairing v3: [lepicPairingFailure] words each one above; listed so the switch stays whole.
+    lepic.WalletErrorKind.otherAddress ||
+    lepic.WalletErrorKind.addressProofMissing ||
+    lepic.WalletErrorKind.peerNotProven ||
+    lepic.WalletErrorKind.pairingInProgress ||
+    lepic.WalletErrorKind.pairingCrossed ||
+    lepic.WalletErrorKind.inviteDismissed ||
+    lepic.WalletErrorKind.pairingEnded ||
+    lepic.WalletErrorKind.pairingWaiting => WalletErrorKind.pairingFailed,
+    // A payment that asked for a proof this wallet does not sign (another key's, or any for a
+    // listing address): refused, nothing signed or stored.
+    lepic.WalletErrorKind.foreignProofAddress => WalletErrorKind.invalidArgument,
     // A contact that is not in the state the call needs; the screens check it first.
     lepic.WalletErrorKind.invalidContactName ||
     lepic.WalletErrorKind.contactNotFound ||
@@ -169,6 +191,10 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.walletBusy => WalletErrorKind.walletBusy,
     lepic.WalletErrorKind.paymentExpired => WalletErrorKind.paymentExpired,
     lepic.WalletErrorKind.inputsSpentElsewhere => WalletErrorKind.inputsSpentElsewhere,
+    lepic.WalletErrorKind.inputsSpentByOwnTransaction => WalletErrorKind.inputsSpentByOwnPayment,
+    lepic.WalletErrorKind.peerInputsSpent => WalletErrorKind.peerInputsSpent,
+    // A Kill switch session (WalletConfig.offline) refused its node or relay.
+    lepic.WalletErrorKind.offline => WalletErrorKind.networkOff,
     lepic.WalletErrorKind.notUrCode => WalletErrorKind.notQrSlate,
     lepic.WalletErrorKind.foreignUrCode => WalletErrorKind.foreignQrCode,
     lepic.WalletErrorKind.mixedUrCodes => WalletErrorKind.mixedQrCodes,
@@ -207,12 +233,15 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.notDelivered => WalletErrorKind.transportFailed,
     lepic.WalletErrorKind.restoreScanRequired =>
       WalletErrorKind.restoreScanRequired,
+    // Decided on by kind, never by the core's English message.
+    lepic.WalletErrorKind.unsupported => WalletErrorKind.unsupported,
+    lepic.WalletErrorKind.cancelled => WalletErrorKind.cancelled,
+    // The encrypted records refuse the key this phrase gives: nothing changed or moved.
+    lepic.WalletErrorKind.wrongKey => WalletErrorKind.wrongKey,
     lepic.WalletErrorKind.changedDuringCancel ||
     lepic.WalletErrorKind.other ||
     lepic.WalletErrorKind.locked ||
     lepic.WalletErrorKind.notPosted ||
-    lepic.WalletErrorKind.cancelled ||
-    lepic.WalletErrorKind.unsupported ||
     lepic.WalletErrorKind.panic => WalletErrorKind.other,
   };
   final split =
@@ -236,6 +265,45 @@ Future<T> _guard<T>(Future<T> Function() call) async {
   }
 }
 
+/// LEPIC's copy-step event as the app's: copying counts pages; checking holds the bar full
+/// while the copy is compared; finished ends it.
+StoreMigrationProgress lepicStoreMigrationProgress(lepic.StoreMigrationProgress p) => switch (p.stage) {
+  lepic.StoreMigrationStage.copying => StoreMigrationProgress(done: p.done, total: p.total),
+  lepic.StoreMigrationStage.checking => StoreMigrationProgress(done: p.total, total: p.total),
+  lepic.StoreMigrationStage.finished => StoreMigrationProgress(done: p.total, total: p.total, finished: true),
+};
+
+/// How LEPIC found the records at the unlock, as the app's. A fallback's reason (English, for
+/// the log only) and a rollback set aside (LEPIC requires the restore scan itself) are logged.
+StoreOpenOutcome lepicStoreOpen(lepic.StoreAtRest s) {
+  if (s.rollbackSetAside) logWarn('store', 'a plain database made after a downgrade was set aside; a scan from genesis follows');
+  if (s.state == lepic.StoreAtRestState.fellBackToPlain) {
+    logWarn('store', 'records not encrypted this session: ${redact(s.reason)}');
+  }
+  return switch (s.state) {
+    lepic.StoreAtRestState.encrypted => StoreOpenOutcome.encrypted,
+    lepic.StoreAtRestState.migratedNow => StoreOpenOutcome.migratedNow,
+    lepic.StoreAtRestState.fellBackToPlain => StoreOpenOutcome.plainFallback,
+  };
+}
+
+/// LEPIC's `PeerCompat` as the app's: the stored facts only; what follows from them (LEPIC's
+/// `lepic`, `notices`, `fresh`) the trust policy derives itself from the same dates. Null for a
+/// key nothing is known about (everything unset), so the policy sees no row at all.
+PeerCompat? lepicPeerCompat(lepic.PeerCompat c) {
+  if (c.lastMarkedAtMs == null && c.lastUnmarkedAtMs == null && c.featuresAtMs == null && c.claimed == 0 && c.works == 0) {
+    return null;
+  }
+  DateTime? at(int? ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  return PeerCompat(
+    lastMarkedAt: at(c.lastMarkedAtMs),
+    lastUnmarkedAt: at(c.lastUnmarkedAtMs),
+    claimed: c.claimed,
+    works: c.works,
+    featuresAt: at(c.featuresAtMs),
+  );
+}
+
 T _guardSync<T>(T Function() call) {
   try {
     return call();
@@ -244,19 +312,27 @@ T _guardSync<T>(T Function() call) {
   }
 }
 
-/// [_guard] for a call that reaches the network: refused in Offline ([NetGate]) before LEPIC
-/// is asked, whatever the caller checked.
+/// [_guard] for a call that reaches the network beyond the node: refused in Node only and Kill
+/// switch ([NetGate]) before LEPIC is asked, whatever the caller checked.
 Future<T> _netGuard<T>(String what, Future<T> Function() call) async {
   NetGate.check(what);
   return _guard(call);
 }
 
-/// [_guardStream] for a stream that reaches the network: in Offline only a [NetBlocked] error.
-Stream<T> _netStream<T>(String what, Stream<T> Function() make) => NetGate.offline
-    ? Stream.error(NetBlocked(NetworkMode.offline, what))
+/// [_guard] for a call that reaches only the node in use (no payment): Node only lets it run,
+/// Kill switch refuses it.
+Future<T> _nodeNetGuard<T>(String what, Future<T> Function() call) async {
+  NetGate.checkNode(what);
+  return _guard(call);
+}
+
+/// [_guardStream] for a stream that reaches the network beyond the node: in Node only and Kill
+/// switch only a [NetBlocked] error.
+Stream<T> _netStream<T>(String what, Stream<T> Function() make) => NetGate.restricted
+    ? Stream.error(NetBlocked(NetGate.mode, what))
     : _guardStream(make());
 
-/// [_netGuard] for a call over Epicbox (a send, a resend, an invoice): refused in Offline and
+/// [_netGuard] for a call over Epicbox (a send, a resend, an invoice): refused by the mode and
 /// with the Epicbox switch off ([NetGate.checkEpicbox]).
 Future<T> _epicboxGuard<T>(String what, Future<T> Function() call) async {
   NetGate.checkEpicbox(what);
@@ -273,12 +349,13 @@ Stream<T> _epicboxStream<T>(String what, Stream<T> Function() make) {
   return _guardStream(make());
 }
 
-/// Tor only refuses a Direct send to an http(s) address that is not this computer: it would go
-/// on the clearnet (tor_routes.dart, [torWayIn]).
-void _torOnlyRefusesHttp(String url) {
-  if (NetGate.torOnly && !isLoopbackUrl(Uri.tryParse(url.trim()) ?? Uri())) {
-    throw NetBlocked(NetworkMode.torOnly, 'send over HTTP');
-  }
+/// A Direct send over plain `http` to an internet address is refused while the Tor switch is
+/// on ([plainHttpOffNow]): it would go through a Tor exit, which could take the payment
+/// (tor_routes.dart, [torStops]). To this device or the local network it goes direct in Normal
+/// ([plainHttpGoesDirect]: Tor cannot reach it); Tor only refuses it to anything but this
+/// device. `https` and onions go through the wallet's Tor, which LEPIC waits for.
+void _torRefusesPlainHttp(String url, String what) {
+  if (plainHttpHeldNow(url)) throw PlainHttpOffWithTor(what);
 }
 
 Stream<T> _guardStream<T>(Stream<T> stream) => stream.transform(
@@ -639,7 +716,9 @@ Future<HttpSent> sendTorRetryingOnce({
 /// a restore finds again while the id changes. Notes, labels, contacts and imported rows are
 /// the app's, so `note` and `label` stay empty here; `messages` are the slate's, which
 /// LEPIC verified.
-TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, String? pairingId}) {
+///
+/// [posting]: [d] is finalized and its post may still be under way ([TxEntry.posting]).
+TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool posting = false, String? pairingId}) {
   final outgoing = d.direction == lepic.TxDirection.outgoing;
   final ended =
       d.status == lepic.TxStatus.cancelled ||
@@ -699,8 +778,10 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, String? 
     ttlCutoffHeight: d.ttlCutoffHeight,
     cancellable:
         d.status == lepic.TxStatus.sent || d.status == lepic.TxStatus.received,
-    // Finalized but refused by the node: LEPIC stores it for a repost.
-    repostable: d.status == lepic.TxStatus.finalized,
+    // Finalized but refused by the node: LEPIC stores it for a repost. While its post may still
+    // be under way it is posting instead, never "Not on the network".
+    repostable: d.status == lepic.TxStatus.finalized && !posting,
+    posting: d.status == lepic.TxStatus.finalized && posting,
     // LEPIC also says undelivered during the first attempt of a send still running: not then.
     // A file send has no delivery to redo.
     undelivered:
@@ -783,10 +864,15 @@ class LepicWalletService implements WalletService {
     lepic.LepicRuntime Function()? runtime,
     this.oneWalletPerChain = false,
     this.contactsDir,
+    this.keyWrap,
   }) : _makeRuntime = runtime ?? _defaultRuntime;
 
   final SecretStore _secrets;
   final bool oneWalletPerChain;
+
+  /// Seals each wallet's PIN key and failure count with the phone's secure hardware
+  /// ([HardwarePinStore]); null keeps them plain in [_secrets] (desktop, tests, the demo).
+  final KeyWrap? keyWrap;
 
   /// The folder of the address book every wallet shares (`contact_store.dart`); null keeps
   /// each wallet's contacts in its own archive (tests).
@@ -817,10 +903,63 @@ class LepicWalletService implements WalletService {
       logLepicEntry,
       onError: (Object error) => logWarn('lepic', 'log stream ended: $error'),
     );
+    if (AppLog.ringDir case final dir?) unawaited(_openLogRing(runtime, dir));
     return runtime;
   }
 
-  lepic.LepicRuntime get _runtime => _runtimeValue ??= _makeRuntime();
+  /// Opens LEPIC's log ring in [dir], the folder `startLogging` named, and from then on sends
+  /// the app's own lines there too ([AppLog.ring]), so the ring a report attaches holds both,
+  /// redacted at the source. The demo server and tests name none.
+  static Future<void> _openLogRing(lepic.LepicRuntime runtime, String dir) async {
+    try {
+      await runtime.openLogRing(dir: dir, maxBytes: BigInt.from(logRingBytes));
+      AppLog.ring = (level, tag, message) => runtime.logMessage(
+        level: switch (level) {
+          LogLevel.error => lepic.LogLevel.error,
+          LogLevel.warn => lepic.LogLevel.warn,
+          LogLevel.info => lepic.LogLevel.info,
+          LogLevel.debug => lepic.LogLevel.debug,
+        },
+        tag: tag,
+        message: message,
+      );
+    } on Object catch (error) {
+      logWarn('log', 'no log ring: ${error is lepic.WalletError ? error.kind.name : error.runtimeType}');
+    }
+  }
+
+  lepic.LepicRuntime get _runtime => _runtimeValue ??= _withMigration(_makeRuntime());
+
+  /// The copy step of the first open after the update that encrypts the records, from LEPIC's
+  /// `storeMigrationProgress` ([_withMigration]). Most opens copy nothing and send nothing.
+  final StreamController<StoreMigrationProgress> _storeMigration = StreamController<StoreMigrationProgress>.broadcast();
+
+  @override
+  Stream<StoreMigrationProgress> get storeMigrationProgress {
+    // Subscribed before the open that copies: the screens listen, then open.
+    _runtime;
+    return _storeMigration.stream;
+  }
+
+  /// The copy-step events of every runtime, by runtime: LEPIC keeps one subscriber per runtime
+  /// (a new one replaces the old), and the demo server shares one runtime between services.
+  static final Expando<Stream<StoreMigrationProgress>> _migrationOf = Expando('store migration');
+
+  /// [runtime], with its copy-step events subscribed once, before any open, and passed on to
+  /// [storeMigrationProgress].
+  lepic.LepicRuntime _withMigration(lepic.LepicRuntime runtime) {
+    try {
+      final events = _migrationOf[runtime] ??= runtime.storeMigrationProgress().map(lepicStoreMigrationProgress).asBroadcastStream();
+      events.listen(
+        _storeMigration.add,
+        onError: (Object error) => logWarn('store', 'copy progress ended: ${error is lepic.WalletError ? error.kind.name : error.runtimeType}'),
+      );
+    } on Object catch (error) {
+      // A runtime with no copy events (a test double): the opens report none.
+      logWarn('store', 'no copy progress: ${error.runtimeType}');
+    }
+    return runtime;
+  }
 
   /// LEPIC keeps its database in a subdirectory, so it never meets epic-wallet's `wallet_data/`
   /// or the app's `wfe_meta.json` beside it.
@@ -830,6 +969,12 @@ class LepicWalletService implements WalletService {
       ..createSync(recursive: true);
     return _lepicConfig(config, dir.path);
   }
+
+  /// Whether the Tor switch is on for [config]'s wallet, asked before its session opens. LEPIC
+  /// then waits for tor from the first connection (`WalletConfig.torWanted`), so a tor that
+  /// never starts (no tor bundle) blocks the node, Epicbox and Direct sends instead of letting
+  /// them go directly. Each app's main sets it; without it (tests, the web) no tor is wanted.
+  static Future<bool> Function(WalletConfig config)? torWantedFor;
 
   /// What LEPIC is given for [config] (tests).
   @visibleForTesting
@@ -852,6 +997,10 @@ class LepicWalletService implements WalletService {
             lepic.OnionRoute(host: r.host, port: r.port, onion: r.onion, onionPort: r.onionPort),
         ],
         tuning: netTuningOf(appConfig),
+        offline: config.offline,
+        // Kill switch runs no tor, and the build without Tor has none.
+        torWanted: torBuilt && !config.offline && await (torWantedFor?.call(config) ?? Future.value(false)),
+        hostFeatures: appHostFeatures,
       );
 
   /// The wallet core's timeouts, retries and limits: `[node]`, `[epicbox]`, `[http]` and `[tor]`
@@ -978,8 +1127,14 @@ class LepicWalletService implements WalletService {
   Future<_PrefixedStore> _storeKeys(
     WalletConfig config, {
     bool creating = false,
-  }) async =>
-      _PrefixedStore(_secrets, await _storePrefix(config, creating: creating));
+  }) async {
+    final prefix = await _storePrefix(config, creating: creating);
+    final wrap = keyWrap;
+    return _PrefixedStore(
+      wrap == null ? _secrets : HardwarePinStore(_secrets, wrap, prefix),
+      prefix,
+    );
+  }
 
   Future<lepic.AppSecretStore> _store(
     WalletConfig config, {
@@ -999,6 +1154,21 @@ class LepicWalletService implements WalletService {
           chain: _lepicChain(chain),
         ),
       );
+
+  /// The open wallet's rows: null while no wallet is open, for an address LEPIC refuses (it
+  /// does not parse, or is on the other network) and for a key nothing is known about. The
+  /// trust policy treats null as the safe default.
+  @override
+  Future<PeerCompat?> peerCompat(String address) async {
+    final session = _open;
+    if (session == null) return null;
+    try {
+      return await session.peerCompat(address);
+    } on WalletError catch (e) {
+      if (e.kind == WalletErrorKind.invalidArgument) return null;
+      rethrow;
+    }
+  }
 
   @override
   Future<SlateInfo> inspectSlate({required String json}) => _guard(
@@ -1053,7 +1223,9 @@ class LepicWalletService implements WalletService {
 
   @override
   Future<NodeTip> nodeTip({required WalletConfig config}) => _guard(() async {
-    NetGate.check('node tip', local: isLocalAddressUrl(config.nodeUrl));
+    // Node only: the node in use alone, not the others of the list (their checks). No wallet
+    // is open, so no tor carries it: Tor only refuses it unless the node is local.
+    NetGate.dialDirect(NetDial.http, config.nodeUrl);
     // LEPIC asks the node only: no wallet folder is made (the setup screen's test passes an
     // empty one, which made `/lepic` and failed) and the open wallet's chain stays.
     final tip = await lepic.nodeTip(
@@ -1127,27 +1299,47 @@ class LepicWalletService implements WalletService {
     WalletConfig config,
     lepic.EpicWallet wallet,
   ) async {
+    final sealer = LepicAppDataSealer(wallet);
+    final walletId = sealedWalletId(config.walletId, config.chain.name);
+    ContactStore? contacts;
     try {
-      return (await LepicWalletSession.openOn(
+      contacts = await _sharedContacts(walletId, sealer);
+      final session = (await LepicWalletSession.openOn(
         wallet,
         config.dataDir,
         config.chain,
-        contacts: await _sharedContacts(),
-      ))..nodeUrl = config.nodeUrl;
+        contacts: contacts,
+        sealer: sealer,
+        walletId: walletId,
+      ))
+        ..nodeUrl = config.nodeUrl
+        ..nodeApiSecret = config.nodeApiSecret;
+      await session._readStoreOpen();
+      // The open wallet, for [peerCompat]; forgotten when the session goes.
+      _open = session;
+      session.onDispose = () {
+        if (identical(_open, session)) _open = null;
+      };
+      return session;
     } catch (_) {
+      await contacts?.detach(walletId, sealer);
       wallet.lock();
       wallet.dispose();
       rethrow;
     }
   }
 
-  /// The shared address book, or null without [contactsDir]. A book that cannot be read (its
-  /// folder unreadable) never keeps a wallet from opening: the wallet then keeps its own list.
-  Future<ContactStore?> _sharedContacts() async {
+  /// The session opened last and not disposed yet, whose store [peerCompat] reads.
+  LepicWalletSession? _open;
+
+  /// The shared address book, sealed, with this wallet attached; null without [contactsDir]. A
+  /// book that cannot be read (its folder unreadable) never keeps a wallet from opening: the
+  /// wallet then keeps its own list.
+  Future<ContactStore?> _sharedContacts(String walletId, AppDataSealer sealer) async {
     final dir = contactsDir;
     if (dir == null) return null;
     try {
-      return await ContactStore.open(await dir());
+      return await ContactStore.openSealed(await dir(), walletId, sealer);
     } on Object catch (e) {
       logWarn('contacts', 'the shared address book could not be opened (${e.runtimeType})');
       return null;
@@ -1194,9 +1386,17 @@ class LepicWalletService implements WalletService {
   /// LEPIC keeps the count in the wallet's store as `lepic.pin-failures` (documented on
   /// `EpicWallet.openWithPin`). A count that does not parse costs LEPIC the longest wait, so it
   /// reads as a large one here too.
+  ///
+  /// The count is read before a PIN is tried (the unlock screen, the PIN prompt): with
+  /// [keyWrap], the Keystore key that attempt rotates to is made meanwhile, while the user
+  /// types ([HardwarePinStore.prepareNextKey]).
   @override
   Future<int> pinFailures({required WalletConfig config}) async {
     final text = await (await _storeKeys(config)).read('lepic.pin-failures');
+    final wrap = keyWrap;
+    if (wrap != null) {
+      unawaited(HardwarePinStore(_secrets, wrap, await _storePrefix(config)).prepareNextKey());
+    }
     if (text == null) return 0;
     return int.tryParse(text.trim()) ?? 0x7fffffff;
   }
@@ -1210,6 +1410,11 @@ class LepicWalletService implements WalletService {
     );
     // After LEPIC, which refuses while a wallet on the directory is open.
     await MetaStore.deleteFiles(config.dataDir);
+    // Only this wallet's key to the shared book; the book goes with the last one.
+    final dir = contactsDir;
+    if (dir != null) {
+      await ContactStore.removeWalletKey(await dir(), sealedWalletId(config.walletId, config.chain.name));
+    }
   });
 
   @override
@@ -1231,9 +1436,51 @@ class LepicWalletService implements WalletService {
 /// What a history file names as the program that wrote it. Informational only.
 const String historyAppVersion = 'wfe-lepic';
 
+/// The files LEPIC keeps in a wallet's `lepic` folder once it encrypts
+/// the records. The first open copies the plain database into the encrypted one, checks it and
+/// switches, then renames the plain one aside; a plain database an older build made after a
+/// rollback is set aside by its time. Never renamed: they are on disk (install contract).
+const String lepicPlainStoreFile = 'wallet.sqlite3';
+const String lepicEncryptedStoreFile = 'wallet.enc.sqlite3';
+const String lepicStoreCheckFile = 'wallet.enc.sqlite3.check';
+const String lepicPreEncryptionFile = 'wallet.sqlite3.pre-encryption';
+const String lepicAfterRollbackPrefix = 'wallet.sqlite3.after-rollback-';
+
+/// The app's files sealed by an open LEPIC wallet (`sealed_file.dart`): LEPIC's `sealAppData`
+/// and `openAppData`, with LEPIC's refusals as [SealedOpenError].
+class LepicAppDataSealer implements AppDataSealer {
+  LepicAppDataSealer(this._wallet);
+
+  final lepic.EpicWallet _wallet;
+
+  @override
+  Future<Uint8List> seal(Uint8List payload) async {
+    try {
+      return await _wallet.sealAppData(payload: payload);
+    } on lepic.WalletError catch (e) {
+      throw mapLepicError(e);
+    }
+  }
+
+  @override
+  Future<Uint8List> open(Uint8List file) async {
+    try {
+      return await _wallet.openAppData(file: file);
+    } on lepic.WalletError catch (e) {
+      throw switch (e.kind) {
+        lepic.WalletErrorKind.foreignAppData => const SealedOpenError(SealedOpenProblem.foreign),
+        lepic.WalletErrorKind.damagedAppData => const SealedOpenError(SealedOpenProblem.damaged),
+        lepic.WalletErrorKind.unsupported => const SealedOpenError(SealedOpenProblem.newer),
+        lepic.WalletErrorKind.invalidArgument => const SealedOpenError(SealedOpenProblem.notOurs),
+        _ => mapLepicError(e),
+      };
+    }
+  }
+}
+
 /// An open LEPIC wallet. Public so tests can wrap a stand-in `EpicWallet`; without [history]
 /// it keeps notes and contacts in memory only.
-class LepicWalletSession implements WalletSession {
+class LepicWalletSession implements WalletSession, EpicboxDrainAt {
   LepicWalletSession(
     this._wallet, {
     WalletHistory? history,
@@ -1243,63 +1490,104 @@ class LepicWalletSession implements WalletSession {
   /// or the HTTP listener run when it is local ([isLocalAddressUrl]); null counts as not local.
   String? nodeUrl;
 
-  bool get _localNode => isLocalAddressUrl(nodeUrl);
+  /// The node in use's API secret, for the app's own post of a finished payment.
+  String? nodeApiSecret;
+
 
   /// [_guard] for a payment call that reaches only the node (a transaction file or QR Payment
-  /// made, signed, finalized or posted, an estimate): Offline lets it use the node in use,
-  /// local or not (`network_gate.dart`, the screen warns), so nothing is checked here.
-  Future<T> _nodeGuard<T>(String what, Future<T> Function() call) => _guard(call);
-
-  /// [_netStream] for a stream that reaches only the node and is not a payment (a scan, the
-  /// HTTP listener): Offline lets it run on a local node only.
-  Stream<T> _nodeStream<T>(String what, Stream<T> Function() make) => NetGate.offline && !_localNode
-      ? Stream.error(NetBlocked(NetworkMode.offline, what))
-      : _guardStream(make());
-
-  /// The address a Direct send goes to: as given, except in Offline, where only a local one is
-  /// allowed (looked up once, and the address found is what LEPIC connects to); the send posts
-  /// to the node in use. Tor only refuses one off this computer.
-  Future<String> _directUrl(String url) async {
-    _torOnlyRefusesHttp(url);
-    if (!NetGate.offline) return url;
-    final local = await localUrl(url, directLookup);
-    if (local == null) throw const NetBlocked(NetworkMode.offline, 'send over HTTP', notLocal: true);
-    return local;
+  /// made, signed, finalized or posted, an estimate): Node only lets it use the node in use;
+  /// in Kill switch LEPIC makes, signs and finalizes without a node and refuses the posting
+  /// itself (its own gate), so nothing is checked here. A refusal is logged under [what].
+  Future<T> _nodeGuard<T>(String what, Future<T> Function() call) async {
+    try {
+      return await _guard(call);
+    } on WalletError catch (e) {
+      logInfo('wallet', '$what refused: ${e.kind.name}');
+      rethrow;
+    }
   }
 
-  /// Looks a Direct send's host up, once, for [_directUrl]. Tests replace it.
-  @visibleForTesting
-  static HostLookup directLookup = (host) async => [for (final a in await InternetAddress.lookup(host)) a.address];
+  /// [_netStream] for a stream that reaches only the node and is not a payment (a scan):
+  /// Node only lets it run, Kill switch refuses it.
+  Stream<T> _nodeStream<T>(String what, Stream<T> Function() make) => NetGate.killSwitch
+      ? Stream.error(NetBlocked(NetGate.mode, what))
+      : _guardStream(make());
 
-  /// [wallet] with the archive in [dataDir], and LEPIC given the invoice index kept there,
-  /// as every open does. Public so tests can drive it with a stand-in wallet.
+  /// The address a Direct send goes to, as given; refused in Node only and Kill switch (no Link
+  /// at all). With the Tor switch on, plain `http` off this computer is refused.
+  Future<String> _directUrl(String url, String what) async {
+    NetGate.check(what);
+    _torRefusesPlainHttp(url, what);
+    return url;
+  }
+
+  /// [wallet] with the archive in [dataDir], as every open does. Public so tests can drive it with a stand-in wallet.
   @visibleForTesting
+  /// With [sealer] and [walletId] the archive is sealed (`wfe_meta.sealed`) and [contacts] is
+  /// the sealed book this wallet is attached to, detached again on [dispose].
   static Future<LepicWalletSession> openOn(
     lepic.EpicWallet wallet,
     String dataDir,
     Chain chain, {
     ContactStore? contacts,
+    AppDataSealer? sealer,
+    String? walletId,
   }) async {
-    final history = await WalletHistory.open(dataDir, chain, contacts: contacts);
+    final history = await WalletHistory.open(dataDir, chain, contacts: contacts, sealer: sealer, walletId: walletId);
     try {
       await history.seedContacts(bundledSeedContacts);
     } on Object catch (e) {
       logWarn('contacts', 'seed contacts not added (${e.runtimeType})');
     }
-    return LepicWalletSession(wallet, history: history);
+    final session = LepicWalletSession(wallet, history: history);
+    if (contacts != null && contacts.sealed && sealer != null && walletId != null) {
+      session._detachBook = () => contacts.detach(walletId, sealer);
+    }
+    return session;
   }
+
+  /// Ends this wallet's use of the sealed address book.
+  Future<void> Function()? _detachBook;
+
+  /// How LEPIC found the records at this unlock (`storeAtRest`), read once by
+  /// `LepicWalletService._session` right after the open.
+  @override
+  StoreOpenOutcome get storeOpen => _storeOpen;
+  StoreOpenOutcome _storeOpen = StoreOpenOutcome.encrypted;
+
+  /// Reads [storeOpen] from LEPIC. A wallet that cannot say (a test double) counts as
+  /// encrypted, which shows no fallback notice.
+  Future<void> _readStoreOpen() async {
+    try {
+      _storeOpen = lepicStoreOpen(await _wallet.storeAtRest());
+    } on Object catch (error) {
+      logWarn('store', 'open state not read: ${error is lepic.WalletError ? error.kind.name : error.runtimeType}');
+    }
+  }
+
+  @override
+  bool get contactsAvailable => _history.contactsAvailable;
 
   final lepic.EpicWallet _wallet;
   final WalletHistory _history;
 
+  /// Told once, first thing in [dispose]: the service drops its handle on this session.
+  void Function()? onDispose;
+
   @override
   void dispose() {
+    onDispose?.call();
+    onDispose = null;
     _walletEvents?.cancel();
     _walletEvents = null;
     _pairing.close();
     _invoiceEvents.close();
     _issuerEvents.close();
+    _unmatched.close();
     _history.close();
+    final detach = _detachBook;
+    _detachBook = null;
+    if (detach != null) unawaited(detach());
     if (_wallet.isDisposed) return;
     _wallet.lock();
     _wallet.dispose();
@@ -1307,46 +1595,129 @@ class LepicWalletSession implements WalletSession {
 
   /// LEPIC's rows, before the archive is merged in, each with the pairing it was exchanged
   /// with.
-  Future<List<TxEntry>> _live() async => [
-    for (final d in await _wallet.transactions())
-      lepicTxEntry(d, sending: _sending > 0, pairingId: await _pairingOfTx(d)),
-  ];
+  Future<List<TxEntry>> _live() async {
+    final rows = [
+      for (final d in await _wallet.transactions())
+        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d), pairingId: await _pairingOfTx(d)),
+    ];
+    _listed = true;
+    return rows;
+  }
+
+  /// When each finalized row was first read finalized; [_settled] for one whose post is known
+  /// to have ended (it was already finalized at the first list read, or the app's own post of
+  /// it ended). LEPIC stores a finalize, and tells the app, before it posts, so a row read
+  /// meanwhile is finalized for as long as the node takes to answer (the listener's finalize
+  /// of an Epicbox reply, whose post the app never sees end).
+  final Map<int, DateTime> _finalizedSeen = {};
+  static final DateTime _settled = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Whether the first full list read is done ([_finalizedSeen]).
+  bool _listed = false;
+
+  /// The clock [_posting] reads; tests move it.
+  @visibleForTesting
+  static DateTime Function() postingClock = DateTime.now;
+
+  /// Whether [d] is finalized and its post may still be under way: first read finalized under
+  /// [postingFor] ago, and no post of it known to have ended. After that a row still finalized
+  /// was refused or not reached, and reads "Not on the network".
+  bool _posting(lepic.TransactionDetails d) {
+    if (d.status != lepic.TxStatus.finalized) {
+      _finalizedSeen.remove(d.txId);
+      return false;
+    }
+    final now = postingClock();
+    final seen = _finalizedSeen.putIfAbsent(d.txId, () => _listed ? now : _settled);
+    return now.difference(seen) < postingFor;
+  }
+
+  /// Runs [post], one of the app's own posts, and then counts the rows it may have posted
+  /// ([txId], or every row being posted when unknown) as settled: a refusal it met shows at once.
+  Future<T> _posted<T>(Future<T> Function() post, {int? txId}) async {
+    try {
+      return await post();
+    } finally {
+      if (txId != null) {
+        _finalizedSeen[txId] = _settled;
+      } else {
+        _finalizedSeen.updateAll((_, _) => _settled);
+      }
+    }
+  }
 
   /// The pairing [d] was sealed to or from ([_contactOfTx]), asked only of the rows a pairing
   /// can make: a mailbox payment or a sealed file either way, which have no counterparty
   /// (LEPIC keeps them as file exchanges, and a mailbox send as `epicbox` once its answer is
   /// in), and a request. A row with none is asked again while it is open, as LEPIC links a
-  /// receive to its pairing just after storing it.
+  /// receive to its pairing just after storing it: at every read in its first [_noContactFor],
+  /// then after [_noContactFor] or at LEPIC's next event.
   Future<String?> _pairingOfTx(lepic.TransactionDetails d) async {
     if (d.origin != lepic.TxOrigin.wallet) return null;
     if (d.counterparty != null && d.flow != lepic.TxFlow.invoice) return null;
+    final asked = _noContactAt[d.txId];
+    if (asked != null && DateTime.now().difference(asked) >= _noContactFor) {
+      _txContacts.remove(d.txId);
+      _noContactAt.remove(d.txId);
+    }
+    final fresh = !_txContacts.containsKey(d.txId);
     final contact = await _contactOfTx(d.txId);
     final ended = d.status == lepic.TxStatus.confirmed ||
         d.status == lepic.TxStatus.cancelled ||
         d.status == lepic.TxStatus.expired;
-    if (contact == null && !ended) _txContacts.remove(d.txId);
+    if (contact != null || ended) {
+      _noContactAt.remove(d.txId);
+    } else if (DateTime.now().millisecondsSinceEpoch - d.createdAtMs.toInt() < _noContactFor.inMilliseconds) {
+      // Stored under a minute ago: LEPIC may link it any moment, so every read asks, as before.
+      _txContacts.remove(d.txId);
+      _noContactAt.remove(d.txId);
+    } else if (fresh) {
+      _noContactAt[d.txId] = DateTime.now();
+    }
     return contact;
   }
 
-  /// The stored row of [txId], as the history shows it.
+  /// When an open row was last found with no pairing ([_pairingOfTx]).
+  final Map<int, DateTime> _noContactAt = {};
+
+  /// How long an open row's "no pairing" answer is kept.
+  static const Duration _noContactFor = Duration(seconds: 60);
+
+  /// Asks the open rows with no pairing again at the next list read.
+  void _askNoContactAgain() {
+    for (final id in _noContactAt.keys) {
+      _txContacts.remove(id);
+    }
+    _noContactAt.clear();
+  }
+
+  /// The stored row of [txId], as the history shows it. Only its own pairing is asked: the
+  /// history takes a row's pairing from that row alone.
   Future<TxEntry> _entry(int txId) async {
-    final live = await _live();
+    final live = [
+      for (final d in await _wallet.transactions())
+        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d), pairingId: d.txId == txId ? await _pairingOfTx(d) : null),
+    ];
     final shown = _history
         .transactions(live)
         .where((t) => t.id == txId)
         .firstOrNull;
-    return shown ??
-        lepicTxEntry(
-          await _wallet.transaction(txId: txId),
-          sending: _sending > 0,
-        );
+    if (shown != null) return shown;
+    final d = await _wallet.transaction(txId: txId);
+    return lepicTxEntry(d, sending: _sending > 0, posting: _posting(d));
   }
 
-  /// The LEPIC id behind a history key: `l:<id>`, or the row shown under [key].
+  /// The LEPIC id behind a history key: `l:<id>`, a key ending `#l<id>` (one side of a
+  /// self-send), or the row shown under [key]. The keys do not depend on the pairings, so none
+  /// is asked.
   Future<int> _txIdOf(String key) async {
     if (key.startsWith('l:')) return lepicTxId(key);
+    final own = RegExp(r'#l(\d+)$').firstMatch(key);
+    if (own != null) return int.parse(own.group(1)!);
     final id = _history
-        .transactions(await _live())
+        .transactions([
+          for (final d in await _wallet.transactions()) lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
+        ])
         .where((t) => t.key == key)
         .firstOrNull
         ?.id;
@@ -1377,6 +1748,16 @@ class LepicWalletSession implements WalletSession {
   );
 
   @override
+  Future<void> checkPin({
+    required String pin,
+    required String sealedPassword,
+  }) => _guard(() => _wallet.checkPin(pin: pin, sealedPassword: sealedPassword));
+
+  @override
+  Future<bool> checkPassword({required String password}) =>
+      _guard(() => _wallet.checkPassword(password: password));
+
+  @override
   Future<String> changePin({
     required String sealedPassword,
     required String oldPin,
@@ -1397,13 +1778,48 @@ class LepicWalletSession implements WalletSession {
   Future<void> cancelTransaction({required int txId}) =>
       _guard(() => _wallet.cancelTransaction(txId: txId));
 
+  /// What LEPIC learned about the key at [address] ([lepicPeerCompat]); null for a key nothing
+  /// is known about. Throws [WalletErrorKind.invalidArgument] for an address LEPIC refuses.
+  Future<PeerCompat?> peerCompat(String address) =>
+      _guard(() async => lepicPeerCompat(await _wallet.peerCompat(address: address)));
+
+  @override
+  Future<void> forgetPeers({required Duration olderThan}) => _guard(() async {
+    final forgotten = await _wallet.forgetPeers(olderThanDays: olderThan.inDays);
+    // A count only: the keys themselves never reach the log.
+    if (forgotten > 0) logDebug('trust', 'forgot $forgotten silent peers');
+  });
+
   @override
   Future<void> repostTransaction({required String key}) =>
-      _nodeGuard('repost', () async => _wallet.repostTransaction(txId: await _txIdOf(key)));
+      _nodeGuard('repost', () async {
+        final txId = await _txIdOf(key);
+        return _posted(() => _wallet.repostTransaction(txId: txId), txId: txId);
+      });
+
+  // The cold flow (Kill switch). The finished payment's text is LEPIC's (its finishedPayment
+  // getter: the stored S3, or an issued invoice's I3); reading and posting one is
+  // the app's own (finished_payment.dart), through the node in use and the network mode's gate.
+
+  @override
+  Future<String> finishedPaymentText({required int txId}) => _guard(() => _wallet.finishedPayment(txId: txId));
+
+  @override
+  Future<FinishedPayment> inspectFinished(String text) async => readFinishedPayment(text).payment;
+
+  @override
+  Future<void> postFinished(String text) async {
+    final node = nodeUrl;
+    if (node == null || node.trim().isEmpty) {
+      NetGate.checkNode('post finished');
+      throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'post finished: no node');
+    }
+    await pushFinishedPayment(text, nodeUrl: node, nodeApiSecret: nodeApiSecret);
+  }
 
   @override
   Future<void> releaseStuckSend({required String key}) =>
-      _netGuard('release', () async => _wallet.releaseTransaction(txId: await _txIdOf(key)));
+      _nodeNetGuard('release', () async => _wallet.releaseTransaction(txId: await _txIdOf(key)));
 
   /// The amount [estimateMax] last returned. A send of exactly the wallet's current maximum is
   /// a send-all and takes every coin into one change output, as the max estimate did, so fee
@@ -1423,6 +1839,17 @@ class LepicWalletSession implements WalletSession {
   // take no exclusion in LEPIC, so they wait while any coin is held ([_noneHeld]).
   @override
   Set<String> heldOutputs = const {};
+
+  // LEPIC's kernel lookup. A failure stays a failure: the linked devices read it as "unknown",
+  // never as "absent" (null), which would end payments that are still on their way.
+  @override
+  Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight}) => _guard(() async {
+    final found = await _wallet.kernelOnChain(
+      excess: excessHex,
+      minHeight: minHeight == null ? null : BigInt.from(minHeight),
+    );
+    return found == null ? null : KernelLocation(height: found.height.toInt(), mmrIndex: found.mmrIndex.toInt());
+  });
 
   /// LEPIC's default options, or the standard ones without the [heldOutputs].
   lepic.SendOptions? get _heldOnly =>
@@ -1567,12 +1994,14 @@ class LepicWalletSession implements WalletSession {
       ),
     );
     nodeUrl = config.nodeUrl;
+    nodeApiSecret = config.nodeApiSecret;
   });
 
   @override
   Future<NodeTip> nodeTipFor({required WalletConfig config}) =>
       _guard(() async {
-        NetGate.check('node tip', local: isLocalAddressUrl(config.nodeUrl));
+        // Node only: the node in use alone, not the others of the list (their checks).
+        NetGate.dial(NetDial.http, config.nodeUrl);
         final tip = await _wallet.nodeTipFor(
           config: await LepicWalletService._lepicConfig(config, config.dataDir),
         );
@@ -1587,11 +2016,13 @@ class LepicWalletSession implements WalletSession {
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
+    int outputs = 1,
   }) => _nodeGuard('spend to self', () async {
     if (commitments.any(heldOutputs.contains)) _noneHeld('spend to self');
     return lepicSelfSentTx(
       await _wallet.spendOutputsToSelf(
         commitments: commitments,
+        outputs: outputs,
         minimumConfirmations: minimumConfirmations,
       ),
     );
@@ -1600,7 +2031,7 @@ class LepicWalletSession implements WalletSession {
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) =>
       _nodeGuard('finalize', () async {
-        final tx = await _wallet.finalizeAndPost(slateJson: slateJson);
+        final tx = await _posted(() => _wallet.finalizeAndPost(slateJson: slateJson));
         return _entry(tx.txId);
       });
 
@@ -1677,17 +2108,17 @@ class LepicWalletSession implements WalletSession {
     String? message,
     SendOptions? options,
   }) => _nodeGuard('send over HTTP', () async {
-    final to = await _directUrl(url);
+    final to = await _directUrl(url, 'send over HTTP');
     final sendOptions = await _optionsFor(amount, minimumConfirmations, options);
     final tx = await _counted(
-      () => _wallet.sendHttp(
+      () => _directWhenLocal(to, () => _wallet.sendHttp(
         amount: amount,
         minimumConfirmations: minimumConfirmations,
         url: to,
         allowPlainHttp: allowPlainHttp,
         message: _message(message),
         options: sendOptions,
-      ),
+      )),
     );
     return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
   });
@@ -1698,13 +2129,13 @@ class LepicWalletSession implements WalletSession {
     required String url,
     required bool allowPlainHttp,
   }) => _nodeGuard('resend over HTTP', () async {
-    final to = await _directUrl(url);
+    final to = await _directUrl(url, 'resend over HTTP');
     final tx = await _counted(
-      () => _wallet.resendHttp(
+      () => _directWhenLocal(to, () => _wallet.resendHttp(
         txId: txId,
         url: to,
         allowPlainHttp: allowPlainHttp,
-      ),
+      )),
     );
     return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
   });
@@ -1716,8 +2147,8 @@ class LepicWalletSession implements WalletSession {
   }) => NetGate.torOnly && exposure == HttpExposure.internet
       // Tor only: no clearnet listener; one on 127.0.0.1 behind the onion stays.
       ? Stream.error(const NetBlocked(NetworkMode.torOnly, 'HTTP listener'))
-      // Offline: a slate received is signed with the node's tip, so only with a local node.
-      : _nodeStream(
+      // Node only and Kill switch: no Link listener at all.
+      : _netStream(
           'HTTP listener',
           () => _wallet
               .startHttpListener(exposure: _lepicExposure(exposure), port: port)
@@ -1730,20 +2161,46 @@ class LepicWalletSession implements WalletSession {
   }
 
   @override
-  Future<String> signWithAddressKey(List<int> message) => _guard(() => _wallet.signWithAddressKey(message: message));
+  Future<String> signDeviceLink(List<int> transcript) =>
+      _guard(() async => _hexOf(await _wallet.deviceLinkSign(transcript: transcript)));
 
   @override
-  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async =>
-      _guardSync(() => lepic.verifyAddressSignature(publicKey: key, message: message, signature: signature));
+  Future<bool> verifyDeviceLink({required List<int> transcript, required String signature}) async {
+    final bytes = _bytesOfHex(signature);
+    if (bytes == null) return false;
+    return _guard(() => _wallet.deviceLinkVerify(transcript: transcript, signature: bytes));
+  }
+
+  final StreamController<UnmatchedNotice> _unmatched = StreamController<UnmatchedNotice>.broadcast();
+
+  @override
+  Stream<UnmatchedNotice> unmatchedNotices() {
+    _watchEvents();
+    return _unmatched.stream;
+  }
+
+  @override
+  Future<bool> applyForwardedNotice({required String sender, required String notice}) =>
+      _guard(() => _wallet.noticeApplyForwarded(sender: sender, notice: notice));
+
+  static String _hexOf(List<int> bytes) => [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
+
+  /// [hex] as bytes, or null for anything but an even run of hex digits.
+  static Uint8List? _bytesOfHex(String hex) {
+    if (hex.isEmpty || hex.length.isOdd || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(hex)) return null;
+    return Uint8List.fromList([for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
+  }
 
   @override
   Future<String> onionAddress() => _guard(_wallet.onionAddress);
 
   @override
   Stream<TorEvent> startTor({required String torBinary, String? libDir}) =>
-      _netStream('tor', () =>
+      // Tor carries the node in Node only (the user's switch) and publishes no onion there, so
+      // no Link listener runs behind it; Kill switch starts none.
+      _nodeStream('tor', () =>
         _wallet
-            .startTor(torBinary: torBinary, libDir: libDir)
+            .startTor(torBinary: torBinary, libDir: libDir, publishOnion: torPublishesOnion)
             .map(lepicTorEvent),
       );
 
@@ -1756,6 +2213,38 @@ class LepicWalletSession implements WalletSession {
   Future<void> setEpicboxOverTor(bool on) async {
     if (!_wallet.isDisposed) {
       _guardSync(() => _wallet.setEpicboxOverTor(enabled: on));
+    }
+  }
+
+  @override
+  Future<void> setNodeAndHttpOverTor(bool on) async {
+    if (_wallet.isDisposed) return;
+    _httpOverTor = on;
+    _guardSync(() {
+      _wallet.setNodeOverTor(enabled: on);
+      if (_directSends == 0) _wallet.setHttpOverTor(enabled: on);
+    });
+  }
+
+  /// HTTP sends over Tor as [setNodeAndHttpOverTor] last set it (on when the wallet opens).
+  bool _httpOverTor = true;
+
+  /// Plain http sends to the local network running now with HTTP over Tor turned off for them.
+  int _directSends = 0;
+
+  /// [call] for a send to [url]: plain http to this device or the local network goes direct
+  /// while HTTP sends go over Tor (tor cannot reach the local network), then they go over Tor
+  /// again. One send runs at a time from Send; another http send meanwhile would go direct too.
+  Future<T> _directWhenLocal<T>(String url, Future<T> Function() call) async {
+    // This device stays direct in LEPIC itself; only the local network needs HTTP over Tor off.
+    if (!_httpOverTor || !plainHttpOffNow || NetGate.torOnly || urlHostScope(url) != HostScope.network || !plainHttpGoesDirect(url)) return call();
+    _directSends++;
+    _guardSync(() => _wallet.setHttpOverTor(enabled: false));
+    try {
+      return await call();
+    } finally {
+      _directSends--;
+      if (_directSends == 0 && !_wallet.isDisposed) _guardSync(() => _wallet.setHttpOverTor(enabled: _httpOverTor));
     }
   }
 
@@ -1788,7 +2277,7 @@ class LepicWalletSession implements WalletSession {
 
   @override
   Future<void> refreshTor({required bool networkChanged}) =>
-      _netGuard('tor refresh', () => _wallet.refreshTor(networkChanged: networkChanged));
+      _nodeNetGuard('tor refresh', () => _wallet.refreshTor(networkChanged: networkChanged));
 
   @override
   Future<void> torNetworkLost() => _guard(() => _wallet.torNetworkLost());
@@ -1847,21 +2336,6 @@ class LepicWalletSession implements WalletSession {
       });
 
   @override
-  Future<HttpListenerInfo?> httpListenerStatus() async {
-    if (_wallet.isDisposed) return null;
-    final info = _guardSync(_wallet.httpListenerStatus);
-    return info == null
-        ? null
-        : HttpListenerInfo(
-            port: info.port,
-            exposure: switch (info.exposure) {
-              lepic.HttpExposure.localOnly => HttpExposure.localOnly,
-              lepic.HttpExposure.internet => HttpExposure.internet,
-            },
-          );
-  }
-
-  @override
   Future<ReceivedSlate> receiveSlate({required String slateJson}) => _nodeGuard('receive file', 
     () async =>
         lepicReceivedSlate(await _wallet.receiveSlate(slateJson: slateJson)),
@@ -1916,7 +2390,7 @@ class LepicWalletSession implements WalletSession {
     required bool refresh,
     required BigInt minimumConfirmations,
   }) => _guard(() async {
-    if (refresh) NetGate.check('refresh', local: _localNode);
+    if (refresh) NetGate.checkNode('refresh');
     return _summary(await _wallet.summary(refresh: refresh));
   });
 
@@ -1936,7 +2410,7 @@ class LepicWalletSession implements WalletSession {
   Stream<RefreshProgress> refresh({
     required BigInt minimumConfirmations,
   }) async* {
-    NetGate.check('refresh', local: _localNode);
+    NetGate.checkNode('refresh');
     try {
       // `await for`, not `yield*`: only it raises the stream's error here.
       await for (final p in _guardStream(_wallet.refresh())) {
@@ -1973,10 +2447,25 @@ class LepicWalletSession implements WalletSession {
   Future<List<TxEntry>> transactions({required bool refresh}) =>
       _guard(() async {
         if (refresh) {
-          NetGate.check('refresh', local: _localNode);
+          NetGate.checkNode('refresh');
           await _wallet.summary(refresh: true);
         }
-        return _history.transactions(await _live());
+        final txs = _history.transactions(await _live());
+        if (!refresh) return txs;
+        // Listener payments waiting too long, or too many (listener_receives.dart).
+        final expired = listenerReceivesToCancel(txs, DateTime.now());
+        if (expired.isEmpty) return txs;
+        var cancelled = 0;
+        for (final id in expired) {
+          try {
+            await _wallet.cancelTransaction(txId: id);
+            cancelled++;
+          } on Object catch (e) {
+            logWarn('history', 'listener payment not cancelled: ${e.runtimeType}');
+          }
+        }
+        logInfo('history', 'listener payments cancelled: $cancelled');
+        return cancelled == 0 ? txs : _history.transactions(await _live());
       });
 
   /// LEPIC stores heights and times as it confirms, so nothing is left to fill in.
@@ -2129,7 +2618,10 @@ class LepicWalletSession implements WalletSession {
   /// LEPIC's answer for a history file, in the old core's sentences the UI translates.
   Future<Uint8List> _openHistoryFile(Uint8List data) async {
     try {
-      return await _wallet.openAppData(file: data);
+      final payload = await _wallet.openAppData(file: data);
+      // A wallet's own sealed archive or key opens with the same key, but is no history file.
+      if (isSealedAppPayload(payload)) throw historyError(historyNotOurs);
+      return payload;
     } on lepic.WalletError catch (e) {
       throw switch (e.kind) {
         lepic.WalletErrorKind.foreignAppData => historyError(
@@ -2143,9 +2635,9 @@ class LepicWalletSession implements WalletSession {
     }
   }
 
-  // Invoices over epicbox. LEPIC keeps the invoice address, the allowlist and the
-  // waiting invoices; the app keeps the labels, the invoice index and what became of each
-  // invoice it paid, in `wfe_meta.json`. Nothing here pays but [payInvoice], which only the
+  // Invoices from paired contacts (RFC 0002 11). LEPIC keeps the pairings, their mailboxes
+  // and the waiting invoices; the app keeps what became of each invoice it paid or issued,
+  // in `wfe_meta.json`. Nothing here pays but [payInvoice], which only the
   // review screen calls after the PIN or biometric gate; no event leads to it.
 
   /// The confirmations LEPIC's balance counts a coin spendable with, so an invoice is paid
@@ -2179,7 +2671,7 @@ class LepicWalletSession implements WalletSession {
     return result;
   }
 
-  /// Subscribes to LEPIC's events on the first invoice call, so a notice found by a drain
+  /// Subscribes to LEPIC's events on the first invoice call, so a notice found by a collect
   /// updates the archive before the app's event goes out.
   void _watchEvents() {
     if (_walletEvents != null || _wallet.isDisposed) return;
@@ -2198,6 +2690,16 @@ class LepicWalletSession implements WalletSession {
   }
 
   Future<void> _onWalletEvent(lepic.WalletEvent e) async {
+    // For the linked device only: nothing here holds its slate, and nothing verified it.
+    if (e.kind == lepic.WalletEventKind.noticeUnmatched) {
+      final (slate, kind, sender, notice) = (e.slateId, e.noticeKind, e.sender, e.notice);
+      if (slate != null && kind != null && sender != null && notice != null && !_unmatched.isClosed) {
+        _unmatched.add(UnmatchedNotice(slateId: slate, kind: kind, sender: sender, notice: notice));
+      }
+      return;
+    }
+    // LEPIC may have linked a row to its pairing meanwhile.
+    _askNoContactAgain();
     try {
       await _pairing.onWalletEvent(e);
     } on Object catch (error) {
@@ -2314,21 +2816,22 @@ class LepicWalletSession implements WalletSession {
   @override
   PairingApi get pairing => _pairing;
 
-  /// Invoices come only from paired contacts (RFC 11): a drain collects their mailboxes.
+  /// Invoices come only from paired contacts (RFC 0002 11): an open collect of their
+  /// mailboxes, then the sweep.
   @override
-  Future<InvoiceDrainReport> drainInvoices() => _epicboxGuard('invoice drain', () async {
+  Future<InvoiceCollectReport> collectInvoices() => _epicboxGuard('invoice collect', () async {
     // Invoices off (Settings › Advanced › Experimental): no mailbox is opened, nothing expires.
-    if (!NetGate.invoices) return const InvoiceDrainReport();
+    if (!NetGate.invoices) return const InvoiceCollectReport();
     _watchEvents();
     final before = (await _wallet.contactInvoices()).length;
     await _pairing.collectOrFail(PairingCollectTrigger.open);
     await _sweep();
     final after = (await _wallet.contactInvoices()).length;
-    return InvoiceDrainReport(parked: after > before ? after - before : 0);
+    return InvoiceCollectReport(parked: after > before ? after - before : 0);
   });
 
   /// Expires invoices on both sides: waiting ones to pay are deleted, issued ones cancelled,
-  /// each with its event. A failure is logged only; the next drain sweeps again.
+  /// each with its event. A failure is logged only; the next collect sweeps again.
   Future<void> _sweep() async {
     try {
       final sweep = await _wallet.sweepInvoices(expirySecs: _expirySecs);
@@ -2397,7 +2900,7 @@ class LepicWalletSession implements WalletSession {
   /// payment or a decline reaches the contact at once. A failure is logged only; the next
   /// collect posts it again.
   void _deliverOutbox() {
-    if (NetGate.offline || !NetGate.epicbox) return;
+    if (NetGate.epicboxOff) return;
     unawaited(
       Future.sync(() => _wallet.contactsOutboxDeliver(relayMode: lepicRelayMode())).then<void>(
         (_) {},
@@ -2451,10 +2954,11 @@ class LepicWalletSession implements WalletSession {
   /// what the archive recorded of its reply and receipt; null when LEPIC has no such payment.
   Future<PaidInvoice?> _paidInvoice(String slateId) async {
     final record = _history.paidInvoiceRecord(slateId);
-    for (final d in await _wallet.transactions()) {
+    final rows = await _wallet.transactions();
+    for (final d in rows) {
       if (d.slateId != slateId) continue;
       final paid = paidInvoiceOf(
-        lepicTxEntry(d, sending: _sending > 0),
+        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
         status: record?.status,
         kernelExcess: record?.kernelExcess,
       );
@@ -2473,7 +2977,7 @@ class LepicWalletSession implements WalletSession {
       );
     }
     // One a history backup brought back: shown as recorded, never resent.
-    final live = [for (final d in await _wallet.transactions()) lepicTxEntry(d, sending: _sending > 0)];
+    final live = [for (final d in rows) lepicTxEntry(d, sending: _sending > 0, posting: _posting(d))];
     for (final t in _history.transactions(live)) {
       if (t.source == TxSource.wallet || t.slateId != slateId) continue;
       final paid = paidInvoiceOf(t, status: record?.status, kernelExcess: record?.kernelExcess);
@@ -2506,7 +3010,7 @@ class LepicWalletSession implements WalletSession {
   Future<List<IssuedInvoice>> _requests() async {
     final live = [
       for (final d in await _wallet.transactions())
-        lepicTxEntry(d, sending: _sending > 0),
+        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
     ];
     // With the ended requests a history backup brought back, which LEPIC no longer holds as
     // requests (a paid one's output may be a row a scan found).
@@ -2747,6 +3251,12 @@ class LepicWalletSession implements WalletSession {
     _watchEvents();
     return _issuerEvents.stream;
   }
+
+  /// Not yet: the pinned LEPIC drains only the configured relay ([lepic.EpicWallet.drainEpicbox]).
+  /// LEPIC (`drain_epicbox_at(domain, port)`) adds it; until then the old relay is not
+  /// read and the drainer skips quietly.
+  @override
+  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port}) async => null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -2756,8 +3266,9 @@ class LepicWalletSession implements WalletSession {
 // Pending invites, the answer to send by hand, what the user chose before the words check).
 // Relay calls take the mode from the network mode and the Epicbox switch ([NetGate]).
 
-/// The relay mode of a contact call: Offline, Epicbox off, or online.
-lepic.ContactRelayMode lepicRelayMode() => NetGate.offline
+/// The relay mode of a contact call: off by the mode (Node only, Kill switch), Epicbox off, or
+/// online.
+lepic.ContactRelayMode lepicRelayMode() => NetGate.restricted
     ? lepic.ContactRelayMode.offline
     : !NetGate.epicbox
     ? lepic.ContactRelayMode.epicboxOff
@@ -2769,6 +3280,23 @@ PairingState lepicPairingState(lepic.PairingState s) => switch (s) {
   lepic.PairingState.paired => PairingState.paired,
   lepic.PairingState.verified => PairingState.verified,
   lepic.PairingState.keysChanged => PairingState.keysChanged,
+};
+
+/// The app's state of a stored pairing, from LEPIC's derived status (ended, then keys changed,
+/// then waiting until the other wallet was heard, then paired or verified).
+PairingState lepicPairingStatus(lepic.PairingStatus s) => switch (s) {
+  lepic.PairingStatus.waiting => PairingState.waiting,
+  lepic.PairingStatus.paired => PairingState.paired,
+  lepic.PairingStatus.verified => PairingState.verified,
+  lepic.PairingStatus.keysChanged => PairingState.keysChanged,
+  lepic.PairingStatus.ended => PairingState.ended,
+};
+
+PairingEndReason lepicPairingEndReason(lepic.PairingEndReason r) => switch (r) {
+  lepic.PairingEndReason.mismatch => PairingEndReason.mismatch,
+  lepic.PairingEndReason.peerMismatch => PairingEndReason.peerMismatch,
+  lepic.PairingEndReason.unpaired => PairingEndReason.unpaired,
+  lepic.PairingEndReason.neverFinished => PairingEndReason.neverFinished,
 };
 
 PairingParty lepicPairingParty(lepic.ContactKind? k) => switch (k) {
@@ -2792,8 +3320,10 @@ SlateStage lepicSlateStage(lepic.SlateStage s) => switch (s) {
   lepic.SlateStage.i2 || lepic.SlateStage.i3 => SlateStage.requestAnswer,
 };
 
-/// The app's pairing failure for LEPIC's contact errors, or null for any other kind.
-PairingFailure? lepicPairingFailure(lepic.WalletErrorKind k, [String message = '']) => switch (k) {
+/// The app's pairing failure for LEPIC's contact errors, or null for any other kind. [attach]:
+/// the call was `contact_attach`, whose `OtherAddress` means the contact's address is not the
+/// pairing's, not that an answer came from another wallet.
+PairingFailure? lepicPairingFailure(lepic.WalletErrorKind k, [String message = '', bool attach = false]) => switch (k) {
   // LEPIC words why a text was refused; the kind alone says only "not readable".
   lepic.WalletErrorKind.invalidPairingText when message.contains('other network') => PairingFailure.wrongNetwork,
   lepic.WalletErrorKind.invalidPairingText when message.contains('newer wallet') => PairingFailure.newerVersion,
@@ -2807,6 +3337,15 @@ PairingFailure? lepicPairingFailure(lepic.WalletErrorKind k, [String message = '
   lepic.WalletErrorKind.epicboxOff => PairingFailure.relayUnreachable,
   lepic.WalletErrorKind.sealedForAnotherWallet => PairingFailure.sealedForOther,
   lepic.WalletErrorKind.sealedUnopenable => PairingFailure.changedOnTheWay,
+  // Pairing v3 (LEPIC schema v13).
+  lepic.WalletErrorKind.otherAddress => attach ? PairingFailure.otherAddress : PairingFailure.otherWallet,
+  lepic.WalletErrorKind.addressProofMissing => PairingFailure.addressProofMissing,
+  lepic.WalletErrorKind.peerNotProven => PairingFailure.peerNotProven,
+  lepic.WalletErrorKind.pairingInProgress => PairingFailure.inProgress,
+  lepic.WalletErrorKind.pairingCrossed => PairingFailure.crossed,
+  lepic.WalletErrorKind.inviteDismissed => PairingFailure.inviteDismissed,
+  lepic.WalletErrorKind.pairingEnded => PairingFailure.ended,
+  lepic.WalletErrorKind.pairingWaiting => PairingFailure.waiting,
   _ => null,
 };
 
@@ -2819,26 +3358,28 @@ class _LepicPairing implements PairingApi {
 
   final StreamController<PairingEvent> _events = StreamController<PairingEvent>.broadcast();
 
-  /// The Connection servers (`host[:port]`) words meet on: the app's, else the settings file's
-  /// `pairing.servers`. LEPIC has none of its own.
-  List<String>? _connectionServers;
-
-  List<String> get _meetingRelays =>
-      _connectionServers ?? (hostSettingsLoaded ? hostSettings.pairingServers : const <String>[]);
-
+  // No meeting relays any more: the standing code and requests use the wallet's own relay
+  // (pairing words are gone), so the Connection servers are not passed to LEPIC.
   @override
-  void setConnectionServers(List<String>? hosts) => _connectionServers = hosts == null ? null : List.unmodifiable(hosts);
+  void setConnectionServers(List<String>? hosts) {}
 
   /// What the engine does not list again: an invite's link and words, the answer to send by
   /// hand, the confirmation of a reply pasted by hand, how a pairing was made.
   final Map<String, String> _inviteLinks = {};
-  final Map<String, List<SasWord>> _inviteWords = {};
   final Map<String, String> _replyLinks = {};
   final Map<String, String> _confirmLinks = {};
   final Map<String, PairingWay> _ways = {};
 
   /// The address-book contact a pending pairing attaches to once it completes.
   final Map<String, String> _attachLater = {};
+
+  /// Requests a linked device passed on, by id: answered here as LEPIC's own are, never stored
+  /// by LEPIC. They go when answered, dismissed, handled on the other device or expired.
+  final Map<String, PairRequest> _forwardedRequests = {};
+
+  /// The sender of each request opened here, by its invite link: accepting it expects the
+  /// confirm to prove that address.
+  final Map<String, ({String requestId, String fromAddress})> _requestLinks = {};
 
   /// Allow invoices the user turned on before the words check; set on a match.
   final Set<String> _wantsInvoices = {};
@@ -2861,16 +3402,12 @@ class _LepicPairing implements PairingApi {
   final Set<String> _folded = {};
 
   /// A call to LEPIC: its pairing errors as the app's [PairingFailure], the rest mapped.
-  /// [words]: a pairing-words call, where a relay failure means not one built-in relay was
-  /// reached (LEPIC posts and looks on all of them) and reads as such.
-  Future<T> _call<T>(Future<T> Function() call, {bool words = false}) async {
+  /// [attach]: the call attaches a pairing ([lepicPairingFailure]).
+  Future<T> _call<T>(Future<T> Function() call, {bool attach = false}) async {
     try {
       return await call();
     } on lepic.WalletError catch (error) {
-      if (words && error.kind == lepic.WalletErrorKind.transportFailed) {
-        throw pairingError(refusedHandshake(error.message) ? PairingFailure.relaysBlocked : PairingFailure.noRelay);
-      }
-      final failure = lepicPairingFailure(error.kind, error.message);
+      final failure = lepicPairingFailure(error.kind, error.message, attach);
       if (failure != null) throw pairingError(failure);
       throw mapLepicError(error);
     }
@@ -2883,8 +3420,12 @@ class _LepicPairing implements PairingApi {
   /// [inviter], [inviteLink] and [way] are given for a private pairing (a device link).
   PairingRecord _record(lepic.ContactView c, {bool? inviter, String? inviteLink, PairingWay? way}) => PairingRecord(
     id: c.contactId,
-    state: lepicPairingState(c.state),
-    way: way ?? _ways[c.contactId] ?? PairingWay.inPerson,
+    // A private pairing in progress is listed with its pending state; a stored one by LEPIC's
+    // derived status.
+    state: c.state == lepic.PairingState.pendingInvite || c.state == lepic.PairingState.pendingReply
+        ? lepicPairingState(c.state)
+        : lepicPairingStatus(c.status),
+    way: way ?? _ways[c.contactId] ?? PairingWay.link,
     // The inviter of a pairing whose answer came by hand: its confirm can be sent again.
     inviter: inviter ?? _confirmLinks.containsKey(c.contactId),
     inviteLink: inviteLink,
@@ -2908,7 +3449,14 @@ class _LepicPairing implements PairingApi {
     relayDown: c.homeRelay != null && _relaysDown.contains(c.homeRelay),
     otherDevice: c.importedFromBackup,
     checksKeys: _checking.containsKey(c.contactId),
-    removedByPeer: c.removedByPeer,
+    // Only from a verified address proof of this pairing; a pairing made before 26.10.25 has
+    // none, and nothing here stands in for it.
+    paymentsAddress: c.paymentsAddress,
+    peerHeardAt: c.peerHeardAtMs == null ? null : _ms(c.peerHeardAtMs!.toInt()),
+    peerVerifiedAt: c.peerVerifiedAtMs == null ? null : _ms(c.peerVerifiedAtMs!.toInt()),
+    peerFeatures: c.peerFeatures,
+    endedReason: c.endedReason == null ? null : lepicPairingEndReason(c.endedReason!),
+    endedAt: c.endedAtMs == null ? null : _ms(c.endedAtMs!.toInt()),
   );
 
   PairingRecord _pending(lepic.PendingPairingView p) => PairingRecord(
@@ -2921,7 +3469,7 @@ class _LepicPairing implements PairingApi {
     label: p.label.isEmpty ? null : p.label,
     expiresAt: _ms(p.expiresAtMs.toInt()),
     inviteLink: _inviteLinks[p.contactId],
-    inviteWords: _inviteWords[p.contactId] ?? const [],
+    expectAddress: p.expectAddress,
     homeRelay: p.homeRelay,
     // An answer the relay did not take, or a home relay that did not answer the last collect:
     // past its time such a pairing still waits for one drain (LEPIC LATE_DRAIN_WAIT).
@@ -2996,58 +3544,109 @@ class _LepicPairing implements PairingApi {
   @override
   Future<void> removeStray(String id) async {}
 
-  lepic.InviteExpiry _expiry(Duration d) => d <= const Duration(hours: 1)
-      ? lepic.InviteExpiry.oneHour
-      : d <= const Duration(hours: 24)
-      ? lepic.InviteExpiry.oneDay
-      : lepic.InviteExpiry.sevenDays;
 
   @override
-  Future<PairingRecord> makeInvite({
-    required String name,
-    required Duration expiry,
-    bool words = false,
-    String? label,
-    String? contactId,
-  }) => _call(() async {
-    // Words meet on the Connection servers (the settings file's). In Tor only they wait for
-    // tor: the words go to the meeting relays.
-    if (words) checkTorReady('pairing words');
-    final invite = await _w.pairingInvite(
-      name: name.trim(),
-      kind: lepic.ContactKind.person,
-      expiry: _expiry(expiry),
-      offerWords: words,
-      relayMode: lepicRelayMode(),
-      meetingRelays: _meetingRelays,
-      pairingClass: lepic.PairingClass.contact,
-    );
+  Future<PairingRecord> standingCode({required String name}) => _call(() async {
+    // LEPIC keeps the standing code and makes it anew when it was answered, has under a day
+    // left, names another relay than the wallet's now or another name (withdrawing the old
+    // one then). Online on the wallet's own relay; it sends nothing.
+    final invite = await _w.pairingStandingInvite(name: name.trim());
     final id = invite.contactId;
     _inviteLinks[id] = invite.link;
-    _inviteWords[id] = _sas(invite.words);
-    _ways[id] = words ? PairingWay.words : PairingWay.link;
+    _ways[id] = PairingWay.link;
+    return PairingRecord(
+      id: id,
+      state: PairingState.pendingInvite,
+      way: PairingWay.link,
+      inviter: true,
+      createdAt: DateTime.now(),
+      name: name.trim(),
+      expiresAt: _ms(invite.expiresAtMs.toInt()),
+      inviteLink: invite.link,
+    );
+  });
+
+  @override
+  Future<int> setOwnName(String name) => _call(() => _w.contactsSetOwnName(name: name.trim()));
+
+  @override
+  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId}) => _call(() async {
+    final view = await _w.pairingRequestSend(
+      toAddress: lepicEpicboxAddress(toAddress),
+      name: name.trim(),
+      relayMode: lepicRelayMode(),
+    );
+    final id = view.contactId;
+    _ways[id] = PairingWay.request;
     if (contactId != null) _attachLater[id] = contactId;
-    if (label != null && label.trim().isNotEmpty) {
-      try {
-        await _w.contactSetLabel(contactId: id, label: label.trim());
-      } on lepic.WalletError {
-        // A pending pairing may not take a label yet; Pending invites shows the name then.
-      }
+    return _pending(view);
+  });
+
+  PairRequest _request(lepic.PairRequestView r) => PairRequest(
+    id: r.requestId,
+    fromAddress: r.fromAddress,
+    claimedName: r.claimedName,
+    kind: lepicPairingParty(r.kind),
+    receivedAt: _ms(r.receivedAtMs.toInt()),
+    expiresAt: _ms(r.expiresAtMs.toInt()),
+    inviteLink: r.inviteLink,
+  );
+
+  @override
+  Future<List<PairRequest>> requests() => _call(() async {
+    final now = DateTime.now();
+    _forwardedRequests.removeWhere((_, r) => r.expiredAt(now));
+    final own = [for (final r in await _w.pairingRequests()) _request(r)];
+    final ids = {for (final r in own) r.id};
+    // Oldest first, LEPIC's and the linked device's alike.
+    return [...own, for (final r in _forwardedRequests.values) if (!ids.contains(r.id)) r]
+      ..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
+  });
+
+  @override
+  Future<void> takeForwardedRequest(PairRequest request) async {
+    if (request.expiredAt(DateTime.now())) return;
+    _forwardedRequests[request.id] = request;
+    if (!_events.isClosed) {
+      _events.add(PairingEvent(PairingEventKind.requested, requestId: request.id, sender: request.fromAddress, name: request.claimedName));
     }
-    return (await pairing(id)) ??
-        PairingRecord(
-          id: id,
-          state: PairingState.pendingInvite,
-          way: _ways[id]!,
-          inviter: true,
-          createdAt: DateTime.now(),
-          label: label,
-          expiresAt: _ms(invite.expiresAtMs.toInt()),
-          inviteLink: invite.link,
-          inviteWords: _inviteWords[id]!,
-          contactId: contactId,
-        );
-  }, words: words);
+  }
+
+  @override
+  Future<PairingInvitePreview> openRequest(String requestId) => _call(() async {
+    final request = (await requests()).where((r) => r.id == requestId).firstOrNull ?? (throw pairingError(PairingFailure.notFound));
+    final link = request.inviteLink.trim();
+    final preview = await _w.pairingPreview(link: link);
+    _requestLinks[link] = (requestId: request.id, fromAddress: request.fromAddress);
+    return _preview(link, preview, fromAddress: request.fromAddress, requestId: request.id);
+  });
+
+  @override
+  Future<void> dismissRequest(String requestId) => _call(() async {
+    final forwarded = _forwardedRequests.remove(requestId) != null;
+    try {
+      await _w.pairingRequestDismiss(requestId: requestId);
+    } on lepic.WalletError catch (error) {
+      // One the linked device passed on is not LEPIC's here.
+      if (!(forwarded && error.kind == lepic.WalletErrorKind.pairingNotFound)) rethrow;
+    }
+  });
+
+  @override
+  Future<void> requestHandledOn(String requestId, String device) => _call(() async {
+    final known = _forwardedRequests.remove(requestId) != null;
+    var stored = false;
+    try {
+      await _w.pairingRequestDismiss(requestId: requestId);
+      stored = true;
+    } on lepic.WalletError catch (error) {
+      // Not stored here (it reached the other device only), or answered or gone already.
+      if (error.kind != lepic.WalletErrorKind.pairingNotFound) rethrow;
+    }
+    if ((known || stored) && !_events.isClosed) {
+      _events.add(PairingEvent(PairingEventKind.pairedElsewhere, requestId: requestId, name: device));
+    }
+  });
 
   @override
   Future<void> cancelInvite(String id) => _call(() => _w.pairingCancel(contactId: id));
@@ -3071,7 +3670,7 @@ class _LepicPairing implements PairingApi {
   @override
   Future<String> confirmLink(String id) async => _confirmLinks[id] ?? (throw pairingError(PairingFailure.notFound));
 
-  PairingInvitePreview _preview(String link, lepic.InvitePreview p) => PairingInvitePreview(
+  PairingInvitePreview _preview(String link, lepic.InvitePreview p, {String? fromAddress, String? requestId}) => PairingInvitePreview(
     token: link,
     name: p.claimedName,
     expiresAt: _ms(p.expiresAtMs.toInt()),
@@ -3079,6 +3678,8 @@ class _LepicPairing implements PairingApi {
     asksInvoices: p.service,
     homeRelay: p.homeRelay,
     wordsAvailable: lepicRelayMode() == lepic.ContactRelayMode.online,
+    fromAddress: fromAddress,
+    requestId: requestId,
   );
 
   @override
@@ -3087,14 +3688,6 @@ class _LepicPairing implements PairingApi {
     await _refuseOwn(link.trim(), preview);
     return _preview(link.trim(), preview);
   });
-
-  @override
-  Future<PairingInvitePreview> openWords(List<String> words) => _call(() async {
-    checkTorReady('pairing words');
-    final found = await _w.pairingFindWords(words: words, relayMode: lepicRelayMode(), meetingRelays: _meetingRelays);
-    await _refuseOwn(found.link, found.preview);
-    return _preview(found.link, found.preview);
-  }, words: true);
 
   /// This wallet's own invite, opened here: refused before "Pair with …?", which
   /// LEPIC would only refuse on the answer. Known by its link while this run made it, else by
@@ -3117,16 +3710,26 @@ class _LepicPairing implements PairingApi {
     String? contactId,
     bool byHand = false,
   }) => _call(() async {
+    // A request's code: the confirm must prove the sender's address, and LEPIC marks the
+    // request answered.
+    final request = _requestLinks[token.trim()];
     final answer = await _w.pairingAccept(
       link: token,
       name: name.trim(),
       byHand: byHand,
       relayMode: lepicRelayMode(),
       pairingClass: lepic.PairingClass.contact,
+      expectAddress: request?.fromAddress,
     );
     final id = answer.contactId;
     _replyLinks[id] = answer.replyLink;
-    _ways[id] = PairingWay.link;
+    _ways[id] = request == null ? PairingWay.link : PairingWay.request;
+    if (request != null) {
+      _requestLinks.remove(token.trim());
+      _forwardedRequests.remove(request.requestId);
+      // The first Pair wins: a linked device hides its copy ([requestHandledOn]).
+      if (!_events.isClosed) _events.add(PairingEvent(PairingEventKind.requestAnswered, requestId: request.requestId, pairingId: id));
+    }
     if (allowInvoices) _wantsInvoices.add(id);
     if (contactId != null) _attachLater[id] = contactId;
     if (!answer.posted && !byHand) _unposted.add(id);
@@ -3146,20 +3749,6 @@ class _LepicPairing implements PairingApi {
   Future<String> replyLink(String id) async => _replyLinks[id] ?? (throw pairingError(PairingFailure.notFound));
 
   @override
-  Future<PairingCard> showCard({required String name}) => _call(() async {
-    final card = await _w.pairingShowCard(name: name.trim(), kind: lepic.ContactKind.person, relayMode: lepicRelayMode());
-    _ways[card.contactId] = PairingWay.inPerson;
-    return PairingCard(id: card.contactId, link: card.link);
-  });
-
-  @override
-  Future<PairingRecord> scanCard({required String cardId, required String text}) => _call(() async {
-    final c = await _w.pairingScanCard(contactId: cardId, link: text.trim(), relayMode: lepicRelayMode());
-    _ways[c.contactId] = PairingWay.inPerson;
-    return _record(c);
-  });
-
-  @override
   Future<PairingRecord?> checkWords(String id, PairingCheck check) => _call(() async {
     await _w.pairingSas(
       contactId: id,
@@ -3170,7 +3759,16 @@ class _LepicPairing implements PairingApi {
       },
       relayMode: lepicRelayMode(),
     );
-    if (check == PairingCheck.mismatch) return null;
+    // A mismatch ends the record and keeps it: the ended record comes back.
+    if (check == PairingCheck.mismatch) {
+      if (_privateLinks.containsKey(id) || (await _w.privatePairings()).any((c) => c.contactId == id)) return _privateOf(id);
+      try {
+        return _record(await _w.contact(contactId: id));
+      } on lepic.WalletError catch (error) {
+        if (error.kind == lepic.WalletErrorKind.contactNotFound) return null;
+        rethrow;
+      }
+    }
     // Allow invoices the user turned on while answering applies once the words match.
     if (check == PairingCheck.match && _wantsInvoices.remove(id)) {
       await _w.contactSetAllowInvoices(contactId: id, allow: true);
@@ -3181,17 +3779,20 @@ class _LepicPairing implements PairingApi {
 
   @override
   Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground}) async {
-    if (!supported || NetGate.offline || !NetGate.epicbox) return 0;
+    if (!supported || NetGate.epicboxOff) return 0;
     try {
       return await collectOrFail(trigger);
     } on lepic.WalletError catch (error) {
       logWarn('pairing', 'collect failed: ${error.kind.name}');
       return 0;
+    } finally {
+      // Contact invoices arrive with this collect: what ran out expires on the same beat.
+      if (NetGate.invoices && !_s._wallet.isDisposed) await _s._sweep();
     }
   }
 
-  /// [collect], failing as LEPIC does: a check the user or the invoice scheduler asked for
-  /// says when the relay is down.
+  /// [collect], failing as LEPIC does: a check the user asked for says when the relay is
+  /// down.
   Future<int> collectOrFail(PairingCollectTrigger trigger) async {
     // Pairing off (Settings › Advanced › Experimental): no pairing or contact mailbox is opened.
     if (!NetGate.pairing) return 0;
@@ -3217,10 +3818,12 @@ class _LepicPairing implements PairingApi {
     // The engine drops a folded pairing without an event: the lists read again.
     final now = {for (final c in await _w.contacts()) c.contactId};
     _folded.retainAll(now);
-    if (before.difference(now).isNotEmpty && !_events.isClosed) {
+    // Pairings that ended this cycle are kept, ended: their own events name them; the lists
+    // read again.
+    if ((before.difference(now).isNotEmpty || report.ended.isNotEmpty) && !_events.isClosed) {
       _events.add(const PairingEvent(PairingEventKind.contactUpdated));
     }
-    return report.paired;
+    return report.paired + report.ended.length;
   }
 
   @override
@@ -3256,12 +3859,20 @@ class _LepicPairing implements PairingApi {
   }
 
   @override
-  Future<PairingRecord> attach(String id, String? contactId) => _call(() async {
+  Future<PairingRecord> attach(String id, String? contactId, {String? contactAddress}) => _call(attach: true, () async {
+    // The one check of every way in (pickers, the same-name offer, an invite made from a
+    // contact) is LEPIC's: refused, nothing changed, when the contact's Epicbox address is not
+    // the one the pairing proves (`OtherAddress`) or the pairing proves none, as one made
+    // before 26.10.25 (`AddressProofMissing`). The proven address is written into the book by
+    // the app at Verified only ([writeProvenAddress]), never here.
+    // The contact's own address when the caller gave none (a pairing attached as it completes).
+    final given = contactAddress ?? (contactId == null ? null : (await _s.contacts()).where((c) => c.id == contactId).firstOrNull?.epicbox);
+    final address = given == null || given.trim().isEmpty ? null : lepicEpicboxAddress(given);
     // A contact that has a pairing already: the new one checks whether its keys are back.
     final before = contactId == null ? const <lepic.ContactView>[] : await _w.pairingsForAppContact(appContact: contactId);
-    await _w.contactAttach(contactId: id, appContact: contactId);
+    await _w.contactAttach(contactId: id, appContact: contactId, appAddress: contactId == null ? null : address);
     final old = before
-        .where((c) => c.contactId != id && c.state != lepic.PairingState.keysChanged && !c.removedByPeer)
+        .where((c) => c.contactId != id && c.state != lepic.PairingState.keysChanged && c.status != lepic.PairingStatus.ended)
         .firstOrNull;
     if (old != null) {
       try {
@@ -3471,7 +4082,7 @@ class _LepicPairing implements PairingApi {
 
   @override
   Future<int> collectPrivate({List<String>? only}) async {
-    if (NetGate.offline || !NetGate.linkedDevices) return 0;
+    if (NetGate.restricted || !NetGate.linkedDevices) return 0;
     _s._watchEvents();
     try {
       final ids = only ?? [for (final c in await _w.privatePairings()) c.contactId];
@@ -3534,7 +4145,14 @@ class _LepicPairing implements PairingApi {
       lepic.WalletEventKind.pairingReplied => PairingEventKind.replied,
       lepic.WalletEventKind.pairingConfirmed => PairingEventKind.confirmed,
       lepic.WalletEventKind.pairingFailed => PairingEventKind.failed,
-      lepic.WalletEventKind.contactUpdated => PairingEventKind.contactUpdated,
+      lepic.WalletEventKind.contactUpdated => switch (e.contactChange) {
+        lepic.ContactChange.heard => PairingEventKind.heard,
+        lepic.ContactChange.peerVerified => PairingEventKind.peerVerified,
+        lepic.ContactChange.address => PairingEventKind.addressUpdated,
+        lepic.ContactChange.ended => PairingEventKind.ended,
+        lepic.ContactChange.card || null => PairingEventKind.contactUpdated,
+      },
+      lepic.WalletEventKind.pairingRequested => PairingEventKind.requested,
       lepic.WalletEventKind.homeRelayUnreachable => PairingEventKind.homeRelayUnreachable,
       lepic.WalletEventKind.contactKeysRestored => PairingEventKind.keysRestored,
       lepic.WalletEventKind.contactKeysChanged => PairingEventKind.keysChanged,
@@ -3564,10 +4182,16 @@ class _LepicPairing implements PairingApi {
           lepic.PairingFailureReason.expired => PairingFailure.noAnswer,
           lepic.PairingFailureReason.notConfirmed => PairingFailure.notCompleted,
           lepic.PairingFailureReason.refused => PairingFailure.alreadyUsed,
+          lepic.PairingFailureReason.otherAddress => PairingFailure.otherWallet,
+          lepic.PairingFailureReason.addressProofMissing => PairingFailure.addressProofMissing,
+          lepic.PairingFailureReason.crossed => PairingFailure.crossed,
           null => null,
         },
         slateId: slateId,
         amount: e.amount,
+        requestId: e.requestId,
+        sender: kind == PairingEventKind.requested ? e.sender : null,
+        endedReason: e.endedReason == null ? null : lepicPairingEndReason(e.endedReason!),
       ),
     );
   }

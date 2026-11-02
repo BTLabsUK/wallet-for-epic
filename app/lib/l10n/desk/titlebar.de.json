@@ -23,11 +23,11 @@
   "deskBarKeyClose": "Menü oder Dialog schließen",
   "deskBarKeySubmit": "Hauptaktion eines Formulars ausführen",
   "deskBarKeyList": "Diese Liste",
+  "deskBarKeySearch": "Einstellungen durchsuchen",
+  "deskBarKeySearchHere": "Suchen, in den Einstellungen",
   "deskBarCopyBuild": "Build-Info kopieren",
   "deskBarBuildCopied": "Build-Info kopiert",
-  "deskBarBuildTip": "Version {version}, Commit {commit}. Ein Klick kopiert die Build-Info.",
-  "deskBarBuildTipRebuild": "Version {version}, Neubau {rebuild}, Commit {commit}. Ein Klick kopiert die Build-Info.",
-  "deskBarBuildTipDev": "Version {version}. Ein Entwicklungs-Build. Ein Klick kopiert die Build-Info.",
   "deskBarKeyMenu": "App-Menü öffnen",
-  "deskBarTurnOnHint": "Aus. Einschalten unter Einstellungen › Transaktionen."
+  "deskBarTurnOnHint": "Aus. Einschalten unter Einstellungen › Transaktionen.",
+  "deskDemoStripe": "Demo · Beispieldaten"
 }

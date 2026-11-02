@@ -19,30 +19,6 @@
       }
     }
   },
-  "deskSetNodeStartTitle": "Start the local node?",
-  "@deskSetNodeStartTitle": {
-    "description": "Dialog title before the local node program starts."
-  },
-  "deskSetNodeStartDesc": "A separate program syncs the Epic chain on this computer.",
-  "@deskSetNodeStartDesc": {
-    "description": "Start the local node dialog: description under the title."
-  },
-  "deskSetNodeStartLine1": "Downloads the whole chain: several GB of disk space and bandwidth.",
-  "@deskSetNodeStartLine1": {
-    "description": "Start the local node dialog: first bullet."
-  },
-  "deskSetNodeStartLine2": "The first sync takes hours. Until it is done the node shows Syncing.",
-  "@deskSetNodeStartLine2": {
-    "description": "Start the local node dialog: second bullet. \"Syncing\" is the node status word."
-  },
-  "deskSetNodeStartLine3": "The firewall may ask to allow the node program.",
-  "@deskSetNodeStartLine3": {
-    "description": "Start the local node dialog: third bullet."
-  },
-  "deskSetNodeStartButton": "Start local node",
-  "@deskSetNodeStartButton": {
-    "description": "Start the local node dialog: primary button."
-  },
   "deskSetNodeRowNotSetUp": "Not set up",
   "@deskSetNodeRowNotSetUp": {
     "description": "Status of the local node in the node picker: not installed or never started."
@@ -107,5 +83,39 @@
   "deskSetNodeBackgroundHint": "Keeps syncing while the app is closed.",
   "@deskSetNodeBackgroundHint": {
     "description": "Settings > Node: hint under Sync in background."
+  },
+  "deskNodeSwitchConnecting": "Connecting to {host}…",
+  "@deskNodeSwitchConnecting": {
+    "description": "Desktop node switch: shown in the selected node field and the sidebar's Node status the moment the user picks a public node, until the wallet runs on it. {host} is the node's host name, kept as it is.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "node.example.org"
+      }
+    }
+  },
+  "deskNodeSwitchStarting": "Starting the local node…",
+  "@deskNodeSwitchStarting": {
+    "description": "Desktop node switch: shown while the wallet switches to the built-in local node and the node starts."
+  },
+  "deskNodeSwitchStopping": "Stopping the local node…",
+  "@deskNodeSwitchStopping": {
+    "description": "Desktop node switch: shown after the wallet moved to a public node, while the built-in local node shuts down cleanly (its chain data is kept)."
+  },
+  "deskNodeSwitchStoppingWord": "Stopping",
+  "@deskNodeSwitchStoppingWord": {
+    "description": "Sidebar Node status word, one word: the built-in local node is shutting down after a switch to a public node."
+  },
+  "deskSetNodeConnection": "Connection",
+  "@deskSetNodeConnection": {
+    "description": "Node page: heading of the node picker and its switches."
+  },
+  "deskSetNodeFailover": "Switch node automatically",
+  "@deskSetNodeFailover": {
+    "description": "Node › Connection: switch that moves to the next working node when this one stops answering."
+  },
+  "deskSetNodeStatus": "Status",
+  "@deskSetNodeStatus": {
+    "description": "Node page: heading of what the node says of itself."
   }
 }

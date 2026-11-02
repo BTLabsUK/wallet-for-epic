@@ -59,6 +59,14 @@
   "@deskRailOnLocal": {
     "description": "Second line of the sidebar's HTTP row: running and reachable on this computer's network only. Narrow: keep the · separator."
   },
+  "deskRailReceivingInternet": "Receiving · internet",
+  "@deskRailReceivingInternet": {
+    "description": "Sidebar status, second line of the Link · HTTP row: the listener runs and takes payments from the internet. 'Receiving' is the state word; short."
+  },
+  "deskRailReceivingLocal": "Receiving · local",
+  "@deskRailReceivingLocal": {
+    "description": "Sidebar status, second line of the Link · HTTP row: the listener runs and takes payments from this computer only. 'Receiving' is the state word; short."
+  },
   "deskRailPortInUse": "Port in use",
   "@deskRailPortInUse": {
     "description": "Second line of the sidebar's HTTP row: the chosen port is taken by another program. Narrow."
@@ -114,6 +122,10 @@
   "@deskRailOpenPrivacy": {
     "description": "Last line of the sidebar Tor hover card: a click opens the Privacy settings."
   },
+  "deskRailOpenNetworkPrivacy": "Open Network & privacy",
+  "@deskRailOpenNetworkPrivacy": {
+    "description": "Status rail, Tor row: the link that opens Settings › Network & privacy."
+  },
   "deskRailNode": "Node",
   "@deskRailNode": {
     "description": "Name of the sidebar's first row: the node the wallet reads the chain from. Very short."
@@ -142,7 +154,7 @@
   "@deskAppFirstScanTitle": {
     "description": "Title of the dialog that shows the first scan of a new wallet."
   },
-  "deskAppFirstScanBody": "The wallet looks through the chain for its outputs. It stays usable; the balance updates when the scan is done.",
+  "deskAppFirstScanBody": "The wallet scans the chain for its coins and stays usable meanwhile.",
   "@deskAppFirstScanBody": {
     "description": "Body of the first-scan dialog."
   },
@@ -223,19 +235,6 @@
   "@deskShellMainNav": {
     "description": "Screen-reader label of the sidebar that holds the main places."
   },
-  "deskShellVersion": "Version {version}",
-  "@deskShellVersion": {
-    "description": "Tooltip of the logo and screen-reader label of the version under the compact sidebar. {version} is the app version.",
-    "placeholders": {
-      "version": {
-        "type": "String"
-      }
-    }
-  },
-  "deskShellOpenWalletSettings": "Open wallet settings",
-  "@deskShellOpenWalletSettings": {
-    "description": "Tooltip of the account row at the bottom of the sidebar: a click opens the wallet's settings."
-  },
   "deskShellOpenWalletSettingsNamed": "Open wallet settings: {name}",
   "@deskShellOpenWalletSettingsNamed": {
     "description": "Screen-reader label of the account row at the bottom of the sidebar. {name} is the wallet's name.",
@@ -249,20 +248,11 @@
   "@deskShellSwitchWallet": {
     "description": "Tooltip of the button next to the account row that locks the wallet so another wallet can be picked."
   },
-  "deskShellWalletBy": "Wallet by {maker}",
-  "@deskShellWalletBy": {
-    "description": "Small credit line at the bottom of the sidebar. {maker} is the company's name (BT Labs); the app draws it dimmer.",
-    "placeholders": {
-      "maker": {
-        "type": "String"
-      }
-    }
-  },
   "deskTourOverviewTitle": "Overview",
   "@deskTourOverviewTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourOverviewText": "The balance and what is still confirming, then the latest transactions. Everything else is in the sidebar.",
+  "deskTourOverviewText": "The balance and what is still confirming, then the latest payments. Everything else is in the sidebar.",
   "@deskTourOverviewText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },
@@ -306,7 +296,7 @@
   "@deskTourContactsText": {
     "description": "Text of the Contacts step of the first-run tour."
   },
-  "deskTourNodeTitle": "Settings › Node",
+  "deskTourNodeTitle": "Settings › Node",
   "@deskTourNodeTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },

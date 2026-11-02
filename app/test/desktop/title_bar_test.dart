@@ -97,7 +97,7 @@ void main() {
 
   testWidgets('an open wallet: brand menu, wallet, status, lock and the window controls', (tester) async {
     await pump(tester);
-    for (final id in ['brand', 'wallet', 'status', 'lock', 'min', 'max', 'close']) {
+    for (final id in ['brand', 'wallet', 'status-node', 'status-epicbox', 'lock', 'min', 'max', 'close']) {
       expect(bar(id), findsOneWidget, reason: id);
     }
     // The brand opens the app menu with Lock and Quit and their shortcuts.
@@ -109,10 +109,24 @@ void main() {
     expect(find.byKey(const ValueKey('bar-menu-lock')), findsNothing);
   });
 
+  testWidgets('Keyboard shortcuts lists the settings search: Ctrl+K anywhere, / in Settings', (tester) async {
+    await pump(tester);
+    await openMenu(tester);
+    await tester.tap(find.text('Keyboard shortcuts'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(EDialog);
+    expect(find.descendant(of: dialog, matching: find.text('Search settings')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('Ctrl+K')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('Search, while in Settings')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('/')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Unlock keeps only the brand and the window controls', (tester) async {
     await pump(tester, start: DeskRoute.unlock);
     expect(bar('brand'), findsNothing, reason: 'no menu on Unlock');
-    for (final id in ['wallet', 'status', 'lock']) {
+    for (final id in ['wallet', 'status-node', 'status-epicbox', 'lock']) {
       expect(bar(id), findsNothing, reason: id);
     }
     for (final id in ['min', 'max', 'close']) {
@@ -217,7 +231,7 @@ void main() {
     expect(find.text('Wallet by BT Labs'), findsNothing);
   });
 
-  testWidgets('the build label and Copy build info put the build on the clipboard', (tester) async {
+  testWidgets('no build label in the sidebar (item 7); Copy build info puts the build on the clipboard', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
@@ -225,17 +239,12 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await pump(tester);
-    expect(find.byKey(const ValueKey('bar-build')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('bar-build')));
-    await tester.pump();
-    expect(copied, startsWith('Epic Cash Desktop '));
-    expect(copied, contains('core '));
-    await tester.pumpAndSettle();
-    copied = null;
+    expect(find.byKey(const ValueKey('bar-build')), findsNothing);
     await openMenu(tester);
     await tester.tap(find.byKey(const ValueKey('bar-menu-build')));
     await tester.pumpAndSettle();
-    expect(copied, startsWith('Epic Cash Desktop '));
+    expect(copied, startsWith('BT Wallet '));
+    expect(copied, contains('core '));
     expect(find.text('Build info copied'), findsOneWidget);
   });
 

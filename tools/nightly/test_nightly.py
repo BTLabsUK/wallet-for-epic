@@ -1,0 +1,533 @@
+# SPDX-License-Identifier: Apache-2.0
+# Unit tests for nightly.py: the check.sh output parser, the skip/retry/busy decisions and the DM
+# (against a stubbed opener, never the real bot).
+#   python3 -m unittest tools/nightly/test_nightly.py
+import datetime as dt
+import fcntl
+import io
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nightly  # noqa: E402
+
+GREEN_LOG = """\
+02:31:00 nightly timer run of main abc
+02:31:05
+02:31:05 == version (https://docs.btlabs.uk/developers/releases/)
+02:31:06 version 26.10.24 ok
+02:31:06
+02:31:06 == LEPIC at the pin (tools/lepic.rev)
+02:32:10
+02:32:10 == flutter test
+02:32:20 00:00 +0: loading /home/user/wfe-worktrees/nightly/app/test/a_test.dart
+02:44:00 11:40 +6331 ~45: /home/user/wfe-worktrees/nightly/app/test/z_test.dart: last one
+02:44:01 11:41 +6331 ~45: All tests passed!
+02:44:01
+02:44:01 == integration tests on LEPIC (Linux, offline)
+02:45:00 00:30 +1: All tests passed!
+02:46:00 00:40 +2: All tests passed!
+02:46:01
+02:46:01 == bot
+02:46:30
+02:46:30 check passed (full)
+"""
+
+RED_LOG = """\
+23:59:50 == flutter analyze
+23:59:59 No issues found!
+00:00:10 == flutter test
+00:00:20 00:01 +5: /x/app/test/a_test.dart: group one fine
+00:00:21 00:02 +5 -1: /x/app/test/a_test.dart: group two breaks [E]
+00:00:21   Expected: true
+00:00:22 00:03 +5 -2: loading /x/app/test/b_test.dart [E]
+00:00:23 00:04 +6 ~1 -2: /x/app/test/a_test.dart: group two breaks [E]
+00:00:40 00:20 +6300 ~45 -2: Some tests failed.
+"""
+
+
+class ParserTest(unittest.TestCase):
+    def test_green_run(self):
+        r = nightly.parse_check_log(GREEN_LOG.splitlines(), expected_steps=["bot", "web build"])
+        self.assertTrue(r["passed"])
+        self.assertIsNone(r["failing_step"])
+        self.assertEqual([s["status"] for s in r["steps"]], ["ok"] * 5 + ["not_run"])
+        self.assertEqual(r["steps"][2]["name"], "flutter test")
+        self.assertEqual(r["steps"][2]["duration_s"], 711)  # 02:32:10 → 02:44:01
+        self.assertEqual(r["tests"]["flutter test"], {"passed": 6331, "skipped": 45, "failed": 0})
+        # two flutter runs in one step: their counts add up
+        self.assertEqual(r["tests"]["integration tests on LEPIC (Linux, offline)"],
+                         {"passed": 3, "skipped": 0, "failed": 0})
+        self.assertEqual(r["failing_tests"], [])
+
+    def test_red_run_across_midnight(self):
+        r = nightly.parse_check_log(RED_LOG.splitlines(),
+                                    expected_steps=["flutter analyze", "flutter test", "bot"])
+        self.assertFalse(r["passed"])
+        self.assertEqual(r["failing_step"], "flutter test")
+        self.assertEqual([(s["name"], s["status"]) for s in r["steps"]],
+                         [("flutter analyze", "ok"), ("flutter test", "failed"),
+                          ("bot", "not_run")])
+        self.assertEqual(r["steps"][0]["duration_s"], 20)
+        self.assertEqual(r["steps"][1]["duration_s"], 30)
+        self.assertEqual(r["tests"]["flutter test"], {"passed": 6300, "skipped": 45, "failed": 2})
+        # deduplicated, paths from app/
+        self.assertEqual(r["failing_tests"], [
+            {"file": "app/test/a_test.dart", "name": "group two breaks"},
+            {"file": "app/test/b_test.dart", "name": "loading the file"}])
+
+    def test_log_without_time_prefix(self):
+        r = nightly.parse_check_log(["== flutter test",
+                                     "13:04 +6309 ~45 -22: Some tests failed."])
+        self.assertEqual(r["tests"]["flutter test"]["failed"], 22)
+        self.assertIsNone(r["steps"][0]["duration_s"])
+
+    def test_no_steps(self):
+        r = nightly.parse_check_log(["dbus-run-session: failed", "boom"])
+        self.assertEqual(r["steps"], [])
+        self.assertIsNone(r["failing_step"])
+
+    def test_expected_steps_of_full_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d) / "check.sh"
+            tmp.write_text('step "flutter analyze"\n  step "flutter test (all)"\n'
+                           '  step "flutter test (affected: ${#tests[@]})"\nstep "bot"\n')
+            self.assertEqual(nightly.expected_steps_of(tmp),
+                             ["flutter analyze", "flutter test (all)", "bot"])
+
+
+class DecisionTest(unittest.TestCase):
+    def test_first_run(self):
+        self.assertEqual(nightly.decide({}, "a" * 40), ("run", None))
+
+    def test_unchanged_after_green_or_red(self):
+        for status in ("green", "red"):
+            st = {"last_completed": {"sha": "s1", "status": status}}
+            self.assertEqual(nightly.decide(st, "s1"), ("skip", "unchanged"))
+            self.assertEqual(nightly.decide(st, "s2"), ("run", None))
+
+    def test_error_retried_twice(self):
+        st = {"last_completed": {"sha": "s1", "status": "error"}, "errors": {"s1": 1}}
+        self.assertEqual(nightly.decide(st, "s1")[0], "run")
+        st["errors"]["s1"] = 2
+        self.assertEqual(nightly.decide(st, "s1")[0], "run")
+        st["errors"]["s1"] = 3
+        self.assertEqual(nightly.decide(st, "s1")[0], "skip")
+        self.assertEqual(nightly.decide(st, "s2")[0], "run")
+
+    def test_busy_slots(self):
+        st = "slot 1: free\nslot 2: release-pipeline-build since 12:36:14: bash -c x\n" \
+             "tools/check.sh\nslot 3: free\nwaiting 1: foo: cargo test\n"
+        self.assertEqual(len(nightly.busy_slots(st)), 1)
+        self.assertEqual(nightly.busy_slots("slot 1: free\nslot 2: free\n"), [])
+
+    def test_daytime_refused_for_the_timer_only(self):
+        no_rel = str(Path(tempfile.gettempdir()) / "no-such-rel" / "*" / ".lock")
+        free = "slot 1: free\nslot 2: free\n"
+        noon = dt.datetime(2026, 10, 30, 12, 0)
+        self.assertEqual(nightly.refusal(False, noon, free, no_rel), "daytime")
+        self.assertEqual(nightly.refusal(False, dt.datetime(2026, 10, 30, 6, 0), free, no_rel),
+                         "daytime")
+        self.assertIsNone(nightly.refusal(False, dt.datetime(2026, 10, 30, 2, 30), free, no_rel))
+        self.assertIsNone(nightly.refusal(True, noon, "slot 1: someone\n", no_rel))
+
+    def test_active_rel_run_is_busy(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock = Path(d) / "26.10.24" / "run-1" / ".lock"
+            lock.parent.mkdir(parents=True)
+            lock.write_text("")
+            pattern = str(Path(d) / "*" / "run-*" / ".lock")
+            night = dt.datetime(2026, 10, 30, 3, 30)
+            free = "slot 1: free\n"
+            self.assertEqual(nightly.rel_busy(pattern), [])
+            self.assertIsNone(nightly.refusal(False, night, free, pattern))
+            with open(lock) as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                self.assertEqual(nightly.rel_busy(pattern), [str(lock)])
+                for by_hand in (False, True):
+                    self.assertTrue(nightly.refusal(by_hand, night, free, pattern)
+                                    .startswith("busy (tools/rel run active"))
+            self.assertEqual(nightly.rel_busy(pattern), [])
+
+    def test_busy_slot_refused_for_the_timer(self):
+        no_rel = str(Path(tempfile.gettempdir()) / "no-such-rel" / "*" / ".lock")
+        night = dt.datetime(2026, 10, 30, 3, 30)
+        self.assertTrue(nightly.refusal(False, night, "slot 1: x since 1: y\n", no_rel)
+                        .startswith("busy (slot 1"))
+
+
+RED = {
+    "status": "red", "sha": "7b2cc6ce7cc5f52c26c1332a45b62b8a2661b0fd", "duration_s": 1500,
+    "failing_step": "flutter test (all)",
+    "tests": {"flutter test (all)": {"passed": 6300, "skipped": 45, "failed": 2}},
+    "failing_tests": [{"file": "app/test/a_test.dart", "name": f"case {i} " + "x" * 200}
+                      for i in range(20)],
+    "commits_since_green": [f"{i:08x} " + "subject " * 30 for i in range(20)],
+    "log": "/tmp/epic-build/nightly/runs/x/check.log",
+}
+
+
+def make_release(root, version, platforms=("linux", "android", "windows")):
+    """A release folder; 26.10.24 and older by the names before bt-wallet, as they shipped."""
+    run = Path(root) / version / "run-1"
+    (run / "files").mkdir(parents=True)
+    (run / "extra" / "emulator").mkdir(parents=True)
+    old = nightly.version_key(version) <= nightly.version_key("26.10.24")
+    if "linux" in platforms:
+        name = f"EpicCashDesktop-{version}-x86_64.AppImage" if old else f"bt-wallet-{version}-linux-x86_64.AppImage"
+        (run / "files" / name).write_text("x")
+    if "windows" in platforms:
+        name = f"epic-cash-desktop-{version}-windows-x64-setup.exe" if old else f"bt-wallet-{version}-windows-x64-setup.exe"
+        (run / "files" / name).write_text("x")
+    if "android" in platforms:
+        name = f"epic-cash-mobile-{version}-x86_64.apk" if old else f"bt-wallet-{version}-android-x86_64.apk"
+        (run / "extra" / "emulator" / name).write_text("x")
+    return {"version": version, "run_id": "run-1", "run": str(run), "kind": "release"}
+
+
+class TrustTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.prev = make_release(self.root / "rel", "26.10.24")
+        self.cand = make_release(self.root / "rel", "26.10.25")
+        self.drivers = self.root / "wt" / "tools" / "rellib" / "drivers"
+        self.drivers.mkdir(parents=True)
+        for p in nightly.TRUST_PLATFORMS:
+            (self.drivers / f"trust-{p}.sh").write_text("#!/bin/sh\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def publish(self, *pubs):
+        (self.root / "rel" / "published.json").write_text(json.dumps(list(pubs)))
+
+    def runner(self, rc, checks=None, seen=None):
+        def run(argv, env, log, timeout):
+            if seen is not None:
+                seen.append(env)
+            if checks is not None:
+                Path(env["REL_OUT"], "proof.json").write_text(json.dumps({"checks": checks}))
+            return rc
+        return run
+
+    def trust(self, runner, **kw):
+        return nightly.run_trust(self.root / "run", {}, worktree=self.root / "wt",
+                                 rel_root=self.root / "rel", runner=runner,
+                                 busy=lambda: [], **kw)
+
+    def test_pair_is_the_last_two_published(self):
+        old = make_release(self.root / "rel", "26.10.23")
+        rebuilt = dict(self.cand, run="/elsewhere", run_id="run-2")
+        self.publish(old, self.prev, self.cand, rebuilt)
+        prev, cand = nightly.published_pair(self.root / "rel")
+        self.assertEqual((prev["version"], cand["version"], cand["files"]),
+                         ("26.10.24", "26.10.25", "/elsewhere/files"))
+        self.publish(self.cand)
+        prev, why = nightly.published_pair(self.root / "rel")
+        self.assertIsNone(prev)
+        self.assertIn("fewer than two", why)
+
+    def test_hand_releases_fill_in_and_the_runner_wins(self):
+        flat = self.root / "hand" / "26.10.24-r2"
+        (flat / "emulator").mkdir(parents=True)
+        (flat / "EpicCashDesktop-26.10.24-x86_64.AppImage").write_text("x")
+        (flat / "emulator" / "epic-cash-mobile-26.10.24-x86_64.apk").write_text("x")
+        hand = [{"version": "26.10.24", "dir": str(flat), "tag": "v26.10.24"},
+                {"version": "26.10.25", "dir": "/hand/25", "tag": "v26.10.25"}]
+        (self.root / "rel" / "published-by-hand.json").write_text(json.dumps(hand))
+        self.publish(self.cand)  # the runner's 26.10.25 replaces the hand entry
+        prev, cand = nightly.published_pair(self.root / "rel")
+        self.assertEqual((prev["files"], cand["files"]),
+                         (str(flat), str(Path(self.cand["run"]) / "files")))
+        env, why = nightly.trust_inputs("android", prev, cand)
+        self.assertEqual(env["REL_PREVIOUS_DIR"], str(flat))  # the flat folder: emulator/ inside
+        self.assertTrue(env["REL_CANDIDATE_EXTRA"].endswith("26.10.25/run-1/extra"))
+        env, why = nightly.trust_inputs("windows", prev, cand)
+        self.assertIsNone(env)
+        self.assertIn("binary missing", why)
+
+    def test_no_published_json_skips_every_platform(self):
+        steps = self.trust(self.runner(0))
+        self.assertEqual([s["status"] for s in steps], ["skipped"] * 3)
+        self.assertEqual(nightly.trust_summary(steps)["status"], "skipped")
+
+    def test_green_pass_env_and_step_shape(self):
+        self.publish(self.prev, self.cand)
+        seen = []
+        ok = {"wallet_opens": True, "send_ok": True}
+        steps = self.trust(self.runner(0, ok, seen))
+        self.assertEqual([s["status"] for s in steps], ["ok"] * 3)
+        s = steps[0]
+        self.assertEqual(s["name"], "G4 trust linux (26.10.24 \u2192 26.10.25)")
+        self.assertEqual(set(s) - {"log"}, {"name", "group", "platform", "status", "duration_s", "proof"})
+        self.assertTrue(s["proof"].endswith("trust-linux/proof.json"))
+        env = [e for e in seen if e["REL_OUT"].endswith("trust-android")][0]
+        self.assertEqual((env["REL_VARIANT"], env["REL_FUNDS"], env["REL_NODE"], env["REL_EPICBOX"]),
+                         ("tor", "1", "https://node.btlabs.uk", "epicbox.stackwallet.com"))
+        self.assertTrue(env["REL_PREVIOUS_DIR"].endswith("26.10.24/run-1/extra"))
+        self.assertTrue(env["REL_CANDIDATE_DIR"].endswith("26.10.25/run-1/files"))
+        self.assertTrue(env["REL_CANDIDATE_EXTRA"].endswith("26.10.25/run-1/extra"))
+        self.assertEqual(nightly.trust_summary(steps)["status"], "green")
+
+    def test_missing_binaries_skip_and_driver_exit_2_skips(self):
+        self.publish(self.prev, self.cand)
+        (Path(self.cand["run"]) / "files" / "bt-wallet-26.10.25-windows-x64-setup.exe").unlink()
+        steps = self.trust(self.runner(2))
+        by = {s["platform"]: s for s in steps}
+        self.assertEqual(by["windows"]["status"], "skipped")
+        self.assertIn("binary missing", by["windows"]["reason"])
+        self.assertEqual(by["linux"]["status"], "skipped")
+        self.assertIn("could not run", by["linux"]["reason"])
+        self.assertEqual(nightly.trust_summary(steps)["status"], "skipped")
+
+    def test_failed_checks_are_named_and_make_the_dm(self):
+        self.publish(self.prev, self.cand)
+        bad = {"wallet_opens": True, "balance_kept": False, "send_ok": False}
+        steps = self.trust(self.runner(1, bad))
+        self.assertEqual([s["status"] for s in steps], ["fail"] * 3)
+        self.assertEqual(steps[0]["failing_checks"], ["balance_kept", "send_ok"])
+        summary = nightly.trust_summary(steps)
+        self.assertEqual(summary["status"], "red")
+        self.assertEqual(summary["failed"][0], "linux: balance_kept, send_ok")
+        result = {"status": "green", "sha": RED["sha"], "duration_s": 60, "trust": summary,
+                  "steps": steps, "commits_since_green": ["abc subject"]}
+        self.assertTrue(nightly.trust_red(result))
+        body = nightly.dm_body(result)
+        self.assertEqual(body["kind"], "red")
+        self.assertEqual(body["key"], "nightly-7b2cc6ce-trust")
+        self.assertEqual(body["step"], steps[0]["name"])
+        self.assertEqual(body["tests"][0], "linux: balance_kept, send_ok")
+        self.assertNotIn("commits", body)
+        self.assertLessEqual(set(body), nightly.DM_FIELDS)
+        line = nightly.summary_line(dict(result, ended="2026-10-31T03:00:00Z"))
+        self.assertIn("G4 trust red: linux: balance_kept, send_ok", line)
+
+    def test_timeout_and_no_proof_fail(self):
+        self.publish(self.prev, self.cand)
+        steps = self.trust(self.runner(None), )
+        self.assertTrue(all(s["status"] == "fail" and "timed out" in s["reason"] for s in steps))
+        steps = self.trust(self.runner(0))  # exit 0 without a proof.json is not proof
+        self.assertEqual({s["status"] for s in steps}, {"fail"})
+
+    def test_switches_and_busy(self):
+        self.publish(self.prev, self.cand)
+        import os
+        old = dict(os.environ)
+        try:
+            os.environ["NIGHTLY_TRUST"] = "0"
+            self.assertEqual(self.trust(self.runner(0)), [])
+            os.environ["NIGHTLY_TRUST"] = "1"
+            os.environ["NIGHTLY_TRUST_PLATFORMS"] = "linux,android"
+            self.assertEqual([s["platform"] for s in self.trust(self.runner(0, {"a": True}))],
+                             ["linux", "android"])
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        steps = nightly.run_trust(self.root / "run", {}, worktree=self.root / "wt",
+                                  rel_root=self.root / "rel", runner=self.runner(0),
+                                  busy=lambda: ["lock"])
+        self.assertEqual({s["reason"] for s in steps}, {"a release run is active"})
+
+    def test_green_source_with_trust_green_sends_nothing(self):
+        result = {"status": "green", "sha": RED["sha"], "trust": {"status": "green", "failed": []}}
+        self.assertFalse(nightly.trust_red(result))
+        self.assertEqual(nightly.report(result, {})["why"], "green sends nothing")
+
+
+class FakeResponse:
+    def __init__(self, status, body=b"{}"):
+        self.status, self.body = status, body
+
+    def read(self, n=-1):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class FakeOpener:
+    """Stands in for urllib.request.urlopen: answers from a list, records the requests."""
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.requests = []
+
+    def __call__(self, req, timeout=None):
+        self.requests.append((req, timeout))
+        a = self.answers.pop(0)
+        if isinstance(a, FakeResponse):
+            return a
+        if isinstance(a, Exception):
+            raise a
+        if a >= 400:
+            raise urllib.error.HTTPError(req.full_url, a, "err", {}, io.BytesIO(b"{}"))
+        return FakeResponse(a)
+
+
+class DmTest(unittest.TestCase):
+    def setUp(self):
+        self.conf = tempfile.TemporaryDirectory()
+        Path(self.conf.name, "notify_url").write_text("https://bot.invalid:1\n")
+        Path(self.conf.name, "notify_token").write_text("t0ken-for-tests\n")
+
+    def tearDown(self):
+        self.conf.cleanup()
+
+    def send(self, result, state, answers=(200,), test=False):
+        opener = FakeOpener(answers)
+        out = nightly.report(result, state, test=test, conf_dir=self.conf.name, opener=opener,
+                             sleep=lambda s: None)
+        return out, opener
+
+    def test_body_shape_and_caps(self):
+        body = nightly.dm_body(RED)
+        self.assertLessEqual(set(body), nightly.DM_FIELDS)
+        self.assertEqual(body["kind"], "red")
+        self.assertEqual(body["sha"], RED["sha"])
+        self.assertEqual(body["key"], "nightly-7b2cc6ce-red")
+        self.assertEqual(body["step"], "flutter test (all)")
+        self.assertEqual(body["counts"], "+6300 ~45 -2")
+        self.assertEqual(body["duration"], "25m00s")
+        self.assertNotIn("reason", body)
+        self.assertNotIn("test", body)
+        self.assertEqual(len(body["tests"]), 15)
+        self.assertTrue(all(len(t) <= 160 for t in body["tests"]))
+        self.assertTrue(body["tests"][0].startswith("app/test/a_test.dart: case 0 "))
+        self.assertEqual(len(body["commits"]), 15)
+        self.assertTrue(all(len(c) <= 120 for c in body["commits"]))
+        broken = nightly.dm_body({"status": "error", "sha": RED["sha"], "error": "git failed"})
+        self.assertEqual(broken, {"kind": "broken", "sha": RED["sha"],
+                                  "key": "nightly-7b2cc6ce-broken", "reason": "git failed"})
+        test = nightly.dm_body(RED, test=True)
+        self.assertIs(test["test"], True)
+        self.assertEqual(test["step"], "TEST flutter test (all)")
+
+    def test_request(self):
+        out, opener = self.send(RED, {})
+        self.assertTrue(out["sent"])
+        req, timeout = opener.requests[0]
+        self.assertEqual(timeout, 20)
+        self.assertEqual(req.full_url, "https://bot.invalid:1/nightly/notify")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(req.get_header("Authorization"), "Bearer t0ken-for-tests")
+        self.assertEqual(json.loads(req.data), nightly.dm_body(RED))
+        self.assertNotIn("t0ken", json.dumps(out))
+
+    def test_one_send_per_key(self):
+        state = {}
+        out, opener = self.send(RED, state)
+        self.assertTrue(out["sent"])
+        self.assertEqual(state["sent_keys"], ["nightly-7b2cc6ce-red"])
+        out, opener = self.send(RED, state)
+        self.assertEqual(out["why"], "already sent")
+        self.assertEqual(opener.requests, [])
+        # a broken run of the same sha is its own key
+        out, opener = self.send({"status": "error", "sha": RED["sha"], "error": "x"}, state)
+        self.assertTrue(out["sent"])
+
+    def test_green_sends_nothing(self):
+        state = {}
+        out, opener = self.send(dict(RED, status="green"), state)
+        self.assertFalse(out["sent"])
+        self.assertEqual(opener.requests, [])
+        self.assertEqual(state, {})
+
+    def test_missing_config_sends_nothing(self):
+        state = {}
+        with tempfile.TemporaryDirectory() as empty:
+            opener = FakeOpener([200])
+            out = nightly.report(RED, state, conf_dir=empty, opener=opener)
+        self.assertEqual((out["sent"], out["why"]), (False, "not configured"))
+        self.assertEqual(opener.requests, [])
+        self.assertEqual(state.get("sent_keys"), [])
+
+    def test_retries_then_gives_up_or_succeeds(self):
+        state = {}
+        net = urllib.error.URLError("refused")
+        out, opener = self.send(RED, state, answers=[net, 502, 429, 200])
+        self.assertTrue(out["sent"])
+        self.assertEqual(out["tries"], [None, 502, 429, 200])
+        state = {}
+        out, opener = self.send(RED, state, answers=[502, 502, 502, 502])
+        self.assertFalse(out["sent"])
+        self.assertEqual(len(opener.requests), 4)
+        self.assertEqual(state["sent_keys"], [])
+        out, opener = self.send(RED, {}, answers=[400])
+        self.assertEqual((out["sent"], len(opener.requests)), (False, 1))
+        out, opener = self.send(RED, {}, answers=[FakeResponse(200, b'{"duplicate": true}')])
+        self.assertEqual((out["sent"], out["duplicate"]), (True, True))
+
+
+class LauncherTest(unittest.TestCase):
+    """launch.py runs main's own nightly.py from a fresh worktree at main's sha, with --sha; the
+    installed copy only when that commit's cannot run."""
+
+    def setUp(self):
+        import subprocess
+        import launch
+        self.launch, self.sp = launch, subprocess
+        self.tmp = Path(tempfile.mkdtemp(prefix="nightly-launch-"))
+        self.repo = self.tmp / "repo"
+        (self.repo / "tools" / "nightly").mkdir(parents=True)
+        self.git("init", "-q", "-b", "main")
+
+    def tearDown(self):
+        import shutil
+        self.sp.run(["git", "-C", str(self.repo), "worktree", "prune"], capture_output=True)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def git(self, *a):
+        return self.sp.run(["git", "-C", str(self.repo), "-c", "user.email=t@t", "-c", "user.name=t", *a],
+                           check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, text):
+        (self.repo / "tools" / "nightly" / "nightly.py").write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+        return self.git("rev-parse", "HEAD")
+
+    def choose(self, *argv):
+        return self.launch.choose(list(argv), repo=self.repo, code=self.tmp / "code",
+                                  fallback=self.tmp / "installed.py", base=self.tmp / "base")
+
+    def test_main_code_at_the_sha(self):
+        sha = self.commit("# knows --sha\nprint('main')\n")
+        cmd, runner, note = self.choose("--by-hand")
+        self.assertEqual(cmd[1:], [str(self.tmp / "code" / "tools" / "nightly" / "nightly.py"), "--by-hand", "--sha", sha])
+        self.assertEqual((runner, note), (f"worktree:{sha}", None))
+        (self.tmp / "code" / "stray").write_text("x")
+        sha2 = self.commit("# knows --sha\nprint('newer')\n")
+        cmd, runner, _ = self.choose()
+        self.assertEqual(runner, f"worktree:{sha2}")
+        self.assertFalse((self.tmp / "code" / "stray").exists(), "the code worktree is fresh")
+        self.assertIn("newer", Path(cmd[1]).read_text())
+
+    def test_an_older_commit_without_sha_runs_without_it(self):
+        self.commit("print('old')\n")
+        cmd, runner, _ = self.choose()
+        self.assertNotIn("--sha", cmd)
+        self.assertTrue(runner.startswith("worktree:"))
+
+    def test_a_broken_nightly_falls_back_to_the_installed_copy(self):
+        self.commit("def broken(:\n")
+        cmd, runner, note = self.choose("--by-hand")
+        self.assertEqual(cmd[1:], [str(self.tmp / "installed.py"), "--by-hand"])
+        self.assertTrue(runner.startswith("installed:"))
+        self.assertIn("fallback", note)
+
+    def test_runner_is_recorded(self):
+        self.assertEqual(nightly.runner_info({"WFE_NIGHTLY_RUNNER": "worktree:abc"}),
+                         {"kind": "worktree", "detail": "abc"})
+        self.assertEqual(nightly.runner_info({})["kind"], "direct")
+
+
+if __name__ == "__main__":
+    unittest.main()

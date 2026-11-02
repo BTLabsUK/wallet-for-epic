@@ -158,8 +158,6 @@ ValueProblem? checkEpicboxServer(String v) => isHostPort(v) ? null : ValueProble
 
 ValueProblem? checkHostName(String v) => isHostName(v) ? null : ValueProblem.notHostName;
 
-ValueProblem? checkHostPort(String v) => isHostPort(v) ? null : ValueProblem.notHostName;
-
 /// A domain suffix such as `.ts.net` (the leading dot is optional).
 ValueProblem? checkSuffix(String v) =>
     isHostName(v.startsWith('.') ? v.substring(1) : v) ? null : ValueProblem.notHostName;
@@ -195,14 +193,6 @@ String hostOf(String address) {
   if (uri != null && uri.host.isNotEmpty) return uri.host.toLowerCase();
   final i = address.lastIndexOf(':');
   return (i < 0 ? address : address.substring(0, i)).toLowerCase();
-}
-
-/// `host:port` of a node address, the port filled in from the scheme.
-String nodeHostPort(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.host.isEmpty) return url.toLowerCase();
-  final port = uri.hasPort ? uri.port : (uri.scheme == 'http' ? 80 : 443);
-  return '${uri.host.toLowerCase()}:$port';
 }
 
 /// `host` on 443, else `host:port`: an Epicbox server's label, as an address names it.
@@ -248,6 +238,9 @@ const torOnionsKind = TablesKind([
 /// the file only while it differs from `app-config.toml` (the built-in node's ports).
 const List<SettingsKey> settingsKeys = [
   SettingsKey('node.servers', TextListKind(checkNodeAddress)),
+  // The nodes at a shared address (100.64/10) the user agreed to reach over plain http
+  // (`plain_http_nodes.dart`); left out while there is none.
+  SettingsKey('node.plain_http', TextListKind(checkNodeAddress), byDefault: <String>[]),
   SettingsKey('epicbox.servers', TextListKind(checkEpicboxServer)),
   SettingsKey('online.status_site', BoolKind()),
   SettingsKey('online.update_check', BoolKind()),
@@ -255,7 +248,37 @@ const List<SettingsKey> settingsKeys = [
   // [local_node]: the built-in node's ports when they are not `[node.local]`'s of app-config.toml.
   SettingsKey('local_node.api_port', _userPort, byDefault: notSet),
   SettingsKey('local_node.p2p_port', _userPort, byDefault: notSet),
+  // [network]: the network mode (Settings › Advanced › Network); left out for Normal.
+  SettingsKey('network.mode', TextKind(checkNetworkMode), byDefault: ''),
+  // [invite]: the page whose https link Share invite carries (invite_links.dart); empty shares
+  // the bare epiccash:// invite.
+  SettingsKey('invite.page', TextKind(checkInvitePage)),
 ];
+
+/// Tables earlier test builds wrote that the app no longer reads: left alone, never reported
+/// as unknown (`[donate]`: a donation page and contact page, gone).
+const Set<String> retiredSettingsTables = {'donate'};
+
+/// The comment above a key the default copy leaves out, written with it when the app adds it.
+const Map<String, List<String>> keyComments = {
+  'node.plain_http': ['# Nodes at a shared address (100.64.x.x: Tailscale) you agreed to reach over plain, unencrypted http.'],
+  'network.mode': ['# Network mode: tor_only, node_only or kill_switch (Settings › Advanced › Network). Absent = normal.'],
+};
+
+/// The values `network.mode` takes; empty is Normal (the key left out).
+const Set<String> networkModeValues = {'', 'tor_only', 'node_only', 'kill_switch'};
+
+/// A network mode the file names (`network.mode`).
+ValueProblem? checkNetworkMode(String v) => networkModeValues.contains(v) ? null : ValueProblem.notText;
+
+/// The invite page: an https address without a query or a fragment (the invite goes in the
+/// fragment), or empty for none.
+ValueProblem? checkInvitePage(String v) {
+  if (v.isEmpty) return null;
+  final uri = Uri.tryParse(v);
+  if (uri == null || uri.scheme != 'https' || uri.hasQuery || !isWebAddress(v)) return ValueProblem.notWebAddress;
+  return null;
+}
 
 /// Every key of `app-config.toml`, in its order. Read-only: the app never writes it.
 const List<SettingsKey> configKeys = [
@@ -370,6 +393,9 @@ const List<SettingsKey> configKeys = [
   SettingsKey('report.keep_domains', TextListKind(checkHostName)),
   // [network]
   SettingsKey('network.vpn_suffixes', TextListKind(checkSuffix)),
+  // [notices]: the grace after start and resume before a server warning shows
+  // (`connection_grace.dart`; 0 shows them at once).
+  SettingsKey('notices.server_grace_s', IntKind(min: 0, max: 600)),
   // [payments]
   SettingsKey('payments.watch_fast_every_s', _seconds),
   SettingsKey('payments.watch_fast_for_s', _seconds),

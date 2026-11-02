@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../network_gate.dart' show NetGate;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../devices/device_ending.dart' show deviceEndingLabel;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
+import '../../../levels/level_features.dart' show LevelWording;
 import '../../../models.dart' show DeviceEnding;
+import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, deskPairingNameProvider, deskPairingSlateProvider, deskPairsProvider;
 import '../../data/method_names.dart';
 import '../../widgets/kit.dart';
+import '../../../trust/contact_trust.dart' show mailboxStageWord;
+import '../../data/clock.dart' show deskClockProvider;
 import '../invoices/invoice_parts.dart' show payStateWord, requestStateWord;
 import 'tx_label.dart';
 
@@ -32,17 +37,11 @@ String whoOf(AppLocalizations l, Tx t) {
   // An invoice from a backup with no address (asked by file) is named as the live one is.
   if (cp == null && t.fromBackup && !t.isInvoice) return t.incoming ? l.deskTxReceived : l.deskTxSent;
   if (cp == null) return t.incoming ? l.deskTxUnknownSender : l.deskTxUnknownRecipient;
-  // A file is the transaction file; its name is the row's second line ([fileNameOf]).
-  if (t.method == TxMethod.file) return l.slateFileTitle;
+  // A file is named by its file name ([fileNameOf]), as a contact is by name.
+  if (t.method == TxMethod.file) return fileNameOf(t) ?? l.slateFileTitle;
   // An invoice's other side is an Epicbox address: first six and last six, no host.
   return shortAddress(cp, compact: t.isInvoice);
 }
-
-/// Whether [t]'s details say that no address came with it: a payment with someone else that
-/// has no address (a QR code or file exchange); not a mining reward, a payment to itself, a
-/// scan find, a backup row or another device's or wallet's.
-bool noAddressShown(Tx t) =>
-    t.counterparty == null && !t.coinbase && !t.otherWallet && !t.toSelf && !t.foundByScan && !t.fromBackup && t.deviceName == null;
 
 /// The words for a payment a scan found with no record, by which scan found it. An
 /// entry stored before the core recorded the scan makes no claim about it.
@@ -91,10 +90,53 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
 /// [statusOf], with "Waiting for Anna to sign" for a send through [mailbox]'s mailbox, and
 /// "Waiting for Anna" for a payment from it: Anna's wallet finalizes by itself, no file. While
 /// Epicbox is off ([paused]) a send waits in the outbox, and the row says that instead.
-(String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false}) =>
-    mailbox != null && t.state == TxState.waitingRecipient && !t.undelivered && !t.senderPosted && !t.senderCancelled
-    ? (t.incoming ? l.txStatusWaitingFor(mailbox) : (paused ? l.contactPausedEpicboxOff : l.deskTxStatusWaitingFor(mailbox)), paused ? ETone.warn : ETone.info)
-    : statusOf(l, t);
+(String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false, DateTime? now}) {
+  if (mailbox == null || t.state != TxState.waitingRecipient || t.undelivered || t.senderPosted || t.senderCancelled) return statusOf(l, t);
+  if (t.incoming) return (l.txStatusWaitingFor(mailbox), ETone.info);
+  if (paused) return (l.contactPausedEpicboxOff, ETone.warn);
+  // Unanswered for a day, or gone from the relay after seven: the stage, not the name.
+  final stage = now == null ? null : mailboxStageWord(l, t.created, now);
+  if (stage != null) return (stage, ETone.warn);
+  return (l.deskTxStatusWaitingFor(mailbox), ETone.info);
+}
+
+/// [statusWithMailbox] in the words of [wording]: Shallow and Deeper read an ordinary payment
+/// in plain words (Waiting for Alice, Arriving, Confirming, 2 of 3); the Deep end and every
+/// case with a word of its own (not delivered, posting, not posted, a backup, an invoice, another
+/// device, the sender's cancel) keep today's.
+(String, ETone) levelStatusWithMailbox(AppLocalizations l, Tx t, LevelWording wording, String? mailbox, {bool paused = false, DateTime? now}) {
+  final today = statusWithMailbox(l, t, mailbox, paused: paused, now: now);
+  final own = t.deviceEnding != null ||
+      (mailbox != null && !t.incoming && t.state == TxState.waitingRecipient && now != null && mailboxStageWord(l, t.created, now) != null) ||
+      t.fromBackup ||
+      t.isInvoice ||
+      t.undelivered ||
+      t.notPosted ||
+      t.posting ||
+      t.deviceName != null ||
+      paused ||
+      (t.incoming && t.senderCancelled) ||
+      (t.method == TxMethod.file && t.state == TxState.waitingRecipient);
+  if (wording == LevelWording.technical || own) return today;
+  final plain = wording == LevelWording.plain;
+  final name = mailbox ?? t.contactName;
+  if (t.immature) return (plain ? l.lvPayArriving : l.deskLvPayImmatureCasual, ETone.info);
+  switch (t.state) {
+    case TxState.waitingRecipient:
+      if (t.incoming) return plain ? (l.lvPayArriving, ETone.info) : today;
+      if (name == null) return today;
+      return (plain ? l.txStatusWaitingFor(name) : l.deskTxStatusWaitingFor(name), ETone.info);
+    case TxState.posted:
+      return (l.lvPolPosted, ETone.info);
+    case TxState.confirming:
+      if (NetGate.killSwitch) return today;
+      if (plain) return (t.incoming ? l.lvPayArriving : l.lvPayConfirming(t.confirmations, t.confirmationsNeeded), ETone.info);
+      return (l.deskLvPayConfirmingComma(t.confirmations, t.confirmationsNeeded), ETone.info);
+    case TxState.confirmed:
+    case TxState.cancelled:
+      return today;
+  }
+}
 
 /// A file payment's file name, without its folder; null for any other payment.
 String? fileNameOf(Tx t) => t.method == TxMethod.file && t.counterparty != null ? t.counterparty!.split(RegExp(r'[\\/]')).last : null;
@@ -157,8 +199,14 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) => Padding(
           // Waiting is in progress (blue); amber only for a wait that went wrong.
           ETone.info,
         ),
+        // Finished under Kill switch: a device that is online posts it (in progress, not a fault).
+        TxState.posted when t.notPosted && NetGate.killSwitch => (l.txPostElsewhere, ETone.info),
         TxState.posted when t.notPosted => (l.deskTxStatusNotPosted, ETone.warn),
+        // Finished moments ago and its post may still be under way: no warning yet.
+        TxState.posted when t.posting => (l.postFinishedPosting, ETone.info),
         TxState.posted => (l.deskTxStatusWaitingBlock, ETone.neutral),
+        // Kill switch asks no node: the count is the one seen last.
+        TxState.confirming when NetGate.killSwitch => (l.lastKnownConfirming(l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded)), ETone.info),
         TxState.confirming => (l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded), ETone.info),
         TxState.confirmed => (t.incoming ? l.deskTxReceived : l.deskTxSent, ETone.ok),
         TxState.cancelled => (l.deskTxStatusCancelled, ETone.neutral),
@@ -208,7 +256,7 @@ double fitFontSize(BuildContext context, String text, TextStyle style, List<doub
 
 /// An [EMoney] that steps its size down through [sizes] to fit its width.
 class FitMoney extends ConsumerWidget {
-  const FitMoney(this.nano, {super.key, required this.sizes, this.color, this.sign = false, this.unit = false, this.weight, this.width, this.decimals});
+  const FitMoney(this.nano, {super.key, required this.sizes, this.color, this.sign = false, this.unit = false, this.weight, this.width, this.decimals, this.surface});
 
   final int nano;
   final List<double> sizes;
@@ -221,22 +269,26 @@ class FitMoney extends ConsumerWidget {
   final bool unit;
   final FontWeight? weight;
 
-  /// At least this many decimals (a row of tiles shows one precision).
+  /// Kept for callers: 8 means [AmountSurface.exact]. Prefer [surface].
   final int? decimals;
+
+  /// Where the amount is shown ([EMoney.surface]).
+  final AmountSurface? surface;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
-    final text = '${sign && nano > 0 ? '+' : ''}${hidden ? '••••••' : formatEpicL(context.l10n, nano, minDecimals: decimals ?? 4)}${unit ? ' EPIC' : ''}';
+    final figure = hidden ? '••••••' : EMoney.figure(context.l10n, nano, surface: EMoney.surfaceOf(surface, decimals), sign: sign);
+    final text = unit ? withUnit(figure, epicUnit) : figure;
     final style = context.ts.mono(weight: weight ?? FontWeight.w500);
     if (width != null) {
-      return EMoney(nano, size: fitFontSize(context, text, style, sizes, width!), color: color, sign: sign, unit: unit, weight: weight, decimals: decimals);
+      return EMoney(nano, size: fitFontSize(context, text, style, sizes, width!), color: color, sign: sign, unit: unit, weight: weight, decimals: decimals, surface: surface);
     }
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.maxWidth.isFinite ? fitFontSize(context, text, style, sizes, box.maxWidth) : sizes.first;
         return ClipRect(
-          child: EMoney(nano, size: size, color: color, sign: sign, unit: unit, weight: weight, decimals: decimals),
+          child: EMoney(nano, size: size, color: color, sign: sign, unit: unit, weight: weight, decimals: decimals, surface: surface),
         );
       },
     );
@@ -302,7 +354,9 @@ class TxIcon extends StatelessWidget {
   }
 }
 
-/// Ring or icon for the state, sized for a row.
+/// Ring or icon for the state, sized for a row. Every state takes the same circle of [size],
+/// the icon ones too (an hourglass in the ring's track), so the state's words always start at
+/// one x.
 class TxStateMark extends StatelessWidget {
   const TxStateMark(this.tx, {super.key, this._size});
 
@@ -313,12 +367,20 @@ class TxStateMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    if (tx.immature) return Icon(EIcons.sand, size: size * 0.75, color: c.info);
+    // An icon in the ring's empty track, the size of a ring.
+    Widget circled(IconData icon, Color color) => SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.lineStrong, width: 2)),
+        child: Center(child: Icon(icon, size: size * 0.55, color: color)),
+      ),
+    );
+    if (tx.immature) return circled(EIcons.sand, c.info);
     // The chain was not asked about a payment only a backup knows: no count to show.
-    if (tx.fromBackup) return Icon(EIcons.archive, size: size * 0.75, color: c.dim);
+    if (tx.fromBackup) return circled(EIcons.archive, c.dim);
     return switch (tx.state) {
       TxState.cancelled => ERing(confirmations: 0, size: size, off: true),
-      TxState.waitingRecipient => Icon(EIcons.sand, size: size * 0.75, color: tx.undelivered ? c.warn : c.info),
+      TxState.waitingRecipient => circled(EIcons.sand, tx.undelivered ? c.warn : c.info),
       TxState.posted => ERing(confirmations: 0, size: size),
       _ => ERing(confirmations: tx.confirmations, needed: tx.confirmationsNeeded, size: size),
     };
@@ -349,7 +411,7 @@ class TxAmount extends StatelessWidget {
       children: [
         DefaultTextStyle.merge(
           style: TextStyle(decoration: off ? TextDecoration.lineThrough : null, decorationColor: c.faint),
-          child: EMoney(tx.incoming ? tx.amount : -tx.amount, sign: !asked, unit: false, color: color, size: Fs.md),
+          child: EMoney(tx.incoming ? tx.amount : -tx.amount, sign: !asked, unit: false, color: color, size: Fs.md, alignDecimals: true),
         ),
         if (line != null) ...[const SizedBox(height: 2), Text(line, style: context.ts.caption)],
       ],
@@ -418,9 +480,11 @@ class _TxRowState extends ConsumerState<TxRow> {
     final ts = context.ts;
     final t = widget.tx;
     final mailbox = deskTxMailboxName(ref, t);
+    final wording = ref.watch(deskLevelFeaturesProvider.select((f) => f.wording));
+    final shallow = ref.watch(deskLevelUiProvider.select((f) => f.shallow));
     final (word, tone) =
         invoiceStatusOf(context, ref, t) ??
-        statusWithMailbox(context.l10n, t, mailbox, paused: mailbox != null && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff);
+        levelStatusWithMailbox(context.l10n, t, wording, mailbox, paused: mailbox != null && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff, now: ref.watch(deskClockProvider)());
     final toneColor = switch (tone) {
       ETone.ok => c.dim,
       ETone.warn => c.warn,
@@ -435,26 +499,22 @@ class _TxRowState extends ConsumerState<TxRow> {
     final labelEditable = widget.labelEditable && t.deviceName == null;
     final editing = labelEditable && ref.watch(txLabelEditingProvider) == _site;
     final labelled = t.labelText != null && widget.title == null;
-    final restoredMethod = restoredMethodOf(l, t, short: true);
+    final restoredMethod = shallow ? null : restoredMethodOf(l, t, short: true);
     // Through a pairing's mailbox: Epicbox, though LEPIC keeps it as an export.
-    final method = t.foundByScan ? foundTexts(l, t).line : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodShortLabel(l, TxMethod.epicbox) : methodOf(l, t)));
-    final extra = t.message ?? (DeskFeatures.paymentProofs && t.hasProof ? l.deskTxPaymentProof : null);
+    // Shallow names no method: the row says who and how far, nothing else.
+    final method = shallow
+        ? null
+        : t.foundByScan
+        ? foundTexts(l, t).line
+        : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodShortLabel(l, TxMethod.epicbox) : methodOf(l, t)));
+    final extra = t.message;
     // A label takes the title; who it replaced moves to the second line so nothing is lost.
     final file = fileNameOf(t);
     final replaced = (labelled || t.deviceName != null) && whoNamesSomeone(t) ? (t.contactName ?? file ?? shortAddress(t.counterparty!, compact: true)) : null;
-    // A file row is titled Transaction file; the file's name is its second line.
-    final fileLine = replaced == null && t.contactName == null ? file : null;
-    final parts = <String>[?method, ?restoredMethod, ?replaced, ?fileLine, ?extra];
-    final meta = <InlineSpan>[
-      for (final (i, p) in parts.indexed) ...[
-        if (i > 0)
-          TextSpan(
-            text: '  ·  ',
-            style: TextStyle(color: c.lineField),
-          ),
-        TextSpan(text: p),
-      ],
-    ];
+    final parts = <String>[?method, ?restoredMethod, ?replaced, ?extra];
+    if (shallow && parts.isEmpty && !t.isInvoice) parts.add(l.deskLvPayKind);
+    // One joiner on both apps ([metaSpans]): " · ", a quieter dot, a break only after it.
+    final meta = metaSpans([for (final p in parts) TextSpan(text: p)], dot: TextStyle(color: c.lineField));
     // The sender, method or note the user typed on a scan find carries the tag.
     final typed = t.manualFields.any((f) => f != ManualField.label);
     final TextStyle titleStyle = ts.strong;
@@ -478,7 +538,7 @@ class _TxRowState extends ConsumerState<TxRow> {
             children: [
               Flexible(
                 child: ExcludeSemantics(
-                  child: _Tip(message: widget.title == null && !labelled && (t.foundByScan || t.fromBackup) ? whoTip(l, t) : null, child: name),
+                  child: ETip(widget.title == null && !labelled && (t.foundByScan || t.fromBackup) ? whoTip(l, t) : null, child: name),
                 ),
               ),
               if (labelEditable) ...[
@@ -507,14 +567,10 @@ class _TxRowState extends ConsumerState<TxRow> {
                 Flexible(
                   child: Text.rich(
                     TextSpan(
-                      text: word,
-                      children: [
-                        if (replaced != null)
-                          TextSpan(
-                            text: '  ·  $replaced',
-                            style: TextStyle(color: c.faint),
-                          ),
-                      ],
+                      children: metaSpans([
+                        TextSpan(text: word),
+                        if (replaced != null) TextSpan(text: replaced, style: TextStyle(color: c.faint)),
+                      ], dot: TextStyle(color: c.lineField)),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -572,9 +628,10 @@ class _TxRowState extends ConsumerState<TxRow> {
                     )
                   else
                     Flexible(
+                      // A state is never cut short: it wraps to a second line.
                       child: Text(
                         word,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: ts.small.copyWith(color: toneColor),
                       ),
@@ -602,7 +659,7 @@ class _TxRowState extends ConsumerState<TxRow> {
               ? TxAmount(t, sub: compactTime(l, t))
               : SizedBox(
                   width: txAmountWidth,
-                  child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: TxAmount(t))),
+                  child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: TxAmount(t, showFee: !shallow))),
                 ),
         ),
       ],
@@ -614,12 +671,12 @@ class _TxRowState extends ConsumerState<TxRow> {
       // A request is never read out as money received;
       // it reads Unpaid only while it is, then its state word says what became of it. The pen
       // keeps its own node.
-      label: _semantics(l, t, hidden ? l.deskTxHiddenAmount : '${formatEpicL(l, t.amount)} EPIC', word),
+      label: _semantics(l, t, hidden ? l.deskTxHiddenAmount : epicTextL(l, t.amount), word),
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: (v) => setState(() => _within = v),
-        child: InkWell(
+        child: EInkWell(
           onTap: widget.onTap,
           onHover: (v) => setState(() => _hover = v),
           child: Container(
@@ -644,16 +701,6 @@ extension on _TxRowState {
   }
 }
 
-/// A tooltip when there is something to say, else the child alone.
-class _Tip extends StatelessWidget {
-  const _Tip({required this.message, required this.child});
-
-  final String? message;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => message == null ? child : Tooltip(message: message, child: child);
-}
 
 
 /// An invoice transaction's state in the words of Requests (the request or the invoice behind

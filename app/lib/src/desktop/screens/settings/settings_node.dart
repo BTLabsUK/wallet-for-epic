@@ -3,15 +3,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../demo_fixtures.dart';
 
 import '../../desk_l10n.dart';
 import '../../../legacy/gui_rules.dart' show isPrivateHost;
 import '../../../network.dart' show mainnetPreset;
 import '../../../settings_file/host_settings.dart' show appConfig, shippedHostSettings, hostSettings, localNodePortValues;
 import '../../../settings_file/settings_providers.dart' show writeHostSettings;
+import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/desk_node.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/node_view.dart';
+import '../../data/node_switch.dart';
 import '../../data/tor_view.dart';
 import '../../app/desk_failover.dart';
 import '../../app/tour.dart';
@@ -25,6 +28,7 @@ import 'local_node.dart';
 import 'local_node_dialogs.dart' show showReuseChainDataDialog, fallbackAskedThisSession;
 import 'own_node_panel.dart';
 import 'prefs.dart';
+import 'setting_ids.dart';
 import 'settings_frame.dart';
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../../../settings_file/status_site.dart' show statusSiteHost;
@@ -49,7 +53,8 @@ String nodeUrlOf(String typed) {
   return '${isPrivateHost(host) ? 'http' : 'https'}://$t';
 }
 
-String hostOf(String url) => url.replaceFirst(RegExp('^https?://'), '').replaceFirst(RegExp(r'/+$'), '');
+/// A node URL as the screens show it: host:port ([hostPort]).
+String hostOf(String url) => hostPort(url);
 
 /// The oldest node version the wallet works well with.
 const minNodeVersion = '3.6.0';
@@ -65,56 +70,8 @@ bool versionOld(String? v) {
   return false;
 }
 
-ETone nodeTone(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => ETone.ok,
-  ServiceHealth.checking => ETone.info,
-  ServiceHealth.slow => ETone.warn,
-  ServiceHealth.down => ETone.risk,
-  ServiceHealth.off => ETone.neutral,
-};
-
 /// The picker's footer under the node list.
 String nodeListNoteText(AppLocalizations l) => l.deskSetNodeListNote(statusSiteHost);
-
-/// Before the local node starts: what that means for this computer. True to go on.
-Future<bool> confirmLocalNode(BuildContext context) async {
-  final yes = await showEDialog<bool>(
-    context,
-    builder: (context) {
-      final ts = context.ts;
-      final l = context.l10n;
-      Widget line(String text) => Padding(
-        padding: EdgeInsets.only(bottom: Sp.x2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('•', style: ts.small),
-            SizedBox(width: Sp.x2),
-            Expanded(child: Text(text, style: ts.small)),
-          ],
-        ),
-      );
-      return EDialog(
-        title: l.deskSetNodeStartTitle,
-        description: l.deskSetNodeStartDesc,
-        icon: EIcons.server,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            line(l.deskSetNodeStartLine1),
-            line(l.deskSetNodeStartLine2),
-            line(l.deskSetNodeStartLine3),
-          ],
-        ),
-        actions: [
-          EButton(label: l.commonCancel, onPressed: () => Navigator.of(context).pop(false)),
-          EButton.primary(label: l.deskSetNodeStartButton, onPressed: () => Navigator.of(context).pop(true)),
-        ],
-      );
-    },
-  );
-  return yes ?? false;
-}
 
 /// The local node's state as the picker's This computer row says it.
 String localNodeRowText(AppLocalizations l, LocalNodeState? s) {
@@ -122,7 +79,7 @@ String localNodeRowText(AppLocalizations l, LocalNodeState? s) {
   return switch (s.phase) {
     LocalNodePhase.stopped => (s.chainDataBytes ?? 0) == 0 ? l.deskSetNodeRowNotSetUp : l.deskSetNodeRowStopped,
     LocalNodePhase.starting => l.deskSetNodeRowStarting,
-    LocalNodePhase.syncing => s.progress?.overall == null ? l.deskSetFrameNodeSyncing : l.deskSetNodeRowSyncingPct(percent(s.progress!.overall!)),
+    LocalNodePhase.syncing => s.progress?.overall == null ? l.deskSetFrameNodeSyncing : l.deskSetNodeRowSyncingPct(syncPercent(l, s.progress!.overall!)),
     LocalNodePhase.synced => l.deskSetFrameNodeSynced,
     LocalNodePhase.error => s.stalled ? l.deskSetNodeRowStalled : l.deskSetNodeRowFailed,
   };
@@ -179,11 +136,18 @@ class SettingsNodeScreen extends ConsumerStatefulWidget {
 class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
   final _panel = GlobalKey<ServerListPanelState>();
   bool _saving = false;
+  /// The node being switched to while [_saving] (its answer is checked first); null for the
+  /// local node.
+  String? _target;
   String? _error;
+  // The page asks every listed node while it is on screen ([DeskController.showNodes]).
+  late final DeskController _desk;
 
   @override
   void initState() {
     super.initState();
+    _desk = ref.read(deskProvider.notifier);
+    _desk.showNodes(true);
     final arg = widget.arg;
     if (arg == NodeDemo.builtin || arg == NodeDemo.peers) {
       Future.microtask(() {
@@ -205,6 +169,12 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
   }
 
   bool _pickFailedShown = false;
+
+  @override
+  void dispose() {
+    _desk.showNodes(false);
+    super.dispose();
+  }
 
   /// The tour's card states, through the mock node layer; any other start puts the mock's
   /// answer back (the shots run one after another).
@@ -253,7 +223,7 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
             syncStatus: 'txhashset_kernels_validation',
             progress: const SyncProgress(SyncStage.chainStateKernels, overall: 0.64, done: 3100000, total: 4800000),
             peers: 9,
-            version: '4.1.1',
+            version: demoNodeVersion,
             height: mockTip - 12340,
           )
         : null;
@@ -265,7 +235,7 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
     if (!mounted) return;
     final p = ref.read(settingsPrefsProvider);
     ref.read(settingsPrefsProvider.notifier).set(
-      p.copyWith(builtin: false, typedNode: NodeServer(url: ownDemoUrl, label: '', health: ServiceHealth.ok, latencyMs: 6, height: mockTip, version: '4.1.1', own: true), ownFallback: {...p.ownFallback}..remove(ownDemoUrl)),
+      p.copyWith(builtin: false, typedNode: NodeServer(url: ownDemoUrl, label: '', health: ServiceHealth.ok, latencyMs: 6, height: mockTip, version: demoNodeVersion, own: true), ownFallback: {...p.ownFallback}..remove(ownDemoUrl)),
     );
     if (arg == NodeDemo.ownDown) {
       ref.read(deskFailoverProvider.notifier).moved(NodeFailover(chosen: ownDemoUrl, inUse: mainnetPreset.nodeUrl, at: DateTime(2026, 10, 22, 14, 2)));
@@ -311,6 +281,7 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
       if (!mounted) return;
       setState(() {
         _saving = true;
+        _target = null;
         _error = null;
       });
       try {
@@ -346,11 +317,12 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
 
   Future<void> _useRemote(String value) async {
     final l = context.l10n;
+    final url = nodeUrlOf(value);
     setState(() {
       _saving = true;
+      _target = url;
       _error = null;
     });
-    final url = nodeUrlOf(value);
     final known = (ref.read(deskProvider).nodes ?? const <NodeServer>[]).any((n) => n.url == url);
     final r = await ref.read(deskApiProvider).checkNode(url);
     if (!mounted) return;
@@ -361,7 +333,16 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
       });
       return;
     }
-    await ref.read(deskProvider.notifier).useNode(url);
+    try {
+      await ref.read(deskProvider.notifier).useNode(url);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = deskErrorText(e, l);
+      });
+      return;
+    }
     if (!mounted) return;
     ref.read(settingsPrefsProvider.notifier).set(ref.read(settingsPrefsProvider).copyWith(builtin: false, typedNode: known ? null : r, clearTyped: known));
     setState(() => _saving = false);
@@ -369,8 +350,6 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
     final l = context.l10n;
     final st = ref.watch(deskProvider);
     final prefs = ref.watch(settingsPrefsProvider);
@@ -390,6 +369,16 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
     final chosenInfo = prefs.builtin ? null : ref.watch(deskNodeInfoProvider(chosenUrl)).value;
     final own = !prefs.builtin && shownClass(chosenUrl, chosenInfo, mine: mine).own;
     final local = ref.watch(deskLocalNodeProvider).value;
+    // A switch under way: the field names the node switched to and says what happens, from the
+    // pick on (its answer is checked first), until the wallet runs on it. The local node then
+    // stops behind it; the field says so while the node closes its files.
+    final moving = ref.watch(deskNodeSwitchProvider);
+    final switching = _saving
+        ? NodeSwitch(_target == null ? NodeSwitchStep.starting : NodeSwitchStep.connecting, url: _target)
+        : moving?.step == NodeSwitchStep.stopping
+        ? null
+        : moving;
+    final stopping = moving?.step == NodeSwitchStep.stopping && !prefs.builtin;
     final info = prefs.builtin ? null : ref.watch(deskNodeInfoProvider(current.url)).value;
     // A figure measured the other way is dropped at once (shownLatency); the node is asked
     // again the new way.
@@ -405,10 +394,12 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
     // The word and state of the head: the same the rail shows. The down demo's mock wallet
     // still reaches its node, which would keep it Synced.
     final nodeHealth = widget.arg == NodeDemo.down ? ServiceHealth.down : status.nodeHealth;
+    // An own node: the one state its panel's line shows too ([ownNodeView]), whichever node
+    // stands in for it, so the field's dot never says Synced next to Not answering (#76).
     final NodeView view = prefs.builtin
         ? localNodeView(context.l10n, local, fallbackUrl: status.node.url)
         : own
-        ? remoteNodeView(context.l10n, chosenUrl, chosenInfo, health: failover == null && nodeHealth == ServiceHealth.ok ? nodeHealth : null, mine: mine)
+        ? ownNodeView(context.l10n, chosenUrl, chosenInfo, health: nodeHealth, standIn: ref.watch(deskFailoverProvider), mine: mine)
         : remoteNodeView(context.l10n, current.url, info, health: nodeHealth, torOn: torOn);
     final down = view.state == EState.risk && !prefs.builtin && !own;
     // The Switch action's target: the healthy listed node with the lowest latency.
@@ -422,19 +413,11 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
       }
     }
 
-    final head = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(EIcons.node, size: Ctl.iconSm, color: stateColor(c, view.state)),
-        SizedBox(width: Sp.x2),
-        Text(view.word, style: ts.small.copyWith(color: stateColor(c, view.state), fontWeight: FontWeight.w600)),
-      ],
-    );
-
     return SettingsFrame(
       route: DeskRoute.settingsNode,
-      // The panel's facts, tiles, charts and peers table use a big screen's width.
-      width: SettingsWidth.wide,
+      // The same cap as the other sections; only the local or own node's panel
+      // (facts, tiles, charts and peers table) takes a big screen's width.
+      width: prefs.builtin || own ? SettingsWidth.wide : SettingsWidth.form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -447,10 +430,10 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
               id: 'node-server',
               child: ESetGroup(
               gap: false,
-              title: l.deskSetFrameNode,
-              trailing: head,
+              title: l.deskSetNodeConnection,
               rows: [
                 ESetRow(
+                  anchor: SetId.nodeServer,
                   title: l.deskSetNodeServer,
                   hint: l.deskSetNodeServerHint,
                   stacked: true,
@@ -464,23 +447,30 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                     kind: ServerKind.node,
                     label: l.deskSetNodeServer,
                     value: value,
-                    fieldText: prefs.builtin ? l.deskSetNodeLocalNode : hostOf(current.url),
+                    fieldText: switching != null
+                        ? (switching.url == null ? l.deskSetNodeLocalNode : hostOf(switching.url!))
+                        : prefs.builtin
+                        ? l.deskSetNodeLocalNode
+                        : hostOf(current.url),
                     fieldSub: prefs.builtin
                         ? localNodeRowText(l, local)
+                        : stopping
+                        ? nodeSwitchText(l, moving!)
                         : failover != null
                         ? l.deskNodeFailoverInsteadOf(nodeHost(failover.chosen))
                         : (prefs.nodeLabels[current.url] ?? current.operator),
                     tone: stateTone(view.state),
+                    state: switching != null ? EState.active : view.state,
                     servers: nodePanelRows(all, released: released, labels: prefs.nodeLabels, ownLabel: (url) {
                       final c = nodeClassOf(url, mine: prefs.mineNodes.contains(url));
                       return c.own ? ownLabel(l, c, url) : null;
                     }),
                     source: nodeSource(nodes, inUse: prefs.builtin ? null : current.url),
                     // Advanced › Built-in node; the node in use stays listed.
-                    local: DeskFeatures.builtInNode && advancedHas(ref, AdvancedFeature.builtInNode, keep: prefs.builtin) ? PanelLocalRow(value: builtinNode, stateText: localNodeRowText(l, local)) : null,
+                    local: (ref.watch(deskLevelUiProvider).builtInNode && advancedHas(ref, AdvancedFeature.builtInNode)) || prefs.builtin ? PanelLocalRow(value: builtinNode, stateText: localNodeRowText(l, local)) : null,
                     listNote: nodeListNoteText(l),
-                    busy: _saving,
-                    busyLabel: l.deskSetNodeChecking,
+                    busy: switching != null,
+                    busyLabel: switching == null ? null : nodeSwitchText(l, switching),
                     error: _error,
                     openInitially: widget.arg == NodeDemo.comboOpen,
                     demo: _panelDemo,
@@ -490,6 +480,44 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                   ),
                   ),
                 ),
+                // On by default: the one switch here that keeps the simple app working.
+                ESetRow(
+                  key: const ValueKey('adv-nodeFailover'),
+                  anchor: SetId.failover,
+                  title: l.deskSetNodeFailover,
+                  hint: l.deskSetAdvNodeFailoverHint,
+                  hintTitle: l.deskSetNodeFailover,
+                  control: ESwitch(
+                    value: st.settings.advanced.nodeFailover,
+                    semanticLabel: l.deskSetNodeFailover,
+                    onChanged: (v) => ref.read(deskProvider.notifier).saveSettings(st.settings.copyWith(advanced: st.settings.advanced.withNodeFailover(v))),
+                  ),
+                ),
+                // A listed https node the user also runs: marked as theirs, it is asked directly.
+                if (!prefs.builtin && Uri.tryParse(chosenUrl)?.scheme == 'https' && !nodeClassOf(chosenUrl).local)
+                  ESetRow(
+                    anchor: SetId.myNode,
+                    title: l.deskOwnMine,
+                    hint: l.deskOwnMineHint(statusSiteHost),
+                    hintHelp: localNodeHelp(ref),
+                    control: ESwitch(
+                      value: mine,
+                      semanticLabel: l.deskOwnMine,
+                      onChanged: (v) => p.set(prefs.copyWith(mineNodes: v ? {...prefs.mineNodes, chosenUrl} : ({...prefs.mineNodes}..remove(chosenUrl)))),
+                    ),
+                  ),
+              ],
+            ),
+            ),
+            ),
+          ),
+          // What the node says of itself: its card, or the panel of the user's own node or of
+          // the node on this computer.
+          if (!(switching != null && !prefs.builtin && !own))
+            ESetGroup(
+              key: const ValueKey('node-status'),
+              title: l.deskSetNodeStatus,
+              rows: [
                 if (own)
                   OwnNodePanel(
                     key: ValueKey('own-$chosenUrl'),
@@ -498,7 +526,8 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                     initialTab: widget.arg == NodeDemo.ownPeers ? LocalTab.peers : LocalTab.status,
                     openAccess: widget.arg == NodeDemo.ownDialog,
                   ),
-                if (!prefs.builtin && !own)
+                // While switching, the old node's status would read as the new one's.
+                if (!prefs.builtin && !own && switching == null)
                   Padding(
                     padding: EdgeInsets.fromLTRB(Sp.x5, Sp.x4, Sp.x5, Sp.x5),
                     child: NodeCard(
@@ -510,22 +539,12 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                       onSwitch: (t) => _useRemote(t.url),
                     ),
                   ),
-                // A listed https node the user also runs: marked as theirs, it is asked directly.
-                if (!prefs.builtin && Uri.tryParse(chosenUrl)?.scheme == 'https' && !nodeClassOf(chosenUrl).local)
-                  ESetRow(
-                    title: l.deskOwnMine,
-                    hint: l.deskOwnMineHint(statusSiteHost),
-                    control: ESwitch(
-                      value: mine,
-                      semanticLabel: l.deskOwnMine,
-                      onChanged: (v) => p.set(prefs.copyWith(mineNodes: v ? {...prefs.mineNodes, chosenUrl} : ({...prefs.mineNodes}..remove(chosenUrl)))),
-                    ),
-                  ),
-                if (prefs.builtin) LocalNodePanel(initialTab: widget.arg == NodeDemo.peers ? LocalTab.peers : LocalTab.status),
+                if (prefs.builtin) SetAnchor(id: SetId.localNode, child: LocalNodePanel(initialTab: widget.arg == NodeDemo.peers ? LocalTab.peers : LocalTab.status)),
                 if (prefs.builtin && DeskFeatures.nodeBackground)
                   ESetRow(
                     title: l.deskSetNodeBackground,
                     hint: l.deskSetNodeBackgroundHint,
+                    hintHelp: localNodeHelp(ref),
                     control: ESwitch(
                       value: prefs.nodeBackground,
                       semanticLabel: l.deskSetNodeBackground,
@@ -534,9 +553,6 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> {
                   ),
               ],
             ),
-            ),
-            ),
-          ),
         ],
       ),
     );

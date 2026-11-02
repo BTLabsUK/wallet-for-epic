@@ -4,6 +4,7 @@
 /// a sheet saying why not. Nothing here pays: the review and the PIN stay the only way.
 library;
 
+import '../invite_links.dart' show inviteHandler, parseInvite;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ import '../devices/device_link_code.dart';
 import '../devices/phone_devices.dart' show linkedDevicesOnProvider;
 import '../errors.dart';
 import '../l10n.dart';
-import '../pairing_providers.dart' show pairingOnProvider, pairingSupportedProvider;
+import '../pairing_providers.dart' show pairingSupportedProvider;
 import '../payment_prefs.dart';
 import '../providers.dart';
 import '../scan/scan_checks.dart';
@@ -32,10 +33,11 @@ import 'pairing/experimental_off.dart';
 /// The methods on in Settings › Transactions, which pick the address a code or a contact
 /// fills in.
 PaymentPrefs sendPayments(WidgetRef ref) =>
-    ref.read(appSettingsProvider).value?.payments ??
-    (ref.read(phonePaymentsProvider)
-        ? PaymentPrefs.phoneDefaults
-        : PaymentPrefs.defaults);
+    (ref.read(appSettingsProvider).value?.payments ??
+            (ref.read(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults))
+        // The phone sends to an http(s) address at every level, with no switch: only the
+        // network mode holds it.
+        .copyWith(linkHttp: true);
 
 /// Whether [request] carries more than its address: an amount, a note, a name, or a part that
 /// was dropped. A bare `epic:<address>` is handled as the address alone.
@@ -46,24 +48,34 @@ bool requestCarriesMore(PaymentRequest request) =>
     request.problems.isNotEmpty;
 
 /// Opens [text] from Home's scan or a link: a payment code or an address goes to Send, the
-/// rest where it belongs. [scanAgain] reopens the scanner the text came from.
+/// rest where it belongs. [scanAgain] reopens the scanner the text came from. An invite (its
+/// https link or the bare `epiccash://` one) goes to the handler its feature registered
+/// (invite_links.dart), else to today's pairing and device-link routes as the bare invite.
 Future<void> openScannedText(
   BuildContext context,
   WidgetRef ref,
   String text, {
   required CodeOrigin origin,
   Future<void> Function()? scanAgain,
-}) => isDeviceLinkText(text)
-    ? openDeviceLinkText(context, ref, text)
-    : openScannedCode(
-        context,
-        ref,
-        classifyFor(ref.read(walletServiceProvider), text),
-        origin: origin,
-        scanAgain: scanAgain,
-      );
+}) {
+  final invite = parseInvite(text);
+  if (invite != null) {
+    final handler = inviteHandler(invite.kind);
+    if (handler != null) return handler(context, invite);
+    text = invite.invite;
+  }
+  return isDeviceLinkText(text)
+      ? openDeviceLinkText(context, ref, text)
+      : openScannedCode(
+          context,
+          ref,
+          classifyFor(ref.read(walletServiceProvider), text),
+          origin: origin,
+          scanAgain: scanAgain,
+        );
+}
 
-/// A device link code from a scan or a paste: Link a device answers it, or, with Linked devices
+/// A device invite from a scan or a paste: Link a device answers it, or, with Linked devices
 /// turned off, a sheet says it is experimental and where to turn it on.
 Future<void> openDeviceLinkText(BuildContext context, WidgetRef ref, String text) async {
   if (!ref.read(linkedDevicesOnProvider)) return showExperimentalOffSheet(context, ref, devices: true);
@@ -100,9 +112,6 @@ Future<void> openScannedCode(
       }
     case SlateText(:final text):
       await _showSlateText(context, text);
-    // Pairing off (Settings › Advanced): it is experimental, and where to turn it on.
-    case PairingLink() when !ref.read(pairingOnProvider):
-      await showExperimentalOffSheet(context, ref);
     case PairingLink(:final text) when ref.read(pairingSupportedProvider):
       await openPairingLink(context, ref, text, byCamera: origin == CodeOrigin.qr);
     case PairingLink(:final text):
@@ -119,6 +128,9 @@ Future<void> openScannedCode(
         primary: _primaryLabel(context, scanAgain),
       );
       if (again && scanAgain != null) await scanAgain();
+    // Never shown: one line that it is a recovery phrase.
+    case RecoveryPhraseCode():
+      await showRecoveryPhraseFound(context, pasted: origin == CodeOrigin.paste);
     case UnknownCode(:final text) when isDeviceLinkText(text):
       await openDeviceLinkText(context, ref, text);
     case UnknownCode():

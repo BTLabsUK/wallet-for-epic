@@ -35,7 +35,7 @@ import 'ui/status.dart' show NodeState;
 Duration get _afterShown => nodeFailoverAfter - statusSettle;
 
 /// How often a move held back (a payment being sent, nothing working) is tried again while the
-/// node still does not answer.
+/// node still does not answer; with nothing working, longer each time ([failoverRetryAfter]).
 Duration get nodeFailoverRetry => appConfig.nodeFailoverAfter;
 
 /// The move node failover made for this session, or null on the chosen node. Screens watch
@@ -78,35 +78,91 @@ class NodeFailoverWatch extends Notifier<void> {
   /// A move is running: a second one waits for the next offline.
   bool _moving = false;
 
+  /// Tries in a row that found no other node answering.
+  int _failed = 0;
+
+  /// The app is on screen (`app.dart` says when it is not): no node is asked meanwhile.
+  bool _onScreen = true;
+
+  /// Counts the builds. The notifier lives on across rebuilds, so `ref.mounted` stays true
+  /// after a new wallet replaced a build; [_current] tells whether one is still the newest.
+  int _build = 0;
+
+  bool _current(int gen) => gen == _build && ref.mounted;
+
   @override
   void build() {
     // A new wallet starts over.
     ref.watch(sessionProvider);
+    ++_build;
+    _failed = 0;
+    _answered = false;
     ref.onDispose(() {
       _timer?.cancel();
       _timer = null;
     });
     ref.listen(walletStatusProvider.select((s) => s.node.state), (_, node) => _follow(node));
+    // A node already answering when this build began has answered.
+    final now = ref.read(walletStatusProvider).node;
+    _answered = now.state == NodeState.online || now.state == NodeState.syncing || now.tip != null;
+    final network = ref.watch(networkChangesProvider).listen((available) {
+      if (available) _startOver();
+    });
+    ref.onDispose(network.cancel);
   }
+
+  bool get _offline => ref.read(walletStatusProvider).node.state == NodeState.offline;
+
+  /// The node answered since this wallet opened. One that never did (a name this network
+  /// filters) is left as soon as it reads offline: no silence to wait out.
+  bool _answered = false;
 
   void _follow(NodeState node) {
     if (node != NodeState.offline) {
+      if (node == NodeState.online || node == NodeState.syncing) _answered = true;
+      _failed = 0;
       _timer?.cancel();
       _timer = null;
       return;
     }
-    _timer ??= Timer(_afterShown, _fire);
+    // Offline with a tip (balances it could not check) is a node that answers.
+    if (ref.read(walletStatusProvider).node.tip != null) _answered = true;
+    if (_onScreen) _timer ??= Timer(_answered ? _afterShown : Duration.zero, _fire);
   }
 
   void _fire() {
     _timer = null;
-    if (!ref.mounted) return;
+    if (!ref.mounted || !_onScreen) return;
+    final gen = _build;
     unawaited(_tryMove().then((tryAgain) {
-      if (!tryAgain || !ref.mounted) return;
-      if (ref.read(walletStatusProvider).node.state == NodeState.offline) {
-        _timer ??= Timer(nodeFailoverRetry, _fire);
-      }
+      if (!tryAgain || !_current(gen) || !_onScreen) return;
+      if (_offline) _timer ??= Timer(failoverRetryAfter(_failed, nodeFailoverRetry), _fire);
     }));
+  }
+
+  /// A new network: a retry that waits longer than the first comes at the first wait again.
+  /// The first move keeps its time.
+  void _startOver() {
+    if (_failed == 0) return;
+    _failed = 0;
+    if (!_onScreen || _moving) return;
+    _timer?.cancel();
+    _timer = _offline ? Timer(nodeFailoverRetry, _fire) : null;
+  }
+
+  /// The app left the screen: nothing is asked until it is back.
+  void paused() {
+    _onScreen = false;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Back on screen: a node still not answering is tried again after the first wait.
+  void resumed() {
+    _onScreen = true;
+    _failed = 0;
+    if (!ref.mounted || _moving) return;
+    if (_offline) _timer ??= Timer(nodeFailoverRetry, _fire);
   }
 
   /// One try: true when it should be tried again while the node stays offline.
@@ -114,6 +170,7 @@ class NodeFailoverWatch extends Notifier<void> {
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null || _moving) return false;
+    final gen = _build;
     final settings = ref.read(appSettingsProvider).value;
     final mode = ref.read(networkModeProvider);
     final tor = ref.exists(phoneTorProvider) ? phoneTorState(ref.read(phoneTorProvider)) : TorState.off;
@@ -125,17 +182,19 @@ class NodeFailoverWatch extends Notifier<void> {
       busy: ref.read(autoLockHoldProvider) > 0,
     );
     if (hold != null) {
+      // Nothing is asked while held: the next try comes at the first wait.
+      _failed = 0;
       if (hold != FailoverHold.off) logInfo('network', 'node failover held: ${hold.name}');
       return hold == FailoverHold.busy || hold == FailoverHold.waitingForTor;
     }
     _moving = true;
     try {
       final choice = await ref.read(networkChoiceProvider.future);
-      if (!ref.mounted) return false;
+      if (!_current(gen)) return false;
       final chosen = ref.read(nodeFailoverProvider)?.chosen ?? choice.nodeUrl;
       final list = await ref.read(serverListProvider((ServerKind.node, config.chain)).future);
       final listed = await _monitor(choice.preset);
-      if (!ref.mounted) return false;
+      if (!_current(gen)) return false;
       final onions = onionLookupOf(ref.read(onionDirectoryProvider));
       final candidates = failoverCandidates(
         entries: list.entries,
@@ -150,12 +209,12 @@ class NodeFailoverWatch extends Notifier<void> {
         },
       );
       for (final url in candidates) {
-        if (!ref.mounted || ref.read(sessionProvider) != session) return false;
+        if (!_current(gen) || ref.read(sessionProvider) != session) return false;
         // Still not answering, and nothing being sent: a payment going out waits for no move.
         if (ref.read(walletStatusProvider).node.state != NodeState.offline) return false;
         if (ref.read(autoLockHoldProvider) > 0) return true;
         if (!await _answers(session, config, url)) continue;
-        if (!ref.mounted || ref.read(autoLockHoldProvider) > 0) return ref.mounted;
+        if (!_current(gen) || ref.read(autoLockHoldProvider) > 0) return _current(gen);
         try {
           if (!await switchNodeForSession(ref, url)) return false;
         } on Object catch (e) {
@@ -166,6 +225,7 @@ class NodeFailoverWatch extends Notifier<void> {
         return false;
       }
       logInfo('network', 'node failover: no other node answers; staying');
+      _failed++;
       return true;
     } finally {
       _moving = false;

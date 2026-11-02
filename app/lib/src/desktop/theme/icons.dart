@@ -36,7 +36,12 @@ abstract final class EIcons {
   static const chevronRight = Icons.chevron_right;
   static const chevronDown = Icons.expand_more;
   static const chevronLeft = Icons.chevron_left;
+  static const unfoldMore = Icons.unfold_more;
+  static const unfoldLess = Icons.unfold_less;
+  static const donate = Icons.volunteer_activism_outlined;
   static const arrowLeft = Icons.arrow_back;
+  static const arrowUp = Icons.arrow_upward;
+  static const arrowDown = Icons.arrow_downward;
   static const search = Icons.search;
   static const file = MethodIcons.file;
   static const fileUp = Icons.upload_file_outlined;
@@ -57,6 +62,8 @@ abstract final class EIcons {
   static const plus = Icons.add;
   static const external = Icons.open_in_new;
   static const shield = Icons.shield_outlined;
+  // Network & privacy: the phone's hub glyph for the same page (settingsSectionIcon).
+  static const network = Icons.hub_outlined;
   static const key = Icons.key_outlined;
   static const cancel = Icons.block;
   static const clock = Icons.schedule;

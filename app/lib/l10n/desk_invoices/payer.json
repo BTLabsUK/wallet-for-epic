@@ -181,7 +181,7 @@
   "@deskInvPayerNodeDownTitle": {
     "description": "Reason Approve is disabled: the wallet's node cannot be reached."
   },
-  "deskInvPayerNodeDownText": "The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.",
+  "deskInvPayerNodeDownText": "The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.",
   "@deskInvPayerNodeDownText": {
     "description": "Text under the node-down reason. The wallet never switches node by itself."
   },
@@ -261,7 +261,7 @@
   "@deskInvPayerNotDeliveredToast": {
     "description": "Toast after Approve when the relay did not take the payment."
   },
-  "deskInvPayerNotDeliveredToastText": "The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.",
+  "deskInvPayerNotDeliveredToastText": "The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.",
   "@deskInvPayerNotDeliveredToastText": {
     "description": "Toast text after Approve when the relay did not take the payment."
   },
@@ -277,9 +277,9 @@
   "@deskInvPayerCancelTitle": {
     "description": "Title of the cancel payment dialog."
   },
-  "deskInvPayerCancelText": "Cancelling frees the coins here. The service still holds your signed payment, so it could still complete until these coins are spent again.",
+  "deskInvPayerCancelText": "The other side can still finish this payment.",
   "@deskInvPayerCancelText": {
-    "description": "Cancel payment dialog text (decision): cancelling is local; the signed payment can still complete."
+    "description": "Cancel payment dialog text: the service holds the signed payment. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine)."
   },
   "deskInvPayerCancelWho": "{amount} EPIC to {service}",
   "@deskInvPayerCancelWho": {
@@ -317,21 +317,13 @@
   "@deskInvPayerDeclined": {
     "description": "Toast after the user declined an invoice; it leaves To pay at once."
   },
-  "deskInvPayerSpendToSelf": "Send them back to this wallet now",
-  "@deskInvPayerSpendToSelf": {
-    "description": "Checkbox on the Cancel payment confirm (decision): after the cancel, move the unlocked coins to this wallet itself."
-  },
-  "deskInvPayerSpendToSelfHelp": "Makes the cancel final: the service’s signed copy can no longer complete. Costs a network fee.",
-  "@deskInvPayerSpendToSelfHelp": {
-    "description": "Help under the Spend them to myself now checkbox."
-  },
-  "deskInvPayerSpentText": "The coins are unlocked and moved within this wallet. The cancel is final.",
+  "deskInvPayerSpentText": "The coins are on their way back to this wallet.",
   "@deskInvPayerSpentText": {
-    "description": "Toast text after a cancel whose coins were spent to the wallet itself."
+    "description": "Toast text after a cancel whose coins were spent back to the wallet itself."
   },
-  "deskInvPayerSpendFailedText": "The coins are unlocked, but moving them did not work. The cancel is not final yet.",
+  "deskInvPayerSpendFailedText": "The coins could not be moved back yet. The wallet tries again while it is open; until then the payment may still finish.",
   "@deskInvPayerSpendFailedText": {
-    "description": "Toast text after a cancel whose spend to the wallet itself failed."
+    "description": "Toast text after a cancel whose spend back to the wallet itself failed; the wallet retries while it is open."
   },
   "deskInvPayerLocked": "This invoice cannot be paid: it is locked until a later block. Nothing was paid.",
   "@deskInvPayerLocked": {

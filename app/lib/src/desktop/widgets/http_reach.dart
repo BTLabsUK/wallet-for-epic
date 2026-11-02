@@ -12,6 +12,17 @@ import '../desk_l10n.dart';
 import '../data/http_address.dart' show HttpReach, WebReachProbe;
 import 'kit.dart';
 
+/// The last answer the reach notice got, for the rail's HTTP row; null until one comes in.
+/// The rail only reads it: no check of its own.
+class DeskLastHttpReach extends Notifier<HttpReach?> {
+  @override
+  HttpReach? build() => null;
+
+  void set(HttpReach? r) => state = r;
+}
+
+final deskLastHttpReachProvider = NotifierProvider<DeskLastHttpReach, HttpReach?>(DeskLastHttpReach.new);
+
 /// The check's notice: checking, reachable, not reachable (forward the port), or could not
 /// tell. Asked on open, every minute (a network change shows within one; the answer is kept 2
 /// minutes) and on Check. [onChanged] gets each answer, for the address above it.
@@ -55,6 +66,7 @@ class _HttpReachNoticeState extends ConsumerState<HttpReachNotice> {
       _reach = r;
       _checking = false;
     });
+    ref.read(deskLastHttpReachProvider.notifier).set(r);
     widget.onChanged?.call(r);
   }
 
@@ -106,6 +118,25 @@ class _HttpReachNoticeState extends ConsumerState<HttpReachNotice> {
         lan == null ? l.deskKitReachOpenText('${r.port}') : l.deskKitReachOpenTextLan('${r.port}', lan),
       ),
     };
-    return ENotice(key: const ValueKey('http-reach'), tone: tone, title: title, text: text, actions: [check]);
+    return ENotice(key: const ValueKey('http-reach'), tone: tone, title: title, text: text, textSpan: _unbrokenAddress(text, lan), actions: [check]);
   }
+}
+
+/// [text] with [address] in it kept on one line (an ellipsis when even a line is too short):
+/// never "http://" at a line's end and the rest on the next. Copied as it reads. Null when
+/// [text] does not hold [address].
+InlineSpan? _unbrokenAddress(String text, String? address) {
+  final at = address == null ? -1 : text.indexOf(address);
+  if (at < 0) return null;
+  return TextSpan(
+    children: [
+      TextSpan(text: text.substring(0, at)),
+      WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: Text(address!, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+      ),
+      TextSpan(text: text.substring(at + address.length)),
+    ],
+  );
 }

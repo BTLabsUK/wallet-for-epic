@@ -22,8 +22,8 @@ import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSetti
 
 /// Newer than any version this app will carry.
 const _next = '99.1.0';
-const _linuxName = 'EpicCashDesktop-$_next-x86_64.AppImage';
-const _winName = 'epic-cash-desktop-$_next-windows-x64-setup.exe';
+const _linuxName = 'bt-wallet-$_next-linux-x86_64.AppImage';
+const _winName = 'bt-wallet-$_next-windows-x64-setup.exe';
 
 /// A release file's bytes: big enough for several chunks.
 final _bytes = List<int>.generate(300000, (i) => (i * 31 + 7) & 0xff);
@@ -346,7 +346,7 @@ Future<void> main(List<String> a) async {
       return c;
     }
 
-    // The three sources (updateManifestSources): BT Labs' own server, the GitLab copy, GitHub Pages.
+    // The three sources (updateManifestSources): BT Labs' own server, the GitLab copy, the GitHub release.
     final ours = updateManifestSources[0], gitlab = updateManifestSources[1], github = updateManifestSources[2];
     Future<String> Function() offering(String version, int serial) =>
         () => signedUpdate(testUpdatePayload(serial: serial, desktop: _desktop(version: version)));
@@ -387,13 +387,13 @@ Future<void> main(List<String> a) async {
       }
     });
 
-    test('GitLab private (a sign-in page) and GitHub Pages hidden: our server\'s manifest is used', () async {
+    test('GitLab private (a sign-in page) and no GitHub release yet: our server\'s manifest is used', () async {
       final c = make(statusAt: {github: 404}, bodyAt: {gitlab: () async => '<!DOCTYPE html><html>Sign in</html>'});
       await c.read(deskUpdateProvider.notifier).check();
       expect(c.read(deskUpdateProvider).phase, DeskUpdatePhase.available);
     });
 
-    test('only GitHub Pages answers: its manifest is used; every source down: the check failed', () async {
+    test('only the GitHub release answers: its manifest is used; every source down: the check failed', () async {
       final c = make(statusAt: {ours: 503, gitlab: 503});
       await c.read(deskUpdateProvider.notifier).check();
       expect(c.read(deskUpdateProvider).phase, DeskUpdatePhase.available);
@@ -671,11 +671,11 @@ Future<void> main(List<String> a) async {
       const installed = r'C:\Users\tester\Apps\EpicWallet';
       WindowsSetupApplier at(String exe, {String? registry}) =>
           WindowsSetupApplier(exe: exe, home: r'C:\Users\tester', installedAt: () async => registry);
-      expect(await at('$installed\\epic_wallet.exe').canApply(), isTrue, reason: 'the default folder');
-      expect(await at(r'c:\users\tester\apps\epicwallet\epic_wallet.exe').canApply(), isTrue, reason: 'case does not matter');
-      expect(await at(r'C:\Users\tester\code\build\runner\Release\epic_wallet.exe').canApply(), isFalse, reason: 'a build elsewhere');
-      expect(await at(r'D:\Wallet\epic_wallet.exe', registry: r'D:\Wallet\').canApply(), isTrue, reason: 'the folder Setup was told');
-      expect(await at('$installed\\epic_wallet.exe', registry: r'D:\Wallet').canApply(), isFalse);
+      expect(await at('$installed\\btwallet.exe').canApply(), isTrue, reason: 'the default folder');
+      expect(await at(r'c:\users\tester\apps\epicwallet\btwallet.exe').canApply(), isTrue, reason: 'case does not matter');
+      expect(await at(r'C:\Users\tester\code\build\runner\Release\btwallet.exe').canApply(), isFalse, reason: 'a build elsewhere');
+      expect(await at(r'D:\Wallet\btwallet.exe', registry: r'D:\Wallet\').canApply(), isTrue, reason: 'the folder Setup was told');
+      expect(await at('$installed\\btwallet.exe', registry: r'D:\Wallet').canApply(), isFalse);
     });
 
     test('the installer script waits for the app and opens it again for that run only', () {
@@ -707,8 +707,35 @@ Future<void> main(List<String> a) async {
       expect(iss, contains('Type: files; Name: "{app}\\$deskSetupMarkName"'), reason: 'the uninstaller removes a mark left behind');
       final files = iss.split('\n').where((l) => l.startsWith('Source: "{#SourceDir}')).toList();
       expect(files, hasLength(4));
-      expect(files[0], contains(r'Excludes: "*.lib,*.exp,*.pdb,*.ilk,\lepic_ffi.dll,\data\app.so,\epic_wallet.exe"'));
-      expect(files.skip(1).map((l) => l.split('"')[1]), [r'{#SourceDir}\lepic_ffi.dll', r'{#SourceDir}\data\app.so', r'{#SourceDir}\epic_wallet.exe']);
+      expect(files[0], contains(r'Excludes: "*.lib,*.exp,*.pdb,*.ilk,\lepic_ffi.dll,\data\app.so,\{#AppExe}"'));
+      expect(files.skip(1).map((l) => l.split('"')[1]), [r'{#SourceDir}\lepic_ffi.dll', r'{#SourceDir}\data\app.so', r'{#SourceDir}\{#AppExe}']);
+    });
+
+    test('an update over 26.10.24 opens btwallet.exe and takes epic_wallet.exe out once the files are in', () {
+      final iss = File('windows/installer/epic_wallet.iss').readAsStringSync();
+      expect(File('windows/CMakeLists.txt').readAsStringSync(), contains('set(BINARY_NAME "btwallet")'));
+      expect(iss, contains('#define AppExe "btwallet.exe"'));
+      expect(iss, contains('#define OldAppExe "epic_wallet.exe"'));
+      expect(iss, contains('#define AppTitle "BT Wallet"'));
+      expect(iss, contains('AppName={#AppTitle}'));
+      expect(iss, contains('UninstallDisplayName={#AppTitle}'));
+      expect(iss, contains('AppId={{8810835E-6EE5-4989-AE20-C0D60E23800E}'), reason: 'the same install, not one beside it');
+      expect(iss, contains(r'DefaultDirName={%USERPROFILE}\Apps\EpicWallet'));
+      expect(iss, contains(r'Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait; Check: FromApp'));
+      expect(iss, contains(r'Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\{#AppExe}"'));
+      // Not in [InstallDelete]: a Setup stopped part way must leave the old app openable.
+      final install = iss.substring(iss.indexOf('\n[InstallDelete]'), iss.indexOf('\n[UninstallDelete]'));
+      expect(install, isNot(contains('{#OldAppExe}')));
+      final steps = iss.substring(iss.indexOf('procedure CurStepChanged'));
+      expect(steps.indexOf('RemoveOldName;'), greaterThan(steps.indexOf('CurStep = ssPostInstall')));
+      final remove = iss.substring(iss.indexOf('procedure RemoveOldName;'));
+      expect(remove, contains(r"ExpandConstant('{app}\{#OldAppExe}')"));
+      expect(remove, contains(r"ExpandConstant('{userprograms}\' + OldLinkName)"));
+      expect(remove.indexOf('RepointPins;'), lessThan(remove.indexOf('DeleteFile(F)')));
+      expect(iss, contains("OldLinkName = 'Epic Cash Desktop.lnk';"));
+      // A failed update started by 26.10.24's app opens whichever exe is there.
+      final deinit = iss.substring(iss.indexOf('procedure DeinitializeSetup'));
+      expect(deinit, contains(r"Exe := ExpandConstant('{app}\{#OldAppExe}');"));
     });
   });
 
@@ -799,8 +826,10 @@ Future<void> main(List<String> a) async {
     // The helper writes the real download address, which is the shipped one.
     hostSettings = shippedSettings();
     final dir = await tmp.createTemp('release');
-    File('${dir.path}/epic-cash-desktop-$_next-windows-x64-setup.exe').writeAsBytesSync(_bytes);
-    File('${dir.path}/EpicCashDesktop-$_next-x86_64.AppImage').writeAsBytesSync(_bytes.sublist(1));
+    // With Tor by the bt-wallet names; without, by the names before them (a folder of an earlier
+    // build): the helper reads both.
+    File('${dir.path}/bt-wallet-$_next-windows-x64-setup.exe').writeAsBytesSync(_bytes);
+    File('${dir.path}/bt-wallet-$_next-linux-x86_64.AppImage').writeAsBytesSync(_bytes.sublist(1));
     File('${dir.path}/epic-cash-desktop-$_next-notor-windows-x64-setup.exe').writeAsBytesSync(_bytes.sublist(2));
     File('${dir.path}/EpicCashDesktop-$_next-notor-x86_64.AppImage').writeAsBytesSync(_bytes.sublist(3));
     File('${dir.path}/EpicCashDesktop-$_next-notor-macos.dmg').writeAsBytesSync(_bytes.sublist(4));
@@ -820,7 +849,8 @@ Future<void> main(List<String> a) async {
     final d = m.desktop!;
     expect(d.forSystem('windows')!.file!.sha256, _sha);
     expect(d.forSystem('linux')!.file!.size, _bytes.length - 1);
-    expect(d.forSystem('linux')!.file!.url.toString(), '${walletUpdateDownloads}EpicCashDesktop-$_next-x86_64.AppImage');
+    expect(d.forSystem('linux')!.file!.url.toString(), '${walletUpdateDownloads}bt-wallet-$_next-linux-x86_64.AppImage');
+    expect(d.forSystem('windows')!.file!.url.pathSegments.last, 'bt-wallet-$_next-windows-x64-setup.exe');
     expect(d.forSystem('macos'), isNull, reason: 'no dmg with Tor in this folder');
     final n = m.release(tor: false)!.desktop!;
     expect(n.forSystem('windows')!.file!.size, _bytes.length - 2);
@@ -830,6 +860,20 @@ Future<void> main(List<String> a) async {
     File('${dir.path}/EpicCashDesktop-$_next-notor-x86_64.AppImage').deleteSync();
     final missing = await Process.run('tool/desktop_update_entry.sh', [_next, dir.path]);
     expect(missing.exitCode, isNot(0));
-    expect('${missing.stderr}', contains('notor-x86_64.AppImage'));
+    expect('${missing.stderr}', contains('notor-linux-x86_64.AppImage'));
+    // A release that leaves a system out keeps that system's live entry unchanged
+    // (WFE_DESKTOP_KEEP, written by tools/rellib/steps/desktop_keep.py).
+    final kept = _entry('EpicCashDesktop-26.10.1-notor-x86_64.AppImage', version: '26.10.1');
+    final keep = File('${dir.path}/keep.json')
+      ..writeAsStringSync(jsonEncode({
+        'desktop': <String, Object?>{},
+        'notor': {'desktop': {'linux': kept}},
+      }));
+    final carried = await Process.run('tool/desktop_update_entry.sh', [_next, dir.path],
+        environment: {'WFE_DESKTOP_KEEP': keep.path});
+    expect(carried.exitCode, 0, reason: '${carried.stderr}');
+    final cb = jsonDecode(carried.stdout as String) as Map<String, dynamic>;
+    expect((cb['notor'] as Map)['desktop']['linux'], kept);
+    expect((cb['desktop'] as Map)['linux']['version'], _next, reason: "this release's own file wins");
   });
 }

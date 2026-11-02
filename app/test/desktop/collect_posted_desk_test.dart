@@ -107,6 +107,8 @@ class _Wallet implements lepic.EpicWallet {
       label: '',
       claimedName: 'Floo C',
       state: lepic.PairingState.verified,
+      status: lepic.PairingStatus.verified,
+      peerFeatures: 0,
       sas: const [],
       allowInvoices: false,
       seal: lepic.SealState.on_,
@@ -128,7 +130,7 @@ class _Wallet implements lepic.EpicWallet {
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
     List<String>? only,
-  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: []);
+  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
 
   @override
   Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
@@ -179,9 +181,7 @@ void main() {
       secrets: MemorySecretStore(),
       filesDir: () async => support,
       nodePoll: const Duration(hours: 1),
-      invoicesEvery: const Duration(hours: 1),
       paymentsEvery: const Duration(hours: 1),
-      invoiceFocus: false,
     );
     await wallet.createWallet(name: 'Main', password: _password);
     expect(await wallet.unlock(_password), isTrue);
@@ -210,7 +210,9 @@ void main() {
     // Read between LEPIC's "finalized" and its post, as the listener's event makes it.
     lepicWallet.status = lepic.TxStatus.finalized;
     await wallet.syncNow().catchError((Object _) {});
-    expect((await send()).notPosted, isTrue);
+    // Its post may still succeed: posting, not Not posted.
+    final during = await send();
+    expect((during.notPosted, during.posting), (false, true));
     // Posted; the collect says the payment is finalized.
     lepicWallet.status = lepic.TxStatus.posted;
     lepicWallet.events$.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.contactPaymentFinalized, txId: 7, slateId: _slate, contactId: _pairing));

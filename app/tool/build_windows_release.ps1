@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Builds the Windows installer, epic-cash-desktop-<version>[-notor]-windows-x64-setup.exe, in one go. Run in
+# Builds the Windows installer, bt-wallet-<version>[-notor]-windows-x64-setup.exe, in one go. Run in
 # PowerShell 7 (pwsh -NoProfile -File) on Windows, in a session without a window: nothing is started.
-# -Dist msstore builds the Microsoft Store package instead, epic-cash-desktop-<version>-msstore-x64.msix
+# -Dist msstore builds the Microsoft Store package instead, bt-wallet-<version>-msstore-windows-x64.msix
 # (https://docs.btlabs.uk/developers/build/variants/): no in-app updater, no Inno Setup, an unsigned MSIX that the Store signs.
 #
 # Needs what build_windows.ps1 needs (Flutter, rustup, VS 2022 Build Tools, CMake, Git) plus
@@ -15,7 +15,7 @@
 # Steps: LEPIC and lepic-flutter at the pins -> lepic_ffi.dll with a static CRT (RUSTFLAGS
 # crt-static), built from LEPIC into lepic-flutter\native ->
 # flutter build windows --release (version from pubspec.yaml) -> checks (VersionInfo, storage
-# prefix) -> VC runtime DLLs next to epic_wallet.exe -> Authenticode signature on epic_wallet.exe
+# prefix) -> VC runtime DLLs next to btwallet.exe -> Authenticode signature on btwallet.exe
 # -> Inno Setup -> signature on the installer -> .exe and .exe.sha256 in -OutDir.
 #
 # Signing: the code-signing certificate stays in the signing machine's certificate store, never in
@@ -30,10 +30,10 @@ param(
     [string]$OutDir,
     [string]$Flutter = "$env:USERPROFILE\flutter\bin",
     [string]$Iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
-    # The built-in node's epic.exe (optional), bundled as bin\epic.exe next to epic_wallet.exe.
+    # The built-in node's epic.exe (optional), bundled as bin\epic.exe next to btwallet.exe.
     [string]$NodeBin,
     # The Tor bundle from tools/fetch-tor.sh win (tor.exe, LICENSE.tor.txt, VERSION), bundled as
-    # bin\tor-bundle next to epic_wallet.exe. Without it the app shows Tor as not included.
+    # bin\tor-bundle next to btwallet.exe. Without it the app shows Tor as not included.
     [string]$TorBundle,
     # The build without Tor (https://docs.btlabs.uk/developers/build/variants/): --dart-define=WFE_TOR=false, LEPIC without
     # its tor feature, no Tor bundle (-TorBundle is refused), -notor in the installer's name.
@@ -53,7 +53,7 @@ param(
     # The MSIX identity, as Partner Center shows it under Product management > Product identity.
     # The defaults are placeholders: the Store refuses a package whose identity is not the one it
     # gave the app. A test build signed with a test certificate names that certificate's subject.
-    [string]$MsixName = 'BTLabs.EpicCashDesktop',
+    [string]$MsixName = 'BTLabs.BTWallet',
     [string]$MsixPublisher = 'CN=00000000-0000-0000-0000-000000000000',
     [string]$MsixPublisherDisplayName = 'BT Labs'
 )
@@ -103,6 +103,16 @@ function Step($m) { Write-Output "`n== $m" }
 Step 'LEPIC'
 $rev = (Get-Content (Join-Path $Source 'tools\lepic.rev') -Raw).Trim()
 $clone = Join-Path $app 'third_party\lepic'
+# No -LepicCache: reuse the newest earlier build folder beside this one (…\wfe-rel\*\src) whose
+# LEPIC is at the same pin and has a cargo target, so an unchanged LEPIC is not compiled again.
+if (-not $LepicCache -and -not (Test-Path $clone)) {
+    $builds = Split-Path (Split-Path (Resolve-Path $Source))
+    $LepicCache = Get-ChildItem $builds -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'src\app\third_party\lepic' } |
+        Where-Object { (Test-Path "$_\target") -and ((git -C $_ rev-parse HEAD 2>$null) -eq $rev) } |
+        Sort-Object { (Get-Item "$_\target").LastWriteTime } -Descending | Select-Object -First 1
+    if ($LepicCache) { Write-Output "LEPIC cache: $LepicCache" }
+}
 if ($LepicCache -and -not (Test-Path $clone)) {
     New-Item -ItemType Directory -Force (Split-Path $clone) | Out-Null
     robocopy $LepicCache $clone /E /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -178,18 +188,18 @@ flutter build windows --release --target lib/main_desktop.dart --build-name $nam
 if ($LASTEXITCODE) { throw 'flutter build windows failed' }
 $rel = Join-Path $app 'build\windows\x64\runner\Release'
 # A failed configure leaves only the exe here (install prefix pointed elsewhere): refuse that.
-foreach ($f in 'epic_wallet.exe', 'flutter_windows.dll', 'lepic_ffi.dll', 'data\icudtl.dat', 'flutter_secure_storage_windows_plugin.dll') {
+foreach ($f in 'btwallet.exe', 'flutter_windows.dll', 'lepic_ffi.dll', 'data\icudtl.dat', 'flutter_secure_storage_windows_plugin.dll') {
     if (-not (Test-Path "$rel\$f")) { throw "$rel\$f is missing. Delete build\windows and build again." }
 }
 
 Step 'checks'
-$info = (Get-Item "$rel\epic_wallet.exe").VersionInfo
+$info = (Get-Item "$rel\btwallet.exe").VersionInfo
 Write-Output "ProductName=$($info.ProductName) CompanyName=$($info.CompanyName) ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
-if ($info.ProductName -ne 'Epic Cash Desktop' -or $info.CompanyName -ne 'BT Labs' -or $info.ProductVersion -ne $name) {
-    throw 'epic_wallet.exe VersionInfo is not Epic Cash Desktop / BT Labs / version'
+if ($info.ProductName -ne 'BT Wallet' -or $info.CompanyName -ne 'BT Labs' -or $info.ProductVersion -ne $name) {
+    throw 'btwallet.exe VersionInfo is not BT Wallet / BT Labs / version'
 }
 $numbers = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
-if ($numbers -ne $fileVersion) { throw "epic_wallet.exe file version is $numbers, not $fileVersion" }
+if ($numbers -ne $fileVersion) { throw "btwallet.exe file version is $numbers, not $fileVersion" }
 $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$rel\flutter_secure_storage_windows_plugin.dll"))
 if (-not $text.Contains('EpicWallet_VGhp')) { throw 'secure-storage prefix EpicWallet_ missing' }
 if ($text.Contains('epic_wallet_VGhp') -or $text.Contains('epic_wallet_lepic_VGhp') -or $text.Contains('epic_wallet_desktop_ui_VGhp')) {
@@ -225,7 +235,7 @@ if ($TorBundle) {
 
 # --- signature on the app, then the installer that carries it
 Step 'Authenticode'
-Sign-File "$rel\epic_wallet.exe"
+Sign-File "$rel\btwallet.exe"
 
 # --- the Microsoft Store package: the Release folder as it is, with the manifest and the logos
 if ($Dist -eq 'msstore') {
@@ -253,10 +263,10 @@ if ($Dist -eq 'msstore') {
     if ($LASTEXITCODE) { throw 'makepri createconfig failed' }
     & "$kit\makepri.exe" new /pr "$stage\pri" /cf "$stage\priconfig.xml" /mn "$stage\pri\AppxManifest.xml" /of "$layout\resources.pri" /o | Out-Null
     if ($LASTEXITCODE) { throw 'makepri new failed' }
-    foreach ($f in 'epic_wallet.exe', 'lepic_ffi.dll', 'bin\epic.exe', 'bin\tor-bundle\tor.exe', 'resources.pri') {
+    foreach ($f in 'btwallet.exe', 'lepic_ffi.dll', 'bin\epic.exe', 'bin\tor-bundle\tor.exe', 'resources.pri') {
         if (-not (Test-Path "$layout\$f")) { throw "the package would miss $f (pass -NodeBin and -TorBundle)" }
     }
-    $msix = Join-Path $OutDir "epic-cash-desktop-$name-msstore-x64.msix"
+    $msix = Join-Path $OutDir "bt-wallet-$name-msstore-windows-x64.msix"
     & "$kit\makeappx.exe" pack /d $layout /p $msix /o /h SHA256
     if ($LASTEXITCODE) { throw 'makeappx pack failed' }
     $hash = (Get-FileHash $msix -Algorithm SHA256).Hash.ToLower()
@@ -270,7 +280,7 @@ Step 'Inno Setup'
 $iss = Join-Path $app 'windows\installer\epic_wallet.iss'
 & $Iscc /Qp "/DSourceDir=$rel" "/DOutputDir=$OutDir" "/DAppVersion=$name" "/DVariant=$variant" $iss
 if ($LASTEXITCODE) { throw 'ISCC failed' }
-$setup = Join-Path $OutDir "epic-cash-desktop-$name$variant-windows-x64-setup.exe"
+$setup = Join-Path $OutDir "bt-wallet-$name$variant-windows-x64-setup.exe"
 # Inno Setup pads the string FileVersion with spaces (and a NUL): compare the trimmed text.
 $setupVersion = ((Get-Item $setup).VersionInfo.FileVersion -replace '[\s\x00]', '')
 if ($setupVersion -ne $fileVersion) { throw "the installer's file version is $setupVersion, not $fileVersion" }

@@ -6,6 +6,8 @@
 /// finishes it.
 library;
 
+import 'app_dialog.dart';
+import 'phone_sheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,8 +36,7 @@ import 'pairing/pairing_parts.dart';
 import 'request_qr_screen.dart' show RequestQrScreen;
 import 'scan_screen.dart' show offersQrPayment;
 import 'slate_file_screen.dart' show SlateFileResult;
-import 'send_screen.dart'
-    show Utf8LengthLimiter, maxSendAtomic, normalizeAmountText, utf8Length;
+import 'send_screen.dart' show Utf8LengthLimiter, utf8Length;
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 
@@ -68,18 +69,6 @@ const String _qrRow = '\u0000qr';
 String payerName(Iterable<Contact> contacts, String address, {String? paired}) =>
     paired != null && paired.isNotEmpty ? paired : contactNameFor(contacts, address) ?? shortAddress(address);
 
-/// The one-word state of a request that is no longer waiting; null while it waits, where
-/// the time left is shown instead.
-String? issuedStateWord(AppLocalizations l, IssuedInvoiceState state) =>
-    switch (state) {
-      IssuedInvoiceState.waiting => null,
-      IssuedInvoiceState.paid => l.issuedPaid,
-      IssuedInvoiceState.declined => l.issuedDeclined,
-      IssuedInvoiceState.withdrawn => l.issuedWithdrawn,
-      IssuedInvoiceState.expired => l.issuedExpired,
-      IssuedInvoiceState.bounced => l.issuedBounced,
-    };
-
 /// Asks before [invoice] is withdrawn, then withdraws it. The `withdrawn` event brings the
 /// notice; a failure shows as an error notice. True once it was withdrawn.
 Future<bool> confirmWithdraw(
@@ -94,27 +83,23 @@ Future<bool> confirmWithdraw(
           invoice.payerAddress,
           paired: invoice.pairingId == null ? null : ref.read(pairingNameProvider(invoice.pairingId!)),
         );
-  final confirmed = await showDialog<bool>(
-    context: context,
+  final confirmed = await showAppDialog<bool>(
+    context,
     builder: (context) {
       final l = context.l10n;
       final theme = Theme.of(context);
-      return AlertDialog(
-        title: Text(l.issuedWithdrawTitle),
-        content: CancelNote(
+      // Withdrawing cancels the request: the outlined risk style; Keep is the secondary.
+      return AppDialog(
+        title: l.issuedWithdrawTitle,
+        icon: Icons.request_quote_outlined,
+        body: CancelNote(
           text: l.issuedWithdrawBody(payer),
           anchor: HelpAnchor.requests,
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.issuedWithdrawKeep),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.issuedWithdraw),
-          ),
+          DialogButton.secondary(label: l.issuedWithdrawKeep, onPressed: () => Navigator.pop(context, false)),
+          DialogButton.risk(label: l.issuedWithdraw, onPressed: () => Navigator.pop(context, true)),
         ],
       );
     },
@@ -217,18 +202,9 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
       if (price == null || price <= 0) {
         throw LocalizedFormatException((l) => l.sendAmountNoPrice, text);
       }
-      if (!RegExp(r'^\d*\.?\d*$').hasMatch(clean) || clean == '.') {
-        throw LocalizedFormatException(
-          (l) => l.sendAmountEnterFiatExample,
-          text,
-        );
-      }
-      amount = BigInt.from((double.parse(clean) / price * 100000000).round());
+      amount = fiatToAtomic(clean, price, text);
     } else {
       amount = parseEpic(clean);
-    }
-    if (amount > maxSendAtomic) {
-      throw LocalizedFormatException((l) => l.sendAmountTooLarge, text);
     }
     return amount;
   }
@@ -278,7 +254,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     final l = context.l10n;
     final byFile = requestFilesOn(ref, listen: false);
     final byQr = byFile && offersQrPayment(ref);
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showPhoneSheet<String>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
@@ -483,8 +459,8 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     String? amountHelper;
     if (amount != null && price != null) {
       amountHelper = _fiatEntry
-          ? '≈ ${epicExact(l, amount)}'
-          : '≈ ${localDigits(l, fiatText(amount, price, currency))}';
+          ? approxText(epicExact(l, amount))
+          : approxText(localDigits(l, fiatText(amount, price, currency)));
     }
 
     return SlotScaffold(
@@ -496,13 +472,8 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (summary != null) ...[
-              EdgeCard(
-                edge: t.accent,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(summary, key: requestSummaryKey),
-                ),
-              ),
+              // A summary informs: the info edge, not the brand's.
+              InlineNotice(key: requestSummaryKey, level: NoticeLevel.info, text: summary),
               const SizedBox(height: 12),
             ],
             // Sending the request is a network action; the file is not.
@@ -530,7 +501,6 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: l.reqNewTo,
-                border: const OutlineInputBorder(),
                 error: _payerError == null ? null : LiveFieldError(_payerError!),
                 suffixIcon: const Icon(Icons.expand_more),
               ),
@@ -581,19 +551,18 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
             onChanged: _onAmountChanged,
             decoration: InputDecoration(
               labelText: l.sendAmountLabel(
-                _fiatEntry ? currency.toUpperCase() : 'EPIC',
+                _fiatEntry ? currency.toUpperCase() : epicUnit,
               ),
               helperText: amountHelper,
               error: _amountError == null
                   ? null
                   : LiveFieldError(_amountError!),
-              border: const OutlineInputBorder(),
               suffixIcon: price != null || _fiatEntry
                   ? TextButton(
                       onPressed: _toggleUnit,
                       child: Text(
                         l.sendUseUnit(
-                          _fiatEntry ? 'EPIC' : currency.toUpperCase(),
+                          _fiatEntry ? epicUnit : currency.toUpperCase(),
                         ),
                       ),
                     )
@@ -626,7 +595,6 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
               labelText: l.requestMessageLabel,
               helperText: l.requestMessageHelper,
               helperMaxLines: 3,
-              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
@@ -815,11 +783,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
           ),
           if (invoice.byFile && invoice.withdrawable) ...[
             const SizedBox(height: 12),
-            EdgeCard(
-              key: requestFileWaitingKey,
-              edge: t.info,
-              child: Padding(padding: const EdgeInsets.all(12), child: Text(l.reqFileWaitingCard)),
-            ),
+            InlineNotice(key: requestFileWaitingKey, level: NoticeLevel.info, text: l.reqFileWaitingCard),
           ],
           if (invoice.withdrawable) ...[
             Align(
@@ -830,8 +794,6 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
                 onPressed: _busy ? null : () => _withdraw(invoice),
               ),
             ),
-            // A request holds no coins: what Withdraw does (CancelNote).
-            CancelNote(text: l.cancelNoteRequestWithdraw, anchor: HelpAnchor.requests, alignment: WrapAlignment.end),
           ],
         ],
       ),

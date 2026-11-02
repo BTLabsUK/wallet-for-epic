@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -52,6 +53,9 @@ enum QrScanKind {
 
   /// The sender reads the receiver's reply.
   reply,
+
+  /// A device that is online reads a payment finished under Kill switch, to post it.
+  finished,
 }
 
 /// How long the not-a-payment warning stays in the dock.
@@ -361,7 +365,9 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
             onFile: () => Navigator.of(context).pop(const QrScanOpenFile()),
           );
         }
-        return _view(context, state);
+        // The camera view is dark in either theme, so it takes the whole dark theme: the title,
+        // icons and tips then read on the feed (a light theme's title was dark on black).
+        return Theme(data: _scannerTheme, child: _view(context, state));
       },
     );
   }
@@ -370,8 +376,9 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
     final l = context.l10n;
     const dark = protocolDark;
     final reply = widget.kind == QrScanKind.reply;
+    final finished = widget.kind == QrScanKind.finished;
     final finishesHere = widget.finish != null;
-    final title = reply ? l.qrScanReply : l.qrScanPayment;
+    final title = finished ? l.qrScanFinished : (reply ? l.qrScanReply : l.qrScanPayment);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final top = MediaQuery.paddingOf(context).top;
 
@@ -390,13 +397,13 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
       dockText = l.qrScanOtherPayment;
       tone = _DockTone.risk;
     } else if (_notice == _Notice.notSlate) {
-      dockText = reply ? l.qrScanNotReply : l.qrScanNotPayment;
+      dockText = finished ? l.qrScanNotFinished : (reply ? l.qrScanNotReply : l.qrScanNotPayment);
       tone = _DockTone.warn;
     } else if (_steady) {
       dockText = l.qrScanSteady;
       tone = _DockTone.warn;
     } else if (_received == 0) {
-      dockText = reply ? l.qrScanAimReply : l.qrScanAimPayment;
+      dockText = finished ? l.qrScanAimFinished : (reply ? l.qrScanAimReply : l.qrScanAimPayment);
       tone = _DockTone.plain;
     } else {
       dockText = l.qrScanProgress(_received, _count);
@@ -411,11 +418,10 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
         : Colors.white;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: dark.bg,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle.light,
@@ -530,6 +536,9 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
     );
   }
 }
+
+/// The scanner's theme: Protocol dark whatever the app's.
+final ThemeData _scannerTheme = buildWalletTheme(protocolDark, Brightness.dark);
 
 enum _DockTone { plain, info, warn, risk, ok }
 
@@ -670,6 +679,46 @@ class _CheckTile extends StatelessWidget {
         child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
       ),
       child: tile,
+    );
+  }
+}
+
+/// The payment scanner's viewfinder for any camera view: the picture dimmed around
+/// the [finder], its rounded corner brackets in white and the ring's track; with [count] parts
+/// the ring fills a segment per part [received]. Sized by its parent; the finder is the largest
+/// square that leaves [margin] around it.
+class QrFinderOverlay extends StatelessWidget {
+  const QrFinderOverlay({super.key, this.received = 0, this.count = 0, this.complete = false, this.margin = 36});
+
+  final int received;
+  final int count;
+  final bool complete;
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) {
+    const dark = protocolDark;
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final size = box.biggest;
+          final side = (math.min(size.width, size.height) - 2 * margin).clamp(0.0, double.infinity);
+          final finder = Rect.fromCenter(center: size.center(Offset.zero), width: side, height: side);
+          return CustomPaint(
+            painter: _ScrimPainter(finder: finder),
+            foregroundPainter: _FramePainter(
+              finder: finder,
+              ring: finder.inflate(14),
+              received: received,
+              count: count,
+              complete: complete,
+              corners: complete ? dark.ok : Colors.white,
+              info: dark.info,
+              ok: dark.ok,
+            ),
+          );
+        },
+      ),
     );
   }
 }

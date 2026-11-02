@@ -3,9 +3,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/app_log.dart';
 import 'package:epic_wallet/src/feedback.dart';
+import 'package:epic_wallet/src/last_session.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
@@ -16,6 +18,7 @@ import 'package:epic_wallet/src/support_clean.dart';
 import 'package:epic_wallet/src/support_report.dart';
 import 'package:epic_wallet/src/ui/feedback_screen.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart';
+import 'package:epic_wallet/src/ui/notices.dart' show noticeKey;
 import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -23,6 +26,7 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/settings_modes.dart' show useNetworkModeFile;
 
 const _pin = '123456';
 const _phrase =
@@ -39,6 +43,25 @@ const _details = FeedbackDetails(
   relay: 'box.epic.invalid',
   sync: 'Up to date at height 3600000, epicbox connected',
 );
+
+class _KeptSession implements LastSessionSource {
+  _KeptSession(this.kept);
+
+  final LastSessionLog kept;
+  int offers = 0;
+
+  @override
+  bool get due => offers == 0;
+
+  @override
+  void offered() => offers++;
+
+  @override
+  Future<LastSessionLog?> read() async => kept;
+
+  @override
+  void clean() {}
+}
 
 class _NoRelays implements RelayDirectory {
   @override
@@ -60,7 +83,13 @@ class _Harness {
   );
   final outlet = FakeFeedbackOutlet();
   MemoryLogSink log = MemoryLogSink();
+
+  /// LEPIC's log ring; null is none, as in a test run, and the log's tail goes instead.
+  List<LogRingFile>? ring;
   Uri? url;
+
+  /// The kept last session, when the test has one.
+  LastSessionSource? lastSession;
   late ProviderContainer container;
 
   Future<void> pump(WidgetTester tester) async {
@@ -87,6 +116,8 @@ class _Harness {
           clockProvider.overrideWithValue(() => DateTime(2026, 10, 1, 9, 5)),
           feedbackOutletProvider.overrideWithValue(outlet),
           feedbackLogProvider.overrideWithValue(log),
+          feedbackRingProvider.overrideWithValue(() async => ring),
+          lastSessionProvider.overrideWithValue(lastSession),
           feedbackUrlProvider.overrideWithValue(url),
           feedbackPlatformProvider.overrideWithValue('android 14'),
           feedbackCleanContextProvider.overrideWithValue(const CleanContext()),
@@ -188,6 +219,23 @@ void main() {
       }
     });
 
+    test('never carries what the wallet learned about another wallet\'s key', () {
+      const row = 'INFO trust: peer_compat $_address last_marked_at=2026-10-02T10:00:00Z claimed=0x3 works=1';
+      for (final full in [false, true]) {
+        final report = buildFeedbackReport(
+          message: 'Anna cannot pay me',
+          details: _details,
+          log: '$row\nINFO trust: last_unmarked_at=2026-10-03T10:00:00Z\n',
+          at: DateTime.utc(2026, 10, 1, 8, 5),
+          fullDetails: full,
+        ).text;
+        expect(report, contains('peer_compat [redacted]'), reason: 'full $full');
+        for (final secret in ['esWn9r', '2026-10-02', '2026-10-03', '0x3', 'works=1']) {
+          expect(report, isNot(contains(secret)), reason: '$secret full $full');
+        }
+      }
+    });
+
     test('names a private node by a stand-in, the same in the facts and the log', () {
       final report = buildFeedbackReport(
         message: 'Sync stuck',
@@ -214,6 +262,31 @@ void main() {
       ).text;
       expect(report, contains('Contact: none'));
       expect(report, contains('Logs: none attached'));
+    });
+
+    test('attaches the log ring as it is, oldest file first, in place of the log', () {
+      // The ring was redacted at the source: nothing of it is cleaned again or left out.
+      const older = '2026-10-01T08:00:00.000Z INFO dart: unlock tag=unlock\n';
+      const newer = '2026-10-01T08:05:00.000Z WARN lepic_wallet::send: slate posted relay=box.epic.invalid\n';
+      final report = buildFeedbackReport(
+        message: 'm',
+        details: _details,
+        ring: [(name: 'lepic.1.log', text: older), (name: 'lepic.0.log', text: newer)],
+        log: 'INFO dart.unlock: from wfe.log\n',
+        at: DateTime.utc(2026),
+        fullDetails: true,
+      );
+      expect([for (final f in report.files) f.name], ['app/lepic.1.log', 'app/lepic.0.log']);
+      expect([for (final f in report.files) f.text], [older, newer]);
+      expect(report.files.every((f) => !f.cut), isTrue);
+      expect(report.text, isNot(contains('from wfe.log')));
+      expect(report.app, isNot(contains('log details')), reason: 'the ring never holds full details');
+    });
+
+    test('attaches no log when the ring holds no file', () {
+      final report = buildFeedbackReport(message: 'm', details: _details, ring: const [], at: DateTime.utc(2026));
+      expect(report.files, isEmpty);
+      expect(report.text, contains('Logs: none attached'));
     });
 
     test('caps the log at 256 KB, keeping the newest whole lines', () {
@@ -356,6 +429,8 @@ void main() {
         (l) => l.feedbackServerAnswered(503),
       );
       await tap(tester, find.widgetWithText(FilledButton, 'Send'));
+      // The note closes the list, below the form and the backup banner.
+      await tester.scrollUntilVisible(find.text('The feedback server answered 503.'), 100, scrollable: find.byType(Scrollable).first);
       expect(find.text('The feedback server answered 503.'), findsOneWidget);
 
       h.outlet.postError = null;
@@ -367,15 +442,68 @@ void main() {
       expect(find.text('Thank you. Your feedback was sent.'), findsOneWidget);
     });
 
-    testWidgets('Offline: Send waits with the reason, sharing the report does not', (
+    testWidgets('sends the log ring rather than the log where there is one', (tester) async {
+      const line = '2026-10-01T08:05:00.000Z INFO dart: unlock tag=unlock\n';
+      final h = _Harness()
+        ..url = Uri.parse('https://feedback.example.com/in')
+        ..ring = [(name: 'lepic.0.log', text: line)];
+      await h.pump(tester);
+      h.log.write(LogLevel.info, 'app', 'only in wfe.log');
+      await h.openFeedback(tester);
+      await enter(tester, 'What happened', 'Sync stuck');
+      await tap(tester, find.widgetWithText(FilledButton, 'Send'));
+      final files = h.outlet.posted.single.report.files;
+      expect([for (final f in files) f.name], ['app/lepic.0.log']);
+      expect(files.single.text, line);
+    });
+
+    testWidgets('a frozen last session: one notice after unlock, its Send sends that log and trace', (tester) async {
+      const ringLine = '2026-10-31T21:00:00.000Z INFO dart: unlock tag=unlock\n';
+      final kept = _KeptSession(
+        const LastSessionLog(
+          end: LastSessionEnd.froze,
+          cause: 'anr',
+          version: '26.10.26',
+          ring: [(name: 'lepic.0.log', text: ringLine)],
+          trace: 'Input dispatching timed out\nto $_address\n"main" prio=5 tid=1 Blocked\n',
+        ),
+      );
+      final h = _Harness()
+        ..url = Uri.parse('https://feedback.example.com/in')
+        ..lastSession = kept;
+      await h.pump(tester);
+      expect(kept.offers, 1);
+      final notice = find.byKey(noticeKey);
+      expect(find.descendant(of: notice, matching: find.text('The app stopped responding last time. Send the log?')), findsOneWidget);
+      await tap(tester, find.descendant(of: notice, matching: find.text('Send')));
+      // The report form, its message started, the last session's log said.
+      expect(find.text('The app stopped responding.'), findsOneWidget);
+      expect(find.textContaining('With the log of the last session.'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilledButton, 'Send'));
+      final report = h.outlet.posted.single.report;
+      expect(report.description, 'The app stopped responding.');
+      expect(report.app['last session'], 'anr');
+      expect(report.app['last session version'], '26.10.26');
+      expect([for (final f in report.files) f.name], ['app/last-session/lepic.0.log', 'app/last-session/trace.txt']);
+      expect(report.files.first.text, ringLine);
+      final trace = report.files.last.text;
+      expect(trace, contains('"main" prio=5'));
+      // Cleaned like the log: no address.
+      expect(trace, isNot(contains(_address)));
+      // Once: no second notice for the same end.
+      expect(kept.offers, 1);
+    });
+
+    testWidgets('Node only: Send waits with the reason, sharing the report does not', (
       tester,
     ) async {
       final h = _Harness()..url = Uri.parse('https://feedback.example.com/in');
-      h.store.values['app.advanced_prefs'] = '|offline';
+      useNetworkModeFile(NetworkMode.nodeOnly);
       await h.pump(tester);
       await h.openFeedback(tester);
       await enter(tester, 'What happened', 'Please add dark mode');
-      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Off in Node only. Save the report as a file instead.'), 100, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Off in Node only. Save the report as a file instead.'), findsOneWidget);
       final send = find.widgetWithText(FilledButton, 'Send');
       await tester.ensureVisible(send);
       expect(tester.widget<FilledButton>(send).onPressed, isNull);

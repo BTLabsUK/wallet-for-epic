@@ -71,6 +71,7 @@ String _focused() {
       EInput() => 'field:${w.semanticLabel ?? w.hint}',
       EButton() => 'button:${w.label}',
       EIconButton() => 'icon:${w.label}',
+      EInfoHint() => 'help:${w.title ?? w.label ?? w.text}',
       ELink() => 'link:${w.label}',
       ESelect() => 'select:${w.semanticLabel}',
       ECheckbox() => 'check:${w.label}',
@@ -177,15 +178,15 @@ void main() {
 
     testWidgets('Send: To, Amount, Message, then Review send before the sidebar', (tester) async {
       await _open(tester, DeskRoute.send);
-      await _type(tester, 'Recipient', 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.epic.invalid');
+      await _type(tester, 'Recipient', 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNL@box.epic.invalid');
       await _type(tester, 'Amount', '1');
-      final tabs = await _tabs(tester, _edit('Recipient'), 8);
-      // Contacts and All are the stops right after their fields; paste and clear are not. The
-      // address is the BT Labs contact: its card's Clear comes next; the Advanced disclosure
-      // follows Message.
-      expect(tabs.take(7), ['button:Contacts', 'button:Clear', 'field:Amount in EPIC', 'button:Max', 'field:Message', 'details', 'button:Review']);
+      final tabs = await _tabs(tester, _edit('Recipient'), 9);
+      // A filled To has its × as a stop (the only Clear, tester report 26.10.21), then Contacts;
+      // paste is not a stop. The Advanced disclosure follows Message, then the summary's help
+      // icon (keyboard-reachable), then Review.
+      expect(tabs.take(8), ['icon:Clear recipient', 'button:Contacts', 'field:Amount in EPIC', 'button:Max', 'field:Message', 'details', 'help:Why the change is split', 'button:Review']);
       expect(tabs.last, startsWith('nav:'), reason: 'the sidebar comes after the form');
-      expect(tabs, _noSecondary);
+      expect(tabs.where((t) => t != 'icon:Clear recipient'), _noSecondary);
       await _end(tester);
     });
 
@@ -232,7 +233,7 @@ void main() {
     });
 
     for (final (route, label) in [
-      (DeskRoute.settingsAccount, 'Label'),
+      (DeskRoute.settingsAccount, 'Name'),
       (DeskRoute.settingsReceiving, 'HTTP port'),
     ]) {
       testWidgets('Settings ${route.name}: no icon is a Tab stop', (tester) async {
@@ -334,10 +335,12 @@ void main() {
   });
 
   group('Esc', () {
-    testWidgets('closes a tooltip first, then the dialog under it; with nothing open it does nothing', (tester) async {
-      final container = await _open(tester, DeskRoute.settingsAccount);
+    testWidgets('closes a tooltip first, then the dialog under it; with nothing open it leaves Settings', (tester) async {
+      final container = await _open(tester, DeskRoute.contacts);
       await _key(tester, LogicalKeyboardKey.escape);
-      expect(container.read(deskNavProvider).route, DeskRoute.settingsAccount);
+      expect(container.read(deskNavProvider).route, DeskRoute.contacts, reason: 'outside Settings Esc does nothing by itself');
+      container.read(deskNavProvider.notifier).go(DeskRoute.settingsAccount);
+      await _settle(tester);
 
       showEDialog(
         tester.element(find.byType(EPage)),
@@ -358,6 +361,12 @@ void main() {
       await _key(tester, LogicalKeyboardKey.escape);
       await _settle(tester);
       expect(find.text('Test'), findsNothing, reason: 'a dialog showing Close closes on Esc even without a dismissing barrier');
+      expect(container.read(deskNavProvider).route, DeskRoute.settingsAccount, reason: 'the dialog took that Esc');
+
+      // Nothing open: Esc goes back to the wallet page Settings came from.
+      await _key(tester, LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(container.read(deskNavProvider).route, DeskRoute.contacts);
       await _end(tester);
     });
 

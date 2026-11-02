@@ -3,30 +3,49 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerEvent;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../address_format.dart' show displayCase;
+import '../address_format.dart' as address_format show shortAddress;
+import '../advanced.dart' show NetworkModeRestricted;
 import '../amount.dart';
 import '../devices/device_ending.dart';
 import 'info_hint.dart' show InfoHint;
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
+import '../trust/contact_trust.dart' show mailboxStageWord;
+import '../network_gate.dart' show NetGate;
+import '../phrase_clipboard.dart' show copySecretToClipboard;
 import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
 import '../price.dart';
 import '../providers.dart';
 import '../settings.dart';
 import '../stall_retry.dart';
+import '../text_join.dart';
 import '../wallet_service.dart';
 import 'home_screen.dart';
 import 'launch_screen.dart';
+import 'address_view.dart' show ShortAddressText;
+import 'method_names.dart' show methodKindOfTransport;
+import 'motion_switches.dart';
 import 'notices.dart';
 import 'badge.dart';
+import 'demo_screens.dart' show DemoStripe;
+import 'finished_not_posted.dart' show isPostElsewhere;
 import 'theme/brand.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
 import 'tx_label.dart';
+import 'tip.dart';
+import 'levels/payment_steps.dart' show paymentStepWord;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
+
+export '../models.dart' show txAmount;
+export '../text_join.dart';
 
 export 'badge.dart';
 export 'notices.dart';
@@ -77,6 +96,19 @@ void lockWallet(
 /// Never use this for the recovery phrase.
 Future<void> copyText(BuildContext context, String text, String notice) async {
   await Clipboard.setData(ClipboardData(text: text));
+  if (!context.mounted) return;
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(noticeProvider.notifier).show(notice, level: NoticeLevel.success);
+}
+
+/// [copyText] for secret text (a payment file, pairing words or a link): marked sensitive on
+/// Android and cleared after [secretClipboardLifetime] ([copySecretToClipboard]).
+Future<void> copySecretText(BuildContext context, String text, String notice) async {
+  if (!await copySecretToClipboard(text)) {
+    await Clipboard.setData(ClipboardData(text: text));
+  }
   if (!context.mounted) return;
   ProviderScope.containerOf(
     context,
@@ -171,6 +203,8 @@ class _SlotScaffoldState extends State<SlotScaffold> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The web demo's stripe; nothing outside a running demo.
+          const DemoStripe(),
           ProgressSlot(idle: widget.idle),
           MeasureDock(meter: _dock, child: const NoticeDock()),
           Expanded(
@@ -201,16 +235,34 @@ class _SlotScaffoldState extends State<SlotScaffold> {
 /// room below their last row. The rows that slide under the card come back when it leaves a
 /// few seconds later. A persistent notice (the update banner, there for minutes) instead
 /// pushes the content down and takes its own space, with no slack, so nothing sits under it
-///. A change at the bottom (the keyboard) is left alone. [meter] reads the
-/// [NoticeDock]'s height, so the slack lasts exactly as long as it is open.
+///. So does a passing notice that no finger led to: one after a tap in a dialog
+/// or on another screen, or from the wallet by itself. Holding still would only slide the top
+/// of the screen under the card (a status card's header), with no finger to keep still
+/// for. The finger counts while the last press anywhere in the app was in this body, at most
+/// [touchWindow] before the notice. A change at the bottom (the keyboard) is left alone.
+/// [meter] reads the [NoticeDock]'s height, so the slack lasts exactly as long as it is open.
 class StillUnderDock extends ConsumerStatefulWidget {
   const StillUnderDock({super.key, required this.child, this.meter});
 
   final Widget child;
   final DockMeter? meter;
 
+  /// How long after a press in the body a notice still counts as led by it.
+  static const Duration touchWindow = Duration(seconds: 3);
+
   @override
   ConsumerState<StillUnderDock> createState() => _StillUnderDockState();
+}
+
+/// The last press anywhere in the app: its pointer and when it went down.
+int _lastPress = -1;
+DateTime _lastPressAt = DateTime.fromMillisecondsSinceEpoch(0);
+bool _pressRoute = false;
+
+void _onAnyPointer(PointerEvent event) {
+  if (event is! PointerDownEvent) return;
+  _lastPress = event.pointer;
+  _lastPressAt = DateTime.now();
 }
 
 class _StillUnderDockState extends ConsumerState<StillUnderDock> {
@@ -219,9 +271,25 @@ class _StillUnderDockState extends ConsumerState<StillUnderDock> {
   double? _dockBefore;
   bool _slack = false;
 
-  /// Whether the dock's last change came from a persistent notice: opening for one, or
-  /// closing after one. Then the content moves with the dock instead of staying put.
-  bool _persistent = false;
+  /// Whether the dock's last change pushes the content: a persistent notice, or one no press
+  /// in this body led to; opening for it, or closing after it. Otherwise the content stays.
+  bool _push = false;
+
+  /// The last press in this body.
+  int _press = -2;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_pressRoute) {
+      _pressRoute = true;
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+    }
+  }
+
+  /// Whether a finger in this body led to the notice arriving now.
+  bool get _touched =>
+      _press == _lastPress && DateTime.now().difference(_lastPressAt) <= StillUnderDock.touchWindow;
 
   double get _dockHeight => widget.meter?.height ?? 0;
 
@@ -246,7 +314,7 @@ class _StillUnderDockState extends ConsumerState<StillUnderDock> {
     final position = _position;
     if (before == null || position == null || !position.hasPixels) return;
     final moved = height - before;
-    if (moved.abs() < 0.01 || _persistent) return;
+    if (moved.abs() < 0.01 || _push) return;
     var to = math.max(position.pixels + moved, position.minScrollExtent);
     // Without slack to scroll into, the content moves by the rest.
     if (!_use.used) to = math.min(to, math.max(position.maxScrollExtent, position.pixels));
@@ -256,22 +324,27 @@ class _StillUnderDockState extends ConsumerState<StillUnderDock> {
   @override
   Widget build(BuildContext context) {
     ref.listen<Notice?>(noticeProvider, (previous, notice) {
-      _persistent = (notice ?? previous)?.persistent ?? false;
+      if (notice == null) return; // Closing goes the way it opened.
+      // Decided as the dock opens; a notice replacing one keeps its way, unless persistent.
+      _push = notice.persistent || (previous == null || previous.persistent ? !_touched : _push);
     });
     // Slack from the moment a notice arrives, before the dock has moved anything, and until
-    // the dock is shut; none for a persistent notice, which pushes the content instead.
+    // the dock is shut; none for a notice that pushes the content instead.
     final notice = ref.watch(noticeProvider);
     if (notice != null && notice.persistent) {
-      _persistent = true;
-    } else if (notice != null || _dockHeight >= 0.5) {
+      _push = true;
+    } else if (!_push && (notice != null || _dockHeight >= 0.5)) {
       _slack = true;
     }
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: _onMetrics,
-      child: DockSlack(
-        extra: _slack ? MediaQuery.sizeOf(context).height : 0,
-        use: _use,
-        child: _OnLayout(onLayout: _onLayout, child: widget.child),
+      child: Listener(
+        onPointerDown: (e) => _press = e.pointer,
+        child: DockSlack(
+          extra: _slack ? MediaQuery.sizeOf(context).height : 0,
+          use: _use,
+          child: _OnLayout(onLayout: _onLayout, child: widget.child),
+        ),
       ),
     );
   }
@@ -379,18 +452,54 @@ class CenteredScroll extends StatelessWidget {
   }
 }
 
-/// [atomic] as text with its unit, by the one display rule ([displayEpic]: four decimals, cut
-/// off, never rounded). For everything shown; the exact amount is [epicExact].
-String epicText(AppLocalizations l, BigInt atomic) =>
-    '${localDigits(l, displayEpic(atomic))} EPIC';
+/// [atomic] as text with its unit after a no-break space, as a row shows it ([epicFor],
+/// [AmountSurface.row]: four decimals, cut off, never rounded). The exact amount, for commit
+/// surfaces, is [epicExact].
+String epicText(AppLocalizations l, BigInt atomic) => epicFor(l, atomic);
 
-/// [atomic] with every decimal and its unit ([exactEpic]): the balance sheet, a payment's
-/// exact amount, fees.
+/// [atomic] with every decimal and its unit ([AmountSurface.exact]): where money is committed
+/// or inspected (the review, the payment's details, its QR code), the balance sheet.
 String epicExact(AppLocalizations l, BigInt atomic) =>
-    '${localDigits(l, exactEpic(atomic))} EPIC';
+    epicFor(l, atomic, surface: AmountSurface.exact);
 
 /// What an amount shows while balances are hidden.
 const String hiddenAmount = '•••••';
+
+/// [base] in the data face every amount but the balance headline wears: JetBrains Mono with
+/// tabular figures, so digits line up from row to row.
+TextStyle amountStyle(BuildContext context, [TextStyle? base]) =>
+    (base ?? const TextStyle()).copyWith(
+      fontFamily: context.tokens.monoFamily,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+/// An amount's text ([epicFor], [epicText], [epicExact], [signedEpic]) in [amountStyle]: the
+/// phone's one amount widget, the desktop's being `EMoney`.
+class AmountText extends StatelessWidget {
+  const AmountText(
+    this.text, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: amountStyle(context, style),
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+  );
+}
 
 /// The exact amount behind a headline figure, for its tooltip: a tap on the phone, a hover
 /// with a mouse. None while amounts are hidden.
@@ -403,11 +512,7 @@ Widget exactAmountTip(
   if (hidden) return child;
   // The desktop's screens may sit outside the phone's localizations (its tests do): English then.
   final l = Localizations.of<AppLocalizations>(context, AppLocalizations) ?? englishStrings;
-  return Tooltip(
-    message: l.balanceExactTip(epicExact(l, atomic)),
-    triggerMode: TooltipTriggerMode.tap,
-    child: child,
-  );
+  return Tip.value(l.balanceExactTip(epicExact(l, atomic)), child: child);
 }
 
 /// [epicText], or [epicExact] with [exact], or [hiddenAmount] when [hidden].
@@ -427,16 +532,14 @@ String shownEpic(
 /// epicbox server), `@relay` is dropped when it is that server, since it tells the user nothing.
 /// URLs, and keys already short, come back as they are. Show the full address wherever the user
 /// may need to check or copy it.
-String shortAddress(String address, {String? ownServer}) {
-  final text = address.trim();
+String shortAddress(String address, {String? ownServer, bool relay = true}) {
+  // Scheme and host in lower case, as every address is shown; a key keeps its case.
+  final text = displayCase(address.trim());
   final lower = text.toLowerCase();
-  // A link: its host and port without the scheme, the ends kept, so two links that differ
-  // only at the end still tell apart ("pay.ex…m:<port>"); the full link stays on the details.
+  // A link: its host:port whole, without the scheme (address_format.dart's compact form);
+  // a host is never cut inside, and the full link stays on the details.
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
-    final rest = text.substring(text.indexOf('://') + 3).replaceAll(RegExp(r'/+$'), '');
-    return rest.length <= 14
-        ? rest
-        : '${rest.substring(0, 6)}…${rest.substring(rest.length - 6)}';
+    return address_format.shortAddress(text, compact: true);
   }
   // An onion: the ends of its 56 characters, then `.onion`, which says what it is.
   if (lower.endsWith('.onion')) {
@@ -447,15 +550,16 @@ String shortAddress(String address, {String? ownServer}) {
   }
   final at = text.indexOf('@');
   final key = at < 0 ? text : text.substring(0, at);
-  var relay = at < 0 ? '' : text.substring(at);
-  if (ownServer != null && relay.isNotEmpty) {
-    final host = relay.substring(1).split(':').first.toLowerCase();
-    if (host == ownServer.trim().toLowerCase()) relay = '';
+  // Level 1 names no server ([LevelFeatures.serverNames]): the key alone ([relay] false).
+  var server = at < 0 || !relay ? '' : text.substring(at);
+  if (ownServer != null && server.isNotEmpty) {
+    final host = server.substring(1).split(':').first.toLowerCase();
+    if (host == ownServer.trim().toLowerCase()) server = '';
   }
   final shortKey = key.length <= 14
       ? key
       : '${key.substring(0, 6)}…${key.substring(key.length - 6)}';
-  return '$shortKey$relay';
+  return '$shortKey$server';
 }
 
 /// `2,500,000`, with [l]'s thousands separator.
@@ -466,7 +570,8 @@ String groupDigits(AppLocalizations l, Object number) => localInt(l, number);
   final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
   return (
     hidden: settings.hideBalances,
-    price: settings.showFiat ? ref.watch(priceProvider).value : null,
+    // Price is off in Node only and Kill switch: the figure is hidden, never a stale one.
+    price: settings.showFiat && !ref.watch(networkModeProvider).restricted ? ref.watch(priceProvider).value : null,
     currency: settings.fiatCurrency,
   );
 }
@@ -488,24 +593,16 @@ String? approxFiat(
   if (short) {
     final dot = text.indexOf('.');
     if (dot >= 0 && text.substring(0, dot).contains(',')) {
-      text = text.substring(0, dot) + text.substring(text.indexOf(' ', dot));
+      text = text.substring(0, dot) + text.substring(text.indexOf(noBreakSpace, dot));
     }
   }
-  return '≈ ${localDigits(l, text)}';
+  return approxText(localDigits(l, text));
 }
 
 // Dates.
 
-String _two(int v) => v.toString().padLeft(2, '0');
-
 DateTime localTime(int unixSeconds) =>
     DateTime.fromMillisecondsSinceEpoch(unixSeconds * 1000);
-
-/// Local `yyyy-MM-dd HH:mm`, the same in every language.
-String formatTimestamp(int unixSeconds) {
-  final t = localTime(unixSeconds);
-  return '${t.year}-${_two(t.month)}-${_two(t.day)} ${_two(t.hour)}:${_two(t.minute)}';
-}
 
 /// `21 Sep 2026, 14:05`.
 String formatDateTime(AppLocalizations l, DateTime t) =>
@@ -536,12 +633,12 @@ String dayLabel(AppLocalizations l, DateTime t, DateTime now) =>
       _ => localDay(l, t),
     };
 
-/// A short time for a list row: `Today, 14:05`, `Yesterday, 14:05`, `21 Sep, 14:05`, and the
-/// year added for other years.
+/// A short time for a list row: `14:05` for today (the day word adds nothing and the row is
+/// narrow), `Yesterday, 14:05`, `21 Sep, 14:05`, and the year added for other years.
 String shortDate(AppLocalizations l, DateTime t, DateTime now) {
   final time = localClock(l, t);
   return switch (daysAgo(t, now)) {
-    0 => l.dateWithTime(l.dateToday, time),
+    0 => time,
     1 => l.dateWithTime(l.dateYesterday, time),
     _ when t.year == now.year => l.dateWithTime(localDayMonth(l, t), time),
     _ => localDay(l, t),
@@ -550,16 +647,8 @@ String shortDate(AppLocalizations l, DateTime t, DateTime now) {
 
 // Transactions.
 
-/// The amount a transaction moved, excluding the fee, and whether it left the wallet.
-({BigInt amount, bool outgoing}) txAmount(TxEntry tx) {
-  final net = tx.amountCredited - tx.amountDebited;
-  if (!net.isNegative) return (amount: net, outgoing: false);
-  final sent = -net - (tx.fee ?? BigInt.zero);
-  return (amount: sent.isNegative ? BigInt.zero : sent, outgoing: true);
-}
-
-/// `+5 EPIC`, `-1 EPIC`, or [hiddenAmount]; by the display rule, or with every decimal when
-/// [exact].
+/// `+5.0000 EPIC`, `−1.0000 EPIC` (a true minus, [minusSign]), or [hiddenAmount]; by the
+/// display rule, or with every decimal when [exact].
 String signedEpic(
   AppLocalizations l,
   TxEntry tx, {
@@ -569,7 +658,7 @@ String signedEpic(
   if (hidden) return hiddenAmount;
   final (:amount, :outgoing) = txAmount(tx);
   final text = shownEpic(l, amount, hidden: false, exact: exact);
-  return '${outgoing ? '-' : '+'}$text';
+  return '${outgoing ? minusSign : '+'}$text';
 }
 
 bool _outgoingKind(TxEntry tx) =>
@@ -589,6 +678,7 @@ String txTitle(
   TxEntry tx, {
   String? contactName,
   String? ownServer,
+  bool relay = true,
 }) {
   if (_labelOf(tx) case final label?) return label;
   final counterparty = tx.counterparty;
@@ -597,19 +687,19 @@ String txTitle(
   return contactName ??
       (counterparty == null
           ? _directionNoun(l, tx)
-          : shortAddress(counterparty, ownServer: ownServer));
+          : shortAddress(counterparty, ownServer: ownServer, relay: relay));
 }
 
 /// What a labelled row's second line adds after the date, so the name or address the label
 /// replaced is not lost: the contact's name, else the short address; null without a label or
 /// when there is nothing to add.
-String? txTitleAside(TxEntry tx, {String? contactName, String? ownServer}) {
+String? txTitleAside(TxEntry tx, {String? contactName, String? ownServer, bool relay = true}) {
   if (_labelOf(tx) == null) return null;
   final counterparty = tx.counterparty;
   return contactName ??
       (counterparty == null
           ? null
-          : shortAddress(counterparty, ownServer: ownServer));
+          : shortAddress(counterparty, ownServer: ownServer, relay: relay));
 }
 
 /// The details title: the label, else the contact's name, else what kind of payment it is. The
@@ -718,6 +808,9 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
 /// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …; `Waiting for Anna` for a
 /// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]),
 /// and for a send to it while Epicbox is off ([paused]) that it waits in the outbox.
+/// When [tx] was made, from its creation time.
+DateTime txSentAt(TxEntry tx) => DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000);
+
 String txStatusLabel(
   AppLocalizations l,
   TxEntry tx,
@@ -731,6 +824,10 @@ String txStatusLabel(
   TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) =>
     l.txStatusStalled,
   TxPhase.waitingRecipient when pairedWith != null && paused => l.contactPausedEpicboxOff,
+  // Through a paired contact's mailbox, unanswered for a day or gone from the relay after
+  // seven: the stage, not the name (trust policy).
+  TxPhase.waitingRecipient when pairedWith != null && now != null && _outgoingKind(tx) && mailboxStageWord(l, txSentAt(tx), now) != null =>
+    mailboxStageWord(l, txSentAt(tx), now)!,
   TxPhase.waitingRecipient when pairedWith != null => l.txStatusWaitingFor(pairedWith),
   TxPhase.waitingRecipient => l.txStatusWaitingRecipient,
   // The sender's word: the wallet clears it by itself (sender_cancel.dart).
@@ -742,8 +839,15 @@ String txStatusLabel(
   TxPhase.waitingSender when pairedWith != null => l.txStatusWaitingFor(pairedWith),
   TxPhase.waitingSender => l.txStatusWaitingSender,
   TxPhase.waitingPayer => l.txStatusWaitingPayer,
+  // Finished under Kill switch: a device that is online posts it.
+  TxPhase.confirming when isPostElsewhere(tx) => l.txPostElsewhere,
   // Finished, but the node refused it: not on the network until it is posted again.
   TxPhase.confirming when tx.repostable => l.txStatusNotPosted,
+  // Finished moments ago and its post may still be under way: no warning yet.
+  TxPhase.confirming when tx.posting => l.postFinishedPosting,
+  TxPhase.confirming when NetGate.killSwitch => l.lastKnownConfirming(
+    l.txStatusConfirming(txConfirmations(tx, tip) ?? 0, target ?? confirmationsTarget),
+  ),
   TxPhase.confirming => l.txStatusConfirming(
     txConfirmations(tx, tip) ?? 0,
     target ?? confirmationsTarget,
@@ -774,8 +878,24 @@ String txStatusLabel(
   };
 }
 
-/// The second line of a payment row: the status word with its mark (the word in [WalletTokens.info]
-/// while confirming, dim otherwise), then the time, dim. Replaces the chip in lists.
+/// The short method name a finished row shows after its status, as the desktop's
+/// Activity rows do: Epicbox, Link · HTTP, Link · Tor, Direct · File; a payment through a
+/// paired contact's [mailbox] went by Epicbox. Null for a reward, another wallet's or a
+/// restored payment, and for a transport the app does not name.
+String? txRowMethod(AppLocalizations l, TxEntry tx, {String? mailbox}) {
+  if (tx.kind == TxKind.coinbase ||
+      tx.origin == TxOrigin.otherWallet ||
+      tx.source == TxSource.restored) {
+    return null;
+  }
+  if (mailbox != null) return MethodIcons.shortName(l, MethodKind.epicbox);
+  final kind = methodKindOfTransport(tx.transport);
+  return kind == null ? null : MethodIcons.shortName(l, kind);
+}
+
+/// The second line of a payment row: the status word with its mark (the word in
+/// [WalletTokens.info] while under way, dim otherwise), the short method name on a finished
+/// row, then the time, dim; two lines when one is not enough. Replaces the chip in lists.
 class TxStatusLine extends ConsumerWidget {
   const TxStatusLine({
     super.key,
@@ -801,42 +921,64 @@ class TxStatusLine extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     // The sender reports it posted: still waiting, but under way, so in the info colour.
     final reported = phase == TxPhase.waitingSender && senderReportsPosted(tx, now: now);
-    final (icon, mark) = txStatusMark(context, phase);
+    final (markIcon, mark) = txStatusMark(context, phase);
+    // Finished under Kill switch waits for another device: the hourglass, as for any wait.
+    final icon = isPostElsewhere(tx) ? Icons.hourglass_empty : markIcon;
     final color = reported ? t.info : mark;
+    // Under way (confirming, or waiting for the other side) is the in-progress blue on the
+    // words too, as the detail's dot.
+    final inProgress = reported ||
+        switch (phase) {
+          TxPhase.confirming ||
+          TxPhase.waitingRecipient ||
+          TxPhase.waitingSender ||
+          TxPhase.waitingPayer => true,
+          TxPhase.completed || TxPhase.cancelled || TxPhase.fromBackup => false,
+        };
     final base = theme.textTheme.bodySmall?.copyWith(
       color: t.dim,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final mailbox = txMailboxName(ref, tx);
+    final method = isPending(tx) ? null : txRowMethod(context.l10n, tx, mailbox: mailbox);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 14, color: color),
+        Padding(
+          // On the first line's middle.
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 14, color: color),
+        ),
         const SizedBox(width: 5),
-        // One text, so the status and the time share the line and shorten as one.
+        // One text, so the time, status and method share the line; the time comes first, so
+        // a long status or method never cuts it off: it is how two like payments tell
+        // apart. When they do not fit the line wraps after a dot ([metaSpans]), never cutting
+        // the time.
         Flexible(
           flex: 3,
           child: Text.rich(
             TextSpan(
-              children: [
+              children: metaSpans([
+                TextSpan(text: date, style: base),
                 TextSpan(
-                  text: txStatusLabel(
+                  text: paymentStepWord(
                     context.l10n,
                     tx,
                     tip,
+                    style: ref.watch(levelFeaturesProvider.select((f) => f.timeline)),
                     target: target,
                     now: now,
-                    pairedWith: txMailboxName(ref, tx),
+                    who: txPartyName(ref, tx),
+                    pairedWith: mailbox,
                     paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
                   ),
-                  style: phase == TxPhase.confirming || reported
-                      ? base?.copyWith(color: t.info)
-                      : base,
+                  style: inProgress ? base?.copyWith(color: t.info) : base,
                 ),
-                TextSpan(text: ' \u00B7 $date', style: base),
-                if (aside != null)
-                  TextSpan(text: ' \u00B7 $aside', style: base),
-              ],
+                if (method != null) TextSpan(text: method, style: base),
+                if (aside != null) TextSpan(text: aside, style: base),
+              ], dot: base),
             ),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: base,
           ),
@@ -857,6 +999,10 @@ class TxStatusLine extends ConsumerWidget {
 /// A payment through a paired contact's [mailbox] names it (DESIGN 1.2): "Sent through Anna's
 /// mailbox" with its relay (or, paused while Epicbox is off, still current: it waits in the
 /// outbox), then "Answer from Anna", "Checking Anna's mailbox" while it is awaited.
+///
+/// The Send trackers show the same steps ([sendSteps]); [waiting] is their sub-line under the
+/// current "Recipient signed" step ("Waiting for Anna's wallet"), [held] under the done first
+/// step while the coins wait locked.
 List<TimelineStep>? txTimeline(
   AppLocalizations l,
   TxEntry tx,
@@ -864,6 +1010,8 @@ List<TimelineStep>? txTimeline(
   int? target,
   DateTime? now,
   ({String name, String relay, bool paused})? mailbox,
+  String? waiting,
+  String? held,
 }) {
   // Another wallet made it: this wallet saw only the coins move, so there are no steps.
   if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin == TxOrigin.otherWallet) return null;
@@ -872,20 +1020,16 @@ List<TimelineStep>? txTimeline(
     txConfirmations(tx, tip) ?? 0,
     target ?? confirmationsTarget,
   );
-  // Each step: label once done, label while current, label before it is reached.
+  // Each step: label once done, label while current, label before it is reached. The same
+  // five names in every state, as the desktop lists them: the status card above
+  // says what the wallet waits for; the current Confirming step carries its count.
   final List<(String, String, String)> steps;
   final int? at;
   if (_outgoingKind(tx)) {
-    steps = [
-      (l.txStepStarted, l.txStepStarted, l.txStepStarted),
-      (l.txStepAccepted, l.txStatusWaitingRecipient, l.txStepAccepted),
-      (l.txStepPosted, l.txStatusNotPosted, l.txStepPosted),
-      (l.txStepConfirmed, confirming, l.txStepConfirming),
-      (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
-    ];
+    steps = _sendLabels(l, confirming);
     at = switch (phase) {
       TxPhase.waitingRecipient => 1,
-      TxPhase.confirming when tx.repostable => 2,
+      TxPhase.confirming when tx.repostable || tx.posting => 2,
       TxPhase.confirming => 3,
       TxPhase.completed => steps.length,
       _ => null,
@@ -894,7 +1038,7 @@ List<TimelineStep>? txTimeline(
     // Nothing arrives before the payer pays.
     steps = [
       (l.txStepRequested, l.txStepRequested, l.txStepRequested),
-      (l.txStepPaid, l.txStatusWaitingPayer, l.txStepPaid),
+      (l.txStepPaid, l.txStepPaid, l.txStepPaid),
       (l.txStepConfirmed, confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
     ];
@@ -908,9 +1052,9 @@ List<TimelineStep>? txTimeline(
     final reported = now != null && senderReportsPosted(tx, now: now);
     steps = [
       (l.txStepArrived, l.txStepArrived, l.txStepArrived),
-      (l.txStepSenderFinished, l.txStatusWaitingSender, l.txStepSenderFinished),
+      (l.txStepSenderFinished, l.txStepSenderFinished, l.txStepSenderFinished),
       // The sender's wallet posts it; this wallet only hears so from the sender.
-      (l.txStepPosted, reported ? l.txStatusSenderPosted : l.txStepPosted, l.txStepPosted),
+      (l.txStepPosted, l.txStepPosted, l.txStepPosted),
       (l.txStepConfirmed, confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
     ];
@@ -940,23 +1084,50 @@ List<TimelineStep>? txTimeline(
         TimelineStep(answer, TimelineState.current, detail: l.txStepCollecting(name))
       else
         TimelineStep(answer, TimelineState.done),
-      for (final (i, (done, now, todo)) in steps.indexed.skip(2))
-        i < at
-            ? TimelineStep(done, TimelineState.done)
-            : i == at
-            ? TimelineStep(now, TimelineState.current)
-            : TimelineStep(todo, TimelineState.todo),
+      ..._stepsAt(steps, at).skip(2),
     ];
   }
-  return [
-    for (final (i, (done, now, todo)) in steps.indexed)
-      i < at
-          ? TimelineStep(done, TimelineState.done)
-          : i == at
-          ? TimelineStep(now, TimelineState.current)
-          : TimelineStep(todo, TimelineState.todo),
-  ];
+  if (_outgoingKind(tx)) return sendSteps(l, at, confirming: confirming, waiting: waiting, held: held);
+  return _stepsAt(steps, at);
 }
+
+/// An outgoing payment's five steps, the same for every method and screen: Payment
+/// started, Recipient signed, Posted to the network, Confirming, Completed. [at] is the current
+/// step (5 when all are done); [confirming] the Confirming step's words while current ("2 of 6
+/// confirmations"). [waiting] is the sub-line of a current "Recipient signed", [held] that of
+/// the first step until the payment is posted.
+List<TimelineStep> sendSteps(
+  AppLocalizations l,
+  int at, {
+  String? confirming,
+  String? waiting,
+  String? held,
+}) => [
+  for (final (i, step) in _stepsAt(_sendLabels(l, confirming ?? l.txStepConfirming), at).indexed)
+    switch (i) {
+      0 when held != null && at < 3 => TimelineStep(step.label, step.state, detail: held),
+      1 when waiting != null && at == 1 => TimelineStep(step.label, step.state, detail: waiting),
+      _ => step,
+    },
+];
+
+/// The outgoing steps' labels once done, while current, before reached.
+List<(String, String, String)> _sendLabels(AppLocalizations l, String confirming) => [
+  (l.txStepStarted, l.txStepStarted, l.txStepStarted),
+  (l.txStepAccepted, l.txStepAccepted, l.txStepAccepted),
+  (l.txStepPosted, l.txStepPosted, l.txStepPosted),
+  (l.txStepConfirmed, confirming, l.txStepConfirming),
+  (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
+];
+
+List<TimelineStep> _stepsAt(List<(String, String, String)> steps, int at) => [
+  for (final (i, (done, now, todo)) in steps.indexed)
+    i < at
+        ? TimelineStep(done, TimelineState.done)
+        : i == at
+        ? TimelineStep(now, TimelineState.current)
+        : TimelineStep(todo, TimelineState.todo),
+];
 
 /// Pending transactions first, then the rest, each newest first.
 List<TxEntry> pendingFirst(Iterable<TxEntry> txs) {
@@ -1076,7 +1247,7 @@ class TxStatusChip extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         badge,
-        InfoHint(context.l10n.devicesStatusInfo(name), size: 32, title: context.l10n.txSentFromDevice(name)),
+        InfoHint(context.l10n.devicesStatusInfo(name), size: InfoHint.inRow, title: context.l10n.txSentFromDevice(name)),
       ],
     );
   }
@@ -1143,10 +1314,12 @@ enum TxEdgeKind {
 }
 
 TxEdgeKind txEdgeKind(TxPhase phase) => switch (phase) {
+  TxPhase.confirming => TxEdgeKind.fill,
+  // Waiting shows in the status line (the hourglass), not on the tile: a moving fragment on
+  // a static square read as a glitch. The run stays for a determinate use.
   TxPhase.waitingRecipient ||
   TxPhase.waitingSender ||
-  TxPhase.waitingPayer => TxEdgeKind.run,
-  TxPhase.confirming => TxEdgeKind.fill,
+  TxPhase.waitingPayer ||
   TxPhase.completed ||
   TxPhase.cancelled ||
   TxPhase.fromBackup => TxEdgeKind.hairline,
@@ -1167,11 +1340,10 @@ Duration txEdgeLap(TxPhase phase) => phase == TxPhase.waitingRecipient
     ? const Duration(milliseconds: 4800)
     : const Duration(milliseconds: 2400);
 
-/// Whether a waiting tile's run travels. Widget tests turn it off in
-/// `test/flutter_test_config.dart`, since a loop never lets `pumpAndSettle` settle; the tile
-/// then shows the full current mark, as with reduced motion. The loader's own tests turn it on.
-@visibleForTesting
-bool txEdgeRunMoves = true;
+/// Laps the waiting run travels before it rests at the top centre, where each lap starts: a
+/// payment can wait for hours, and a run that never stops redraws the list all that time. A
+/// new phase or payment in the tile laps again.
+const int txEdgeRunLaps = 5;
 
 /// How long the fill takes to reach a new confirmation count.
 const Duration txEdgeFillDuration = Duration(milliseconds: 900);
@@ -1263,7 +1435,15 @@ class _TxProgressSquareState extends State<TxProgressSquare>
     duration: txEdgeFillDuration,
     value: 1,
   );
-  late final AnimationController _run = AnimationController(vsync: this);
+  late final AnimationController _run = AnimationController(vsync: this)
+    // The laps end where they start: a frame that lands past the last one could leave the run
+    // part way round.
+    ..addStatusListener((status) {
+      if (!_run.isAnimating && status == AnimationStatus.completed) _run.value = 0;
+    });
+
+  /// The payment and phase the run lapped for (or is lapping for).
+  (String, TxPhase)? _lapped;
   late final AnimationController _land = AnimationController(
     vsync: this,
     duration: txEdgeLandDuration,
@@ -1368,14 +1548,16 @@ class _TxProgressSquareState extends State<TxProgressSquare>
     final run = txEdgeKind(widget.phase) == TxEdgeKind.run && _runMoves;
     if (!run) {
       if (_run.isAnimating) _run.stop();
+      _lapped = null;
       return;
     }
-    final lap = txEdgeLap(widget.phase);
-    if (_run.duration != lap) {
-      _run.duration = lap;
-      if (_run.isAnimating) _run.repeat();
-    }
-    if (!_run.isAnimating) _run.repeat();
+    final lapping = (widget.payment, widget.phase);
+    if (_lapped == lapping) return;
+    _lapped = lapping;
+    _run
+      ..duration = txEdgeLap(widget.phase)
+      ..value = 0
+      ..repeat(count: txEdgeRunLaps);
   }
 
   @override
@@ -1427,13 +1609,16 @@ class _TxProgressSquareState extends State<TxProgressSquare>
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return SizedBox.square(
-      dimension: txTileSize,
-      child: AnimatedBuilder(
-        animation: _motion,
-        builder: (context, child) =>
-            CustomPaint(painter: _painter(t), child: child),
-        child: Center(child: widget.child),
+    // Its own layer: a moving edge repaints the tile, not the list.
+    return RepaintBoundary(
+      child: SizedBox.square(
+        dimension: txTileSize,
+        child: AnimatedBuilder(
+          animation: _motion,
+          builder: (context, child) =>
+              CustomPaint(painter: _painter(t), child: child),
+          child: Center(child: widget.child),
+        ),
       ),
     );
   }
@@ -1612,11 +1797,14 @@ class TxTile extends ConsumerWidget {
         : approxFiat(l, amount, display, short: true);
     final theme = Theme.of(context);
     final name = txPartyName(ref, tx);
+    // Level 1 names no server: an address is its key alone.
+    final relay = ref.watch(levelFeaturesProvider.select((f) => f.serverNames));
     final title = txTitle(
       l,
       tx,
       contactName: name,
       ownServer: ownEpicboxServer(ref),
+      relay: relay,
     );
     final date = shortDate(l, localTime(tx.timeUnix), now);
     final signed = signedEpic(l, tx, hidden: display.hidden);
@@ -1624,10 +1812,15 @@ class TxTile extends ConsumerWidget {
       MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: tx.key)),
     );
     final counterparty = tx.counterparty;
+    // No label and no name: the title is the short address.
+    final addressTitle = counterparty != null &&
+        name == null &&
+        title == shortAddress(counterparty, ownServer: ownEpicboxServer(ref), relay: relay);
     final aside = txTitleAside(
       tx,
       contactName: name,
       ownServer: ownEpicboxServer(ref),
+      relay: relay,
     );
     // The row's label field opens from a long press; the builder below hands its opener out.
     VoidCallback? edit;
@@ -1650,16 +1843,20 @@ class TxTile extends ConsumerWidget {
                       : shortAddress(
                           counterparty,
                           ownServer: ownEpicboxServer(ref),
+                          relay: relay,
                         )),
               date: date,
-              status: txStatusLabel(
+              // Said as the row shows it: the level's step word (today's label at level 3).
+              status: paymentStepWord(
                 l,
                 tx,
                 tip,
+                style: ref.watch(levelFeaturesProvider.select((f) => f.timeline)),
                 target: confirmationsTargetOf(ref),
                 now: now,
+                who: name,
                 pairedWith: txMailboxName(ref, tx),
-                    paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+                paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
               ),
               hidden: display.hidden,
               label: tx.label,
@@ -1712,12 +1909,15 @@ class TxTile extends ConsumerWidget {
                         edit = tx.origin == TxOrigin.linkedDevice ? null : startEdit;
                         return IgnorePointer(
                           child: ExcludeSemantics(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge,
-                            ),
+                            // An address for a title is in the mono face, shrunk, never cut.
+                            child: addressTitle
+                                ? ShortAddressText(counterparty, ownServer: ownEpicboxServer(ref), relay: relay, style: theme.textTheme.bodyMedium)
+                                : Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
                           ),
                         );
                       },
@@ -1753,11 +1953,10 @@ class TxTile extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         // Amounts are data, so the mono face.
-                        Text(
+                        AmountText(
                           signed,
                           textAlign: TextAlign.end,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            fontFamily: context.tokens.monoFamily,
                             fontSize: 14.5,
                             // The amount wears the direction, like the icon: green in, red
                             // out; a cancelled one is struck through in grey.
@@ -1786,33 +1985,6 @@ class TxTile extends ConsumerWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// A warning that is not an error yet: an expected consequence the user is told about. Warning
-/// colour and icon, and a screen reader says "Warning", not "Error".
-class WarningText extends StatelessWidget {
-  const WarningText(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = noticeLook(context.tokens, NoticeLevel.warning);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, semanticLabel: noticeLevelLabel(context.l10n, NoticeLevel.warning)),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message, style: TextStyle(color: color))),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1872,10 +2044,13 @@ class BusyButton extends StatelessWidget {
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                // Under reduced motion a still glyph: a spinner that does not turn is a dot.
+                MediaQuery.disableAnimationsOf(context)
+                    ? const Icon(Icons.hourglass_empty, size: 18)
+                    : const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                 const SizedBox(width: 10),
                 Text(busyLabel ?? label),
               ],
@@ -1901,10 +2076,18 @@ class DangerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    // The outlined risk style; disabled, the one disabled recipe (theme/tokens.dart).
     final style = OutlinedButton.styleFrom(
       foregroundColor: t.risk,
-      side: BorderSide(color: t.risk),
-      minimumSize: const Size(48, 44),
+      disabledForegroundColor: t.faint,
+      minimumSize: Size(48, t.controlHeight),
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? BorderSide.none : BorderSide(color: t.risk),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? disabledButtonFill(t) : null,
+      ),
     );
     if (icon != null) return OutlinedButton.icon(style: style, icon: icon, label: label!, onPressed: onPressed);
     return OutlinedButton(style: style, onPressed: onPressed, child: child!);
@@ -1948,7 +2131,6 @@ class _PasswordFieldState extends State<PasswordField> {
       decoration: InputDecoration(
         labelText: widget.label,
         errorText: widget.errorText,
-        border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           tooltip: _obscure
               ? context.l10n.passwordShow
@@ -1984,7 +2166,7 @@ class SlateBox extends StatelessWidget {
                   tooltip: context.l10n.slateCopyTooltip,
                   icon: const Icon(Icons.copy),
                   onPressed: () =>
-                      copyText(context, json, context.l10n.slateCopied),
+                      copySecretText(context, json, context.l10n.slateCopied),
                 ),
               ],
             ),
@@ -2033,7 +2215,6 @@ class SlateInput extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         alignLabelWithHint: true,
-        border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           tooltip: context.l10n.commonPaste,
           icon: const Icon(Icons.content_paste),
@@ -2052,20 +2233,45 @@ class SlateInput extends StatelessWidget {
 
 /// Body padding and a width cap, so screens stay readable on tablets and desktop. [bottom] is
 /// the screen's main action, held at the foot of the screen (above the keyboard when it is
-/// open) instead of wherever the form happens to end.
+/// open) instead of wherever the form happens to end. With [scrolling], [children] stay at the
+/// top and only [scrolling] scrolls under them (the recovery phrase's words); a screen shorter
+/// than [pinnedMinHeight] scrolls as one list.
 class ScreenBody extends StatelessWidget {
-  const ScreenBody({super.key, required this.children, this.bottom});
+  const ScreenBody({super.key, required this.children, this.bottom, this.scrolling});
 
   final List<Widget> children;
   final Widget? bottom;
+  final Widget? scrolling;
+
+  /// The least height of the body (above [bottom]) that keeps [children] in view over [scrolling].
+  static const double pinnedMinHeight = 360;
 
   @override
   Widget build(BuildContext context) {
     final bottom = this.bottom;
-    final list = ListView(
-      padding: DockSlack.pad(context, const EdgeInsets.all(16)),
-      children: children,
-    );
+    final scrolling = this.scrolling;
+    final padding = DockSlack.pad(context, const EdgeInsets.all(16));
+    final Widget list = scrolling == null
+        ? ListView(padding: padding, children: children)
+        : LayoutBuilder(
+            builder: (context, box) => box.maxHeight < pinnedMinHeight
+                ? ListView(padding: padding, children: [...children, scrolling])
+                : Padding(
+                    padding: padding.copyWith(bottom: 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...children,
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.only(bottom: padding.bottom),
+                            child: scrolling,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          );
     return SafeArea(
       child: Center(
         child: ConstrainedBox(

@@ -40,14 +40,6 @@
   "@deskSetRescanStartHeading": {
     "description": "Heading of the start-choice radio group on the Recheck page."
   },
-  "deskSetRescanRecent": "Recent blocks",
-  "@deskSetRescanRecent": {
-    "description": "Recheck start choice: from 100 blocks before the last scanned one (default)."
-  },
-  "deskSetRescanRecentHint": "From 100 blocks before the last one scanned. Enough after a failed send or a balance that looks wrong.",
-  "@deskSetRescanRecentHint": {
-    "description": "Hint under Recent blocks."
-  },
   "deskSetRescanFromHeight": "From a block height",
   "@deskSetRescanFromHeight": {
     "description": "Recheck start choice; same text as the phone's settingsRescanFromHeight."
@@ -71,6 +63,14 @@
   "deskOnbForgotTitle": "Set a new password",
   "@deskOnbForgotTitle": {
     "description": "Side title of the forgot-password page."
+  },
+  "deskOnbForgotFailedTitle": "Password not changed",
+  "@deskOnbForgotFailedTitle": {
+    "description": "Title of the forgot-password page when the phrase could not be checked against the wallet."
+  },
+  "deskOnbForgotFailedLead": "The current password still opens the wallet.",
+  "@deskOnbForgotFailedLead": {
+    "description": "Lead under deskOnbForgotFailedTitle."
   },
   "deskOnbForgotLead": "The recovery phrase of {name} replaces its password. History, notes and labels stay; no scan is needed.",
   "@deskOnbForgotLead": {
@@ -119,11 +119,11 @@
       }
     }
   },
-  "deskOvRestoredImportTitle": "Bring back history and settings?",
+  "deskOvRestoredImportTitle": "Your wallet is restored",
   "@deskOvRestoredImportTitle": {
     "description": "Title of the history-backup offer after the first unlock of a restored wallet."
   },
-  "deskOvRestoredImportBody": "The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.",
+  "deskOvRestoredImportBody": "The balance is back. A wallet data file from this wallet brings back its history, contacts, invoices and settings.",
   "@deskOvRestoredImportBody": {
     "description": "Body of the offer."
   },
@@ -131,7 +131,7 @@
   "@deskOvRestoredImportButton": {
     "description": "Primary button; opens the Backup page's file chooser. Same text as the phone's restoreImportButton."
   },
-  "deskOvRestoredImportLater": "Later under Settings › This wallet › Wallet data.",
+  "deskOvRestoredImportLater": "Later under Settings › Wallet › Backup.",
   "@deskOvRestoredImportLater": {
     "description": "Small line under the buttons. Uses the page names deskSetFrameThisWallet and deskSetBackupGroup."
   },
@@ -151,5 +151,9 @@
   "deskOnbForgotRestoreInstead": "Restore from the phrase",
   "@deskOnbForgotRestoreInstead": {
     "description": "Forgot password: button when the phrase cannot be checked; removes the wallet from the list (files kept) and opens Restore with the phrase."
+  },
+  "deskSetRescanByWholeChain": "Whole chain",
+  "@deskSetRescanByWholeChain": {
+    "description": "Recheck balance › Where to start: the segment that scans from block 0 (short, a segmented control)."
   }
 }

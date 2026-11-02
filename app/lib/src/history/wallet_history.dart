@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import '../contact_store.dart';
 import '../legacy/gui_contacts.dart';
 import '../recipient.dart';
+import '../sealed_file.dart';
 import '../seed_contacts.dart';
 import '../wallet_service.dart';
 import 'export.dart';
@@ -157,11 +158,25 @@ class WalletHistory {
     : _store = MetaStore.memory(),
       _shared = contacts;
 
-  /// Opens the archive in [dataDir].
-  static Future<WalletHistory> open(String dataDir, Chain chain, {ContactStore? contacts}) async =>
-      WalletHistory(await MetaStore.open(dataDir), chain: chain, contacts: contacts);
+  /// Opens the archive in [dataDir]: sealed by [sealer] for the wallet [walletId] when given
+  /// (`MetaStore.open`).
+  static Future<WalletHistory> open(
+    String dataDir,
+    Chain chain, {
+    ContactStore? contacts,
+    AppDataSealer? sealer,
+    String? walletId,
+  }) async => WalletHistory(
+    await MetaStore.open(dataDir, sealer: sealer, walletId: walletId),
+    chain: chain,
+    contacts: contacts,
+  );
 
   final ContactStore? _shared;
+
+  /// False while the shared book is closed to this wallet (no key to it yet): [contacts] is
+  /// then empty because nothing could be read, not because there are none.
+  bool get contactsAvailable => _shared?.available ?? true;
 
   final MetaStore _store;
 
@@ -349,18 +364,45 @@ class WalletHistory {
   }
 
   /// Gives this wallet each of [seeds] once, in the shared book: a seed the wallet already
-  /// had is skipped (a deleted one is never added again), and a contact with the seed's
-  /// address already in the book becomes the seed (nothing added). Does nothing without the
-  /// shared book.
+  /// had is not added again (a deleted one never comes back), and a contact with the seed's
+  /// address already in the book becomes the seed (nothing added). A seed's entry the user
+  /// left untouched follows a new address (the signed btlabs.json's), as on the desktop; an
+  /// edited one is left alone. Does nothing without the shared book.
   Future<void> seedContacts(List<SeedContact> seeds) async {
     final shared = _shared;
-    if (shared == null) return;
+    // A closed book is not written; the seeds come with the next wallet that opens it.
+    if (shared == null || !shared.available) return;
     for (final s in seeds) {
-      if (meta.seededContacts.contains(s.id)) continue;
+      if (meta.seededContacts.contains(s.id)) {
+        await _followSeed(shared, s);
+        continue;
+      }
       if (!shared.list().any((c) => c.epicbox == s.address)) {
         await shared.save(ContactFields(name: s.name, epicbox: s.address, note: s.note));
       }
-      await _store.update((m) => m.seededContacts.add(s.id));
+      await _store.update((m) {
+        m.seededContacts.add(s.id);
+        m.seededAddresses[s.id] = s.address;
+      });
+    }
+  }
+
+  /// Moves the untouched book entry of the seed [s] to its address now: the seed's name and
+  /// note, one Epicbox address and nothing else, at the address this wallet last wrote. A
+  /// wallet seeded before that was recorded knows no address: there the entry follows when
+  /// only the server moved (same key).
+  Future<void> _followSeed(ContactStore shared, SeedContact s) async {
+    final was = meta.seededAddresses[s.id];
+    if (was == s.address) return;
+    String key(String a) => a.split('@').first;
+    final entry = shared.list().where((c) {
+      final box = c.epicbox;
+      if (box == null || c.http != null || c.tor != null || c.name != s.name || c.note != s.note) return false;
+      return was != null ? box == was : box != s.address && key(box) == key(s.address);
+    }).firstOrNull;
+    if (entry != null) await shared.save(entry.copyWith(epicbox: s.address));
+    if (entry != null || shared.list().any((c) => c.epicbox == s.address)) {
+      await _store.update((m) => m.seededAddresses[s.id] = s.address);
     }
   }
 

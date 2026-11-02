@@ -86,9 +86,9 @@
   "@deskSetupLocalLead": {
     "description": "Lead under the title of the setup's local node step."
   },
-  "deskSetupEpicboxTitle": "Receive when offline",
+  "deskSetupEpicboxTitle": "Epicbox",
   "@deskSetupEpicboxTitle": {
-    "description": "Title of the setup step about the Epicbox server, which holds payments while this wallet is closed."
+    "description": "Title of the setup step about the Epicbox server (address for getting paid)."
   },
   "deskSetupReviewTitle": "Review settings",
   "@deskSetupReviewTitle": {
@@ -138,7 +138,7 @@
   "@deskSetupLocalNodeText": {
     "description": "Text on the Local node choice card of the setup's node step."
   },
-  "deskSetupEpicboxText": "Epicbox delivers payments to the Epicbox address and holds them until the wallet is online.",
+  "deskSetupEpicboxText": "The Epicbox server holds payments until the wallet opens.",
   "@deskSetupEpicboxText": {
     "description": "First paragraph of the setup's Epicbox step."
   },
@@ -184,7 +184,11 @@
       }
     }
   },
-  "deskSetupBundledNode": "Local node, bundled",
+  "deskSetupExistingNodeType": "Existing node",
+  "@deskSetupExistingNodeType": {
+    "description": "Node type on the setup's summary: an Epic node already running on this computer. Its host:port is on the Address row below."
+  },
+  "deskSetupBundledNode": "Local node",
   "@deskSetupBundledNode": {
     "description": "Node type on the setup's summary: the Epic node that comes with the app, run on this computer."
   },

@@ -3,6 +3,7 @@
 // filters and adds, a Node row that switches at once, an Epicbox row that asks first, a bin on
 // every row with Undo, "Restore removed servers", the directory's servers
 // joining the list, the operators' icons, and the sheet on small phones.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -20,6 +21,7 @@ import 'package:epic_wallet/src/server_list_store.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/settings_file/settings_providers.dart';
 import 'package:epic_wallet/src/server_switch.dart';
+import 'package:epic_wallet/src/ui/notices.dart' show noticeProvider;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart';
 import 'package:epic_wallet/src/ui/server_picker.dart' show showEpicboxPicker, showNodePicker;
 import 'package:epic_wallet/src/ui/server_tile.dart' show ServerTileView;
@@ -194,6 +196,9 @@ class _Env {
   /// The Epicbox listener: connected unless a test says otherwise.
   ListenerNotifier Function() listener = _Listener.new;
 
+  /// Holds a live switch until completed.
+  Completer<void>? hold;
+
   List<Override> get overrides => [
     secretStoreProvider.overrideWithValue(store),
     walletServiceProvider.overrideWithValue(service),
@@ -218,6 +223,7 @@ class _Env {
     required EpicboxRelay relay,
   }) async {
     live.add((nodeUrl: nodeUrl, relay: relay.label));
+    await hold?.future;
     if (liveAnswer) return true;
     // No wallet open: save and hand over, as the real one does.
     await switchServersLive(ref, nodeUrl: nodeUrl, relay: relay);
@@ -259,8 +265,11 @@ Future<void> _pump(WidgetTester tester, ServerKind kind, _Env env, {bool tall = 
 Future<void> _timers(WidgetTester tester) => tester.pump(const Duration(seconds: 9));
 
 Finder _row(String value) => find.byKey(serverListRowKey(value));
-Finder _inRow(String value, String text) =>
-    find.descendant(of: _row(value), matching: find.textContaining(text, findRichText: true));
+// A row's facts keep their words together with no-break spaces: matched as either space.
+Finder _inRow(String value, String text) => find.descendant(
+  of: _row(value),
+  matching: find.textContaining(RegExp(RegExp.escape(text).replaceAll(' ', '[ \u00A0]')), findRichText: true),
+);
 Finder _foot(String text) =>
     find.descendant(of: find.byKey(serverListFootKey), matching: find.text(text));
 Finder _field() => find.byKey(serverListFieldKey);
@@ -318,7 +327,12 @@ void main() {
       expect(_order(tester, [_btlabs, _epicnet, _epiccash]), [_btlabs, _epicnet, _epiccash]);
       expect(_row('https://node.stack.invalid:3413'), findsOneWidget);
       expect(_row('https://epic-node.pool.example.org'), findsOneWidget);
-      expect(_inRow(_btlabs, 'Current'), findsOneWidget);
+      expect(_inRow(_btlabs, 'In use'), findsOneWidget);
+      // The facts wrap to a second line between facts, never inside one ("40 s / ago").
+      final facts = tester.widget<Text>(find.descendant(of: _row(_btlabs), matching: find.textContaining(RegExp('In[ \u00A0]use'))));
+      expect(facts.maxLines, 2);
+      expect(facts.textSpan!.toPlainText(), contains('In\u00A0use\u00A0· '));
+      expect(facts.textSpan!.toPlainText(), isNot(contains(' · ')));
       expect(_check(_btlabs), findsOneWidget);
       expect(_check(_epicnet), findsNothing);
       // Nothing typed: no Add, no restore, no match line, a bin on every row.
@@ -340,7 +354,7 @@ void main() {
       expect(find.text(_placeholder), findsOneWidget);
       expect(_row(defaultEpicboxHost), findsOneWidget);
       expect(_inRow(defaultEpicboxHost, 'Default'), findsOneWidget);
-      expect(_inRow(_stack, 'Current'), findsOneWidget);
+      expect(_inRow(_stack, 'In use'), findsOneWidget);
       expect(_check(_stack), findsOneWidget);
       expect(_row('box.lab.invalid'), findsOneWidget, reason: 'the push relay');
     });
@@ -350,7 +364,7 @@ void main() {
       final env = _Env();
       await _pump(tester, ServerKind.relay, env);
       expect(
-        find.text('Changing the server changes your Epicbox address. Share the new one.'),
+        find.text('Switching gives you a new Epicbox address.'),
         findsOneWidget,
       );
       expect(_confirm(), findsNothing);
@@ -359,7 +373,7 @@ void main() {
       expect(_confirm(), findsOneWidget);
       expect(find.text('Switch to box.net.invalid?'), findsOneWidget);
       expect(
-        find.descendant(of: _confirm(), matching: find.text('Your Epicbox address will change. Share the new one.')),
+        find.descendant(of: _confirm(), matching: find.text('Switching gives you a new Epicbox address.')),
         findsOneWidget,
       );
       expect(find.byKey(serverListCancelKey), findsOneWidget);
@@ -393,7 +407,7 @@ void main() {
     testWidgets('node: a tap switches at once with no confirm; the foot says so', (tester) async {
       final env = _Env()..liveAnswer = true;
       await _pump(tester, ServerKind.node, env);
-      expect(find.text('Changing the server changes your Epicbox address. Share the new one.'), findsNothing);
+      expect(find.text('Switching gives you a new Epicbox address.'), findsNothing);
       await tester.tap(_row(_epicnet));
       await tester.pumpAndSettle();
       expect(_confirm(), findsNothing);
@@ -482,8 +496,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(env.live.single, (nodeUrl: _btlabs, relay: 'box.net.invalid'));
       expect(env.saved, 0);
-      expect(_foot('Switched to box.net.invalid'), findsOneWidget);
+      // An Epicbox switch gives the new-address notice, not the foot line.
+      expect(_foot('Switched to box.net.invalid'), findsNothing);
+      final container = ProviderScope.containerOf(tester.element(find.byType(ServerListSheet)));
+      expect(container.read(noticeProvider)?.text, contains('box.net.invalid'));
       await _timers(tester);
+    });
+
+    testWidgets('epicbox: the tapped row says Connecting… then Connected, and the other rows '
+        'keep their dots while it switches', (tester) async {
+      final env = _Env()
+        ..liveAnswer = true
+        ..hold = Completer<void>();
+      await _pump(tester, ServerKind.relay, env);
+      List<NodeHealthState?> dots() => [
+        for (final t in tester.widgetList<ServerTileView>(find.byType(ServerTileView))) t.state,
+      ];
+      final before = dots();
+      await tester.tap(_row('box.net.invalid'));
+      await tester.pumpAndSettle();
+      await tester.tap(_confirmSwitch());
+      await tester.pump();
+      expect(_inRow('box.net.invalid', 'Connecting'), findsOneWidget);
+      expect(dots(), before);
+      env.hold!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(_inRow('box.net.invalid', 'Connected'), findsOneWidget);
+      await _timers(tester);
+      expect(_inRow('box.net.invalid', 'Connected'), findsNothing);
     });
 
     testWidgets('epicbox: the server up but this wallet not connected says so, and Retry '
@@ -742,7 +783,7 @@ void main() {
     const lan = 'http://192.168.0.138:4413';
 
     testWidgets('is asked from this phone, never judged by the monitor: no answer reads "Not '
-        'reachable from this computer"; a public node the monitor finds down "Not responding"', (
+        'reachable from this computer"; a public node the monitor finds down "Not answering"', (
       tester,
     ) async {
       final env = _Env(
@@ -759,9 +800,9 @@ void main() {
       await _pump(tester, ServerKind.node, env);
       expect(env.service.nodeTipCalls, 1, reason: 'the local node is checked from here, once');
       expect(_inRow(lan, 'Not reachable from this phone'), findsOneWidget);
-      expect(_inRow(lan, 'Not responding'), findsNothing);
+      expect(_inRow(lan, 'Not answering'), findsNothing);
       expect(_inRow(lan, 'Healthy'), findsNothing);
-      expect(_inRow(_epicnet, 'Not responding'), findsOneWidget);
+      expect(_inRow(_epicnet, 'Not answering'), findsOneWidget);
       expect(_inRow(_epicnet, 'Not reachable'), findsNothing);
       await _timers(tester);
     });
@@ -771,7 +812,7 @@ void main() {
       await _pump(tester, ServerKind.node, env);
       expect(env.service.nodeTipCalls, 1);
       expect(_inRow(lan, 'Not reachable'), findsNothing);
-      expect(_inRow(lan, 'Not responding'), findsNothing);
+      expect(_inRow(lan, 'Not answering'), findsNothing);
       await _timers(tester);
     });
   });

@@ -5,7 +5,8 @@
 library;
 
 import '../../advanced.dart';
-import '../../amount.dart' show cutEpic, displayDecimals, exactDecimals, exactEpic;
+import '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, cutEpic, displayDecimals, epicFor, exactDecimals, exactEpic, normalizeAmountText;
+import '../../amount.dart' as shared show parseEpic;
 import '../../models.dart' show DeviceEnding;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
@@ -18,7 +19,6 @@ import '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, 
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../settings.dart' show autoLockDefault;
 import '../../smart_outputs.dart' show smartOutputsDefault;
-import '../../ui/send_screen.dart' show normalizeAmountText;
 import '../../recipient.dart' show RecipientKind, parseRecipient;
 import '../../network.dart' show EpicboxRelay;
 import '../../relay_directory.dart' show ServerIcon;
@@ -27,48 +27,45 @@ import '../../watch_mode.dart' show BlockWait;
 export '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, SendOptions, txLabelMaxLength, txTransports;
 export '../../relay_directory.dart' show ServerIcon;
 export '../../send_summary.dart' show SendEstimate, SendSummary;
+export '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, epicUnit, minusSign;
 
 /// Amounts are kept in nanoepic (1 EPIC = 10^8), as the wallet does.
 const int nanoPerEpic = 100000000;
 
-/// The one display rule of both apps ([displayEpic] in amount.dart): four decimals, cut off,
-/// grouped, `1,234.5000`. [decimals] 8 gives the exact amount ([exactEpic]), for the places
-/// where exactness is the point; other values cut to that many. [trim] and [minDecimals] are
-/// kept for callers and ignored: every shown amount writes its decimals out.
+/// The one display rule of both apps ([displayEpic] in amount.dart): at most four decimals,
+/// cut off, up to the last significant one with at least one, grouped: `1,234.5`, `0.892`,
+/// `2.0`. [decimals] 8 gives the exact amount ([exactEpic]), for the places where exactness is
+/// the point; other values cut to that many. [trim] and [minDecimals] are kept for callers and
+/// ignored: every shown amount follows the one rule.
 String formatEpic(int nano, {int decimals = displayDecimals, bool trim = true, int minDecimals = displayDecimals}) {
   final atomic = BigInt.from(nano);
   return decimals >= exactDecimals ? exactEpic(atomic) : cutEpic(atomic, decimals);
 }
 
 /// [formatEpic] in [l]'s separators (`1.281,5261` in German): for text shown, never for a field,
-/// the clipboard or a file.
+/// the clipboard or a file. A negative amount gets the true minus (`minusSign`). Without the
+/// unit; with it, [epicTextL].
 String formatEpicL(AppLocalizations l, int nano, {int decimals = displayDecimals, bool trim = true, int minDecimals = displayDecimals}) =>
-    localDigits(l, formatEpic(nano, decimals: decimals, trim: trim, minDecimals: minDecimals));
+    decimals == displayDecimals || decimals >= exactDecimals
+    ? epicFor(l, BigInt.from(nano), surface: decimals >= exactDecimals ? AmountSurface.exact : AmountSurface.row, unit: false)
+    : localDigits(l, formatEpic(nano, decimals: decimals, trim: trim, minDecimals: minDecimals));
 
-/// [parseEpic]'s answer for more than 8 decimals.
-const int epicTooLong = -1;
+/// [nano] as [surface] shows it with its unit after a no-break space (`epicFor`):
+/// `12.5 EPIC`. For a sentence or label that puts an amount in its words.
+String epicTextL(AppLocalizations l, int nano, {AmountSurface surface = AmountSurface.row, bool signed = false}) =>
+    epicFor(l, BigInt.from(nano), surface: surface, signed: signed);
 
-/// Amount text ("12.5", "12,5") to nanoepic: null when it is not a number, [epicTooLong]
-/// for more than 8 decimals.
-int? parseEpic(String raw) {
-  final s = raw.trim().replaceAll(',', '.');
-  if (s.isEmpty) return null;
-  final m = RegExp(r'^(\d*)(?:\.(\d*))?$').firstMatch(s);
-  if (m == null || (m.group(1)!.isEmpty && (m.group(2) ?? '').isEmpty)) return null;
-  final frac = m.group(2) ?? '';
-  if (frac.length > 8) return epicTooLong;
-  return (int.tryParse(m.group(1)!.isEmpty ? '0' : m.group(1)!) ?? 0) * nanoPerEpic + (int.tryParse(frac.padRight(8, '0')) ?? 0);
-}
-
-/// An amount field's text in [l]'s language to nanoepic, as [parseEpic] answers: cleaned by
-/// [normalizeAmountText] first, so "1.000" in German, where the app shows 1000 so, is refused as
-/// unclear instead of read as 1, and "1,5" is 1.5 everywhere.
+/// An amount field's text in [l]'s language to nanoepic, by the one parser of both apps
+/// (`parseEpic` in amount.dart): cleaned by [normalizeAmountText] first, so "1.000" in German,
+/// where the app shows 1000 so, is refused as unclear instead of read as 1, and "1,5" is 1.5
+/// everywhere. Exact, and at most 21 million EPIC, so the `int` never wraps.
 ///
-/// Throws a [LocalizedFormatException] (its `text(l)` is the field error) for an unclear or
-/// negative amount.
-int? parseEpicIn(AppLocalizations l, String raw) => parseEpic(
+/// Throws a [LocalizedFormatException] (its `text(l)` is the field error) for an empty, unclear,
+/// negative, over-precise or too large amount; the parser's own refusals are
+/// [AmountFormatException]s that name the [AmountProblem].
+int parseEpicIn(AppLocalizations l, String raw) => shared.parseEpic(
   normalizeAmountText(raw, unit: 'EPIC', groupSeparator: NumberFormat.decimalPattern(l.localeName).symbols.GROUP_SEP),
-);
+).toInt();
 
 @immutable
 class Balance {
@@ -284,6 +281,8 @@ class Tx {
     this.messageBySender = true,
     this.height,
     this.kernel,
+    this.outputCommits = const [],
+    this.expiryHeight,
     this.hasProof = false,
     this.proofSender,
     this.proofSignature,
@@ -296,6 +295,8 @@ class Tx {
     this.fromBackup = false,
     this.cancellable = false,
     this.notPosted = false,
+    this.posting = false,
+    this.cancelFinal,
     this.undelivered = false,
     this.confirmedAt,
     this.startedAt,
@@ -335,7 +336,8 @@ class Tx {
   final String? deviceWhy;
 
   /// For an [otherWallet] receive: the linked device that received these coins of this wallet
-  /// (a payment, or its send's change); the row reads "Received on `<device>`".
+  /// (a payment its `recv` notice named); the row reads "Received on `<device>`". The change of
+  /// its sends is part of their rows, never a receive.
   final String? receivedOn;
 
   /// The row's stable key as the core names it (`s:<slate>`, `k:<kernel>`, `c:<commitment>`,
@@ -383,6 +385,12 @@ class Tx {
   final bool messageBySender;
   final int? height;
   final String? kernel;
+
+  /// The commitments of the outputs this payment made in this wallet (the phone's rows).
+  final List<String> outputCommits;
+
+  /// The block height after which the payment can no longer be posted; null when it has none.
+  final int? expiryHeight;
   final bool hasProof;
 
   /// The payment proof's sender address and the recipient's signature over it, as the core
@@ -420,6 +428,15 @@ class Tx {
   /// Our send, finalized but refused by the node (or never answered): stored for a repost, its
   /// outputs locked. It can still be cancelled; the core asks the node first.
   final bool notPosted;
+
+  /// Our send, finalized moments ago, whose post may still be under way (core
+  /// `TxEntry.posting`): "Posting…", never [notPosted] yet.
+  final bool posting;
+
+  /// For a cancelled payment the other side could have finished without this wallet (an
+  /// invoice it paid, a send both signed): whether the cancel is final, its coins spent again
+  /// (cancel_final.dart). Null for every other row.
+  final bool? cancelFinal;
 
   /// An Epicbox, HTTP or Tor send no attempt has delivered: [DeskWalletApi.resendTx] sends
   /// it again. Never set for the send being made right now.
@@ -498,6 +515,8 @@ class Tx {
       messageBySender: messageBySender,
       height: height,
       kernel: kernel,
+      outputCommits: outputCommits,
+      expiryHeight: expiryHeight,
       hasProof: hasProof,
       proofSender: proofSender,
       proofSignature: proofSignature,
@@ -510,6 +529,8 @@ class Tx {
       fromBackup: fromBackup,
       cancellable: cancellable,
       notPosted: notPosted,
+      posting: posting,
+      cancelFinal: cancelFinal,
       undelivered: undelivered,
       confirmedAt: confirmedAt,
       startedAt: startedAt,
@@ -555,6 +576,8 @@ class Tx {
     messageBySender: messageBySender,
     height: height,
     kernel: kernel,
+    outputCommits: outputCommits,
+    expiryHeight: expiryHeight,
     hasProof: hasProof,
     proofSender: proofSender,
     proofSignature: proofSignature,
@@ -567,6 +590,8 @@ class Tx {
     fromBackup: fromBackup,
     cancellable: cancellable,
     notPosted: notPosted,
+    posting: posting,
+    cancelFinal: cancelFinal,
     undelivered: undelivered,
     confirmedAt: confirmedAt,
     startedAt: startedAt,
@@ -718,6 +743,24 @@ class NodeServer {
 
   /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
+
+  // By value: the 5 s status poll writes a new status only when something in it changed.
+  @override
+  bool operator ==(Object other) =>
+      other is NodeServer &&
+      url == other.url &&
+      label == other.label &&
+      operator == other.operator &&
+      health == other.health &&
+      latencyMs == other.latencyMs &&
+      height == other.height &&
+      version == other.version &&
+      own == other.own &&
+      icon == other.icon &&
+      listedAs == other.listedAs;
+
+  @override
+  int get hashCode => Object.hash(url, label, operator, health, latencyMs, height, version, own, icon, listedAs);
 }
 
 /// One Epicbox relay.
@@ -736,6 +779,20 @@ class EpicboxServer {
 
   /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EpicboxServer &&
+      domain == other.domain &&
+      port == other.port &&
+      operator == other.operator &&
+      health == other.health &&
+      latencyMs == other.latencyMs &&
+      icon == other.icon &&
+      listedAs == other.listedAs;
+
+  @override
+  int get hashCode => Object.hash(domain, port, operator, health, latencyMs, icon, listedAs);
 }
 
 /// What the status rows and the Overview's status card show.
@@ -765,6 +822,8 @@ class ServiceStatus {
     this.restoreScan,
     this.lastUpdate,
     this.notice,
+    this.recordsPlain = false,
+    this.contactsClosed = false,
   });
 
   final NodeServer node;
@@ -836,6 +895,73 @@ class ServiceStatus {
 
   /// A one-line state the wallet is in, e.g. a database being rebuilt; null when none.
   final String? notice;
+
+  /// This session runs on the wallet's unencrypted records: the copy into the encrypted store
+  /// did not go through at this unlock, and the next one tries again. Overview says so once.
+  final bool recordsPlain;
+
+  /// The shared address book is closed to the open wallet (no key to it yet): Contacts says
+  /// so instead of showing an empty list.
+  final bool contactsClosed;
+
+  // Every field: an equal status is not written again, so a field left out here would never show.
+  @override
+  bool operator ==(Object other) =>
+      other is ServiceStatus &&
+      node == other.node &&
+      nodeHealth == other.nodeHealth &&
+      nodeHeight == other.nodeHeight &&
+      epicbox == other.epicbox &&
+      epicboxHealth == other.epicboxHealth &&
+      httpListener == other.httpListener &&
+      httpProblem == other.httpProblem &&
+      httpProblemPort == other.httpProblemPort &&
+      tor == other.tor &&
+      torProgress == other.torProgress &&
+      torProblem == other.torProblem &&
+      torCanSend == other.torCanSend &&
+      torIncluded == other.torIncluded &&
+      torSlowStart == other.torSlowStart &&
+      epicboxViaTor == other.epicboxViaTor &&
+      epicboxBlocked == other.epicboxBlocked &&
+      epicboxInstead == other.epicboxInstead &&
+      epicboxOwn == other.epicboxOwn &&
+      syncProgress == other.syncProgress &&
+      scanning == other.scanning &&
+      restoreScan == other.restoreScan &&
+      lastUpdate == other.lastUpdate &&
+      notice == other.notice &&
+      recordsPlain == other.recordsPlain &&
+      contactsClosed == other.contactsClosed;
+
+  @override
+  int get hashCode => Object.hashAll([
+    node,
+    nodeHealth,
+    nodeHeight,
+    epicbox,
+    epicboxHealth,
+    httpListener,
+    httpProblem,
+    httpProblemPort,
+    tor,
+    torProgress,
+    torProblem,
+    torCanSend,
+    torIncluded,
+    torSlowStart,
+    epicboxViaTor,
+    epicboxBlocked,
+    epicboxInstead,
+    epicboxOwn,
+    syncProgress,
+    scanning,
+    restoreScan,
+    lastUpdate,
+    notice,
+    recordsPlain,
+    contactsClosed,
+  ]);
 }
 
 /// Where the scan a restore owes stands ([ServiceStatus.restoreScan]): it runs (or is about to),
@@ -858,6 +984,13 @@ class RestoreScan {
 
   /// It waits because Offline mode is on (not for a node that does not answer).
   final bool offline;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RestoreScan && state == other.state && percent == other.percent && fromHeight == other.fromHeight && offline == other.offline;
+
+  @override
+  int get hashCode => Object.hash(state, percent, fromHeight, offline);
 }
 
 /// Why the HTTP listener is down: kept structured so every language words it ([httpProblemText]).
@@ -1067,12 +1200,12 @@ class HistoryFileError implements Exception {
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false})
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false})
     : message = text(englishStrings),
       _text = text;
 
@@ -1108,6 +1241,29 @@ class DeskError implements Exception {
 
   /// The wallet closed (a node or Epicbox change could not reopen it): back to Unlock.
   final bool locked;
+
+  // What went wrong, by kind: screens decide on these, never on [message]'s English.
+
+  /// The spendable balance does not cover the amount and its fee.
+  final bool notEnoughFunds;
+
+  /// A consolidate with fewer than two spendable outputs: nothing to merge.
+  final bool nothingToMerge;
+
+  /// The node did not answer.
+  final bool nodeUnreachable;
+
+  /// A transaction file that could not be read.
+  final bool unreadable;
+
+  /// A file or pasted text that is not a transaction file.
+  final bool wrongType;
+
+  /// The core in this build cannot do it (an older LEPIC).
+  final bool unsupported;
+
+  /// A cancel the node refused: it already has the payment.
+  final bool cancelRefused;
 
   @override
   String toString() => message;
@@ -1152,8 +1308,6 @@ class DeskSettings {
     this.torAutostart = false,
     this.autoLockMinutes = autoLockDefault,
     this.autoLockOn = true,
-    this.fiat = 'USD',
-    this.newLookSeen = false,
     this.internetGuideSeen = false,
     this.tourSeen = false,
     this.importWarningSeen = false,
@@ -1170,8 +1324,9 @@ class DeskSettings {
   /// keeps it; empty until the user gave one.
   final String pairingSeenAs;
 
-  /// The pairing links offered once from the clipboard, or copied from this wallet, as their
-  /// hashes (`PairingClipSeen.encode`): never offered again. Never the links themselves.
+  /// Hashes of pairing links the clipboard offer of 26.10.18–26.10.24 showed once. The app no
+  /// longer reads the clipboard by itself, so nothing writes or reads this; the key stays in
+  /// the settings file as older versions wrote it.
   final String pairingClipSeen;
 
   /// Interface scale in percent, one of [deskScales]: text and layout together.
@@ -1216,10 +1371,6 @@ class DeskSettings {
 
   /// Auto-lock is on; off, the wallet locks only by Lock wallet or quitting.
   final bool autoLockOn;
-  final String fiat;
-
-  /// The one-time "new look" notice on Overview was closed.
-  final bool newLookSeen;
 
   /// The Receive from the internet guide was shown once: From the internet then switches
   /// straight away; the guide stays behind the (?) next to it. App-wide.
@@ -1257,8 +1408,6 @@ class DeskSettings {
     bool? torAutostart,
     int? autoLockMinutes,
     bool? autoLockOn,
-    String? fiat,
-    bool? newLookSeen,
     bool? internetGuideSeen,
     bool? tourSeen,
     bool? importWarningSeen,
@@ -1282,8 +1431,6 @@ class DeskSettings {
     torAutostart: torAutostart ?? this.torAutostart,
     autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
     autoLockOn: autoLockOn ?? this.autoLockOn,
-    fiat: fiat ?? this.fiat,
-    newLookSeen: newLookSeen ?? this.newLookSeen,
     internetGuideSeen: internetGuideSeen ?? this.internetGuideSeen,
     tourSeen: tourSeen ?? this.tourSeen,
     importWarningSeen: importWarningSeen ?? this.importWarningSeen,
@@ -1406,7 +1553,7 @@ enum WalletRemoval {
   delete,
 }
 
-// ---- The import wizard (DeskFeatures.importWizard).
+// ---- The import wizard.
 
 /// Where the import wizard found an old wallet: the groups of its Find step.
 enum OldWalletGroup {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/// What the desktop says and does about a newer Epic Cash Desktop (`data/desk_update.dart`), in
+/// What the desktop says and does about a newer BT Wallet (`data/desk_update.dart`), in
 /// the sidebar's slot (`now_slot.dart`) and in Settings › About › Updates, the same steps in
 /// both: Update available → Downloading 42 % → Restart to update, with a dialog that offers the
 /// restart once the download is checked. A step that fails says so and offers the next way: try
@@ -8,6 +8,8 @@
 /// updates by itself opens the download page at every step, and says why.
 library;
 
+import '../../ui/network_mode_text.dart' show browserOffNote;
+import '../../network_gate.dart' show NetDial, NetGate;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,6 +96,10 @@ Future<void> deskUpdateAct(BuildContext context, WidgetRef ref) async {
 
 /// Opens the download page; a toast when the browser does not open.
 Future<void> openUpdatePage(BuildContext context, WidgetRef ref, String page) async {
+  if (!NetGate.allows(NetDial.browser, '')) {
+    showEToast(context, browserOffNote(context.l10n), text: page, tone: ETone.warn);
+    return;
+  }
   if (!await ref.read(deskOpenUrlProvider)(page) && context.mounted) {
     showEToast(context, context.l10n.deskSetAboutBrowserNotOpened, text: page, tone: ETone.warn);
   }
@@ -121,8 +127,8 @@ Future<void> showUpdateReadyDialog(ProviderContainer container, BuildContext? fa
         icon: EIcons.restart,
         tone: ETone.gold,
         actions: [
-          EButton(label: l.deskUpdLater, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, false)),
-          EButton(label: byHand ? l.deskUpdOpenDmg : l.deskUpdRestartNow, kind: EBtnKind.primary, size: EBtnSize.sm, onPressed: () => Navigator.pop(context, true)),
+          EButton(label: l.deskUpdLater, onPressed: () => Navigator.pop(context, false)),
+          EButton(label: byHand ? l.deskUpdOpenDmg : l.deskUpdRestartNow, kind: EBtnKind.primary, onPressed: () => Navigator.pop(context, true)),
         ],
       );
     },

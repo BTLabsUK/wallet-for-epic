@@ -8,6 +8,7 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/tour.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskInvoicesShownProvider;
+import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart' show settingsBackKey;
 import 'package:epic_wallet/src/desktop/widgets/server_list_panel.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/amount.dart' as amount show displayEpic, exactEpic;
@@ -89,13 +90,13 @@ void main() {
     final row = find.byKey(const ValueKey('balance-row'));
     expect(find.descendant(of: row, matching: find.textContaining(headline, findRichText: true)), findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining(exact, findRichText: true)), findsNothing);
-    expect(find.text('Exact amount: $exact EPIC'), findsNothing);
+    expect(find.text('Exact amount: $exact\u00a0EPIC'), findsNothing);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(row));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Exact amount: $exact EPIC'), findsOneWidget);
+    expect(find.text('Exact amount: $exact\u00a0EPIC'), findsOneWidget);
     await mouse.moveTo(Offset.zero);
     await _settle(tester);
   });
@@ -124,20 +125,25 @@ void main() {
   testWidgets('Show the tour again (Help) opens the tour on Overview', (tester) async {
     final container = await _open(tester, _Wallet(), DeskRoute.settingsHelp);
     container.read(deskTourProvider.notifier).close();
-    await tester.ensureVisible(find.text('Show the tour again'));
+    // Help › Start again: the row "Show the tour again" with its Start tour button.
+    final start = find.widgetWithText(EButton, 'Start tour');
+    await tester.ensureVisible(start);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Show the tour again'));
+    await tester.tap(start);
     await _settle(tester);
     expect(container.read(deskNavProvider).route, DeskRoute.overview);
     expect(container.read(deskTourProvider).open, isTrue);
     expect(find.byType(DeskTourOverlay), findsOneWidget);
   });
 
-  testWidgets("Receive's HTTP QR button expands that QR under the address and hides it again", (tester) async {
+  testWidgets("Receive's HTTP QR button expands that QR under the internet address and hides it again", (tester) async {
     final container = await _open(tester, _Wallet(), DeskRoute.overview);
     await tester.runAsync(() async {
       await container.read(deskProvider.notifier).setListening(true);
       await container.read(deskProvider.notifier).setHttp(true);
+      // Only the internet address has a QR (127.0.0.1 is no use to another device).
+      final n = container.read(deskProvider.notifier);
+      await n.saveSettings(container.read(deskProvider).settings.copyWith(publicMode: true));
     });
     container.read(deskNavProvider.notifier).go(DeskRoute.receive);
     await _settle(tester);
@@ -182,8 +188,9 @@ void main() {
     await tester.tap(field);
     await _settle(tester);
     expect(item, findsOneWidget);
-    // A click on the sidebar while it is open closes the list and does not go to Activity.
-    await tester.tap(find.byWidgetPredicate((w) => w is ENavItem && w.label == 'Activity'));
+    // A click on the Settings column (where the sidebar is) while it is open closes the list
+    // and does not press "← Wallet".
+    await tester.tap(find.byKey(settingsBackKey));
     await _settle(tester);
     expect(item, findsNothing);
     expect(container.read(deskNavProvider).route, DeskRoute.settingsAppearance);
@@ -197,7 +204,8 @@ void main() {
     await _settle(tester);
     expect(find.byType(ListView), findsWidgets);
     final lists = find.byType(ListView).evaluate().length;
-    await tester.tap(find.byWidgetPredicate((w) => w is ENavItem && w.label == 'Activity'));
+    // "← Wallet" in the Settings column, where the sidebar is.
+    await tester.tap(find.byKey(settingsBackKey));
     await _settle(tester);
     expect(find.byType(ListView).evaluate().length, lessThan(lists), reason: 'the list closed');
     expect(container.read(deskNavProvider).route, DeskRoute.settingsNode);

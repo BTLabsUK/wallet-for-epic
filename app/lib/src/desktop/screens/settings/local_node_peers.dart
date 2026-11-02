@@ -15,7 +15,7 @@ import '../../data/desk_node.dart';
 import '../../data/node_view.dart' show hhmm, digits;
 import '../../widgets/kit.dart';
 import '../../../settings_file/host_settings.dart' show appConfig;
-import 'local_node.dart' show localNodeOptionsProvider;
+import 'local_node.dart' show localNodeOptionsProvider, localNodeHelp;
 import 'own_node_panel.dart' show ownAskEvery;
 
 /// `MW/Epic 4.1.1` → `4.1.1`; an unknown agent stays whole.
@@ -185,9 +185,10 @@ class _PeersTabState extends ConsumerState<PeersTab> {
           ? Text(text, textAlign: align, style: ts.caption.copyWith(color: c.faint, fontWeight: FontWeight.w600))
           : Row(
               children: [
-                Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: ts.caption.copyWith(color: c.faint, fontWeight: FontWeight.w600))),
+                // Wraps rather than cut: a column name is read whole ("First seen").
+                Flexible(child: Text(text, style: ts.caption.copyWith(color: c.faint, fontWeight: FontWeight.w600))),
                 SizedBox(width: Sp.x1),
-                EInfoHint(hint),
+                EInfoHint(hint, onHelp: localNodeHelp(ref)),
               ],
             ),
     );
@@ -216,7 +217,7 @@ class _PeersTabState extends ConsumerState<PeersTab> {
                 cell(peerVersion(p.peer.userAgent), 70.u, mono: true),
                 cell(digits(context.l10n, p.peer.height), 90.u, mono: true, align: TextAlign.right),
                 SizedBox(width: Sp.x3),
-                cell(p.firstSeen == null ? '–' : hhmm(p.firstSeen!), 80.u),
+                cell(p.firstSeen == null ? '–' : hhmm(p.firstSeen!), _firstSeenW),
                 SizedBox(
                   width: 70.u,
                   child: Align(
@@ -247,7 +248,7 @@ class _PeersTabState extends ConsumerState<PeersTab> {
               head(l.deskSetPeersColVersion, 70.u),
               head(l.deskSetPeersColHeight, 90.u, align: TextAlign.right),
               SizedBox(width: Sp.x3),
-              head(l.deskSetPeersColFirstSeen, 80.u, hint: l.deskSetPeersFirstSeenHint),
+              head(l.deskSetPeersColFirstSeen, _firstSeenW, hint: l.deskSetPeersFirstSeenHint),
               SizedBox(width: 70.u),
             ],
           ),
@@ -259,7 +260,7 @@ class _PeersTabState extends ConsumerState<PeersTab> {
         // The rest expands in place.
         ExpandFade(open: _all, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final p in rest) row(p)])),
         if (more > 0)
-          InkWell(
+          EInkWell(
             onTap: () => setState(() => _all = true),
             borderRadius: BorderRadius.circular(Rad.xs),
             child: SizedBox(
@@ -287,13 +288,13 @@ class _PeersTabState extends ConsumerState<PeersTab> {
               tone: ETone.warn,
               title: l.deskSetLnodeSettingsChanged,
               text: l.deskSetLnodeSettingsChangedText,
-              actions: [EButton(label: l.deskSetLnodeRestartNow, size: EBtnSize.inline, onPressed: widget.onRestart)],
+              // Restart is the page header's: each action once.
             ),
           ),
         ),
         SizedBox(height: Sp.x3),
         LayoutBuilder(
-          builder: (context, box) => box.maxWidth < 600.u
+          builder: (context, box) => box.maxWidth < Lay.md
               ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: 600.u, child: table))
               : table,
         ),
@@ -311,7 +312,7 @@ class _PeersTabState extends ConsumerState<PeersTab> {
                   SizedBox(width: Sp.x3),
                   Expanded(
                     child: Text(
-                      [if (b.lastBanned != null) l.deskSetPeersBannedAt(hhmm(b.lastBanned!)), if (b.banReason.isNotEmpty) banReasonText(b.banReason)].join(' · '),
+                      metaLine([if (b.lastBanned != null) l.deskSetPeersBannedAt(hhmm(b.lastBanned!)), if (b.banReason.isNotEmpty) banReasonText(b.banReason)]),
                       style: ts.caption.copyWith(color: c.dim),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -415,3 +416,6 @@ class _PeersTabState extends ConsumerState<PeersTab> {
     );
   }
 }
+
+/// The First seen column: its name and the ⓘ beside it whole at the reference widths.
+double get _firstSeenW => 104.u;

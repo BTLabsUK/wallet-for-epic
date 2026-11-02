@@ -76,8 +76,8 @@ void main() {
   // The switch itself (Settings › Privacy) is tested in tor_switch_desk_test.dart.
 
   group('Send to an onion', () {
-    testWidgets('Tor off: Turn on Tor, then the send goes over Tor', (tester) async {
-      // Link · Tor on in Settings › Transactions, so the one thing missing is Tor itself.
+    testWidgets('Tor switch off: the tor Link · Tor runs for payments carries the send', (tester) async {
+      // Item 2: Link · Tor on starts tor for payments; nothing asks to turn the Tor switch on.
       await tester.runAsync(() async {
         final n = container.read(deskProvider.notifier);
         await n.refresh();
@@ -85,29 +85,26 @@ void main() {
         await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkTor: true)));
       });
       await show(tester, const SendScreen(arg: SendArgs(method: TxMethod.http, recipient: _onion, amount: '1')));
-      // Under Link, an onion needs Tor.
-      expect(find.text('Link · Tor needs Tor'), findsOneWidget);
-      expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Review')).onPressed, isNull);
-      await tester.tap(find.widgetWithText(EButton, 'Turn on Tor'));
-      await tester.pumpAndSettle();
       expect(find.text('Link · Tor needs Tor'), findsNothing);
+      expect(find.widgetWithText(EButton, 'Turn on Tor'), findsNothing);
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
-      expect(find.text('Link · Tor (their wallet must be open)'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('send-review-via')), matching: find.text('Link · Tor')), findsOneWidget);
       await enterReviewPassword(tester);
-      await tester.tap(find.text('Send 1.0000 EPIC'));
+      await tester.tap(find.text('Send 1.0\u00a0EPIC'));
       await tester.pumpAndSettle();
       expect(wallet.sent.single.method, TxMethod.tor);
-      expect(wallet.sent.single.to, _onion);
+      // The reader sends the clean form of the address, without the scheme.
+      expect(wallet.sent.single.to, _onion.substring('http://'.length));
     }, skip: _skip);
 
-    testWidgets('an onion pasted under Epicbox switches to Link', (tester) async {
+    testWidgets('an onion pasted in the To field is read as a Link · Tor address', (tester) async {
       await show(tester, const SendScreen(arg: SendArgs(amount: '1')));
       await tester.enterText(find.byType(EditableText).first, _onion);
       await tester.pumpAndSettle();
-      expect(tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).value, TxMethod.http);
+      expect(find.byKey(const ValueKey('send-route-onion')), findsOneWidget);
       // Link · Tor is off here: that comes first, before Tor (Tor alone would not send it).
-      expect(find.textContaining('Link · Tor'), findsWidgets);
+      expect(find.byKey(const ValueKey('send-method-off')), findsOneWidget);
       expect(find.widgetWithText(EButton, 'Turn on Tor'), findsNothing);
     }, skip: _skip);
   });

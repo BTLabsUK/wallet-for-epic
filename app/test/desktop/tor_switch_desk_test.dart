@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The one Tor switch on the desktop (Settings › Privacy): its state everywhere it shows, the
+// The one Tor control on the desktop (Settings › Network & privacy › Tor only): its state everywhere it shows, the
 // clearnet HTTP listener off while it is on, and Epicbox waiting for it, never going around it.
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/desktop/app/rail.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
@@ -8,6 +9,7 @@ import 'package:epic_wallet/src/desktop/data/tor_view.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart' show SettingsJump;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_privacy.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
+import 'package:epic_wallet/src/desktop/screens/transfer/send_advanced.dart' show ERadioRow;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:flutter/material.dart';
@@ -73,23 +75,23 @@ void main() {
     test('the status card shows the Tor row in every state and opens Privacy', () {
       RailItem torRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Tor');
       expect(torRow(const DeskSettings(), _status()).word, 'Off');
-      expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.checking)).word, 'Starting…');
-      expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.ok, canSend: true)).word, 'On');
+      expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.checking)).word, 'Starting');
+      expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.ok, canSend: true)).word, 'Connected');
       final failed = torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.down));
       expect(failed.word, 'Not connected');
       expect(failed.state, EState.risk);
-      expect(failed.jump, SettingsJump.tor);
+      expect(failed.jump, SettingsJump.network);
     }, skip: _skip);
 
-    test('Epicbox waits for Tor while it starts or failed, and says over Tor once on', () {
+    test('Epicbox waits for Tor while it starts, is not connected when it failed, and says over Tor once on', () {
       RailItem ebRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Epicbox');
       const on = DeskSettings(tor: true);
       expect(ebRow(on, _status(tor: ServiceHealth.checking, epicbox: ServiceHealth.checking)).word, 'Waiting for Tor');
-      expect(ebRow(on, _status(tor: ServiceHealth.down, epicbox: ServiceHealth.down)).word, 'Waiting for Tor');
+      expect(ebRow(on, _status(tor: ServiceHealth.down, epicbox: ServiceHealth.down)).word, 'Not connected');
       expect(ebRow(on, _status(tor: ServiceHealth.ok, canSend: true)).lines, contains('Over Tor'));
       expect(ebRow(const DeskSettings(), _status()).lines, isNot(contains('Over Tor')));
       final line = methodStateLine(englishStrings, TxMethod.epicbox, _status(tor: ServiceHealth.down, epicbox: ServiceHealth.down), on);
-      expect(line.word, 'Waiting for Tor');
+      expect(line.word, 'Not connected');
     }, skip: _skip);
 
     test('the coverage text names only what goes over Tor', () {
@@ -100,7 +102,7 @@ void main() {
     });
   });
 
-  group('Settings › Privacy', () {
+  group('Settings › Network & privacy', () {
     late _Wallet wallet;
     late ProviderContainer container;
 
@@ -125,41 +127,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder torSwitch() => find.byKey(const ValueKey('privacy-tor-switch'));
-    String torLine(WidgetTester tester) => tester.widget<EStateLine>(find.byKey(const ValueKey('privacy-tor-state'))).line.text;
+    Finder modeRow(NetworkMode m) => find.byKey(ValueKey('adv-mode-${m.name}'));
+    bool selected(WidgetTester tester, NetworkMode m) => tester.widget<ERadioRow>(modeRow(m)).selected;
 
-    testWidgets('off by default; the switch turns Tor on now and at every unlock', (tester) async {
+    testWidgets('no Tor switch; Tor only is the control for Tor on now and at every unlock', (tester) async {
       await show(tester, const SettingsPrivacyScreen());
-      expect(tester.widget<ESwitch>(torSwitch()).value, isFalse);
-      expect(torLine(tester), startsWith('Off'));
-      await tester.tap(torSwitch());
+      expect(find.byKey(const ValueKey('privacy-tor-switch')), findsNothing);
+      expect(selected(tester, NetworkMode.standard), isTrue);
+      expect(container.read(deskProvider).settings.tor, isFalse);
+      await tester.tap(modeRow(NetworkMode.torOnly));
       await tester.pumpAndSettle();
       final s = container.read(deskProvider).settings;
-      expect(s.tor, isTrue);
-      expect(s.torAutostart, isTrue, reason: 'one switch: remembered');
-      expect(torLine(tester), startsWith('On'));
-      await tester.tap(torSwitch());
+      expect(s.advanced.networkMode, NetworkMode.torOnly);
+      expect(s.torAutostart, isTrue, reason: 'remembered, so Tor starts at every unlock');
+      expect(selected(tester, NetworkMode.torOnly), isTrue);
+      await tester.tap(modeRow(NetworkMode.standard));
       await tester.pumpAndSettle();
-      expect(container.read(deskProvider).settings.torAutostart, isFalse);
+      // The real wallet turns Tor off with the mode (network_modes_desk_test).
+      expect(container.read(deskProvider).settings.advanced.networkMode, NetworkMode.standard);
     }, skip: _skip);
 
-    testWidgets('not connected: Retry and Turn Tor off', (tester) async {
-      wallet.torHealth = ServiceHealth.down;
-      await show(tester, const SettingsPrivacyScreen());
-      await tester.tap(torSwitch());
-      await tester.pumpAndSettle();
-      expect(torLine(tester), startsWith('Not connected'));
-      expect(find.text('Retry'), findsOneWidget);
-      await tester.tap(find.text('Turn Tor off'));
-      await tester.pumpAndSettle();
-      expect(container.read(deskProvider).settings.tor, isFalse);
-    }, skip: _skip);
-
-    testWidgets('without the bundle the switch is disabled and says so', (tester) async {
+    testWidgets('without the bundle the Tor only row is disabled and says so', (tester) async {
       wallet.included = false;
       await show(tester, const SettingsPrivacyScreen());
-      expect(tester.widget<ESwitch>(torSwitch()).onChanged, isNull);
-      expect(torLine(tester), 'Not in this build');
+      final row = tester.widget<ERadioRow>(modeRow(NetworkMode.torOnly));
+      expect(row.onSelected, isNull);
+      expect(row.tag, 'Not in this build');
     }, skip: _skip);
 
     testWidgets('the clearnet HTTP listener stops while Tor is on and comes back after', (tester) async {
@@ -185,13 +178,13 @@ void main() {
       expect(find.text('Over Tor'), findsOneWidget, reason: 'the chip beside the title');
     }, skip: _skip);
 
-    testWidgets('Receive: Tor not connected shows Retry and Turn Tor off', (tester) async {
+    testWidgets('Receive: Tor not connected shows the notice, no Turn Tor off (that is in Settings)', (tester) async {
       wallet.torHealth = ServiceHealth.down;
       await tester.runAsync(() => _linkTorOn(container));
       await tester.runAsync(() => container.read(deskProvider.notifier).setTor(true));
       await show(tester, const ReceiveScreen());
       expect(find.byKey(const ValueKey('rx-tor-notice')), findsOneWidget);
-      expect(find.text('Turn Tor off'), findsOneWidget);
+      expect(find.text('Turn Tor off'), findsNothing);
     }, skip: _skip);
   });
 }

@@ -13,7 +13,8 @@ import '../demo.dart' show devNetworksOf;
 import '../l10n.dart';
 import '../models.dart' show Chain;
 import '../network.dart';
-import '../network_gate.dart' show NetBlock;
+import '../advanced.dart' show NetworkMode, NetworkModeRestricted;
+import '../settings.dart' show networkModeProvider;
 import '../node_failover_phone.dart';
 import '../phone_tor.dart';
 import '../providers.dart';
@@ -22,12 +23,13 @@ import '../net/tor_net.dart' show isLoopbackUrl;
 import '../tor_routes.dart';
 import 'server_picker.dart';
 import 'info_hint.dart';
-import 'net_block.dart' show watchNetBlock;
+import 'network_mode_text.dart' show statusOffByModeWord;
 import 'settings_screen.dart';
 import 'status.dart';
 import 'status_icons.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
+import '../text_join.dart';
 
 /// The keys of the card's rows, for tests: the node and epicbox rows take the keys the
 /// header's status icons had.
@@ -109,17 +111,18 @@ class NetworkStatusCard extends ConsumerWidget {
             port: config.epicboxPort,
           ).label
         : choice?.relay.label ?? '';
-    // In Offline both services are paused by choice: neutral, never red or blue.
-    final paused = watchNetBlock(context, ref) == NetBlock.offline;
-    final pausedFace = (level: SignalLevel.none, color: t.dim, word: l.netStatusPausedOffline);
-    final node = paused
+    // A service the mode turns off is "Off (Node only)": neutral, never red or blue. Node only
+    // keeps the node; Kill switch turns both off.
+    final mode = ref.watch(networkModeProvider);
+    final pausedFace = (level: SignalLevel.none, color: t.dim, word: statusOffByModeWord(l, mode));
+    final node = mode == NetworkMode.killSwitch
         ? pausedFace
         : nodeNetFace(
             context,
             status.node,
             behind: nodeBehind(ref, status.node, preset),
           );
-    final epicbox = paused ? pausedFace : epicboxNetFace(context, status.epicbox);
+    final epicbox = mode.restricted ? pausedFace : epicboxNetFace(context, status.epicbox);
     final nodeWords = nodeStatusWords(context, status.node, config);
     final epicboxWords = epicboxStatusWords(context, status.epicbox, config);
     final rows = <Widget>[
@@ -131,7 +134,7 @@ class NetworkStatusCard extends ConsumerWidget {
                 chain != Chain.mainnet &&
                 nodeHost.isNotEmpty &&
                 devNetworksOf(context)
-            ? '${chainName(l, chain)} · $nodeHost'
+            ? metaLine([chainName(l, chain), nodeHost])
             : nodeHost,
         note: failover == null
             ? null
@@ -237,6 +240,10 @@ class _StatusRow extends StatelessWidget {
     final l = context.l10n;
     final theme = Theme.of(context);
     final tor = torWayWords(l, t, torWay);
+    // While Tor starts (or failed) the route is not up yet: one state on the row, "Waiting
+    // for Tor", never "Synced" over it; "Over Tor" is a line under the state.
+    final torOnly = tor != null && torWay != TorWay.overTor;
+    final dot = torOnly ? (torWay == TorWay.wait ? StatusDot.busy : StatusDot.bad) : netFaceDot(t, face);
     return Semantics(
       button: true,
       liveRegion: true,
@@ -244,7 +251,7 @@ class _StatusRow extends StatelessWidget {
         spoken ?? title,
         if (host.isNotEmpty) host,
         ?note,
-        face.word,
+        if (!torOnly) face.word,
         if (torWay == TorWay.overTor) l.netStatusOverTor else ?tor?.word,
       ].join(', '),
       hint: [?tor?.detail, detail ?? l.netStatusOpenHint].join('\n'),
@@ -271,7 +278,7 @@ class _StatusRow extends StatelessWidget {
                     child: StatusGlyph(
                       icon: glyph,
                       enabled: face.level != SignalLevel.none,
-                      dot: netFaceDot(t, face),
+                      dot: dot,
                       ring: t.surface,
                     ),
                   ),
@@ -295,10 +302,9 @@ class _StatusRow extends StatelessWidget {
                                   child: ExcludeSemantics(child: Text(title)),
                                 ),
                                 const SizedBox(width: 4),
-                                // 48 dp: the icon is a target of its own on this row.
+                                // The icon is a target of its own on this row (48 dp).
                                 InfoHint(
                                   hint!,
-                                  size: 48,
                                   title: title,
                                   icon: torIcon,
                                 ),
@@ -340,6 +346,22 @@ class _StatusRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (torOnly)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(torIcon, size: 14, color: tor.color),
+                              const SizedBox(width: 4),
+                              Text(
+                                tor.word,
+                                maxLines: 1,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: tor.color,
+                                ),
+                              ),
+                            ],
+                          )
+                        else
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 150),
                           child: Text(
@@ -353,7 +375,7 @@ class _StatusRow extends StatelessWidget {
                           ),
                         ),
                         // Short in every language: it keeps its width.
-                        if (tor != null)
+                        if (tor != null && !torOnly)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -371,9 +393,7 @@ class _StatusRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  ExcludeSemantics(
-                    child: Icon(Icons.chevron_right, size: 20, color: t.dim),
-                  ),
+                  const NavChevron(size: 20),
                 ],
               ),
             ),

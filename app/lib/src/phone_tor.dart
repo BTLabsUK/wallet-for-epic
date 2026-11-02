@@ -13,10 +13,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
 import 'btlabs_onions.dart';
-import 'advanced.dart' show NetworkMode;
+import 'advanced.dart' show NetworkMode, NetworkModeRestricted;
 import 'network_gate.dart';
 import 'providers.dart';
-import 'settings.dart' show networkModeProvider;
+import 'settings.dart' show appSettingsProvider, networkModeProvider;
+import 'tor_pay.dart';
+import 'tor_routes.dart' show TorState;
 import 'secret_store_api.dart';
 import 'tor_build.dart';
 import 'tor_location.dart';
@@ -292,6 +294,9 @@ class PhoneTor extends Notifier<PhoneTorState> {
 
   /// Started for a send; runs until lock even with receiving off.
   bool _forSends = false;
+
+  /// Whether the running tor published the wallet's onion ([torPublishesOnion] when it started).
+  bool _onion = true;
   int _sendsInFlight = 0;
 
   /// Receiving was turned off while a send ran: stop once the sends end.
@@ -325,6 +330,15 @@ class PhoneTor extends Notifier<PhoneTorState> {
     return false;
   }
 
+  /// Whether [config]'s wallet opens with its Tor switch on (Tor only turns it on): its session
+  /// then waits for tor from its first connection, also when no tor bundle is found, so that
+  /// case is blocked, never direct. Never on iOS or in the build without Tor.
+  static Future<bool> wantedAtOpen(SecretStore store, WalletConfig config) async {
+    if (!torBuilt || defaultTargetPlatform == TargetPlatform.iOS) return false;
+    if (NetGate.torOnly) return true;
+    return await store.read(receivingKey(config)) == 'true';
+  }
+
   /// Before [session] opens: hands it Epicbox over Tor ([epicboxOverTorProvider]) and the onion
   /// routes ([onionDirectoryProvider]) and, when tor will start for receiving, has its Epicbox
   /// connection wait for that tor (`expectTor`) instead of going directly until tor is up.
@@ -338,15 +352,14 @@ class PhoneTor extends Notifier<PhoneTorState> {
     } on WalletError catch (e) {
       logWarn('tor', 'onion routes not set: ${e.kind.name}');
     }
-    if (!over || NetGate.offline) return;
+    if (!over || NetGate.killSwitch) return;
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final receiving = await ref.read(secretStoreProvider).read(receivingKey(config));
     // Tor only turns the switch on when the wallet opens ([PhoneTor._open]).
     if (receiving != 'true' && !NetGate.torOnly) return;
-    // In Tor only the wallet waits for a tor even when no bundle is found: it never goes
-    // directly instead.
-    if (!NetGate.torOnly && await ref.read(torBundleFinderProvider)() == null) return;
+    // The wallet waits for a tor even when no bundle is found: it never goes directly
+    // instead, and Tor shows as blocked ([phoneTorState]).
     await session.expectTor();
   }
 
@@ -398,7 +411,11 @@ class PhoneTor extends Notifier<PhoneTorState> {
     // The network mode while the wallet is open: Offline stops tor, Tor only turns the switch
     // on, back to Standard starts tor again if the switch is on.
     ref.listen(networkModeProvider, (_, mode) {
-      if (_current(generation)) unawaited(_modeChanged(mode));
+      if (_current(generation)) unawaited(_modeChanged(mode, generation));
+    });
+    // Link · Tor (item 2): tor for payments alone starts and stops with the switch.
+    ref.listen(appSettingsProvider.select((s) => s.value?.payments.linkTor ?? false), (_, on) {
+      if (_current(generation)) unawaited(_payChanged());
     });
     if (session == null) return PhoneTorState.unread;
     unawaited(_open(session, generation));
@@ -437,38 +454,109 @@ class PhoneTor extends Notifier<PhoneTorState> {
       onion: onion == null ? null : onionHost(onion),
       receiving: receiving,
     );
-    if (bundle != null && receiving && !NetGate.offline) _start();
+    if (bundle != null && (receiving || _payWanted) && !NetGate.killSwitch) _start();
+  }
+
+  /// Link · Tor asks for tor for payments alone: on, outside Node only and Kill switch.
+  bool get _payWanted =>
+      torBuilt &&
+      !NetGate.restricted &&
+      !ref.read(networkModeProvider).restricted &&
+      (ref.read(appSettingsProvider).value?.payments.linkTor ?? false);
+
+  /// The session's routes through a running tor: the node, Epicbox and Direct http(s) sends
+  /// only while the Tor receiving switch (or Tor only) carries every connection. A tor for
+  /// payments or for a send carries the onion listener and onion sends alone.
+  Future<void> _route(WalletSession session) async {
+    final all = state.receiving || NetGate.torOnly;
+    final epicbox = all && ref.read(epicboxOverTorProvider);
+    final same = identical(session, _routed);
+    _routed = session;
+    try {
+      if (!same || _routedAll != all) {
+        _routedAll = all;
+        await session.setNodeAndHttpOverTor(all);
+      }
+      if (!same || _routedEpicbox != epicbox) {
+        _routedEpicbox = epicbox;
+        await session.setEpicboxOverTor(epicbox);
+      }
+    } on Object catch (e) {
+      // A core without the call keeps tor carrying every route, as before.
+      logWarn('tor', 'routes: ${e is WalletError ? e.kind.name : e.runtimeType}');
+    }
+  }
+
+  /// The session [_route] last set, and what it set: each route is handed over once per change.
+  WalletSession? _routed;
+  bool? _routedAll;
+  bool? _routedEpicbox;
+
+  /// Link · Tor changed: tor for payments starts, or stops when nothing else wants it.
+  Future<void> _payChanged() async {
+    final session = _session;
+    if (session == null || !state.settled || state.phase == PhoneTorPhase.unavailable) return;
+    if (_wanted) {
+      if (!_running) {
+        await _route(session);
+        _start();
+      }
+    } else if (_sendsInFlight > 0) {
+      _stopAfterSends = true;
+    } else {
+      await _stop();
+    }
   }
 
   /// Applies a new network mode to the open wallet's tor.
-  Future<void> _modeChanged(NetworkMode mode) async {
+  Future<void> _modeChanged(NetworkMode mode, int generation) async {
     if (_session == null || !state.settled) return;
     switch (mode) {
-      case NetworkMode.offline:
+      case NetworkMode.killSwitch:
         _forSends = false;
         await _stop();
+      case NetworkMode.nodeOnly:
+        // The switch carries the node; no sends over Tor. A tor that published the onion
+        // starts again without it (startTor(publishOnion:)).
+        _forSends = false;
+        if (_running && _wanted && _onion) {
+          await _stop();
+          if (!_current(generation)) return;
+        }
+        if (_wanted && !_running && state.phase != PhoneTorPhase.unavailable) _start();
+        if (!_wanted) await _stop();
       case NetworkMode.torOnly:
+        // Out of Node only: a tor without the onion starts again with it.
+        if (_running && !_onion) {
+          await _stop();
+          if (!_current(generation)) return;
+        }
         await ref.read(epicboxOverTorProvider.notifier).set(true);
-        if (!ref.mounted) return;
+        if (!_current(generation)) return;
         if (!state.receiving) {
           await setReceiving(true);
         } else if (!_running && state.phase != PhoneTorPhase.unavailable) {
           _start();
         }
       default:
+        // Out of Node only: a tor without the onion starts again with it.
+        if (_running && !_onion) {
+          await _stop();
+          if (!_current(generation)) return;
+        }
         if (_wanted && !_running && state.phase != PhoneTorPhase.unavailable) _start();
     }
   }
 
-  /// Offline wants no tor at all; otherwise the switch or a send does.
-  bool get _wanted => !NetGate.offline && (state.receiving || _forSends);
+  /// Kill switch wants no tor at all; otherwise the switch, a send or Link · Tor does.
+  bool get _wanted => !NetGate.killSwitch && (state.receiving || _forSends || _payWanted);
 
   bool get _running => _tor != null;
 
   /// Turns the user's "Tor receiving" switch for this wallet on or off, and starts or stops
   /// tor. Off waits for a Tor send that is running, then stops.
   ///
-  /// Tor only refuses off: the switch stays on until the mode changes. Offline saves the
+  /// Tor only refuses off: the switch stays on until the mode changes. Kill switch saves the
   /// switch and starts nothing.
   Future<void> setReceiving(bool on) async {
     if (!torBuilt) return;
@@ -476,24 +564,45 @@ class PhoneTor extends Notifier<PhoneTorState> {
       logInfo('tor', 'receiving stays on in Tor only');
       return;
     }
+    final generation = _generation;
     final was = state.receiving;
     final hooks = ref.read(torSwitchHooksProvider);
     if (on && !was && _session != null && state.phase != PhoneTorPhase.unavailable) {
       await _hook(hooks.beforeOn);
-      if (!ref.mounted) return;
+      if (!_current(generation)) return;
     }
     final config = _config;
     if (config != null) {
       await ref.read(secretStoreProvider).write(receivingKey(config), '$on');
     }
-    if (!ref.mounted) return;
+    if (!_current(generation)) return;
     state = state.copyWith(receiving: on);
     logInfo('tor', 'receiving ${on ? 'on' : 'off'}');
-    if (_session == null || state.phase == PhoneTorPhase.unavailable) return;
+    final session = _session;
+    if (session == null) return;
+    if (state.phase == PhoneTorPhase.unavailable) {
+      // No tor bundle: the session opened waiting for a tor that never comes ([wantedAtOpen]).
+      // Off ends that wait; on keeps it, blocked.
+      if (!on) {
+        try {
+          await session.stopTor();
+        } on WalletError catch (e) {
+          logWarn('tor', 'stop: ${e.kind.name}');
+        }
+      }
+      return;
+    }
+    await _route(session);
+    if (!_current(generation)) return;
     if (on) {
       _stopAfterSends = false;
       _restarts = 0;
-      if (!_running && !NetGate.offline) _start();
+      if (!_running && !NetGate.killSwitch) _start();
+      return;
+    }
+    // Link · Tor keeps tor for payments: only the routes went back to direct.
+    if (_payWanted) {
+      if (!_running && !NetGate.killSwitch) _start();
       return;
     }
     _forSends = false;
@@ -563,7 +672,7 @@ class PhoneTor extends Notifier<PhoneTorState> {
         _stopAfterSends = false;
         if (!_wanted) {
           await _stop();
-          if (ref.mounted && !state.receiving) {
+          if (_current(generation) && !state.receiving) {
             await _hook(ref.read(torSwitchHooksProvider).afterOff);
           }
         }
@@ -574,19 +683,23 @@ class PhoneTor extends Notifier<PhoneTorState> {
   /// Stops tor if it runs and starts it again now.
   Future<void> retry() async {
     final session = _session;
-    if (session == null || state.phase == PhoneTorPhase.unavailable || NetGate.offline) return;
+    if (session == null || state.phase == PhoneTorPhase.unavailable || NetGate.killSwitch) return;
+    final generation = _generation;
     _restartTimer?.cancel();
     _restarts = 0;
     // A restart: the Epicbox connection keeps waiting for the new tor.
     if (_running) await session.expectTor();
     await _stop(keepFailure: false, restarting: true);
-    if (ref.mounted && _session != null) _start();
+    if (_current(generation) && _session != null) _start();
   }
 
   void _start() {
     final session = _session;
     final bundle = _bundle;
-    if (session == null || bundle == null || _running || NetGate.offline) return;
+    if (session == null || bundle == null || _running || NetGate.killSwitch) return;
+    NetGate.dial(NetDial.tor, 'tor');
+    unawaited(_route(session));
+    _onion = torPublishesOnion;
     _restartTimer?.cancel();
     final generation = _generation;
     state = state.copyWith(
@@ -874,3 +987,27 @@ class _LifecycleObserver with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => onChange(state);
 }
+
+/// The phone's tor as onion sends and the Tor address see it, whoever started it.
+TorState phoneTorProcess(PhoneTorState s) => switch (s.phase) {
+  PhoneTorPhase.connected || PhoneTorPhase.ready => TorState.on,
+  PhoneTorPhase.failed || PhoneTorPhase.unavailable => TorState.failed,
+  PhoneTorPhase.off || PhoneTorPhase.starting => TorState.starting,
+};
+
+/// Tor for payments on the phone (item 2), for Link · Tor's state line; `tor_pay.dart` says
+/// what each state means.
+final phoneTorPayProvider = Provider<TorPay>((ref) {
+  final s = ref.watch(phoneTorProvider);
+  return torPayOf(
+    linkTor: ref.watch(appSettingsProvider.select((a) => a.value?.payments.linkTor ?? false)),
+    built: torBuilt && s.phase != PhoneTorPhase.unavailable,
+    mode: ref.watch(networkModeProvider),
+    torSwitch: s.receiving,
+    tor: phoneTorProcess(s),
+    published: s.phase == PhoneTorPhase.ready,
+    onion: s.onion,
+    // The phone words a failure itself; the line says it did not connect.
+    problem: s.failure == null ? null : '',
+  );
+});

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Settings › Privacy & network: the one Tor switch, bound to the phone's Tor controller, with one line
-// saying what it covers ("Not connected" and Retry when Tor failed); not under Advanced,
-// and absent where the app has no Tor.
+// Settings › Network & privacy: Tor is a Connection mode (Tor only), not a switch; the Tor
+// only row is disabled where the app has no Tor.
 
 import 'dart:async';
 
@@ -9,10 +8,11 @@ import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
-import 'package:epic_wallet/src/ui/info_hint.dart';
+import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey;
 import 'package:epic_wallet/src/ui/tor_ui.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -33,7 +33,7 @@ class _OpenSession extends SessionNotifier {
 }
 
 class _Harness {
-  _Harness({this.bundle = _bundle, this.advanced = AdvancedPrefs.none});
+  _Harness({this.bundle = _bundle}) : advanced = AdvancedPrefs.none;
 
   final TorBundle? bundle;
 
@@ -133,190 +133,64 @@ void main() {
     return;
   }
   group('network modes', () {
-    Switch torSwitch(WidgetTester tester) => tester.widget<Switch>(
-      find.descendant(
-        of: find.byKey(torReceivingSwitchKey),
-        matching: find.byType(Switch),
-      ),
-    );
+    ListTile row(WidgetTester tester, NetworkMode m) =>
+        tester.widget<ListTile>(find.byKey(networkModeRowKey(m)));
+    NetworkMode? selected(WidgetTester tester) =>
+        tester.widget<RadioGroup<NetworkMode>>(find.byType(RadioGroup<NetworkMode>)).groupValue;
 
-    testWidgets('Standard: the switch is the user\'s, with no mode line', (
-      tester,
-    ) async {
+    testWidgets('Standard: Tor only is one of the rows, off, and there is no Tor switch', (tester) async {
       final h = _Harness();
       await h.pump(tester, privacy: true);
-      await _reach(tester, find.byKey(torReceivingSwitchKey));
-      expect(torSwitch(tester).onChanged, isNotNull);
-      expect(torSwitch(tester).value, isFalse);
+      await _reach(tester, find.byKey(networkModeRowKey(NetworkMode.torOnly)));
+      expect(row(tester, NetworkMode.torOnly).enabled, isTrue);
+      expect(selected(tester), NetworkMode.standard);
+      expect(find.byKey(torReceivingSwitchKey), findsNothing);
+      expect(find.byKey(torLockedLineKey), findsNothing);
+      expect(find.byKey(settingsPrivacyKey), findsNothing);
+      expect(find.text('Tor for all connections'), findsNothing);
+      expect(h.container.read(phoneTorProvider).receiving, isFalse);
+    });
+
+    testWidgets('Tor only: its row is the one chosen', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, privacy: true);
+      await h.container.read(appSettingsProvider.future);
+      await h.container.read(appSettingsProvider.notifier).setNetworkMode(NetworkMode.torOnly);
+      await tester.pumpAndSettle();
+      await _reach(tester, find.byKey(networkModeRowKey(NetworkMode.torOnly)));
+      expect(selected(tester), NetworkMode.torOnly);
+      expect(find.byKey(torReceivingSwitchKey), findsNothing);
       expect(find.byKey(torLockedLineKey), findsNothing);
     });
 
-    testWidgets('Tor only: the switch shows on and locked, its line opens Advanced', (
-      tester,
-    ) async {
-      final h = _Harness(
-        advanced: const AdvancedPrefs(networkMode: NetworkMode.torOnly),
-      );
+    testWidgets('Kill switch: its row is the one chosen, with no Tor switch', (tester) async {
+      final h = _Harness();
       await h.pump(tester, privacy: true);
-      await _reach(tester, find.byKey(torReceivingSwitchKey));
-      expect(torSwitch(tester).value, isTrue, reason: 'shown on although Tor is off');
-      expect(torSwitch(tester).onChanged, isNull, reason: 'locked');
-      expect(find.text('Tor only is on in Advanced.'), findsOneWidget);
-      // A tap on the switch changes nothing.
-      await tester.tap(find.byKey(torReceivingSwitchKey));
+      await h.container.read(appSettingsProvider.future);
+      await h.container.read(appSettingsProvider.notifier).setNetworkMode(NetworkMode.killSwitch);
       await tester.pumpAndSettle();
-      expect(h.container.read(phoneTorProvider).receiving, isFalse);
-      expect(h.session.torStarts, isEmpty);
-      // The line goes to the Advanced page.
-      await tester.tap(find.byKey(torLockedLineKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(settingsSectionKey(SettingsSection.advanced)), findsOneWidget);
-    });
-
-    testWidgets('Offline: the switch is off and disabled, with its line', (
-      tester,
-    ) async {
-      final h = _Harness(
-        advanced: const AdvancedPrefs(networkMode: NetworkMode.offline),
-      );
-      await h.pump(tester, privacy: true);
-      await _reach(tester, find.byKey(torReceivingSwitchKey));
-      expect(torSwitch(tester).value, isFalse);
-      expect(torSwitch(tester).onChanged, isNull);
-      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
-      await tester.tap(find.byKey(torReceivingSwitchKey));
-      await tester.pumpAndSettle();
+      await _reach(tester, find.byKey(networkModeRowKey(NetworkMode.killSwitch)));
+      expect(selected(tester), NetworkMode.killSwitch);
+      expect(find.byKey(torReceivingSwitchKey), findsNothing);
       expect(h.session.torStarts, isEmpty);
     });
   });
 
-  testWidgets('Privacy: one Tor switch, what it covers, no Advanced needed', (
-    tester,
-  ) async {
-    final h = _Harness();
-    await h.pump(tester, privacy: true);
-    final privacy = find.byKey(settingsPrivacyKey);
-    expect(privacy, findsOneWidget);
-    expect(find.text('Privacy'), findsOneWidget);
-    expect(find.text('Receiving'), findsNothing);
-    expect(find.text('Tor receiving'), findsNothing);
-    // The switch is the first row under Privacy.
-    await _reach(tester, privacy);
-    expect(
-      tester.getTopLeft(find.byKey(torReceivingSwitchKey)).dy,
-      greaterThan(tester.getTopLeft(privacy).dy),
-    );
-    await tester.ensureVisible(find.byKey(torReceivingSwitchKey));
-    await tester.pumpAndSettle();
-    // The label only; the explanation is the info icon's tooltip, and no line in the row
-    // says what goes over Tor or what does not.
-    expect(
-      find.descendant(
-        of: find.byKey(torReceivingSwitchKey),
-        matching: find.text('Tor network'),
-      ),
-      findsOneWidget,
-    );
-    // The info icon opens the Tor Network sheet: the icon, the title, the explanation.
-    final hint = find.descendant(
-      of: find.byKey(torReceivingSwitchKey),
-      matching: find.byType(InfoHint),
-    );
-    expect(hint, findsOneWidget);
-    expect(find.textContaining('go through Tor'), findsNothing);
-    expect(find.textContaining('Not over Tor'), findsNothing);
-    expect(find.byKey(torStatusKey), findsNothing, reason: 'off: no state line');
-    await tester.tap(hint);
-    await tester.pumpAndSettle();
-    expect(find.byType(InfoSheet), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(InfoSheet), matching: find.text('Tor network')),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Network activity goes through the Tor network.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Notifications'), findsNothing);
-    expect(find.textContaining('Not over Tor'), findsNothing);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    expect(find.byType(InfoSheet), findsNothing);
-
-    for (final word in ['Listener', 'listener', 'Advanced Tor']) {
-      expect(find.textContaining(word), findsNothing);
-    }
-
-    await tester.tap(find.byKey(torReceivingSwitchKey));
-    await tester.pumpAndSettle();
-    // No confirmation: it just turns on.
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(h.session.torStarts, hasLength(1));
-    expect(h.container.read(phoneTorProvider).receiving, isTrue);
-    // Starting: the state word alone, under the label.
-    expect(
-      find.descendant(
-        of: find.byKey(torStatusKey),
-        matching: find.text('Starting…'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('go through Tor'), findsNothing);
-    expect(
-      tester
-          .widget<Switch>(
-            find.descendant(
-              of: find.byKey(torReceivingSwitchKey),
-              matching: find.byType(Switch),
-            ),
-          )
-          .value,
-      isTrue,
-    );
-    // The choice is saved for this wallet.
-    final config = h.container.read(walletConfigProvider);
-    if (config != null) {
-      expect(h.store.values[PhoneTor.receivingKey(config)], 'true');
-    }
-  });
-
-  testWidgets('Tor not connected: the line says so, with Retry', (
-    tester,
-  ) async {
-    final h = _Harness();
-    await h.pump(tester, privacy: true);
-    await h.container.read(phoneTorProvider.notifier).setReceiving(true);
-    await tester.pumpAndSettle();
-    await h.emit(tester, TorEventKind.failed, failure: TorFailure.network);
-    await h.emit(tester, TorEventKind.stopped);
-    await tester.ensureVisible(find.byKey(torReceivingSwitchKey));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(torStatusKey),
-        matching: find.text('Not connected'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(torRetryKey), findsOneWidget);
-    await tester.tap(find.byKey(torRetryKey));
-    await tester.pumpAndSettle();
-    expect(h.session.torStarts, hasLength(2));
-  });
-
-  testWidgets('opened for privacy, the Tor switch is in view', (tester) async {
+  testWidgets('opened for privacy, the Connection mode rows are in view', (tester) async {
     final h = _Harness();
     await h.pump(tester, privacy: true);
     final view = tester.getRect(find.byType(ListView));
-    final row = tester.getRect(find.byKey(torReceivingSwitchKey));
+    final row = tester.getRect(find.byKey(networkModeRowKey(NetworkMode.standard)));
     expect(row.top, greaterThanOrEqualTo(view.top));
     expect(row.bottom, lessThanOrEqualTo(view.bottom));
     expect(h.container.read(phoneTorProvider).receiving, isFalse);
   });
 
-  testWidgets('no Tor switch where the app has no Tor', (tester) async {
+  testWidgets('no Tor only where the app has no Tor', (tester) async {
     final h = _Harness(bundle: null);
     await h.pump(tester, privacy: true);
     expect(find.byKey(torReceivingSwitchKey), findsNothing);
+    final tile = tester.widget<ListTile>(find.byKey(networkModeRowKey(NetworkMode.torOnly)));
+    expect(tile.enabled, isFalse, reason: 'Tor only is disabled while Tor is unavailable');
   });
 }

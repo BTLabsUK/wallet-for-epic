@@ -143,9 +143,9 @@ class ServerRow extends StatelessWidget {
             ESignalBars(i.state),
             SizedBox(width: 10.u),
             Expanded(
-              child: Tooltip(
-                message: i.full ?? i.host,
-                waitDuration: const Duration(milliseconds: 600),
+              child: ETip.value(
+                i.full ?? i.host,
+                mono: true,
                 child: Text(i.host, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: ts.mono(size: Fs.sm, color: words)),
               ),
             ),
@@ -195,7 +195,7 @@ class ServerRow extends StatelessWidget {
             (null, false) => l.deskKitNodeUse(i.host),
           },
           hint: semanticsHint,
-          child: InkWell(
+          child: EInkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(Rad.sm),
             focusColor: c.s3,
@@ -211,62 +211,6 @@ class ServerRow extends StatelessWidget {
       },
     );
   }
-}
-
-/// The This computer row of the node list: the monitor, "Local node" and its state.
-class LocalNodeRow extends StatelessWidget {
-  const LocalNodeRow({super.key, required this.stateText, this.selected = false, this.onTap});
-
-  /// `Not set up` / `Syncing 12 %` / `Synced` / `Stopped`.
-  final String stateText;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
-    return Semantics(
-      button: onTap != null,
-      selected: selected,
-      label: context.l10n.deskKitLocalNodeUse(stateText),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Rad.sm),
-        focusColor: c.s3,
-        hoverColor: c.s3,
-        child: Container(
-          height: 36.u,
-          padding: EdgeInsets.symmetric(horizontal: 12.u),
-          decoration: BoxDecoration(color: selected ? c.s3 : null, borderRadius: BorderRadius.circular(Rad.sm)),
-          child: Row(
-            children: [
-              SizedBox(width: 16.u, child: Icon(EIcons.monitor, size: 16.u, color: c.dim)),
-              SizedBox(width: 10.u),
-              Text(context.l10n.deskKitLocalNode, style: ts.body.copyWith(color: c.text)),
-              SizedBox(width: 10.u),
-              Expanded(child: Text(stateText, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.caption.copyWith(color: c.dim))),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A list's caption head: 11 u uppercase faint.
-class ListGroupHead extends StatelessWidget {
-  const ListGroupHead(this.title, {super.key});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(12.u, Sp.x3, 12.u, Sp.x1),
-    child: ExcludeSemantics(
-      child: Text(title.toUpperCase(), style: context.ts.caption.copyWith(fontSize: 11.u, letterSpacing: 0.6, fontWeight: FontWeight.w600, color: context.dc.faint)),
-    ),
-  );
 }
 
 /// 2914414 → "2,914,414".

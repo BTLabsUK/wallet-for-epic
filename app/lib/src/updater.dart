@@ -2,7 +2,8 @@
 /// In-app updates for Android builds distributed outside an app store.
 ///
 /// A release publishes `update.json` (written and signed by `tool/release_android.sh`) on BT
-/// Labs' Pages site; the split APKs stay on the GitHub release. `update.json` is a signed
+/// Labs' server and its copies (`[updates] manifests` of app-config.toml); the APKs are on BT
+/// Labs' download server, with a copy on the GitHub release. `update.json` is a signed
 /// envelope (btlabs-public FORMAT.md §6): the app verifies it with the bundled keys
 /// ([btlabsKeyring]) before it shows or downloads anything, and an unsigned, forged, expired or
 /// older one means "no update information". The build without Tor reads only the file's `notor`
@@ -344,6 +345,8 @@ Future<void> _fetchInto(
   final hasher = sha256.startChunkedConversion(digestSink);
   var received = 0;
   try {
+    // The network mode's gate: Node only and Kill switch download nothing.
+    dialOrFail(NetDial.http, apk.url);
     final request = await client.getUrl(apk.url);
     if (kept > 0) request.headers.set(HttpHeaders.rangeHeader, 'bytes=$kept-');
     final response = await request.close();
@@ -524,6 +527,10 @@ final updateApkUrlProvider = Provider<Uri Function(Uri url)>(
 /// manifest revoked. The phone keeps it in the secret store, the desktop in its desk store.
 const String updateStateKey = 'app.update_state';
 
+/// Where a stored [updateStateKey] value that does not read as a state is kept before a good
+/// one is stored over it, so it can still be looked at.
+const String updateStateUnreadableKey = 'app.update_state.unreadable';
+
 /// The version whose update notice the user closed: it is not offered again by itself.
 const String updateNoticeDismissedKey = 'app.update_notice_dismissed';
 
@@ -555,6 +562,93 @@ ManifestState? laterUpdateState(ManifestState? stored, ManifestState? seen) {
   );
 }
 
+/// Of the copies the sources gave, in source order, the one whose state has the highest serial,
+/// the first source on a tie; null when none verified. Both updaters pick with it.
+T? highestSerial<T extends Object>(Iterable<T?> copies, ManifestState Function(T copy) stateOf) {
+  T? best;
+  for (final copy in copies) {
+    if (copy == null) continue;
+    if (best == null || stateOf(copy).serial > stateOf(best).serial) best = copy;
+  }
+  return best;
+}
+
+/// update.json's verification state between runs ([updateStateKey]), kept alike by both
+/// updaters: the phone in its secret store, the desktop in its desk store, as the JSON text of
+/// [ManifestState.toJson] either way.
+class UpdateStateKeeper {
+  UpdateStateKeeper({required this.read, required this.write, this.logPrefix = ''});
+
+  /// Reads the stored text of a key (null when none); throws when the store cannot be read.
+  final Future<String?> Function(String key) read;
+
+  /// Stores the text of a key.
+  final Future<void> Function(String key, String text) write;
+
+  /// Put before each log line ('desktop: ' on the desktop).
+  final String logPrefix;
+
+  /// The last manifest accepted, also in an earlier run; an older one is refused (FORMAT.md §6).
+  ManifestState? state;
+
+  /// Whether the stored state was read. Until it is, nothing is stored over it and no update
+  /// is offered: a store that could not be read is asked again at the next check.
+  bool _read = false;
+
+  bool get ready => _read;
+
+  /// The stored text that did not read as a state; kept under [updateStateUnreadableKey] before
+  /// the first good state is stored over it.
+  String? _unreadable;
+
+  /// Reads the stored state if it was not read yet; false when the store cannot be read, and
+  /// then the check offers nothing.
+  Future<bool> readOnce() async {
+    if (_read) return true;
+    try {
+      final text = await read(updateStateKey);
+      Object? json;
+      if (text != null) {
+        try {
+          json = jsonDecode(text);
+        } on FormatException {
+          json = const <String, Object?>{};
+        }
+      }
+      final stored = storedUpdateState(json);
+      if (text != null && stored == null) _unreadable = text;
+      state = laterUpdateState(stored, state);
+      _read = true;
+    } on Object catch (e) {
+      logWarn('update', '${logPrefix}stored update.json state not read: ${e.runtimeType}');
+    }
+    return _read;
+  }
+
+  /// Remembers [next], the state of a manifest that just verified, and stores it.
+  Future<void> keep(ManifestState? next) async {
+    if (next == null || next == state) return;
+    state = next;
+    if (!_read) return;
+    final unreadable = _unreadable;
+    if (unreadable != null) {
+      try {
+        await write(updateStateUnreadableKey, unreadable);
+        _unreadable = null;
+      } on Object catch (e) {
+        // Not stored over while it is not kept aside: the next manifest tries again.
+        logWarn('update', '${logPrefix}unreadable update.json state not kept: ${e.runtimeType}');
+        return;
+      }
+    }
+    try {
+      await write(updateStateKey, jsonEncode(next.toJson()));
+    } on Object catch (e) {
+      logWarn('update', '${logPrefix}update.json state not stored: ${e.runtimeType}');
+    }
+  }
+}
+
 final updateProvider = NotifierProvider<UpdateNotifier, UpdateState>(
   UpdateNotifier.new,
 );
@@ -568,13 +662,11 @@ class UpdateNotifier extends Notifier<UpdateState> {
   /// A download stopped while the app was away; [resumed] carries it on.
   bool _continueOnReturn = false;
 
-  /// The last manifest accepted, also in an earlier run ([updateStateKey]); an older one is
-  /// refused (FORMAT.md §6).
-  ManifestState? _manifestState;
-
-  /// Whether the stored state was read. Until it is, nothing is stored over it: a store that
-  /// could not be read is asked again at the next check.
-  bool _stateRead = false;
+  /// The last manifest accepted, also in an earlier run ([updateStateKey], in the secret store).
+  late final UpdateStateKeeper _manifest = UpdateStateKeeper(
+    read: (key) => ref.read(secretStoreProvider).read(key),
+    write: (key, text) => ref.read(secretStoreProvider).write(key, text),
+  );
 
   /// The version whose notice was closed ([updateNoticeDismissedKey]), read with the state.
   String? _dismissed;
@@ -601,37 +693,6 @@ class UpdateNotifier extends Notifier<UpdateState> {
       _dismissedRead = true;
     } on Object catch (e) {
       logWarn('update', 'closed notice not read: ${e.runtimeType}');
-    }
-  }
-
-  Future<void> _readState() async {
-    if (_stateRead) return;
-    try {
-      final text = await ref.read(secretStoreProvider).read(updateStateKey);
-      Object? json;
-      if (text != null) {
-        try {
-          json = jsonDecode(text);
-        } on FormatException {
-          json = const <String, Object?>{};
-        }
-      }
-      _manifestState = laterUpdateState(storedUpdateState(json), _manifestState);
-      _stateRead = true;
-    } on Object catch (e) {
-      logWarn('update', 'stored update.json state not read: ${e.runtimeType}');
-    }
-  }
-
-  /// Remembers [next], the state of a manifest that just verified, and stores it.
-  Future<void> _keepState(ManifestState? next) async {
-    if (next == null || next == _manifestState) return;
-    _manifestState = next;
-    if (!_stateRead) return;
-    try {
-      await ref.read(secretStoreProvider).write(updateStateKey, jsonEncode(next.toJson()));
-    } on Object catch (e) {
-      logWarn('update', 'update.json state not stored: ${e.runtimeType}');
     }
   }
 
@@ -675,9 +736,9 @@ class UpdateNotifier extends Notifier<UpdateState> {
   /// Checks each time the app is opened: at start, on each unlock, and on a resume that needs
   /// no unlock (`app/README.md` "In-app updates"). Never on a timer. Stays quiet on failure.
   Future<void> checkOnOpening() async {
-    // Offline checks nothing (network_gate.dart).
+    // Node only and Kill switch check nothing (network_gate.dart).
     // The settings file can turn the automatic check off (`updates.check`); Settings still checks by hand.
-    if (!supported || NetGate.offline || !hostSettings.updatesCheck) return;
+    if (!supported || NetGate.restricted || !hostSettings.updatesCheck) return;
     await check(quiet: true);
   }
 
@@ -707,7 +768,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
 
     final urls = ref.read(updateManifestUrlsProvider);
     try {
-      await _readState();
+      await _manifest.readOnce();
       await _readDismissed();
       // Asked for (About's Check for updates): a closed notice shows again.
       if (!quiet && _dismissed != null) {
@@ -761,7 +822,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
           app,
           keyring: ref.read(updateKeyringProvider),
           now: ref.read(updateClockProvider)(),
-          state: _manifestState,
+          state: _manifest.state,
         );
         if (candidate.rejected case final reason?) {
           // Never shown as an error: the user cannot act on it (FORMAT.md §5).
@@ -771,19 +832,21 @@ class UpdateNotifier extends Notifier<UpdateState> {
         return (candidate, null);
       }
 
+      // Without the stored state there is no floor to check against: nothing is offered.
+      if (!_manifest.ready) {
+        logInfo('update', 'no update offered: the stored update.json state was not read');
+        noInformation();
+        return;
+      }
       final results = await Future.wait([for (final url in urls) readOne(url)]);
       if (!ref.mounted) return;
-      UpdateManifestRead? read;
-      for (final (candidate, _) in results) {
-        if (candidate == null) continue;
-        if (read == null || candidate.state!.serial > read.state!.serial) read = candidate;
-      }
+      final read = highestSerial([for (final (candidate, _) in results) candidate], (c) => c.state!);
       if (read == null) {
         if (results.every((r) => r.$2 != null)) throw results.first.$2!;
         noInformation();
         return;
       }
-      await _keepState(read.state);
+      await _manifest.keep(read.state);
       if (!ref.mounted) return;
       final apkUrl = ref.read(updateApkUrlProvider);
       final picked = read.update;
@@ -810,7 +873,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       if (asked == null || !ref.mounted) return;
       if (update == null || asked != update.apk.versionCode) {
         await _notePermissionAsked(null);
-      } else if (app.canInstall && state.phase == UpdatePhase.available) {
+      } else if (app.canInstall && state.phase == UpdatePhase.available && !NetGate.restricted) {
         logInfo('update', 'install allowed while the app was closed; carrying on');
         await _downloadAndInstall(platform, update);
       }
@@ -861,10 +924,12 @@ class UpdateNotifier extends Notifier<UpdateState> {
 
   /// The app is back in front. A download that stopped while it was away carries on from what
   /// arrived. Once the install permission was given, the update that waited for it carries on:
-  /// from the kept download, or a new one if that file is gone.
+  /// from the kept download, or a new one if that file is gone. Node only and Kill switch
+  /// carry nothing on (network_gate.dart): the update waits for a return outside them.
   Future<void> resumed() async {
     _away = false;
-    if (_continueOnReturn) {
+    // Kept for the next return: the download goes on once the mode lets it.
+    if (_continueOnReturn && !NetGate.restricted) {
       _continueOnReturn = false;
       final platform = ref.read(updatePlatformProvider);
       final update = state.update;
@@ -875,7 +940,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       }
     }
     if (state.phase == UpdatePhase.installing) return _awaitInstallWord(state);
-    if (state.phase != UpdatePhase.needsPermission) return;
+    if (state.phase != UpdatePhase.needsPermission || NetGate.restricted) return;
     final platform = ref.read(updatePlatformProvider);
     final update = state.update;
     if (platform == null || update == null) return;

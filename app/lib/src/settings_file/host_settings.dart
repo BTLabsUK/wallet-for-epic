@@ -195,6 +195,11 @@ class AppConfig {
   Duration get nodeFailoverAfter => _s('node.failover_after_s');
   Duration get nodeFailoverProbe => _s('node.failover_probe_s');
   Duration get ownNodeAsk => _s('node.own_node_ask_s');
+
+  // [notices]
+
+  /// After start and resume, how long server warnings wait (`connection_grace.dart`).
+  Duration get serverGrace => _s('notices.server_grace_s');
   int get localNodeApiPort => _int('node.local.api_port');
   int get localNodeP2pPort => _int('node.local.p2p_port');
 
@@ -402,6 +407,11 @@ class HostSettings {
   /// The servers linked devices use: the first `epicbox.link_servers` of the list.
   List<String> get deviceLinkServers => [for (final s in epicboxServers.take(config.linkServerCount)) s.label];
 
+  // [network]: the network mode (`network_mode_file.dart` reads it as a NetworkMode).
+
+  /// `network.mode` as written: `tor_only`, `node_only`, `kill_switch`, or empty for Normal.
+  String get networkModeText => value('network.mode') as String;
+
   // [local_node]: the built-in node's ports, the user's over `[node.local]` of app-config.toml.
 
   /// The built-in node's API port: `local_node.api_port` when set, else `node.local.api_port`.
@@ -417,6 +427,11 @@ class HostSettings {
     final v = value(path) as int;
     return v == notSet ? byDefault : v;
   }
+
+  // [invite]
+
+  /// `invite.page`: the page an invite's https link opens; empty shares the bare invite.
+  String get invitePage => value('invite.page') as String;
 
   // [online]
   bool get statusEnabled => value('online.status_site') as bool;
@@ -688,7 +703,10 @@ SettingsRead readSettings(String text, {required HostSettings shipped, HostSetti
       values[key.path] = c.value!;
     } else {
       issues.add(ValueIssue(key.path, _problemLine(scan, key, c), c.problem!));
-      values[key.path] = (lastGood ?? shipped).value(key.path);
+      // A network mode the app can't read, with no good one before it, fails closed: the user
+      // asked for some mode, so nothing connects until the file names one it can read.
+      values[key.path] = lastGood?.value(key.path) ??
+          (key.path == 'network.mode' ? 'kill_switch' : shipped.value(key.path));
     }
   }
   return SettingsRead(HostSettings._(values, shipped.config), issues, _unknownKeys(doc, scan), doc);
@@ -703,7 +721,7 @@ List<UnknownKey> _unknownKeys(Map<String, dynamic> doc, TomlScan scan) {
   final out = <UnknownKey>[];
   for (final e in doc.entries) {
     final top = e.key;
-    if (settingsKeysByPath.containsKey(top)) continue;
+    if (settingsKeysByPath.containsKey(top) || retiredSettingsTables.contains(top)) continue;
     if (!settingsTables.contains(top) || e.value is! Map) {
       out.add(UnknownKey(top, scan.lineOf([top])));
       continue;

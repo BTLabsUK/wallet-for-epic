@@ -1,8 +1,4 @@
 {
-  "deskTxMethodFile": "Direct · File",
-  "@deskTxMethodFile": {
-    "description": "Transaction method name for a payment made with a file (not Epicbox, HTTP or Tor). Table cell and detail value; one short word."
-  },
   "deskTxMiningReward": "Mining reward",
   "@deskTxMiningReward": {
     "description": "Who the other side of a transaction is when it is a mining reward. Activity table name column; short."
@@ -23,7 +19,7 @@
   "@deskTxUnknownRecipient": {
     "description": "Name column of an Activity row for an outgoing payment whose recipient is not recorded."
   },
-  "deskTxNoteBlock": "Block time. The sender is not recorded.",
+  "deskTxNoteBlock": "Time of the block. The sender is unknown.",
   "@deskTxNoteBlock": {
     "description": "Small note under the Date step of a payment found by a scan, when the date comes from the block."
   },
@@ -39,11 +35,11 @@
   "@deskTxFoundRestoredLabel": {
     "description": "Name of a payment found while restoring the wallet. Activity table, narrow; one word."
   },
-  "deskTxFoundRestoredLine": "Found while restoring",
+  "deskTxFoundRestoredLine": "Found on the chain",
   "@deskTxFoundRestoredLine": {
     "description": "Small line under the name of a payment found while restoring the wallet. Activity table, narrow."
   },
-  "deskTxFoundRestoredStep": "Found while restoring this wallet",
+  "deskTxFoundRestoredStep": "Found on the chain",
   "@deskTxFoundRestoredStep": {
     "description": "First step on the transaction detail timeline for a payment found while restoring the wallet."
   },
@@ -87,7 +83,7 @@
   "@deskTxFromBackup": {
     "description": "Status and small line of a payment that came from a history backup. Activity table, narrow."
   },
-  "deskTxStatusImmature": "Immature",
+  "deskTxStatusImmature": "Maturing",
   "@deskTxStatusImmature": {
     "description": "Status of a mining reward not yet spendable. Activity table status column, narrow; one word."
   },
@@ -187,10 +183,6 @@
       }
     }
   },
-  "deskTxPaymentProof": "Payment proof",
-  "@deskTxPaymentProof": {
-    "description": "Small line under a payment that has a payment proof."
-  },
   "deskTxFinalize": "Finalize",
   "@deskTxFinalize": {
     "description": "Button in an Activity row of an outgoing file payment: finalize it with the response file. Short."
@@ -276,7 +268,7 @@
   "@deskTxNowWaitingSender": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back."
   },
-  "deskTxNowSenderPosted": "Signed and returned. The sender reports it posted; it completes when confirmed.",
+  "deskTxNowSenderPosted": "The sender reports it posted this payment. It completes when the network confirms it.",
   "@deskTxNowSenderPosted": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
   },
@@ -317,7 +309,7 @@
       }
     }
   },
-  "deskTxNowCancelled": "Cancelled.",
+  "deskTxNowCancelled": "Cancelled",
   "@deskTxNowCancelled": {
     "description": "Status line on the transaction detail for a cancelled payment."
   },
@@ -337,7 +329,7 @@
   "@deskTxHeadRestored": {
     "description": "Small line under the big amount on the transaction detail: the payment was found while restoring the wallet. Lower case."
   },
-  "deskTxHeadFoundOnChain": "found on the chain",
+  "deskTxHeadFoundOnChain": "Found on the chain",
   "@deskTxHeadFoundOnChain": {
     "description": "Small line under the big amount on the transaction detail: the payment was found by a scan. Lower case."
   },
@@ -413,57 +405,9 @@
   "@deskTxSignedByRecipient": {
     "description": "Payment proof line on the transaction detail, and a step of the timeline."
   },
-  "deskTxProofView": "View",
-  "@deskTxProofView": {
-    "description": "Button on the transaction detail that opens the payment proof. Short."
-  },
-  "deskTxProofNone": "No payment proof for this payment.",
-  "@deskTxProofNone": {
-    "description": "Body of the payment proof dialog when the payment has no proof to show."
-  },
   "deskTxTechTitle": "Technical details",
   "@deskTxTechTitle": {
     "description": "Collapsible section on the transaction detail with technical identifiers."
-  },
-  "deskTxTechId": "Id",
-  "@deskTxTechId": {
-    "description": "Technical details label: the wallet's internal number of the transaction. Narrow label column."
-  },
-  "deskTxTechSlate": "Slate id",
-  "@deskTxTechSlate": {
-    "description": "Technical details label: the slate id, a unique id of the payment. Narrow label column."
-  },
-  "deskTxCopySlate": "Copy slate id",
-  "@deskTxCopySlate": {
-    "description": "Tooltip of the copy button next to the slate id."
-  },
-  "deskTxTechHeight": "Height",
-  "@deskTxTechHeight": {
-    "description": "Technical details label: the block height. Narrow label column."
-  },
-  "deskTxTechKernel": "Kernel",
-  "@deskTxTechKernel": {
-    "description": "Technical details label: the transaction kernel. Narrow label column."
-  },
-  "deskTxTechConfirmed": "Confirmed",
-  "@deskTxTechConfirmed": {
-    "description": "Technical details label: when the payment was confirmed. Narrow label column."
-  },
-  "deskTxTechCredited": "Credited",
-  "@deskTxTechCredited": {
-    "description": "Technical details label: the amount added to the balance. Narrow label column."
-  },
-  "deskTxTechDebited": "Debited",
-  "@deskTxTechDebited": {
-    "description": "Technical details label: the amount taken from the balance. Narrow label column."
-  },
-  "deskTxTechStatus": "Status",
-  "@deskTxTechStatus": {
-    "description": "Technical details label: the internal state name. Narrow label column."
-  },
-  "deskTxTechType": "Type",
-  "@deskTxTechType": {
-    "description": "Technical details label: the core's transaction type name. Narrow label column."
   },
   "deskTxStepMined": "Mined in a block",
   "@deskTxStepMined": {
@@ -473,7 +417,7 @@
   "@deskTxStepSpendable": {
     "description": "Timeline step: the payment can be spent. Also the status of a payment that has enough confirmations."
   },
-  "deskTxStepBlocksToGo": "{count, plural, one{{count} block to go} other{{count} blocks to go}}",
+  "deskTxStepBlocksToGo": "{count, plural, one{{count} confirmation to go} other{{count} confirmations to go}}",
   "@deskTxStepBlocksToGo": {
     "description": "Small line under the Spendable step of a mining reward.",
     "placeholders": {
@@ -533,23 +477,9 @@
   "@deskTxCancelOutgoingTitle": {
     "description": "Title of the dialog that asks before cancelling an outgoing payment."
   },
-  "deskTxCancelIncomingBody": "{amount} EPIC from {who} leaves your balance. The wallet asks the node first and refuses if the payment is already in the node’s pool or a block. If the sender posts it later, it still arrives.",
-  "@deskTxCancelIncomingBody": {
-    "description": "Body of the dialog that asks before cancelling an incoming payment.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1.5"
-      },
-      "who": {
-        "type": "String",
-        "example": "Piotr"
-      }
-    }
-  },
-  "deskTxCancelOutgoingBody": "{amount} EPIC to {who}. The recipient’s wallet cannot finish it without yours: the locked amount returns to the balance.",
+  "deskTxCancelOutgoingBody": "{amount} EPIC to {who}. Nothing has been paid yet: cancelling is free and certain.",
   "@deskTxCancelOutgoingBody": {
-    "description": "Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain.",
+    "description": "Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain, no fee.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -561,9 +491,9 @@
       }
     }
   },
-  "deskTxCancelNotPostedBody": "{amount} EPIC to {who}. Both wallets signed it, but the network has not taken it. The wallet asks the node first and refuses if the network has it; otherwise the locked amount returns to the balance.",
+  "deskTxCancelNotPostedBody": "{amount} EPIC to {who}. This payment could still go through later.",
   "@deskTxCancelNotPostedBody": {
-    "description": "Body of the cancel dialog for a send the node refused (finalized, not posted). Not certain.",
+    "description": "Body of the cancel dialog for a send the node refused (finalized, not posted). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). The wallet asks the node first and refuses if the network already has it.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -586,62 +516,6 @@
   "deskTxCancelOutgoingAction": "Cancel payment",
   "@deskTxCancelOutgoingAction": {
     "description": "Danger button in the cancel dialog for an outgoing payment. Short."
-  },
-  "deskTxProofIncoming": "Proves that this wallet received {amount} EPIC in this kernel.",
-  "@deskTxProofIncoming": {
-    "description": "Description in the payment proof dialog for an incoming payment.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1.5"
-      }
-    }
-  },
-  "deskTxProofOutgoing": "Proves that the recipient received {amount} EPIC in this kernel.",
-  "@deskTxProofOutgoing": {
-    "description": "Description in the payment proof dialog for an outgoing payment.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1.5"
-      }
-    }
-  },
-  "deskTxProofSenderAddress": "Sender address",
-  "@deskTxProofSenderAddress": {
-    "description": "Field label in the payment proof dialog."
-  },
-  "deskTxProofRecipientAddress": "Recipient address",
-  "@deskTxProofRecipientAddress": {
-    "description": "Field label in the payment proof dialog."
-  },
-  "deskTxProofRecipientSignature": "Recipient signature",
-  "@deskTxProofRecipientSignature": {
-    "description": "Field label in the payment proof dialog."
-  },
-  "deskTxProofCopyKernel": "Copy kernel",
-  "@deskTxProofCopyKernel": {
-    "description": "Tooltip of the copy button next to the kernel in the payment proof dialog."
-  },
-  "deskTxProofCopySender": "Copy sender address",
-  "@deskTxProofCopySender": {
-    "description": "Tooltip of the copy button next to the sender address in the payment proof dialog."
-  },
-  "deskTxProofCopyRecipient": "Copy recipient address",
-  "@deskTxProofCopyRecipient": {
-    "description": "Tooltip of the copy button next to the recipient address in the payment proof dialog."
-  },
-  "deskTxProofCopySignature": "Copy recipient signature",
-  "@deskTxProofCopySignature": {
-    "description": "Tooltip of the copy button next to the recipient signature in the payment proof dialog."
-  },
-  "deskTxProofExport": "Export",
-  "@deskTxProofExport": {
-    "description": "Primary button in the payment proof dialog: save the proof as a file. Short."
-  },
-  "deskTxProofSaved": "Proof saved",
-  "@deskTxProofSaved": {
-    "description": "Toast title after the payment proof was saved to a file; the path follows as its text."
   },
   "deskTxThisWallet": "This wallet",
   "@deskTxThisWallet": {
@@ -712,5 +586,18 @@
   "deskTxLess": "Less",
   "@deskTxLess": {
     "description": "The same link while the technical rows are shown: hides them again."
+  },
+  "deskTxNowConfirmedBlock": "{confirmations, plural, one{Confirmed, {confirmations} confirmation · block {block}.} other{Confirmed, {confirmations} confirmations · block {block}.}}",
+  "@deskTxNowConfirmedBlock": {
+    "description": "Detail notice of a confirmed payment with its block known: confirmations and block, as the phone says both. {block} is the grouped height.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "block": {
+        "type": "String"
+      }
+    }
   }
 }

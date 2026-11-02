@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
 import '../providers.dart';
+import 'app_dialog.dart';
 import 'common.dart';
 import 'pin.dart';
 import '../phrase_clipboard.dart';
@@ -53,7 +54,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final vault = ref.read(vaultProvider);
     final phrase = await askPin(
       context,
-      reason: l.backupPinReason,
+      reason: usesPassphrase(ref) ? l.backupPassphraseReason : l.backupPinReason,
       action: (pin) => vault.mnemonic(session, config, pin),
     );
     if (!mounted) return;
@@ -79,24 +80,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   /// the clipboard is cleared soon.
   Future<void> _copy() async {
     final l = context.l10n;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.backupCopyTitle),
-        content: Text(l.backupCopyBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.commonCopy),
-          ),
-        ],
-      ),
+    final sure = await confirmAppDialog(
+      context,
+      title: l.backupCopyTitle,
+      icon: Icons.content_copy_outlined,
+      tone: DialogTone.warn,
+      description: l.backupCopyBody,
+      cancelLabel: l.commonCancel,
+      confirmLabel: l.commonCopy,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     final copied = await copyRecoveryPhrase(_words.join(' '));
     if (!mounted) return;
     ref
@@ -111,61 +104,23 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Widget build(BuildContext context) {
     return SlotScaffold(
       appBar: AppBar(title: Text(context.l10n.backupTitle)),
-      body: ScreenBody(
-        children: !_asked
-            ? _consent(context)
-            : _words.isEmpty
-            ? [const LinearProgressIndicator()]
-            : _phrase(context),
-      ),
+      body: _asked && _words.isNotEmpty
+          ? _phrase(context)
+          : ScreenBody(
+              // The PIN dialog is the whole state: no progress line behind it.
+              children: _asked ? const [] : _consent(context),
+            ),
     );
   }
 
   /// What a copy of the phrase means, agreed to before the PIN.
   List<Widget> _consent(BuildContext context) {
-    final theme = Theme.of(context);
     final l = context.l10n;
-    final onError = theme.colorScheme.onErrorContainer;
     return [
-      Card(
-        color: theme.colorScheme.errorContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.warning_amber,
-                color: onError,
-                semanticLabel: l.backupWarningIconLabel,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.backupConsentTitle,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: onError,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${l.backupConsentWhat} ${l.backupConsentReady}',
-                      style: TextStyle(color: onError),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l.backupCopyWarning,
-                      style: TextStyle(color: onError),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      InlineNotice(
+        level: NoticeLevel.warning,
+        title: l.backupConsentTitle,
+        text: '${l.backupConsentWhat} ${l.backupConsentReady}\n\n${l.backupCopyWarning}',
       ),
       const SizedBox(height: 8),
       CheckboxListTile(
@@ -184,85 +139,79 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     ];
   }
 
-  List<Widget> _phrase(BuildContext context) {
-    final theme = Theme.of(context);
+  /// The words as on the desktop: the warning and Copy above them, Done pinned under them, and
+  /// only the words scroll when the screen is short ([ScreenBody.scrolling]).
+  Widget _phrase(BuildContext context) {
     final l = context.l10n;
-    return [
-      Card(
-        color: theme.colorScheme.errorContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.warning_amber,
-                color: theme.colorScheme.onErrorContainer,
-                semanticLabel: l.backupWarningIconLabel,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  l.backupWriteDown(_words.length),
-                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                ),
-              ),
-            ],
+    final top = [
+      InlineNotice(level: NoticeLevel.warning, text: l.backupWriteDown(_words.length)),
+      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        // Moved out by its end padding: the label, not the button's box, ends at the words' edge.
+        child: Transform.translate(
+          offset: Offset(Directionality.of(context) == TextDirection.rtl ? -_copyPad : _copyPad, 0),
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: _copyPad),
+            ),
+            onPressed: _copy,
+            icon: const Icon(Icons.copy),
+            label: Text(l.commonCopy),
           ),
         ),
       ),
-      const SizedBox(height: 16),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          // Three columns on a phone, two on narrow screens; the words fill the width.
-          final columns = constraints.maxWidth >= 330 ? 3 : 2;
-          final width = (constraints.maxWidth - 8 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              // The words are BIP39 English in every language: never translated.
-              for (var i = 0; i < _words.length; i++)
-                Semantics(
-                  label: l.backupWordSpoken(i + 1, _words[i]),
-                  excludeSemantics: true,
-                  child: Container(
-                    width: width,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    // Long words shrink instead of being cut off.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '${i + 1}. ${_words[i]}',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ),
+      const SizedBox(height: 8),
+    ];
+    return ScreenBody(
+      bottom: BusyButton(label: l.commonDone, onPressed: _done),
+      scrolling: _grid(context),
+      children: top,
+    );
+  }
+
+  Widget _grid(BuildContext context) {
+    final theme = Theme.of(context);
+    final l = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Three columns on a phone, two on narrow screens; the words fill the width.
+        final columns = constraints.maxWidth >= 330 ? 3 : 2;
+        final width = (constraints.maxWidth - 8 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            // The words are BIP39 English in every language: never translated.
+            for (var i = 0; i < _words.length; i++)
+              Semantics(
+                label: l.backupWordSpoken(i + 1, _words[i]),
+                excludeSemantics: true,
+                child: Container(
+                  width: width,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  // Long words shrink instead of being cut off.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('${i + 1}. ${_words[i]}', style: theme.textTheme.bodyLarge),
                   ),
                 ),
-            ],
-          );
-        },
-      ),
-      const SizedBox(height: 16),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: _copy,
-        icon: const Icon(Icons.copy),
-        label: Text(l.commonCopy),
-      ),
-      const SizedBox(height: 16),
-      BusyButton(label: l.commonDone, onPressed: _done),
-    ];
+              ),
+          ],
+        );
+      },
+    );
   }
 }
+
+/// The Copy button's side padding.
+const double _copyPad = 12;
 
 /// Copies the recovery phrase, cleared after [phraseClipboardLifetime] and on lock, as on the
 /// desktop. False when the clipboard refused the text.

@@ -131,11 +131,11 @@ const Map<BackupPlatform, Set<AdvancedFeature>> platformOnlyFeatures = {
 /// The longest invoice expiry the desktop keeps (its `maxInvoiceExpiry`), in seconds.
 const int maxBackupInvoiceExpirySecs = 48 * 3600;
 
-/// A desktop wallet name the app gave itself ("Main wallet", "Wallet 1", "Wallet 2"…): a
+/// A desktop wallet name the app gave itself ("Main wallet", "Wallet", "Wallet 1", "Wallet 2"…): a
 /// file's name replaces it without asking.
 bool isDefaultWalletName(String name) {
   final t = name.trim();
-  return t.isEmpty || t == 'Main wallet' || RegExp(r'^Wallet \d+$').hasMatch(t); // l10n-ok: the names the app stores
+  return t.isEmpty || t == 'Main wallet' || t == 'Wallet' || RegExp(r'^Wallet \d+$').hasMatch(t); // l10n-ok: the names the app stores
 }
 
 /// A server list from the map, in its order: entries that are no server address of [kind] are
@@ -200,8 +200,6 @@ class BackupSettingsPlan {
   /// Keys the file had that this app does not read, or whose value was not valid (or the whole
   /// map, `v`, when it is newer or not one).
   final List<String> skipped;
-
-  bool get hasConflicts => conflicts.isNotEmpty;
 
   /// The servers question: keep this computer's, or use the backup's.
   bool get asksServers => servers.isNotEmpty;
@@ -369,11 +367,12 @@ BackupSettingsPlan _plan(
           final own = platformOnlyFeatures[here]!;
           features = {...features.difference(own).difference(platformOnlyFeatures[from]!), ...m.features.intersection(own)};
         }
-        // Linked devices is this install's own choice: a file neither sets nor clears it.
-        features = {...features.where((f) => f != AdvancedFeature.linkedDevices), if (m.linkedDevicesOn) AdvancedFeature.linkedDevices};
-        decide(BackupItem.features, _names(m.features), _names(d.features), _names(features));
+        // Linked devices is always on (item 10): no choice, so never in the file's list.
+        Set<AdvancedFeature> shown(Set<AdvancedFeature> f) => f.where((x) => x != AdvancedFeature.linkedDevices).toSet();
+        decide(BackupItem.features, _names(shown(m.features)), _names(shown(d.features)), _names(shown(features)));
       }
-      if (NetworkMode.values.any((x) => x.name == raw['networkMode'])) {
+      // An older file's `offline` is Node only (networkModeNamed).
+      if (networkModeNamed(raw['networkMode'] is String ? raw['networkMode'] as String : null) != null) {
         decide(BackupItem.networkMode, m.networkMode.name, d.networkMode.name, file.networkMode.name);
       }
       if (raw['nodeFailover'] is bool) {
@@ -595,14 +594,15 @@ AdvancedPrefs advancedFromBackup(AdvancedPrefs current, Map<String, Object?> val
         for (final n in features)
           for (final f in AdvancedFeature.values)
             if (f.name == n && f != AdvancedFeature.linkedDevices) f,
-        // This install's own choice, never from a file.
-        if (current.linkedDevicesOn) AdvancedFeature.linkedDevices,
+        // Always on, never from a file.
+        AdvancedFeature.linkedDevices,
       },
       networkMode: next.networkMode,
       nodeFailover: next.nodeFailover,
     );
   }
-  final mode = NetworkMode.values.where((m) => m.name == values[BackupItem.networkMode]).firstOrNull;
+  final raw = values[BackupItem.networkMode];
+  final mode = networkModeNamed(raw is String ? raw : null);
   if (mode != null) next = next.withMode(mode);
   final failover = values[BackupItem.nodeFailover];
   if (failover is bool) next = next.withNodeFailover(failover);

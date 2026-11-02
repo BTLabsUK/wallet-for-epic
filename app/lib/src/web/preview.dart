@@ -10,13 +10,18 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import '../demo.dart' show pinlessProvider;
+import '../demo_fixtures.dart';
+import '../levels/first_start.dart' show firstStartProvider;
+import '../levels/relay_switch_providers.dart' show relaySwitchProvider;
 import '../net/http_types.dart' show NetError;
 import '../network.dart';
 import '../pairing_fake.dart' show fakePairingLink;
-import '../pairing_providers.dart' show pairingOnProvider;
 import '../phone_tor.dart';
 import '../relay_directory.dart';
 import '../wallet_service.dart';
+import 'preview_levels.dart';
+import 'preview_live.dart';
 
 /// `--dart-define=WFE_WEB_FAKE=true`: the web app runs on [previewWalletService].
 const bool webFakeBackend = bool.fromEnvironment('WFE_WEB_FAKE');
@@ -27,7 +32,8 @@ FakeWalletService previewWalletService() {
   final session = _previewSession();
   final service = PreviewWalletService(session: session)
     // At the preview directory's tip, so the status card reads Synced.
-    ..nodeTipValue = NodeTip(height: _tip, nodeVersion: '4.1.1');
+    ..nodeTipValue = NodeTip(height: _tip, nodeVersion: demoNodeVersion);
+  session.tipService = service;
   _previewQrExchange(service, session);
   return service;
 }
@@ -61,6 +67,31 @@ void _previewQrExchange(PreviewWalletService service, FakeWalletSession session)
 /// or `bad` in it, so the pickers' Add can be tried both ways.
 class PreviewWalletService extends FakeWalletService {
   PreviewWalletService({super.session});
+
+  /// A wallet opened or made: its payments start to move ([PreviewSession.opened]).
+  T _opened<T extends WalletSession>(T session) {
+    if (session is PreviewSession) session.opened();
+    return session;
+  }
+
+  @override
+  Future<WalletSession> create({required WalletConfig config, String? mnemonic, required String password}) async =>
+      _opened(await super.create(config: config, mnemonic: mnemonic, password: password));
+
+  @override
+  Future<WalletSession> open({required WalletConfig config, required String password}) async =>
+      _opened(await super.open(config: config, password: password));
+
+  @override
+  Future<PinWallet> createWithPin({required WalletConfig config, String? mnemonic, required String pin}) async {
+    final wallet = await super.createWithPin(config: config, mnemonic: mnemonic, pin: pin);
+    _opened(wallet.session);
+    return wallet;
+  }
+
+  @override
+  Future<WalletSession> openWithPin({required WalletConfig config, required String pin, required String sealedPassword}) async =>
+      _opened(await super.openWithPin(config: config, pin: pin, sealedPassword: sealedPassword));
 
   @override
   Future<NodeTip> nodeAnswer(WalletConfig config) async {
@@ -97,10 +128,10 @@ class PreviewDirectory implements RelayDirectory, NodeDirectory, NetworkDirector
     final checked = DateTime.now().subtract(const Duration(minutes: 2));
     final tip = _tip.toInt();
     return [
-      NodeStatus(url: mockNodeAt(1), healthy: true, verified: true, operator: 'btlabs', icon: _icon('7f31acd64c95a28ca70a'), height: tip, latencyMs: 20, state: NodeHealthState.healthy, nodeVersion: '4.1.1', tipLag: 0, peers: 61, uptime24h: 0.999, lastCheckedAt: checked),
-      NodeStatus(url: mockNodeAt(2), healthy: true, verified: true, operator: mockNodeOp(2), height: tip, latencyMs: 766, state: NodeHealthState.healthy, nodeVersion: '4.1.1', tipLag: 0, peers: 61, uptime24h: 0.998, lastCheckedAt: checked),
-      NodeStatus(url: mockNodeAt(0), healthy: true, verified: true, operator: 'Epic Cash', icon: _icon('41bec7e038f3b806b2db'), height: tip, latencyMs: 733, state: NodeHealthState.healthy, nodeVersion: '4.1.1', tipLag: 0, peers: 54, uptime24h: 0.997, lastCheckedAt: checked),
-      NodeStatus(url: mockNodeAt(3), healthy: true, verified: true, operator: 'Cypher Stack', icon: _icon('9a573fcde155e6753f68'), height: tip - 12, latencyMs: 1127, state: NodeHealthState.degraded, reason: 'behind', nodeVersion: '4.1.0', tipLag: 12, peers: 61, uptime24h: 0.98, lastCheckedAt: checked),
+      NodeStatus(url: mockNodeAt(1), healthy: true, verified: true, operator: 'btlabs', icon: _icon('7f31acd64c95a28ca70a'), height: tip, latencyMs: 20, state: NodeHealthState.healthy, nodeVersion: demoNodeVersion, tipLag: 0, peers: 61, uptime24h: demoNodeUptime, lastCheckedAt: checked),
+      NodeStatus(url: mockNodeAt(2), healthy: true, verified: true, operator: mockNodeOp(2), height: tip, latencyMs: 766, state: NodeHealthState.healthy, nodeVersion: demoNodeVersion, tipLag: 0, peers: 61, uptime24h: demoNodeUptime, lastCheckedAt: checked),
+      NodeStatus(url: mockNodeAt(0), healthy: true, verified: true, operator: 'Epic Cash', icon: _icon('41bec7e038f3b806b2db'), height: tip, latencyMs: 733, state: NodeHealthState.healthy, nodeVersion: demoNodeVersion, tipLag: 0, peers: 54, uptime24h: demoNodeUptime, lastCheckedAt: checked),
+      NodeStatus(url: mockNodeAt(3), healthy: true, verified: true, operator: 'Cypher Stack', icon: _icon('9a573fcde155e6753f68'), height: tip - 12, latencyMs: 1127, state: NodeHealthState.degraded, reason: 'behind', nodeVersion: demoNodeVersion, tipLag: 12, peers: 61, uptime24h: demoNodeUptime, lastCheckedAt: checked),
       NodeStatus(url: 'https://node.epic.example:3413', healthy: false, verified: false, operator: 'Example pool', state: NodeHealthState.down, reason: 'timeout', lastCheckedAt: checked),
     ];
   }
@@ -137,7 +168,7 @@ class PreviewDirectory implements RelayDirectory, NodeDirectory, NetworkDirector
   }
 }
 
-final BigInt _tip = BigInt.from(3900000);
+final BigInt _tip = BigInt.from(demoTip);
 
 BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
@@ -166,7 +197,7 @@ String _commit(String seed) {
   return buffer.toString();
 }
 
-FakeWalletSession _previewSession() {
+PreviewSession _previewSession() {
   final tip = _tip;
   final anna = _address('anna');
   final btlabs = _address('btlabs');
@@ -185,7 +216,9 @@ FakeWalletSession _previewSession() {
   final confirming = pending >= 2 ? _epic(25) : BigInt.zero;
   final immature = pending >= 2 ? _epic(2) : BigInt.zero;
   final notOnChain = pending >= 3 ? _epic(12.5) : BigInt.zero;
-  final session = FakeWalletSession(
+  final session = PreviewSession(
+    sender: _address('bob'),
+    sendersName: 'Bob',
     summary: WalletSummary(
       lastConfirmedHeight: tip,
       minimumConfirmations: BigInt.from(3),
@@ -355,6 +388,7 @@ FakeWalletSession _previewSession() {
     Contact(id: 'c4', name: 'Merchant: Coffee', address: coffee),
     Contact(id: 'c5', name: 'Mining pool payouts', address: pool),
     Contact(id: 'c6', name: 'Tom', address: tom, note: 'Pays by file'),
+    Contact(id: 'c7', name: 'Bob', address: _address('bob')),
   ]);
   // The outputs the balance is made of, as the desktop's Outputs page shows them.
   WalletOutput output(
@@ -423,8 +457,6 @@ FakeWalletSession _previewSession() {
   // wallet sent.
   session.pairing
     ..autoAnswerAfter = const Duration(seconds: 6)
-    // Invite by message: the reply comes back as if pasted, so the finish link shows next.
-    ..autoAnswerByMessage = true
     // An invite to BT Labs still in flight: its row reads Pairing…
     ..seed(
       PairingRecord(
@@ -440,7 +472,7 @@ FakeWalletSession _previewSession() {
       ),
     )
     ..seedPaired(name: 'Anna', contactId: 'c1', paymentsAddress: anna, verifiedAt: now.subtract(const Duration(days: 4)))
-    ..seedPaired(name: 'Tom', contactId: 'c6', paymentsAddress: tom, state: PairingState.paired, checkSkipped: true)
+    ..seedPaired(name: 'Tom', contactId: 'c6', paymentsAddress: tom, state: PairingState.paired)
     ..seedPaired(
       name: 'Northwind Exchange',
       kind: PairingParty.exchange,
@@ -489,8 +521,11 @@ FakeWalletSession _previewSession() {
 /// The overrides of a `WFE_WEB_FAKE=true` build: Tor as a played-back controller, so the Tor
 /// row of the status card and Receive's Tor tab can be seen without a tor binary.
 List<Override> previewOverrides() => [
-  // Pairing shows without its Experimental switch.
-  pairingOnProvider.overrideWithValue(true),
+  // The levels: the first-start step on every visit, the normal PIN pad (the fake wallet takes
+  // any PIN), and the relay offer played in seconds.
+  firstStartProvider.overrideWith(PreviewFirstStart.new),
+  pinlessProvider.overrideWithValue(false),
+  relaySwitchProvider.overrideWith(PreviewRelaySwitch.new),
   phoneTorProvider.overrideWith(PreviewPhoneTor.new),
   relayDirectoryProvider.overrideWithValue(const PreviewDirectory()),
 ];

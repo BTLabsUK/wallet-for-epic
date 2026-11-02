@@ -59,18 +59,22 @@ fi
 cat > "$appdir/AppRun" <<'RUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/epic_wallet" "$@"
+exec "$HERE/usr/bin/btwallet" "$@"
 RUN
 chmod +x "$appdir/AppRun"
+# %u and the MimeType: a browser hands epiccash:// invite links to the app once a desktop
+# integrator (appimaged, AppImageLauncher, Gear Lever) installed this file; the app reads the link
+# from its arguments, and a second start passes it to the running window.
 cat > "$appdir/uk.btlabs.epiccash.desktop.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Epic Cash Desktop
-Exec=epic_wallet
+Name=BT Wallet
+Exec=btwallet %u
 Icon=epic-cash-desktop
 StartupWMClass=uk.btlabs.epiccash.desktop
 Categories=Finance;Utility;
 Terminal=false
+MimeType=x-scheme-handler/epiccash;
 DESK
 # The launcher icon (app/linux/icons, from the brand master): the hicolor set for desktops that
 # integrate the AppImage, and the 512 px one at the root, where appimagetool looks for it.
@@ -88,5 +92,5 @@ PNG
 fi
 out=/work/build-linux
 mkdir -p "$out"
-ARCH=x86_64 /opt/appimagetool/AppRun --runtime-file /opt/runtime-x86_64 "$appdir" "$out/EpicCashDesktop-$version$variant-x86_64.AppImage"
+ARCH=x86_64 /opt/appimagetool/AppRun --runtime-file /opt/runtime-x86_64 "$appdir" "$out/bt-wallet-$version$variant-linux-x86_64.AppImage"
 ls -l "$out"

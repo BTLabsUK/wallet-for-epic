@@ -109,14 +109,8 @@ abstract class AppLocalizations {
   /// The phone app's product name, in the task switcher and window title. A brand name; do not translate.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash Mobile'**
+  /// **'BT Wallet'**
   String get appTitle;
-
-  /// The desktop app's product name (Windows, Linux). A brand name; do not translate.
-  ///
-  /// In en, this message translates to:
-  /// **'Epic Cash Desktop'**
-  String get appTitleDesktop;
 
   /// No description provided for @commonCancel.
   ///
@@ -391,7 +385,7 @@ abstract class AppLocalizations {
   /// Helper under the From field. Short.
   ///
   /// In en, this message translates to:
-  /// **'Not verified. Never used for payment proofs.'**
+  /// **'Not verified. For your records only.'**
   String get txEditFromHelper;
 
   /// Method choice in the details sheet: how the payment came is not known.
@@ -961,13 +955,13 @@ abstract class AppLocalizations {
   /// Payment details, status explanation of a send passed by file or copy and paste. The transaction file holds the slate, the JSON a payment passes between sender and recipient.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for the recipient to answer with their transaction file. Your funds stay locked until then, or until you cancel.'**
+  /// **'Waiting for the recipient’s response file. The amount stays locked until then or until cancelled.'**
   String get txDetailsWaitingRecipient;
 
   /// Payment details, status explanation of a receive the sender has not finished yet.
   ///
   /// In en, this message translates to:
-  /// **'You accepted this payment. It completes when the sender finishes it and posts it to the network.'**
+  /// **'Waiting for the sender to post it.'**
   String get txDetailsWaitingSender;
 
   /// Payment details, status explanation of an incoming payment whose sender reports that it posted it. The sender's word only; the blockchain decides.
@@ -1036,7 +1030,7 @@ abstract class AppLocalizations {
   /// Payment details, why a send is cancelled: the user cancelled it. The slate may have reached the recipient, so it never says nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled. Nothing was paid, and the coins are spendable again. If the recipient already got it, their wallet may still show it as waiting; it can no longer complete.'**
+  /// **'Cancelled. Nothing was paid, and the coins are spendable again. If the recipient already got it, their wallet may still show it as waiting.'**
   String get txDetailsCancelledByUser;
 
   /// Payment details, why a send is cancelled: the user released the funds of a send the network refused.
@@ -1159,12 +1153,6 @@ abstract class AppLocalizations {
   /// **'Amount hidden'**
   String get txDetailsAmountHidden;
 
-  /// Small heading above txDetailsStuckBody, for a send the network has not included for a while.
-  ///
-  /// In en, this message translates to:
-  /// **'Not confirmed yet'**
-  String get txDetailsNotConfirmedYet;
-
   /// A payment's details, minutes after it should have reached a block: no new block was mined since. The network is slow, nothing is wrong with the payment.
   ///
   /// In en, this message translates to:
@@ -1180,7 +1168,7 @@ abstract class AppLocalizations {
   /// No description provided for @txDetailsStuckBody.
   ///
   /// In en, this message translates to:
-  /// **'The network has not taken this payment yet. Posting it again is safe: the same payment cannot go through twice.'**
+  /// **'The network has not taken this payment. Post it again; it cannot go through twice.'**
   String get txDetailsStuckBody;
 
   /// Button: send the finished payment to the network again.
@@ -1198,7 +1186,7 @@ abstract class AppLocalizations {
   /// No description provided for @txDetailsRefusedBody.
   ///
   /// In en, this message translates to:
-  /// **'The network refused this payment and it never reached the chain. You can release the coins it locked.'**
+  /// **'This payment did not go through. The coins it holds can be released.'**
   String get txDetailsRefusedBody;
 
   /// Button on the details card and in the confirmation dialog: unlock the funds of a send the network refused.
@@ -1213,10 +1201,10 @@ abstract class AppLocalizations {
   /// **'Release coins?'**
   String get txDetailsReleaseTitle;
 
-  /// Release dialog text. Rescan means scanning the blockchain for the wallet's funds again.
+  /// Release dialog text: the network refused the send, but a copy of the finished transaction could still reach it, so releasing also spends the coins back to the wallet itself (cancel_final.dart); the fee is named on the fee line under it (cancelFeeLine).
   ///
   /// In en, this message translates to:
-  /// **'Use this only if the payment will never confirm. If it still does, the balance may be wrong until you recheck it (Recheck balance).'**
+  /// **'This payment did not go through, but it still could later.'**
   String get txDetailsReleaseBody;
 
   /// Release dialog button that closes it without releasing.
@@ -1225,10 +1213,10 @@ abstract class AppLocalizations {
   /// **'Keep waiting'**
   String get txDetailsReleaseKeepWaiting;
 
-  /// Notice after the funds of a refused send were unlocked.
+  /// Notice after the coins of a refused send were unlocked and none had to be moved back.
   ///
   /// In en, this message translates to:
-  /// **'Funds released'**
+  /// **'Coins released'**
   String get txDetailsFundsReleased;
 
   /// Button on the details card and in the confirmation dialog that cancels a pending payment. Other screens tell the user to tap it by this name.
@@ -1246,13 +1234,13 @@ abstract class AppLocalizations {
   /// Cancel dialog text for a pending receive. The wallet keeps looking for a cancelled payment with no end date, so one the sender posts later still arrives.
   ///
   /// In en, this message translates to:
-  /// **'The sender may already have posted it. The wallet cancels only if the network does not have it; a later post still arrives.'**
+  /// **'Nothing has arrived yet. If this payment still arrives later, it shows as received.'**
   String get txDetailsCancelReceiveBody;
 
-  /// Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain: nothing can be posted without this wallet's final signature.
+  /// Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain: nothing can be posted without this wallet's final signature. No fee.
   ///
   /// In en, this message translates to:
-  /// **'The recipient’s wallet cannot finish this payment without yours. Cancelling frees your coins.'**
+  /// **'Nothing has been paid yet: cancelling is free and certain.'**
   String get txDetailsCancelSendBody;
 
   /// Cancel dialog button that keeps the payment pending.
@@ -1284,12 +1272,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent to'**
   String get txDetailsSentTo;
-
-  /// Value of the Sent to / Received from row of a payment that carried no address (a QR code or file exchange): who it was is not known; a label helps.
-  ///
-  /// In en, this message translates to:
-  /// **'Not known: this payment came without an address (QR code or file). Add a label to recognise it.'**
-  String get txDetailsNoAddress;
 
   /// Label of the row with the sender's address.
   ///
@@ -1384,7 +1366,7 @@ abstract class AppLocalizations {
   /// No description provided for @txDetailsNoNote.
   ///
   /// In en, this message translates to:
-  /// **'No note. Add one to remember what this was for.'**
+  /// **'No note'**
   String get txDetailsNoNote;
 
   /// Tooltip of the button that adds a note to the payment.
@@ -1408,7 +1390,7 @@ abstract class AppLocalizations {
   /// Helper text under the note field: where the note is stored.
   ///
   /// In en, this message translates to:
-  /// **'Only on this device and in your exported wallet data.'**
+  /// **'Only in this app and in the exported wallet data.'**
   String get txDetailsNoteHelper;
 
   /// Notice after the note was saved.
@@ -1654,7 +1636,7 @@ abstract class AppLocalizations {
   /// History screen when the search finds nothing; query is what the user typed. Use this language's quotation marks.
   ///
   /// In en, this message translates to:
-  /// **'Nothing matches \"{query}\".'**
+  /// **'Nothing matches “{query}”.'**
   String historyNoMatch(String query);
 
   /// Title of the system save dialog for a payment-history file (desktop only).
@@ -1692,6 +1674,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You import at your own risk, and we take no responsibility for any loss.'**
   String get importWarnRisk;
+
+  /// Import warning, the risk line: importing is at the user's own risk, and no one is liable for a loss. Impersonal, no "we".
+  ///
+  /// In en, this message translates to:
+  /// **'Importing is at your own risk. No responsibility is taken for any loss.'**
+  String get importWarnRiskPlain;
 
   /// Label of the checkbox the user ticks before Continue is enabled in the import warning.
   ///
@@ -1792,13 +1780,13 @@ abstract class AppLocalizations {
   /// App-bar title of the wallet's main page: the app's name. A product name; do not translate.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash Mobile'**
+  /// **'BT Wallet'**
   String get shellTitle;
 
   /// Heading of the web demo's welcome screen, under the mark.
   ///
   /// In en, this message translates to:
-  /// **'Try Epic Cash'**
+  /// **'Try BT Wallet'**
   String get demoWelcomeTitle;
 
   /// The welcome screen's one line under its heading.
@@ -1951,12 +1939,6 @@ abstract class AppLocalizations {
   /// **'Recent activity'**
   String get homeRecentActivity;
 
-  /// Button beside the Recent activity heading that opens the full payment history.
-  ///
-  /// In en, this message translates to:
-  /// **'See all'**
-  String get homeSeeAll;
-
   /// Short notice after the user wrote down the recovery phrase (the 12 or 24 words).
   ///
   /// In en, this message translates to:
@@ -1972,25 +1954,25 @@ abstract class AppLocalizations {
   /// Notice: the wallet accepted an incoming payment; the sender still has to finish it.
   ///
   /// In en, this message translates to:
-  /// **'A payment is on the way. It completes when the sender finishes.'**
+  /// **'A payment is on the way.'**
   String get homeNoticeReceived;
 
   /// Notice: the wallet accepted an incoming payment from a saved contact; the sender still has to finish it.
   ///
   /// In en, this message translates to:
-  /// **'A payment from {who} is on the way. It completes when the sender finishes.'**
+  /// **'A payment from {who} is on the way.'**
   String homeNoticeReceivedFrom(String who);
 
   /// Notice: the wallet accepted an incoming payment of this amount; the sender still has to finish it.
   ///
   /// In en, this message translates to:
-  /// **'{amount} on the way. It completes when the sender finishes.'**
+  /// **'{amount} on the way.'**
   String homeNoticeReceivedAmount(String amount);
 
   /// Notice: the wallet accepted an incoming payment of this amount from a saved contact; the sender still has to finish it.
   ///
   /// In en, this message translates to:
-  /// **'{amount} from {who} on the way. It completes when the sender finishes.'**
+  /// **'{amount} from {who} on the way.'**
   String homeNoticeReceivedAmountFrom(String amount, String who);
 
   /// Notice: the sender of an incoming payment reports that it posted it (amount hidden or unknown). Never say received: the blockchain has not confirmed it.
@@ -2008,31 +1990,31 @@ abstract class AppLocalizations {
   /// Notice: an outgoing payment was finished and posted to the chain, not yet confirmed.
   ///
   /// In en, this message translates to:
-  /// **'Payment finished. Waiting for confirmations.'**
+  /// **'Payment finished. Confirming.'**
   String get homeNoticeFinished;
 
   /// Notice: an outgoing payment was finished and posted to the chain, not yet confirmed. who is a contact name or a short address.
   ///
   /// In en, this message translates to:
-  /// **'Payment to {who} finished. Waiting for confirmations.'**
+  /// **'Payment to {who} finished. Confirming.'**
   String homeNoticeFinishedTo(String who);
 
   /// Notice: an incoming payment the wallet accepted before arrived again and got the same answer; it is not a second payment.
   ///
   /// In en, this message translates to:
-  /// **'This payment was already accepted. The sender got the same answer again; no second payment is on the way.'**
+  /// **'Already accepted. No second payment.'**
   String get homeNoticeRepeated;
 
   /// Notice: an incoming payment from a saved contact that the wallet accepted before arrived again and got the same answer; it is not a second payment.
   ///
   /// In en, this message translates to:
-  /// **'The payment from {who} was already accepted. They got the same answer again; no second payment is on the way.'**
+  /// **'{who}’s payment was already accepted.'**
   String homeNoticeRepeatedFrom(String who);
 
   /// Notice: the answer to a payment arrived but the node (the Epic Cash server the wallet reads the chain from) could not be reached; the wallet retries.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach the node. The payment will finish once it can.'**
+  /// **'Cannot reach the node. The payment waits.'**
   String get homeNoticeDelayed;
 
   /// Notice: the epicbox relay (a proper name; it carries payments) reported an error not tied to a payment.
@@ -2044,13 +2026,13 @@ abstract class AppLocalizations {
   /// Notice: something went wrong with one payment.
   ///
   /// In en, this message translates to:
-  /// **'A payment failed. Open Activity to see it.'**
+  /// **'A payment failed.'**
   String get homeNoticePaymentFailed;
 
-  /// Card on home until the user writes down the recovery phrase (the 12 or 24 words).
+  /// Home's reminder toast while the recovery phrase (the 12 or 24 words) is not written down; one short line, Back up beside it.
   ///
   /// In en, this message translates to:
-  /// **'Back up your recovery phrase.'**
+  /// **'Phrase not backed up'**
   String get homeBackupCardText;
 
   /// Button on the recovery phrase card. Short: it shares a row with the card's text.
@@ -2182,7 +2164,7 @@ abstract class AppLocalizations {
   /// Row of the balance breakdown: mined coins that need more blocks before they can be spent.
   ///
   /// In en, this message translates to:
-  /// **'Mining rewards not spendable yet'**
+  /// **'Mining rewards'**
   String get homeBalanceImmature;
 
   /// Explanation under the mining rewards line in the balance explanation.
@@ -2196,12 +2178,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All confirmed'**
   String get balanceLineAllConfirmed;
-
-  /// That line in a wallet that has had no payments yet. No full stop.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing here yet'**
-  String get balanceLineNothingYet;
 
   /// Status line under the balance while the wallet syncs with the node.
   ///
@@ -2256,6 +2232,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Node syncing {percent}%'**
   String statusNodeSyncingPercent(int percent);
+
+  /// A percentage on its own (a progress, an uptime), in the language's own form: no space in English, Chinese and Thai, a no-break space in German, Polish and Russian. {percent} is the number, already in local digits.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String percentValue(String percent);
 
   /// Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. No answer from the node yet.
   ///
@@ -2353,12 +2335,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{A payment is waiting for the recipient} other{{count} payments are waiting for their recipients}}'**
   String homePendingTitle(int count);
 
-  /// Text of the card about sent payments the recipient has not answered yet. amount is the total of those payments. 'Cancel payment' is the button on a payment's details screen: use the same words as that button.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{amount} is waiting for the recipient’s wallet to answer. Until then the coins stay locked. If it never answers, open the payment and tap Cancel payment.} other{{amount} is waiting for the recipients’ wallets to answer. Until then the coins stay locked. If one never answers, open the payment and tap Cancel payment.}}'**
-  String homePendingBody(int count, String amount);
-
   /// Button on the waiting-payments card that opens help. Short: it shares a row with the View button.
   ///
   /// In en, this message translates to:
@@ -2448,12 +2424,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Message from {name}'**
   String invoiceReviewMessageLabel(String name);
-
-  /// Under the invoice on the review screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Your wallet adds the network fee. Nothing is paid until you approve it.'**
-  String get invoiceReviewNote;
 
   /// Main button of the invoice review screen; it asks for the PIN, then pays.
   ///
@@ -2623,23 +2593,11 @@ abstract class AppLocalizations {
   /// **'The payer sees this message with your invoice.'**
   String get requestMessageHelper;
 
-  /// Main button of the request screen: sends the request to the payer.
-  ///
-  /// In en, this message translates to:
-  /// **'Request'**
-  String get requestButton;
-
   /// Heading on the Invoices screen above invoices that services sent the user.
   ///
   /// In en, this message translates to:
   /// **'To pay'**
   String get invoicesToPaySection;
-
-  /// Shown under invoicesToPaySection when no invoice waits but the user has sent requests.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing to pay.'**
-  String get invoicesNoneToPay;
 
   /// State of a request the user sent: the payer paid it.
   ///
@@ -2953,10 +2911,10 @@ abstract class AppLocalizations {
   /// **'Download progress'**
   String get updateDownloadProgressLabel;
 
-  /// Settings' update row while Android's screen for allowing installs from this app is open or was just opened; the update carries on by itself once the user allows and comes back. 'Epic Cash Mobile' is the app's name, never translated.
+  /// Settings' update row while Android's screen for allowing installs from this app is open or was just opened; the update carries on by itself once the user allows and comes back. 'BT Wallet' is the app's name, never translated.
   ///
   /// In en, this message translates to:
-  /// **'Allow installs from Epic Cash Mobile, then return.'**
+  /// **'Allow installs from BT Wallet, then return.'**
   String get updateAllowInstalls;
 
   /// Update banner and Settings row after Android's install dialog was closed without installing (Cancel or Back); the banner's and the row's buttons start it again.
@@ -2989,29 +2947,11 @@ abstract class AppLocalizations {
   /// **'This update is signed with a new key, so it cannot install over this version. A reinstall is needed, and uninstalling removes this wallet from the device: write down your recovery phrase first, then uninstall this app and install the new version.'**
   String get updateNeedsReinstall;
 
-  /// The file that describes the new version could not be read.
-  ///
-  /// In en, this message translates to:
-  /// **'The update information is not valid JSON.'**
-  String get updateManifestNotJson;
-
-  /// The file that describes the new version is not laid out as expected.
-  ///
-  /// In en, this message translates to:
-  /// **'The update information has the wrong shape.'**
-  String get updateManifestWrongShape;
-
   /// The file that describes the new version names a different app.
   ///
   /// In en, this message translates to:
   /// **'The update information is for another app.'**
   String get updateManifestOtherApp;
-
-  /// The file that describes the new version lists no install files (APK is Android's app file format).
-  ///
-  /// In en, this message translates to:
-  /// **'The update information lists no APKs.'**
-  String get updateManifestNoApks;
 
   /// The server answered the download with an HTTP error code.
   ///
@@ -3024,12 +2964,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The download is larger than announced.'**
   String get updateDownloadTooLarge;
-
-  /// No description provided for @updateDownloadIncomplete.
-  ///
-  /// In en, this message translates to:
-  /// **'The download is incomplete.'**
-  String get updateDownloadIncomplete;
 
   /// The downloaded file's SHA-256 checksum does not match the one announced, so it is not installed.
   ///
@@ -3091,83 +3025,11 @@ abstract class AppLocalizations {
   /// **'Network'**
   String get setupNetworkHeading;
 
-  /// Field label: the web address of the node, the Epic Cash server the wallet reads the chain from.
-  ///
-  /// In en, this message translates to:
-  /// **'Node URL'**
-  String get setupNodeUrlLabel;
-
-  /// Field label for typing an epicbox server that is not in the list. Keep host:port as it is.
-  ///
-  /// In en, this message translates to:
-  /// **'Other Epicbox server (host or host:port)'**
-  String get setupCustomRelayLabel;
-
-  /// Error under the epicbox server field. Keep the example host as it is.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a host such as epicbox.example.com'**
-  String get setupCustomRelayInvalid;
-
   /// No description provided for @setupWalletPerNetwork.
   ///
   /// In en, this message translates to:
   /// **'Each network has its own wallet. A network without one gets a new wallet.'**
   String get setupWalletPerNetwork;
-
-  /// Screen-reader label of the icon of an epicbox server that is working.
-  ///
-  /// In en, this message translates to:
-  /// **'Healthy'**
-  String get setupRelayHealthyIconLabel;
-
-  /// Screen-reader label of the icon of an epicbox server that is not working.
-  ///
-  /// In en, this message translates to:
-  /// **'Down'**
-  String get setupRelayDownIconLabel;
-
-  /// Under the epicbox server list when the monitoring site could not be read. The status site's host name {site} stays as it is.
-  ///
-  /// In en, this message translates to:
-  /// **'Server health is unavailable from {site}.'**
-  String setupRelayHealthUnavailable(String site);
-
-  /// Under the epicbox server list: where the up/down information comes from. The status site's host name {site} stays as it is.
-  ///
-  /// In en, this message translates to:
-  /// **'Health from {site}, measured from its server.'**
-  String setupRelayHealthSource(String site);
-
-  /// Subtitle of an epicbox server the monitoring site does not list.
-  ///
-  /// In en, this message translates to:
-  /// **'Not monitored'**
-  String get setupRelayNotMonitored;
-
-  /// First item of an epicbox server's subtitle, a list separated by ' · ' such as 'Up · node.example.org · official · 99.5% up in the last day': the server is working.
-  ///
-  /// In en, this message translates to:
-  /// **'Up'**
-  String get setupRelayUp;
-
-  /// First item of an epicbox server's subtitle, a list separated by ' · ': the server is not working.
-  ///
-  /// In en, this message translates to:
-  /// **'Down'**
-  String get setupRelayDown;
-
-  /// Item in an epicbox server's subtitle, a list separated by ' · ' such as 'Up · node.example.org · official': the server is run by a known operator. Lower case in English because it follows other items.
-  ///
-  /// In en, this message translates to:
-  /// **'official'**
-  String get setupRelayOfficial;
-
-  /// Last item in an epicbox server's subtitle, a list separated by ' · ': how much of the last 24 hours the server was working.
-  ///
-  /// In en, this message translates to:
-  /// **'{percent}% up in the last day'**
-  String setupRelayUptime(String percent);
 
   /// Title of the screen that restores a wallet from its recovery phrase (the 12 or 24 words).
   ///
@@ -3198,6 +3060,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Date'**
   String get restoreStartByDate;
+
+  /// Segment button: give the scan's start as a month and year. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get restoreStartByMonth;
 
   /// Segment button: give the scan's start as a block number. Short.
   ///
@@ -3264,6 +3132,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan the whole chain instead'**
   String get restoreWholeChain;
+
+  /// Button that opens the month picker for the scan's start (restore).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the month you created the wallet'**
+  String get restorePickMonth;
+
+  /// Button that opens the month picker for a recheck's start. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a month'**
+  String get restorePickMonthShort;
+
+  /// Error under the month picker: Start was pressed before a month was chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a month first.'**
+  String get restorePickMonthFirst;
+
+  /// Under the month picker before a month is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. If unsure, pick an earlier month: a later one can miss coins.'**
+  String get restoreMonthHint;
+
+  /// Under the chosen start month: the block number the scan starts from (just before the 1st of the month).
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning starts from block {height}.'**
+  String restoreMonthStart(String height);
+
+  /// Warning under the chosen start month when it is this month or the previous one.
+  ///
+  /// In en, this message translates to:
+  /// **'A recent month: coins from before it may be missed.'**
+  String get restoreMonthRecent;
+
+  /// Icon button in the month picker: show the year before. Screen-reader label and tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier year'**
+  String get restoreMonthEarlierYear;
+
+  /// Icon button in the month picker: show the year after. Screen-reader label and tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Later year'**
+  String get restoreMonthLaterYear;
 
   /// No description provided for @restoreScanIntro.
   ///
@@ -3334,7 +3250,7 @@ abstract class AppLocalizations {
   /// Restore done screen, only after a restore from a date or height: why Home shows a running scan.
   ///
   /// In en, this message translates to:
-  /// **'Funds after the chosen start are found. A scan from block 0 now finishes the restore on Home; receiving and sending open when it ends.'**
+  /// **'Coins after the chosen start are found. A scan from block 0 now finishes the restore on Home; receiving and sending open when it ends.'**
   String get restoreFinishOnHome;
 
   /// Persistent warning notice after an unlock found the wallet database damaged; the core rebuilt it and the app scans from block 0.
@@ -3366,6 +3282,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Word {position}, “{word}”, is not in the word list.'**
   String restorePhraseUnknownWord(int position, String word);
+
+  /// Status line on the Restore screen when more than one word is not a valid recovery word. {words} lists them as "word (place)", comma-separated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the word list: {words}.'**
+  String restorePhraseUnknownWords(String words);
 
   /// Phrase error: wrong number of words; {count} is what was typed.
   ///
@@ -3526,7 +3448,7 @@ abstract class AppLocalizations {
   /// Warning above the recovery phrase. count is 12 or 24.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{Write these {count} words on paper, in order, and keep them private. They are the only way to restore this wallet.}}'**
+  /// **'{count, plural, other{Write these {count} words on paper, in order. They are the only way to restore this wallet.}}'**
   String backupWriteDown(int count);
 
   /// Screen-reader label of one word of the recovery phrase. The word is always English; number is its position.
@@ -3616,7 +3538,7 @@ abstract class AppLocalizations {
   /// Asked after a new PIN, on devices with fingerprint or face recognition.
   ///
   /// In en, this message translates to:
-  /// **'Unlock with fingerprint or face?'**
+  /// **'Unlock with biometrics?'**
   String get pinBiometricsQuestion;
 
   /// No description provided for @pinBiometricsPinStillWorks.
@@ -3775,12 +3697,6 @@ abstract class AppLocalizations {
   /// **'Enter an amount above zero.'**
   String get sendAmountZero;
 
-  /// Error under the recipient field when the user entered a wallet URL (http:// or https://). The wallet sends over epicbox and by transaction file only. epicbox is a proper name.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments to a wallet URL are not supported. Ask the recipient for their Epicbox address.'**
-  String get sendUrlUnsupported;
-
   /// Tooltip of a button that opens the camera to read an address from a QR code.
   ///
   /// In en, this message translates to:
@@ -3804,18 +3720,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Contacts'**
   String get sendContactsButton;
-
-  /// Send form, first choice of how to send: to the recipient's epicbox address. Also Receive's first tab, which shows this wallet's epicbox address. epicbox is the relay service that carries payments (a proper name).
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox address'**
-  String get sendMethodEpicbox;
-
-  /// Send form, second choice of how to send: a payment file the user passes on any way they like, and the recipient's signed reply. Also Receive's second tab, for accepting a payment file.
-  ///
-  /// In en, this message translates to:
-  /// **'Transaction file'**
-  String get sendMethodFile;
 
   /// Tooltip and label of the ? button in payment file mode that opens an animated explanation.
   ///
@@ -3906,12 +3810,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total'**
   String get sendReviewTotal;
-
-  /// The total in the payment review with its value in a fiat currency.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} (≈ {fiat})'**
-  String sendReviewTotalWithFiat(String amount, String fiat);
 
   /// Button in the payment review that sends the payment.
   ///
@@ -4087,6 +3985,30 @@ abstract class AppLocalizations {
   /// **'Point the camera at the recipient’s QR code.'**
   String get scanQrHint;
 
+  /// Sheet text after a scan that read a recovery phrase QR; the words are never shown.
+  ///
+  /// In en, this message translates to:
+  /// **'This QR code holds a recovery phrase. Keep it private.'**
+  String get scanPhraseFoundQr;
+
+  /// Note under a To field when a recovery phrase was pasted into it; the field stays empty.
+  ///
+  /// In en, this message translates to:
+  /// **'That is a recovery phrase, so it was not pasted. Keep it private.'**
+  String get scanPhraseFoundPasted;
+
+  /// Shown over the camera picture when scanning a recovery phrase QR on Restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the recovery phrase QR code.'**
+  String get scanQrPhraseHint;
+
+  /// Error under the recovery phrase field when the scanned QR code holds no recovery phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'This QR code holds no recovery phrase.'**
+  String get restoreScanNoPhrase;
+
   /// No description provided for @scanQrCameraDenied.
   ///
   /// In en, this message translates to:
@@ -4225,12 +4147,6 @@ abstract class AppLocalizations {
   /// **'Show it again when the other phone is ready.'**
   String get qrTimedOutBody;
 
-  /// Spoken when the QR code hides itself after its time.
-  ///
-  /// In en, this message translates to:
-  /// **'Hidden after {seconds} seconds'**
-  String qrTimedOutAnnounce(int seconds);
-
   /// Title on the covered QR card after the app left the screen.
   ///
   /// In en, this message translates to:
@@ -4297,10 +4213,10 @@ abstract class AppLocalizations {
   /// **'Hold steady, or move a little closer.'**
   String get qrScanSteady;
 
-  /// Shown on the camera screen when every part is read.
+  /// Scanner dock once the whole code was read: a state, not a button.
   ///
   /// In en, this message translates to:
-  /// **'Got it'**
+  /// **'Code read'**
   String get qrScanGot;
 
   /// Parts read so far, such as 4 of 7.
@@ -4318,7 +4234,7 @@ abstract class AppLocalizations {
   /// Camera screen warning: the code seen is not a payment QR.
   ///
   /// In en, this message translates to:
-  /// **'That is not a payment QR. Ask them to show the payment code on their phone.'**
+  /// **'That is not a payment QR. Ask them to show the payment QR.'**
   String get qrScanNotPayment;
 
   /// Camera screen warning: the code seen is not a reply QR.
@@ -4411,29 +4327,11 @@ abstract class AppLocalizations {
   /// **'QR Payment'**
   String get methodQr;
 
-  /// Short name of the QR payment method on the Send method selector (chip). The full name is methodQr; keep it short.
-  ///
-  /// In en, this message translates to:
-  /// **'QR Code'**
-  String get methodQrChip;
-
-  /// Receive tab that scans a payment QR from the phone next to this one. Keep it short.
-  ///
-  /// In en, this message translates to:
-  /// **'QR Code'**
-  String get receiveTabQr;
-
   /// Caption under the QR method picture; two or three words.
   ///
   /// In en, this message translates to:
   /// **'In person'**
   String get methodArtCaptionQr;
-
-  /// Spoken description of the QR method picture.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · QR Payment: a code passes from one phone to the phone next to it'**
-  String get methodArtLabelQr;
 
   /// Bold line of the strip under Send's method selector when QR is chosen.
   ///
@@ -4468,7 +4366,7 @@ abstract class AppLocalizations {
   /// Text of the QR card on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Scan a payment from their screen and show your reply, or ask for an amount and show it as a code for them to scan.'**
+  /// **'Or ask for an amount: show a QR for them to scan.'**
   String get receiveQrBody;
 
   /// Settings › Transactions: the explanation behind the info icon of the QR switch.
@@ -4480,20 +4378,14 @@ abstract class AppLocalizations {
   /// Advanced page switch name: transaction files (the File payment method).
   ///
   /// In en, this message translates to:
-  /// **'File Transfer'**
+  /// **'Direct · File Transfer'**
   String get advTransactionFiles;
 
   /// Advanced page: what the Transaction files switch shows.
   ///
   /// In en, this message translates to:
-  /// **'Adds File Transfer under Settings › Transactions: pay or get paid with a file you pass on yourself.'**
+  /// **'Adds File Transfer under Settings › Transactions: pay or get paid with a file you pass on yourself.'**
   String get advTransactionFilesHint;
-
-  /// Title of Send's QR way.
-  ///
-  /// In en, this message translates to:
-  /// **'QR Payment'**
-  String get sendQrTitle;
 
   /// Button that makes the payment shown as a QR code.
   ///
@@ -4506,12 +4398,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the PIN to make a payment QR for {amount}.'**
   String sendQrPinReason(String amount);
-
-  /// First step of the QR send, done.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment QR ready'**
-  String get sendQrMade;
 
   /// Hint on Send once the payment QR is made.
   ///
@@ -4615,24 +4501,6 @@ abstract class AppLocalizations {
   /// **'Add contact'**
   String get contactsAdd;
 
-  /// No description provided for @contactsEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No contacts yet. Add the people you pay often, so you do not have to paste their address each time.'**
-  String get contactsEmpty;
-
-  /// Label of the search field on the address book.
-  ///
-  /// In en, this message translates to:
-  /// **'Search contacts'**
-  String get contactsSearchLabel;
-
-  /// The address book search found nothing.
-  ///
-  /// In en, this message translates to:
-  /// **'No contact matches.'**
-  String get contactsNoMatch;
-
   /// Error under the contact's name field.
   ///
   /// In en, this message translates to:
@@ -4723,12 +4591,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
-  /// Settings section header above the Node and Epicbox row.
-  ///
-  /// In en, this message translates to:
-  /// **'Servers'**
-  String get settingsSectionNetwork;
-
   /// Section heading in settings.
   ///
   /// In en, this message translates to:
@@ -4810,12 +4672,6 @@ abstract class AppLocalizations {
   /// Short notice.
   ///
   /// In en, this message translates to:
-  /// **'Biometric unlock turned on'**
-  String get settingsBiometricsOn;
-
-  /// Short notice.
-  ///
-  /// In en, this message translates to:
   /// **'Biometric unlock turned off'**
   String get settingsBiometricsOff;
 
@@ -4891,13 +4747,7 @@ abstract class AppLocalizations {
   /// **'Contacts'**
   String get settingsContacts;
 
-  /// Settings section header for invoices from paired contacts.
-  ///
-  /// In en, this message translates to:
-  /// **'Invoices'**
-  String get settingsSectionInvoices;
-
-  /// Settings › Wallet row (replaces ‘Invoice address and trusted services’).
+  /// Settings › Wallet row that opens the invoice settings: the paired contacts allowed to send invoices.
   ///
   /// In en, this message translates to:
   /// **'Invoices'**
@@ -4938,6 +4788,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From a date'**
   String get settingsRescanFromDate;
+
+  /// Recheck balance choice: start the scan from a month and year.
+  ///
+  /// In en, this message translates to:
+  /// **'From a month'**
+  String get settingsRescanFromMonth;
 
   /// Choice in the rescan dialog: start at a block number.
   ///
@@ -5014,7 +4870,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.'**
+  /// **'This removes the wallet, its history and its PIN from this phone. Only the recovery phrase can bring the coins back. Without it, they are lost for good.'**
   String get settingsDeleteBody;
 
   /// Checkbox in the delete dialog.
@@ -5032,7 +4888,7 @@ abstract class AppLocalizations {
   /// Label of the field in the delete dialog.
   ///
   /// In en, this message translates to:
-  /// **'Type \"{word}\" to confirm'**
+  /// **'Type “{word}” to confirm'**
   String settingsDeleteTypeToConfirm(String word);
 
   /// Button that closes the delete dialog without deleting.
@@ -5128,7 +4984,7 @@ abstract class AppLocalizations {
   /// Licences screen: the wallet itself. Not "app" on its own: the web demo shows this screen too.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash Mobile by BT Labs: Apache 2.0.'**
+  /// **'BT Wallet by BT Labs: Apache-2.0.'**
   String get licencesApp;
 
   /// Licences screen: one line for Flutter and the Dart packages.
@@ -5140,7 +4996,7 @@ abstract class AppLocalizations {
   /// Licences screen: one line for LEPIC and its key Rust crates. Keep the crate names as they are.
   ///
   /// In en, this message translates to:
-  /// **'LEPIC, the Epic Cash wallet library: Apache 2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache 2.0, among them tokio, rustls, rusqlite and blake2.'**
+  /// **'LEPIC, the Epic Cash wallet library: Apache-2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache-2.0, among them tokio, rustls, rusqlite and blake2.'**
   String get licencesLepic;
 
   /// Licences screen: one line for Tor; the English source note with the version and URLs follows it.
@@ -5152,7 +5008,7 @@ abstract class AppLocalizations {
   /// Licences screen: one line for the bundled fonts. Keep the font names as they are.
   ///
   /// In en, this message translates to:
-  /// **'Fonts Montserrat, JetBrains Mono and Noto Sans Thai: SIL Open Font License 1.1.'**
+  /// **'Fonts Montserrat, JetBrains Mono, Geist, Geist Mono and Noto Sans Thai: SIL Open Font License 1.1.'**
   String get licencesFonts;
 
   /// Licences screen button that opens the full texts of every licence (Flutter’s licence page).
@@ -5160,6 +5016,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All licence texts'**
   String get licencesFull;
+
+  /// Full licence texts list: how many licence texts a package has, under the package name (British spelling, like the rest of the app).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} licence} other{{count} licences}}'**
+  String licencesPackageCount(int count);
 
   /// Screen-reader label of the copy icon on a link row.
   ///
@@ -5202,6 +5064,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Current PIN'**
   String get settingsPinCurrentLabel;
+
+  /// Label of the field for the new PIN on Change PIN (the step after the current PIN).
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN'**
+  String get settingsPinNewLabel;
 
   /// Heading above the field for the new PIN.
   ///
@@ -5314,7 +5182,7 @@ abstract class AppLocalizations {
   /// Under the Attach diagnostic logs switch.
   ///
   /// In en, this message translates to:
-  /// **'Logs help find the problem. The recovery phrase, PIN and other secrets are removed first.'**
+  /// **'The newest part of the app log, without the recovery phrase, PIN and other secrets.'**
   String get feedbackAttachLogsHint;
 
   /// Button that shows the report's full text. The report itself stays in English.
@@ -5407,18 +5275,6 @@ abstract class AppLocalizations {
   /// **'What is sent'**
   String get feedbackPreviewTitle;
 
-  /// Settings switch that shows the technical controls (network, node, epicbox server, transaction files, logs) across the app. Off by default.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced options'**
-  String get settingsAdvancedOptions;
-
-  /// Info sheet behind the Advanced options switch: what it shows.
-  ///
-  /// In en, this message translates to:
-  /// **'Shows the technical side: node and Epicbox server details, block heights, transaction files and logs. Off, the app keeps to what everyday use needs.'**
-  String get settingsAdvancedOptionsSubtitle;
-
   /// Settings section header above the the status site switch.
   ///
   /// In en, this message translates to:
@@ -5431,11 +5287,71 @@ abstract class AppLocalizations {
   /// **'Privacy & network'**
   String get settingsSectionPrivacyNetwork;
 
+  /// Settings: the one page with the network mode, Tor, the status site and node failover. The phone's hub row and page title, the desktop's settings section.
+  ///
+  /// In en, this message translates to:
+  /// **'Network & privacy'**
+  String get settingsSectionNetworkPrivacy;
+
+  /// Second part of the Network & privacy summary under its settings entry ("Normal · Tor on"): the Tor switch is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor on'**
+  String get netSummaryTorOn;
+
+  /// Second part of the Network & privacy summary under its settings entry ("Normal · Tor off"): the Tor switch is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor off'**
+  String get netSummaryTorOff;
+
+  /// Settings › Network & privacy: heading of the group with the node and Epicbox servers, the status site switch and Node failover.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers'**
+  String get netPageServers;
+
   /// Settings group on the phone's Settings hub: opens Help, which starts with Send feedback.
   ///
   /// In en, this message translates to:
   /// **'Help'**
   String get settingsSectionHelpFeedback;
+
+  /// Phone Settings hub row directly under Help, and the Donate screen's title: BT Labs' donation address.
+  ///
+  /// In en, this message translates to:
+  /// **'Donate'**
+  String get settingsDonate;
+
+  /// Small tag after 'Linked devices' on the phone's Settings hub: the feature is an experiment. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiment'**
+  String get settingsExperimentTag;
+
+  /// Donate screen, first line.
+  ///
+  /// In en, this message translates to:
+  /// **'Donations fund development of this wallet.'**
+  String get donateLead;
+
+  /// Donate screen: header over BT Labs' Epic Cash donation address (Copy and QR beside it).
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash address'**
+  String get donateAddress;
+
+  /// Screen reader label of the donation address's QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code of the donation address'**
+  String get donateQrLabel;
+
+  /// Donate screen: under the BT Labs contact's name; a tap opens the contact. Shown only while Contacts hold it.
+  ///
+  /// In en, this message translates to:
+  /// **'In your contacts'**
+  String get donateInContacts;
 
   /// State line under the Security group while the recovery phrase has not been backed up.
   ///
@@ -5448,12 +5364,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not backed up yet'**
   String get settingsStateNotBackedUp;
-
-  /// Settings hub, Security row's second line: one of the things on the page (the recovery phrase backup).
-  ///
-  /// In en, this message translates to:
-  /// **'Backup'**
-  String get settingsHubBackup;
 
   /// Two state words on one line under a Settings group, with a middle dot between them.
   ///
@@ -5470,7 +5380,7 @@ abstract class AppLocalizations {
   /// Info sheet behind the status site switch: what it reads and shows, and what is lost when off. the status site is a web address and stays; BT Labs is a name.
   ///
   /// In en, this message translates to:
-  /// **'Shows which nodes and Epicbox servers are online. Only downloads a public list; nothing from the wallet is sent.'**
+  /// **'Shows which nodes and Epicbox servers are online, from a public list on status.btlabs.uk.'**
   String get settingsUseStatusSiteSubtitle;
 
   /// Payment details timeline, first step of a send: we created it and set the funds aside.
@@ -5653,23 +5563,11 @@ abstract class AppLocalizations {
   /// **'How it works'**
   String get sendHowItWorks;
 
-  /// Send, step 1: label of the field for the recipient's address.
-  ///
-  /// In en, this message translates to:
-  /// **'Epic address'**
-  String get sendAddressLabel;
-
   /// Send, step 1: shown when Continue is tapped with an empty address field.
   ///
   /// In en, this message translates to:
   /// **'Enter their address.'**
   String get sendAddressMissing;
-
-  /// Send, step 1: the pasted text is a web URL; the wallet only pays Epic addresses or by file.
-  ///
-  /// In en, this message translates to:
-  /// **'This is a web link, not an Epic address.'**
-  String get sendAddressWebLink;
 
   /// Send, step 1: the text looks like the start of an Epic address but is too short or lacks its server part.
   ///
@@ -5700,12 +5598,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recent'**
   String get sendRecent;
-
-  /// Send, step 1: quiet row that opens paying with a payment file instead of an address.
-  ///
-  /// In en, this message translates to:
-  /// **'No address? Use a transaction file'**
-  String get sendUseFile;
 
   /// Send: who the payment goes to, a contact name or a shortened address, above the amount and under it on the tracker.
   ///
@@ -5746,7 +5638,7 @@ abstract class AppLocalizations {
   /// Send, review: under the message row. The recipient sees the message, and the sender's history keeps it with the payment (as the private note).
   ///
   /// In en, this message translates to:
-  /// **'The recipient sees it. A copy is also kept as your private note, which you can edit.'**
+  /// **'The recipient sees it. A copy is kept as your private note.'**
   String get sendReviewMessageKept;
 
   /// Send, review: label of the row with the network fee.
@@ -5797,18 +5689,6 @@ abstract class AppLocalizations {
   /// **'Send anyway'**
   String get sendAnyway;
 
-  /// Send tracker, step 1 done: the payment went to the contact {name}.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent to {name}'**
-  String sendTrackSentTo(String name);
-
-  /// Send tracker, step 1 done, for a recipient without a contact name.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent'**
-  String get sendTrackSent;
-
   /// Send tracker, step 2 current: the contact's wallet has not signed yet.
   ///
   /// In en, this message translates to:
@@ -5820,30 +5700,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for their wallet'**
   String get sendTrackWaiting;
-
-  /// Send tracker, step 2 done: the contact's wallet signed the payment.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}’s wallet signed'**
-  String sendTrackSignedBy(String name);
-
-  /// Send tracker, step 2 done, for a recipient without a contact name; also the file route's reply step once done.
-  ///
-  /// In en, this message translates to:
-  /// **'Their wallet signed'**
-  String get sendTrackSigned;
-
-  /// Send tracker: the finished payment was handed to the network.
-  ///
-  /// In en, this message translates to:
-  /// **'Posted to the network'**
-  String get sendTrackOnNetwork;
-
-  /// Send tracker, last step: the network confirmed the payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirmed'**
-  String get sendTrackConfirmed;
 
   /// Send tracker, while waiting for the recipient's wallet. {amount} is the amount plus fee, like '2.508 EPIC'.
   ///
@@ -5881,12 +5737,6 @@ abstract class AppLocalizations {
   /// **'Make transaction file'**
   String get sendMakeFile;
 
-  /// Send, file route tracker: the payment file exists.
-  ///
-  /// In en, this message translates to:
-  /// **'File made'**
-  String get sendFileMade;
-
   /// Send, file route tracker: detail under 'File made'; the amount is held until the payment finishes.
   ///
   /// In en, this message translates to:
@@ -5910,12 +5760,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open response file'**
   String get sendOpenReply;
-
-  /// How it works sheet: toggle segment for the flow where you pay someone.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment'**
-  String get handshakePayment;
 
   /// How it works sheet: toggle segment for the flow where you ask someone for coins (an invoice).
   ///
@@ -5956,7 +5800,7 @@ abstract class AppLocalizations {
   /// How it works, step 3 of both flows: the wallet that started finishes and broadcasts it.
   ///
   /// In en, this message translates to:
-  /// **'Your wallet finishes it and sends it to the network.'**
+  /// **'Your wallet finishes it and posts it to the network.'**
   String get handshakeFinish;
 
   /// How it works, step 4 of both flows.
@@ -6070,7 +5914,7 @@ abstract class AppLocalizations {
   /// How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side).
   ///
   /// In en, this message translates to:
-  /// **'Your wallet sends it to the network.'**
+  /// **'Your wallet posts it to the network.'**
   String get handshakeQr5;
 
   /// How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side).
@@ -6100,7 +5944,7 @@ abstract class AppLocalizations {
   /// How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side).
   ///
   /// In en, this message translates to:
-  /// **'Their wallet sends it to the network.'**
+  /// **'Their wallet posts it to the network.'**
   String get handshakeQrR5;
 
   /// How it works sheet: tooltip of the button that shows the next step.
@@ -6174,6 +6018,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Test coins'**
   String get demoTestCoinsPill;
+
+  /// First word of the web demo's stripe under the app bar: "Demo · Test coins · 5 h left". One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get demoStripeLabel;
 
   /// Web demo: tooltip and screen-reader text of the Test coins pill.
   ///
@@ -6259,24 +6109,6 @@ abstract class AppLocalizations {
   /// **'{step}, not done yet'**
   String demoGuideStepToDo(String step);
 
-  /// Receive, first tab: this wallet's epicbox address. epicbox is a proper name. Short: three tabs share one row on a phone.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox'**
-  String get receiveTabEpicbox;
-
-  /// Receive, second tab (only when the app has Tor): this wallet's Tor address, an onion address. Tor is a proper name.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor'**
-  String get receiveTabTor;
-
-  /// Receive, last tab: accepting a payment file. Short: three tabs share one row on a phone.
-  ///
-  /// In en, this message translates to:
-  /// **'File'**
-  String get receiveTabFile;
-
   /// Caption above the wallet's full Tor address (the onion address) on the Receive tab, named like the Link · HTTP card (receiveHttpTitle); a tap on the card copies it.
   ///
   /// In en, this message translates to:
@@ -6288,18 +6120,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'QR code of your Tor address'**
   String get receiveTorQrLabel;
-
-  /// Title of the on/off switch for receiving payments over Tor, on the Receive tab and in Settings. Same words in both places.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor receiving'**
-  String get torReceivingTitle;
-
-  /// The lines that describe Tor receiving, under the switch: only what is true. No time promises. The last sentence: the phone cuts the app's network when it leaves the screen, so a payment over Tor reaches the wallet only while the app is open; nothing waits for it elsewhere.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor receiving works while the app is open or briefly in the background.'**
-  String get torHonestLine;
 
   /// Tor status line on Receive: the switch is off, so other wallets cannot reach this one over Tor.
   ///
@@ -6346,7 +6166,7 @@ abstract class AppLocalizations {
   /// Why Tor is not working: no progress connecting (offline, or Tor blocked). The line under the switch already says Tor is blocked in some countries, so this does not repeat it.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach the Tor network. Check the connection.'**
+  /// **'Tor could not connect. Retry, or turn Tor off.'**
   String get torFailureNetwork;
 
   /// Why Tor is not working: the device's clock is off, which Tor refuses.
@@ -6397,12 +6217,6 @@ abstract class AppLocalizations {
   /// **'Over Tor'**
   String get sendOverTor;
 
-  /// Send, review: the recipient is a Tor address and tor is not running yet; it starts when Send is tapped.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor connects when you send.'**
-  String get sendTorConnectsOnSend;
-
   /// Send, review: tor is connected; the payment can go.
   ///
   /// In en, this message translates to:
@@ -6445,12 +6259,6 @@ abstract class AppLocalizations {
   /// **'Cancel payment'**
   String get sendCancelPayment;
 
-  /// Settings section header: how payments reach this wallet (Tor receiving).
-  ///
-  /// In en, this message translates to:
-  /// **'Receiving'**
-  String get settingsSectionReceiving;
-
   /// Caption above Wallet's big figure: the spendable balance.
   ///
   /// In en, this message translates to:
@@ -6468,12 +6276,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locked in sends'**
   String get homeTileLocked;
-
-  /// Balance tile label: mining rewards not spendable yet. 1 to 3 words.
-  ///
-  /// In en, this message translates to:
-  /// **'Immature'**
-  String get homeTileMaturing;
 
   /// Balance tile label: the whole balance, spendable and pending together.
   ///
@@ -6538,7 +6340,7 @@ abstract class AppLocalizations {
   /// Text of the tour card for the Send tab; names the two payment methods shown by default.
   ///
   /// In en, this message translates to:
-  /// **'Paste or scan an address, or pick a contact. Epicbox pays an address; QR shows a code to a phone next to you. More ways: Settings › Transactions. A review comes first.'**
+  /// **'Paste or scan an address, or pick a contact. Epicbox pays an address; QR shows a code to a phone next to you. More ways: Settings › Transactions. A review comes first.'**
   String get tourPhoneSendText;
 
   /// Title of the tour card for the Receive tab (first-unlock tour). Short.
@@ -6565,18 +6367,6 @@ abstract class AppLocalizations {
   /// **'Every payment with its progress and details. Tap one to open it.'**
   String get tourPhoneActivityText;
 
-  /// Title of the tour card for the Contacts screen (first-unlock tour). Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Contacts'**
-  String get tourPhoneContactsTitle;
-
-  /// Text of the tour card for the Contacts screen; one or two short sentences.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved addresses by name. Send picks from here.'**
-  String get tourPhoneContactsText;
-
   /// Title of the tour card for the Invoices screen (first-unlock tour). Short.
   ///
   /// In en, this message translates to:
@@ -6588,6 +6378,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay an invoice someone sent, or ask someone for a payment. The tabs switch between the two.'**
   String get tourPhoneInvoicesText;
+
+  /// Text of the tour card for the Linked devices screen; one or two short sentences. Linked devices is an experiment.
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet on a second device: each shows the other’s payments. An experiment.'**
+  String get tourPhoneDevicesText;
 
   /// Title of the tour card for Settings › Privacy & network (first-unlock tour). Short.
   ///
@@ -6601,6 +6397,18 @@ abstract class AppLocalizations {
   /// **'Which node and Epicbox server the wallet uses, and the Tor switch. Tap a server to change it.'**
   String get tourPhonePrivacyText;
 
+  /// Text of the tour card for Settings › Network & privacy (first-unlock tour); one or two short sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'The network mode, the Tor switch and the servers the wallet uses. Tap a server to change it.'**
+  String get tourPhoneNetworkText;
+
+  /// tourPhoneNetworkText in the build without Tor: no Tor switch.
+  ///
+  /// In en, this message translates to:
+  /// **'The network mode and the servers the wallet uses. Tap a server to change it.'**
+  String get tourPhoneNetworkTextNoTor;
+
   /// Title of the tour card for Settings › Advanced (first-unlock tour). Short.
   ///
   /// In en, this message translates to:
@@ -6613,6 +6421,12 @@ abstract class AppLocalizations {
   /// **'Tor-only mode, outputs and technical details live here. Switch on what you need.'**
   String get tourPhoneAdvancedText;
 
+  /// Text of the tour card for Settings › Advanced on phone and desktop: the switches that show more of the wallet (the network mode is on Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs and technical details live here. Switch on what you need.'**
+  String get tourAdvancedShowsText;
+
   /// Title of the tour card for the Help screen (first-unlock tour). Short.
   ///
   /// In en, this message translates to:
@@ -6622,7 +6436,7 @@ abstract class AppLocalizations {
   /// Text of the tour card for the Help screen; names the row that restarts the tour.
   ///
   /// In en, this message translates to:
-  /// **'Search the topics or send feedback. “Show the tour again” is at the bottom of the list.'**
+  /// **'Help topics, Report a problem and Show the tour again.'**
   String get tourPhoneHelpText;
 
   /// Row at the bottom of Help: starts the first-unlock tour again.
@@ -6691,12 +6505,6 @@ abstract class AppLocalizations {
   /// **'Locked in sends'**
   String get outputsLockedTile;
 
-  /// Outputs tile: mining rewards not yet spendable.
-  ///
-  /// In en, this message translates to:
-  /// **'Immature'**
-  String get outputsImmature;
-
   /// Under a tile value: how many outputs.
   ///
   /// In en, this message translates to:
@@ -6730,7 +6538,7 @@ abstract class AppLocalizations {
   /// Caption under the buttons: a send is in progress. {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).
   ///
   /// In en, this message translates to:
-  /// **'Wait until the send in progress confirms ({blocks, plural, one{{blocks} confirmation} other{{blocks} confirmations}}).'**
+  /// **'Wait until the payment in progress has {blocks, plural, one{{blocks} confirmation} other{{blocks} confirmations}}.'**
   String outputsWaitLocked(int blocks);
 
   /// Row: which outputs a send spends.
@@ -6742,7 +6550,7 @@ abstract class AppLocalizations {
   /// Info sheet behind the Strategy for sends row: what each strategy does.
   ///
   /// In en, this message translates to:
-  /// **'Which outputs a send spends. Smallest spends the fewest small outputs, so the rest stays spendable while the change confirms. All spends every spendable output and returns one change output: everything is locked until it confirms, and fewer, larger outputs remain.'**
+  /// **'Which outputs a send spends. Smallest spends the smallest outputs that cover the amount; All spends every output and returns one.'**
   String get outputsStrategyHint;
 
   /// Strategy name.
@@ -6760,7 +6568,7 @@ abstract class AppLocalizations {
   /// Strategy explanation, one line.
   ///
   /// In en, this message translates to:
-  /// **'Spends the fewest small outputs; the rest of the balance stays spendable while the change confirms.'**
+  /// **'Spends the smallest outputs that cover the amount; the rest stays spendable.'**
   String get outputsSmallestText;
 
   /// Strategy explanation, one line.
@@ -6832,13 +6640,13 @@ abstract class AppLocalizations {
   /// Status word of an output.
   ///
   /// In en, this message translates to:
-  /// **'Awaiting finalization'**
+  /// **'Waiting for the response'**
   String get outputsWordFinalizing;
 
   /// Status word of an output.
   ///
   /// In en, this message translates to:
-  /// **'Immature'**
+  /// **'Maturing'**
   String get outputsWordImmature;
 
   /// Status word of an output.
@@ -6964,7 +6772,7 @@ abstract class AppLocalizations {
   /// Empty state hint.
   ///
   /// In en, this message translates to:
-  /// **'The first payment received makes one. Receive shows the address.'**
+  /// **'The first payment received makes one.'**
   String get outputsEmptyHint;
 
   /// Empty list under a filter.
@@ -7365,7 +7173,7 @@ abstract class AppLocalizations {
   /// Status card: syncing with a percent.
   ///
   /// In en, this message translates to:
-  /// **'Syncing {percent} %'**
+  /// **'Syncing {percent}%'**
   String netStatusSyncingPercent(int percent);
 
   /// Status card: no answer yet.
@@ -7386,12 +7194,6 @@ abstract class AppLocalizations {
   /// **'Offline'**
   String get netStatusOffline;
 
-  /// Status card: the Epicbox relay is connected.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get netStatusOnline;
-
   /// Status card: the service is turned off.
   ///
   /// In en, this message translates to:
@@ -7410,6 +7212,18 @@ abstract class AppLocalizations {
   /// **'Not connected'**
   String get netStatusNotConnected;
 
+  /// State word of a receive listener that runs (Link · HTTP): it takes payments. Pairs with 'Not receiving'. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get stateReceiving;
+
+  /// State word of a server or service nothing is known of yet: no check has answered, or the status site has nothing on it. Drawn with a blue ring. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked'**
+  String get stateUnchecked;
+
   /// On the Epicbox server in use in the server list: the monitor says the server is up, but this wallet is not connected to it. A Retry button follows.
   ///
   /// In en, this message translates to:
@@ -7422,35 +7236,11 @@ abstract class AppLocalizations {
   /// **'On'**
   String get netStatusOn;
 
-  /// Status card: Tor stopped with an error.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get netStatusFailed;
-
-  /// Status card: Tor is starting, percent done.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting {percent} %'**
-  String netStatusStarting(int percent);
-
   /// Screen reader name of the status card.
   ///
   /// In en, this message translates to:
   /// **'Network status'**
   String get netStatusTitle;
-
-  /// Epicbox picker section head: the relay in use and the relays the user typed in. Beside the 'Public servers' head.
-  ///
-  /// In en, this message translates to:
-  /// **'My servers'**
-  String get serverMyRelays;
-
-  /// Tooltip of the bin on a typed-in server in the My nodes or My servers list that is not in use, and the one item of the popup it opens: the server is deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get serverMenuDelete;
 
   /// Link receive status icon state word: the wallet's Tor address is published and reachable.
   ///
@@ -7500,35 +7290,11 @@ abstract class AppLocalizations {
   /// **'Epicbox'**
   String get serverEpicboxTitle;
 
-  /// Hint of the node picker's search field: filters both lists by host or operator. A node not listed is added in the Other node field at the foot.
-  ///
-  /// In en, this message translates to:
-  /// **'Find a node'**
-  String get serverSearchHint;
-
   /// The typed node did not answer; {error} says why.
   ///
   /// In en, this message translates to:
   /// **'No answer. {error}'**
   String serverTestFailed(String error);
-
-  /// Node picker section head: the node in use and the nodes the user typed in. Beside the 'Public nodes' head.
-  ///
-  /// In en, this message translates to:
-  /// **'My nodes'**
-  String get serverMyNodes;
-
-  /// Node picker section head: public nodes.
-  ///
-  /// In en, this message translates to:
-  /// **'Public nodes'**
-  String get serverPublicNodes;
-
-  /// Epicbox picker section head: public relays.
-  ///
-  /// In en, this message translates to:
-  /// **'Public servers'**
-  String get serverPublicRelays;
 
   /// Caption under the lists when the monitor did not answer.
   ///
@@ -7539,13 +7305,13 @@ abstract class AppLocalizations {
   /// Node row: the node is at the network tip.
   ///
   /// In en, this message translates to:
-  /// **'at tip'**
+  /// **'synced'**
   String get serverAtTip;
 
   /// Node row: blocks behind the tip, as a short number with a minus sign.
   ///
   /// In en, this message translates to:
-  /// **'−{count}'**
+  /// **'{count} behind'**
   String serverBehindShort(String count);
 
   /// Screen reader: the node is behind the tip.
@@ -7557,7 +7323,7 @@ abstract class AppLocalizations {
   /// Row: the server does not answer the monitor.
   ///
   /// In en, this message translates to:
-  /// **'Not responding'**
+  /// **'Not answering'**
   String get serverNotResponding;
 
   /// Node list row: a node on this computer or the local network (a 192.168.x, 10.x or .local address) did not answer the app's own check. Says that this device cannot reach it (often the node only listens on its own 127.0.0.1), not that the node is down.
@@ -7581,19 +7347,19 @@ abstract class AppLocalizations {
   /// Screen reader: the monitor saw the server answer but lag or misbehave.
   ///
   /// In en, this message translates to:
-  /// **'Degraded'**
+  /// **'Behind'**
   String get serverDegraded;
 
   /// Screen reader: no health known for the server.
   ///
   /// In en, this message translates to:
-  /// **'Health unknown'**
+  /// **'Status unknown'**
   String get serverHealthNone;
 
   /// Row trailing word: the server in use.
   ///
   /// In en, this message translates to:
-  /// **'Current'**
+  /// **'In use'**
   String get serverCurrent;
 
   /// Tag on the default Epicbox relay.
@@ -7611,44 +7377,8 @@ abstract class AppLocalizations {
   /// Relay uptime over the last day.
   ///
   /// In en, this message translates to:
-  /// **'{percent} % up'**
+  /// **'{percent}% up'**
   String serverUptime(String percent);
-
-  /// Epicbox picker warning above the list.
-  ///
-  /// In en, this message translates to:
-  /// **'Your address includes this server. Switching changes your address; senders need the new one.'**
-  String get serverRelayWarning;
-
-  /// Epicbox picker field at the foot of the list for a relay not in the lists. Beside the Add button.
-  ///
-  /// In en, this message translates to:
-  /// **'Other server, host or host:port'**
-  String get serverOtherRelay;
-
-  /// One line under the My nodes / My servers head: what the group holds. The public server in use is listed there and leaves it by itself on a switch to another public one.
-  ///
-  /// In en, this message translates to:
-  /// **'The one in use and the ones you added.'**
-  String get serverMyListNote;
-
-  /// One line under the Public nodes / Public servers head: what a tap does (it selects the row; the Switch button at the foot confirms).
-  ///
-  /// In en, this message translates to:
-  /// **'Tap one to switch to it.'**
-  String get serverPublicNote;
-
-  /// Node picker field at the foot of the list for a node not in the lists; https:// is added when left out. Beside the Add button.
-  ///
-  /// In en, this message translates to:
-  /// **'Other node, host or host:port'**
-  String get serverOtherNode;
-
-  /// Error under the Other node field when the text is not a host, host:port or http(s) address.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a node address such as node.example.com:{port}'**
-  String serverOtherNodeInvalid(String port);
 
   /// Button beside the Other node / Other server field: the typed server joins My nodes or My servers and is offered for a switch.
   ///
@@ -7656,35 +7386,11 @@ abstract class AppLocalizations {
   /// **'Add'**
   String get serverAdd;
 
-  /// Line at the node sheet's foot for a few seconds after Add. 'My nodes' is the section head serverMyNodes.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to My nodes.'**
-  String get serverAddedNode;
-
-  /// Line at the Epicbox sheet's foot for a few seconds after Add. 'My servers' is the section head serverMyRelays.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to My servers.'**
-  String get serverAddedRelay;
-
-  /// Line at the sheet's foot for a few seconds after the bin's Delete on a typed-in server.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted {host}.'**
-  String serverDeleted(String host);
-
   /// Line at the sheet's foot after a tap on the row of the server the wallet uses now: there is nothing to switch to.
   ///
   /// In en, this message translates to:
   /// **'Already in use.'**
   String get serverAlreadyInUse;
-
-  /// Under the node picker's search field when no node's host or operator contains the text.
-  ///
-  /// In en, this message translates to:
-  /// **'No match.'**
-  String get serverNoMatch;
 
   /// Current node card label: the node's block height.
   ///
@@ -7713,7 +7419,7 @@ abstract class AppLocalizations {
   /// Current node card: height and at tip.
   ///
   /// In en, this message translates to:
-  /// **'{height} · at tip'**
+  /// **'{height} · synced'**
   String serverHeightAtTip(String height);
 
   /// Directory line: the height the nodes agree on.
@@ -7842,12 +7548,6 @@ abstract class AppLocalizations {
   /// **'Straight to their wallet'**
   String get methodArtCaptionHttp;
 
-  /// Caption under the Tor picture, a few words, shown in capitals.
-  ///
-  /// In en, this message translates to:
-  /// **'Straight, through Tor'**
-  String get methodArtCaptionTor;
-
   /// Caption under the File picture, a few words, shown in capitals.
   ///
   /// In en, this message translates to:
@@ -7859,24 +7559,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Epicbox: the payment goes to the Epicbox server, which holds it until the recipient’s wallet is back'**
   String get methodArtLabelEpicbox;
-
-  /// Screen reader label of the HTTP picture.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · HTTP: the payment goes straight to the recipient’s wallet, which must be open'**
-  String get methodArtLabelHttp;
-
-  /// Screen reader label of the Tor picture.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · Tor: the payment goes straight to the recipient’s wallet, routed through the Tor network'**
-  String get methodArtLabelTor;
-
-  /// Screen reader label of the File picture.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · File Transfer: a transaction file is handed over, a response file comes back, then the sender finalizes'**
-  String get methodArtLabelFile;
 
   /// Send strip title for Epicbox.
   ///
@@ -7914,24 +7596,6 @@ abstract class AppLocalizations {
   /// **'Straight to their wallet.'**
   String get methodSendHttpTitle;
 
-  /// Send strip line for HTTP.
-  ///
-  /// In en, this message translates to:
-  /// **'It must be open and reachable at its HTTP address.'**
-  String get methodSendHttpLine;
-
-  /// Send strip title for Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Straight to their wallet, over Tor.'**
-  String get methodSendTorTitle;
-
-  /// Send strip line for Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Slower and more private. Their wallet must be open.'**
-  String get methodSendTorLine;
-
   /// Send strip title for File.
   ///
   /// In en, this message translates to:
@@ -7941,7 +7605,7 @@ abstract class AppLocalizations {
   /// Send strip line for File.
   ///
   /// In en, this message translates to:
-  /// **'Hand the file over, get their response file back, then finalize it here.'**
+  /// **'Hand the file over, get their response file back, then open it here.'**
   String get methodSendFileLine;
 
   /// Receive strip title for Epicbox.
@@ -7949,24 +7613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share it to get paid.'**
   String get methodReceiveEpicboxTitle;
-
-  /// Receive strip line for Epicbox.
-  ///
-  /// In en, this message translates to:
-  /// **'Works while the wallet is closed: the Epicbox server holds payments until it is back.'**
-  String get methodReceiveEpicboxLine;
-
-  /// Receive strip title for Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Slower and more private.'**
-  String get methodReceiveTorTitle;
-
-  /// Receive strip line for Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Works only while the app is open or briefly in the background.'**
-  String get methodReceiveTorLine;
 
   /// Receive strip title for File.
   ///
@@ -8004,41 +7650,17 @@ abstract class AppLocalizations {
   /// **'Address or contact'**
   String get sendToHint;
 
-  /// Tag beside the To label for 3 s after the method moved to HTTP because of the address.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · HTTP'**
-  String get sendSwitchedHttp;
-
   /// Tag beside the To label for 3 s after the method moved to Epicbox because of the address.
   ///
   /// In en, this message translates to:
   /// **'Via Epicbox'**
   String get sendSwitchedEpicbox;
 
-  /// Read out when a Tor address moved the method to Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor address. Method set to Link · Tor.'**
-  String get sendSwitchedTorAnnounce;
-
-  /// Read out when an HTTP address moved the method to HTTP.
-  ///
-  /// In en, this message translates to:
-  /// **'HTTP address. Method set to Link · HTTP.'**
-  String get sendSwitchedHttpAnnounce;
-
   /// Read out when an Epicbox address moved the method to Epicbox.
   ///
   /// In en, this message translates to:
   /// **'Epicbox address. Method set to Epicbox.'**
   String get sendSwitchedEpicboxAnnounce;
-
-  /// Review, Method row for an HTTP send.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · HTTP, straight to their wallet'**
-  String get sendReviewMethodHttp;
 
   /// Review caption: when an Epicbox send can be cancelled.
   ///
@@ -8055,7 +7677,7 @@ abstract class AppLocalizations {
   /// Caption on the payment file step: when a file payment can be cancelled.
   ///
   /// In en, this message translates to:
-  /// **'Can be cancelled until the response file is finalized.'**
+  /// **'Can be cancelled until you open the response file.'**
   String get sendCancelRuleFile;
 
   /// Send, review: an HTTP send is under way.
@@ -8070,29 +7692,17 @@ abstract class AppLocalizations {
   /// **'Delivered · Waiting for a block'**
   String get sendDeliveredWaitingBlock;
 
-  /// Send: the text under the HTTP method is not a web address.
+  /// Send: under To, a plain http:// address to another device while the Tor switch is on. Plain http through a Tor exit is not sent.
   ///
   /// In en, this message translates to:
-  /// **'An HTTP address starts with http:// or https://.'**
-  String get sendHttpAddressShape;
+  /// **'Plain http:// does not work with Tor on.'**
+  String get sendPlainHttpOffWithTor;
 
-  /// Dialog title before a send over plain http to another device.
+  /// Send: the info sheet behind sendPlainHttpOffWithTor, what to use instead of plain http:// while Tor is on.
   ///
   /// In en, this message translates to:
-  /// **'Not encrypted. Send anyway?'**
-  String get sendPlainHttpTitle;
-
-  /// Dialog text before a send over plain http to another device.
-  ///
-  /// In en, this message translates to:
-  /// **'Plain HTTP to another device. Anyone on the way can read the transaction. An https:// address is encrypted.'**
-  String get sendPlainHttpBody;
-
-  /// Receive, Epicbox tab: caption under the address.
-  ///
-  /// In en, this message translates to:
-  /// **'When reading it out, check the first six and last six characters.'**
-  String get receiveEpicboxCaption;
+  /// **'Use an https:// or onion address, or Epicbox.'**
+  String get sendPlainHttpOffWithTorWhy;
 
   /// Receive, Tor tab: caption under the address.
   ///
@@ -8196,12 +7806,6 @@ abstract class AppLocalizations {
   /// **'Issue'**
   String get deskInvTabIssue;
 
-  /// A tab label with how many items in it need you, e.g. 'To pay (2)'.
-  ///
-  /// In en, this message translates to:
-  /// **'{label} ({count})'**
-  String deskInvTabCount(String label, int count);
-
   /// Button: start a new invoice to someone who should pay this wallet.
   ///
   /// In en, this message translates to:
@@ -8298,12 +7902,6 @@ abstract class AppLocalizations {
   /// **'To pay'**
   String get deskInvPayWaiting;
 
-  /// State of an invoice you approved: signing and sending the payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Paying'**
-  String get deskInvPayPaying;
-
   /// State of an invoice you paid: the signed payment did not reach the relay; funds stay locked until Retry or Cancel.
   ///
   /// In en, this message translates to:
@@ -8316,11 +7914,11 @@ abstract class AppLocalizations {
   /// **'Waiting to post'**
   String get deskInvPayDelivered;
 
-  /// State of an invoice you paid: the service reports it posted the payment.
+  /// State of an invoice you paid: the issuer posted the payment. {name} is the issuer's name.
   ///
   /// In en, this message translates to:
-  /// **'Posted by service'**
-  String get deskInvPayPosted;
+  /// **'Posted by {name}'**
+  String deskInvPayPosted(String name);
 
   /// State of an invoice you paid: the service withdrew it afterwards; you may cancel the payment.
   ///
@@ -8433,7 +8031,7 @@ abstract class AppLocalizations {
   /// Counter under the message field.
   ///
   /// In en, this message translates to:
-  /// **'{used} of {max} bytes'**
+  /// **'{used} / {max} bytes'**
   String deskInvIssuerMessageCount(int used, int max);
 
   /// Error: the message is over 256 bytes.
@@ -8483,12 +8081,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Payer'**
   String get deskInvIssuerPayerFact;
-
-  /// Detail label: the amount asked for.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount'**
-  String get deskInvIssuerAmountFact;
 
   /// Detail label: the message sent with the request.
   ///
@@ -8565,7 +8157,7 @@ abstract class AppLocalizations {
   /// Button: send the finished payment to the node again.
   ///
   /// In en, this message translates to:
-  /// **'Repost'**
+  /// **'Post again'**
   String get deskInvIssuerRepost;
 
   /// Notice after Repost worked.
@@ -8893,7 +8485,7 @@ abstract class AppLocalizations {
   /// Text under the node-down reason. The wallet never switches node by itself.
   ///
   /// In en, this message translates to:
-  /// **'The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.'**
+  /// **'The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.'**
   String get deskInvPayerNodeDownText;
 
   /// Read-only Review invoice: the invoice was already approved and paid.
@@ -8989,7 +8581,7 @@ abstract class AppLocalizations {
   /// Toast text after Approve when the relay did not take the payment.
   ///
   /// In en, this message translates to:
-  /// **'The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.'**
+  /// **'The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.'**
   String get deskInvPayerNotDeliveredToastText;
 
   /// Toast when Retry failed.
@@ -9010,10 +8602,10 @@ abstract class AppLocalizations {
   /// **'Cancel this payment?'**
   String get deskInvPayerCancelTitle;
 
-  /// Cancel payment dialog text (decision): cancelling is local; the signed payment can still complete.
+  /// Cancel payment dialog text: the service holds the signed payment. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine).
   ///
   /// In en, this message translates to:
-  /// **'Cancelling frees the coins here. The service still holds your signed payment, so it could still complete until these coins are spent again.'**
+  /// **'The other side can still finish this payment.'**
   String get deskInvPayerCancelText;
 
   /// Which payment the cancel dialog is about. amount is formatted.
@@ -9058,28 +8650,16 @@ abstract class AppLocalizations {
   /// **'Invoice declined. Nothing was paid.'**
   String get deskInvPayerDeclined;
 
-  /// Checkbox on the Cancel payment confirm (decision): after the cancel, move the unlocked coins to this wallet itself.
+  /// Toast text after a cancel whose coins were spent back to the wallet itself.
   ///
   /// In en, this message translates to:
-  /// **'Send them back to this wallet now'**
-  String get deskInvPayerSpendToSelf;
-
-  /// Help under the Spend them to myself now checkbox.
-  ///
-  /// In en, this message translates to:
-  /// **'Makes the cancel final: the service’s signed copy can no longer complete. Costs a network fee.'**
-  String get deskInvPayerSpendToSelfHelp;
-
-  /// Toast text after a cancel whose coins were spent to the wallet itself.
-  ///
-  /// In en, this message translates to:
-  /// **'The coins are unlocked and moved within this wallet. The cancel is final.'**
+  /// **'The coins are on their way back to this wallet.'**
   String get deskInvPayerSpentText;
 
-  /// Toast text after a cancel whose spend to the wallet itself failed.
+  /// Toast text after a cancel whose spend back to the wallet itself failed; the wallet retries while it is open.
   ///
   /// In en, this message translates to:
-  /// **'The coins are unlocked, but moving them did not work. The cancel is not final yet.'**
+  /// **'The coins could not be moved back yet. The wallet tries again while it is open; until then the payment may still finish.'**
   String get deskInvPayerSpendFailedText;
 
   /// Review: the invoice's kernel is locked above the chain's tip (LEPIC refuses it and stores nothing).
@@ -9123,24 +8703,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask a paired contact to pay you, or save the invoice as a file.'**
   String get deskInvSetReceiveHint;
-
-  /// Title of the confirm before the epicbox server of the open wallet changes.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch Epicbox server?'**
-  String get serverSwitchRelayTitle;
-
-  /// Body of that confirm: the address keeps its key and takes the new server.
-  ///
-  /// In en, this message translates to:
-  /// **'The Epicbox address changes to …@{relay}. Senders need the new address. Payments sent to the old address stay on the old server.'**
-  String serverSwitchRelayBody(String relay);
-
-  /// Button of that confirm that switches the server.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch'**
-  String get serverSwitchRelayConfirm;
 
   /// Tooltip of the small ? button that opens one help topic.
   ///
@@ -9202,6 +8764,12 @@ abstract class AppLocalizations {
   /// **'Spendable until change confirms'**
   String get sendSpendableUntilChange;
 
+  /// Send review row: what stays spendable while this payment confirms. Plain words, one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Available while this confirms'**
+  String get sendAvailableWhileConfirms;
+
   /// Caption under the Spendable until change confirms row.
   ///
   /// In en, this message translates to:
@@ -9220,12 +8788,6 @@ abstract class AppLocalizations {
   /// **'Link'**
   String get methodDirect;
 
-  /// Retired: the old name of the Link family. No code reads it; see methodDirect (Link) and methodDirectHttp / methodDirectTor.
-  ///
-  /// In en, this message translates to:
-  /// **'Link Payment'**
-  String get methodLinkPayment;
-
   /// Under Send's empty To field on Link: the two shapes a Link address takes. Keep the addresses as they are.
   ///
   /// In en, this message translates to:
@@ -9237,12 +8799,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Their wallet must be open. An onion address goes over Tor.'**
   String get methodSendDirectLine;
-
-  /// Screen reader label of the Link picture.
-  ///
-  /// In en, this message translates to:
-  /// **'Link: the payment goes straight to the recipient’s wallet, which must be open'**
-  String get methodArtLabelDirect;
 
   /// Screen reader label of the Link family's picture on Send and Receive. {method} is the family's name ("Link").
   ///
@@ -9262,11 +8818,17 @@ abstract class AppLocalizations {
   /// **'{method}: a transaction file is handed over, a response file comes back, then the sender finalizes'**
   String methodArtSpokenFile(String method);
 
-  /// Receive's Epicbox strip line: payments arrive even while the wallet is closed (the Epicbox server holds them). No "app": the web demo shows it too.
+  /// Receive's Epicbox strip line: share the address to get paid. No "app": the web demo shows it too.
   ///
   /// In en, this message translates to:
-  /// **'Senders can pay while this wallet is closed.'**
+  /// **'Share the address to get paid.'**
   String get methodReceiveEpicboxShort;
+
+  /// Behind the info icon of Receive's Epicbox strip: what Epicbox does for the receiver.
+  ///
+  /// In en, this message translates to:
+  /// **'The Epicbox server holds a payment until this wallet opens.'**
+  String get methodReceiveEpicboxMore;
 
   /// Receive's Link strip title.
   ///
@@ -9307,7 +8869,7 @@ abstract class AppLocalizations {
   /// Tag on Send and Review: this connection stays on the clearnet although Tor is on.
   ///
   /// In en, this message translates to:
-  /// **'Not over Tor'**
+  /// **'Without Tor'**
   String get torNotOverTor;
 
   /// Notice under Send's To: an onion address needs Tor, which is off.
@@ -9327,6 +8889,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn Tor off'**
   String get torTurnOff;
+
+  /// Caption under the Turn Tor off button on Send (a plain http:// recipient while Tor is on): the button is the app's Tor switch, not a setting for this payment. Short, impersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to every connection, not only this payment.'**
+  String get torTurnOffCaption;
 
   /// Notice on Send while Tor is on but not connected: nothing that needs it goes.
   ///
@@ -9367,7 +8935,7 @@ abstract class AppLocalizations {
   /// Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor.
   ///
   /// In en, this message translates to:
-  /// **'Network activity goes through the Tor network. Tor hides the wallet’s internet address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.'**
+  /// **'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.'**
   String get torNetworkHint;
 
   /// Receive tab: receiving straight to this wallet at its onion address.
@@ -9388,42 +8956,6 @@ abstract class AppLocalizations {
   /// **'Meanwhile, share the Epicbox address.'**
   String get receiveDirectMeanwhile;
 
-  /// Title of the HTTP address card on the phone’s Receive › Link tab.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · HTTP address'**
-  String get receiveHttpTitle;
-
-  /// Line under the HTTP address on the phone’s Receive › Link tab: who can reach it.
-  ///
-  /// In en, this message translates to:
-  /// **'For wallets on this Wi-Fi network, while this wallet is open.'**
-  String get receiveHttpLanLine;
-
-  /// The HTTP address card on the phone’s Receive › Link tab when the phone has no Wi-Fi (or other local network) address.
-  ///
-  /// In en, this message translates to:
-  /// **'Not on a Wi-Fi network. No address to hand out.'**
-  String get receiveHttpNoNetwork;
-
-  /// The HTTP address card on the phone’s Receive › Link tab while Tor runs: the listener does not start (it would show the phone’s own address).
-  ///
-  /// In en, this message translates to:
-  /// **'Off while Tor is on.'**
-  String get receiveHttpOffWhileTor;
-
-  /// The HTTP address card when the listener could not start because the port is taken. {port} is the port number.
-  ///
-  /// In en, this message translates to:
-  /// **'Port {port} is used by another program.'**
-  String receiveHttpPortInUse(String port);
-
-  /// The HTTP address card when the listener could not start for another reason; Retry is next to it.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not start.'**
-  String get receiveHttpFailed;
-
   /// Button on the phone's Link · HTTP address card that shows the address as a QR code (hidden until asked).
   ///
   /// In en, this message translates to:
@@ -9435,12 +8967,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide QR'**
   String get receiveHttpHideQr;
-
-  /// Screen reader label of the QR code on the phone's Link · HTTP address card.
-  ///
-  /// In en, this message translates to:
-  /// **'QR code of the Link · HTTP address'**
-  String get receiveHttpQrLabel;
 
   /// Status card: read out after a service whose connection goes through Tor.
   ///
@@ -9757,7 +9283,7 @@ abstract class AppLocalizations {
   /// Shown in the import wizard for an older wallet on the test network.
   ///
   /// In en, this message translates to:
-  /// **'This is a test wallet and can’t be imported.'**
+  /// **'This is a test wallet and cannot be imported.'**
   String get deskErrTestNet;
 
   /// Shown in the import wizard when every wallet found is already in the app.
@@ -9817,7 +9343,7 @@ abstract class AppLocalizations {
   /// A line of the import wizard's result: the old wallet's seed was read.
   ///
   /// In en, this message translates to:
-  /// **'Seed read'**
+  /// **'Recovery phrase read'**
   String get deskErrProofSeedRead;
 
   /// A line of the import wizard's result: the new wallet was created.
@@ -9837,12 +9363,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Node {name} added to the node list'**
   String deskErrProofNode(String name);
-
-  /// A line of the import wizard's result: the old app used another Epicbox server than this app. Both are host names.
-  ///
-  /// In en, this message translates to:
-  /// **'The older app used the Epicbox server {old}; this app uses {current}'**
-  String deskErrProofEpicbox(String old, String current);
 
   /// A line of the import wizard's result: the old wallet's folder was only read.
   ///
@@ -10054,12 +9574,6 @@ abstract class AppLocalizations {
   /// **'Password not changed. The current password still opens the wallet.'**
   String get deskErrPasswordNotChanged;
 
-  /// An error message the user reads when there are no coins to spend.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing to spend'**
-  String get deskErrNothingToSpend;
-
   /// Tor line of the status card and Settings › Receiving when Tor is off. Short.
   ///
   /// In en, this message translates to:
@@ -10171,7 +9685,7 @@ abstract class AppLocalizations {
   /// Why a history backup was refused: it is not a backup file of this app.
   ///
   /// In en, this message translates to:
-  /// **'The file was not made by Epic Cash Desktop or Epic Cash Mobile.'**
+  /// **'The file was not made by BT Wallet.'**
   String get deskErrHistNotOursText;
 
   /// Hint under the Send address field when it is empty and the Link method is chosen.
@@ -10363,7 +9877,7 @@ abstract class AppLocalizations {
   /// Tooltip line part: the node is at the chain tip. Short, lowercase.
   ///
   /// In en, this message translates to:
-  /// **'at tip'**
+  /// **'synced'**
   String get deskNodeAtTip;
 
   /// Name of the node program that runs on this computer, in the rail and node panels.
@@ -10423,13 +9937,13 @@ abstract class AppLocalizations {
   /// Local node tooltip line when the node is stopped.
   ///
   /// In en, this message translates to:
-  /// **'Start it under Settings › Node.'**
+  /// **'Start it under Settings › Node.'**
   String get deskNodeStartIt;
 
   /// Why the local node failed, as a detail after the word "Failed". Lowercase fragment.
   ///
   /// In en, this message translates to:
-  /// **'port {port} is used by another program'**
+  /// **'port {port} is in use by another program'**
   String deskNodeFailPort(String port);
 
   /// Why the local node failed. Lowercase fragment.
@@ -10483,7 +9997,7 @@ abstract class AppLocalizations {
   /// Name of the local node's sync stage, lowercase.
   ///
   /// In en, this message translates to:
-  /// **'checking kernels'**
+  /// **'checking the chain'**
   String get deskNodeStageKernels;
 
   /// Name of the local node's sync stage, lowercase.
@@ -10555,13 +10069,13 @@ abstract class AppLocalizations {
   /// Local node stage line: kernels checked of the total, in millions.
   ///
   /// In en, this message translates to:
-  /// **'Checking kernels · {done} of {total} million'**
+  /// **'Checking the chain · {done} of {total} million'**
   String deskNodeLineKernels(String done, String total);
 
   /// Local node stage line: checking kernels.
   ///
   /// In en, this message translates to:
-  /// **'Checking kernels'**
+  /// **'Checking the chain'**
   String get deskNodeLineKernelsBare;
 
   /// Local node stage line: range proofs checked of the total, in millions.
@@ -10633,7 +10147,7 @@ abstract class AppLocalizations {
   /// Explains what the Tor switch does, in the info hover card behind the Tor switch.
   ///
   /// In en, this message translates to:
-  /// **'Network activity goes through the Tor network. Tor hides the wallet’s internet address: each connection passes through several volunteer-run relays, so no server learns where the wallet is.'**
+  /// **'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is.'**
   String get deskTorNetworkHint;
 
   /// Tor state word: the switch is off. Short.
@@ -10696,12 +10210,6 @@ abstract class AppLocalizations {
   /// **'Receiving'**
   String get deskRecvReceiving;
 
-  /// Name of the file method (transaction files) when read out in a screen reader line such as "File off".
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · File Transfer'**
-  String get deskRecvNameFile;
-
   /// Toast title when turning a receiving method on failed; the reason follows as text. {method} is Epicbox, HTTP, Tor or File.
   ///
   /// In en, this message translates to:
@@ -10741,7 +10249,7 @@ abstract class AppLocalizations {
   /// Text of the notice on Receive when Tor failed.
   ///
   /// In en, this message translates to:
-  /// **'Every connection waits for Tor. Retry, or turn Tor off.'**
+  /// **'Tor could not connect. Retry, or turn Tor off.'**
   String get deskRecvTorDownText;
 
   /// Text of the notice on Receive while Tor connects. "it" is Tor.
@@ -10849,7 +10357,7 @@ abstract class AppLocalizations {
   /// Intro text of the Epicbox panel on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Share it to get paid. Senders can pay while this wallet is closed.'**
+  /// **'Share it to get paid.'**
   String get deskRecvEpicboxIntro;
 
   /// Caption under the Epicbox address on Receive.
@@ -10870,28 +10378,16 @@ abstract class AppLocalizations {
   /// **'Copy Link · HTTP address'**
   String get deskRecvCopyHttp;
 
-  /// Caption under the HTTP address when receiving from the internet is on. {port} is the port number.
-  ///
-  /// In en, this message translates to:
-  /// **'Your router’s public address. Senders on the internet use it once the router forwards port {port}.'**
-  String deskRecvHttpPublic(int port);
-
-  /// Caption under the HTTP address when receiving is only for this computer.
-  ///
-  /// In en, this message translates to:
-  /// **'Programs on this computer can pay this address. For other devices, see Settings › Transactions.'**
-  String get deskRecvHttpLocal;
-
   /// Intro text of the HTTP panel on Receive.
   ///
   /// In en, this message translates to:
-  /// **'For wallets on this computer, while this wallet is open.'**
+  /// **'For wallets on your local network, while this wallet is open.'**
   String get deskRecvHttpIntro;
 
   /// Caption at the bottom of the HTTP panel on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Turn on Tor in Settings › Privacy for a Tor address instead.'**
+  /// **'Turn on Tor in Settings › Privacy for a Tor address instead.'**
   String get deskRecvHttpTorHint;
 
   /// Title of the Tor panel on Receive.
@@ -10903,7 +10399,7 @@ abstract class AppLocalizations {
   /// Intro text of the Tor panel on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Straight from another wallet over Tor while this one is open. Tor is set in Settings › Privacy.'**
+  /// **'Straight from another wallet over Tor while this one is open. Tor is set in Settings › Privacy.'**
   String get deskRecvTorIntro;
 
   /// Title of the QR code of the Tor address on Receive.
@@ -10990,6 +10486,12 @@ abstract class AppLocalizations {
   /// **'Spendable until change confirms'**
   String get deskSendSpendableUntil;
 
+  /// Summary line on Send: the amount still spendable while this payment confirms. Plain words, one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Available while this confirms'**
+  String get deskSendSpendableWhile;
+
   /// Summary line on Send when the change comes back as several outputs. {outputs} is the number of change outputs; {fee} the extra network fee, in EPIC.
   ///
   /// In en, this message translates to:
@@ -11044,17 +10546,35 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{locked} EPIC in 1 output; no change comes back.} other{{locked} EPIC in {count} outputs; no change comes back.}}'**
   String deskSendReviewLocksNone(int count, String locked);
 
+  /// Review dialog, fact "Locks": the payment uses the exact amount, nothing is set aside to wait for. {locked} is in EPIC.
+  ///
+  /// In en, this message translates to:
+  /// **'{locked} EPIC goes out as it is; nothing is set aside.'**
+  String deskSendReviewSetAsideNone(String locked);
+
   /// Review dialog, fact "Locks": strategy All locks everything. {locked} is in EPIC. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{Everything: {locked} EPIC in 1 output until the change confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing stays spendable.} other{Everything: {locked} EPIC in {count} outputs until the change confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing stays spendable.}}'**
   String deskSendReviewLocksAll(int count, String locked, int blocks);
 
+  /// Review dialog, fact "Locks", Send all: everything is set aside until this payment confirms. {blocks} is the wallet's minimum confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything: {locked} EPIC is set aside until this payment confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing stays spendable.'**
+  String deskSendReviewSetAsideAll(String locked, int blocks);
+
   /// Review dialog, fact "Locks": all outputs are needed. {locked} is in EPIC. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{locked} EPIC in 1 output until the change confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing else is spendable meanwhile.} other{{locked} EPIC in {count} outputs until the change confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing else is spendable meanwhile.}}'**
   String deskSendReviewLocksEverything(int count, String locked, int blocks);
+
+  /// Review dialog, fact "Locks": all spendable coins are set aside until this payment confirms. {blocks} is the wallet's minimum confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'{locked} EPIC is set aside until this payment confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing else is spendable meanwhile.'**
+  String deskSendReviewSetAsideEverything(String locked, int blocks);
 
   /// Review dialog, fact "Locks": some outputs are locked, the rest stays spendable. Amounts are in EPIC. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.
   ///
@@ -11065,6 +10585,16 @@ abstract class AppLocalizations {
     String locked,
     String spendable,
     int blocks,
+  );
+
+  /// Review dialog, fact "Locks": part of the balance is set aside until this payment confirms, the rest stays spendable. Amounts in EPIC. {blocks} is the wallet's minimum confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'{locked} EPIC is set aside until this payment confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. {spendable} EPIC stays spendable.'**
+  String deskSendReviewSetAsideSome(
+    String locked,
+    int blocks,
+    String spendable,
   );
 
   /// Label of a fact in the review dialog: the outputs the payment locks until the change confirms. Short.
@@ -11124,7 +10654,7 @@ abstract class AppLocalizations {
   /// Description of the Smallest strategy radio row on Send.
   ///
   /// In en, this message translates to:
-  /// **'Spends the fewest small outputs; the rest of the balance stays spendable while the change confirms.'**
+  /// **'Spends the smallest outputs that cover the amount; the rest stays spendable.'**
   String get deskSendAdvSmallestText;
 
   /// Description of the All strategy radio row on Send.
@@ -11397,6 +10927,12 @@ abstract class AppLocalizations {
   /// **'Turn on Epicbox receiving to send by Epicbox, or use Direct · File Transfer.'**
   String get deskSendEpicboxOffText;
 
+  /// Send page notice when Epicbox receiving is off. {method} is the Direct · File tab's own name, exactly as the tab shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Epicbox receiving to send by Epicbox, or use {method}.'**
+  String deskSendEpicboxOffTab(String method);
+
   /// Button in that notice.
   ///
   /// In en, this message translates to:
@@ -11415,10 +10951,10 @@ abstract class AppLocalizations {
   /// **'Handed to Epicbox. Completes when the recipient answers.'**
   String get deskSendDoneViaEpicbox;
 
-  /// Button in the Sent notice: opens the payment in Activity.
+  /// Result card button: opens the payment in Activity (the one label on every result card).
   ///
   /// In en, this message translates to:
-  /// **'View payment'**
+  /// **'View in Activity'**
   String get deskSendViewTx;
 
   /// Title of the error notice on Send after a send failed; the reason is the text.
@@ -11432,18 +10968,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Review again'**
   String get deskSendReviewAgain;
-
-  /// Name of the Link send method (an http(s) or onion address), in the method selector and in tags. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Link'**
-  String get deskSendMethodDirect;
-
-  /// Name of the File send method (a transaction file), in the method selector. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · File'**
-  String get deskSendMethodFile;
 
   /// Label of the recipient field on Send.
   ///
@@ -11568,7 +11092,7 @@ abstract class AppLocalizations {
   /// Help text under the message field.
   ///
   /// In en, this message translates to:
-  /// **'The recipient sees this message.'**
+  /// **'The recipient sees it.'**
   String get deskSendMessageHelp;
 
   /// Title of the collapsed privacy disclosure on Send when Dandelion++ is on. Dandelion++ is a protocol name.
@@ -11634,7 +11158,7 @@ abstract class AppLocalizations {
   /// Line under the Review send button when the form has errors.
   ///
   /// In en, this message translates to:
-  /// **'Fix the fields marked in red.'**
+  /// **'Fix the marked fields.'**
   String get deskSendHintFix;
 
   /// Line under the Review send button while the fee is estimated.
@@ -11646,7 +11170,7 @@ abstract class AppLocalizations {
   /// Line under the Review send button when the form is ready.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is sent until confirmed.'**
+  /// **'Nothing is sent before the review.'**
   String get deskSendHintDefault;
 
   /// Label of the disabled primary button on Send while Tor connects.
@@ -11691,12 +11215,6 @@ abstract class AppLocalizations {
   /// **'Balance updating while the wallet scans.'**
   String get deskSendUpdating;
 
-  /// Bold first line under the method selector on Send for the Epicbox method.
-  ///
-  /// In en, this message translates to:
-  /// **'The recipient can be offline.'**
-  String get deskSendEpicboxLine1;
-
   /// Second line under the method selector for the Epicbox method.
   ///
   /// In en, this message translates to:
@@ -11712,7 +11230,7 @@ abstract class AppLocalizations {
   /// Second line under the method selector for the Link method.
   ///
   /// In en, this message translates to:
-  /// **'An http(s) or .onion address; their wallet must be open.'**
+  /// **'Their wallet must be open. An onion address goes over Tor.'**
   String get deskSendDirectLine2;
 
   /// Bold first line under the method selector for the File method.
@@ -11726,24 +11244,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hand the file over, get their response file back, then finalize it here.'**
   String get deskSendFileLine2;
-
-  /// Small tag next to the To label after the method switched to Link by itself. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Link'**
-  String get deskSendTagDirect;
-
-  /// Small tag next to the To label after the method switched to File. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · File'**
-  String get deskSendTagFile;
-
-  /// Small tag next to the To label after the method switched to Epicbox. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Via Epicbox'**
-  String get deskSendTagEpicbox;
 
   /// Screen reader announcement when the method switched to Link by itself.
   ///
@@ -11918,24 +11418,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send {amount} EPIC'**
   String deskSendConfirm(String amount);
-
-  /// Title of the dialog shown before a send to a plain http address.
-  ///
-  /// In en, this message translates to:
-  /// **'Not encrypted. Send anyway?'**
-  String get deskSendPlainTitle;
-
-  /// Text of that dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Plain HTTP to another computer. Anyone on the way can read the transaction. https:// is encrypted.'**
-  String get deskSendPlainDesc;
-
-  /// Button in that dialog: send over plain http.
-  ///
-  /// In en, this message translates to:
-  /// **'Send anyway'**
-  String get deskSendPlainConfirm;
 
   /// Toast after the user switched the Epicbox server from the "server not answering" notice. {domain} is the new server's host name.
   ///
@@ -12237,17 +11719,11 @@ abstract class AppLocalizations {
   /// **'Not updated'**
   String get deskActNotUpdated;
 
-  /// Placeholder of the search field on Activity. Narrow field.
+  /// Activity search placeholder in a window under 1280 px, where the field is 200 px wide.
   ///
   /// In en, this message translates to:
-  /// **'Note, contact, address or amount'**
+  /// **'Search payments'**
   String get deskActSearchHint;
-
-  /// Placeholder of the search field on Activity when there are no transactions yet. Narrow field.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing to search yet'**
-  String get deskActSearchHintEmpty;
 
   /// Screen reader label of the search field on Activity.
   ///
@@ -12288,13 +11764,13 @@ abstract class AppLocalizations {
   /// Title of the transaction detail for an incoming payment, in the pane beside the list or on its own page.
   ///
   /// In en, this message translates to:
-  /// **'Received payment'**
+  /// **'Incoming payment'**
   String get deskActDetailReceived;
 
   /// Title of the transaction detail for an outgoing payment, in the pane beside the list or on its own page.
   ///
   /// In en, this message translates to:
-  /// **'Sent payment'**
+  /// **'Outgoing payment'**
   String get deskActDetailSent;
 
   /// Line with a spinner on Activity while the transactions are being read.
@@ -12330,7 +11806,7 @@ abstract class AppLocalizations {
   /// Activity: title of the empty state when the search or filter matches nothing; query is the typed text.
   ///
   /// In en, this message translates to:
-  /// **'Nothing matches \"{query}\".'**
+  /// **'Nothing matches “{query}”.'**
   String deskActNoMatchTitle(String query);
 
   /// Pager caption under the Activity list: the current page of all pages.
@@ -12392,42 +11868,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Payments sent and received, newest first.'**
   String get deskActEmptyText;
-
-  /// Title of the first of three stages a payment goes through, in the empty state of Activity.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting'**
-  String get deskActStageWaiting;
-
-  /// Text of the first stage in the empty state of Activity.
-  ///
-  /// In en, this message translates to:
-  /// **'Both wallets sign it. Over Epicbox this is automatic.'**
-  String get deskActStageWaitingText;
-
-  /// Title of the second stage in the empty state of Activity.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirming'**
-  String get deskActStageConfirming;
-
-  /// Text of the second stage in the empty state of Activity.
-  ///
-  /// In en, this message translates to:
-  /// **'On the chain. About one block a minute.'**
-  String get deskActStageConfirmingText;
-
-  /// Title of the third stage in the empty state of Activity.
-  ///
-  /// In en, this message translates to:
-  /// **'Spendable'**
-  String get deskActStageSpendable;
-
-  /// Text of the third stage in the empty state of Activity: the number of confirmations before the money can be spent; the minutes equal the confirmations (one block a minute).
-  ///
-  /// In en, this message translates to:
-  /// **'{needed, plural, one{After {needed} confirmation, about {needed} minute.} other{After {needed} confirmations, about {needed} minutes.}}'**
-  String deskActStageSpendableText(int needed);
 
   /// Primary button in the empty state of Activity: opens the Receive page.
   ///
@@ -12522,7 +11962,7 @@ abstract class AppLocalizations {
   /// Line in the contact list when there are no contacts.
   ///
   /// In en, this message translates to:
-  /// **'No contacts yet.'**
+  /// **'No contacts yet'**
   String get deskConNone;
 
   /// Line in the contact list when the search finds nobody.
@@ -12552,14 +11992,8 @@ abstract class AppLocalizations {
   /// Text of the empty state of Contacts.
   ///
   /// In en, this message translates to:
-  /// **'Save the people and shops paid often, then pick them by name on Send.'**
+  /// **'A contact is a name for an address.'**
   String get deskConEmptyText;
-
-  /// Small text of the empty state of Contacts.
-  ///
-  /// In en, this message translates to:
-  /// **'Contacts stay on this computer; export them to keep a copy.'**
-  String get deskConEmptyLocal;
 
   /// Ghost button in the empty state of Contacts: opens Send without a contact.
   ///
@@ -12810,7 +12244,7 @@ abstract class AppLocalizations {
   /// Note on the Split card: how many outputs a split would spend and the lowest fee.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{Spends {count} output. Fee from {fee} EPIC.} other{Spends {count} outputs. Fee from {fee} EPIC.}}'**
+  /// **'{count, plural, one{Spends {count} output. Fee at least {fee} EPIC.} other{Spends {count} outputs. Fee at least {fee} EPIC.}}'**
   String deskOutSplitSpendsFee(int count, String fee);
 
   /// Note on the Consolidate card when there are no spendable outputs.
@@ -12984,7 +12418,7 @@ abstract class AppLocalizations {
   /// Label of a balance tile on Outputs: mining rewards not yet spendable. Narrow tile.
   ///
   /// In en, this message translates to:
-  /// **'Immature'**
+  /// **'Mining rewards'**
   String get deskOutTileImmature;
 
   /// Label of a balance tile on Outputs: money locked in unfinished sends. Narrow tile.
@@ -13092,7 +12526,7 @@ abstract class AppLocalizations {
   /// Status of an output of a payment still waiting to be finalized. Narrow status column.
   ///
   /// In en, this message translates to:
-  /// **'Awaiting finalization'**
+  /// **'Waiting for the response'**
   String get deskOutStatusAwaiting;
 
   /// Small grey note after the status 'Awaiting finalization'. Lower case.
@@ -13116,13 +12550,13 @@ abstract class AppLocalizations {
   /// Status of a mining reward output that cannot be spent yet. Narrow status column.
   ///
   /// In en, this message translates to:
-  /// **'Immature'**
+  /// **'Maturing'**
   String get deskOutStatusImmature;
 
   /// Small grey note after the status 'Immature': blocks until it can be spent. number is the count with thousands separators.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{number} block to go} other{{number} blocks to go}}'**
+  /// **'{count, plural, one{{number} confirmation to go} other{{number} confirmations to go}}'**
   String deskOutNoteBlocksToGo(int count, String number);
 
   /// Status of an output that is a mining reward. Narrow status column.
@@ -13142,6 +12576,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'by send #{id}'**
   String deskOutNoteBySend(int id);
+
+  /// Small grey note after the status 'Locked' on Outputs: a payment still on its way holds the coin; {date} is the day it started.
+  ///
+  /// In en, this message translates to:
+  /// **'by a pending send · {date}'**
+  String deskOutNoteByPendingSend(String date);
 
   /// Status of an output that was spent. Narrow status column.
   ///
@@ -13308,7 +12748,7 @@ abstract class AppLocalizations {
   /// Title of the green notice in the Consolidate dialog when it worked.
   ///
   /// In en, this message translates to:
-  /// **'Consolidate posted'**
+  /// **'Consolidation posted'**
   String get deskOutConsPosted;
 
   /// Text of the green notice in the Split dialog when it worked. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.
@@ -13470,8 +12910,8 @@ abstract class AppLocalizations {
   /// Text of the notice about the corrected node address. The addresses stay as written.
   ///
   /// In en, this message translates to:
-  /// **'Now using {node} instead of {old}.'**
-  String deskOvNodeAddrText(String node, String old);
+  /// **'Saved as {node}.'**
+  String deskOvNodeAddrText(String node);
 
   /// Title of a red notice on Overview: the node runs a version the wallet cannot use.
   ///
@@ -13512,7 +12952,7 @@ abstract class AppLocalizations {
   /// Text of the notice that the node does not answer.
   ///
   /// In en, this message translates to:
-  /// **'Check that it is running and reachable. Balances may be out of date and sending is paused.'**
+  /// **'Balances may be out of date. Check the node, or choose another in Node settings.'**
   String get deskOvCantReachNodeText;
 
   /// Label of the Start node button while the node is starting. One word.
@@ -13620,7 +13060,7 @@ abstract class AppLocalizations {
   /// Text of the node-syncing notice.
   ///
   /// In en, this message translates to:
-  /// **'Downloading blocks. Sending resumes when the node is synced.'**
+  /// **'Downloading blocks.'**
   String get deskOvSyncText;
 
   /// Screen reader label of the sync progress bar.
@@ -13680,7 +13120,7 @@ abstract class AppLocalizations {
   /// Small grey text after the dollar value of the whole balance on Overview. Starts with two spaces.
   ///
   /// In en, this message translates to:
-  /// **'  whole balance, CoinGecko'**
+  /// **'  whole balance'**
   String get deskOvFiatNote;
 
   /// Label of a balance cell under the big amount on Overview: the whole balance. Narrow cell, may wrap to two lines.
@@ -13698,7 +13138,7 @@ abstract class AppLocalizations {
   /// Label of a balance cell on Overview: mining rewards not yet spendable. Narrow cell.
   ///
   /// In en, this message translates to:
-  /// **'Immature'**
+  /// **'Mining rewards'**
   String get deskOvBreakImmature;
 
   /// Label of a balance cell on Overview: money of payments that wait to be finalized. Narrow cell, may wrap to two lines.
@@ -13785,12 +13225,6 @@ abstract class AppLocalizations {
   /// **'Finalize'**
   String get deskOvFinalize;
 
-  /// Transaction method name for a payment made with a file (not Epicbox, HTTP or Tor). Table cell and detail value; one short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct · File'**
-  String get deskTxMethodFile;
-
   /// Who the other side of a transaction is when it is a mining reward. Activity table name column; short.
   ///
   /// In en, this message translates to:
@@ -13824,7 +13258,7 @@ abstract class AppLocalizations {
   /// Small note under the Date step of a payment found by a scan, when the date comes from the block.
   ///
   /// In en, this message translates to:
-  /// **'Block time. The sender is not recorded.'**
+  /// **'Time of the block. The sender is unknown.'**
   String get deskTxNoteBlock;
 
   /// Small note under the Date step of a payment found by a scan, when the block's time could not be read so the time of the scan is shown.
@@ -13848,13 +13282,13 @@ abstract class AppLocalizations {
   /// Small line under the name of a payment found while restoring the wallet. Activity table, narrow.
   ///
   /// In en, this message translates to:
-  /// **'Found while restoring'**
+  /// **'Found on the chain'**
   String get deskTxFoundRestoredLine;
 
   /// First step on the transaction detail timeline for a payment found while restoring the wallet.
   ///
   /// In en, this message translates to:
-  /// **'Found while restoring this wallet'**
+  /// **'Found on the chain'**
   String get deskTxFoundRestoredStep;
 
   /// Tooltip on a payment found while restoring the wallet.
@@ -13920,7 +13354,7 @@ abstract class AppLocalizations {
   /// Status of a mining reward not yet spendable. Activity table status column, narrow; one word.
   ///
   /// In en, this message translates to:
-  /// **'Immature'**
+  /// **'Maturing'**
   String get deskTxStatusImmature;
 
   /// Status of an incoming payment that waits for the sender to finalize it. Narrow status column.
@@ -14000,12 +13434,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fee {amount}'**
   String deskTxFee(String amount);
-
-  /// Small line under a payment that has a payment proof.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment proof'**
-  String get deskTxPaymentProof;
 
   /// Button in an Activity row of an outgoing file payment: finalize it with the response file. Short.
   ///
@@ -14088,7 +13516,7 @@ abstract class AppLocalizations {
   /// Status line on the transaction detail for a cancelled payment.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled.'**
+  /// **'Cancelled'**
   String get deskTxNowCancelled;
 
   /// Title of the toast when cancelling a payment failed; the reason follows as its text.
@@ -14118,7 +13546,7 @@ abstract class AppLocalizations {
   /// Small line under the big amount on the transaction detail: the payment was found by a scan. Lower case.
   ///
   /// In en, this message translates to:
-  /// **'found on the chain'**
+  /// **'Found on the chain'**
   String get deskTxHeadFoundOnChain;
 
   /// Small line under the big amount on the transaction detail: the payment came from a history backup. Lower case.
@@ -14211,77 +13639,11 @@ abstract class AppLocalizations {
   /// **'Recipient signed'**
   String get deskTxSignedByRecipient;
 
-  /// Button on the transaction detail that opens the payment proof. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'View'**
-  String get deskTxProofView;
-
   /// Collapsible section on the transaction detail with technical identifiers.
   ///
   /// In en, this message translates to:
   /// **'Technical details'**
   String get deskTxTechTitle;
-
-  /// Technical details label: the wallet's internal number of the transaction. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Id'**
-  String get deskTxTechId;
-
-  /// Technical details label: the slate id, a unique id of the payment. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Slate id'**
-  String get deskTxTechSlate;
-
-  /// Tooltip of the copy button next to the slate id.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy slate id'**
-  String get deskTxCopySlate;
-
-  /// Technical details label: the block height. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Height'**
-  String get deskTxTechHeight;
-
-  /// Technical details label: the transaction kernel. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Kernel'**
-  String get deskTxTechKernel;
-
-  /// Technical details label: when the payment was confirmed. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirmed'**
-  String get deskTxTechConfirmed;
-
-  /// Technical details label: the amount added to the balance. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Credited'**
-  String get deskTxTechCredited;
-
-  /// Technical details label: the amount taken from the balance. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Debited'**
-  String get deskTxTechDebited;
-
-  /// Technical details label: the internal state name. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Status'**
-  String get deskTxTechStatus;
-
-  /// Technical details label: the core's transaction type name. Narrow label column.
-  ///
-  /// In en, this message translates to:
-  /// **'Type'**
-  String get deskTxTechType;
 
   /// Timeline step of a mining reward.
   ///
@@ -14298,7 +13660,7 @@ abstract class AppLocalizations {
   /// Small line under the Spendable step of a mining reward.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} block to go} other{{count} blocks to go}}'**
+  /// **'{count, plural, one{{count} confirmation to go} other{{count} confirmations to go}}'**
   String deskTxStepBlocksToGo(int count);
 
   /// Timeline step of an incoming payment: the sender's first message arrived.
@@ -14361,16 +13723,10 @@ abstract class AppLocalizations {
   /// **'Cancel this payment?'**
   String get deskTxCancelOutgoingTitle;
 
-  /// Body of the dialog that asks before cancelling an incoming payment.
+  /// Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain, no fee.
   ///
   /// In en, this message translates to:
-  /// **'{amount} EPIC from {who} leaves your balance. The wallet asks the node first and refuses if the payment is already in the node’s pool or a block. If the sender posts it later, it still arrives.'**
-  String deskTxCancelIncomingBody(String amount, String who);
-
-  /// Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC to {who}. The recipient’s wallet cannot finish it without yours: the locked amount returns to the balance.'**
+  /// **'{amount} EPIC to {who}. Nothing has been paid yet: cancelling is free and certain.'**
   String deskTxCancelOutgoingBody(String amount, String who);
 
   /// Button in the cancel dialog that leaves the payment as it is. Short.
@@ -14391,72 +13747,6 @@ abstract class AppLocalizations {
   /// **'Cancel payment'**
   String get deskTxCancelOutgoingAction;
 
-  /// Description in the payment proof dialog for an incoming payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Proves that this wallet received {amount} EPIC in this kernel.'**
-  String deskTxProofIncoming(String amount);
-
-  /// Description in the payment proof dialog for an outgoing payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Proves that the recipient received {amount} EPIC in this kernel.'**
-  String deskTxProofOutgoing(String amount);
-
-  /// Field label in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Sender address'**
-  String get deskTxProofSenderAddress;
-
-  /// Field label in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Recipient address'**
-  String get deskTxProofRecipientAddress;
-
-  /// Field label in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Recipient signature'**
-  String get deskTxProofRecipientSignature;
-
-  /// Tooltip of the copy button next to the kernel in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy kernel'**
-  String get deskTxProofCopyKernel;
-
-  /// Tooltip of the copy button next to the sender address in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy sender address'**
-  String get deskTxProofCopySender;
-
-  /// Tooltip of the copy button next to the recipient address in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy recipient address'**
-  String get deskTxProofCopyRecipient;
-
-  /// Tooltip of the copy button next to the recipient signature in the payment proof dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy recipient signature'**
-  String get deskTxProofCopySignature;
-
-  /// Primary button in the payment proof dialog: save the proof as a file. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Export'**
-  String get deskTxProofExport;
-
-  /// Toast title after the payment proof was saved to a file; the path follows as its text.
-  ///
-  /// In en, this message translates to:
-  /// **'Proof saved'**
-  String get deskTxProofSaved;
-
   /// Title of the Welcome page when the app already has wallets and the user adds another.
   ///
   /// In en, this message translates to:
@@ -14475,12 +13765,6 @@ abstract class AppLocalizations {
   /// **'Create a new wallet'**
   String get deskOnbWelcomeCreate;
 
-  /// One-line description under 'Create a new wallet': a new wallet gets new recovery words.
-  ///
-  /// In en, this message translates to:
-  /// **'New recovery phrase'**
-  String get deskOnbWelcomeCreateSub;
-
   /// Title of a choice card on the Welcome page: bring in wallets from an older Epic Wallet or from a folder.
   ///
   /// In en, this message translates to:
@@ -14493,17 +13777,23 @@ abstract class AppLocalizations {
   /// **'From an older Epic Wallet or a folder'**
   String get deskOnbWelcomeImportSub;
 
+  /// One-line description under 'Create a new wallet' on Welcome, like the other cards' lines. No trailing period.
+  ///
+  /// In en, this message translates to:
+  /// **'With a new recovery phrase'**
+  String get deskOnbWelcomeCreateSub;
+
+  /// One-line description under 'Restore from phrase' on Welcome: wallets from the other apps come back by phrase too. No trailing period.
+  ///
+  /// In en, this message translates to:
+  /// **'Also from Stack Wallet or Epic Pay'**
+  String get deskOnbWelcomeRestoreSub;
+
   /// Title of a choice card on the Welcome page: restore a wallet from its recovery words.
   ///
   /// In en, this message translates to:
   /// **'Restore from phrase'**
   String get deskOnbWelcomeRestore;
-
-  /// One-line description under 'Restore from a phrase'.
-  ///
-  /// In en, this message translates to:
-  /// **'From the recovery phrase'**
-  String get deskOnbWelcomeRestoreSub;
 
   /// Note on the Welcome page when a test network is selected; the network's name is shown beside it.
   ///
@@ -14652,7 +13942,7 @@ abstract class AppLocalizations {
   /// Hint on the new-wallet progress page.
   ///
   /// In en, this message translates to:
-  /// **'This can take up to a minute. Keep the app open.'**
+  /// **'Keep the app open.'**
   String get deskOnbCreateWait;
 
   /// Title and progress step while a wallet that is open gets locked before the new one is used.
@@ -14688,7 +13978,7 @@ abstract class AppLocalizations {
   /// Text under the title of the recovery phrase page.
   ///
   /// In en, this message translates to:
-  /// **'Write these words on paper, in order: they are the only way to restore the coins.'**
+  /// **'Write these words on paper, in order. They are the only way to restore this wallet.'**
   String get deskOnbCreatePhraseLead;
 
   /// Small hint beside the disabled Continue button until the phrase is revealed.
@@ -14700,7 +13990,7 @@ abstract class AppLocalizations {
   /// Warning box above the recovery words.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with these words can take the coins'**
+  /// **'Anyone with these words can take the coins.'**
   String get deskOnbCreateWarn;
 
   /// Button over the hidden recovery words.
@@ -14775,16 +14065,16 @@ abstract class AppLocalizations {
   /// **'Restoring the wallet'**
   String get deskOnbRestoreRestoring;
 
-  /// Sample failure text on the restore progress page (permission denied). The folder path stays as written.
+  /// Failure text on the restore progress page (permission denied). {folder} is the data folder, a path that stays as written.
   ///
   /// In en, this message translates to:
-  /// **'Wallet files not written: no permission for ~/.config/Epic Cash Desktop. Allow writing to that folder, then try again.'**
-  String get deskOnbRestorePermission;
+  /// **'Wallet files not written: no permission for {folder}. Allow writing to that folder, then try again.'**
+  String deskOnbRestorePermission(String folder);
 
   /// Hint on the restore progress page.
   ///
   /// In en, this message translates to:
-  /// **'This can take up to a minute. The balance appears after the first scan of the chain.'**
+  /// **'Keep the app open. The balance appears after the first scan.'**
   String get deskOnbRestoreWait;
 
   /// Title above the step rail on the left of the restore pages and label of the primary button of the password step.
@@ -14808,7 +14098,7 @@ abstract class AppLocalizations {
   /// Status line under the phrase grid: a typed word is not a valid recovery word. {position} is its number in the phrase.
   ///
   /// In en, this message translates to:
-  /// **'Word {position}, \"{word}\", is not in the word list.'**
+  /// **'Word {position}, “{word}”, is not in the word list.'**
   String deskOnbRestoreBadWord(int position, String word);
 
   /// Status line under the phrase grid when the whole phrase is valid. {count} is 12 or 24.
@@ -14816,12 +14106,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{All {count} word checks out.} other{All {count} words check out.}}'**
   String deskOnbRestoreAllOk(int count);
-
-  /// Default status line under the phrase grid.
-  ///
-  /// In en, this message translates to:
-  /// **'The phrase never leaves this computer.'**
-  String get deskOnbRestoreStaysHere;
 
   /// Status line under the phrase grid: all words are valid but the checksum is wrong.
   ///
@@ -14847,12 +14131,6 @@ abstract class AppLocalizations {
   /// **'Clear'**
   String get deskOnbRestoreClear;
 
-  /// Primary button of the restore phrase step once the phrase is complete. Narrow: short. {count} is 12 or 24.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{Use {count} word} other{Use {count} words}}'**
-  String deskOnbRestoreUseWords(int count);
-
   /// Label above the phrase grid.
   ///
   /// In en, this message translates to:
@@ -14864,54 +14142,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{filled} of {total, plural, one{{total} word} other{{total} words}}'**
   String deskOnbRestoreFilledOf(int filled, int total);
-
-  /// Title of the dialog shown on unlock when an older wallet or node process is still running.
-  ///
-  /// In en, this message translates to:
-  /// **'Epic is already running'**
-  String get deskOnbKillTitle;
-
-  /// Body of the 'Epic is already running' dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Another wallet or node process is using the wallet files and ports. Close it to unlock here, or cancel and close it yourself.'**
-  String get deskOnbKillBody;
-
-  /// Screen-reader name of the list of running processes in that dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Running processes'**
-  String get deskOnbKillProcesses;
-
-  /// Small grey note beside a process in the list: it is the wallet service. Lowercase.
-  ///
-  /// In en, this message translates to:
-  /// **'wallet service'**
-  String get deskOnbKillRoleWallet;
-
-  /// Small grey note beside a process in the list: it is a node. Lowercase.
-  ///
-  /// In en, this message translates to:
-  /// **'node'**
-  String get deskOnbKillRoleNode;
-
-  /// Note under the process list.
-  ///
-  /// In en, this message translates to:
-  /// **'Closing them stops a node sync or receiving; this app starts them again after unlock.'**
-  String get deskOnbKillNote;
-
-  /// Danger button of the 'Epic is already running' dialog while the processes are being closed.
-  ///
-  /// In en, this message translates to:
-  /// **'Closing…'**
-  String get deskOnbKillClosing;
-
-  /// Danger button of the 'Epic is already running' dialog: close the processes and unlock the wallet.
-  ///
-  /// In en, this message translates to:
-  /// **'Close and unlock'**
-  String get deskOnbKillClose;
 
   /// Title of the dialog shown when the typed recovery phrase belongs to a wallet that is already in the list.
   ///
@@ -14973,18 +14203,6 @@ abstract class AppLocalizations {
   /// **'Checking wallet files'**
   String get deskOnbUnlockStageCheck;
 
-  /// Progress step while unlocking: looking for older wallet processes.
-  ///
-  /// In en, this message translates to:
-  /// **'Looking for wallet processes still running'**
-  String get deskOnbUnlockStageProcesses;
-
-  /// Progress step while unlocking: closing older wallet processes.
-  ///
-  /// In en, this message translates to:
-  /// **'Closing the old wallet processes'**
-  String get deskOnbUnlockStageClosing;
-
   /// Progress step while unlocking.
   ///
   /// In en, this message translates to:
@@ -15002,12 +14220,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the password'**
   String get deskOnbUnlockEnter;
-
-  /// Error under the password field when the user cancelled the 'Epic is already running' dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Close the other Epic processes, then unlock.'**
-  String get deskOnbUnlockCloseOthers;
 
   /// Error under the password field when the remembered password could not be read.
   ///
@@ -15063,12 +14275,6 @@ abstract class AppLocalizations {
   /// **'Unlock wallet'**
   String get deskOnbUnlockTitle;
 
-  /// Line under the title of the unlock page.
-  ///
-  /// In en, this message translates to:
-  /// **'Keys stay on this computer.'**
-  String get deskOnbUnlockLead;
-
   /// Checkbox on the unlock page: store the password in this computer's key store.
   ///
   /// In en, this message translates to:
@@ -15090,7 +14296,7 @@ abstract class AppLocalizations {
   /// Warning text under the previous title. {folder} is a path.
   ///
   /// In en, this message translates to:
-  /// **'It was at {folder}'**
+  /// **'It was at {folder}. Remove it from the list, or restore it from the recovery phrase.'**
   String deskOnbUnlockMissingText(String folder);
 
   /// Button of the missing-folder warning: remove the wallet from the list. One word.
@@ -15135,18 +14341,6 @@ abstract class AppLocalizations {
   /// **'{size} now,'**
   String deskOnbNodeDisk(String size);
 
-  /// Bold start of the first fact of the local node step, read together with the next message.
-  ///
-  /// In en, this message translates to:
-  /// **'A separate program.'**
-  String get deskOnbNodeSeparate;
-
-  /// Rest of the first fact of the local node step.
-  ///
-  /// In en, this message translates to:
-  /// **'Starts and stops with the app.'**
-  String get deskOnbNodeSeparateText;
-
   /// Bold start of a fact shown on Windows only, read together with the next message.
   ///
   /// In en, this message translates to:
@@ -15164,30 +14358,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'growing slowly · {free}'**
   String deskOnbNodeGrowing(String free);
-
-  /// Bold start of a fact on the local node step, read together with the next message.
-  ///
-  /// In en, this message translates to:
-  /// **'First sync'**
-  String get deskOnbNodeHours;
-
-  /// Rest of the 'Hours to sync' fact. Continues the bold start in lowercase.
-  ///
-  /// In en, this message translates to:
-  /// **'shows its progress; a public node stands in meanwhile.'**
-  String get deskOnbNodeHoursText;
-
-  /// Bold start of a fact on the local node step, read together with the next message.
-  ///
-  /// In en, this message translates to:
-  /// **'About 4 GB downloaded'**
-  String get deskOnbNodeDownload;
-
-  /// Rest of the download fact. Continues the bold start in lowercase.
-  ///
-  /// In en, this message translates to:
-  /// **'the first time, then a little every day.'**
-  String get deskOnbNodeDownloadText;
 
   /// Bold green word on the local node step: a node is running on this computer.
   ///
@@ -15252,7 +14422,7 @@ abstract class AppLocalizations {
   /// Title of a choice card on the local node step.
   ///
   /// In en, this message translates to:
-  /// **'Start the bundled node'**
+  /// **'Start the local node'**
   String get deskOnbNodeBundled;
 
   /// Description of that choice card. 'Save' is the button of the last setup step.
@@ -15294,7 +14464,7 @@ abstract class AppLocalizations {
   /// Status line under the phrase grid after pasting text whose number of words is not a valid phrase length. {count} is the number of pasted words.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} word pasted; a phrase has 12, 15, 18, 21 or 24} other{{count} words pasted; a phrase has 12, 15, 18, 21 or 24}}'**
+  /// **'{count, plural, one{{count} word pasted; a phrase has 12, 15, 18, 21 or 24.} other{{count} words pasted; a phrase has 12, 15, 18, 21 or 24.}}'**
   String deskOnbRestorePasteCount(int count);
 
   /// Screen-reader name of one box of the recovery phrase grid. {number} is its position, from 1.
@@ -15342,7 +14512,7 @@ abstract class AppLocalizations {
   /// Line under the title of the first step of the import wizard.
   ///
   /// In en, this message translates to:
-  /// **'Searching the folders of older Epic Wallet versions and the epic program; old folders are only read.'**
+  /// **'Searching the folders of older Epic Wallet versions and the epic program.'**
   String get deskOnbImportFindingLead;
 
   /// Title of the import wizard once wallets were found.
@@ -15350,12 +14520,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} wallet found} other{{count} wallets found}}'**
   String deskOnbImportFoundTitle(int count);
-
-  /// Line under the 'wallets found' title.
-  ///
-  /// In en, this message translates to:
-  /// **'Old folders are only read.'**
-  String get deskOnbImportFoundLead;
 
   /// Title of the import wizard when nothing was found.
   ///
@@ -15858,7 +15022,7 @@ abstract class AppLocalizations {
   /// Body of the first-scan dialog.
   ///
   /// In en, this message translates to:
-  /// **'The wallet looks through the chain for its outputs. It stays usable; the balance updates when the scan is done.'**
+  /// **'The wallet scans the chain for its coins and stays usable meanwhile.'**
   String get deskAppFirstScanBody;
 
   /// Screen-reader label of the box listing the scan's progress lines.
@@ -15969,18 +15133,6 @@ abstract class AppLocalizations {
   /// **'Main navigation'**
   String get deskShellMainNav;
 
-  /// Tooltip of the logo and screen-reader label of the version under the compact sidebar. {version} is the app version.
-  ///
-  /// In en, this message translates to:
-  /// **'Version {version}'**
-  String deskShellVersion(String version);
-
-  /// Tooltip of the account row at the bottom of the sidebar: a click opens the wallet's settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Open wallet settings'**
-  String get deskShellOpenWalletSettings;
-
   /// Screen-reader label of the account row at the bottom of the sidebar. {name} is the wallet's name.
   ///
   /// In en, this message translates to:
@@ -15993,12 +15145,6 @@ abstract class AppLocalizations {
   /// **'Switch wallet'**
   String get deskShellSwitchWallet;
 
-  /// Small credit line at the bottom of the sidebar. {maker} is the company's name (BT Labs); the app draws it dimmer.
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet by {maker}'**
-  String deskShellWalletBy(String maker);
-
   /// Title of the tour card for this page (first-unlock tour). Short.
   ///
   /// In en, this message translates to:
@@ -16008,7 +15154,7 @@ abstract class AppLocalizations {
   /// Text of the tour card for this page (first-unlock tour); one or two short sentences.
   ///
   /// In en, this message translates to:
-  /// **'The balance and what is still confirming, then the latest transactions. Everything else is in the sidebar.'**
+  /// **'The balance and what is still confirming, then the latest payments. Everything else is in the sidebar.'**
   String get deskTourOverviewText;
 
   /// Title of the tour card for this page (first-unlock tour). Short.
@@ -16074,7 +15220,7 @@ abstract class AppLocalizations {
   /// Title of the tour card for this page (first-unlock tour). Short.
   ///
   /// In en, this message translates to:
-  /// **'Settings › Node'**
+  /// **'Settings › Node'**
   String get deskTourNodeTitle;
 
   /// Text of the Settings › Node step of the first-run tour.
@@ -16166,36 +15312,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}, {count, plural, one{{count} needs action} other{{count} need action}}'**
   String deskKitNeedAction(String label, int count);
-
-  /// Status word of a service row (On / Slow / Offline / Off / Checking). One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'On'**
-  String get deskKitHealthOn;
-
-  /// Status word of a service that answers slowly. One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Slow'**
-  String get deskKitHealthSlow;
-
-  /// Status word of a service that does not answer. One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get deskKitHealthOffline;
-
-  /// Status word of a service that is turned off. One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get deskKitHealthOff;
-
-  /// Status word of a service whose state is being checked. One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking'**
-  String get deskKitHealthChecking;
 
   /// Tooltip and screen-reader label of the close (X) button of a dialog or drawer; Esc is the keyboard key that does the same.
   ///
@@ -16488,7 +15604,7 @@ abstract class AppLocalizations {
   /// Small note under Height: the node is on the latest block. Lowercase, short.
   ///
   /// In en, this message translates to:
-  /// **'at tip'**
+  /// **'synced'**
   String get deskKitAtTip;
 
   /// Small note under Height: the node is this many blocks behind. {blocks} is the number with thousands separators; {count} is the same number for grammar.
@@ -16563,6 +15679,12 @@ abstract class AppLocalizations {
   /// **'Node not answering.'**
   String get deskKitNodeDownTitle;
 
+  /// Node card notice title: the node does not answer. A title: no period.
+  ///
+  /// In en, this message translates to:
+  /// **'Node not answering'**
+  String get deskKitNodeDownHead;
+
   /// Text of the notice on the node card offering to use another node. {host} is a host name.
   ///
   /// In en, this message translates to:
@@ -16628,12 +15750,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use the local node, {state}'**
   String deskKitLocalNodeUse(String state);
-
-  /// Name of the row in the node list that stands for the node running on this computer.
-  ///
-  /// In en, this message translates to:
-  /// **'Local node'**
-  String get deskKitLocalNode;
 
   /// Bold status word of the Epicbox line (Receive, Settings › Receiving): waits until Tor is connected.
   ///
@@ -16722,7 +15838,7 @@ abstract class AppLocalizations {
   /// Detail of the HTTP status line when the port is taken.
   ///
   /// In en, this message translates to:
-  /// **'Port {port} is used by another program. Close it or pick another port in Settings.'**
+  /// **'Port {port} is in use by another program. Close it, or change the port below.'**
   String deskKitMethodPortInUse(String port);
 
   /// Bold status word of the Tor status line when this build has no Tor.
@@ -16812,7 +15928,7 @@ abstract class AppLocalizations {
   /// Small chip: this method does not go through Tor. Narrow chip.
   ///
   /// In en, this message translates to:
-  /// **'Not over Tor'**
+  /// **'Without Tor'**
   String get deskKitChipNotOverTor;
 
   /// Tooltip behind the info icon under a new-password field: how the 'time to crack' is estimated.
@@ -16914,7 +16030,7 @@ abstract class AppLocalizations {
   /// Settings > This wallet: row title and screen reader name of the wallet label field.
   ///
   /// In en, this message translates to:
-  /// **'Label'**
+  /// **'Name'**
   String get deskSetAcctLabel;
 
   /// Settings > This wallet: hint under the Label row.
@@ -16928,36 +16044,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save label'**
   String get deskSetAcctSaveLabel;
-
-  /// Settings > This wallet: hint under the Recovery phrase row.
-  ///
-  /// In en, this message translates to:
-  /// **'The words that restore this wallet. Keep them private.'**
-  String get deskSetAcctPhraseHint;
-
-  /// Settings > This wallet: button that opens the recovery phrase page.
-  ///
-  /// In en, this message translates to:
-  /// **'Show recovery phrase…'**
-  String get deskSetAcctShowPhrase;
-
-  /// Settings > This wallet: hint under the Recheck balance row.
-  ///
-  /// In en, this message translates to:
-  /// **'Reads the chain again when the balance looks wrong.'**
-  String get deskSetAcctRescanHint;
-
-  /// Settings > This wallet: button that opens the Recheck balance page.
-  ///
-  /// In en, this message translates to:
-  /// **'Recheck…'**
-  String get deskSetAcctRecheck;
-
-  /// Settings > This wallet: title of the group of folder rows.
-  ///
-  /// In en, this message translates to:
-  /// **'Files'**
-  String get deskSetAcctFiles;
 
   /// Settings > This wallet: row title for the folder holding this wallet’s files.
   ///
@@ -16988,18 +16074,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set when the wallet was created.'**
   String get deskSetAcctNetworkHint;
-
-  /// Settings > This wallet: row title for the first-run setup assistant.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup assistant'**
-  String get deskSetAcctSetup;
-
-  /// Settings > This wallet: hint under the Setup assistant row.
-  ///
-  /// In en, this message translates to:
-  /// **'Walk through node and receiving again. Nothing is lost.'**
-  String get deskSetAcctSetupHint;
 
   /// Settings > This wallet: button that opens the setup assistant.
   ///
@@ -17115,12 +16189,6 @@ abstract class AppLocalizations {
   /// **'The file could not be written. Choose another folder.'**
   String get deskSetBackupWriteFailed;
 
-  /// Settings > This wallet: title of the Backup group of rows.
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet data'**
-  String get deskSetBackupGroup;
-
   /// Settings > Backup: row title, dialog title and the reminder button for exporting the history backup file.
   ///
   /// In en, this message translates to:
@@ -17163,23 +16231,11 @@ abstract class AppLocalizations {
   /// **'Import…'**
   String get deskSetBackupImportButton;
 
-  /// Settings > Backup: row title for exporting payments as a spreadsheet file.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments as CSV'**
-  String get deskSetBackupCsvTitle;
-
   /// Settings > Backup: hint under the Payments as CSV row.
   ///
   /// In en, this message translates to:
   /// **'A plain table for spreadsheets. Not encrypted, not importable.'**
   String get deskSetBackupCsvHint;
-
-  /// Settings > Backup: button that opens the CSV export dialog. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Export CSV…'**
-  String get deskSetBackupCsvButton;
 
   /// Title of the system Save dialog when exporting the history backup.
   ///
@@ -17250,7 +16306,7 @@ abstract class AppLocalizations {
   /// Export history dialog: description under the title.
   ///
   /// In en, this message translates to:
-  /// **'A file with this wallet’s payment history, contacts, invoices and settings. It cannot restore the wallet on its own: restore from the recovery phrase first, then import this file.'**
+  /// **'A file with this wallet’s payment history, contacts, invoices and settings.'**
   String get deskSetBackupExportDesc;
 
   /// Export dialogs: title of the success block once the file is saved.
@@ -17439,16 +16495,16 @@ abstract class AppLocalizations {
   /// **'To'**
   String get deskSetBackupTo;
 
-  /// Export CSV dialog: summary line. {file} is the file name, shown in monospace. The columns named are in the file, whose headers stay English.
+  /// Export CSV dialog: summary line. {file} is the file name, shown in monospace. The columns are described in Help.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{1 payment} other{{count} payments}} · columns: date, type, status, amount, fee, counterparty, note, slate id, kernel, block height. File {file}.'**
+  /// **'{count, plural, one{1 payment} other{{count} payments}} · {file}'**
   String deskSetBackupCsvInfo(int count, String file);
 
-  /// Export CSV dialog: summary line while the date range is not valid, so there is no count. {file} is the file name.
+  /// Export CSV dialog: summary line while the payments are not counted yet. {file} is the file name, shown in monospace.
   ///
   /// In en, this message translates to:
-  /// **'– · columns: date, type, status, amount, fee, counterparty, note, slate id, kernel, block height. File {file}.'**
+  /// **'{file}'**
   String deskSetBackupCsvInfoNoCount(String file);
 
   /// Export CSV dialog: title of the warning notice.
@@ -17460,7 +16516,7 @@ abstract class AppLocalizations {
   /// Export CSV dialog: text of the warning notice.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; Export wallet data is for that.'**
+  /// **'Anyone with the file can read amounts, dates, addresses and notes.'**
   String get deskSetBackupNotEncryptedBody;
 
   /// Reminder on Overview when the history was never backed up. Count is the number of payments.
@@ -17544,7 +16600,7 @@ abstract class AppLocalizations {
   /// Existing blockchain data dialog: small note under the question.
   ///
   /// In en, this message translates to:
-  /// **'An older Epic Wallet that uses this folder may need to sync again after this. Coins are not affected.'**
+  /// **'An older Epic Wallet that uses this folder syncs again afterwards.'**
   String get deskSetDlgChainOlderWallet;
 
   /// Existing blockchain data dialog: button to ignore the old data and download anew.
@@ -17576,6 +16632,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The new password unlocks this wallet from now on; Remember on this computer is turned off.'**
   String get deskSetDlgPwDesc;
+
+  /// Description of the Change password dialog: the new password takes over, and the wallet is no longer remembered on this computer (the Remember switch turns off). Plain words, no switch name.
+  ///
+  /// In en, this message translates to:
+  /// **'From now on the new password unlocks this wallet, and this computer no longer remembers it.'**
+  String get deskSetDlgPwDescPlain;
 
   /// Change password dialog: label and screen reader name of the field.
   ///
@@ -17658,7 +16720,7 @@ abstract class AppLocalizations {
   /// Remove wallet dialog: shown for a locked wallet. "Settings › This wallet" is a menu path.
   ///
   /// In en, this message translates to:
-  /// **'To delete its files as well, unlock this wallet and use Delete wallet under Settings › This wallet.'**
+  /// **'To delete its files as well, unlock this wallet and use Delete wallet under Settings › This wallet.'**
   String get deskSetDlgRemoveUnlockHint;
 
   /// Remove wallet dialog: link that locks the open wallet and opens Unlock with this wallet selected.
@@ -17840,24 +16902,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Syncing'**
   String get deskSetFrameNodeSyncing;
-
-  /// Status word while connecting to a node or to Epicbox.
-  ///
-  /// In en, this message translates to:
-  /// **'Connecting…'**
-  String get deskSetFrameConnecting;
-
-  /// Status word of the Epicbox listener that waits for incoming payments.
-  ///
-  /// In en, this message translates to:
-  /// **'Listening'**
-  String get deskSetFrameListening;
-
-  /// Status word with its response time, e.g. "On · 84 ms". {word} is a status word, {ms} milliseconds.
-  ///
-  /// In en, this message translates to:
-  /// **'{word} · {ms} ms'**
-  String deskSetFrameHealthLatency(String word, int ms);
 
   /// Time since an event that never happened. Lowercase, part of a line.
   ///
@@ -18135,16 +17179,16 @@ abstract class AppLocalizations {
   /// **'The node makes no progress.'**
   String get deskSetLnodeNoProgress;
 
-  /// Local node panel: notice text when the sync stalled.
+  /// Stalled local node notice: one verb with the header's Start button.
   ///
   /// In en, this message translates to:
-  /// **'Restart, or check the node log.'**
+  /// **'Start the node again, or check the node log.'**
   String get deskSetLnodeNoProgressText;
 
   /// Local node panel: notice title when the node cannot open its port.
   ///
   /// In en, this message translates to:
-  /// **'Port {port} is used by another program.'**
+  /// **'Port {port} is in use by another program.'**
   String deskSetLnodePortInUse(String port);
 
   /// Local node panel: notice text when the port is in use. "Node server" is a row title in Settings > Node.
@@ -18366,7 +17410,7 @@ abstract class AppLocalizations {
   /// Fallback question dialog: small note. "Settings › Node › While syncing" is a menu path.
   ///
   /// In en, this message translates to:
-  /// **'Asked once. The node and the choice can be changed under Settings › Node › While syncing.'**
+  /// **'Asked once. The node and the choice can be changed under Settings › Node › While syncing.'**
   String get deskSetLndAskNote;
 
   /// Fallback question dialog: button to wait instead of using a public node.
@@ -18432,7 +17476,7 @@ abstract class AppLocalizations {
   /// Delete chain data dialog: asks to type a word, which is shown in monospace in place of {word}. The word itself is always the English "delete" and is not translated.
   ///
   /// In en, this message translates to:
-  /// **'Type {word} to confirm.'**
+  /// **'Type “{word}” to confirm'**
   String deskSetLndTypeToConfirm(String word);
 
   /// Screen reader label of the confirmation field in the Delete chain data dialog. {word} is the English word "delete".
@@ -18494,12 +17538,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Looking…'**
   String get deskSetLndLooking;
-
-  /// Reuse chain data dialog: choice title for using a found folder.
-  ///
-  /// In en, this message translates to:
-  /// **'Use it'**
-  String get deskSetLndUseIt;
 
   /// Reuse chain data dialog: when the folder last changed, e.g. "last written 2026-10-03". Lowercase.
   ///
@@ -18980,42 +18018,6 @@ abstract class AppLocalizations {
   /// **'Status from {site}; latency measured from this computer.'**
   String deskSetNodeListNote(String site);
 
-  /// Dialog title before the local node program starts.
-  ///
-  /// In en, this message translates to:
-  /// **'Start the local node?'**
-  String get deskSetNodeStartTitle;
-
-  /// Start the local node dialog: description under the title.
-  ///
-  /// In en, this message translates to:
-  /// **'A separate program syncs the Epic chain on this computer.'**
-  String get deskSetNodeStartDesc;
-
-  /// Start the local node dialog: first bullet.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloads the whole chain: several GB of disk space and bandwidth.'**
-  String get deskSetNodeStartLine1;
-
-  /// Start the local node dialog: second bullet. "Syncing" is the node status word.
-  ///
-  /// In en, this message translates to:
-  /// **'The first sync takes hours. Until it is done the node shows Syncing.'**
-  String get deskSetNodeStartLine2;
-
-  /// Start the local node dialog: third bullet.
-  ///
-  /// In en, this message translates to:
-  /// **'The firewall may ask to allow the node program.'**
-  String get deskSetNodeStartLine3;
-
-  /// Start the local node dialog: primary button.
-  ///
-  /// In en, this message translates to:
-  /// **'Start local node'**
-  String get deskSetNodeStartButton;
-
   /// Status of the local node in the node picker: not installed or never started.
   ///
   /// In en, this message translates to:
@@ -19145,7 +18147,7 @@ abstract class AppLocalizations {
   /// Settings > Recovery phrase: text under the page heading.
   ///
   /// In en, this message translates to:
-  /// **'Write the words on paper, in this order. Never type them into a website or a chat.'**
+  /// **'Write these words on paper, in order. They are the only way to restore this wallet.'**
   String get deskSetPhraseIntro;
 
   /// Settings > Recovery phrase: title of the panel with the hidden words and the password field.
@@ -19205,7 +18207,7 @@ abstract class AppLocalizations {
   /// Settings > Recovery phrase: text of the warning under the words.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with these words can take the EPIC. Check that nobody can see the screen.'**
+  /// **'Anyone with these words can take the coins. Check that nobody can see the screen.'**
   String get deskSetPhraseBackUpText;
 
   /// Toast title when turning Tor on failed. The error follows as text.
@@ -19307,7 +18309,7 @@ abstract class AppLocalizations {
   /// Settings > Privacy: hint under the status site switch.
   ///
   /// In en, this message translates to:
-  /// **'Shows which nodes and Epicbox servers are online. Only downloads a public list; nothing from the wallet is sent.'**
+  /// **'Shows which nodes and Epicbox servers are online, from a public list on status.btlabs.uk.'**
   String get deskSetPrivUseStatusHint;
 
   /// Toast title when turning a receiving method on failed. {method} is a method name such as Epicbox, HTTP or Tor.
@@ -19373,7 +18375,7 @@ abstract class AppLocalizations {
   /// Settings > Receiving: text of the Epicbox receiving row.
   ///
   /// In en, this message translates to:
-  /// **'Payments arrive via the Epicbox server, also while the wallet is closed.'**
+  /// **'The Epicbox server holds payments until the wallet opens.'**
   String get deskSetRecvEpicboxText;
 
   /// Settings > Receiving: row title, picker label and screen reader name for the Epicbox server.
@@ -19436,41 +18438,11 @@ abstract class AppLocalizations {
   /// **'Port must be 1 to 65535'**
   String get deskSetHttpPortError;
 
-  /// Settings > Receiving > HTTP: row title for who can send payments to the HTTP address.
-  ///
-  /// In en, this message translates to:
-  /// **'Reachable'**
-  String get deskSetHttpReachable;
-
-  /// Settings > Receiving > HTTP: hint under the Reachable row.
-  ///
-  /// In en, this message translates to:
-  /// **'Who can pay the HTTP address.'**
-  String get deskSetHttpReachableHint;
-
-  /// Settings > Receiving > HTTP: segment, only programs on this computer reach the address. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Local only'**
-  String get deskSetHttpLocalOnly;
-
-  /// Settings > Receiving > HTTP: segment, the address answers on the internet. Short.
-  ///
-  /// In en, this message translates to:
-  /// **'From the internet'**
-  String get deskSetHttpFromInternet;
-
   /// Tooltip and screen reader label of the help button that opens the internet guide.
   ///
   /// In en, this message translates to:
   /// **'Receive from the internet: how it works'**
   String get deskSetHttpGuideHelp;
-
-  /// Settings > Receiving > HTTP: note under the Reachable row when From the internet is chosen. {port} is a port number; http://<public IP>:{port} is an address template and stays in this form.
-  ///
-  /// In en, this message translates to:
-  /// **'Answers on all interfaces; the router must forward TCP {port} to this computer.'**
-  String deskSetHttpPublicNote(String port);
 
   /// Settings > Receiving > HTTP: row title for the port number.
   ///
@@ -19673,13 +18645,13 @@ abstract class AppLocalizations {
   /// Report a problem dialog: checkbox label.
   ///
   /// In en, this message translates to:
-  /// **'Attach logs (recommended)'**
+  /// **'Attach logs'**
   String get deskSetReportAttach;
 
   /// Report a problem dialog: small text under the Attach logs checkbox.
   ///
   /// In en, this message translates to:
-  /// **'The newest part of the app log, cleaned of phrases, passwords, addresses, IPs and home folders.'**
+  /// **'The newest part of the app log, without the recovery phrase, password and other secrets.'**
   String get deskSetReportAttachHint;
 
   /// Report a problem dialog: title of the collapsible list of what the report holds.
@@ -19733,14 +18705,8 @@ abstract class AppLocalizations {
   /// Settings > Recheck balance: text of the first row.
   ///
   /// In en, this message translates to:
-  /// **'Reads the chain again and rebuilds the balance. Use it when the balance looks wrong or outputs stay locked.'**
+  /// **'Checks the chain again for this wallet’s coins. Use it when the balance looks wrong.'**
   String get deskSetRescanText;
-
-  /// Settings > Recheck balance: button after a scan ended or failed.
-  ///
-  /// In en, this message translates to:
-  /// **'Start again'**
-  String get deskSetRescanStartAgain;
 
   /// Settings > Recheck balance: checkbox label.
   ///
@@ -19853,7 +18819,7 @@ abstract class AppLocalizations {
   /// Settings > Recheck balance: label of a count of outputs that became spendable again in the result card.
   ///
   /// In en, this message translates to:
-  /// **'Back to unspent'**
+  /// **'Unlocked again'**
   String get deskSetRescanRevived;
 
   /// Settings > Recheck balance: label of a count of unlocked outputs in the result card.
@@ -20072,10 +19038,10 @@ abstract class AppLocalizations {
   /// **'What running the node here means, and which node to use.'**
   String get deskSetupLocalLead;
 
-  /// Title of the setup step about the Epicbox server, which holds payments while this wallet is closed.
+  /// Title of the setup step about the Epicbox server (address for getting paid).
   ///
   /// In en, this message translates to:
-  /// **'Receive when offline'**
+  /// **'Epicbox'**
   String get deskSetupEpicboxTitle;
 
   /// Title of the setup's last step: a summary of the choices.
@@ -20153,7 +19119,7 @@ abstract class AppLocalizations {
   /// First paragraph of the setup's Epicbox step.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox delivers payments to the Epicbox address and holds them until the wallet is online.'**
+  /// **'The Epicbox server holds payments until the wallet opens.'**
   String get deskSetupEpicboxText;
 
   /// Second paragraph of the setup's Epicbox step: a privacy note.
@@ -20213,7 +19179,7 @@ abstract class AppLocalizations {
   /// Node type on the setup's summary: the Epic node that comes with the app, run on this computer.
   ///
   /// In en, this message translates to:
-  /// **'Local node, bundled'**
+  /// **'Local node'**
   String get deskSetupBundledNode;
 
   /// Row label on the setup's summary: which node the wallet uses while the local node syncs. Narrow label column.
@@ -20264,10 +19230,10 @@ abstract class AppLocalizations {
   /// **'Open-source software in this wallet, each under its own licence.'**
   String get deskSetAboutLicencesLead;
 
-  /// Settings › About › Licences: the app's own licence. Epic Cash Desktop, BT Labs, Apache-2.0 and GitHub are names: keep them.
+  /// Settings › About › Licences: the app's own licence. BT Wallet, BT Labs, Apache-2.0 and GitHub are names: keep them.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash Desktop by BT Labs: Apache-2.0.'**
+  /// **'BT Wallet by BT Labs: Apache-2.0.'**
   String get deskSetAboutLicenceApp;
 
   /// Toast title when a link could not be opened in the web browser; the link follows.
@@ -20282,23 +19248,17 @@ abstract class AppLocalizations {
   /// **'Open'**
   String get deskSetAboutOpen;
 
-  /// Settings › About: the app's version, e.g. 'Version  26.10.2 · core 0.1.0'. Two spaces before the value, as in the English.
+  /// About: the app version row as one sentence for a screen reader; the label and value are laid out as two columns.
   ///
   /// In en, this message translates to:
-  /// **'Version  {version}'**
+  /// **'Version {version}'**
   String deskSetAboutVersion(String version);
 
-  /// Settings › About: the version of the Epic node the wallet uses, or '-'. Two spaces before the value, as in the English.
+  /// About: the node version row as one sentence for a screen reader.
   ///
   /// In en, this message translates to:
-  /// **'Node  {version}'**
+  /// **'Node {version}'**
   String deskSetAboutNode(String version);
-
-  /// Settings › About: group head of the Epic Cash community links (Telegram, the website).
-  ///
-  /// In en, this message translates to:
-  /// **'Community'**
-  String get deskSetAboutCommunity;
 
   /// Settings › About: group head of the open-source licences.
   ///
@@ -20351,7 +19311,7 @@ abstract class AppLocalizations {
   /// Button: check for updates now.
   ///
   /// In en, this message translates to:
-  /// **'Check now'**
+  /// **'Check'**
   String get deskSetAboutCheckNow;
 
   /// Fills {ago} in deskSetAboutChecked: less than a minute ago. Lower case.
@@ -20651,7 +19611,7 @@ abstract class AppLocalizations {
   /// Desktop, Linux: what is missing and what to do. Names the keyring programs; Retry is the commonRetry button.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.'**
+  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.'**
   String get deskKeyringMissingText;
 
   /// Desktop, Linux, first screen: the system keyring exists but is locked.
@@ -20663,7 +19623,7 @@ abstract class AppLocalizations {
   /// Desktop, Linux: the keyring is locked. Retry is commonRetry; 'Unlock now' is deskKeyringUnlockNow.
   ///
   /// In en, this message translates to:
-  /// **'Epic Cash keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.'**
+  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.'**
   String get deskKeyringLockedText;
 
   /// Desktop, Linux, locked keyring: go on, and the system asks for the keyring's password.
@@ -20804,11 +19764,23 @@ abstract class AppLocalizations {
   /// **'{used} / {max} bytes'**
   String deskSendMessageBytes(int used, int max);
 
+  /// Counter beside the message field on Send and on a new invoice: how much of the limit the message uses (LEPIC counts bytes; no unit shown).
+  ///
+  /// In en, this message translates to:
+  /// **'{used} / {max}'**
+  String deskSendMessageCount(int used, int max);
+
   /// Error under the Message field on Send when the message is over the limit, in UTF-8 bytes.
   ///
   /// In en, this message translates to:
   /// **'The message is longer than {max} bytes. Shorten it.'**
   String deskSendMessageTooLong(int max);
+
+  /// Error under the message field on Send when the message is over the limit. No unit.
+  ///
+  /// In en, this message translates to:
+  /// **'The message is too long. Shorten it.'**
+  String get deskSendMessageTooLongPlain;
 
   /// Confirm dialog title before the recovery phrase is copied to the clipboard.
   ///
@@ -20831,7 +19803,7 @@ abstract class AppLocalizations {
   /// Hover card behind the info icon of the Strategy for sends row (its title is deskOutStrategyHelpTitle).
   ///
   /// In en, this message translates to:
-  /// **'Which outputs a send spends. Smallest spends the fewest small outputs and leaves the rest spendable; All spends everything and returns one output. Send can change it for one send under Advanced.'**
+  /// **'Which outputs a send spends. Smallest spends the smallest outputs that cover the amount; All spends every output and returns one.'**
   String get deskOutStrategyHint;
 
   /// Status of a finished payment the node refused: it is not on the network until it is broadcast again.
@@ -20846,10 +19818,10 @@ abstract class AppLocalizations {
   /// **'Stalled'**
   String get txStatusStalled;
 
-  /// Explanation under the status of a stalled invoice payment; Send again is a button below.
+  /// Explanation under the status of a stalled invoice payment: the other side has not posted it. There is no button below.
   ///
   /// In en, this message translates to:
-  /// **'Stalled, not delivered. Your payment has not reached the network yet. Send it again.'**
+  /// **'The other side has not posted this payment yet.'**
   String get txDetailsStalledBody;
 
   /// Explanation under the status of an HTTP or Tor payment that was not delivered (the recipient's wallet did not answer).
@@ -20936,12 +19908,6 @@ abstract class AppLocalizations {
   /// **'Label'**
   String get deskTxLabelField;
 
-  /// Tooltip on the label pen: what a label is.
-  ///
-  /// In en, this message translates to:
-  /// **'A name for this payment, for you. Shown in Activity and exports.'**
-  String get deskTxLabelTip;
-
   /// Toast title after a label was added.
   ///
   /// In en, this message translates to:
@@ -21005,7 +19971,7 @@ abstract class AppLocalizations {
   /// Tooltip on the From field of the details dialog.
   ///
   /// In en, this message translates to:
-  /// **'Who paid, for your records. Not verified and never used for payment proofs.'**
+  /// **'Who paid, for your records. Not verified.'**
   String get deskTxDetailsFromTip;
 
   /// Placeholder of the From field in the details dialog.
@@ -21089,7 +20055,7 @@ abstract class AppLocalizations {
   /// Description of the Details differ dialog; n payments.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, one{The file has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The file has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
+  /// **'{n, plural, =1{The file has different details for 1 payment. Yours are kept unless you pick the file’s.} other{The file has different details for {n} payments. Yours are kept unless you pick the file’s.}}'**
   String deskHistConflictLead(int n);
 
   /// Choice card in the Details differ dialog: the value typed here.
@@ -21185,7 +20151,7 @@ abstract class AppLocalizations {
   /// Description of the Details differ dialog when the old wallet's history (epic-wallet) has other values than ones the user typed; n payments.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, one{The old wallet’s history has other details for {n} payment you described. Yours are kept unless you choose otherwise.} other{The old wallet’s history has other details for {n} payments you described. Yours are kept unless you choose otherwise.}}'**
+  /// **'{n, plural, one{The old wallet’s history has different details for {n} payment. Yours are kept unless you pick the old wallet’s.} other{The old wallet’s history has different details for {n} payments. Yours are kept unless you pick the old wallet’s.}}'**
   String deskHistConflictLeadOldWallet(int n);
 
   /// Choice card in the Details differ dialog: the value in the old wallet's history.
@@ -21200,23 +20166,11 @@ abstract class AppLocalizations {
   /// **'Apply'**
   String get deskHistConflictApply;
 
-  /// Body of the payment proof dialog when the payment has no proof to show.
-  ///
-  /// In en, this message translates to:
-  /// **'No payment proof for this payment.'**
-  String get deskTxProofNone;
-
-  /// Sidebar notice, first line: a newer Epic Cash Desktop is out (the version is on the line under it).
+  /// Sidebar notice, first line: a newer BT Wallet is out (the version is on the line under it).
   ///
   /// In en, this message translates to:
   /// **'Update available'**
   String get deskUpdAvailable;
-
-  /// Narrow sidebar: tooltip and screen-reader name of the update icon.
-  ///
-  /// In en, this message translates to:
-  /// **'Update available · {version}'**
-  String deskUpdNotice(String version);
 
   /// Button and tooltip: download the newer version inside the app (it is installed after a restart).
   ///
@@ -21314,12 +20268,6 @@ abstract class AppLocalizations {
   /// **'Advanced'**
   String get advTitle;
 
-  /// State line of the Advanced hub row when nothing is switched on.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get advStateOff;
-
   /// First line of the Advanced page.
   ///
   /// In en, this message translates to:
@@ -21337,12 +20285,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network'**
   String get advNetworkHeader;
-
-  /// Info sheet behind the Network header on the Advanced page.
-  ///
-  /// In en, this message translates to:
-  /// **'How the wallet reaches the network. Standard connects directly; Tor can be turned on in Privacy & network. Tor only never connects directly: without Tor the wallet stays offline and says so on Home. Offline stays on this phone and your local network: QR Payment and File Transfer still work over the node in use; with a node on your network you can also send to local addresses and the balance refreshes.'**
-  String get advNetworkHint;
 
   /// Advanced switch: the Outputs page.
   ///
@@ -21377,7 +20319,7 @@ abstract class AppLocalizations {
   /// Info sheet of the Send options switch.
   ///
   /// In en, this message translates to:
-  /// **'Shows Strategy for sends and Split change in Settings › Transactions: which outputs a send spends, and whether its change is split. Stays visible while either is not at its default.'**
+  /// **'Shows Strategy for sends and Split change in Settings › Transactions: which outputs a send spends, and whether its change is split. Stays visible while either is not at its default.'**
   String get advSendOptionsHint;
 
   /// Advanced switch: hosts, latency, version, height.
@@ -21404,17 +20346,11 @@ abstract class AppLocalizations {
   /// **'Lets Recheck balance start from a block height or a date instead of the first block. Faster, and the only way to skip early history. Restore always offers the choice.'**
   String get advRecheckHeightHint;
 
-  /// Network mode: direct connections.
+  /// Settings › Advanced › Network: the mode that connects directly (the default). Also the mode's name in the mode mark and in notes.
   ///
   /// In en, this message translates to:
-  /// **'Standard'**
+  /// **'Normal'**
   String get advModeStandard;
-
-  /// One line under the Standard network mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Connects directly. Tor can be turned on in Privacy & network.'**
-  String get advModeStandardLine;
 
   /// Network mode: Tor or nothing.
   ///
@@ -21422,29 +20358,11 @@ abstract class AppLocalizations {
   /// **'Tor only'**
   String get advModeTorOnly;
 
-  /// One line under the Tor only network mode.
+  /// Settings › Advanced › Network, the line under Tor only.
   ///
   /// In en, this message translates to:
-  /// **'Every connection goes through Tor. Without Tor, the wallet stays offline.'**
+  /// **'Every connection goes through Tor. Until Tor is ready, nothing connects.'**
   String get advModeTorOnlyLine;
-
-  /// Network mode: no network.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get advModeOffline;
-
-  /// One line under the Offline network mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Only this phone and the local network. QR Payment and File Transfer still work; the rest waits.'**
-  String get advModeOfflineLine;
-
-  /// Note under the network choice while Offline is selected.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline pauses Epicbox, Tor and status checks. QR Payment and File Transfer still work: they use the node in use to read the chain and post, a public one too. With a node on your local network, Recheck balance and Link sends to local addresses work as well. The node’s own peers are the node’s setting.'**
-  String get advOfflineNote;
 
   /// Row at the end of the Advanced page: turns every visibility switch off. The network mode stays.
   ///
@@ -21452,22 +20370,10 @@ abstract class AppLocalizations {
   /// **'Hide everything again'**
   String get advReset;
 
-  /// Home status line while the Offline network mode is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get advHomeOffline;
-
-  /// Home status line while Tor only is on and Tor is not connected yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only · waiting for Tor'**
-  String get advHomeTorOnlyWaiting;
-
   /// Advanced switch (desktop): run a node on this computer.
   ///
   /// In en, this message translates to:
-  /// **'Built-in node'**
+  /// **'Local node'**
   String get advBuiltInNode;
 
   /// Advanced switch (desktop): logs and diagnostics.
@@ -21481,12 +20387,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Advanced'**
   String get deskSetFrameAdvanced;
-
-  /// First line of Settings › Advanced.
-  ///
-  /// In en, this message translates to:
-  /// **'Each switch shows one more part of the wallet, where it belongs.'**
-  String get deskSetAdvIntro;
 
   /// Title of the group of visibility switches on Settings › Advanced.
   ///
@@ -21515,7 +20415,7 @@ abstract class AppLocalizations {
   /// Hover card of the Technical details switch on the Advanced page.
   ///
   /// In en, this message translates to:
-  /// **'Shows the Technical details fold on every transaction: slate ID, kernel, block height, the core’s status and type, and the payment proof. Without it, a More link on a transaction shows them once. In Invoices, shows the Advanced folds.'**
+  /// **'Shows the Technical details fold on every transaction: kernel, slate ID, commitments and block height. Without it, a More link on a transaction shows them once. In Invoices, shows the Advanced folds.'**
   String get deskSetAdvTechnicalHint;
 
   /// Advanced switch: the Advanced fold on Send.
@@ -21557,7 +20457,7 @@ abstract class AppLocalizations {
   /// Advanced switch: the node on this computer.
   ///
   /// In en, this message translates to:
-  /// **'Built-in node'**
+  /// **'Local node'**
   String get deskSetAdvBuiltInNode;
 
   /// Hover card of the Built-in node switch.
@@ -21575,7 +20475,7 @@ abstract class AppLocalizations {
   /// Hover card of the Logs switch.
   ///
   /// In en, this message translates to:
-  /// **'Shows the Logs group under Help: open the log folder, clear the logs. Report a problem attaches the log either way.'**
+  /// **'Shows the Logs group under Files & logs: open the log folder, clear the logs. Report a problem attaches the log either way.'**
   String get deskSetAdvLogsHint;
 
   /// Title of the network mode group on Settings › Advanced.
@@ -21584,59 +20484,11 @@ abstract class AppLocalizations {
   /// **'Network'**
   String get deskSetAdvNetwork;
 
-  /// Hover card of the Network group on the Advanced page: what the three network modes do.
-  ///
-  /// In en, this message translates to:
-  /// **'How the wallet reaches the network. Standard connects directly; Tor can be turned on under Privacy. Tor only never connects directly: without Tor the wallet stays offline and says so in the sidebar. Offline stays on this computer and your local network: File Transfer still works over the node in use; with a node here or on your network you can also send to local addresses and receive over Link, and the balance refreshes. The built-in node keeps running, as its own peers are the node’s setting.'**
-  String get deskSetAdvNetworkHint;
-
-  /// Network mode: direct connections.
-  ///
-  /// In en, this message translates to:
-  /// **'Standard'**
-  String get deskSetAdvModeStandard;
-
-  /// Text under the Standard mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Connects directly. Tor can be turned on under Privacy.'**
-  String get deskSetAdvModeStandardText;
-
-  /// Network mode: Tor or nothing.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only'**
-  String get deskSetAdvModeTorOnly;
-
   /// Text under the Tor only mode.
   ///
   /// In en, this message translates to:
-  /// **'Every connection goes through Tor. Without Tor, the wallet stays offline.'**
+  /// **'Every connection goes through Tor. Until Tor is ready, nothing connects.'**
   String get deskSetAdvModeTorOnlyText;
-
-  /// Network mode: no network.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get deskSetAdvModeOffline;
-
-  /// One-line description of the Offline network mode on the Advanced page.
-  ///
-  /// In en, this message translates to:
-  /// **'Only this computer and the local network; a local node keeps its own peers.'**
-  String get deskSetAdvModeOfflineText;
-
-  /// Note under the network choice while Tor only is selected.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only turns Link · HTTP receiving off: a plain address would reveal this computer.'**
-  String get deskSetAdvTorOnlyNote;
-
-  /// Note under the chosen Offline mode on the Advanced page.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox, Tor and status checks pause. File Transfer still works over the node in use, a public one too. With a node on this computer or your network, Recheck balance and Link sends to local addresses work as well.'**
-  String get deskSetAdvOfflineNote;
 
   /// Tag on a Tor mode when the build has no tor.
   ///
@@ -21656,47 +20508,35 @@ abstract class AppLocalizations {
   /// **'{n, plural, =1{1 switch on} other{{n} switches on}}'**
   String deskSetAdvOn(int n);
 
-  /// Sidebar status row while the Offline network mode is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get deskShellOffline;
-
-  /// Sidebar status row while Tor only is on and Tor is not connected yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only · waiting for Tor'**
-  String get deskShellTorOnlyWaiting;
-
   /// Settings › Account › Security: the hint of the Auto-lock row (a minutes choice and an on/off switch).
   ///
   /// In en, this message translates to:
-  /// **'Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it.'**
+  /// **'Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it. All wallets.'**
   String get deskSetAcctAutoLockHint;
 
-  /// Why a network action is disabled while the Offline network mode is on. Tapping it opens the Advanced page.
+  /// Line under the Tor switch (and on a tap of it) while Undercover (Tor only) keeps the switch on and locked. Undercover is the name of the Tor only setting on the level page.
   ///
   /// In en, this message translates to:
-  /// **'Offline is on in Advanced.'**
-  String get netBlockOffline;
+  /// **'Undercover keeps Tor on.'**
+  String get torUndercoverKeepsOn;
 
-  /// Line under the Tor switch while the Tor only network mode locks it on.
+  /// Settings › Network & privacy: line under the Tor switch while the network mode Tor only keeps it on and locked.
   ///
   /// In en, this message translates to:
-  /// **'Tor only is on in Advanced.'**
-  String get netBlockTorOnly;
+  /// **'On in Tor only.'**
+  String get torLockedTorOnly;
 
-  /// Why a network action is disabled while Tor only is on and Tor is not connected yet.
+  /// Small link next to the Undercover line under the Tor switch; opens the level page where Undercover is turned on or off.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for Tor.'**
-  String get netBlockWaitingForTor;
+  /// **'Change Undercover'**
+  String get torUndercoverChange;
 
-  /// Line on Receive's Epicbox and Link tabs while the Offline network mode is on; the address is still shown to hand out.
+  /// Action of the short notice shown on a tap of the locked Tor switch in Undercover; opens the level page where Undercover is changed. Keep it one short word: the notice has little room.
   ///
   /// In en, this message translates to:
-  /// **'Cannot receive this way while Offline is on.'**
-  String get receiveOfflineLine;
+  /// **'Change'**
+  String get torUndercoverChangeShort;
 
   /// Small text link on a payment's details that shows the technical rows for this view only, when Technical details is off in Advanced.
   ///
@@ -21710,17 +20550,11 @@ abstract class AppLocalizations {
   /// **'Start from a date or height'**
   String get restoreStartFromLink;
 
-  /// Tooltip and screen reader hint of Home's Offline status.
+  /// Link on Restore that opens the choice of where the scan starts: a month or a block height.
   ///
   /// In en, this message translates to:
-  /// **'Offline is on in Advanced. The balance is the last one seen.'**
-  String get homeOfflineDetail;
-
-  /// Tooltip and screen reader hint of Home's Waiting for Tor status.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only is on in Advanced. Waiting for Tor to connect.'**
-  String get homeWaitingTorDetail;
+  /// **'Start from a month or height'**
+  String get restoreStartFromMonthLink;
 
   /// Recheck balance dialog text while Recheck from a height is off in Advanced: no start choice, the whole chain is scanned.
   ///
@@ -21752,10 +20586,10 @@ abstract class AppLocalizations {
   /// **'Switch to {host}?'**
   String slSwitchTitle(String host);
 
-  /// One line under that title: switching Epicbox will change the address senders pay to (future: the switch has not happened yet).
+  /// Neutral line shown where the user chooses another Epicbox server, and in the confirm before a switch: switching gives a new address. Conditional, not a warning; nothing has changed yet.
   ///
   /// In en, this message translates to:
-  /// **'Your Epicbox address will change. Share the new one.'**
+  /// **'Switching gives you a new Epicbox address.'**
   String get slSwitchBody;
 
   /// Button that confirms the Epicbox switch, and the action beside the Added foot line of the Node and Epicbox lists. Short.
@@ -21830,28 +20664,10 @@ abstract class AppLocalizations {
   /// **'In use. Switch first.'**
   String get slInUseSwitchFirst;
 
-  /// Button at the end of the list while a public server is removed.
+  /// Neutral secondary-text line under the Epicbox list/field, where the user chooses another server: switching gives a new address. Never a warning; the after-switch notices say Share the new one.
   ///
   /// In en, this message translates to:
-  /// **'Restore removed servers'**
-  String get slRestore;
-
-  /// Beside Restore removed servers: how many public servers are removed.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} removed} other{{count} removed}}'**
-  String slRemovedCount(int count);
-
-  /// Foot line after Restore removed servers.
-  ///
-  /// In en, this message translates to:
-  /// **'Removed servers restored.'**
-  String get slRestored;
-
-  /// Warning card always shown under the Epicbox field: a general rule (changing the server changes the address), not something happening now.
-  ///
-  /// In en, this message translates to:
-  /// **'Changing the server changes your Epicbox address. Share the new one.'**
+  /// **'Switching gives you a new Epicbox address.'**
   String get slRelayWarning;
 
   /// Under the field when Add is tapped on text that is no server address. "host" and "host:port" are literal forms; keep them as they are.
@@ -21881,7 +20697,7 @@ abstract class AppLocalizations {
   /// A row's health when the status site has nothing on the server.
   ///
   /// In en, this message translates to:
-  /// **'Health unknown'**
+  /// **'Status unknown'**
   String get deskSlHealthUnknown;
 
   /// Under the Node list's field: the typed node did not answer its test, so it was not added.
@@ -21926,12 +20742,6 @@ abstract class AppLocalizations {
   /// **'Pick one, or type to filter the list or add a server.'**
   String get deskSlHelpChoose;
 
-  /// Small link on the Restore password step that opens an optional field for the block the check starts from.
-  ///
-  /// In en, this message translates to:
-  /// **'Start from a block height'**
-  String get deskOnbRestoreFromLink;
-
   /// The same link while the field is open: closes it and checks the whole chain again.
   ///
   /// In en, this message translates to:
@@ -21962,23 +20772,11 @@ abstract class AppLocalizations {
   /// **'Use digits only, or leave it empty.'**
   String get deskOnbRestoreFromInvalid;
 
-  /// Why a network action is disabled while the Offline network mode is on (Settings › Advanced). One short line, shown beside or under the disabled control.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline is on in Advanced.'**
-  String get deskNetOfflineReason;
-
   /// Why a network action is disabled in Tor only mode while Tor is not connected yet. One short line.
   ///
   /// In en, this message translates to:
   /// **'Waiting for Tor. Tor only is on in Advanced.'**
   String get deskNetWaitingTorReason;
-
-  /// Line under the Tor switch in Settings › Privacy while the Tor only network mode keeps the switch on and locked.
-  ///
-  /// In en, this message translates to:
-  /// **'Tor only is on in Advanced.'**
-  String get deskNetTorOnlyLine;
 
   /// Link or small button that opens Settings › Advanced, next to a line that names the network mode.
   ///
@@ -21992,29 +20790,11 @@ abstract class AppLocalizations {
   /// **'File Transfer still works.'**
   String get deskNetSendFileHint;
 
-  /// Text of the notice on Receive while Offline mode is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Your address stays the same. Nothing can arrive while Offline is on.'**
-  String get deskNetRecvOfflineText;
-
   /// Text of the notice on Receive in Tor only mode while Tor is not connected yet.
   ///
   /// In en, this message translates to:
   /// **'Receiving starts when Tor is connected. File Transfer still works.'**
   String get deskNetRecvWaitTorText;
-
-  /// Detail of the Epicbox state line on Receive while Offline mode is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Receiving paused'**
-  String get deskNetCantReceive;
-
-  /// Word on a sidebar status row (Node, Epicbox, Tor) and the mark on the Overview balance while Offline mode is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get deskRailOffline;
 
   /// Title of the Settings › Advanced step of the first-run tour.
   ///
@@ -22046,24 +20826,6 @@ abstract class AppLocalizations {
   /// **'Transactions'**
   String get settingsSectionTransactions;
 
-  /// Settings hub, state line of the Transactions row: the payment methods.
-  ///
-  /// In en, this message translates to:
-  /// **'Methods'**
-  String get settingsHubMethods;
-
-  /// Settings hub, state line of the Transactions row: the method Send starts on.
-  ///
-  /// In en, this message translates to:
-  /// **'Default method'**
-  String get settingsHubDefault;
-
-  /// Settings hub, state line of the Transactions row: the send strategy and Split change; named only while Advanced › Send options is on.
-  ///
-  /// In en, this message translates to:
-  /// **'Send defaults'**
-  String get settingsHubSendDefaults;
-
   /// Header on Settings › Transactions above the three payment methods.
   ///
   /// In en, this message translates to:
@@ -22082,11 +20844,23 @@ abstract class AppLocalizations {
   /// **'Link · Tor pays straight to a wallet at an onion address and gives this phone a Tor address to be paid at. Both wallets must be open. Needs Tor: the Tor switch under Privacy & network routes the wallet’s connections through Tor; this switch only turns the address on. Adds Link · Tor to Send and Receive.'**
   String get txLinkTorHint;
 
+  /// Info text of the Link · Tor switch on Settings › Transactions. Names the page with the Tor switch (Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'Link · Tor pays straight to a wallet at an onion address and gives this phone a Tor address to be paid at. Both wallets must be open. Needs Tor: the Tor switch under Network & privacy routes the wallet’s connections through Tor; this switch only turns the address on. Adds Link · Tor to Send and Receive.'**
+  String get txLinkTorHintNet;
+
   /// Line under the Link › Tor row on Settings › Transactions while that switch is on and Tor (Privacy & network) is off. A tap opens Privacy & network.
   ///
   /// In en, this message translates to:
   /// **'Needs Tor. Turn it on under Privacy & network.'**
   String get txLinkTorNeedsTor;
+
+  /// Line under the Link › Tor row on Settings › Transactions while that switch is on and Tor is off. A tap opens Settings › Network & privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Tor. Turn it on under Network & privacy.'**
+  String get txLinkTorNeedsTorNet;
 
   /// Notice when the last payment method that is on is switched off: the switch stays on. Phone and desktop.
   ///
@@ -22099,18 +20873,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Epicbox pays through a server, so the other wallet does not have to be open. Off, the wallet connects to no server: no Epicbox payments or invoices. The other methods still work.'**
   String get txEpicboxHint;
-
-  /// One line under the Link switch on Settings › Transactions.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay web and onion addresses; get paid straight from other wallets.'**
-  String get txDirectLine;
-
-  /// Info sheet text of the Link switch on Settings › Transactions.
-  ///
-  /// In en, this message translates to:
-  /// **'Link pays straight to the other wallet at a web or onion address, and lets this phone be paid the same way. Both wallets must be open. HTTP works on this Wi-Fi network; Tor needs Tor. Adds Link to Send and Receive.'**
-  String get txDirectHint;
 
   /// Info sheet text of the File switch on Settings › Transactions.
   ///
@@ -22133,7 +20895,7 @@ abstract class AppLocalizations {
   /// Row on the Outputs page that opens Settings › Transactions, where Strategy for sends and Split change now are.
   ///
   /// In en, this message translates to:
-  /// **'Send defaults are in Settings › Transactions'**
+  /// **'Send defaults are in Settings › Transactions'**
   String get outputsDefaultsMoved;
 
   /// Switch on the Advanced page, under the network modes: on by default.
@@ -22199,7 +20961,7 @@ abstract class AppLocalizations {
   /// Quiet note under the Confirmations row while the count is below the default. Factual, no alarm.
   ///
   /// In en, this message translates to:
-  /// **'Fewer confirmations are faster but give less protection against chain reorganisations.'**
+  /// **'Fewer confirmations are faster but less safe.'**
   String get advConfirmationsLowNote;
 
   /// Notice when the node in use stopped answering and the wallet moved to the next working node of the list for this session. host: the new node's address.
@@ -22238,12 +21000,6 @@ abstract class AppLocalizations {
   /// **'Instead of {host}'**
   String deskNodeFailoverInsteadOf(String host);
 
-  /// Why a Link send was refused in the Offline network mode: the address is not on this device or the local network.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline: only local addresses.'**
-  String get netOfflineOnlyLocal;
-
   /// Line on Send in the Offline mode when the local node in use has no peers.
   ///
   /// In en, this message translates to:
@@ -22265,13 +21021,13 @@ abstract class AppLocalizations {
   /// Reason line under a disabled Epicbox action (Send, Receive, the listener, invoices) while the Epicbox switch on Settings › Transactions is off. Phone and desktop.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox is off in Settings › Transactions.'**
+  /// **'Epicbox is off in Settings › Transactions.'**
   String get netBlockEpicboxOff;
 
   /// Reason line under a disabled action by a payment method whose switch on Settings › Transactions is off. {method} is the method's full name (Link · HTTP, Link · Tor, Direct · QR Payment, Direct · File Transfer). Phone and desktop.
   ///
   /// In en, this message translates to:
-  /// **'{method} is off in Settings › Transactions.'**
+  /// **'{method} is off in Settings › Transactions.'**
   String netBlockMethodOff(String method);
 
   /// Title of the confirm shown when Epicbox is turned off while a payment still waits for its reply over Epicbox.
@@ -22319,7 +21075,7 @@ abstract class AppLocalizations {
   /// Receive, empty state body under receiveNoMethods.
   ///
   /// In en, this message translates to:
-  /// **'Turn one on in Settings › Transactions.'**
+  /// **'Turn one on in Settings › Transactions.'**
   String get receiveNoMethodsBody;
 
   /// Receive, empty state button that opens Settings › Transactions.
@@ -22327,12 +21083,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Settings'**
   String get receiveNoMethodsButton;
-
-  /// Why a Link send was refused in the Offline network mode: the address is not on this computer or the local network.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline: only local addresses.'**
-  String get deskErrOfflineOnlyLocal;
 
   /// Notice on Send in the Offline mode when the local node in use has no peers.
   ///
@@ -22343,13 +21093,13 @@ abstract class AppLocalizations {
   /// One line on Outputs, under the management cards, shown while Advanced › Send options is on: where the defaults for sends went.
   ///
   /// In en, this message translates to:
-  /// **'The strategy and Split change for sends are set in Settings › Transactions.'**
+  /// **'The strategy and Split change for sends are set in Settings › Payments.'**
   String get deskOutDefaultsMoved;
 
   /// Inline button after deskOutDefaultsMoved: opens Settings › Transactions.
   ///
   /// In en, this message translates to:
-  /// **'Open Transactions'**
+  /// **'Open Payments'**
   String get deskOutDefaultsOpen;
 
   /// Settings sidebar entry and page name for how payments are made: the methods, what Send starts on, receiving. Narrow (about 200 px).
@@ -22358,35 +21108,29 @@ abstract class AppLocalizations {
   /// **'Transactions'**
   String get deskSetFrameTransactions;
 
-  /// Title of the page’s first part on Settings › Transactions: one group per family (Epicbox, Link, Direct) with a switch per method.
+  /// Payments: heading of the payment method switches.
   ///
   /// In en, this message translates to:
-  /// **'Payment methods'**
+  /// **'Methods'**
   String get deskSetTxMethods;
 
   /// Hover card behind the info icon of the Epicbox row on Settings › Transactions.
   ///
   /// In en, this message translates to:
-  /// **'Pay and get paid through an Epicbox server. Most payments go this way. Off, the wallet connects to no Epicbox server: no Epicbox payments or invoices. The other methods still work.'**
+  /// **'Pay and get paid through an Epicbox server. Most payments go this way. Off, the wallet connects to no Epicbox server: no Epicbox payments or invoices. The other methods still work. All wallets.'**
   String get deskSetTxEpicboxHint;
 
   /// Hover card behind the info icon of the Link › HTTP row (switch) on Settings › Transactions.
   ///
   /// In en, this message translates to:
-  /// **'Pay and get paid straight from wallet to wallet at a web address (http://host:{port}), with no server between. Works only while both wallets are open; off while Tor is on. Adds Link · HTTP to Send and its address to Receive.'**
+  /// **'Pay and get paid straight from wallet to wallet at a web address (http://host:{port}), with no server between. Works only while both wallets are open; off while Tor is on. Adds Link · HTTP to Send and its address to Receive. All wallets.'**
   String deskSetTxDirectHint(String port);
 
   /// Hover card behind the info icon of the File row (switch) on Settings › Transactions.
   ///
   /// In en, this message translates to:
-  /// **'Pay and get paid by handing over a transaction file, with no network needed. Adds File Transfer to Send and the file steps to Receive.'**
+  /// **'Pay and get paid by handing over a transaction file, with no network needed. Adds File Transfer to Send and the file steps to Receive. All wallets.'**
   String get deskSetTxFileHint;
-
-  /// Title of the group on Settings › Transactions with what the Send page starts on and, with Advanced › Send options on, its defaults.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get deskSetTxSend;
 
   /// Row title on Settings › Transactions: the payment method the Send page opens with. The control lists the methods that are on.
   ///
@@ -22397,7 +21141,7 @@ abstract class AppLocalizations {
   /// Hover card behind the info icon of the Send starts on row.
   ///
   /// In en, this message translates to:
-  /// **'The method the Send page opens with. You can still change it for one payment on Send.'**
+  /// **'The method the Send page opens with. You can still change it for one payment on Send. All wallets.'**
   String get deskSetTxStartHint;
 
   /// Title of the first panel on Send: the method selector comes first, then the recipient field.
@@ -22457,13 +21201,13 @@ abstract class AppLocalizations {
   /// Caption over the payee's name as written in a payment code (label). Not checked by anyone.
   ///
   /// In en, this message translates to:
-  /// **'Name given by the payee (not verified)'**
+  /// **'Name from the recipient (not verified)'**
   String get payeeNameLabel;
 
   /// Caption over the payee's note as written in a payment code (message). Not checked by anyone.
   ///
   /// In en, this message translates to:
-  /// **'Note from the payee (not verified)'**
+  /// **'Message from the recipient (not verified)'**
   String get payeeNoteLabel;
 
   /// Title of the info sheet on the payee block (name and note from a payment code).
@@ -22507,12 +21251,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Host'**
   String get sendDirectHost;
-
-  /// Send review: warning row for a Link · HTTP address over plain http to another device.
-  ///
-  /// In en, this message translates to:
-  /// **'Not encrypted (plain HTTP)'**
-  String get sendPlainHttpRow;
 
   /// Title of the sheet after a scan or link that read something other than an Epic address or payment code.
   ///
@@ -22598,10 +21336,10 @@ abstract class AppLocalizations {
   /// **'Finish the current payment first.'**
   String get linkFinishCurrentFirst;
 
-  /// Error under To on desktop Send when the pasted text is a part of an animated QR Payment code (ur:epic-slate/…), which only the phone app (Epic Cash Mobile) reads. 'QR Payment' is the method's name.
+  /// Error under To on desktop Send when the pasted text is a part of an animated QR Payment code (ur:epic-slate/…), which only the phone app (BT Wallet on a phone) reads. 'QR Payment' is the method's name.
   ///
   /// In en, this message translates to:
-  /// **'A QR Payment code. Scan it with Epic Cash Mobile.'**
+  /// **'A QR Payment code. Scan it with BT Wallet on a phone.'**
   String get deskSendToQrPayment;
 
   /// Description row of the Link · Tor group on Settings › Transactions.
@@ -22637,7 +21375,7 @@ abstract class AppLocalizations {
   /// Second line of the Link · Tor needs Tor notice on Receive. Buttons: Turn on Tor, Settings (opens Privacy).
   ///
   /// In en, this message translates to:
-  /// **'The Tor address works while Tor is on. Tor is Settings › Privacy’s switch; it routes the wallet’s connections through Tor.'**
+  /// **'The Tor address works while Tor is on. Tor is Settings › Privacy’s switch; it routes the wallet’s connections through Tor.'**
   String get deskRecvTorOffText;
 
   /// Title of the red notice on the setup's last step after Save failed on a first run. The notice has a button to continue without saving (deskSetupSkipSave).
@@ -22703,7 +21441,7 @@ abstract class AppLocalizations {
   /// Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides.
   ///
   /// In en, this message translates to:
-  /// **'Signed and returned. The sender reports it posted; it completes when confirmed.'**
+  /// **'The sender reports it posted this payment. It completes when the network confirms it.'**
   String get deskTxNowSenderPosted;
 
   /// Text of that notice when the text pasted into Send (not a file) is not a transaction.
@@ -22724,12 +21462,6 @@ abstract class AppLocalizations {
   /// **'Pair with {name}'**
   String pairWithName(String name);
 
-  /// Lead text on the Pair screen, phone and desktop. The only explanation on the screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair once with someone. Transaction files and invoices between the two wallets are then sealed: only those two can read them.'**
-  String get pairLead;
-
   /// Pair screen: first way in.
   ///
   /// In en, this message translates to:
@@ -22742,29 +21474,11 @@ abstract class AppLocalizations {
   /// **'Show your code and scan theirs'**
   String get pairInPersonHint;
 
-  /// Pair screen: second way in.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get pairOnline;
-
-  /// Subtitle of Online.
-  ///
-  /// In en, this message translates to:
-  /// **'Send an invite link, or read out pairing words'**
-  String get pairOnlineHint;
-
   /// Subtitle of Online while the wallet is Offline (the invite goes by hand, as with Epicbox off). Also the docked notice on the Pair page and on Pair online.
   ///
   /// In en, this message translates to:
   /// **'Offline. The invite and the answer travel by hand.'**
   String get pairOfflineHint;
-
-  /// Pair screen: third way in; also the title of that screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter link or words'**
-  String get pairEnter;
 
   /// Subtitle of Enter link or words.
   ///
@@ -22793,7 +21507,7 @@ abstract class AppLocalizations {
   /// Segment 1 of the in-person screen.
   ///
   /// In en, this message translates to:
-  /// **'Show my code'**
+  /// **'Show my invite'**
   String get pairShowMyCode;
 
   /// Segment 2 of the in-person screen.
@@ -22817,7 +21531,7 @@ abstract class AppLocalizations {
   /// Inside the camera view.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at their code'**
+  /// **'Scan their QR'**
   String get pairScanPrompt;
 
   /// Label of the name field on the in-person and online screens.
@@ -22841,7 +21555,7 @@ abstract class AppLocalizations {
   /// Notice body when camera permission is denied (cases file C-28).
   ///
   /// In en, this message translates to:
-  /// **'Allow the camera to scan, or use words instead.'**
+  /// **'Allow the camera to scan, or paste the invite.'**
   String get pairCameraDeniedBody;
 
   /// Button on the camera-denied notice.
@@ -22940,12 +21654,6 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get pairEnterTryAgain;
 
-  /// Small print under the desktop field.
-  ///
-  /// In en, this message translates to:
-  /// **'A pasted link or typed words do what a scan does on the phone.'**
-  String get pairEnterDesktopHint;
-
   /// Desktop Pair screen button: copies this wallet's in-person pairing link (its contact card inside, not a word the UI uses), for pairing face to face without a camera.
   ///
   /// In en, this message translates to:
@@ -22975,24 +21683,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paste the invite link, or type the five words'**
   String get pairEnterDesktopPlaceholder;
-
-  /// App bar of the online-invite screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair online'**
-  String get pairOnlineTitle;
-
-  /// Lead on Pair online.
-  ///
-  /// In en, this message translates to:
-  /// **'Send the invite over any channel you already use with them. Pairing finishes when their wallet opens it.'**
-  String get pairOnlineLead;
-
-  /// Lead on Pair online while Epicbox is off.
-  ///
-  /// In en, this message translates to:
-  /// **'Send the invite over any channel you already use with them. Their answer comes back the same way: paste it under Enter link or words.'**
-  String get pairOnlineLeadByHand;
 
   /// Label of the expiry segments.
   ///
@@ -23069,7 +21759,7 @@ abstract class AppLocalizations {
   /// EBadge (info) beside “Words”
   ///
   /// In en, this message translates to:
-  /// **'Automatic'**
+  /// **'Spoken'**
   String get pairWayAutomatic;
 
   /// Option 1 line (the one line where they choose)
@@ -23189,20 +21879,26 @@ abstract class AppLocalizations {
   /// The shared/copied invite message (replaces pairShareText). Plain text, no web address
   ///
   /// In en, this message translates to:
-  /// **'Pair with me in Epic Cash: {link}'**
+  /// **'Pair with me in BT Wallet: {link}'**
   String pairInviteMessage(String link);
 
   /// The shared/copied reply message
   ///
   /// In en, this message translates to:
-  /// **'My reply to your Epic Cash pairing: {link}'**
+  /// **'My reply to your BT Wallet pairing: {link}'**
   String pairReplyMessage(String link);
 
   /// The shared/copied finish message
   ///
   /// In en, this message translates to:
-  /// **'Finish our Epic Cash pairing: {link}'**
+  /// **'Finish our BT Wallet pairing: {link}'**
   String pairFinishMessage(String link);
+
+  /// The shared/copied finish message, impersonal (replaces pairFinishMessage)
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the BT Wallet pairing: {link}'**
+  String pairFinishLinkMessage(String link);
 
   /// Desktop primary button for all three messages (no share sheet on Linux/Windows)
   ///
@@ -23276,6 +21972,12 @@ abstract class AppLocalizations {
   /// **'Paste finish link'**
   String get pairPasteFinish;
 
+  /// Pair screen button: reads the clipboard once, on press, and opens the pairing link found there (an invite, a reply, a finish link or a code). Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste link'**
+  String get pairPasteLink;
+
   /// Inviter, step 3 title (opens by itself once the reply is in)
   ///
   /// In en, this message translates to:
@@ -23299,42 +22001,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Then check the words together.'**
   String get pairFinishThenCheck;
-
-  /// Title of the one-time offer (phone bottom sheet, desktop dialog)
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing link found'**
-  String get pairClipTitle;
-
-  /// Body for an invite (name read from the invite, shown as claimed)
-  ///
-  /// In en, this message translates to:
-  /// **'An invite from “{name}” is on the clipboard. Use it?'**
-  String pairClipInvite(String name);
-
-  /// Body for a reply (offered only while this wallet has an open invite)
-  ///
-  /// In en, this message translates to:
-  /// **'A reply to your invite is on the clipboard. Use it?'**
-  String get pairClipReply;
-
-  /// Body for a finish link (offered only while this wallet waits for one)
-  ///
-  /// In en, this message translates to:
-  /// **'The finish link for your pairing is on the clipboard. Use it?'**
-  String get pairClipFinish;
-
-  /// Body for a card link (desktop face to face; offered only on the Pair screen)
-  ///
-  /// In en, this message translates to:
-  /// **'A pairing code is on the clipboard. Use it?'**
-  String get pairClipCard;
-
-  /// Primary button of the offer (secondary: pairNotNow “Not now”)
-  ///
-  /// In en, this message translates to:
-  /// **'Use it'**
-  String get pairClipUse;
 
   /// Notice when a pasted/found reply or finish link belongs to a pairing that already finished (relay was faster)
   ///
@@ -23408,24 +22074,6 @@ abstract class AppLocalizations {
   /// **'Copy invite'**
   String get pairCopyInvite;
 
-  /// Secondary button on Pair online.
-  ///
-  /// In en, this message translates to:
-  /// **'Use words'**
-  String get pairUseWordsShort;
-
-  /// After sharing.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite sent'**
-  String get pairInviteSentTitle;
-
-  /// After sharing.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing finishes when {name}’s wallet opens it. You can leave this screen; the invite stays under Contacts › Pending invites.'**
-  String pairInviteSentBody(String name);
-
   /// Button and menu item.
   ///
   /// In en, this message translates to:
@@ -23498,12 +22146,6 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get pairNotNow;
 
-  /// Waiting screen title.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for {name}’s wallet…'**
-  String pairWaitingTitle(String name);
-
   /// Waiting screen body.
   ///
   /// In en, this message translates to:
@@ -23515,6 +22157,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send by hand'**
   String get pairSendByHand;
+
+  /// Joiner by message: the pairing has not finished over the relay after a short wait; the reply to send in the chat is offered as the fallback
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired yet?'**
+  String get pairReplyLateTitle;
+
+  /// Under pairReplyLateTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Your reply went to {name} over the Epicbox server. If their wallet is closed or can\'t reach one, send the reply in the chat instead.'**
+  String pairReplyLateBody(String name);
 
   /// Notice on the waiting screen (cases file).
   ///
@@ -23585,7 +22239,7 @@ abstract class AppLocalizations {
   /// Outcome body.
   ///
   /// In en, this message translates to:
-  /// **'Ask {name} for a new one.'**
+  /// **'Ask for a new one.'**
   String pairExpiredBody(String name);
 
   /// Outcome.
@@ -23603,7 +22257,7 @@ abstract class AppLocalizations {
   /// Outcome.
   ///
   /// In en, this message translates to:
-  /// **'{name} cancelled this invite'**
+  /// **'{name} cancelled this pairing'**
   String pairCancelledTitle(String name);
 
   /// Outcome body.
@@ -23651,7 +22305,7 @@ abstract class AppLocalizations {
   /// Notice when a paired contact removed the pairing on its side and said so: payments through the pairing no longer arrive.
   ///
   /// In en, this message translates to:
-  /// **'{name} removed the pairing. Payments through it no longer arrive.'**
+  /// **'{name} removed the pairing.'**
   String noticeUnpaired(String name);
 
   /// Badge on a pairing the other side removed (it said so). Nothing sent through it arrives.
@@ -23681,7 +22335,7 @@ abstract class AppLocalizations {
   /// Outcome for a newer invite, envelope or file.
   ///
   /// In en, this message translates to:
-  /// **'Update Epic Cash to open this'**
+  /// **'Update BT Wallet to open this'**
   String get pairNewerTitle;
 
   /// Outcome body.
@@ -23705,7 +22359,7 @@ abstract class AppLocalizations {
   /// Docked notice when a used invite gets a second answer; its action opens Pending invites.
   ///
   /// In en, this message translates to:
-  /// **'Someone else also answered {name}’s invite. See Pending invites.'**
+  /// **'Someone else also answered your invite'**
   String pairSecondReplyTitle(String name);
 
   /// Pending row subtitle for the second replier.
@@ -23717,13 +22371,13 @@ abstract class AppLocalizations {
   /// Screen and dialog title; also the Help topic and the contact-page action.
   ///
   /// In en, this message translates to:
-  /// **'Compare the check words'**
+  /// **'Check the words'**
   String get sasTitle;
 
   /// Lead of the check.
   ///
   /// In en, this message translates to:
-  /// **'{name}’s wallet shows the same four check words. Compare them on a call or in person.'**
+  /// **'{name}’s wallet shows the same four. Compare them.'**
   String sasLead(String name);
 
   /// Lead when pairing with a service that shows the words on its site.
@@ -23735,7 +22389,7 @@ abstract class AppLocalizations {
   /// Lead when re-checking from the contact page.
   ///
   /// In en, this message translates to:
-  /// **'{name}’s wallet shows these under {name} › Check the words. Compare them on a call or in person.'**
+  /// **'{name}’s wallet shows these under {name} › Check the words. Compare them on a call or in person.'**
   String sasLeadRecheck(String name);
 
   /// Primary button.
@@ -23783,7 +22437,7 @@ abstract class AppLocalizations {
   /// Dialog body (cases file).
   ///
   /// In en, this message translates to:
-  /// **'Someone may have changed the invite on the way. Nothing is kept. Pair again, in person or with a fresh invite.'**
+  /// **'The pairing ends on both sides and nothing sent through it is finished. Pair again with a fresh invite.'**
   String get sasNoMatchBody;
 
   /// Dialog action, red.
@@ -24122,12 +22776,6 @@ abstract class AppLocalizations {
   /// **'Paste a {type} address, or leave empty'**
   String addrDesktopThird(String type);
 
-  /// Desktop small print.
-  ///
-  /// In en, this message translates to:
-  /// **'One address per type.'**
-  String get addrDesktopRule;
-
   /// Screen title and the Contacts row.
   ///
   /// In en, this message translates to:
@@ -24193,12 +22841,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show invite'**
   String get pendingShowWords;
-
-  /// Desktop row button.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy link'**
-  String get pendingCopyLink;
 
   /// Screen title.
   ///
@@ -24368,12 +23010,6 @@ abstract class AppLocalizations {
   /// **'Confirmed'**
   String get reqTlConfirmed;
 
-  /// Timeline detail for a step that is late.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting {time}'**
-  String reqTlWaiting(String time);
-
   /// After 2 hours delivered but not posted.
   ///
   /// In en, this message translates to:
@@ -24421,12 +23057,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The coins are unlocked. Nothing was paid.'**
   String get reqWithdrewBody;
-
-  /// For an unpaid request; the row is removed.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} withdrew this invoice'**
-  String reqWithdrewUnpaid(String name);
 
   /// Docked notice on Review request when requests for the same amount from one contact arrive within 10 minutes.
   ///
@@ -24493,12 +23123,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paired contacts whose wallet pays invoices. Anyone else: save the invoice as a file.'**
   String get reqNewToHint;
-
-  /// Secondary button.
-  ///
-  /// In en, this message translates to:
-  /// **'Save as file'**
-  String get reqNewSaveFile;
 
   /// Primary button.
   ///
@@ -24653,7 +23277,7 @@ abstract class AppLocalizations {
   /// PairingReplied (inviter).
   ///
   /// In en, this message translates to:
-  /// **'{name} answered your invite. Verify together.'**
+  /// **'{name} answered. Verify together.'**
   String noticePairingReplied(String name);
 
   /// PairingConfirmed (invitee).
@@ -24665,19 +23289,19 @@ abstract class AppLocalizations {
   /// Docked notice for InvoiceFromContact; its action opens the request.
   ///
   /// In en, this message translates to:
-  /// **'{name} requests {amount} EPIC. Review under Invoices.'**
+  /// **'{name} requests {amount} EPIC.'**
   String noticeRequest(String name, String amount);
 
   /// Docked notice for WithdrawalFromContact.
   ///
   /// In en, this message translates to:
-  /// **'Received {amount} EPIC from {name}. Waiting for it to post.'**
+  /// **'Received {amount} EPIC from {name}.'**
   String noticeWithdrawal(String amount, String name);
 
   /// Docked notice for ContactKeysChanged; its action opens the contact.
   ///
   /// In en, this message translates to:
-  /// **'{name}’s keys changed. Verify again before paying.'**
+  /// **'{name}’s keys changed. Verify again.'**
   String noticeKeysChanged(String name);
 
   /// Docked notice when a re-pair is added to a contact but LEPIC refuses the key check (RFC 0002 7.8: one check per slot a day); the new pairing is used.
@@ -24689,13 +23313,13 @@ abstract class AppLocalizations {
   /// Docked notice for HomeRelayUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'{name}’s Epicbox server is not answering. Retrying.'**
+  /// **'Cannot reach {name}’s Epicbox server.'**
   String noticeRelayDown(String name);
 
   /// Docked notice when a contact withdrew a paid request.
   ///
   /// In en, this message translates to:
-  /// **'{name} withdrew the invoice. The coins are unlocked.'**
+  /// **'{name} withdrew the invoice. Coins unlocked.'**
   String noticeWithdrew(String name);
 
   /// Dialog on importing a backup whose pairings were used elsewhere (RFC 9.5).
@@ -24716,34 +23340,22 @@ abstract class AppLocalizations {
   /// **'Use them here'**
   String get restoreUseHere;
 
-  /// Import summary row readout.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} · on another device'**
-  String restorePairingsOnOtherDevice(int count);
-
-  /// After sharing an invite made for nobody in particular.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing finishes when their wallet opens it. You can leave this screen; the invite stays under Contacts › Pending invites.'**
-  String get pairInviteSentBodyAnyone;
-
   /// Outcome title for text that holds no pairing invite, answer or code (also a partial scan, cases C-28).
   ///
   /// In en, this message translates to:
-  /// **'This is not a pairing link'**
+  /// **'Not a pairing invite.'**
   String get pairInvalidLink;
 
   /// Outcome body for an unreadable pairing link.
   ///
   /// In en, this message translates to:
-  /// **'Check that the whole link was copied, or ask for a new one.'**
+  /// **'Check that the whole invite was copied, or ask for a new one.'**
   String get pairInvalidBody;
 
   /// Outcome body for a pairing link or card made on the other network; the title is scanWrongNetworkTitle.
   ///
   /// In en, this message translates to:
-  /// **'It was made by a wallet on the other network. Wallets pair only on the same network.'**
+  /// **'This invite is for another network.'**
   String get pairWrongNetworkBody;
 
   /// Outcome when the wallet scans or opens its own code or invite.
@@ -24977,7 +23589,7 @@ abstract class AppLocalizations {
   /// Docked warning when a contact went over the request cap.
   ///
   /// In en, this message translates to:
-  /// **'{name} sent too many invoices. Extra ones were dropped. Turn its invoices off if this keeps happening.'**
+  /// **'{name} sent too many invoices.'**
   String noticeTooMany(String name);
 
   /// Action of a pairing notice that opens its screen.
@@ -24998,30 +23610,6 @@ abstract class AppLocalizations {
   /// **'View'**
   String get noticeView;
 
-  /// Import summary row label.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairings'**
-  String get restorePairings;
-
-  /// Desktop Show my code panel lead.
-  ///
-  /// In en, this message translates to:
-  /// **'Let them scan this with their phone, or read them the pairing words.'**
-  String get pairingDesktopShowCodeLead;
-
-  /// Desktop Invite online panel lead.
-  ///
-  /// In en, this message translates to:
-  /// **'Send an invite over any channel you already use with them. Pairing finishes when their wallet opens it.'**
-  String get pairingDesktopInviteLead;
-
-  /// Desktop panel title.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite online'**
-  String get pairingInviteOnline;
-
   /// Result screens of the words check when the pairing has no address-book contact yet. The user chooses; nothing is matched on its own.
   ///
   /// In en, this message translates to:
@@ -25033,6 +23621,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save as a new contact'**
   String get pairSaveNewContact;
+
+  /// Title of the dialog when the contact the user picked for a pairing has an Epicbox address the pairing cannot confirm (a different one, or the pairing brought none): the pairing was not attached. Offers Save as a new contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added to {name}'**
+  String pairOtherAddressTitle(String name);
+
+  /// Text of that dialog, and a line on the contact page when an older pairing sits on such a contact. "Confirm": the pairing did not bring this address, so it cannot vouch for it.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has an Epicbox address this pairing can’t confirm.'**
+  String pairOtherAddressBody(String name);
+
+  /// The same refusal as one line, where no contact name is at hand (an error toast).
+  ///
+  /// In en, this message translates to:
+  /// **'This contact has an Epicbox address this pairing can’t confirm.'**
+  String get pairOtherAddress;
 
   /// First choice on the words-check result (and an orphan pairing's row) when an address-book contact has the name the pairing chose: attaches it there, which starts the key check of a re-pair. Offered, never done on its own.
   ///
@@ -25088,12 +23694,6 @@ abstract class AppLocalizations {
   /// **'Not in contacts'**
   String get pairNotInContacts;
 
-  /// Action on a pairing whose contact was deleted: saves a new contact with its address.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to contacts'**
-  String get pairAddToContacts;
-
   /// Help section title.
   ///
   /// In en, this message translates to:
@@ -25121,7 +23721,7 @@ abstract class AppLocalizations {
   /// Topic 1.
   ///
   /// In en, this message translates to:
-  /// **'Pairing links two wallets once: in person by scanning each other’s code, or online with an invite link or five pairing words. Each wallet keeps a key made for that one contact; nothing about it is shared with the Epicbox server.'**
+  /// **'Pairing links two wallets once: with a request to a contact you have paid over Epicbox, or with your invite, scanned as a QR or opened as a link. Each wallet keeps a key made for that one contact; nothing is shared with anyone else.'**
   String get helpPairWhatP1;
 
   /// Topic 1.
@@ -25139,19 +23739,19 @@ abstract class AppLocalizations {
   /// Topic 1 step.
   ///
   /// In en, this message translates to:
-  /// **'Choose a way: Spoken, Invite by message or In person.'**
+  /// **'Pair with a contact, or show your invite and let them scan it.'**
   String get helpPairWhatStep2;
 
   /// Topic 1 step.
   ///
   /// In en, this message translates to:
-  /// **'Verify together, then **They match**.'**
+  /// **'Check the words together (not needed after a request), then **They match**.'**
   String get helpPairWhatStep3;
 
   /// Topic 1.
   ///
   /// In en, this message translates to:
-  /// **'Pairing needs Epic Cash on both sides. A contact that is not paired still gets ordinary transaction files and Epicbox payments.'**
+  /// **'Pairing needs BT Wallet on both sides. A contact that is not paired still gets ordinary transaction files and Epicbox payments.'**
   String get helpPairWhatP3;
 
   /// Topic 2 title.
@@ -25310,47 +23910,17 @@ abstract class AppLocalizations {
   /// **'Enter the name they will see, and your code appears here.'**
   String get pairNameForCode;
 
-  /// Stands for the name in the preview of the invite text until the user types the name they will see.
-  ///
-  /// In en, this message translates to:
-  /// **'Your name'**
-  String get pairYourNamePlaceholder;
-
   /// Subtitle of the Choose contact dialog when it picks the contact a pairing is added to (Add to a contact), not a Send recipient.
   ///
   /// In en, this message translates to:
   /// **'The pairing is added to the contact you choose.'**
   String get deskConPickForPairing;
 
-  /// Line under an incoming payment's status: how long ago this wallet accepted (signed) it, in minutes (below 90). A sentence; the Cancel hold or offer sentence follows it.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes, plural, =0{Accepted just now.} =1{Accepted 1 minute ago.} other{Accepted {minutes} minutes ago.}}'**
-  String txDetailsAcceptedAgoMinutes(int minutes);
-
-  /// As txDetailsAcceptedAgoMinutes, in hours (below 48).
-  ///
-  /// In en, this message translates to:
-  /// **'{hours, plural, =1{Accepted 1 hour ago.} other{Accepted {hours} hours ago.}}'**
-  String txDetailsAcceptedAgoHours(int hours);
-
-  /// As txDetailsAcceptedAgoMinutes, in days.
-  ///
-  /// In en, this message translates to:
-  /// **'{days, plural, =1{Accepted 1 day ago.} other{Accepted {days} days ago.}}'**
-  String txDetailsAcceptedAgoDays(int days);
-
   /// After txDetailsAcceptedAgo*, while an incoming payment is inside its 15-minute Cancel hold: when Cancel comes. The sender finalizes and posts in that time.
   ///
   /// In en, this message translates to:
   /// **'{minutes, plural, =1{Cancel becomes possible in 1 minute if the sender has not posted it.} other{Cancel becomes possible in {minutes} minutes if the sender has not posted it.}}'**
   String txDetailsCancelHold(int minutes);
-
-  /// After txDetailsAcceptedAgo*, under an incoming payment's Cancel button once the hold is over: what Cancel is for. LEPIC asks the node first and refuses a payment it holds.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel only if it never arrives: the wallet checks the network first.'**
-  String get txDetailsCancelOffered;
 
   /// In place of the Cancel button while the sender reports it posted (txStatusSenderPosted, under an hour old).
   ///
@@ -25487,7 +24057,7 @@ abstract class AppLocalizations {
   /// Import error: the contacts file was made by a newer version of the app.
   ///
   /// In en, this message translates to:
-  /// **'This file was made by a newer Epic Cash. Update to import it.'**
+  /// **'This file was made by a newer BT Wallet. Update to import it.'**
   String get contactsImportNewer;
 
   /// Import error: the contacts file holds no contacts.
@@ -25541,7 +24111,7 @@ abstract class AppLocalizations {
   /// Body of that sheet
   ///
   /// In en, this message translates to:
-  /// **'Turn it on in Settings › Advanced.'**
+  /// **'Turn it on in Settings › Advanced.'**
   String get expPairingOffBody;
 
   /// Title of the sheet shown when an invoice opens while Invoices is off
@@ -25553,7 +24123,7 @@ abstract class AppLocalizations {
   /// Body of that sheet
   ///
   /// In en, this message translates to:
-  /// **'Turn them on in Settings › Advanced.'**
+  /// **'Turn them on in Settings › Advanced.'**
   String get expInvoicesOffBody;
 
   /// Button of those sheets: opens Settings › Advanced
@@ -25904,18 +24474,6 @@ abstract class AppLocalizations {
   /// **'Where to start'**
   String get deskSetRescanStartHeading;
 
-  /// Recheck start choice: from 100 blocks before the last scanned one (default).
-  ///
-  /// In en, this message translates to:
-  /// **'Recent blocks'**
-  String get deskSetRescanRecent;
-
-  /// Hint under Recent blocks.
-  ///
-  /// In en, this message translates to:
-  /// **'From 100 blocks before the last one scanned. Enough after a failed send or a balance that looks wrong.'**
-  String get deskSetRescanRecentHint;
-
   /// Recheck start choice; same text as the phone's settingsRescanFromHeight.
   ///
   /// In en, this message translates to:
@@ -25997,13 +24555,13 @@ abstract class AppLocalizations {
   /// Title of the history-backup offer after the first unlock of a restored wallet.
   ///
   /// In en, this message translates to:
-  /// **'Bring back history and settings?'**
+  /// **'Your wallet is restored'**
   String get deskOvRestoredImportTitle;
 
   /// Body of the offer.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase brought back the balance. A wallet data file exported from this wallet brings back its payment history, contacts, invoices and settings: the file saved outside the old computer.'**
+  /// **'The balance is back. A wallet data file from this wallet brings back its history, contacts, invoices and settings.'**
   String get deskOvRestoredImportBody;
 
   /// Primary button; opens the Backup page's file chooser. Same text as the phone's restoreImportButton.
@@ -26015,7 +24573,7 @@ abstract class AppLocalizations {
   /// Small line under the buttons. Uses the page names deskSetFrameThisWallet and deskSetBackupGroup.
   ///
   /// In en, this message translates to:
-  /// **'Later under Settings › This wallet › Wallet data.'**
+  /// **'Later under Settings › Wallet › Backup.'**
   String get deskOvRestoredImportLater;
 
   /// Forgot password: the wallet's folder holds nothing the phrase can be checked against; nothing changed.
@@ -26201,7 +24759,7 @@ abstract class AppLocalizations {
   /// Dim line on the request page: where the request stays and for how long.
   ///
   /// In en, this message translates to:
-  /// **'Open in Invoices › Sent for 24 h, then it expires.'**
+  /// **'Open in Invoices › Sent for 24 h, then it expires.'**
   String get reqQrOpenNote;
 
   /// Merchant scanned a reply to a different request.
@@ -26330,12 +24888,6 @@ abstract class AppLocalizations {
   /// **'Keep mine'**
   String get backupSettingsKeepMine;
 
-  /// Import error: the file was exported by a different wallet (another recovery phrase). Same text as errorHistoryOtherWallet.
-  ///
-  /// In en, this message translates to:
-  /// **'This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.'**
-  String get backupFromOtherWallet;
-
   /// The word of the Epicbox state line when this network ends the TLS handshake with the relay (a network filter answers for it), in the state colour, before the sentence.
   ///
   /// In en, this message translates to:
@@ -26347,6 +24899,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This network blocks {host}. Choose another Epicbox server or use a private DNS.'**
   String deskEpicboxBlockedText(String host);
+
+  /// Epicbox state line detail, rail tooltip line and notice text when the network blocks the relay. {host} is the relay's host name. Short, two lines at most; never names a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'This network blocks {host}. Try another server or a private DNS.'**
+  String deskEpicboxBlockedShort(String host);
 
   /// Button of the blocked-relay notice: one tap moves the wallet to another Epicbox server, no confirmation. {host} is that server's host name.
   ///
@@ -26365,18 +24923,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Help'**
   String get deskSlotHelp;
-
-  /// Sidebar slot line: Offline mode is on (Settings › Advanced). Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get deskSlotOffline;
-
-  /// After 'Offline mode' on the same short line: what it means.
-  ///
-  /// In en, this message translates to:
-  /// **'nothing is sent or received'**
-  String get deskSlotOfflineDetail;
 
   /// Sidebar slot line while the wallet scans the chain for its outputs; the percent follows after a dot.
   ///
@@ -26462,12 +25008,6 @@ abstract class AppLocalizations {
   /// **'Local node syncing'**
   String get deskSlotNodeSyncing;
 
-  /// Tooltip line of a sidebar slot line: where its click goes.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Advanced settings'**
-  String get deskSlotOpenAdvanced;
-
   /// Tooltip line of the slot's scan line: opens the Recheck balance page.
   ///
   /// In en, this message translates to:
@@ -26492,7 +25032,7 @@ abstract class AppLocalizations {
   /// **'Open Invoices'**
   String get deskSlotOpenInvoices;
 
-  /// Screen-reader label of the brand button at the left of the window's title bar, which opens the app menu. {app} is the product name, Epic Cash Desktop.
+  /// Screen-reader label of the brand button at the left of the window's title bar, which opens the app menu. {app} is the product name, BT Wallet.
   ///
   /// In en, this message translates to:
   /// **'{app} menu'**
@@ -26510,7 +25050,7 @@ abstract class AppLocalizations {
   /// **'Keyboard shortcuts'**
   String get deskBarShortcuts;
 
-  /// App menu item: opens Settings › About. {app} is the product name, Epic Cash Desktop.
+  /// App menu item: opens Settings › About. {app} is the product name, BT Wallet.
   ///
   /// In en, this message translates to:
   /// **'About {app}'**
@@ -26648,76 +25188,34 @@ abstract class AppLocalizations {
   /// **'Build info copied'**
   String get deskBarBuildCopied;
 
-  /// Tooltip of the small build label under the brand in the title bar. {version} e.g. 26.10.16, {commit} a short git commit like 810de1e.
-  ///
-  /// In en, this message translates to:
-  /// **'Version {version}, commit {commit}. Click copies the build info.'**
-  String deskBarBuildTip(String version, String commit);
-
-  /// As deskBarBuildTip, for a rebuild of the same version. {rebuild} is e.g. r2.
-  ///
-  /// In en, this message translates to:
-  /// **'Version {version}, rebuild {rebuild}, commit {commit}. Click copies the build info.'**
-  String deskBarBuildTipRebuild(String version, String rebuild, String commit);
-
-  /// As deskBarBuildTip, for a development build without a commit.
-  ///
-  /// In en, this message translates to:
-  /// **'Version {version}. A development build. Click copies the build info.'**
-  String deskBarBuildTipDev(String version);
-
   /// Keyboard-shortcuts row: F10 opens the app menu in the title bar.
   ///
   /// In en, this message translates to:
   /// **'Open the app menu'**
   String get deskBarKeyMenu;
 
-  /// Body of the dialog that asks before cancelling the payment of a request this wallet paid (the issuer finalizes it). Not certain: LEPIC asks the node first.
+  /// Body of the dialog that asks before cancelling the payment of an invoice this wallet paid (the issuer can finish it). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first.
   ///
   /// In en, this message translates to:
-  /// **'The other side holds your signed payment and could still post it until these coins are spent again. Cancelling frees your coins here.'**
+  /// **'The other side can still finish this payment.'**
   String get txDetailsCancelRequestBody;
+
+  /// Body of the dialog that asks before cancelling a send both wallets signed that the node did not take. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment could still go through later.'**
+  String get txDetailsCancelNotPostedBody;
 
   /// Link after the quiet line beside every Cancel button: opens Help › Cancelling a payment at the matching heading. Short.
   ///
   /// In en, this message translates to:
-  /// **'More in Help'**
+  /// **'How cancelling works'**
   String get cancelMoreInHelp;
 
-  /// Quiet line beside Cancel on a send still waiting for the recipient's answer. Certain.
+  /// Body of the cancel dialog for a send the node refused (finalized, not posted). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). The wallet asks the node first and refuses if the network already has it.
   ///
   /// In en, this message translates to:
-  /// **'Not posted yet: cancelling frees the coins.'**
-  String get cancelNoteSendWaiting;
-
-  /// Quiet line beside Cancel on a payment both wallets signed that the node refused (desktop Activity, Outputs split/consolidate). Not certain: LEPIC refuses if the network has it.
-  ///
-  /// In en, this message translates to:
-  /// **'Not on the network yet: Cancel frees the coins after a network check.'**
-  String get cancelNoteNotPosted;
-
-  /// Quiet line beside Cancel payment / Cancel and pay with a file on the Send screen after a delivery failed. Certain.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing reached the recipient: cancelling frees the coins.'**
-  String get cancelNoteDirectFailed;
-
-  /// Quiet line beside Cancel payment on a request this wallet paid. Not certain.
-  ///
-  /// In en, this message translates to:
-  /// **'The other side holds your signed payment and could still post it. Cancelling frees your coins here.'**
-  String get cancelNoteRequestPaid;
-
-  /// Quiet line beside Withdraw on a request this wallet sent and nobody paid yet. Certain.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing has been paid: withdrawing moves no coins.'**
-  String get cancelNoteRequestWithdraw;
-
-  /// Body of the cancel dialog for a send the node refused (finalized, not posted). Not certain.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC to {who}. Both wallets signed it, but the network has not taken it. The wallet asks the node first and refuses if the network has it; otherwise the locked amount returns to the balance.'**
+  /// **'{amount} EPIC to {who}. This payment could still go through later.'**
   String deskTxCancelNotPostedBody(String amount, String who);
 
   /// Tooltip and screen-reader name of the pen beside the wallet's name on the Create and Restore password steps.
@@ -26951,7 +25449,7 @@ abstract class AppLocalizations {
   /// Warn notice text in the Owner access dialog for a plain-http node on the home network.
   ///
   /// In en, this message translates to:
-  /// **'Fine on a network only you use. Elsewhere, reach the node over a VPN, over https, or run the wallet on the node’s computer.'**
+  /// **'On a shared network, reach the node over a VPN or https, or run the wallet on the node’s computer.'**
   String get deskOwnDlgPlainText;
 
   /// Checkbox under the plain-http warning in the Owner access dialog.
@@ -27242,24 +25740,6 @@ abstract class AppLocalizations {
   /// **'Your wallet sends the payment straight to their wallet, over the internet. The coins are locked.'**
   String get handshakeLink1NoTor;
 
-  /// advNetworkHint in the build without Tor: no Tor and no Tor only.
-  ///
-  /// In en, this message translates to:
-  /// **'How the wallet reaches the network. Standard connects directly. Offline stays on this phone and your local network: QR Payment and File Transfer still work over the node in use; with a node on your network you can also send to local addresses and the balance refreshes.'**
-  String get advNetworkHintNoTor;
-
-  /// One line under the Standard network mode, in the build without Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Connects directly.'**
-  String get advModeStandardLineNoTor;
-
-  /// advOfflineNote in the build without Tor: the same note without Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline pauses Epicbox and status checks. QR Payment and File Transfer still work: they use the node in use to read the chain and post, a public one too. With a node on your local network, Recheck balance and Link sends to local addresses work as well. The node’s own peers are the node’s setting.'**
-  String get advOfflineNoteNoTor;
-
   /// txLinkHttpHint in the build without Tor: the same text without 'off while Tor is on'.
   ///
   /// In en, this message translates to:
@@ -27293,20 +25773,8 @@ abstract class AppLocalizations {
   /// Settings › Transactions › Link · HTTP info hint in the build without Tor (no 'off while Tor is on').
   ///
   /// In en, this message translates to:
-  /// **'Pay and get paid straight from wallet to wallet at a web address (http://host:{port}), with no server between. Works only while both wallets are open. Adds Link · HTTP to Send and its address to Receive.'**
+  /// **'Pay and get paid straight from wallet to wallet at a web address (http://host:{port}), with no server between. Works only while both wallets are open. Adds Link · HTTP to Send and its address to Receive. All wallets.'**
   String deskNoTorSetTxDirectHint(String port);
-
-  /// Settings › Advanced › Network info hint in the build without Tor: two modes, Standard and Offline.
-  ///
-  /// In en, this message translates to:
-  /// **'How the wallet reaches the network. Standard connects directly. Offline stays on this computer and your local network: File Transfer still works over the node in use; with a node here or on your network you can also send to local addresses and receive over Link, and the balance refreshes. The built-in node keeps running, as its own peers are the node’s setting.'**
-  String get deskNoTorAdvNetworkHint;
-
-  /// Settings › Advanced, the note under the modes while Offline is chosen, in the build without Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox and status checks pause. File Transfer still works over the node in use, a public one too. With a node on this computer or your network, Recheck balance and Link sends to local addresses work as well.'**
-  String get deskNoTorAdvOfflineNote;
 
   /// Payment details dialog, the From field's error in the build without Tor.
   ///
@@ -27404,118 +25872,28 @@ abstract class AppLocalizations {
   /// **'Added {host}. Untick one to choose it.'**
   String slAddedUntick(String host);
 
-  /// Name of the setting that chooses where two wallets find each other when they connect (Settings > Advanced > Experimental, under Pairing), and the title of its server picker.
-  ///
-  /// In en, this message translates to:
-  /// **'Connection servers'**
-  String get connServers;
-
-  /// The one line of consequence on the Connection servers setting (desktop row text).
-  ///
-  /// In en, this message translates to:
-  /// **'Where two wallets find each other when they connect. The other wallet must use at least one of them too.'**
-  String get connServersHint;
-
-  /// Note under the field of the Connection servers picker.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose up to 3.'**
-  String get connServersNote;
-
-  /// State line of Connection servers when the chosen set is exactly the defaults. {n} is how many are chosen.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one{{n} server} other{{n} servers}} · Defaults'**
-  String connServersDefaults(int n);
-
-  /// State line of Connection servers when the chosen set differs from the defaults. {n} is how many are chosen.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one{{n} server} other{{n} servers}} · Changed'**
-  String connServersChanged(int n);
-
-  /// State line of Connection servers while some, not all, chosen servers do not answer. {down} of {n}.
-  ///
-  /// In en, this message translates to:
-  /// **'{down} of {n} not responding. Connecting still works through the others.'**
-  String connServersDown(int down, int n);
-
-  /// State line of Connection servers while none of the chosen servers answers. Invite by message and In person are the pairing ways that need no meeting server.
-  ///
-  /// In en, this message translates to:
-  /// **'No connection server answers. Use Invite by message or In person.'**
-  String get connServersAllDown;
-
-  /// State line of Connection servers while Epicbox is off.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused while Epicbox is off. Invite by message and In person still work.'**
-  String get connServersEpicboxOff;
-
-  /// State line of Connection servers in Offline mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused while Offline is on.'**
-  String get connServersOffline;
-
-  /// State line of Connection servers while a chosen server is not one of the defaults. {host} is its host.
-  ///
-  /// In en, this message translates to:
-  /// **'{host} is not a default. Wallets that also use it find you there.'**
-  String connServersNonDefault(String host);
-
-  /// Info sheet of Connection servers, paragraph 1: what the setting does and the one condition.
-  ///
-  /// In en, this message translates to:
-  /// **'When two wallets connect for the first time, each looks for the other on the servers it has chosen here. The two must have at least one in common, or they never meet.'**
-  String get connServersInfo1;
-
-  /// Info sheet of Connection servers, paragraph 2: the defaults.
-  ///
-  /// In en, this message translates to:
-  /// **'The defaults are the servers every Epic Cash wallet knows. Keep them unless one is blocked on this network.'**
-  String get connServersInfo2;
-
-  /// Info sheet of Connection servers, paragraph 3: what it does not affect.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite by message and In person do not need them, and neither does anything after the connection: those use this wallet’s own Epicbox server.'**
-  String get connServersInfo3;
-
-  /// Info sheet of Connection servers, paragraph 4: what a server sees.
-  ///
-  /// In en, this message translates to:
-  /// **'Each chosen server sees that a connection was started, never with whom.'**
-  String get connServersInfo4;
-
-  /// Info sheet of Connection servers, last paragraph; only in the build with Tor.
-  ///
-  /// In en, this message translates to:
-  /// **'With Tor on, the servers are reached through Tor.'**
-  String get connServersInfoTor;
-
   /// Title of a history row for coins of this wallet that another wallet using the same recovery phrase spent: this wallet has no record of the payment, only that the coins left.
   ///
   /// In en, this message translates to:
-  /// **'Sent from another wallet'**
+  /// **'Sent from another device'**
   String get txSentFromOtherWallet;
 
   /// Screen-reader text of a history row sent from another wallet. {amount} is the amount that left.
   ///
   /// In en, this message translates to:
-  /// **'Sent from another wallet, {amount}'**
+  /// **'Sent from another device, {amount}'**
   String txSpokenSentFromOtherWallet(String amount);
 
   /// Details of a row sent from another wallet: what it is and what is not known about it.
   ///
   /// In en, this message translates to:
-  /// **'The node shows these coins spent, and this wallet did not spend them: most likely another wallet using your recovery phrase did. This wallet shows the amount that left, not who received it or the fee.'**
+  /// **'Sent from another device with this wallet’s recovery phrase. Only the amount is known.'**
   String get txDetailsOtherWallet;
 
   /// Title of a history row sent from another wallet while only the node's answers show it (no completed scan has covered its blocks yet).
   ///
   /// In en, this message translates to:
-  /// **'Sent from another wallet · unverified'**
+  /// **'Sent from another device · unverified'**
   String get txSentFromOtherWalletUnverified;
 
   /// Details line of a row sent from another wallet that no completed scan has checked yet: only the node reports it. Recheck balance is the name of the action in Settings.
@@ -27533,19 +25911,19 @@ abstract class AppLocalizations {
   /// Title of a history row for coins that another wallet using the same recovery phrase received: this wallet has no record of the payment, only that the coins arrived.
   ///
   /// In en, this message translates to:
-  /// **'Received by another wallet'**
+  /// **'Received by another device'**
   String get txReceivedByOtherWallet;
 
   /// Screen-reader text of a history row received by another wallet. {amount} is the amount that arrived.
   ///
   /// In en, this message translates to:
-  /// **'Received by another wallet, {amount}'**
+  /// **'Received by another device, {amount}'**
   String txSpokenReceivedByOtherWallet(String amount);
 
   /// Details of a row received by another wallet: what it is and what is not known about it.
   ///
   /// In en, this message translates to:
-  /// **'Another wallet using your recovery phrase received these coins. This wallet shows the amount, not who sent it.'**
+  /// **'Received by another device with this wallet’s recovery phrase. Only the amount is known.'**
   String get txDetailsOtherWalletIn;
 
   /// Settings › Advanced › Experimental: the switch for linked devices (this wallet on two or more of the user's own devices). Also the page and hub row name.
@@ -27557,7 +25935,7 @@ abstract class AppLocalizations {
   /// The info text of the Linked devices switch.
   ///
   /// In en, this message translates to:
-  /// **'Use this wallet on two devices: this one and one linked device. Each tells the other about its payments, so coins one is spending are held on the other and its payments show in its history. Linking protects what is shared, not the money: any device with the recovery phrase can spend. Experimental: it can still change.'**
+  /// **'This wallet on two devices: each shows the other’s payments and holds the coins the other is spending. Experimental.'**
   String get expLinkedDevicesHint;
 
   /// The name this phone has for linked devices until the user renames it. Shown on the user's other devices.
@@ -27614,12 +25992,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} device} other{{count} devices}}'**
   String devicesCount(int count);
 
-  /// How many servers carry the link to one device, on its row.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} server} other{{count} servers}}'**
-  String devicesServerCount(int count);
-
   /// Linked devices page: the heading over this device's own name.
   ///
   /// In en, this message translates to:
@@ -27635,7 +26007,7 @@ abstract class AppLocalizations {
   /// Linked devices page with no device linked.
   ///
   /// In en, this message translates to:
-  /// **'No device linked yet.'**
+  /// **'Restore this wallet on your other device, then link the two here.'**
   String get devicesEmpty;
 
   /// Button: start linking another device. Also the title of that flow.
@@ -27650,36 +26022,6 @@ abstract class AppLocalizations {
   /// **'Servers'**
   String get devicesServers;
 
-  /// Under the server list when choosing the linked devices' servers.
-  ///
-  /// In en, this message translates to:
-  /// **'Notices between the two devices go through each server chosen.'**
-  String get devicesServersNote;
-
-  /// Linked devices page: a server change this device proposed waits for the others.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for {name} to accept the new servers.'**
-  String devicesServersWaiting(String name);
-
-  /// Linked devices page: another device proposes other servers; the user accepts here or not.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} proposes these servers: {servers}.'**
-  String devicesProposal(String name, String servers);
-
-  /// Button: accept the servers another device proposed.
-  ///
-  /// In en, this message translates to:
-  /// **'Accept'**
-  String get devicesAccept;
-
-  /// Button: leave the servers another device proposed.
-  ///
-  /// In en, this message translates to:
-  /// **'Not now'**
-  String get devicesNotNow;
-
   /// Switch on the Linked devices page: stop reading and sending notices for now.
   ///
   /// In en, this message translates to:
@@ -27689,7 +26031,7 @@ abstract class AppLocalizations {
   /// Info text of the Pause sync switch.
   ///
   /// In en, this message translates to:
-  /// **'While paused, this device neither reads nor sends notices; they wait on the servers up to 7 days. Offline pauses it too.'**
+  /// **'While paused, notices wait on the servers for up to 7 days. Node only and Kill switch pause it too.'**
   String get devicesPauseHint;
 
   /// Linked devices page: the heading over coins another device is spending.
@@ -27755,7 +26097,7 @@ abstract class AppLocalizations {
   /// Body of the confirm before removing a linked device. Must say plainly that removing does not protect the money.
   ///
   /// In en, this message translates to:
-  /// **'{name} stops getting and sending notices, and coins it holds here are released. This does not protect the money: a device that holds the recovery phrase can always spend it. If {name} may be in someone else’s hands, move the coins to a wallet with a new recovery phrase.'**
+  /// **'{name} stops getting this wallet’s notices; coins it holds here are released. It can still spend with the recovery phrase: if it may be in someone else’s hands, move the coins to a new wallet.'**
   String devicesRemoveBody(String name);
 
   /// Notice after removing a linked device.
@@ -27767,7 +26109,7 @@ abstract class AppLocalizations {
   /// Linked devices page: another device removed this one from the link.
   ///
   /// In en, this message translates to:
-  /// **'{name} removed this device from the link.'**
+  /// **'{name} removed this device.'**
   String devicesRemovedBy(String name);
 
   /// Linked devices row: this device removed the other one while offline; the notice goes when it is next online. Remove on the row again forgets the device here at once.
@@ -27791,49 +26133,43 @@ abstract class AppLocalizations {
   /// First step of Link a device.
   ///
   /// In en, this message translates to:
-  /// **'Both devices must hold this wallet. One shows a code, the other scans or pastes it.'**
+  /// **'For this wallet on your other device. Restore it there from the recovery phrase first.'**
   String get linkLead;
 
-  /// Link a device: this device shows the code.
+  /// Link a device (desktop), a tab: this computer shows the QR of its invite.
   ///
   /// In en, this message translates to:
-  /// **'Show code'**
+  /// **'Show QR'**
   String get linkShow;
 
-  /// Link a device: scan the other device's code with the camera.
+  /// Link a device (phone): the button that opens the camera to scan the QR of the other device’s invite; also the camera’s accessibility label.
   ///
   /// In en, this message translates to:
-  /// **'Scan code'**
+  /// **'Scan the QR'**
   String get linkScan;
 
-  /// Link a device: paste the other device's code.
+  /// Link a device: the tab (desktop) or text button (phone) to paste the invite the other device shows, as text.
   ///
   /// In en, this message translates to:
-  /// **'Paste code'**
+  /// **'Paste invite'**
   String get linkPaste;
 
-  /// Under the device link QR.
+  /// Under the invite’s QR: copies the invite as text.
   ///
   /// In en, this message translates to:
-  /// **'On the other device, open Link a device and scan this code, or copy it and paste it there.'**
-  String get linkShowLead;
-
-  /// Button: copy the device link code.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy code'**
+  /// **'Copy invite'**
   String get linkCopy;
 
-  /// Notice after copying the device link code.
+  /// Notice after Copy invite.
   ///
   /// In en, this message translates to:
-  /// **'Code copied.'**
+  /// **'Invite copied.'**
   String get linkCopied;
 
-  /// Under the device link QR: how long the code works.
+  /// Under the invite’s QR: how many minutes the invite still works.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{The code works for {count} min.} other{The code works for {count} min.}}'**
+  /// **'{count, plural, one{Invite works {count} min more.} other{Invite works {count} min more.}}'**
   String linkExpires(int count);
 
   /// Link a device: waiting for the other device to answer.
@@ -27848,10 +26184,10 @@ abstract class AppLocalizations {
   /// **'Waiting for {name}…'**
   String linkWaitingFor(String name);
 
-  /// Field label: the pasted device link code.
+  /// Label of the field where the invite is pasted; also the QR image’s accessibility label.
   ///
   /// In en, this message translates to:
-  /// **'Device link code'**
+  /// **'Invite'**
   String get linkPasteLabel;
 
   /// Button: link with the pasted code.
@@ -27860,29 +26196,11 @@ abstract class AppLocalizations {
   /// **'Link'**
   String get linkGo;
 
-  /// Link a device: the step where the user compares four pictures on both devices.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the pictures'**
-  String get linkCheckTitle;
-
-  /// Link a device: compare the four pictures.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} shows four pictures too. Link only if they are the same, in the same order.'**
-  String linkCheckLead(String name);
-
   /// Screen reader label of the four pictures.
   ///
   /// In en, this message translates to:
   /// **'The four pictures'**
   String get linkPicturesLabel;
-
-  /// Link a device: this device matched, the other has not checked yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for {name} to check the pictures.'**
-  String linkWaitingCheck(String name);
 
   /// Link a device: done.
   ///
@@ -27893,7 +26211,7 @@ abstract class AppLocalizations {
   /// Link a device: done.
   ///
   /// In en, this message translates to:
-  /// **'{name} is linked. A payment either device makes shows on both, and its coins are held on the other.'**
+  /// **'Linked to {name}.'**
   String linkDone(String name);
 
   /// Link a device: it did not complete.
@@ -27902,64 +26220,52 @@ abstract class AppLocalizations {
   /// **'Not linked'**
   String get linkFailedTitle;
 
-  /// Link failure.
+  /// Link failed: the scanned or pasted text is not a device invite.
   ///
   /// In en, this message translates to:
-  /// **'This is not a device link code, or it is damaged.'**
+  /// **'Not a device invite.'**
   String get linkFailInvalid;
 
-  /// Link failure.
+  /// Link failed: the invite’s time ran out.
   ///
   /// In en, this message translates to:
-  /// **'The code ran out of time. Make a new one.'**
+  /// **'The invite ran out of time. Make a new one.'**
   String get linkFailExpired;
 
-  /// Link failure.
+  /// Link failed: the invite was answered by another device already, or was cancelled.
   ///
   /// In en, this message translates to:
-  /// **'This code was used already or was cancelled.'**
+  /// **'This invite was used already.'**
   String get linkFailNotFound;
 
-  /// Link failure: the user scanned this device's own code.
+  /// Link failed: the invite scanned or pasted is this device’s own.
   ///
   /// In en, this message translates to:
-  /// **'This code is from this device. Scan it on the other one.'**
+  /// **'This invite is from this device. Scan it on the other one.'**
   String get linkFailOwn;
 
   /// Link failure: the other device holds a different wallet.
   ///
   /// In en, this message translates to:
-  /// **'This device holds another wallet.'**
+  /// **'This device holds another wallet. Linking needs the same recovery phrase.'**
   String get linkFailOtherWallet;
 
-  /// Link failure on the scanning device: the scanned or pasted link code was made by a different wallet, so it was refused before answering.
+  /// Link failed: the invite was made by another wallet (its fingerprint is not this wallet’s); refused before answering.
   ///
   /// In en, this message translates to:
-  /// **'This code is from a different wallet.'**
+  /// **'This invite is from a different wallet. Linking needs the same recovery phrase.'**
   String get linkFailOtherWalletCode;
-
-  /// Link failure: the user said the pictures differ.
-  ///
-  /// In en, this message translates to:
-  /// **'The pictures differ, so the devices were not linked.'**
-  String get linkFailMismatch;
-
-  /// Link failure: the other device stopped or did not check in time.
-  ///
-  /// In en, this message translates to:
-  /// **'The other device stopped, or did not check the pictures in time.'**
-  String get linkFailCancelled;
 
   /// Link failure: a device is linked already (only one can be).
   ///
   /// In en, this message translates to:
-  /// **'A device is linked already. Remove it to link another.'**
+  /// **'A device is linked already.'**
   String get linkFailTooMany;
 
   /// Link failure: no server answered.
   ///
   /// In en, this message translates to:
-  /// **'No server answered. Try again later.'**
+  /// **'The other device could not be reached.'**
   String get linkFailUnreachable;
 
   /// Button after a failed link.
@@ -27992,16 +26298,16 @@ abstract class AppLocalizations {
   /// **'Its coins are held on this device until the chain shows the payment or the other device ends it.'**
   String get txDeviceHeld;
 
-  /// Send: part of the balance is held by a payment another linked device is making.
+  /// Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name, in quotes.
   ///
   /// In en, this message translates to:
-  /// **'{amount} EPIC is held by a payment {name} is making.'**
+  /// **'{amount} EPIC is held by a payment ‘{name}’ is making.'**
   String sendHeldByDevice(String amount, String name);
 
   /// Quiet offer at the end of a restore.
   ///
   /// In en, this message translates to:
-  /// **'Using this wallet on another device too? Link them to share history and see each other’s payments.'**
+  /// **'Using this wallet on another device too? Link them to see each other’s payments.'**
   String get offerLinkRestore;
 
   /// Quiet offer at the end of the details of a payment another wallet on the same phrase made.
@@ -28015,48 +26321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Released here · {name} may still send it'**
   String devicesReleasedRow(String name);
-
-  /// Under the Servers picker of Settings > Linked devices: how many may be chosen.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose up to 2.'**
-  String get deskDevServersNote;
-
-  /// Button on the waiting row of a server change this computer proposed: withdraws it.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel change'**
-  String get deskDevServersCancel;
-
-  /// Line under the Servers picker when one of two chosen servers does not answer.
-  ///
-  /// In en, this message translates to:
-  /// **'{down} of {n} not responding. Updates go through the other.'**
-  String deskDevServersDown(int down, int n);
-
-  /// Line under the Servers picker when no chosen server answers.
-  ///
-  /// In en, this message translates to:
-  /// **'No server answers. Updates wait and go when one is back.'**
-  String get deskDevServersAllDown;
-
-  /// Info card of the Servers row, paragraph 1.
-  ///
-  /// In en, this message translates to:
-  /// **'The two linked devices send each other updates through these servers. Every update goes to all chosen servers, so one server down changes nothing.'**
-  String get deskDevServersInfo1;
-
-  /// Info card of the Servers row, paragraph 2.
-  ///
-  /// In en, this message translates to:
-  /// **'A change here is sent to the other device first; it takes effect once that device has accepted it. The previous servers stay in use until then, and are still read for 7 days after.'**
-  String get deskDevServersInfo2;
-
-  /// Info card of the Servers row, paragraph 3.
-  ///
-  /// In en, this message translates to:
-  /// **'The servers see that two devices exchange updates and when, and, without Tor, from which addresses; never what is in them. Two servers mean two operators see that.'**
-  String get deskDevServersInfo3;
 
   /// Under the Pause sync switch while the app is in Offline mode.
   ///
@@ -28075,12 +26339,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} EPIC'**
   String deskDevHeldAmount(String amount);
-
-  /// Held coins list when no other device holds any coin here.
-  ///
-  /// In en, this message translates to:
-  /// **'No coins held.'**
-  String get deskDevHeldNone;
 
   /// Title of the dialog that renames this computer.
   ///
@@ -28117,12 +26375,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The other device'**
   String get deskDevTheOther;
-
-  /// Link dialog, under the code: the servers the link uses.
-  ///
-  /// In en, this message translates to:
-  /// **'Servers: {servers}'**
-  String deskDevServersLine(String servers);
 
   /// Quiet line at the end of the details of a payment received by another wallet.
   ///
@@ -28229,7 +26481,7 @@ abstract class AppLocalizations {
   /// Sync picture, step 4 caption.
   ///
   /// In en, this message translates to:
-  /// **'The blockchain confirms. The chain decides the final state.'**
+  /// **'The chain confirms. The chain decides the final state.'**
   String get syncHelpStep4;
 
   /// Screen reader description of the sync picture.
@@ -28267,12 +26519,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not checked'**
   String get syncHelpNotChecked;
-
-  /// Title of the group on Settings › Advanced that holds the Confirmations row. One word.
-  ///
-  /// In en, this message translates to:
-  /// **'Balance'**
-  String get deskSetAdvBalance;
 
   /// Settings › Advanced row: how many confirmations a received output needs before it can be spent. 1 to 3 words.
   ///
@@ -28319,7 +26565,7 @@ abstract class AppLocalizations {
   /// Quiet note under the Confirmations row while the count is below the default. Factual, no alarm.
   ///
   /// In en, this message translates to:
-  /// **'Fewer confirmations are faster but give less protection against chain reorganisations.'**
+  /// **'Fewer confirmations are faster but less safe.'**
   String get deskSetAdvConfirmationsLowNote;
 
   /// Title of the toast when the wallet refused the new Confirmations count; the reason follows. The row goes back to the previous count.
@@ -28424,12 +26670,6 @@ abstract class AppLocalizations {
   /// **'Switch first'**
   String get slSwitchFirst;
 
-  /// Settings › Privacy & network: the state word of the Node and Epicbox rows while Offline is on in Advanced (both paused by choice).
-  ///
-  /// In en, this message translates to:
-  /// **'Paused · Offline'**
-  String get netStatusPausedOffline;
-
   /// Contact page: shown under the payments heading while there are none with this contact.
   ///
   /// In en, this message translates to:
@@ -28496,12 +26736,6 @@ abstract class AppLocalizations {
   /// **'Nothing under this filter'**
   String get deskActNoneUnderFilter;
 
-  /// Receive › Link · HTTP: line under the address when the HTTP listener is reachable from the internet (Settings › Transactions › From the internet).
-  ///
-  /// In en, this message translates to:
-  /// **'For wallets on the internet, while this wallet is open.'**
-  String get deskRecvHttpIntroInternet;
-
   /// State word of the Epicbox method line on Receive and in Settings when the server answers: "Connected · host".
   ///
   /// In en, this message translates to:
@@ -28553,25 +26787,31 @@ abstract class AppLocalizations {
   /// Status icons: tooltip and hint of a payment method that is off; a tap opens the switch.
   ///
   /// In en, this message translates to:
-  /// **'Off. Turn on in Settings › Transactions.'**
+  /// **'Off. Turn on in Settings › Transactions.'**
   String get netStatusTurnOnHint;
 
   /// Status icons: tooltip of the Tor icon while Tor is off; a tap opens the switch.
   ///
   /// In en, this message translates to:
-  /// **'Off. Turn on in Settings › Privacy & network.'**
+  /// **'Off. Turn on in Settings › Privacy & network.'**
   String get netStatusTurnOnHintPrivacy;
+
+  /// Home status card: detail of the Tor row while Tor is off; names where the Tor switch is.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Turn on in Settings › Network & privacy.'**
+  String get netStatusTurnOnHintNet;
 
   /// Title bar status glyphs: appended to the tooltip and label of a service that is off; its row in the list opens the switch.
   ///
   /// In en, this message translates to:
-  /// **'Off. Turn on in Settings › Transactions.'**
+  /// **'Off. Turn on in Settings › Transactions.'**
   String get deskBarTurnOnHint;
 
-  /// Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, Epic Cash Desktop and the button name 'Always Allow' (as macOS shows it in each language) are names.
+  /// Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, BT Wallet and the button name 'Always Allow' (as macOS shows it in each language) are names.
   ///
   /// In en, this message translates to:
-  /// **'macOS did not let the app read its saved data in the keychain. Quit Epic Cash Desktop and open it again; when macOS asks, enter your Mac login password and choose Always Allow.'**
+  /// **'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter your Mac login password and choose Always Allow.'**
   String get deskErrMacKeychain;
 
   /// macOS: button and sidebar line once the update's disk image is downloaded and checked: the app closes and the disk image opens in Finder (the app cannot install itself there).
@@ -28580,10 +26820,10 @@ abstract class AppLocalizations {
   /// **'Open the disk image'**
   String get deskUpdOpenDmg;
 
-  /// macOS: what happens and what to do, one line under the downloaded update and in its dialog. Epic Cash Desktop is the app's name; Applications is the macOS folder (use its name in this language's macOS).
+  /// macOS: what happens and what to do, one line under the downloaded update and in its dialog. BT Wallet is the app's name and Epic Cash Desktop its name before (installs of 26.10.24 have that app); Applications and the Bin are the macOS folder and Trash (use their names in this language's macOS).
   ///
   /// In en, this message translates to:
-  /// **'The app closes and the disk image opens: drag Epic Cash Desktop into Applications, replace the old one, then open it.'**
+  /// **'The app closes and the disk image opens: drag BT Wallet into Applications and replace the old one. Move Epic Cash Desktop, if it is there, to the Bin.'**
   String get deskUpdDmgHint;
 
   /// Title of the sheet a tap on the balance opens: every balance of the wallet with its exact amount and a short explanation.
@@ -28778,30 +27018,6 @@ abstract class AppLocalizations {
   /// **'One device can be linked. Remove it to link another.'**
   String get devicesOneOnly;
 
-  /// Question on a device being linked (or after a relay change): both linked devices use the same Epicbox relay, so both answer a payment; offers to move this device to another relay. {relay} is the shared relay's address, {next} the relay offered.
-  ///
-  /// In en, this message translates to:
-  /// **'Both devices use {relay}. Use {next} on this device?'**
-  String devicesRelayAsk(String relay, String next);
-
-  /// Button: move this device to the offered relay.
-  ///
-  /// In en, this message translates to:
-  /// **'Use'**
-  String get devicesRelayUse;
-
-  /// Button: keep both devices on the same relay.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep'**
-  String get devicesRelayKeep;
-
-  /// One-line hint under the relay question: what one relay or different relays mean for the two linked devices.
-  ///
-  /// In en, this message translates to:
-  /// **'On one Epicbox server, both devices answer the same payments. On different servers, each answers payments to its own address.'**
-  String get devicesRelayWhy;
-
   /// Title of a history row for coins of this wallet that the linked device received (a payment it received, or the change of its own send). {device} is the device's name.
   ///
   /// In en, this message translates to:
@@ -28915,6 +27131,5016 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ports not saved'**
   String get deskSetLnodePortsNotSaved;
+
+  /// Screen-reader name of an info icon that opens an explanation popover and has no title of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'More information'**
+  String get deskKitInfoLabel;
+
+  /// Network mode name: only the node in use stays connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only'**
+  String get advModeNodeOnly;
+
+  /// Network mode name: nothing connects, cold storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill switch'**
+  String get advModeKillSwitch;
+
+  /// Info text of the Normal row (phone).
+  ///
+  /// In en, this message translates to:
+  /// **'Connects directly. Turn on Tor in Privacy & network to hide the IP address.'**
+  String get advModeStandardHint;
+
+  /// Settings › Network & privacy: info text of the Normal network mode. The Tor switch is right below the modes on the same page.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects directly. Turn on Tor below to hide the IP address.'**
+  String get advModeStandardHintHere;
+
+  /// Info text of the Normal row in the build without Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects directly to the node and the services you use.'**
+  String get advModeStandardHintNoTor;
+
+  /// Info text of the Tor only row.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything goes through Tor. Nothing connects until Tor is ready.'**
+  String get advModeTorOnlyHint;
+
+  /// Info text of the Node only row (with and without Tor in the build).
+  ///
+  /// In en, this message translates to:
+  /// **'Only the node in use connects. Direct · QR and Direct · File work.'**
+  String get advModeNodeOnlyHint;
+
+  /// Info text of the Kill switch row.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing connects. The wallet works offline with the last known balance, and payments go by file or QR code.'**
+  String get advModeKillSwitchHint;
+
+  /// Title of the confirmation before switching to Node only or Kill switch while a send waits.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {mode}?'**
+  String advModeConfirmTitle(String mode);
+
+  /// Body of that confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 payment is waiting for the recipient over Epicbox or Link. It pauses and continues when you leave {mode}. Nothing is cancelled.} other{{count} payments are waiting for the recipient over Epicbox or Link. They pause and continue when you leave {mode}. Nothing is cancelled.}}'**
+  String advModeConfirmBody(int count, String mode);
+
+  /// Confirm button of that confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get advModeConfirmSwitch;
+
+  /// Screen reader label of the mode mark on Home (phone).
+  ///
+  /// In en, this message translates to:
+  /// **'Network mode: {mode}. Opens the Network section.'**
+  String netMarkSemantics(String mode);
+
+  /// Screen reader label of the mode mark in the title bar (desktop).
+  ///
+  /// In en, this message translates to:
+  /// **'Network mode: {mode}. Shows what it does.'**
+  String netMarkSemanticsDesk(String mode);
+
+  /// Mode mark popover line for Tor only.
+  ///
+  /// In en, this message translates to:
+  /// **'Every connection goes through Tor.'**
+  String get netMarkLineTorOnly;
+
+  /// Mode mark popover line for Tor only while Tor is not ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Tor. Nothing connects until it is ready.'**
+  String get netMarkLineTorWaiting;
+
+  /// Mode mark popover line for Node only.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the node in use. Epicbox, Link, updates and price are off.'**
+  String get netMarkLineNodeOnly;
+
+  /// Mode mark popover line for Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing connects. Balance and history are as last known.'**
+  String get netMarkLineKillSwitch;
+
+  /// Button in the mode mark popover that opens Settings › Advanced › Network.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get netMarkChange;
+
+  /// A service switched off by the network mode: its state word, e.g. Off (Node only).
+  ///
+  /// In en, this message translates to:
+  /// **'Off ({mode})'**
+  String statusOffByMode(String mode);
+
+  /// Detail of a status icon that is off because of the network mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off by the network mode. Change it in Settings › Advanced › Network.'**
+  String get statusOffByModeDetail;
+
+  /// Detail of a service the network mode turned off (status icons, Receive). Names the page where the mode is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off by the network mode. Change it in Settings › Network & privacy.'**
+  String get statusOffByModeDetailNet;
+
+  /// Send over Epicbox while Node only is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Epicbox is off. Direct · QR Payment and Direct · File Transfer work.'**
+  String get netBlockEpicboxNodeOnly;
+
+  /// Send over Link while Node only is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Link is off. Direct · QR Payment and Direct · File Transfer work.'**
+  String get netBlockLinkNodeOnly;
+
+  /// Send over Epicbox or Link while Kill switch is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill switch is on: nothing connects. Direct · QR Payment and Direct · File Transfer work.'**
+  String get netBlockSendKillSwitch;
+
+  /// Generic reason an action is unavailable in Node only.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in Node only.'**
+  String get netBlockNodeOnly;
+
+  /// Generic reason an action is unavailable in Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in Kill switch: nothing connects.'**
+  String get netBlockKillSwitch;
+
+  /// Send or a similar action while Tor only waits for Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Tor. Nothing connects until it is ready.'**
+  String get netBlockWaitingForTorLong;
+
+  /// Receive › Epicbox: title of the notice while the mode turns Epicbox off.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox is off in {mode}.'**
+  String receiveEpicboxOffMode(String mode);
+
+  /// Receive › Epicbox: body of that notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments to this address wait on the Epicbox server and arrive when you leave {mode}.'**
+  String receiveEpicboxOffModeBody(String mode);
+
+  /// Receive › Link: notice while the mode turns Link off.
+  ///
+  /// In en, this message translates to:
+  /// **'Link receiving is off in {mode}.'**
+  String receiveLinkOffMode(String mode);
+
+  /// About › Updates while Node only, Tor only waiting excluded, or Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Update checks are off in {mode}.'**
+  String updatesOffMode(String mode);
+
+  /// Report a problem: sending is off; the file is the way.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in {mode}. Save the report as a file instead.'**
+  String reportOffMode(String mode);
+
+  /// Recheck balance row/button while Kill switch is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Recheck balance needs the node. Off in Kill switch.'**
+  String get recheckOffKill;
+
+  /// Post a finished payment while Kill switch is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in Kill switch: nothing connects here.'**
+  String get postFinishedOffKill;
+
+  /// Post a finished payment while Tor only waits.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Tor. Posting needs the node.'**
+  String get postFinishedOffTor;
+
+  /// Note where a link would open the system browser while Tor only is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens outside Tor. Copy the link instead.'**
+  String get browserOffTorOnly;
+
+  /// Note where a link would open the system browser while Node only or Kill switch is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in {mode}. Copy the link instead.'**
+  String browserOffMode(String mode);
+
+  /// Link in a blocked-action note that opens Settings › Advanced › Network.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get netChangeLink;
+
+  /// Pill and caption in Kill switch: the balance and history are the ones seen last.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known'**
+  String get lastKnownCaption;
+
+  /// Caption above the activity list in Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known · Kill switch'**
+  String get lastKnownList;
+
+  /// A confirming row's text in Kill switch, e.g. Confirming 4/6 · last known.
+  ///
+  /// In en, this message translates to:
+  /// **'{text} · last known'**
+  String lastKnownConfirming(String text);
+
+  /// Note on File Transfer and QR Payment in Kill switch for a wallet that has never refreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs one balance check online first.'**
+  String get coldNeedsOnlineCheck;
+
+  /// Title after finalizing a payment in Kill switch: it is complete, but only a device that is online can post it.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished, not posted'**
+  String get finalizeNotPostedTitle;
+
+  /// Body of that screen (phone).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is finished. Kill switch is on, so this phone cannot post it: save it or show it as a QR code for a device that is online.'**
+  String finalizeNotPostedBody(String amount);
+
+  /// Button: save the finished payment as a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Save file'**
+  String get finishedSaveFile;
+
+  /// Button: show the finished payment as an animated QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR'**
+  String get finishedShowQr;
+
+  /// Confirmation after saving the finished payment file.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {name}'**
+  String finishedSaved(String name);
+
+  /// Title of the animated QR screen of a finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished payment'**
+  String get finishedQrTitle;
+
+  /// Shown when the wallet core can’t produce the finished payment text yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This version cannot save a finished payment yet.'**
+  String get finishedUnavailable;
+
+  /// Shown when making the finished payment text failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The finished payment could not be read.'**
+  String get finishedFailed;
+
+  /// Transaction state: finished under Kill switch, to be posted by a device that is online.
+  ///
+  /// In en, this message translates to:
+  /// **'To be posted elsewhere'**
+  String get txPostElsewhere;
+
+  /// Transaction detail notice while Kill switch is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished under Kill switch. Save it or show the QR, then post it on a device that is online.'**
+  String get txPostElsewhereKill;
+
+  /// Transaction detail notice after leaving Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished under Kill switch, not on the chain yet. Post it from here, or wait for the device that posted it.'**
+  String get txPostElsewhereAfter;
+
+  /// Button: post the finished payment from this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Post now'**
+  String get txPostNow;
+
+  /// Details row value for the mode a payment was finished in.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished under Kill switch'**
+  String get txModeFinishedKill;
+
+  /// Details row label for the mode a payment was finished in.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get txModeRow;
+
+  /// Title of the screen and menu entry that posts a payment another device finished under Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a finished payment'**
+  String get postFinishedTitle;
+
+  /// Intro line of that screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a payment another device finished under Kill switch.'**
+  String get postFinishedIntro;
+
+  /// Lead of Post a finished payment (phone screen, desktop dialog and the desktop Receive row): put on the chain a payment another device finished without a connection. Plain words.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a payment another device finished with no connection.'**
+  String get postFinishedIntroOffline;
+
+  /// Button: choose the finished payment file.
+  ///
+  /// In en, this message translates to:
+  /// **'Open file'**
+  String get postFinishedOpenFile;
+
+  /// Button: scan the animated QR code of a finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR'**
+  String get postFinishedScanQr;
+
+  /// Button: paste the finished payment text.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get postFinishedPaste;
+
+  /// Desktop button: choose the finished payment file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get postFinishedChooseFile;
+
+  /// Heading of the summary card.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished payment'**
+  String get postFinishedSummary;
+
+  /// Summary row.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get postFinishedAmount;
+
+  /// Summary row.
+  ///
+  /// In en, this message translates to:
+  /// **'Fee'**
+  String get postFinishedFee;
+
+  /// Summary row.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel'**
+  String get postFinishedKernel;
+
+  /// Line under the summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting puts it on the network. The wallet that made it shows it confirming once it sees it on the chain.'**
+  String get postFinishedNote;
+
+  /// Button: post the finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get postFinishedPost;
+
+  /// Busy state of that button.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting…'**
+  String get postFinishedPosting;
+
+  /// Result title: the node took the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get postFinishedDone;
+
+  /// Result body.
+  ///
+  /// In en, this message translates to:
+  /// **'The node has it. The wallet that made it shows it confirming once it sees it on the chain.'**
+  String get postFinishedDoneBody;
+
+  /// Error when the text is not a finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a finished payment. Open the file saved under To be posted elsewhere, or scan its QR.'**
+  String get postFinishedNotFinished;
+
+  /// Error when the node refused or did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'The node did not take it. Try again.'**
+  String get postFinishedFailed;
+
+  /// Error when the node did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'The node does not answer.'**
+  String get postFinishedUnreachable;
+
+  /// Desktop Receive › Transaction files row title.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a finished payment'**
+  String get postFinishedDeskRow;
+
+  /// Desktop row text.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a payment another device finished under Kill switch.'**
+  String get postFinishedDeskRowText;
+
+  /// Desktop row button.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get postFinishedOpen;
+
+  /// Info text of the Normal row (desktop).
+  ///
+  /// In en, this message translates to:
+  /// **'Connects directly. Turn on Tor under Privacy to hide the IP address.'**
+  String get deskSetAdvModeStandardHint;
+
+  /// Body of that screen (desktop).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is finished. Kill switch is on, so this computer cannot post it. Save it or copy it, then post it on a device that is online: Receive › Transaction files › Post a finished payment.'**
+  String deskFinNotPostedKillBody(String amount);
+
+  /// Row in the connections sheet naming the network mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Network mode: {mode}'**
+  String netMarkRowLabel(String mode);
+
+  /// QR screen of a finished payment (Kill switch): state line while the code is hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get qrStatusFinishedHidden;
+
+  /// State line while the finished payment's code shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a device that is online to scan.'**
+  String get qrStatusFinishedShowing;
+
+  /// Subtitle of the finished payment's QR screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}, finished'**
+  String qrShowSubFinished(String amount);
+
+  /// Screen reader label of the finished payment's code.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished payment QR code, {state}'**
+  String qrSemanticsFinished(String state);
+
+  /// Body under the hidden code of a finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it to a device that is online. It posts the payment; no key is needed.'**
+  String get qrHiddenBodyFinished;
+
+  /// Title of the camera screen that reads a payment finished under Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan finished payment'**
+  String get qrScanFinished;
+
+  /// Camera screen hint for a code that is not a finished payment.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is not a finished payment.'**
+  String get qrScanNotFinished;
+
+  /// Camera screen hint before any part of the finished payment is read.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim at the code on the other device.'**
+  String get qrScanAimFinished;
+
+  /// Hover card of a status row the network mode turns off: where a click goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Network settings'**
+  String get deskRailOpenNetwork;
+
+  /// The fee line of a cancel (or release) confirmation whose cancel also moves the coins back to this wallet: shown only then, with the info icon (cancelChoicesWhy) beside it, under Cancel for sure. A plain cancel has no fee and no line.
+  ///
+  /// In en, this message translates to:
+  /// **'Costs the normal network fee.'**
+  String get cancelFeeLine;
+
+  /// The main button of a cancel confirmation whose cancel also moves the coins back to this wallet: the certain cancel, for the normal network fee. 1–3 words.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel for sure'**
+  String get cancelForSure;
+
+  /// The secondary button of that confirmation: the free cancel that moves no coins and leaves the payment as it is (the other side could still finish it). 1–3 words.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop waiting'**
+  String get cancelStopWaiting;
+
+  /// The quiet line beside the Stop waiting button, as cancelFeeLine is beside Cancel for sure: free, and the payment may still finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Free. The payment may still finish.'**
+  String get cancelStopWaitingLine;
+
+  /// Release coins / cancel choice that spends the locked coins back to this wallet (spendBack: true), when its fee is not known. Names the outcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Move coins back'**
+  String get cancelMoveBack;
+
+  /// The same choice with its fee: {fee} is an amount with its unit (e.g. 0.0010 EPIC).
+  ///
+  /// In en, this message translates to:
+  /// **'Move coins back · fee {fee}'**
+  String cancelMoveBackFee(String fee);
+
+  /// Release coins / cancel choice that only unlocks the coins (free); the other side may still finish the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock coins, leave payment open'**
+  String get cancelUnlockOpen;
+
+  /// First line of the two-line comparison above the choices: what moving the coins back means.
+  ///
+  /// In en, this message translates to:
+  /// **'Move coins back: certain, for the network fee.'**
+  String get cancelCompareMoveBack;
+
+  /// Second line of the comparison: what unlocking means.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock coins: free, the payment may still finish.'**
+  String get cancelCompareUnlock;
+
+  /// Title of the info sheet (phone) or popover (desktop) behind the info icon beside the fee line: the two ways to cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Two ways to cancel'**
+  String get cancelChoicesTitle;
+
+  /// The info icon beside the fee line of a cancel confirmation: in plain words, what Cancel for sure does and costs, and what Stop waiting does (free; the other side could still finish the payment; if it does, it shows as paid). Two paragraphs, one per button, separated by a blank line. Never a count of coins or a fee amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel for sure moves the coins back to this wallet first, for the normal network fee. After that the old payment can never go through, so it is the certain way.\n\nStop waiting is free and moves nothing. The coins are spendable again, and the payment is left as it is. If the other side still finishes it later, it goes through and shows as paid; if not, nothing happens.'**
+  String get cancelChoicesWhy;
+
+  /// Desktop toast title after Stop waiting (a cancel or an invoice payment cancelled without moving the coins back).
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped waiting'**
+  String get cancelStoppedWaitingTitle;
+
+  /// Desktop toast text after Stop waiting: the coins are spendable again; the payment may still finish and then shows as paid.
+  ///
+  /// In en, this message translates to:
+  /// **'The coins are spendable again. The payment may still finish; if it does, it shows as paid.'**
+  String get cancelStoppedWaitingText;
+
+  /// Phone notice after Stop waiting (a cancel or a Release coins without moving the coins back): the coins are spendable again; the payment may still finish and then shows as paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped waiting. The coins are spendable again. The payment may still finish; if it does, it shows as paid.'**
+  String get txDetailsStoppedWaiting;
+
+  /// Plain reason when the network refuses a late post of a cancelled payment whose coins were spent back (the receiving side's view, and the cancelled payment's own late post). Replaces the node's internal error.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment was cancelled, and its coins were already moved. It can no longer go through.'**
+  String get errorPaymentCancelledCoinsMoved;
+
+  /// Plain reason when the network refuses the move back of a cancelled payment's coins because the payment itself already went through (the other side finished it first). Replaces the node's internal error.
+  ///
+  /// In en, this message translates to:
+  /// **'The coins could not be moved back: the payment itself already went through. It shows as paid.'**
+  String get errorPaymentAlreadyWentThrough;
+
+  /// Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text.
+  ///
+  /// In en, this message translates to:
+  /// **'The PIN can no longer open this wallet. Your coins are safe: tap Forgot PIN and restore the wallet from its recovery phrase.'**
+  String get errorPinKeyLost;
+
+  /// Settings row: replace the 6-digit PIN with a longer passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a passphrase'**
+  String get settingsUsePassphrase;
+
+  /// Settings row when a passphrase is already in use.
+  ///
+  /// In en, this message translates to:
+  /// **'Change passphrase'**
+  String get settingsChangePassphrase;
+
+  /// Label of the passphrase field.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get passphraseLabel;
+
+  /// Heading and error above the new passphrase field.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{Choose a passphrase of at least {count} characters, not only digits}}'**
+  String passphraseChoose(int count);
+
+  /// Label of the field that repeats the new passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the passphrase'**
+  String get passphraseRepeat;
+
+  /// Error when the two passphrases differ.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passphrases differ'**
+  String get passphraseMismatch;
+
+  /// Short notice after the passphrase was set.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase set'**
+  String get passphraseSet;
+
+  /// Notice after setting a passphrase when the biometric prompt was dismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase set. Turn biometric unlock on again below.'**
+  String get passphraseSetBiometricsOff;
+
+  /// Link on the unlock screen of a wallet that opens with a passphrase; in place of Forgot PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot passphrase?'**
+  String get passphraseForgot;
+
+  /// Title of the dialog that asks for the passphrase before a sensitive action; in place of Enter your PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase'**
+  String get passphrasePromptTitle;
+
+  /// Heading of the first step of the change screen for a wallet that opens with a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current passphrase'**
+  String get passphraseEnterCurrent;
+
+  /// Label of the field for the passphrase in use, on the change screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Current passphrase'**
+  String get passphraseCurrentLabel;
+
+  /// Heading above the two fields of a new passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a passphrase'**
+  String get passphraseChooseTitle;
+
+  /// The rules under the heading of a new passphrase. count is the fewest characters allowed (10).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{At least {count} characters and not only digits.}}'**
+  String passphraseRules(int count);
+
+  /// Small link on the unlock screen that swaps the passphrase field for the 6-digit PIN field. Shown only to wallets that ever had a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Use PIN instead'**
+  String get passphraseUsePinInstead;
+
+  /// Small link on the unlock screen that swaps the PIN field for the passphrase field. Shown only to wallets that ever had a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Use passphrase instead'**
+  String get passphraseUsePassphraseInstead;
+
+  /// invoicePinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to pay this invoice.'**
+  String get invoicePassphraseReason;
+
+  /// restoreReplacePinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to replace this wallet. The restored wallet keeps this passphrase.'**
+  String get restoreReplacePassphraseReason;
+
+  /// backupPinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to show the recovery phrase.'**
+  String get backupPassphraseReason;
+
+  /// sendQrPinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to make a payment QR for {amount}.'**
+  String sendQrPassphraseReason(String amount);
+
+  /// settingsBiometricsPinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to turn on biometric unlock.'**
+  String get settingsBiometricsPassphraseReason;
+
+  /// settingsDeletePinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to delete this wallet.'**
+  String get settingsDeletePassphraseReason;
+
+  /// sendPinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to send {amount}.'**
+  String sendPassphraseReason(String amount);
+
+  /// sendFilePinReason for a wallet that opens with a passphrase instead of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your passphrase to make a transaction file for {amount}.'**
+  String sendFilePassphraseReason(String amount);
+
+  /// App bar title of the screen that replaces the PIN with a passphrase (short: the Settings row says more).
+  ///
+  /// In en, this message translates to:
+  /// **'Set a passphrase'**
+  String get passphraseSetTitle;
+
+  /// Report a problem dialog: checkbox under Attach logs. When ticked, wallet addresses and amounts the log holds are sent as they are instead of shortened.
+  ///
+  /// In en, this message translates to:
+  /// **'Include full details'**
+  String get deskSetReportFullDetails;
+
+  /// Report a problem dialog, What is sent: the part listed when Include full details is ticked, after the app log.
+  ///
+  /// In en, this message translates to:
+  /// **'Full details'**
+  String get deskSetReportPartFullDetails;
+
+  /// Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (addresses and amounts the log holds go whole instead of shortened) and that seeds, keys and passwords are never in the report.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends addresses and amounts in full instead of shortened. Recovery phrases, keys and passwords are never sent.'**
+  String get deskSetReportFullDetailsInfo;
+
+  /// Small grey note after the status 'Waiting for the response' on an output of a send. Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting for the recipient'**
+  String get deskOutNoteWaitingRecipient;
+
+  /// Sidebar slot line: a payment this wallet sent that the node refused. The line under it is the Post again button's text.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment not posted'**
+  String get deskSlotNotPosted;
+
+  /// Link under the detail line of a payment made or received by another wallet with the same recovery phrase; opens Help, topic 'Payments by another wallet' (use that topic's title).
+  ///
+  /// In en, this message translates to:
+  /// **'Payments by another wallet'**
+  String get txOtherWalletMore;
+
+  /// Link under the 'finished, not posted' notice; opens Help, Network modes, at the heading 'Paying from Kill switch' (use that heading).
+  ///
+  /// In en, this message translates to:
+  /// **'Paying from Kill switch'**
+  String get finalizeNotPostedHelp;
+
+  /// Activity search placeholder at 1280 px and wider, where the field is 320 px wide.
+  ///
+  /// In en, this message translates to:
+  /// **'Note, contact, address or amount'**
+  String get deskActSearchHintFull;
+
+  /// Outputs filter: outputs awaiting finalization, which are in no balance figure and not in All.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get deskOutFilterWaiting;
+
+  /// Tooltip of the Receive header's method glyphs: the methods receiving now, joined with ' · '.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving: {methods}'**
+  String deskRecvHeaderTip(String methods);
+
+  /// Line under the disabled Review button when a method is off or blocked by a mode: names the block only; the banner above explains. {method} is Epicbox, Link, Link · Tor…
+  ///
+  /// In en, this message translates to:
+  /// **'Review needs {method}'**
+  String deskSendHintNeedsMethod(String method);
+
+  /// About: label column of the app version row.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get deskSetAboutVersionLabel;
+
+  /// About: label column of the node version row.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get deskSetAboutNodeLabel;
+
+  /// Detail notice of a confirmed payment with its block known: confirmations and block, as the phone says both. {block} is the grouped height.
+  ///
+  /// In en, this message translates to:
+  /// **'{confirmations, plural, one{Confirmed, {confirmations} confirmation · block {block}.} other{Confirmed, {confirmations} confirmations · block {block}.}}'**
+  String deskTxNowConfirmedBlock(int confirmations, String block);
+
+  /// Node card: the one line in place of the facts grid while the node does not answer. {time} is HH:MM.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer since {time}'**
+  String deskKitNoAnswerSince(String time);
+
+  /// Link at the end of an info popover that opens the Help topic saying more.
+  ///
+  /// In en, this message translates to:
+  /// **'More in Help'**
+  String get deskKitMoreInHelp;
+
+  /// Empty Home: the primary button to the Receive tab, the desktop's words.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive EPIC'**
+  String get homeReceiveEpicButton;
+
+  /// Status card line of a payment another linked device made.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on {device}.'**
+  String txDeviceStatusMadeOn(String device);
+
+  /// Status card line while the other device's payment holds coins on this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on {device}. Coins held here until the chain shows it.'**
+  String txDeviceStatusHeld(String device);
+
+  /// Send notice and hint while Node only is on and Epicbox is chosen: the desktop has no QR Payment, so only File Transfer works.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Epicbox is off. Direct · File Transfer works.'**
+  String get deskSendEpicboxNodeOnly;
+
+  /// Send page notice on the Epicbox tab under Node only. {method} is the Direct · File tab's own name, exactly as the tab shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Epicbox is off. {method} works.'**
+  String deskSendEpicboxNodeOnlyTab(String method);
+
+  /// Send notice while Node only is on and Link is chosen: only File Transfer works on the desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Link is off. Direct · File Transfer works.'**
+  String get deskSendLinkNodeOnly;
+
+  /// Send page notice on the Link tab under Node only. {method} is the Direct · File tab's own name, exactly as the tab shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on: Link is off. {method} works.'**
+  String deskSendLinkNodeOnlyTab(String method);
+
+  /// Send notice while Kill switch is on and Epicbox or Link is chosen: only File Transfer works on the desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill switch is on: nothing connects. Direct · File Transfer works.'**
+  String get deskSendKillSwitch;
+
+  /// Send page notice under Kill switch. {method} is the Direct · File tab's own name, exactly as the tab shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill switch is on: nothing connects. {method} works.'**
+  String deskSendKillSwitchTab(String method);
+
+  /// First-start step and Change level dialog: level 1, how much of the wallet to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Just send and receive'**
+  String get levelOneTitle;
+
+  /// One line under the level 1 choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Money in, money out. Nothing to learn.'**
+  String get levelOneLine;
+
+  /// First-start step and Change level dialog: level 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Not too techy, but tell me what’s happening'**
+  String get levelTwoTitle;
+
+  /// One line under the level 2 choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain words about what the wallet is doing.'**
+  String get levelTwoLine;
+
+  /// First-start step and Change level dialog: level 3.
+  ///
+  /// In en, this message translates to:
+  /// **'Let me explore everything'**
+  String get levelThreeTitle;
+
+  /// One line under the level 3 choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Every switch, every number. Mind the knobs.'**
+  String get levelThreeLine;
+
+  /// Switch on the first onboarding screen (Tor builds only): Connection mode › Tor only from the first connection. Off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor only'**
+  String get levelUndercoverTitle;
+
+  /// In the ⓘ sheet of Change view: where to change the view later.
+  ///
+  /// In en, this message translates to:
+  /// **'Change it any time in Settings › Advanced.'**
+  String get levelFooter;
+
+  /// Row at the top of Settings › Advanced; its second line is the current level's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet view'**
+  String get levelRowTitle;
+
+  /// Title of the dialog opened by the Wallet level row.
+  ///
+  /// In en, this message translates to:
+  /// **'Change view'**
+  String get levelChangeTitle;
+
+  /// Level picker dial: the first stop (level 1).
+  ///
+  /// In en, this message translates to:
+  /// **'Shallow'**
+  String get lvPickStopOne;
+
+  /// Level picker dial: the second stop (level 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Deeper'**
+  String get lvPickStopTwo;
+
+  /// Level picker dial: the third stop (level 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Deep end'**
+  String get lvPickStopThree;
+
+  /// Level picker: one-liner of level 1, under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Send, receive, done. The wallet minds the rest.'**
+  String get lvPickLineOne;
+
+  /// Level picker: one-liner of level 2, under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'See what it’s doing, in plain words.'**
+  String get lvPickLineTwo;
+
+  /// Level picker: one-liner of level 3, under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Every switch, every number. All yours.'**
+  String get lvPickLineThree;
+
+  /// Level picker before a stop is picked: in place of the level name.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a stop'**
+  String get lvPickNone;
+
+  /// Level picker before a stop is picked: in place of the one-liner.
+  ///
+  /// In en, this message translates to:
+  /// **'The preview follows the dial.'**
+  String get lvPickNoneLine;
+
+  /// Screen reader name of the level picker's group of three stops.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get lvPickDepth;
+
+  /// Screen reader description of the small home-screen preview on the level picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of the home screen. It shows more as the dial goes deeper.'**
+  String get lvPickPreview;
+
+  /// Level picker ⓘ sheet: title.
+  ///
+  /// In en, this message translates to:
+  /// **'What this decides'**
+  String get lvPickHelpTitle;
+
+  /// Level picker ⓘ sheet: text.
+  ///
+  /// In en, this message translates to:
+  /// **'Only how much the app shows. Every view sends and receives the same way, with the same keys and the same coins.'**
+  String get lvPickHelpText;
+
+  /// ⓘ sheet of 'Undercover from the start' on the first-start picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor only, from the first connection. Every connection goes through Tor; starting takes longer.\n\nNothing has connected yet. Same as Network mode › Tor only; it can be turned off later in Settings › Advanced.'**
+  String get lvPickUndercoverHelp;
+
+  /// Info text of Undercover on the level picker. Names where Tor only is turned off later (Settings › Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'Tor only, from the first connection. Every connection goes through Tor; starting takes longer.\n\nNothing has connected yet. Same as Connection mode › Tor only; it can be turned off later in Settings › Network & privacy.'**
+  String get lvPickUndercoverHelpNet;
+
+  /// Change level screen: the Undercover (Tor only) switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Undercover'**
+  String get lvPickUndercover;
+
+  /// ⓘ sheet of the Undercover switch on the Change level screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor only. Every connection goes through Tor; starting takes longer. Where Tor is blocked, the wallet cannot connect until this is off.'**
+  String get lvPickUndercoverLaterHelp;
+
+  /// Change level screen: foot line; the level and Undercover apply on Save.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes effect right away.'**
+  String get lvPickTakesEffect;
+
+  /// Notice after saving the level on the Change level screen.
+  ///
+  /// In en, this message translates to:
+  /// **'View saved'**
+  String get lvPickSaved;
+
+  /// Waiting for Tor after the PIN, with Undercover on: heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting through Tor'**
+  String get lvPickTorTitle;
+
+  /// Waiting for Tor: line under the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'The first connection can take a minute. Nothing goes around Tor.'**
+  String get lvPickTorLead;
+
+  /// Waiting for Tor: the busy line.
+  ///
+  /// In en, this message translates to:
+  /// **'Building the circuit…'**
+  String get lvPickTorBusy;
+
+  /// Waiting for Tor: text above the Turn Undercover off button.
+  ///
+  /// In en, this message translates to:
+  /// **'If Tor is blocked where you are, the wallet cannot connect until Undercover is turned off.'**
+  String get lvPickTorBlocked;
+
+  /// Waiting for Tor: button that sets the network mode back to standard.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Undercover off'**
+  String get lvPickTorOff;
+
+  /// Notice after Turn Undercover off on the Tor wait screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Undercover is off. Connecting directly.'**
+  String get lvPickTorOffDone;
+
+  /// Decorative words in the level picker's home preview: the network is fine.
+  ///
+  /// In en, this message translates to:
+  /// **'Network OK'**
+  String get lvPickNetworkOk;
+
+  /// Decorative words in the level picker's home preview: Epicbox is fine.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox OK'**
+  String get lvPickEpicboxOk;
+
+  /// Level 1-2 row step word: an incoming payment the sender is still finishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Arriving'**
+  String get lvPayArriving;
+
+  /// Level 1-2 row step word: confirmations so far of the wallet's setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming {count} of {target}'**
+  String lvPayConfirming(int count, int target);
+
+  /// Payment steps, the step under way: confirmations so far of the wallet's setting. The number, 'of' and the target are joined by no-break spaces so '0 of 6' never splits across lines. Replaces lvPayConfirming in the steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming {count} of {target}'**
+  String lvPayConfirmingOf(int count, int target);
+
+  /// Payment steps, a send: the recipient's wallet signed; name is the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} signed'**
+  String lvPaySigned(String name);
+
+  /// Level 1 Send: quiet link into QR Payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Both phones here? QR Payment'**
+  String get lvPaySendQrLink;
+
+  /// Level 1 Send, inside QR Payment: link back to sending to an address.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to an address instead'**
+  String get lvPaySendAddressLink;
+
+  /// Level 1 Send: heading of the screen shown once a payment is out.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way'**
+  String get lvPayOnItsWay;
+
+  /// Level 1 Send: under On its way.
+  ///
+  /// In en, this message translates to:
+  /// **'You can close this. It shows under Activity until it is done.'**
+  String get lvPayCloseNote;
+
+  /// Level 1 Receive: arrival card title, a payment coming in.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from {name}'**
+  String lvPayArrivalFrom(String amount, String name);
+
+  /// Level 1 Receive: opens the arriving payment's details.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get lvPayOpen;
+
+  /// Level 1 Receive: badge on the address after the Epicbox server moved.
+  ///
+  /// In en, this message translates to:
+  /// **'New today'**
+  String get lvPayNewToday;
+
+  /// Level 1 Receive: address label after the Epicbox server moved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your new address'**
+  String get lvPayNewAddress;
+
+  /// Level 1 Receive: the server now in use.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox server: {name}.'**
+  String lvPayServerLine(String name);
+
+  /// Level 1 Receive: after the server moved; does not promise the old address still works.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the old address needs the new one.'**
+  String get lvPayOldAddressLine;
+
+  /// Level 1 Receive, inside QR Payment: link back to the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to my address'**
+  String get lvPayReceiveBack;
+
+  /// Level 1 payment details: sentence of a finished send.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. Done: {when}.'**
+  String lvPayDoneSent(String when);
+
+  /// Level 1 payment details: sentence of a finished receive.
+  ///
+  /// In en, this message translates to:
+  /// **'Received. Done: {when}.'**
+  String lvPayDoneReceived(String when);
+
+  /// Level 1 payment details: expands the steps of a done payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the steps'**
+  String get lvPayShowSteps;
+
+  /// Level 1 payment details: collapses the steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the steps'**
+  String get lvPayHideSteps;
+
+  /// Level 1 payment details: menu and sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get lvPayDetails;
+
+  /// Level 1 payment details: when the payment started.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get lvPayStarted;
+
+  /// Details sheet: when the payment was posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to the network'**
+  String get lvPayPosted;
+
+  /// Details sheet: the slate id.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment ID'**
+  String get lvPayPaymentId;
+
+  /// Details sheet row.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmations'**
+  String get lvPayConfirmations;
+
+  /// Details sheet: confirmations so far of the target.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {target}'**
+  String lvPayOf(int count, int target);
+
+  /// Details sheet button.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy details'**
+  String get lvPayCopyDetails;
+
+  /// Notice after Copy details.
+  ///
+  /// In en, this message translates to:
+  /// **'Details copied'**
+  String get lvPayDetailsCopied;
+
+  /// Level 1 status icon tooltip and spoken label: the service and its state, e.g. Network · OK.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {state}'**
+  String lvShellStatusTip(String name, String state);
+
+  /// Level 1 network state: the node answers but is behind the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get lvShellStateBehind;
+
+  /// Level 1 network state: the wallet is syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Catching up'**
+  String get lvShellStateCatchingUp;
+
+  /// Level 1 state of a status: connecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get lvShellStateConnecting;
+
+  /// Screen-reader hint of a level 1 status icon: a tap opens its details sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows details'**
+  String get lvShellOpensDetails;
+
+  /// Network sheet fact: the newest block the node knows.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest block'**
+  String get lvShellLatestBlock;
+
+  /// Network sheet fact label: whether this wallet is up to date.
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet'**
+  String get lvShellThisWallet;
+
+  /// Network sheet: this wallet has every block.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get lvShellUpToDate;
+
+  /// Network sheet: the wallet could not be checked against the node yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get lvShellNotChecked;
+
+  /// Network sheet support fact: the node the wallet moved from by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Last change'**
+  String get lvShellLastChange;
+
+  /// Epicbox sheet state: connected to the Epicbox server and ready to receive.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · listening for payments'**
+  String get lvShellBoxListening;
+
+  /// Epicbox sheet state: the Epicbox server does not answer; the wallet keeps retrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reachable · keeps trying'**
+  String get lvShellBoxNotReachable;
+
+  /// Epicbox sheet while the server is down.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments to you wait and arrive when the server is back. Nothing changes unless you switch.'**
+  String get lvShellBoxDownBody;
+
+  /// Epicbox sheet: another Epicbox server, by name, answers and can take over.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is ready'**
+  String lvShellOfferReady(String name);
+
+  /// Epicbox sheet: what switching servers does. Never promise that payments to the old address still arrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching gives you a new address on {name}. Anyone with your old address needs the new one.'**
+  String lvShellOfferBody(String name);
+
+  /// Button: move the wallet to the named Epicbox server.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {name}'**
+  String lvShellSwitchTo(String name);
+
+  /// Button: stay on the current Epicbox server for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep waiting'**
+  String get lvShellKeepWaiting;
+
+  /// Compact warning notice title: the wallet's Epicbox server does not answer (after the connection grace). lvShellRelayDownShort follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Epicbox server is not reachable.'**
+  String get lvShellRelayDownTitle;
+
+  /// Line under lvShellRelayDownTitle: {name} is another Epicbox server ready to take over; moving to it changes the wallet's address. A Switch button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take over; your address changes with it.'**
+  String lvShellRelayDownShort(String name);
+
+  /// Button on the Epicbox notice: move the wallet to the server the notice names.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get lvShellSwitch;
+
+  /// Success notice after the Epicbox server switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on {name}. Your new address is ready.'**
+  String lvShellSwitchedNotice(String name);
+
+  /// Epicbox sheet heading after a server switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on {name}'**
+  String lvShellNowOn(String name);
+
+  /// Epicbox sheet after a server switch. Never promise that payments to the old address still arrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Your new address is ready. Anyone with your old address needs the new one.'**
+  String get lvShellSwitchedBody;
+
+  /// Button after a server switch: opens Receive with the new address.
+  ///
+  /// In en, this message translates to:
+  /// **'Show new address'**
+  String get lvShellShowNewAddress;
+
+  /// Epicbox sheet fact: the Epicbox server's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get lvShellServer;
+
+  /// Epicbox sheet support fact: this wallet's Epicbox address.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get lvShellAddress;
+
+  /// Level 1 notice: someone sent a pairing request.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to pair with this wallet.'**
+  String lvShellPairNotice(String name);
+
+  /// Notice button: opens the pairing request.
+  ///
+  /// In en, this message translates to:
+  /// **'See request'**
+  String get lvShellSeeRequest;
+
+  /// Level 1 quiet line under the balance: money on its way in.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} arriving'**
+  String lvShellQuietArriving(String amount);
+
+  /// Level 1 quiet line under the balance: money a send holds until it settles.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on hold'**
+  String lvShellQuietOnHold(String amount);
+
+  /// Settings › Advanced at level 1, under the Wallet level row.
+  ///
+  /// In en, this message translates to:
+  /// **'A deeper view shows more of the wallet. Nothing stored changes.'**
+  String get lvShellLevelCaption;
+
+  /// Levels 1–2 row word for a payment the network has taken but no block holds yet (0 confirmations): never 'Confirming 0 of 3'.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get lvPolPosted;
+
+  /// Level 1 Home / Activity row sub-line for an incoming invoice not yet paid or declined; the row opens the invoice. Invoices are quiet at level 1: no notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice · waiting for your approval'**
+  String get lvPolInvoiceWaiting;
+
+  /// Screen-reader label of a row's ⓘ button, so it is not announced as the row itself. {name} is the row's title, e.g. 'Undercover from the start'.
+  ///
+  /// In en, this message translates to:
+  /// **'About {name}'**
+  String lvPolAbout(String name);
+
+  /// Screen-reader label of the small Overview picture next to the depth dial (Welcome and Settings › Advanced › Depth).
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of the Overview. It shows more as the dial goes deeper.'**
+  String get deskLvStartPreviewLabel;
+
+  /// Caption under the Overview picture in Settings › Advanced › View.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Overview in this view. Nothing stored changes between views.'**
+  String get deskLvStartPreviewCaption;
+
+  /// Over the faded Overview picture on Welcome before a stop of the depth dial is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a stop to see the preview'**
+  String get deskLvStartCover;
+
+  /// Label of the info button next to the Tor only switch on Welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'About Tor only'**
+  String get deskLvStartUndercoverAbout;
+
+  /// Dialog "What this decides": the line for the first stop. Shallow is the stop name.
+  ///
+  /// In en, this message translates to:
+  /// **'Shallow · one address, no server names, no switches.'**
+  String get deskLvStartHelpShallow;
+
+  /// Dialog "What this decides": the line for the second stop. Deeper is the stop name.
+  ///
+  /// In en, this message translates to:
+  /// **'Deeper · the same wallet, plus what it is doing, in plain words.'**
+  String get deskLvStartHelpDeeper;
+
+  /// Dialog "What this decides": the line for the third stop. Deep end is the stop name.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep end · every switch, every number: today’s app.'**
+  String get deskLvStartHelpDeep;
+
+  /// The wallet name in the small Overview picture on the depth dial. A sample, not the user’s wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Main wallet'**
+  String get deskLvStartMiniWallet;
+
+  /// The one sentence under the balance in the small Overview picture at Shallow. A sample.
+  ///
+  /// In en, this message translates to:
+  /// **'+12.5 arriving · 25.0 on hold'**
+  String get deskLvStartMiniLine;
+
+  /// Balance tile in the small Overview picture at Deeper: mining rewards not yet spendable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh from mining'**
+  String get deskLvStartMiniFresh;
+
+  /// Balance tile in the small Overview picture at Deeper: coins waiting for the sender to sign.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other side'**
+  String get deskLvStartMiniWaiting;
+
+  /// Heading of the method card on Send at the Deeper level, above the Epicbox, Link and File Transfer choice.
+  ///
+  /// In en, this message translates to:
+  /// **'How to send it'**
+  String get deskLvSendHowTo;
+
+  /// Label of the Summary column's button on Send at the Shallow level while no amount is entered yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get deskLvSendButton;
+
+  /// Label of the Summary column's button on Send at the Shallow level when the recipient has no name. {amount} is the amount with decimals.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {amount} EPIC'**
+  String deskLvSendButtonAmount(String amount);
+
+  /// Label of the Summary column's button on Send at the Shallow level. {amount} is the amount with decimals, {name} the contact's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {amount} EPIC to {name}'**
+  String deskLvSendButtonTo(String amount, String name);
+
+  /// Line under the Send button on Send at the Shallow level, and under the title of the password dialog that follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing leaves until you press Send. After that it cannot be taken back.'**
+  String get deskLvSendNothingLeaves;
+
+  /// Title of the dialog that asks for the wallet's password after Send at the Shallow level.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password'**
+  String get deskLvSendPasswordTitle;
+
+  /// Button of the password dialog at the Shallow level; pressing it sends the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get deskLvSendConfirm;
+
+  /// Heading of Send after a payment went out, at every level. {name} is the contact's name.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way to {name}'**
+  String deskLvSendLiveTo(String name);
+
+  /// Line under the heading of Send after a payment went out. {amount} is the amount, {name} the contact's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} EPIC to {name}'**
+  String deskLvSendLiveAmountTo(String amount, String name);
+
+  /// Line under the heading of Send after a payment went out, when the recipient has no name. {amount} is the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} EPIC'**
+  String deskLvSendLiveAmount(String amount);
+
+  /// Heading of the address card on Receive at the Shallow level.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address'**
+  String get deskLvSendYourAddress;
+
+  /// State line on Receive at the Shallow level when the Epicbox server answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to receive'**
+  String get deskLvSendReady;
+
+  /// Text of the info icon next to the address on Receive: what happens to a payment sent while this wallet is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments sent while the wallet is closed arrive when it opens.'**
+  String get deskLvSendClosedInfo;
+
+  /// Heading of the file card on Receive at the Deeper level.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment files'**
+  String get deskLvSendPayFiles;
+
+  /// Title of the row on Receive at the Deeper level that opens the sender's payment file to sign.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign a payment file'**
+  String get deskLvSendSignFile;
+
+  /// Text of the Sign a payment file row on Receive at the Deeper level.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the file the sender gave you and save your reply.'**
+  String get deskLvSendSignFileText;
+
+  /// Title of the row on Receive at the Deeper level that opens the reply file of a recipient to post the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish a reply file'**
+  String get deskLvSendFinishFile;
+
+  /// Text of the Finish a reply file row on Receive at the Deeper level.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the reply you got back to post the payment.'**
+  String get deskLvSendFinishFileText;
+
+  /// Title of the collapsed row on Receive after the Epicbox server moved, holding what is left of the old address.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous address'**
+  String get deskLvSendPrevAddress;
+
+  /// Text inside the Previous address row on Receive after the Epicbox server moved. {server} is the old Epicbox server's address (a domain). Says that people with the old address need the new one; it does not promise old-address payments still arrive.
+  ///
+  /// In en, this message translates to:
+  /// **'The old address was on {server}. Anyone who has it needs the new one.'**
+  String deskLvSendPrevText(String server);
+
+  /// Deep end payment steps: sub-line under the current step 'Recipient signed' of a send over Epicbox whose relay is not known; S1 and S2 are the two slate messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Slate S1 sent over Epicbox · waiting for S2'**
+  String get deskLvPayS1Sent;
+
+  /// Deep end payment steps: sub-line under the current step 'Recipient signed' of a send over Epicbox; relay is the Epicbox server's address; S1 and S2 are the two slate messages.
+  ///
+  /// In en, this message translates to:
+  /// **'S1 on {relay} · awaiting S2'**
+  String deskLvPayS1On(String relay);
+
+  /// Shallow payment steps: sub-line under the current step of a send over Epicbox, the recipient has not signed because their wallet is not open; name is the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet is not open yet'**
+  String deskLvPayNotOpen(String name);
+
+  /// Deeper payment steps: sub-line under the current step of a send over Epicbox, waiting for the recipient's wallet to open and sign; name is the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}’s wallet to open'**
+  String deskLvPayWaitingOpen(String name);
+
+  /// Shallow and Deeper payment steps of a payment received: the sender's wallet has finished its part.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender finished'**
+  String get deskLvPaySenderFinished;
+
+  /// Deep end payment steps: the payment was posted to the node.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to node'**
+  String get deskLvPayPostedNode;
+
+  /// Deeper payment steps: confirmations so far of the number the wallet waits for.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming, {count} of {target}'**
+  String deskLvPayConfirmingComma(int count, int target);
+
+  /// Deep end payment steps: confirmations so far over the number the wallet waits for.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmations {count} / {target}'**
+  String deskLvPayConfirmationsOf(int count, int target);
+
+  /// Shallow payment steps: the last step, the payment is finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get deskLvPayDone;
+
+  /// Overview's card for a payment you sent that is not done yet (Shallow and Deeper); name is the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way to {name}'**
+  String deskLvPayOnItsWayTo(String name);
+
+  /// Overview's card for a payment you sent that is not done yet (Deep end); name is the recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to {name}'**
+  String deskLvPaySendingTo(String name);
+
+  /// Overview's card for a payment received that is not done yet; name is the sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Arriving from {name}'**
+  String deskLvPayArrivingFrom(String name);
+
+  /// Overview's card for a payment in progress: its amount and the time it started.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} EPIC · started {time}'**
+  String deskLvPayStartedAt(String amount, String time);
+
+  /// Overview's hero sentence at Shallow: one payment from a contact is on its way in; amount is the EPIC amount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} arriving from {name}'**
+  String deskLvPayHeroArriving(String amount, String name);
+
+  /// Overview's hero sentence at Shallow: payments are on their way in; amount is their sum.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} arriving'**
+  String deskLvPayHeroArrivingMany(String amount);
+
+  /// Overview's hero sentence at Shallow: a payment you sent is waiting for the recipient to sign, its coins are on hold.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on hold until {name} signs'**
+  String deskLvPayHeroHold(String amount, String name);
+
+  /// Overview's hero sentence at Shallow: payments you sent are waiting to be signed, their coins are on hold; amount is their sum.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on hold until signed'**
+  String deskLvPayHeroHoldMany(String amount);
+
+  /// Overview's hero sentence at Shallow in a wallet with no payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing arriving yet.'**
+  String get deskLvPayHeroNothing;
+
+  /// Overview notice at Shallow in a wallet with no payments: title.
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet is ready.'**
+  String get deskLvPayReadyTitle;
+
+  /// Overview notice title at Shallow when the new wallet is ready. A title: no period, no "your".
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet ready'**
+  String get deskLvPayReadyHead;
+
+  /// Overview notice at Shallow in a wallet with no payments: text.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the address to get the first EPIC.'**
+  String get deskLvPayReadyText;
+
+  /// Deeper Overview tile: coins that arrived and wait for more confirmations.
+  ///
+  /// In en, this message translates to:
+  /// **'Still confirming'**
+  String get deskLvPayTileConfirming;
+
+  /// Deeper Overview tile: mining rewards that are not yet spendable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh from mining'**
+  String get deskLvPayTileMining;
+
+  /// Deeper Overview tile: payments waiting for the sender to finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other side'**
+  String get deskLvPayTileWaiting;
+
+  /// Deeper Overview tile and the small Overview picture at Deeper: payments waiting for the other wallet's reply. Short: fits one line in a narrow tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting reply'**
+  String get deskLvPayTileAwaiting;
+
+  /// Deeper Overview tile: coins held by payments you sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside for sends'**
+  String get deskLvPayTileLocked;
+
+  /// Deeper row status of a mining reward that is not spendable yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh from mining, not spendable yet'**
+  String get deskLvPayImmatureCasual;
+
+  /// Shallow Activity row: the line under a name when the payment has no note.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get deskLvPayKind;
+
+  /// Desktop Overview: title of the one-time notice an install that updated into wallet levels sees. 'Wallet depth' is the setting that picks how much the app shows (levels Shallow, Deeper, Deep end).
+  ///
+  /// In en, this message translates to:
+  /// **'New: wallet view'**
+  String get deskLvShellNewsTitle;
+
+  /// Desktop Overview: text of the one-time 'New: wallet depth' notice. Shallow and Deeper are the names of the two quieter levels; keep them as the level picker names them.
+  ///
+  /// In en, this message translates to:
+  /// **'This install shows everything, as before. Shallow and Deeper show less.'**
+  String get deskLvShellNewsText;
+
+  /// Desktop Overview: button on the 'New: wallet depth' notice; opens the page where the level is changed and dismisses the notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a look'**
+  String get deskLvShellNewsLook;
+
+  /// Desktop title-bar status popover (Network or Node): row label; whether the wallet moves to another node when its node stops answering.
+  ///
+  /// In en, this message translates to:
+  /// **'Failover'**
+  String get deskLvShellFailover;
+
+  /// Desktop status popover: value of the Failover row when the node failover setting is on.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get deskLvShellOn;
+
+  /// Desktop Node status popover (Deep end level): row label; the node's block height.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get deskLvShellHeight;
+
+  /// Desktop Node status popover (Deep end level): row label; the node software's version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get deskLvShellVersion;
+
+  /// Desktop Settings › This wallet at the Shallow level: info text of the Recheck balance row, whose Open button opens the Recheck balance page.
+  ///
+  /// In en, this message translates to:
+  /// **'If an amount looks wrong, the wallet reads the chain again.'**
+  String get deskLvShellRecheckHint;
+
+  /// Level-1 Network and Epicbox status sheets: button that opens the other servers of the list; one tap moves to the picked one.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch server'**
+  String get lvShellSwitchServer;
+
+  /// Level-1 status sheet, Switch server list: shown when the list holds no server besides the one in use.
+  ///
+  /// In en, this message translates to:
+  /// **'No other server in the list.'**
+  String get lvShellNoOtherServer;
+
+  /// Desktop title-bar status popover (Network or Epicbox) at the Shallow level: button that opens a short list of the other servers of the user's list, each named by its address; one click moves the wallet to that server.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch server'**
+  String get deskLvShellSwitchServer;
+
+  /// Desktop status popover at the Shallow level: shown under Switch server when the user's server list has no server other than the one in use.
+  ///
+  /// In en, this message translates to:
+  /// **'No other server in the list.'**
+  String get deskLvShellNoOtherServer;
+
+  /// Notice at start (phone and desktop), after unlock, once: the previous session froze (Android ANR). Offers to send that session's log in a problem report.
+  ///
+  /// In en, this message translates to:
+  /// **'The app stopped responding last time. Send the log?'**
+  String get deskLastSessionFroze;
+
+  /// Notice at start (phone and desktop), after unlock, once: the previous session crashed or was ended without closing. Offers to send that session's log in a problem report.
+  ///
+  /// In en, this message translates to:
+  /// **'The app closed unexpectedly last time. Send the log?'**
+  String get deskLastSessionClosed;
+
+  /// Button on the last-session notice: opens Report a problem with the previous session's log attached. Nothing is sent until the user sends the report.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get deskLastSessionSend;
+
+  /// Button on the last-session notice: closes it; it does not come back for this incident.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get deskLastSessionNotNow;
+
+  /// Pre-filled text of the problem report opened from the last-session notice (froze case). The user can edit it.
+  ///
+  /// In en, this message translates to:
+  /// **'The app stopped responding.'**
+  String get deskLastSessionReportFroze;
+
+  /// Pre-filled text of the problem report opened from the last-session notice (crash case). The user can edit it.
+  ///
+  /// In en, this message translates to:
+  /// **'The app closed unexpectedly.'**
+  String get deskLastSessionReportClosed;
+
+  /// Problem report form: line under the log switch when the report carries the previous session's log instead of the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'With the log of the last session.'**
+  String get deskLastSessionAttached;
+
+  /// Settings › Privacy: line under the Tor switch (and on a tap of it) while Undercover (Tor only) keeps the switch on and locked. Undercover is the name of the Tor only setting on the level page.
+  ///
+  /// In en, this message translates to:
+  /// **'Undercover keeps Tor on.'**
+  String get deskSetPrivUndercoverLine;
+
+  /// Small link next to the Undercover line under the Tor switch; opens the Depth page (Settings › Advanced › Change level) where Undercover is turned on or off.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Undercover'**
+  String get deskSetPrivUndercoverChange;
+
+  /// Local node sync: shown where the time left goes, until there is enough measured progress for a rough estimate. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating time left…'**
+  String get deskNodeEtaCalculating;
+
+  /// Local node sync: a rough time left for the whole sync. {time} is deskNodeEtaMinute, deskNodeEtaMinutes, deskNodeEtaHours or deskNodeEtaHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'about {time} left'**
+  String deskNodeEtaLeft(String time);
+
+  /// Local node sync time left under two minutes, in deskNodeEtaLeft: "about a minute left".
+  ///
+  /// In en, this message translates to:
+  /// **'a minute'**
+  String get deskNodeEtaMinute;
+
+  /// Local node sync time left under an hour, in deskNodeEtaLeft. {minutes} is a number (a multiple of 5).
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String deskNodeEtaMinutes(int minutes);
+
+  /// Local node sync time left in whole hours, in deskNodeEtaLeft. {hours} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String deskNodeEtaHours(int hours);
+
+  /// Local node sync time left in hours and minutes, in deskNodeEtaLeft. Both are numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String deskNodeEtaHoursMinutes(int hours, int minutes);
+
+  /// Desktop node switch: shown in the selected node field and the sidebar's Node status the moment the user picks a public node, until the wallet runs on it. {host} is the node's host name, kept as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {host}…'**
+  String deskNodeSwitchConnecting(String host);
+
+  /// Desktop node switch: shown while the wallet switches to the built-in local node and the node starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting the local node…'**
+  String get deskNodeSwitchStarting;
+
+  /// Desktop node switch: shown after the wallet moved to a public node, while the built-in local node shuts down cleanly (its chain data is kept).
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the local node…'**
+  String get deskNodeSwitchStopping;
+
+  /// Sidebar Node status word, one word: the built-in local node is shutting down after a switch to a public node.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping'**
+  String get deskNodeSwitchStoppingWord;
+
+  /// Bold heading of the failure notice on a long setup action (create, restore, new password); the reason follows under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not finished'**
+  String get deskOnbFailedTitle;
+
+  /// The stripe under the title bar in the desktop web demo (sample data, no real wallet). Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo · sample data'**
+  String get deskDemoStripe;
+
+  /// Status line under the phrase grid when more than one word is not a valid recovery word. {words} lists them as "word (place)", comma-separated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the word list: {words}.'**
+  String deskOnbRestoreBadWords(String words);
+
+  /// Node type on the setup's summary: an Epic node already running on this computer. Its host:port is on the Address row below.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing node'**
+  String get deskSetupExistingNodeType;
+
+  /// Payment steps: sub-line under the current step 'Recipient signed' of a send over Epicbox: the payment waits on the Epicbox server for the recipient's wallet. The server's host is in the tooltip. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'On Epicbox'**
+  String get deskLvPayOnEpicbox;
+
+  /// Sidebar status, second line of the Link · HTTP row: the listener runs and takes payments from the internet. 'Receiving' is the state word; short.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving · internet'**
+  String get deskRailReceivingInternet;
+
+  /// Sidebar status, second line of the Link · HTTP row: the listener runs and takes payments from this computer only. 'Receiving' is the state word; short.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving · local'**
+  String get deskRailReceivingLocal;
+
+  /// Lead under the title of the import page once older wallets are found; the next step picks which ones to add.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to choose the wallets to add.'**
+  String get deskOnbImportFoundLead;
+
+  /// Title of the forgot-password page when the phrase could not be checked against the wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Password not changed'**
+  String get deskOnbForgotFailedTitle;
+
+  /// Lead under deskOnbForgotFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password still opens the wallet.'**
+  String get deskOnbForgotFailedLead;
+
+  /// Section head at the top of Settings › Help, over the support and donation bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get deskSetHelpSupportHead;
+
+  /// Small print under a new-password field before anything is typed: the least length. Replaced by the character count and the time to crack while typing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} character or more} other{{count} characters or more}}'**
+  String deskKitPasswordRule(int count);
+
+  /// Contact page line (not a badge): the contact's last Epicbox payment came from a wallet that is not this app, newer than its last one that was.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s last payment was answered by another wallet app.'**
+  String trustLineOtherApp(Object name);
+
+  /// Contact page line: a paired contact whose wallet sent nothing for 90 days; date is a day and month.
+  ///
+  /// In en, this message translates to:
+  /// **'Not heard from {name}’s wallet since {date}.'**
+  String trustLineNotHeard(Object name, Object date);
+
+  /// Status of a send through a paired contact's mailbox with no answer after 24 hours (row and details).
+  ///
+  /// In en, this message translates to:
+  /// **'Not answered yet'**
+  String get mailboxNotAnswered;
+
+  /// Status of a send through a paired contact's mailbox with no answer after 7 days: the relay has dropped it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not picked up'**
+  String get mailboxNotPickedUp;
+
+  /// Line under the status of a mailbox send unanswered for 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet never picked this up.'**
+  String mailboxNeverPickedUp(Object name);
+
+  /// Button and dialog title: cancel an unanswered mailbox send and send the same amount to the contact's Epicbox address as an ordinary payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel and send by Epicbox'**
+  String get mailboxResendTitle;
+
+  /// Body of the Cancel and send by Epicbox confirm dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'The waiting send is cancelled and the same amount goes to {name}’s Epicbox address as an ordinary payment. Two rows stay in the history.'**
+  String mailboxResendBody(Object name);
+
+  /// The confirming button of the Cancel and send by Epicbox dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel and send'**
+  String get mailboxResendAction;
+
+  /// The closing button of the Cancel and send by Epicbox dialog and of the unanswered mailbox send's details: nothing changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep waiting'**
+  String get mailboxKeepWaiting;
+
+  /// Notice after Cancel and send by Epicbox finished: the old send is cancelled and the new one is on its way.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled and sent by Epicbox.'**
+  String get mailboxResent;
+
+  /// Caption under the Epicbox row in Settings while Tor is off, and a Help › Privacy line.
+  ///
+  /// In en, this message translates to:
+  /// **'Over Tor the relay does not see this device’s address.'**
+  String get torRelayCaption;
+
+  /// Short notice: a pairing or device-link invite link the system opened could not be read, so it was ignored.
+  ///
+  /// In en, this message translates to:
+  /// **'This link can\'t be opened.'**
+  String get inviteLinkUnreadable;
+
+  /// Short notice: an invite link was opened but the part it needs is off or not available in this wallet; the link is dropped. {feature} is the part's switch name (Pairing, Linked devices).
+  ///
+  /// In en, this message translates to:
+  /// **'{feature} is off or not available in this wallet.'**
+  String inviteLinkNoHandler(String feature);
+
+  /// Link a device (phone), a text button under the camera: this phone shows the QR of its own invite instead of scanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my QR'**
+  String get linkShowMine;
+
+  /// Link a device, after a pasted invite failed: back to the paste field.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste another invite'**
+  String get linkPasteAnother;
+
+  /// Link a device, while both devices are paired and exchange their hellos: the four pictures show under it. {name} is the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'Linking with {name}…'**
+  String linkLinkingWith(String name);
+
+  /// Caption under the four pictures while linking: the other device shows the same pictures. {name} is the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} shows the same four.'**
+  String linkLinkingSame(String name);
+
+  /// Link failed: the device whose code this one scanned, or that scanned this one’s code, is linked to another device already. {name} is that device.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is linked to another device already. Remove that one on {name} first.'**
+  String linkFailFull(String name);
+
+  /// Link failed: the other device writes a newer wire version.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device has a newer app. Update this one, then try again.'**
+  String get linkFailUpdate;
+
+  /// Link failed: the other device writes an older wire version. {name} is the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has an older app. Update it, then try again.'**
+  String linkFailUpdateOther(String name);
+
+  /// Dialog title and button on the device that is linked already, when a new device asks to link: replace the linked device {name} with the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace {name}?'**
+  String linkReplaceTitle(String name);
+
+  /// Body of the Replace dialog. {name} is the device linked now.
+  ///
+  /// In en, this message translates to:
+  /// **'A new device asked to link. {name} stops getting this wallet’s notices; coins it holds here are released.'**
+  String linkReplaceBody(String name);
+
+  /// The confirming button of the Replace dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get linkReplace;
+
+  /// The declining button of the Replace dialog: keep the device linked now. {name} is that device.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {name}'**
+  String linkKeep(String name);
+
+  /// Line under the linked device, and under the method row of Send, while nothing goes over Epicbox: the devices do not sync. {name} is the linked device.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox is off: {name} does not see this device’s payments.'**
+  String devicesEpicboxOff(String name);
+
+  /// Caption under the disabled Link a device button while nothing goes over Epicbox and no device is linked.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox is off.'**
+  String get devicesEpicboxOffNone;
+
+  /// Line under the linked device when its notices are of another wire version and cannot be read. {name} is the linked device.
+  ///
+  /// In en, this message translates to:
+  /// **'Update {name} to keep this wallet in sync.'**
+  String devicesUpdateOther(String name);
+
+  /// Label of the info button on the linked device’s row; it opens the one-device rule and the servers.
+  ///
+  /// In en, this message translates to:
+  /// **'About the linked device'**
+  String get devicesAbout;
+
+  /// In place of the link offer while a device is linked already: the payment came from a third device on the same recovery phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'A third device has this wallet. Two can be linked.'**
+  String get offerLinkThird;
+
+  /// Notice when a contact’s request to pay arrived on the linked device {name}; it can be paid only there.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} received a request to pay. Pay it there.'**
+  String devicesForwardedInvoice(String name);
+
+  /// Link a device, when a device invite came in as a link the system opened: the question before it is answered, with Link and Cancel. A link never links by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Link this device with the one that sent the invite?'**
+  String get linkConfirmInvite;
+
+  /// Pair screen: heading over the standing QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite'**
+  String get pairYourCode;
+
+  /// Pair screen: caption under the code.
+  ///
+  /// In en, this message translates to:
+  /// **'Let them scan the QR, or send the invite.'**
+  String get pairCodeCaption;
+
+  /// Pair screen opened for a contact: caption under the code.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name} scan the QR, or send the invite.'**
+  String pairCodeCaptionFor(String name);
+
+  /// Pair screen: the name the other side sees, with Change beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'They see you as {name}'**
+  String pairSeenAsLine(String name);
+
+  /// Pair screen: button beside the name they see.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get pairChange;
+
+  /// Field label of the name they see (one name per wallet).
+  ///
+  /// In en, this message translates to:
+  /// **'They see you as'**
+  String get pairSeenAsField;
+
+  /// Desktop Pair screen: copies the code as a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invite'**
+  String get pairCopyLink;
+
+  /// Pair screen: section over Scan and Paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Have their invite?'**
+  String get pairHaveTheirCode;
+
+  /// Pair screen opened for a contact: section over Scan and Paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Have {name}’s invite?'**
+  String pairHaveNamesCode(String name);
+
+  /// Pair screen: opens the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR'**
+  String get pairScan;
+
+  /// Pair screen: the paste field hint (desktop) and the Paste button sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the invite'**
+  String get pairPasteField;
+
+  /// Pair screen: what was pasted or scanned is no code, answer or finish code.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a pairing invite.'**
+  String get pairNotACode;
+
+  /// Pair screen with Epicbox off: the one line under Share.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox is off. Paste the answer below when it comes back.'**
+  String get pairEpicboxOffLine;
+
+  /// Pair screen status under the code once someone may answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the answer…'**
+  String get pairWaitingAnswer;
+
+  /// Pair screen status: the answer is in, the confirm is being posted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} answered your invite. Waiting for {name}’s wallet to finish.'**
+  String pairAnsweredFinishing(String name);
+
+  /// Pair screen: the box with the finish code to send back by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation'**
+  String get pairFinishCodeTitle;
+
+  /// Pair screen: caption of the finish code box.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this to {name}. The words check opens when that wallet reads it.'**
+  String pairFinishCodeBody(String name);
+
+  /// Waiting screen: caption of the Your answer box.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it back the way the invite came. Then paste what comes back.'**
+  String get pairYourAnswerBody;
+
+  /// Waiting screen: field for the finish code that comes back by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the confirmation'**
+  String get pairPasteFinishField;
+
+  /// Waiting screen title while the confirm comes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing with {name}…'**
+  String pairPairingWith(String name);
+
+  /// Incoming sheet from a contact: the line under the name.
+  ///
+  /// In en, this message translates to:
+  /// **'In your contacts'**
+  String get pairInContacts;
+
+  /// Contact page › Pair dialog: the one sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'A request goes to this contact’s Epicbox address. Their wallet shows it when it is open.'**
+  String get pairRequestBody;
+
+  /// Contact page › Pair dialog: sends the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get pairSendRequest;
+
+  /// Contact page › Pair dialog: opens the Pair screen for the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my invite instead'**
+  String get pairShowMyCodeInstead;
+
+  /// Pairing block, Waiting after a request: the date it went.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent · {date}'**
+  String pairRequestSent(String date);
+
+  /// Pairing block and rows: the other wallet is not heard yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}’s wallet'**
+  String pairWaitingFor(String name);
+
+  /// Contacts row: the code was answered, the other wallet not heard.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered your invite · not heard yet'**
+  String get pairAnsweredNotHeard;
+
+  /// Pairing block, Paired or Verified: the other side has not pressed They match.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has not checked yet'**
+  String pairNotChecked(String name);
+
+  /// Pairing block, Verified: the other side pressed They match.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} confirmed too.'**
+  String pairConfirmedToo(String name);
+
+  /// The Ended block title, and the failure line of a call on an ended pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing ended'**
+  String get pairEndedShort;
+
+  /// Ended reason: this side pressed They do not match.
+  ///
+  /// In en, this message translates to:
+  /// **'You reported the words do not match.'**
+  String get pairEndedMismatch;
+
+  /// Ended reason: the other side pressed They do not match.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reported the words do not match.'**
+  String pairEndedPeerMismatch(String name);
+
+  /// Ended reason: the other wallet was never heard within 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet never finished.'**
+  String pairEndedNeverFinished(String name);
+
+  /// A request that expired unanswered (7 days).
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from {name}’s wallet'**
+  String pairNoAnswerFrom(String name);
+
+  /// Ended block and expired request: opens the Pair screen (by code).
+  ///
+  /// In en, this message translates to:
+  /// **'Pair again'**
+  String get pairAgain;
+
+  /// Contact page, pairing block: a pairing made before addresses were proven (Paired or Verified) does not confirm the contact's payments address. Offered with Pair again.
+  ///
+  /// In en, this message translates to:
+  /// **'Address not confirmed by pairing.'**
+  String get pairAddressNotConfirmed;
+
+  /// Ended block: a sealed send held in that mailbox, with Cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for recipient'**
+  String get pairHeldSend;
+
+  /// Pairing block: a later card proved another address than the contact’s.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet proves another address'**
+  String pairProvesOther(String name);
+
+  /// Pairing block: writes the newly proven address into the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the contact’s address'**
+  String get pairUpdateAddress;
+
+  /// Pairing block: detaches the pairing from the contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Detach'**
+  String get pairDetach;
+
+  /// Button and screen title of the words check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the words'**
+  String get pairCheckWords;
+
+  /// Notice: a request from a contact arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to pair.'**
+  String pairWantsToPair(String name);
+
+  /// Notice: the other wallet was heard, the pairing is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with {name}.'**
+  String pairPairedWith(String name);
+
+  /// Notice: the request was answered on the linked device.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired on {device}.'**
+  String pairPairedOn(String device);
+
+  /// Contacts row: requests from contacts waiting for an answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair requests · {count}'**
+  String pairRequestsRow(int count);
+
+  /// Title of the requests list.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair requests'**
+  String get pairRequestsTitle;
+
+  /// Notice after They do not match.
+  ///
+  /// In en, this message translates to:
+  /// **'The pairing ended. Pair again with a fresh invite.'**
+  String get pairEndedNotice;
+
+  /// A request’s answer proved another key. Nothing was stored.
+  ///
+  /// In en, this message translates to:
+  /// **'This answer came from another wallet.'**
+  String get pairOtherWalletTitle;
+
+  /// Second line of pairOtherWalletTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was stored.'**
+  String get pairOtherWalletBody;
+
+  /// A request refused: the key is not a proven peer.
+  ///
+  /// In en, this message translates to:
+  /// **'No Epic Cash payment with {name} yet, so a request cannot be sent.'**
+  String pairNotProvenBody(String name);
+
+  /// A request or answer refused: one is in progress with that key.
+  ///
+  /// In en, this message translates to:
+  /// **'A pairing with {name} is under way.'**
+  String pairInProgressTitle(String name);
+
+  /// Crossed codes: this side’s pairing survives, nothing to do.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet also started a pairing. Waiting for its answer.'**
+  String pairCrossedTitle(String name);
+
+  /// Accepting a request that was dismissed here.
+  ///
+  /// In en, this message translates to:
+  /// **'This request was dismissed. Ask {name} to send a new one.'**
+  String pairDismissedTitle(String name);
+
+  /// Second line of pairEndedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new goes through it. Remove it, or pair again with a fresh invite.'**
+  String get pairEndedBody;
+
+  /// A sealed send refused while the other wallet is not heard.
+  ///
+  /// In en, this message translates to:
+  /// **'Send by Epicbox instead.'**
+  String get pairWaitingSendBody;
+
+  /// An answer or finish code that no code of this wallet opens.
+  ///
+  /// In en, this message translates to:
+  /// **'No pairing matches this.'**
+  String get pairNotFoundTitle;
+
+  /// Badge: the other wallet is not heard yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get trustWaiting;
+
+  /// Badge: the pairing ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get trustEnded;
+
+  /// Requests list: answers the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair'**
+  String get pairRequestPair;
+
+  /// Asks before cancelling a request or code someone answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this pairing?'**
+  String get pairCancelPairingTitle;
+
+  /// Body of pairCancelPairingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s wallet is told if it answers late. Nothing is kept.'**
+  String pairCancelPairingBody(String name);
+
+  /// Confirms the cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel pairing'**
+  String get pairCancelPairing;
+
+  /// Words check: leaves it for later (the row stays Paired).
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get pairBackLater;
+
+  /// Help topic title.
+  ///
+  /// In en, this message translates to:
+  /// **'Two ways to pair'**
+  String get helpPairTwoWaysTitle;
+
+  /// Help topic lede.
+  ///
+  /// In en, this message translates to:
+  /// **'A request to a contact, or your code.'**
+  String get helpPairTwoWaysShort;
+
+  /// Help: Way 1.
+  ///
+  /// In en, this message translates to:
+  /// **'**Pair with a contact.** On a contact you have paid or been paid by over Epicbox, Pair sends a request to that address. Their wallet shows it when it is open; one tap answers. Both wallets end Verified without a words check: the request and the answer each prove the address already in the other’s Contacts.'**
+  String get helpPairTwoWaysP1;
+
+  /// Help: Way 2.
+  ///
+  /// In en, this message translates to:
+  /// **'**Pair by code.** Contacts › Pair shows your code, good for 7 days. The other wallet scans it or opens the link; both finish over Epicbox and then compare the four words. With Epicbox off on either side, the same screen carries the answer and the finish code by hand: Share and Paste.'**
+  String get helpPairTwoWaysP2;
+
+  /// Help: when a request can be sent.
+  ///
+  /// In en, this message translates to:
+  /// **'A request is sent only to a wallet that has shown it runs BT Wallet: a marked payment between the two addresses within the last 30 days. For anyone else, Pair shows your code.'**
+  String get helpPairTwoWaysP3;
+
+  /// Help topic title (words check).
+  ///
+  /// In en, this message translates to:
+  /// **'Why check the words'**
+  String get helpPairWhyTitle2;
+
+  /// Help topic lede.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare them in person, by voice or video.'**
+  String get helpPairWhyShort2;
+
+  /// Help: how to compare.
+  ///
+  /// In en, this message translates to:
+  /// **'After pairing by code both wallets show the same four pictures and names. Compare them with the other person in person, by voice or on a video call, never in the chat the code came through: whoever could change the code on the way could also change what that chat shows.'**
+  String get helpPairWhyP1b;
+
+  /// Help: what the two answers do.
+  ///
+  /// In en, this message translates to:
+  /// **'**They match** marks the contact Verified; the other wallet learns of it and shows “confirmed too”. **They do not match** ends the pairing on both sides and nothing sent through it is finished. A mistaken No ends it too: pair again with a fresh code.'**
+  String get helpPairWhyP2b;
+
+  /// Help: what Verified means.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified means the wallet behind the address in your Contacts. After a request between two contacts it is set without words, because the request and the answer each proved that address.'**
+  String get helpPairWhyP3b;
+
+  /// Help: what proven means.
+  ///
+  /// In en, this message translates to:
+  /// **'“Proven” means a payment marked by both wallets has passed between the two Epicbox addresses within 30 days. A contact answered by another wallet app since then is not proven until the next marked payment.'**
+  String get helpPairWhyP4b;
+
+  /// Pair screen footnote under the invite (desktop).
+  ///
+  /// In en, this message translates to:
+  /// **'Good for 7 days. A new invite appears when this one is used.'**
+  String get pairStandingFootnote;
+
+  /// Unlock progress, phone and desktop: the first unlock after the update copies the wallet's records into its encrypted store. Shown while it runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypting wallet records…'**
+  String get storeEncrypting;
+
+  /// Info notice after unlock, once per session, phone and desktop: the copy into the encrypted store did not go through (for example a full disk), so this session uses the unencrypted records.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet records stay unencrypted for now. The app tries again next time.'**
+  String get storeRecordsPlain;
+
+  /// Unlock or recovery error: the wallet's encrypted records do not open with the key from this wallet's phrase. No file was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet\'s records could not be opened with this phrase. Nothing was changed.'**
+  String get errorStoreWrongKey;
+
+  /// Contacts screen, phone and desktop, in place of the list: the shared address book cannot be opened by this wallet yet (it has no key to it).
+  ///
+  /// In en, this message translates to:
+  /// **'Address book closed'**
+  String get contactsClosedTitle;
+
+  /// Under 'Address book closed'.
+  ///
+  /// In en, this message translates to:
+  /// **'It opens once a wallet that uses it is unlocked.'**
+  String get contactsClosedText;
+
+  /// Phone: title of the one-field question asked the first time the Pair screen, a pair request or an answer to an invite needs the name the other side sees, and none is kept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Name others see'**
+  String get pairSeenAsAskTitle;
+
+  /// Hint inside the empty field of 'Name others see'.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get pairSeenAsHint;
+
+  /// A device's name for linked devices until the user renames it: its kind (Phone, Desktop) and a short code from its id, so two devices of one kind are told apart, as in 'Received on Phone 3F2A'.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} {code}'**
+  String devicesNameWithCode(String name, String code);
+
+  /// Remove wallet dialog: shown for a locked wallet. "Settings › Security" is a menu path (the Security page, where Delete wallet is).
+  ///
+  /// In en, this message translates to:
+  /// **'To delete its files as well, unlock this wallet and use Delete wallet under Settings › Wallet.'**
+  String get deskSetDlgRemoveUnlockHintSecurity;
+
+  /// Receive, Link · HTTP: where Tor is turned on for a Tor address instead (Settings › Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Tor in Settings › Network & privacy for a Tor address instead.'**
+  String get deskRecvHttpTorHintNet;
+
+  /// Receive, Link · Tor: intro line; names where Tor is set (Settings › Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'Straight from another wallet over Tor while this one is open. Tor is set in Settings › Network & privacy.'**
+  String get deskRecvTorIntroNet;
+
+  /// Second line of the Link · Tor needs Tor notice on Receive. Buttons: Turn on Tor, Settings (opens Network & privacy).
+  ///
+  /// In en, this message translates to:
+  /// **'The Tor address works while Tor is on. Tor is the switch in Settings › Network & privacy; it routes the wallet’s connections through Tor.'**
+  String get deskRecvTorOffTextNet;
+
+  /// Status rail, Tor row: the link that opens Settings › Network & privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Network & privacy'**
+  String get deskRailOpenNetworkPrivacy;
+
+  /// Settings search field: placeholder and its name for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get deskSetSearchHint;
+
+  /// Settings search field: the keyboard shortcut shown at its right end. Keep the key names as on the keyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl K'**
+  String get deskSetSearchKeyHint;
+
+  /// Settings search: the button that empties the search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get deskSetSearchClear;
+
+  /// Settings search: heading over the results; counts every result listed (settings, Help topics, hidden ones). Read out by screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{count} results}}'**
+  String deskSetSearchCount(int count);
+
+  /// Settings search: beside the result count, what was searched. Use the language's own quotation marks.
+  ///
+  /// In en, this message translates to:
+  /// **'for “{query}”'**
+  String deskSetSearchFor(String query);
+
+  /// Settings search: key hint after the up and down arrow keys.
+  ///
+  /// In en, this message translates to:
+  /// **'move'**
+  String get deskSetSearchKeysMove;
+
+  /// Settings search: key hint after the Enter key.
+  ///
+  /// In en, this message translates to:
+  /// **'go to setting'**
+  String get deskSetSearchKeysGo;
+
+  /// Settings search: key hint after the Esc key.
+  ///
+  /// In en, this message translates to:
+  /// **'clear'**
+  String get deskSetSearchKeysClear;
+
+  /// Settings search result: the result was found through this other word (a synonym), not its name. Use the language's own quotation marks.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches “{word}”'**
+  String deskSetSearchMatches(String word);
+
+  /// Settings search: heading of the Help topics that match.
+  ///
+  /// In en, this message translates to:
+  /// **'Help topics'**
+  String get deskSetSearchHelpTopics;
+
+  /// Settings search: heading of matching settings that the current view or an Advanced switch hides.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden here'**
+  String get deskSetSearchHidden;
+
+  /// Settings search: line beside the Hidden here heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Another view or an Advanced switch shows them'**
+  String get deskSetSearchHiddenLine;
+
+  /// Settings search, hidden result: button that changes to the view that shows the setting, then goes to it. view is Shallow, Deeper or Deep end.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in {view}'**
+  String deskSetSearchShowIn(String view);
+
+  /// Settings search, hidden result: button that turns on the Advanced switch that shows the setting, then goes to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get deskSetSearchTurnOn;
+
+  /// Settings search result: button that goes to the setting on its page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get deskSetSearchOpen;
+
+  /// Settings search, Help topic result: button that opens the topic in Help.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get deskSetSearchRead;
+
+  /// Settings search: nothing matches. Use the language's own quotation marks.
+  ///
+  /// In en, this message translates to:
+  /// **'No setting matches “{query}”.'**
+  String deskSetSearchNone(String query);
+
+  /// Settings search, nothing found: before a few example words to search for.
+  ///
+  /// In en, this message translates to:
+  /// **'Try'**
+  String get deskSetSearchTry;
+
+  /// Settings search, nothing found: example words to search for, comma-separated, lower case, in this language (each must find a setting).
+  ///
+  /// In en, this message translates to:
+  /// **'password,tor,seed,backup,fee,node,lock'**
+  String get deskSetSearchTryWords;
+
+  /// Settings navigation while searching: read by screen readers for a section without matching settings.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get deskSetSearchNoResults;
+
+  /// Settings search: the results list's name for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results'**
+  String get deskSetSearchResults;
+
+  /// What shows a hidden setting: a view. view is Shallow, Deeper or Deep end, e.g. "Deep end view".
+  ///
+  /// In en, this message translates to:
+  /// **'{view} view'**
+  String deskSetSearchViewGate(String view);
+
+  /// What shows a hidden setting: a switch on Settings › Advanced, e.g. "Advanced › Invoices".
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced › {feature}'**
+  String deskSetSearchFeatGate(String feature);
+
+  /// Joins the reasons that show hidden options: "Deep end view and Advanced › Invoices". first may itself be a comma-separated list.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String deskSetSearchGateJoin(String first, String last);
+
+  /// More options control (⇕): its tooltip and name while folded. gates names what shows them, e.g. "Deep end view and Advanced › Invoices".
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more option · shown with {gates}} other{{count} more options · shown with {gates}}}'**
+  String deskSetSearchMore(int count, String gates);
+
+  /// More options control (⇕): its tooltip and name while the hidden options show.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Hide the extra option} other{Hide the {count} extra options}}'**
+  String deskSetSearchLess(int count);
+
+  /// Notice after a search result changed the view. view is Shallow, Deeper or Deep end.
+  ///
+  /// In en, this message translates to:
+  /// **'View: {view}'**
+  String deskSetSearchViewApplied(String view);
+
+  /// Notice after a search result turned on an Advanced switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced › {feature}: on'**
+  String deskSetSearchFeatApplied(String feature);
+
+  /// Notice when a link opens a Settings page the current view hides; the first page of its group opens instead. view is Shallow, Deeper or Deep end.
+  ///
+  /// In en, this message translates to:
+  /// **'{page} shows in the {view} view.'**
+  String deskSetSearchFallbackView(String page, String view);
+
+  /// Notice when a link opens a Settings page an Advanced switch hides; the first page of its group opens instead.
+  ///
+  /// In en, this message translates to:
+  /// **'{page} shows with Advanced › {feature}.'**
+  String deskSetSearchFallbackFeat(String page, String feature);
+
+  /// Settings navigation: the open wallet's page (name, backup, balance, remove).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get deskSetSecWallet;
+
+  /// Settings navigation: payment methods, sending and receiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get deskSetSecPayments;
+
+  /// Settings navigation: this wallet on other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked devices'**
+  String get deskSetSecDevices;
+
+  /// Settings navigation: the wallets on this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallets'**
+  String get deskSetSecWallets;
+
+  /// Settings navigation: folders and logs on this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Files & logs'**
+  String get deskSetSecFiles;
+
+  /// Settings navigation: the donation page.
+  ///
+  /// In en, this message translates to:
+  /// **'Donate'**
+  String get deskSetSecDonate;
+
+  /// Settings navigation: heading of the app-wide sections.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get deskSetNavApp;
+
+  /// Settings navigation: heading of the sections about this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get deskSetNavComputer;
+
+  /// Settings: heading of the “Backup” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get deskSetGrpBackup;
+
+  /// Settings: heading of the “Balance” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get deskSetGrpBalance;
+
+  /// Settings: heading of the “Remove” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get deskSetGrpRemove;
+
+  /// Settings: heading of the “Methods” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Methods'**
+  String get deskSetGrpMethods;
+
+  /// Settings: heading of the “Sending” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get deskSetGrpSending;
+
+  /// Settings: heading of the “Receiving” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get deskSetGrpReceiving;
+
+  /// Settings: heading of the “This device” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get deskSetGrpThisDevice;
+
+  /// Settings: heading of the “Linked device” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Linked device'**
+  String get deskSetGrpLinkedDevice;
+
+  /// Settings: heading of the “Sync” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get deskSetGrpSync;
+
+  /// Settings: heading of the “Connection” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get deskSetGrpConnection;
+
+  /// Settings: heading of the “Node on this computer” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Node on this computer'**
+  String get deskSetGrpLocalNode;
+
+  /// Settings: heading of the “Connections” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get deskSetGrpConnections;
+
+  /// Settings: heading of the “Tor” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Tor'**
+  String get deskSetGrpTor;
+
+  /// Settings: heading of the “Server status” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Server status'**
+  String get deskSetGrpServerStatus;
+
+  /// Settings: heading of the “View” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get deskSetGrpView;
+
+  /// Settings: heading of the “Shows more” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Shows more'**
+  String get deskSetGrpShowsMore;
+
+  /// Settings: heading of the “Experiments” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Experiments'**
+  String get deskSetGrpExperiments;
+
+  /// Settings: heading of the “On this computer” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer'**
+  String get deskSetGrpOnComputer;
+
+  /// Settings: heading of the “Add a wallet” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Add a wallet'**
+  String get deskSetGrpAddWallet;
+
+  /// Settings: heading of the “Folders” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get deskSetGrpFolders;
+
+  /// Settings: heading of the “Logs” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get deskSetGrpLogs;
+
+  /// Settings: heading of the “Support” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get deskSetGrpSupport;
+
+  /// Settings: heading of the “Start again” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get deskSetGrpStartAgain;
+
+  /// Settings: heading of the “Links” group of rows (on its page and over search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get deskSetGrpLinks;
+
+  /// Settings row “Name”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Only shown in this app.'**
+  String get deskSetRowNameHint;
+
+  /// Settings search: other words that find the “Name” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'rename, wallet name, label'**
+  String get deskSetSynName;
+
+  /// Settings row “Export wallet data”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'History, contacts, invoices and settings in one encrypted file.'**
+  String get deskSetRowExportDataHint;
+
+  /// Settings row “Export wallet data”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'Only a wallet with this recovery phrase can open the file. The coins themselves are restored from the recovery phrase.'**
+  String get deskSetRowExportDataInfo;
+
+  /// Settings search: other words that find the “Export wallet data” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'backup, save, history, contacts, file'**
+  String get deskSetSynExportData;
+
+  /// Settings row “Import wallet data”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Brings back history, contacts, invoices and settings from an export.'**
+  String get deskSetRowImportDataHint;
+
+  /// Settings search: other words that find the “Import wallet data” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'restore, backup, history, load'**
+  String get deskSetSynImportData;
+
+  /// Settings row “Export CSV”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'A plain table for spreadsheets. Not encrypted.'**
+  String get deskSetRowExportCsvHint;
+
+  /// Settings search: other words that find the “Export CSV” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'csv, excel, spreadsheet, tax, history, report'**
+  String get deskSetSynExportCsv;
+
+  /// Settings row “Recheck balance”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the chain again for this wallet’s coins.'**
+  String get deskSetRowRecheckGoHint;
+
+  /// Settings search: other words that find the “Recheck balance” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'rescan, scan, balance wrong, missing, resync, refresh, repair'**
+  String get deskSetSynRecheckGo;
+
+  /// Settings row “Delete wallet”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes its keys and database from this computer.'**
+  String get deskSetRowDeleteWalletHint;
+
+  /// Settings search: other words that find the “Delete wallet” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'remove, erase, wipe'**
+  String get deskSetSynDeleteWallet;
+
+  /// Settings search: other words that find the “Where to start” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'start, date, height, block'**
+  String get deskSetSynRecheckFrom;
+
+  /// Settings row title: Month (section recheck).
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get deskSetRowRecheckMonth;
+
+  /// Settings search: other words that find the “Month” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'month, date, calendar, created, when'**
+  String get deskSetSynRecheckMonth;
+
+  /// Settings row title: Start block (section recheck).
+  ///
+  /// In en, this message translates to:
+  /// **'Start block'**
+  String get deskSetRowRecheckHeight;
+
+  /// Settings search: other words that find the “Start block” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'height, block'**
+  String get deskSetSynRecheckHeight;
+
+  /// Settings row “Delete unconfirmed”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Also cancels unconfirmed transactions. A payment on its way may then fail.'**
+  String get deskSetRowRecheckDropHint;
+
+  /// Settings search: other words that find the “Delete unconfirmed” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'unconfirmed, stuck, cancel, unlock'**
+  String get deskSetSynRecheckDrop;
+
+  /// Settings row “Recovery phrase”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'The 24 words that restore this wallet.'**
+  String get deskSetRowPhraseGoHint;
+
+  /// Settings search: other words that find the “Recovery phrase” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'seed, mnemonic, words, backup, secret, restore, 24 words, private key'**
+  String get deskSetSynPhraseGo;
+
+  /// Settings row “Password”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks this wallet.'**
+  String get deskSetRowPasswordHint;
+
+  /// Settings search: other words that find the “Password” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'password, passphrase, change password, unlock, pin'**
+  String get deskSetSynPassword;
+
+  /// Settings row “Remembered on this computer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Opens without the password at start. Sends still ask for it.'**
+  String get deskSetRowRememberedHint;
+
+  /// Settings search: other words that find the “Remembered on this computer” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'remember me, password, unlock, auto unlock, forget'**
+  String get deskSetSynRemembered;
+
+  /// Settings row “Auto-lock”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Locks after no key press or mouse movement. All wallets.'**
+  String get deskSetRowAutolockHint;
+
+  /// Settings search: other words that find the “Auto-lock” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'lock, timeout, idle, inactivity, screen lock'**
+  String get deskSetSynAutolock;
+
+  /// Settings row “Epicbox”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Pay and get paid through an Epicbox server. Most payments go this way. All wallets.'**
+  String get deskSetRowEpicboxHint;
+
+  /// Settings search: other words that find the “Epicbox” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'relay, server, address, receive, send, method'**
+  String get deskSetSynEpicbox;
+
+  /// Settings search: other words that find the “Receiving” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'listen, incoming, receive'**
+  String get deskSetSynEpicboxRecv;
+
+  /// Settings row “Epicbox server”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this wallet’s address.'**
+  String get deskSetRowEpicboxServerHint;
+
+  /// Settings search: other words that find the “Epicbox server” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'relay, server, host, address'**
+  String get deskSetSynEpicboxServer;
+
+  /// Settings search: other words that find the “Start with the wallet” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'startup, auto start'**
+  String get deskSetSynEpicboxStart;
+
+  /// Settings row “Link · HTTP”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet to wallet at a web address, while both are open. All wallets.'**
+  String get deskSetRowHttpHint;
+
+  /// Settings search: other words that find the “Link · HTTP” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'http, ip, port, direct, listener, method'**
+  String get deskSetSynHttp;
+
+  /// Settings search: other words that find the “Reachable” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'internet, router, port forward, public'**
+  String get deskSetSynHttpReach;
+
+  /// Settings search: other words that find the “Port” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'port, tcp'**
+  String get deskSetSynHttpPort;
+
+  /// Settings row “Link · Tor”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet to wallet at this wallet’s Tor address, while both are open. All wallets.'**
+  String get deskSetRowTorPayHint;
+
+  /// Settings row “Link · Tor”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'Tor runs only to send and receive payments at the Tor address. The node, prices and updates keep the setting under Network & privacy.'**
+  String get deskSetRowTorPayInfo;
+
+  /// Settings search: other words that find the “Link · Tor” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'tor, onion, anonymous, hidden service, privacy, method'**
+  String get deskSetSynTorPay;
+
+  /// Settings row “Direct · File Transfer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'By handing over a transaction file. No network needed. All wallets.'**
+  String get deskSetRowFileHint;
+
+  /// Settings search: other words that find the “Direct · File Transfer” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'file, offline, slate, tx file, usb, email, method, manual'**
+  String get deskSetSynFile;
+
+  /// Settings row “Default method”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'What Send opens with. All wallets.'**
+  String get deskSetRowDefaultMethodHint;
+
+  /// Settings search: other words that find the “Default method” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'send, method, default'**
+  String get deskSetSynDefaultMethod;
+
+  /// Settings row title: Outputs a send spends (section payments).
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs a send spends'**
+  String get deskSetRowStrategy;
+
+  /// Settings row “Outputs a send spends”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest covers the amount; All spends every output.'**
+  String get deskSetRowStrategyHint;
+
+  /// Settings row “Outputs a send spends”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'More outputs spent means a larger fee.'**
+  String get deskSetRowStrategyInfo;
+
+  /// Settings search: other words that find the “Outputs a send spends” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'fee, fees, strategy, coin selection, inputs, utxo, outputs'**
+  String get deskSetSynStrategy;
+
+  /// Settings row “Split change”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Change comes back as up to 4 outputs when few are left.'**
+  String get deskSetRowSplitChangeHint;
+
+  /// Settings row “Split change”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'Only when a send would leave fewer than 3 spendable outputs and its change is at least 1 EPIC. Each extra output costs 0.004 EPIC.'**
+  String get deskSetRowSplitChangeInfo;
+
+  /// Settings search: other words that find the “Split change” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'fee, change, outputs, utxo, split'**
+  String get deskSetSynSplitChange;
+
+  /// Settings row “Confirmations”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks a received payment waits before it can be spent.'**
+  String get deskSetRowConfirmationsHint;
+
+  /// Settings search: other words that find the “Confirmations” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'confirm, blocks, spendable, locked, pending, wait'**
+  String get deskSetSynConfirmations;
+
+  /// Settings row “Pair with a shop or exchange”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'A paired contact you allow can send this wallet invoices.'**
+  String get deskSetRowPairShopHint;
+
+  /// Settings search: other words that find the “Pair with a shop or exchange” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'pair, pairing, invoice, shop, exchange, merchant'**
+  String get deskSetSynPairShop;
+
+  /// Settings row “Time to pay”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'How long an invoice stays payable.'**
+  String get deskSetRowTimeToPayHint;
+
+  /// Settings search: other words that find the “Time to pay” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'invoice, expiry, expire, deadline'**
+  String get deskSetSynTimeToPay;
+
+  /// Settings search: other words that find the “This device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'device name, rename'**
+  String get deskSetSynDeviceName;
+
+  /// Settings row “Link a device”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet on two devices: each shows the other’s payments.'**
+  String get deskSetRowLinkDeviceHint;
+
+  /// Settings row “Link a device”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'One device can be linked. Each holds the coins the other is spending, so both never spend the same coin.'**
+  String get deskSetRowLinkDeviceInfo;
+
+  /// Settings search: other words that find the “Link a device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'link device, pair phone, second device, phone, sync, mobile, multi device'**
+  String get deskSetSynLinkDevice;
+
+  /// Settings row “Pause sync”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Notices wait on the servers while paused.'**
+  String get deskSetRowPauseSyncHint;
+
+  /// Settings search: other words that find the “Pause sync” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'sync, pause, linked'**
+  String get deskSetSynPauseSync;
+
+  /// Settings search: other words that find the “Theme” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'dark mode, light mode, colour, color, night'**
+  String get deskSetSynTheme;
+
+  /// Settings search: other words that find the “Language” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'language, translation, locale, english, polski, deutsch'**
+  String get deskSetSynLanguage;
+
+  /// Settings row “Interface scale”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Text and controls, larger or smaller.'**
+  String get deskSetRowScaleHint;
+
+  /// Settings search: other words that find the “Interface scale” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'zoom, size, font size, bigger, smaller, text size, dpi'**
+  String get deskSetSynScale;
+
+  /// Settings row “Hide amounts”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Dots in place of balances and amounts.'**
+  String get deskSetRowHideAmountsHint;
+
+  /// Settings search: other words that find the “Hide amounts” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'privacy, hide balance, mask, screen share, stream'**
+  String get deskSetSynHideAmounts;
+
+  /// Settings row “Node server”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the chain and sends this wallet’s transactions.'**
+  String get deskSetRowNodeServerHint;
+
+  /// Settings search: other words that find the “Node server” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'node, server, host, rpc, api, url'**
+  String get deskSetSynNodeServer;
+
+  /// Settings row title: Switch node automatically (section node).
+  ///
+  /// In en, this message translates to:
+  /// **'Switch node automatically'**
+  String get deskSetRowFailover;
+
+  /// Settings row “Switch node automatically”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'When the node stops answering, use the next working one.'**
+  String get deskSetRowFailoverHint;
+
+  /// Settings search: other words that find the “Switch node automatically” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'failover, fallback, auto'**
+  String get deskSetSynFailover;
+
+  /// Settings row “This is my node”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Asks the node itself for its state and offers owner access.'**
+  String get deskSetRowMyNodeHint;
+
+  /// Settings search: other words that find the “This is my node” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'own node, my node, self hosted, owner, api secret'**
+  String get deskSetSynMyNode;
+
+  /// Settings row title: Node on this computer (section node).
+  ///
+  /// In en, this message translates to:
+  /// **'Node on this computer'**
+  String get deskSetRowLocalNode;
+
+  /// Settings row “Node on this computer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Runs its own node here. Several gigabytes of disk.'**
+  String get deskSetRowLocalNodeHint;
+
+  /// Settings search: other words that find the “Node on this computer” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'local node, built-in node, full node, run a node, sync chain'**
+  String get deskSetSynLocalNode;
+
+  /// Settings row “Start with the app”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the node syncing while the app is open.'**
+  String get deskSetRowLocalStartHint;
+
+  /// Settings search: other words that find the “Start with the app” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'startup, local node'**
+  String get deskSetSynLocalStart;
+
+  /// Settings row title: Connection mode (section network).
+  ///
+  /// In en, this message translates to:
+  /// **'Connection mode'**
+  String get deskSetRowNetMode;
+
+  /// Settings search: other words that find the “Connection mode” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'tor only, undercover, offline, kill switch, node only, vpn, ip, privacy, airplane'**
+  String get deskSetSynNetMode;
+
+  /// Settings row title: Tor for all connections (section network).
+  ///
+  /// In en, this message translates to:
+  /// **'Tor for all connections'**
+  String get deskSetRowTorAll;
+
+  /// Settings row “Tor for all connections”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Node, Epicbox, prices and updates go through Tor.'**
+  String get deskSetRowTorAllHint;
+
+  /// Settings row “Tor for all connections”: the longer explanation behind its ⓘ (searched too).
+  ///
+  /// In en, this message translates to:
+  /// **'Tor hides the wallet’s IP address. For payments at the Tor address only, see Payments › Link · Tor.'**
+  String get deskSetRowTorAllInfo;
+
+  /// Settings search: other words that find the “Tor for all connections” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'tor, onion, anonymous, ip, hide ip, proxy, privacy'**
+  String get deskSetSynTorAll;
+
+  /// Settings row “Use status.btlabs.uk”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Shows which nodes and Epicbox servers are online.'**
+  String get deskSetRowStatusSiteHint;
+
+  /// Settings search: other words that find the “Use status.btlabs.uk” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'status, health, uptime, monitor'**
+  String get deskSetSynStatusSite;
+
+  /// Settings row title: View (section advanced).
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get deskSetRowView;
+
+  /// Settings row “View”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Shallow, Deeper or Deep end: how much of the wallet shows.'**
+  String get deskSetRowViewHint;
+
+  /// Settings search: other words that find the “View” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'level, depth, shallow, deeper, deep end, simple, expert, beginner, advanced mode'**
+  String get deskSetSynView;
+
+  /// Settings row “Outputs”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'The Outputs page: the coins the balance is made of.'**
+  String get deskSetRowAdvOutputsHint;
+
+  /// Settings search: other words that find the “Outputs” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'utxo, coins, outputs, split, consolidate'**
+  String get deskSetSynAdvOutputs;
+
+  /// Settings row “Technical details”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel, slate ID and commitments on every transaction.'**
+  String get deskSetRowAdvTechHint;
+
+  /// Settings search: other words that find the “Technical details” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'kernel, slate, commitment, tx id, details'**
+  String get deskSetSynAdvTech;
+
+  /// Settings row “Send options”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Outputs and change choices on Send and under Payments.'**
+  String get deskSetRowAdvSendoptsHint;
+
+  /// Settings search: other words that find the “Send options” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'fee, coin control, outputs, change'**
+  String get deskSetSynAdvSendopts;
+
+  /// Settings row “Server details”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts, latency, version and height in server lists.'**
+  String get deskSetRowAdvServersHint;
+
+  /// Settings search: other words that find the “Server details” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'latency, ping, height, version, host'**
+  String get deskSetSynAdvServers;
+
+  /// Settings row “Recheck from a height”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Where to start and Delete unconfirmed on Recheck balance.'**
+  String get deskSetRowAdvHeightHint;
+
+  /// Settings search: other words that find the “Recheck from a height” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'rescan, height, block'**
+  String get deskSetSynAdvHeight;
+
+  /// Settings row “Local node”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Running a node on this computer, under Node.'**
+  String get deskSetRowAdvLocalHint;
+
+  /// Settings search: other words that find the “Local node” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'full node, local node'**
+  String get deskSetSynAdvLocal;
+
+  /// Settings row “Logs”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Log level and log files under Files & logs.'**
+  String get deskSetRowAdvLogsHint;
+
+  /// Settings search: other words that find the “Logs” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'log, debug, diagnostics'**
+  String get deskSetSynAdvLogs;
+
+  /// Settings row “Invoices”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Ask paired contacts for payments; approve theirs.'**
+  String get deskSetRowXInvoicesHint;
+
+  /// Settings search: other words that find the “Invoices” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'invoice, request payment, pairing, bill'**
+  String get deskSetSynXInvoices;
+
+  /// Settings row title: Wallet list (section wallets).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet list'**
+  String get deskSetRowWalletRows;
+
+  /// Settings row “Main wallet”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'The wallets on this computer; open or remove one.'**
+  String get deskSetRowWalletRowsHint;
+
+  /// Settings search: other words that find the “Main wallet” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'wallets, switch wallet, other wallet, list'**
+  String get deskSetSynWalletRows;
+
+  /// Settings row “Create a wallet”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'A new wallet with a new recovery phrase.'**
+  String get deskSetRowCreateWalletHint;
+
+  /// Settings search: other words that find the “Create a wallet” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'new wallet, add wallet'**
+  String get deskSetSynCreateWallet;
+
+  /// Settings row “Import wallets”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'From an older Epic Wallet or a folder.'**
+  String get deskSetRowImportWalletsHint;
+
+  /// Settings search: other words that find the “Import wallets” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'migrate, old wallet, electron, gui wallet, folder'**
+  String get deskSetSynImportWallets;
+
+  /// Settings row “Restore from phrase”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'From the 24-word recovery phrase.'**
+  String get deskSetRowRestoreWalletHint;
+
+  /// Settings search: other words that find the “Restore from phrase” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'seed, recover, restore, mnemonic'**
+  String get deskSetSynRestoreWallet;
+
+  /// Settings row “Wallet folder”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'This wallet’s keys and database.'**
+  String get deskSetRowWalletFolderHint;
+
+  /// Settings search: other words that find the “Wallet folder” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'data folder, directory, path, files, location'**
+  String get deskSetSynWalletFolder;
+
+  /// Settings row “App files”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'settings.toml and the log.'**
+  String get deskSetRowAppFilesHint;
+
+  /// Settings search: other words that find the “App files” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'settings file, settings.toml, config, toml, directory'**
+  String get deskSetSynAppFiles;
+
+  /// Settings row “Log level”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed keeps more lines; reports leave addresses out.'**
+  String get deskSetRowLogLevelHint;
+
+  /// Settings search: other words that find the “Log level” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'log, debug, verbose'**
+  String get deskSetSynLogLevel;
+
+  /// Settings row “Log files”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the log files or open their folder.'**
+  String get deskSetRowLogFilesHint;
+
+  /// Settings search: other words that find the “Log files” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'log, clear logs, delete logs'**
+  String get deskSetSynLogFiles;
+
+  /// Settings row “Report a problem”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what went wrong; the cleaned app log can go with it.'**
+  String get deskSetRowReportHint;
+
+  /// Settings search: other words that find the “Report a problem” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'bug, issue, support, contact, crash, error report'**
+  String get deskSetSynReport;
+
+  /// Settings search: other words that find the “Show the tour again” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'tour, tutorial, intro, onboarding, guide'**
+  String get deskSetSynTour;
+
+  /// Settings row title: Run setup again (section help).
+  ///
+  /// In en, this message translates to:
+  /// **'Run setup again'**
+  String get deskSetRowSetup;
+
+  /// Settings row “Run setup again”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Node and receiving, step by step.'**
+  String get deskSetRowSetupHint;
+
+  /// Settings search: other words that find the “Run setup again” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'setup, wizard, assistant, reconfigure'**
+  String get deskSetSynSetup;
+
+  /// Settings row “Updates”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  ///
+  /// In en, this message translates to:
+  /// **'Checks for a new version.'**
+  String get deskSetRowUpdatesHint;
+
+  /// Settings search: other words that find the “Updates” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'update, upgrade, new version, download, release'**
+  String get deskSetSynUpdates;
+
+  /// Settings row title: Website (section about).
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get deskSetRowWebsite;
+
+  /// Settings search: other words that find the “Website” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'website, site, web, epic cash'**
+  String get deskSetSynWebsite;
+
+  /// Settings search: other words that find the “Source code” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'github, code, open source, repository'**
+  String get deskSetSynSource;
+
+  /// Settings search: other words that find the “Privacy policy” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'privacy, policy, gdpr, data'**
+  String get deskSetSynPrivacyPolicy;
+
+  /// Settings search: other words that find the “Contact” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'email, support, contact, mail'**
+  String get deskSetSynContact;
+
+  /// Wallet settings: heading of the export and import rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get deskSetAcctBackup;
+
+  /// Wallet settings: heading of the Recheck balance row.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get deskSetAcctBalance;
+
+  /// Wallet settings: heading of the Delete wallet row.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get deskSetAcctRemove;
+
+  /// Advanced › View: the Shallow view’s one line. Facts only.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending, receiving and backups. The node and the Epicbox server are chosen automatically.'**
+  String get deskSetAdvViewLineOne;
+
+  /// Advanced › View: the Deeper view’s one line. Facts only.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds payment methods, the node, network modes and more wallets.'**
+  String get deskSetAdvViewLineTwo;
+
+  /// Advanced › View: the Deep end view’s one line. Facts only.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds outputs, invoices, the local node and every Advanced switch.'**
+  String get deskSetAdvViewLineThree;
+
+  /// Advanced: heading of the experimental features (Invoices).
+  ///
+  /// In en, this message translates to:
+  /// **'Experiments'**
+  String get deskSetAdvExperiments;
+
+  /// Settings column: the button at its top that goes back to the wallet pages. Narrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get deskSetFrameBack;
+
+  /// Tooltip of the Settings column’s back button. Esc is the key.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the wallet (Esc)'**
+  String get deskSetFrameBackTip;
+
+  /// Tooltip of a sub-page’s back link, e.g. "Back to Security".
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {page}'**
+  String deskSetFrameBackTo(String page);
+
+  /// The Esc key as the keyboard shows it, in the Settings column’s foot.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc'**
+  String get deskSetFrameEscKey;
+
+  /// After the Esc key in the Settings column’s foot: what Esc does. Lowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'back to the wallet'**
+  String get deskSetFrameEscHint;
+
+  /// Tag beside an experimental feature’s title (Linked devices, Invoices).
+  ///
+  /// In en, this message translates to:
+  /// **'Experiment'**
+  String get deskSetFrameExperiment;
+
+  /// Help › Support: button that opens Report a problem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report…'**
+  String get deskSetHelpReportButton;
+
+  /// Help › Start again: row that opens Set up (node and receiving) again.
+  ///
+  /// In en, this message translates to:
+  /// **'Run setup again'**
+  String get deskSetHelpSetupAgain;
+
+  /// Info text of Run setup again.
+  ///
+  /// In en, this message translates to:
+  /// **'Node and receiving, step by step.'**
+  String get deskSetHelpSetupHint;
+
+  /// Help: heading of the tour and setup rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get deskSetHelpStartAgain;
+
+  /// Help › Start again: button that starts the tour.
+  ///
+  /// In en, this message translates to:
+  /// **'Start tour'**
+  String get deskSetHelpTourStart;
+
+  /// Files & logs: heading of the wallet folder and app files rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get deskSetFilesFolders;
+
+  /// Node page: heading of the node picker and its switches.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get deskSetNodeConnection;
+
+  /// Node › Connection: switch that moves to the next working node when this one stops answering.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch node automatically'**
+  String get deskSetNodeFailover;
+
+  /// Node page: heading of what the node says of itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get deskSetNodeStatus;
+
+  /// Network & privacy: the switch that sends every connection through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor for all connections'**
+  String get deskSetPrivTorAll;
+
+  /// Network & privacy: heading of the status site row.
+  ///
+  /// In en, this message translates to:
+  /// **'Server status'**
+  String get deskSetPrivServerStatus;
+
+  /// Network & privacy: heading of Normal, Tor only, Node only, Kill switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection mode'**
+  String get deskSetPrivMode;
+
+  /// Payments: heading of the Default method and send option rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get deskSetTxSending;
+
+  /// Info text of Payments › Link · Tor. "All wallets": the switch is app-wide.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor runs only to send and receive payments at the Tor address. The node, prices and updates keep the setting under Network & privacy. All wallets.'**
+  String get deskSetTxTorPayHint;
+
+  /// Wallets page: heading of the list of wallets on this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer'**
+  String get deskSetWalletsOnComputer;
+
+  /// Settings search: the Enter key as its key cap names it, in the key hints over the results.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get deskSetSearchKeyEnter;
+
+  /// Settings search: the Esc key as its key cap names it, in the key hints over the results.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc'**
+  String get deskSetSearchKeyEsc;
+
+  /// Settings › Donate: the line at the top of the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Donations fund development of this wallet.'**
+  String get deskDonateLead;
+
+  /// Settings › Donate: the button that opens BT Labs' contact in Contacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get deskDonateOpen;
+
+  /// Settings › Donate: the row with the donation address, Copy and QR.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Cash address'**
+  String get deskDonateAddress;
+
+  /// What the QR code is of, lower case after 'the' (as in 'Show the QR code of the donation address').
+  ///
+  /// In en, this message translates to:
+  /// **'donation address'**
+  String get deskDonateAddressQr;
+
+  /// Settings › Donate: name of the copy button of the donation address.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy donation address'**
+  String get deskDonateCopy;
+
+  /// Recheck balance › Where to start: the segment that scans from block 0 (short, a segmented control).
+  ///
+  /// In en, this message translates to:
+  /// **'Whole chain'**
+  String get deskSetRescanByWholeChain;
+
+  /// Payments › Link · Tor state line: the switch is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get deskTorPayOff;
+
+  /// Payments › Link · Tor state line while tor starts just for payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting Tor · for payments only'**
+  String get deskTorPayStarting;
+
+  /// Payments › Link · Tor state line: payments arrive at the Tor address (shown after it).
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get deskTorPayReady;
+
+  /// Link · Tor state line in Node only; {mode} is the mode's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in {mode}: only the node connects.'**
+  String deskTorPayBlockedNodeOnly(String mode);
+
+  /// Link · Tor state line in Kill switch; {mode} is the mode's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in {mode}: nothing connects.'**
+  String deskTorPayBlockedKill(String mode);
+
+  /// Link · Tor state line when tor for payments failed; Retry follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor did not connect.'**
+  String get deskTorPayFailed;
+
+  /// Link · Tor state line when tor for payments failed, with why; Retry follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor did not connect: {problem}.'**
+  String deskTorPayFailedWhy(String problem);
+
+  /// Caption after the Link · Tor state: the Tor switch of Network & privacy carries everything else too.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor for every connection: on (Network & privacy).'**
+  String get deskTorPayRestOn;
+
+  /// Caption after the Link · Tor state: only payments at the Tor address use Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor for every connection: off (Network & privacy).'**
+  String get deskTorPayRestOff;
+
+  /// Title-bar Tor icon and side list: tor runs only for Link · Tor payments, not for every connection.
+  ///
+  /// In en, this message translates to:
+  /// **'For payments'**
+  String get deskRailTorForPayments;
+
+  /// Keyboard-shortcuts row: Ctrl+K (Cmd+K on macOS) opens Settings with its search field focused, from any page.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get deskBarKeySearch;
+
+  /// Keyboard-shortcuts row: the / key focuses the search field while a Settings page is open (on Help, Help's own search). Settings is the name of the Settings area.
+  ///
+  /// In en, this message translates to:
+  /// **'Search, while in Settings'**
+  String get deskBarKeySearchHere;
+
+  /// Settings › Donate: under the BT Labs contact's name, beside Open; shown only while Contacts hold it.
+  ///
+  /// In en, this message translates to:
+  /// **'In your contacts'**
+  String get deskDonateInContacts;
+
+  /// Title of the Link · HTTP address for wallets on this computer (http://127.0.0.1:port), on Receive and in Settings. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Local network'**
+  String get deskHttpLocalTitle;
+
+  /// Screen-reader label of the switch next to the local Link · HTTP address.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive on the local network'**
+  String get deskHttpLocalSwitch;
+
+  /// Title of the Link · HTTP address for wallets on the internet (http://<public IP>:port), on Receive and in Settings. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet'**
+  String get deskHttpPublicTitle;
+
+  /// Caption under the internet switch of Link · HTTP: turning it on makes the wallet listen on all interfaces (0.0.0.0). Short and factual.
+  ///
+  /// In en, this message translates to:
+  /// **'For wallets on the internet. Your router must forward port {port} to this computer.'**
+  String deskHttpPublicNote(String port);
+
+  /// Detail of the HTTP status line after the bold word Receiving, while Internet is on but the reach check found the port closed: the listener answers on the local network, the internet does not reach it until the router forwards the port.
+  ///
+  /// In en, this message translates to:
+  /// **'local network only. To be paid from the internet, your router must pass port {port} on to this computer.'**
+  String deskKitMethodHttpNotReachable(String port);
+
+  /// Send: the method line under the To field for an https:// address.
+  ///
+  /// In en, this message translates to:
+  /// **'Link · HTTPS'**
+  String get sendRouteLinkHttps;
+
+  /// Send: tag on the method line, the address is on this phone (localhost).
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get sendRouteThisPhone;
+
+  /// Send (desktop): tag on the method line, the address is on this computer (localhost).
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get sendRouteThisComputer;
+
+  /// Send: tag on the method line, the address is on the local network (LAN).
+  ///
+  /// In en, this message translates to:
+  /// **'Your network'**
+  String get sendRouteYourNetwork;
+
+  /// Send: tag on the method line, the payment goes through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Over Tor'**
+  String get sendRouteOverTor;
+
+  /// Send: under the method line for an onion address while Tor is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor starts when you send.'**
+  String get sendRouteTorStarts;
+
+  /// Send: button on the method line that opens a contact's other addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get sendRouteChange;
+
+  /// Send: screen reader label of the Change button.
+  ///
+  /// In en, this message translates to:
+  /// **'Change address, {count} more'**
+  String sendRouteChangeSem(int count);
+
+  /// Send: heading of the menu of a contact's addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s addresses'**
+  String sendRouteAddressesOf(String name);
+
+  /// Send: after a contact's address in a list, how many other addresses the contact has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String sendRouteMore(int count);
+
+  /// Send: screen reader text of the method line.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends by {method} to {host}'**
+  String sendRouteSemantics(String method, String host);
+
+  /// Send: notice under the To field in Kill switch mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill switch is on. Nothing connects.'**
+  String get sendHeldKillSwitch;
+
+  /// Send: notice under the To field in Node only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node only is on. Only the node connects.'**
+  String get sendHeldNodeOnly;
+
+  /// Send: notice for a plain http address in Tor only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor only is on. Plain http:// cannot go over Tor.'**
+  String get sendHeldTorOnly;
+
+  /// Send: notice for a plain http internet address while the Tor switch is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor is on. Plain http:// cannot go over Tor.'**
+  String get sendHeldTorOn;
+
+  /// Send: the one action in the Kill switch notice: network mode back to Normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off Kill switch'**
+  String get sendHeldFixKillSwitch;
+
+  /// Send: the one action in the Node only notice: network mode back to Normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off Node only'**
+  String get sendHeldFixNodeOnly;
+
+  /// Send: the one action in the Tor only notice: network mode back to Normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off Tor only'**
+  String get sendHeldFixTorOnly;
+
+  /// Send: why an address in a contact's address menu cannot be used now.
+  ///
+  /// In en, this message translates to:
+  /// **'Held by Kill switch'**
+  String get sendHeldByKillSwitch;
+
+  /// Send: why an address in a contact's address menu cannot be used now.
+  ///
+  /// In en, this message translates to:
+  /// **'Held by Node only'**
+  String get sendHeldByNodeOnly;
+
+  /// Send: why an address in a contact's address menu cannot be used now.
+  ///
+  /// In en, this message translates to:
+  /// **'Held by Tor only'**
+  String get sendHeldByTorOnly;
+
+  /// Send: why an address in a contact's address menu cannot be used now.
+  ///
+  /// In en, this message translates to:
+  /// **'Held while Tor is on'**
+  String get sendHeldWhileTorOn;
+
+  /// Send: toast after a notice's action set the network mode back to Normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Network mode: Normal.'**
+  String get sendHeldModeNormal;
+
+  /// Send: toast after Turn Tor off in a notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor is off.'**
+  String get sendHeldTorIsOff;
+
+  /// Send (phone): lead-in above Pay in person and Pay with a file under the empty To field.
+  ///
+  /// In en, this message translates to:
+  /// **'No address?'**
+  String get sendNoAddress;
+
+  /// Send: lead-in above Pay in person and Pay with a file under a connection notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a connection:'**
+  String get sendWithoutConnection;
+
+  /// Send (phone): text button that starts Direct · QR Payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay in person'**
+  String get sendPayInPerson;
+
+  /// Send: text button that starts Direct · File Transfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with a file'**
+  String get sendPayByFile;
+
+  /// Send: a slatepack or transaction text was pasted into the To field.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a transaction text, not an address.'**
+  String get sendIsSlateText;
+
+  /// Send: button that opens a pasted transaction text.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it'**
+  String get sendOpenSlateText;
+
+  /// Send: before the clean form of a typed address, while it is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends to'**
+  String get sendSendsTo;
+
+  /// Send: To field error, shown once the field loses focus.
+  ///
+  /// In en, this message translates to:
+  /// **'Not an address, and no contact has this name.'**
+  String get sendProblemNotAddress;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'Not an address this wallet can pay.'**
+  String get sendProblemOtherScheme;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'This address looks incomplete.'**
+  String get sendProblemIncomplete;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a complete Tor address. Copy it again from the recipient.'**
+  String get sendProblemOnion;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'The port must be 1 to 65535.'**
+  String get sendProblemPort;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'An address with a user name in it cannot be paid.'**
+  String get sendProblemCredentials;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'This address has characters an address cannot have.'**
+  String get sendProblemCharacters;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is too long.'**
+  String get sendProblemTooLong;
+
+  /// Send: To field error.
+  ///
+  /// In en, this message translates to:
+  /// **'This is this wallet’s own address.'**
+  String get sendProblemOwn;
+
+  /// Send: faint line while the recipient's wallet is asked, shown only for a slow answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get sendReachChecking;
+
+  /// Send: the recipient's wallet did not answer the quiet check.
+  ///
+  /// In en, this message translates to:
+  /// **'No wallet answers at {host}.'**
+  String sendReachNone(String host);
+
+  /// Send: something answered the quiet check, but not a wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} answers, but not as an Epic wallet.'**
+  String sendReachNotWallet(String host);
+
+  /// Send: {host} of sendReachNone/sendReachNotWallet for an onion.
+  ///
+  /// In en, this message translates to:
+  /// **'their Tor address'**
+  String get sendReachTheirOnion;
+
+  /// Send: under 'No wallet answers'.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet has to be open to receive.'**
+  String get sendReachOpenFirst;
+
+  /// Send: under 'answers, but not as an Epic wallet'.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the address with the recipient.'**
+  String get sendReachCheckAddress;
+
+  /// Send: asks the recipient's wallet again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get sendReachTryAgain;
+
+  /// Send review: row label, the method.
+  ///
+  /// In en, this message translates to:
+  /// **'Via'**
+  String get sendFactVia;
+
+  /// Send review: row label, the host and port contacted.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get sendFactHost;
+
+  /// Send review: row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get sendFactConnection;
+
+  /// Send review: plain http to another device, a neutral fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted · http://'**
+  String get sendFactNotEncrypted;
+
+  /// Send review: row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor'**
+  String get sendFactTor;
+
+  /// Send review: Tor row for an onion while Tor is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when you send'**
+  String get sendFactTorStarts;
+
+  /// Send review: under Via, Epicbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet can be offline.'**
+  String get sendFactOffline;
+
+  /// Send review: under Via, a Link method.
+  ///
+  /// In en, this message translates to:
+  /// **'Their wallet has to be open.'**
+  String get sendFactOnline;
+
+  /// Row title in the Transaction files card on Receive: one Open button for every kind of transaction file.
+  ///
+  /// In en, this message translates to:
+  /// **'Open transaction files'**
+  String get deskTfOpenTitle;
+
+  /// Row text under Open transaction files: the wallet works out what each file is and does that step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one file or several. The wallet reads each one and signs, finishes or posts it.'**
+  String get deskTfOpenText;
+
+  /// Title of the system file dialog opened by Open transaction files (several files can be chosen).
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction files'**
+  String get deskTfPickTitle;
+
+  /// Screen-reader label of the list of results, one line per file opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Files opened'**
+  String get deskTfResults;
+
+  /// Result line of a file the wallet is still reading, signing or posting.
+  ///
+  /// In en, this message translates to:
+  /// **'Working on it…'**
+  String get deskTfWorking;
+
+  /// Result line of a sender's file: signed, and the response file written. {path} is where it was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed. Response saved to {path}'**
+  String deskTfSigned(String path);
+
+  /// Result line of a finished payment this wallet already shows as posted: nothing was sent again.
+  ///
+  /// In en, this message translates to:
+  /// **'Already posted'**
+  String get deskTfAlreadyPosted;
+
+  /// Result line of a payment request (invoice) file: it is not paid until the user reviews it. {amount} is the amount with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'An invoice for {amount}. Review it to pay.'**
+  String deskTfInvoice(String amount);
+
+  /// Button on an invoice's result line: opens its review.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get deskTfReview;
+
+  /// Quiet button in the Transaction files card's heading: opens Send to pay with a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a payment file'**
+  String get deskTfCreate;
+
+  /// Added after the Open transaction files row text in the desktop apps: files can be dragged onto the card.
+  ///
+  /// In en, this message translates to:
+  /// **'You can also drop them here.'**
+  String get deskTfDropHint;
+
+  /// Quiet button on the desktop Send page's file form (Pay with a file): back to the To field, sending to an address or a contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to an address'**
+  String get deskSaToAddress;
+
+  /// Screen reader label of the contact chip in Send's To field after a contact was picked. {name} is the contact's name.
+  ///
+  /// In en, this message translates to:
+  /// **'To {name}'**
+  String deskSaToContactSem(String name);
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): title of the sheet (phone) or dialog (desktop) that shows the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection modes'**
+  String get netModesTitle;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): screen-reader name of the ⓘ beside the Connection mode heading.
+  ///
+  /// In en, this message translates to:
+  /// **'About connection modes'**
+  String get netModesAbout;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): screen-reader name of the row of mode buttons above the picture. The buttons only show a mode; they never change the wallet's mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection mode'**
+  String get netModesGroup;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): short tag before the picture's caption, monospace, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'[NET]'**
+  String get netModesTag;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): caption of the picture, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Topology'**
+  String get netModesTopology;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for this device (phone or computer) in the picture, shown in capitals; keep it short (about 8 letters).
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get netModesDevice;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Device in the picture; lower case, short.
+  ///
+  /// In en, this message translates to:
+  /// **'this wallet'**
+  String get netModesDeviceSub;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Tor in the picture: Tor ships inside the app; lower case, short.
+  ///
+  /// In en, this message translates to:
+  /// **'built in'**
+  String get netModesTorSub;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Epicbox in the picture: Epicbox relays payments between wallets; lower case, short.
+  ///
+  /// In en, this message translates to:
+  /// **'relay'**
+  String get netModesEpicboxSub;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for the Epic Cash node in the picture, and a row name of the readout under it, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get netModesNode;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Node in the picture: the node the wallet uses now (the first of the node list); lower case, short.
+  ///
+  /// In en, this message translates to:
+  /// **'node in use'**
+  String get netModesNodeSub;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for the Epic Cash network (the node's peers) in the picture, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get netModesNetwork;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Network: the other nodes the node talks to; lower case, short.
+  ///
+  /// In en, this message translates to:
+  /// **'peers'**
+  String get netModesNetworkSub;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small badge under Device in Kill switch, shown in capitals: a finished payment is posted from another device that is online. Short (about 14 letters).
+  ///
+  /// In en, this message translates to:
+  /// **'Post elsewhere'**
+  String get netModesPostElsewhere;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout row name, shown in capitals: whether anything goes out of this device to the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves the device'**
+  String get netModesLeaves;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: the wallet connects straight to it, not through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get netModesDirect;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: the connection goes through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'Via Tor'**
+  String get netModesViaTor;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of the Tor row, shown in capitals: Tor is the user's choice (the Tor switch).
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get netModesOptional;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of the Tor row in Tor only, shown in capitals: every connection goes through Tor.
+  ///
+  /// In en, this message translates to:
+  /// **'All traffic'**
+  String get netModesAllTraffic;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: not connected in this mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get netModesOff;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of Leaves the device, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get netModesYes;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of Leaves the device, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get netModesNo;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Normal mode in one or two sentences (builds with Tor).
+  ///
+  /// In en, this message translates to:
+  /// **'Connects directly to the node, Epicbox and the services you use. With Tor on, payments go through Tor.'**
+  String get netModesDescStandard;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Node only mode in one or two sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.'**
+  String get netModesDescNodeOnly;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Kill switch mode in one or two sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing connects, not even the node. Payments are made and finished offline, then posted from a device that is online.'**
+  String get netModesDescKillSwitch;
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): right end of the caption, shown in capitals: how many connections are up in the mode shown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 live link} other{{count} live links}}'**
+  String netModesLiveLinks(int count);
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): what a screen reader says for the picture. {mode} is the mode's name (Normal, Tor only, …), {description} its sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Network topology, {mode} mode: {description}'**
+  String netModesDiagramLabel(String mode, String description);
+
+  /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): short tag before the mode name in the readout, monospace, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'[Mode]'**
+  String get netModesModeTag;
+
+  /// Dialog title on macOS, once after unlock: the app from before the rename (another app bundle) is still in an Applications folder next to this one. Both use the same wallet data.
+  ///
+  /// In en, this message translates to:
+  /// **'Old app found'**
+  String get deskOldAppTitle;
+
+  /// Line in the old-app dialog on macOS. {app} is the old app's name as Finder shows it (keep it as is), {folder} the folder it is in (/Applications or the user's Applications folder).
+  ///
+  /// In en, this message translates to:
+  /// **'{app} is still in {folder}.'**
+  String deskOldAppBody(String app, String folder);
+
+  /// Button in the old-app dialog on macOS: moves the old app to the Bin (macOS Trash), the way Finder does. Use the macOS name of the Trash in each language. Nothing is deleted and the wallet data stays.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Bin'**
+  String get deskOldAppTrash;
+
+  /// Button in the old-app dialog on macOS: leaves the old app where it is; the dialog does not come back.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get deskOldAppKeep;
+
+  /// Notice after the old app was moved to the Bin (macOS Trash) from the old-app dialog. {app} is the old app's name, kept as is.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} moved to Bin'**
+  String deskOldAppTrashed(String app);
+
+  /// Notice when the old app could not be moved to the Bin (macOS Trash): it stays where it is. {app} is the old app's name, kept as is.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} could not be moved to Bin'**
+  String deskOldAppNotTrashed(String app);
+
+  /// Last line under Overview's payments under way when there are more than the card and three rows: how many are not shown. Dim text, a View link beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} more payment under way} other{{count} more payments under way}}'**
+  String deskOvInflightMore(int count);
+
+  /// Link beside the line about more payments under way on Overview: opens Activity on its Pending filter.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get deskOvInflightView;
 }
 
 class _AppLocalizationsDelegate

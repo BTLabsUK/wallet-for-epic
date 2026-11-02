@@ -1,59 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app_log.dart';
 import '../errors.dart';
 import '../bip39_words.dart';
+import '../levels/first_run_servers_phone.dart';
+import '../levels/level_providers.dart';
 import '../l10n.dart';
 import '../phrase_problem.dart';
 import '../providers.dart';
 import '../restore_scan.dart';
+import '../start_month.dart';
 import '../secure_screen.dart' show hidePreview, keepScreenOn;
 import '../settings.dart' show autoLockHoldProvider;
 import '../wallet_service.dart';
+import 'app_dialog.dart';
 import 'centered_body.dart';
 import 'common.dart';
 import 'launch_screen.dart';
+import 'month_picker.dart';
 import 'pin.dart';
+import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
 import 'settings_history.dart';
 import 'settings_sections.dart' show DeleteWalletDialog;
 import 'wallet_delete.dart';
 import 'theme/brand.dart';
 import 'theme/tokens.dart';
 import 'devices/device_parts.dart' show LinkDeviceOffer;
+import 'inline_button.dart';
 
-/// Mainnet block 1 was mined at 2019-09-03T02:10:08Z (`get_header` at height 1 on
-/// the built-in node, checked 2026-09-30). The genesis block is dated 2019-08-09T17:04:38Z, 24 days
-/// earlier; counting from genesis at 60 s per block overshoots real heights by up to 20,000
-/// blocks, which would skip outputs, so the estimate counts from block 1.
-const int mainnetBlockOneUnix = 1567476608;
-
-/// Target block time. Real blocks averaged 58.6 to 59.8 s from block 1, so the estimate runs
-/// behind the chain, which is the safe side: the scan starts early rather than late.
-const int blockSeconds = 60;
-
-/// Two days of blocks subtracted on top, for clock skew and the day boundary.
-const int restoreMarginBlocks = 2 * 24 * 3600 ~/ blockSeconds;
-
-/// A mainnet height at or before the first block mined on [date]. Checked against real headers
-/// from height 100,000 to 3,700,000: the estimate was 13,600 to 65,100 blocks early.
-BigInt mainnetHeightForDate(DateTime date) {
-  final seconds =
-      date.toUtc().millisecondsSinceEpoch ~/ 1000 - mainnetBlockOneUnix;
-  final estimate = 1 + seconds ~/ blockSeconds - restoreMarginBlocks;
-  return BigInt.from(max(1, estimate));
-}
-
-/// The first day a mainnet wallet can hold funds.
-final DateTime mainnetFirstDay = DateTime(2019, 9, 3);
+export '../start_month.dart' show mainnetHeightForDate, mainnetFirstDay, mainnetBlockOneUnix, blockSeconds, restoreMarginBlocks;
 
 /// Lowercases the phrase and collapses whitespace, so pasted phrases validate.
 String normalizePhrase(String input) =>
     input.trim().toLowerCase().split(RegExp(r'\s+')).join(' ');
+
+/// The Scan QR button in the phrase field.
+const Key restoreScanKey = ValueKey('restore-scan-qr');
 
 /// Restores a wallet from its recovery phrase, protects it with a PIN, then scans the chain.
 class RestoreScreen extends ConsumerStatefulWidget {
@@ -152,6 +139,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   String _phraseError(AppLocalizations l, String phrase) {
     final problem = phraseProblem(phrase);
     return switch (problem.kind) {
+      PhraseProblemKind.word when problem.unknown.length > 1 => l.restorePhraseUnknownWords(
+        unknownWordsText(problem.unknown),
+      ),
       PhraseProblemKind.word => l.restorePhraseUnknownWord(
         problem.position!,
         problem.word!,
@@ -207,15 +197,17 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final config = ref.read(walletConfigProvider);
     final session = ref.read(sessionProvider);
     if (config == null || session == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
+    final confirmed = await showAppDialog<bool>(
+      context,
       builder: (_) => const DeleteWalletDialog(restore: true),
     );
     if (confirmed != true || !mounted) return;
     final vault = ref.read(vaultProvider);
     final pin = await askPin<String>(
       context,
-      reason: context.l10n.restoreReplacePinReason,
+      reason: usesPassphrase(ref)
+          ? context.l10n.restoreReplacePassphraseReason
+          : context.l10n.restoreReplacePinReason,
       allowBiometrics: false,
       action: (pin) async {
         await vault.checkPin(session, config, pin);
@@ -224,6 +216,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     );
     if (pin == null || !mounted) return;
     final biometrics = await vault.biometricsEnabled(config.chain);
+    if (!mounted) return;
+    // Read now: the restore below has to finish even if the screen is gone by then.
+    final sessions = ref.read(sessionProvider.notifier);
     _phrase.clear();
     setState(() {
       _validPhrase = phrase;
@@ -239,19 +234,38 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       return;
     }
     _replaced = true;
-    if (!mounted) return;
+    if (!mounted) {
+      // The screen went during the delete: the phrase's wallet still comes, so the phone is
+      // never left with none. Home's own scan carries the restore on.
+      try {
+        final created = await vault.create(
+          config,
+          pin: pin,
+          mnemonic: phrase,
+          useBiometrics: biometrics,
+        );
+        await vault.markBackedUp(config.chain);
+        await sessions.open(created.session);
+      } catch (error) {
+        logWarn('restore', 'create after the screen closed failed: ${error.runtimeType}');
+      }
+      return;
+    }
     await _restore(pin, biometrics);
   }
 
   Future<void> _restore(String pin, bool useBiometrics) async {
-    final config = ref.read(walletConfigProvider);
-    if (config == null) return;
+    if (ref.read(walletConfigProvider) == null) return;
     final l = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      // On the servers first run picked: the restored wallet's address names a relay that
+      // answers.
+      final config = await configAfterFirstRunServers(ref);
+      if (config == null || !mounted) return;
       // The vault never replaces a wallet, or sealed text, already on this chain.
       final vault = ref.read(vaultProvider);
       final created = await vault.create(
@@ -285,6 +299,23 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     }
   }
 
+  /// Back, from the AppBar or the system: never while a step is under way, and never back to
+  /// Settings once the old wallet is gone.
+  bool get _canPop => !_busy && !(widget.replace && _replaced);
+
+  /// The AppBar's Back on the phrase step. Reached by replacing the first-run screen, so back
+  /// means starting over there; from Settings, back to Settings while the wallet is still there.
+  void _back() {
+    if (_busy) return;
+    if (widget.replace && !_replaced) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
+      );
+    }
+  }
+
   /// The restore's scan, from the start the user chose. The screen stays on meanwhile, so
   /// Android does not cut the network; Try again goes on from the last stored page.
   Future<void> _scan() async {
@@ -310,10 +341,13 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final steps = switch (_step) {
       _RestoreStep.phrase => _form(context),
       _RestoreStep.pin => [
-        if (_busy)
-          const LinearProgressIndicator()
-        else
-          PinSetupView(onDone: _restore),
+        // The PIN step stays while the wallet is made, the line above it busy, so nothing
+        // moves; a failure starts the PIN over (the error is its key).
+        SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
+        AbsorbPointer(
+          absorbing: _busy,
+          child: PinSetupView(key: ValueKey(_error), onDone: _restore),
+        ),
         if (_error != null) ...[
           ErrorText(_error!),
           TextButton(
@@ -334,21 +368,13 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     // two choices there too; the scan sits in the middle.
     final form = _step == _RestoreStep.phrase;
     final offer = _step == _RestoreStep.importOffer;
-    return SlotScaffold(
+    final scaffold = SlotScaffold(
       centered: !form && !offer,
       glow: _step == _RestoreStep.importOffer ? heroGlow : null,
       appBar: AppBar(
         title: Text(l.restoreTitle),
-        // Reached by replacing the first-run screen, so back means starting over there; from
-        // Settings, back to Settings while the wallet is still there.
         leading: _step == _RestoreStep.phrase
-            ? BackButton(
-                onPressed: () => widget.replace && !_replaced
-                    ? Navigator.of(context).pop()
-                    : Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
-                      ),
-              )
+            ? BackButton(onPressed: _back)
             : null,
         automaticallyImplyLeading: false,
       ),
@@ -384,6 +410,31 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             )
           : CenteredBody(children: steps),
     );
+    return PopScope(
+      canPop: _canPop,
+      // A system Back the screen keeps does what the AppBar's Back does there, if anything.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy && _step == _RestoreStep.phrase) _back();
+      },
+      child: scaffold,
+    );
+  }
+
+  /// Fills the field from a QR code of the phrase: its words, checked as typed ones are. A code
+  /// that holds anything but words is refused without showing what it holds.
+  Future<void> _scanPhrase() async {
+    final l = context.l10n;
+    final text = await ref.read(qrScannerProvider).scan(context, hint: l.scanQrPhraseHint);
+    if (text == null || !mounted) return;
+    final words = normalizePhrase(text.replaceAll(',', ' '));
+    setState(() {
+      if (RegExp(r'^[a-z]+( [a-z]+)*$').hasMatch(words)) {
+        _phrase.text = words;
+        _error = null;
+      } else {
+        _error = l.restoreScanNoPhrase;
+      }
+    });
   }
 
   List<Widget> _form(BuildContext context) {
@@ -410,18 +461,26 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           labelText: l.restorePhraseLabel,
           helperText: l.restorePhraseHelper,
           alignLabelWithHint: true,
-          border: const OutlineInputBorder(),
+          // The phrase as a QR code (Show QR on the backup screen).
+          suffixIcon: offersQrScan(ref)
+              ? IconButton(
+                  key: restoreScanKey,
+                  tooltip: l.scanQrTooltip,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  onPressed: _scanPhrase,
+                )
+              : null,
         ),
       ),
       RestoreWordCheck(text: _phrase.text),
-      if (!advanced)
+      // Level 1 starts every restore from the beginning: no date or height to get wrong.
+      if (!advanced && ref.watch(levelFeaturesProvider.select((f) => f.restoreHeightField)))
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
+          child: InlineTextButton(
             key: restoreStartLinkKey,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
             onPressed: () => setState(() => _startOpen = true),
-            child: Text(l.restoreStartFromLink),
+            child: Text(l.restoreStartFromMonthLink),
           ),
         ),
       const SizedBox(height: 12),
@@ -436,7 +495,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           segments: [
             ButtonSegment(
               value: _StartBy.date,
-              label: Text(l.restoreStartByDate),
+              label: Text(l.restoreStartByMonth),
             ),
             ButtonSegment(
               value: _StartBy.height,
@@ -452,8 +511,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       ],
       if (advanced) ...[
         if (_startBy == _StartBy.date && _datesSupported)
-          _DateChoice(
+          // A month, no day (the owner, 2026-11-01): the scan starts from its first.
+          StartMonthChoice(
             date: _startDate,
+            hint: l.restoreMonthHint,
+            clearLabel: l.restoreWholeChain,
             onChanged: (date) => setState(() => _startDate = date),
           )
         else
@@ -464,7 +526,6 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             decoration: InputDecoration(
               labelText: l.restoreStartHeightLabel,
               helperText: l.restoreStartHeightHelper,
-              border: const OutlineInputBorder(),
             ),
           ),
       ],
@@ -553,86 +614,6 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         ),
       ],
     ];
-  }
-}
-
-/// An optional start date with a date picker. Null means the whole chain.
-class _DateChoice extends StatelessWidget {
-  const _DateChoice({required this.date, required this.onChanged});
-
-  final DateTime? date;
-  final ValueChanged<DateTime?> onChanged;
-
-  Future<void> _pick(BuildContext context) async {
-    final now = DateTime.now();
-    final t = context.tokens;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: date ?? now,
-      firstDate: mainnetFirstDay,
-      lastDate: now,
-      helpText: context.l10n.restoreDatePickerTitle,
-      // The app's faces and a neutral selection instead of Material's stock look.
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          datePickerTheme: DatePickerThemeData(
-            backgroundColor: t.surface,
-            headerHeadlineStyle: TextStyle(fontFamily: t.headFamily, fontWeight: FontWeight.w600, fontSize: 24, color: t.text),
-            headerHelpStyle: TextStyle(fontFamily: t.headFamily, fontWeight: FontWeight.w600, fontSize: 13, color: t.dim),
-            dayStyle: TextStyle(fontFamily: t.monoFamily, fontSize: 14),
-            yearStyle: TextStyle(fontFamily: t.monoFamily, fontSize: 14),
-            dayBackgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selected : null),
-            dayForegroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? t.faint : t.text),
-            todayBackgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-            todayForegroundColor: WidgetStatePropertyAll(t.text),
-            todayBorder: BorderSide(color: t.selectedLine),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusSmall)),
-          ),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked != null) onChanged(picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final chosen = date;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-          ),
-          icon: const Icon(Icons.calendar_today),
-          label: Text(
-            chosen == null
-                ? l.restorePickDate
-                : l.restoreFromDate(localDay(l, chosen)),
-          ),
-          onPressed: () => _pick(context),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          chosen == null
-              ? l.restoreDateHint
-              : l.restoreDateStart(
-                  groupDigits(l, mainnetHeightForDate(chosen)),
-                ),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (chosen != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => onChanged(null),
-              child: Text(l.restoreWholeChain),
-            ),
-          ),
-      ],
-    );
   }
 }
 
@@ -731,8 +712,9 @@ class ScanProgressView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (scan.running)
+          // Holds still: the empty track until a percent comes; the line below says it runs.
           LinearProgressIndicator(
-            value: percent == null ? null : percent / 100,
+            value: (percent ?? 0) / 100,
             semanticsLabel: l.restoreScanProgressLabel,
             // A number: Flutter asserts that a progress bar's semantic value parses as one.
             semanticsValue: percent == null ? null : '$percent',
@@ -762,7 +744,7 @@ class ScanSlotLine extends StatelessWidget {
       children: [
         LinearProgressIndicator(
           minHeight: 2,
-          value: percent == null ? null : percent / 100,
+          value: (percent ?? 0) / 100,
           semanticsLabel: l.restoreScanProgressLabel,
           semanticsValue: percent == null ? null : '$percent',
         ),

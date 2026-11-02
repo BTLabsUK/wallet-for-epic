@@ -233,7 +233,7 @@ void main() {
 
     await type(tester, 'zzz');
     expect(find.text('No match.'), findsOneWidget, reason: 'one No match line, never two');
-    expect(find.byKey(const ValueKey('server-list-add')), findsOneWidget, reason: 'Add shows as soon as nothing matches');
+    expect(find.byKey(const ValueKey('server-list-add')), findsNothing, reason: 'Add shows only for an address');
     await end(tester);
   });
 
@@ -255,7 +255,9 @@ void main() {
     await show(tester, const SettingsNodeScreen(arg: NodeDemo.comboOpen));
     final before = [...nodes()];
     await type(tester, 'my home node');
-    await tap(tester, find.byKey(const ValueKey('server-list-add')));
+    expect(find.byKey(const ValueKey('server-list-add')), findsNothing, reason: 'no Add for text that is no address');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
     expect(helper(tester), 'Not a server address. Use host or host:port.');
     expect(nodes(), before);
 
@@ -321,8 +323,8 @@ void main() {
     await show(tester, const SettingsNodeScreen(arg: NodeDemo.comboOpen));
     Finder says(String value, String text) => find.descendant(of: row(value), matching: find.textContaining(text, findRichText: true));
     expect(says('http://192.168.1.24:3413', 'Not reachable from this computer'), findsOneWidget);
-    expect(says('http://192.168.1.24:3413', 'Not responding'), findsNothing);
-    expect(says('https://node.stack.invalid:3413', 'Not responding'), findsOneWidget);
+    expect(says('http://192.168.1.24:3413', 'Not answering'), findsNothing);
+    expect(says('https://node.stack.invalid:3413', 'Not answering'), findsOneWidget);
     expect(says('https://node.stack.invalid:3413', 'Not reachable'), findsNothing);
     await end(tester);
   });
@@ -354,13 +356,13 @@ void main() {
     // Transactions has the payment methods and Send above the Epicbox panel now: a taller
     // window keeps the panel's foot (Added …, Switch) on screen.
     await show(tester, const SettingsReceivingScreen(arg: ReceivingDemo.comboOpen), size: const Size(1280, 1500));
-    const warning = 'Changing the server changes your Epicbox address. Share the new one.';
+    const warning = 'Switching gives you a new Epicbox address.';
     expect(find.text(warning), findsOneWidget);
     final before = container.read(deskProvider).status!.epicbox.domain;
     await tap(tester, row('box.stack.invalid'));
     expect(find.byType(EDialog), findsOneWidget);
     expect(find.text('Switch to box.stack.invalid?'), findsOneWidget);
-    expect(find.text('Your Epicbox address will change. Share the new one.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(EDialog), matching: find.text(warning)), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('server-list-cancel')));
     expect(find.byType(EDialog), findsNothing);
     expect(container.read(deskProvider).status!.epicbox.domain, before, reason: 'Cancel keeps the relay');
@@ -458,6 +460,47 @@ void main() {
       final rows = nodePanelRows(const [NodeServer(url: 'http://192.168.1.24:3413', label: 'Home node', own: true)], labels: const {'http://192.168.1.24:3413': 'Garage'});
       expect(rows.single.operator, 'Garage');
       expect(nodePanelRows(const [NodeServer(url: 'http://192.168.1.24:3413', label: 'Home node', own: true)]).single.operator, 'Home node');
+    });
+  });
+
+  group('the closed field', () {
+    Future<void> pumpField(WidgetTester tester, String text, {String? sub}) => show(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 520,
+          child: ServerListPanel(
+            kind: ServerKind.node,
+            label: 'Node',
+            value: _epicnet,
+            fieldText: text,
+            fieldSub: sub,
+            servers: [PanelServer.bare(ServerKind.node, _epicnet)],
+            source: const DeskServerSource(public: [_epicnet]),
+            onChoose: (_) async {},
+            onTest: (_) async => null,
+          ),
+        ),
+      ),
+    );
+
+    String? family(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style?.fontFamily;
+
+    testWidgets('a host is in mono, a word in the interface face; the chevron stays at the end', (tester) async {
+      for (final (text, sub, mono) in [
+        ('192.168.1.24:3413', null, true),
+        ('node.net.invalid:3413', 'EpicNet', true),
+        ('Local node', null, false),
+        ('Local node', 'Running', false),
+      ]) {
+        await pumpField(tester, text, sub: sub);
+        expect(family(tester, text) == 'JetBrainsMonoNL', mono, reason: text);
+        final chevron = tester.getRect(find.byIcon(EIcons.chevronDown));
+        // The field is 520 wide with Sp.x2 padding at the end: the chevron sits against it.
+        expect(chevron.right, greaterThan(520 - 24), reason: '$text: chevron at the end');
+        await end(tester);
+      }
     });
   });
 }

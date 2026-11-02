@@ -4,6 +4,7 @@
 // it) is a toast that leaves the row. The send cancel keeps its words.
 import 'dart:io';
 
+import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
@@ -26,9 +27,9 @@ class _Desk extends MockDeskWallet {
   final List<int> cancelled = [];
 
   @override
-  Future<void> cancelTx(int id) async {
+  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
     cancelled.add(id);
-    if (refuse) throw const DeskError(cancelRefusedText);
+    if (refuse) throw const DeskError(cancelRefusedText, cancelRefused: true);
     return super.cancelTx(id);
   }
 }
@@ -135,15 +136,16 @@ void main() {
       await _pump(tester, waiting(ago: const Duration(minutes: 5)), _Desk());
       expect(_cancelButton, findsNothing);
       expect(find.byKey(const ValueKey('tx-cancel-hold')), findsOneWidget);
-      expect(find.text('Accepted 5 minutes ago. Cancel becomes possible in 10 minutes if the sender has not posted it.'), findsOneWidget);
+      expect(find.text('Cancel becomes possible in 10 minutes if the sender has not posted it.'), findsOneWidget);
       await _end(tester);
     });
 
-    testWidgets('after the hold: a quiet Cancel, with what it is for', (tester) async {
+    testWidgets('after the hold: a quiet Cancel, no small print', (tester) async {
       await _pump(tester, waiting(ago: const Duration(minutes: 40)), _Desk());
       expect(_cancelButton, findsOneWidget);
       expect(tester.widget<EButton>(_cancelButton).kind, EBtnKind.ghost);
-      expect(find.text('Accepted 40 minutes ago. Cancel only if it never arrives: the wallet checks the network first.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tx-cancel-hold')), findsNothing);
+      expect(find.textContaining('Accepted'), findsNothing);
       await _end(tester);
     });
 
@@ -185,9 +187,9 @@ void main() {
       expect(find.text('Cancel this payment?'), findsOneWidget);
       // The phone's words: never spendable, so nothing "leaves your balance".
       expect(find.textContaining('leaves your balance'), findsNothing);
-      expect(find.textContaining('may already have posted'), findsOneWidget);
-      expect(find.textContaining('cancels only if the network'), findsOneWidget);
-      expect(find.textContaining('a later post still arrives'), findsOneWidget);
+      expect(find.textContaining('Nothing has arrived yet'), findsOneWidget);
+      expect(find.textContaining('If this payment still arrives later'), findsOneWidget);
+      expect(find.textContaining('shows as received'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       expect(find.textContaining('locked amount'), findsNothing);
       await tester.tap(find.text('Keep'));
@@ -204,9 +206,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 60));
       }
       expect(find.text('Cancel this payment?'), findsOneWidget);
-      expect(find.textContaining('cannot finish it without yours: the locked amount returns to the balance'), findsOneWidget);
-      // One beside the Cancel button, one in the dialog.
-      expect(find.text('More in Help'), findsNWidgets(2));
+      expect(find.textContaining('Nothing has been paid yet: cancelling is free and certain.'), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
+      // In the dialog only: no note beside the Cancel button.
+      expect(find.text('How cancelling works'), findsOneWidget);
       // The pane's button and the dialog's confirm say the same.
       expect(find.text('Cancel payment'), findsNWidgets(2));
     });
@@ -242,7 +244,7 @@ void main() {
       await _pump(tester, _tx(incoming: true, state: TxState.cancelled), _Desk());
       expect(find.text('Cancelled. If the sender posts it later, it still arrives.'), findsOneWidget);
       await _pump(tester, _tx(incoming: false, state: TxState.cancelled), _Desk());
-      expect(find.text('Cancelled.'), findsOneWidget);
+      expect(find.text('Cancelled'), findsWidgets);
       expect(find.textContaining('still arrives'), findsNothing);
     });
   });

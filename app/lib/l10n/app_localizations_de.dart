@@ -10,10 +10,7 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
-  String get appTitle => 'Epic Cash Mobile';
-
-  @override
-  String get appTitleDesktop => 'Epic Cash Desktop';
+  String get appTitle => 'BT Wallet';
 
   @override
   String get commonCancel => 'Abbrechen';
@@ -164,8 +161,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get txEditFromHint => 'Adresse';
 
   @override
-  String get txEditFromHelper =>
-      'Nicht geprüft. Wird nie für Zahlungsnachweise verwendet.';
+  String get txEditFromHelper => 'Nicht geprüft. Nur für Ihre Unterlagen.';
 
   @override
   String get txMethodUnknown => 'Unbekannt';
@@ -543,11 +539,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsWaitingRecipient =>
-      'Wartet darauf, dass der Empfänger mit seiner Transaktionsdatei antwortet. Bis dahin bleibt der Betrag gesperrt, es sei denn, Sie stornieren.';
+      'Wartet auf die Antwortdatei des Empfängers. Der Betrag bleibt bis dahin oder bis zur Stornierung gesperrt.';
 
   @override
   String get txDetailsWaitingSender =>
-      'Sie haben diese Zahlung angenommen. Die Zahlung wird abgeschlossen, sobald der Absender sie fertigstellt und im Netzwerk veröffentlicht.';
+      'Wartet darauf, dass der Absender sie an das Netzwerk sendet.';
 
   @override
   String get txDetailsSenderPosted =>
@@ -637,7 +633,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsCancelledByUser =>
-      'Storniert. Es wurde nichts bezahlt und der Betrag ist wieder verfügbar. Falls der Empfänger die Zahlung schon erhalten hat, zeigt seine Wallet sie vielleicht noch als wartend; abschließen lässt sie sich nicht mehr.';
+      'Storniert. Es wurde nichts bezahlt und der Betrag ist wieder verfügbar. Falls der Empfänger die Zahlung schon erhalten hat, zeigt seine Wallet sie vielleicht noch als wartend.';
 
   @override
   String get txDetailsCancelledReleased =>
@@ -737,9 +733,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get txDetailsAmountHidden => 'Betrag verborgen';
 
   @override
-  String get txDetailsNotConfirmedYet => 'Noch nicht bestätigt';
-
-  @override
   String get txWaitNoNewBlock => 'Warten, bis der nächste Block gefunden wird.';
 
   @override
@@ -748,7 +741,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsStuckBody =>
-      'Das Netzwerk hat diese Zahlung noch nicht aufgenommen. Sie können sie gefahrlos erneut übertragen. Dieselbe Zahlung kann nicht zweimal ausgeführt werden.';
+      'Das Netzwerk hat diese Zahlung nicht aufgenommen. Übertragen Sie sie erneut; sie kann nicht zweimal ausgeführt werden.';
 
   @override
   String get txDetailsBroadcastAgain => 'Erneut übertragen';
@@ -758,7 +751,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsRefusedBody =>
-      'Das Netzwerk hat diese Zahlung abgelehnt; sie hat die Blockchain nie erreicht. Sie können den dadurch gesperrten Betrag freigeben.';
+      'Diese Zahlung ist nicht durchgegangen. Die Coins darin können freigegeben werden.';
 
   @override
   String get txDetailsReleaseFunds => 'Betrag freigeben';
@@ -768,7 +761,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsReleaseBody =>
-      'Nutzen Sie dies nur, wenn die Zahlung niemals bestätigt wird. Wird sie doch bestätigt, kann das Guthaben falsch sein, bis Sie es neu prüfen (Guthaben neu prüfen).';
+      'Diese Zahlung ist nicht durchgegangen, könnte es aber später noch.';
 
   @override
   String get txDetailsReleaseKeepWaiting => 'Weiter warten';
@@ -784,11 +777,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      'Der Absender hat sie möglicherweise schon veröffentlicht. Die Wallet storniert nur, wenn das Netzwerk sie nicht hat; eine spätere Veröffentlichung trifft trotzdem ein.';
+      'Noch ist nichts angekommen. Kommt diese Zahlung später doch an, erscheint sie als empfangen.';
 
   @override
   String get txDetailsCancelSendBody =>
-      'Die Wallet des Empfängers kann diese Zahlung ohne Ihre nicht abschließen. Stornieren gibt Ihre Coins frei.';
+      'Noch wurde nichts bezahlt: Stornieren ist kostenlos und sicher.';
 
   @override
   String get txDetailsCancelKeep => 'Behalten';
@@ -804,10 +797,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsSentTo => 'Gesendet an';
-
-  @override
-  String get txDetailsNoAddress =>
-      'Unbekannt: Diese Zahlung kam ohne Adresse (QR-Code oder Datei). Fügen Sie eine Bezeichnung hinzu, um sie wiederzuerkennen.';
 
   @override
   String get txDetailsReceivedFrom => 'Empfangen von';
@@ -855,8 +844,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get txDetailsMessageHintToSender => 'An den Absender gesendet';
 
   @override
-  String get txDetailsNoNote =>
-      'Keine Notiz. Fügen Sie eine hinzu, um sich zu merken, wofür diese Zahlung war.';
+  String get txDetailsNoNote => 'Keine Notiz';
 
   @override
   String get txDetailsAddNote => 'Notiz hinzufügen';
@@ -869,7 +857,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsNoteHelper =>
-      'Nur auf diesem Gerät und in Ihren exportierten Wallet-Daten.';
+      'Nur in dieser App und in den exportierten Wallet-Daten.';
 
   @override
   String get txDetailsNoteSaved => 'Notiz gespeichert';
@@ -1027,6 +1015,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Sie importieren auf eigenes Risiko; für Verluste übernehmen wir keine Verantwortung.';
 
   @override
+  String get importWarnRiskPlain =>
+      'Der Import erfolgt auf eigenes Risiko. Für Verluste wird keine Haftung übernommen.';
+
+  @override
   String get importWarnAck => 'Ich habe von jeder Wallet eine Sicherung';
 
   @override
@@ -1084,10 +1076,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get homeLockTooltip => 'Wallet sperren';
 
   @override
-  String get shellTitle => 'Epic Cash Mobile';
+  String get shellTitle => 'BT Wallet';
 
   @override
-  String get demoWelcomeTitle => 'Epic Cash ausprobieren';
+  String get demoWelcomeTitle => 'BT Wallet ausprobieren';
 
   @override
   String get demoWelcomeLine =>
@@ -1181,31 +1173,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get homeRecentActivity => 'Letzte Aktivitäten';
 
   @override
-  String get homeSeeAll => 'Alle anzeigen';
-
-  @override
   String get homeBackedUpNotice => 'Wiederherstellungsphrase gesichert';
 
   @override
   String get homeNoticeView => 'Anzeigen';
 
   @override
-  String get homeNoticeReceived =>
-      'Eine Zahlung ist unterwegs und wird abgeschlossen, sobald der Absender sie fertigstellt.';
+  String get homeNoticeReceived => 'Eine Zahlung ist unterwegs.';
 
   @override
   String homeNoticeReceivedFrom(String who) {
-    return 'Eine Zahlung von $who ist unterwegs und wird abgeschlossen, sobald der Absender sie fertigstellt.';
+    return 'Eine Zahlung von $who ist unterwegs.';
   }
 
   @override
   String homeNoticeReceivedAmount(String amount) {
-    return '$amount unterwegs. Die Zahlung wird abgeschlossen, sobald der Absender sie fertigstellt.';
+    return '$amount unterwegs.';
   }
 
   @override
   String homeNoticeReceivedAmountFrom(String amount, String who) {
-    return '$amount von $who unterwegs. Die Zahlung wird abgeschlossen, sobald der Absender sie fertigstellt.';
+    return '$amount von $who unterwegs.';
   }
 
   @override
@@ -1218,37 +1206,34 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get homeNoticeFinished =>
-      'Zahlung fertiggestellt. Warten auf Bestätigungen.';
+  String get homeNoticeFinished => 'Zahlung fertiggestellt. Wird bestätigt.';
 
   @override
   String homeNoticeFinishedTo(String who) {
-    return 'Zahlung an $who fertiggestellt. Warten auf Bestätigungen.';
+    return 'Zahlung an $who fertiggestellt. Wird bestätigt.';
   }
 
   @override
-  String get homeNoticeRepeated =>
-      'Diese Zahlung wurde bereits angenommen. Der Absender hat dieselbe Antwort erneut erhalten; es ist keine zweite Zahlung unterwegs.';
+  String get homeNoticeRepeated => 'Bereits angenommen. Keine zweite Zahlung.';
 
   @override
   String homeNoticeRepeatedFrom(String who) {
-    return 'Die Zahlung von $who wurde bereits angenommen. Der Absender hat dieselbe Antwort erneut erhalten; es ist keine zweite Zahlung unterwegs.';
+    return 'Die Zahlung von $who wurde bereits angenommen.';
   }
 
   @override
   String get homeNoticeDelayed =>
-      'Der Node ist nicht erreichbar. Die Zahlung wird abgeschlossen, sobald er wieder erreichbar ist.';
+      'Der Node ist nicht erreichbar. Die Zahlung wartet.';
 
   @override
   String get homeNoticeRelayProblem =>
       'Der Epicbox-Server meldet ein Problem. Wird erneut versucht.';
 
   @override
-  String get homeNoticePaymentFailed =>
-      'Eine Zahlung ist fehlgeschlagen. Details unter Aktivität.';
+  String get homeNoticePaymentFailed => 'Eine Zahlung ist fehlgeschlagen.';
 
   @override
-  String get homeBackupCardText => 'Sichern Sie Ihre Wiederherstellungsphrase.';
+  String get homeBackupCardText => 'Phrase nicht gesichert';
 
   @override
   String get homeBackupCardButton => 'Sichern';
@@ -1340,7 +1325,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Für eine begonnene Zahlung reserviert; das Wechselgeld kommt nach Abschluss zurück.';
 
   @override
-  String get homeBalanceImmature => 'Mining-Belohnungen noch nicht verfügbar';
+  String get homeBalanceImmature => 'Mining-Belohnungen';
 
   @override
   String get balanceImmatureHelp =>
@@ -1348,9 +1333,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get balanceLineAllConfirmed => 'Alles bestätigt';
-
-  @override
-  String get balanceLineNothingYet => 'Noch nichts da';
 
   @override
   String get homeSyncSyncing => 'Wird synchronisiert…';
@@ -1383,6 +1365,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String statusNodeSyncingPercent(int percent) {
     return 'Node: Synchronisierung $percent %';
+  }
+
+  @override
+  String percentValue(String percent) {
+    return '$percent %';
   }
 
   @override
@@ -1451,19 +1438,6 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count Zahlungen warten auf ihre Empfänger',
       one: 'Eine Zahlung wartet auf den Empfänger',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String homePendingBody(int count, String amount) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Für $amount stehen die Antworten der Wallets der Empfänger noch aus. Bis dahin bleibt der Betrag gesperrt. Falls eine davon nie antwortet, öffnen Sie die Zahlung und tippen Sie auf „Zahlung stornieren“.',
-      one:
-          'Für $amount steht die Antwort der Wallet des Empfängers noch aus. Bis dahin bleibt der Betrag gesperrt. Falls keine Antwort kommt, öffnen Sie die Zahlung und tippen Sie auf „Zahlung stornieren“.',
     );
     return '$_temp0';
   }
@@ -1540,10 +1514,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String invoiceReviewMessageLabel(String name) {
     return 'Nachricht von $name';
   }
-
-  @override
-  String get invoiceReviewNote =>
-      'Ihre Wallet fügt die Netzwerkgebühr hinzu. Bezahlt wird erst, wenn Sie zustimmen.';
 
   @override
   String get invoiceApprove => 'Zustimmen und bezahlen';
@@ -1657,13 +1627,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Zahler sieht diese Nachricht mit Ihrer Rechnung.';
 
   @override
-  String get requestButton => 'Anfordern';
-
-  @override
   String get invoicesToPaySection => 'Zu zahlen';
-
-  @override
-  String get invoicesNoneToPay => 'Nichts zu zahlen.';
 
   @override
   String get issuedPaid => 'Bezahlt';
@@ -1852,7 +1816,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get updateAllowInstalls =>
-      'Erlauben Sie Installationen von Epic Cash Mobile und kehren Sie dann zurück.';
+      'Erlauben Sie Installationen von BT Wallet und kehren Sie dann zurück.';
 
   @override
   String get updateInstallCancelled =>
@@ -1877,20 +1841,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Update ist mit einem neuen Schlüssel signiert und kann diese Version nicht ersetzen. Eine Neuinstallation ist nötig, und beim Deinstallieren wird diese Wallet vom Gerät entfernt: Schreiben Sie zuerst Ihre Wiederherstellungsphrase auf, deinstallieren Sie dann diese App und installieren Sie die neue Version.';
 
   @override
-  String get updateManifestNotJson =>
-      'Die Update-Informationen sind kein gültiges JSON.';
-
-  @override
-  String get updateManifestWrongShape =>
-      'Die Update-Informationen haben ein falsches Format.';
-
-  @override
   String get updateManifestOtherApp =>
       'Die Update-Informationen gehören zu einer anderen App.';
-
-  @override
-  String get updateManifestNoApks =>
-      'Die Update-Informationen enthalten keine APKs.';
 
   @override
   String updateDownloadHttpFailed(int status) {
@@ -1900,9 +1852,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get updateDownloadTooLarge =>
       'Der Download ist größer als angekündigt.';
-
-  @override
-  String get updateDownloadIncomplete => 'Der Download ist unvollständig.';
 
   @override
   String get updateDownloadDamaged =>
@@ -1942,52 +1891,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupNetworkHeading => 'Netzwerk';
 
   @override
-  String get setupNodeUrlLabel => 'Node-URL';
-
-  @override
-  String get setupCustomRelayLabel =>
-      'Anderer Epicbox-Server (Host oder host:port)';
-
-  @override
-  String get setupCustomRelayInvalid =>
-      'Geben Sie einen Host ein, z. B. epicbox.example.com';
-
-  @override
   String get setupWalletPerNetwork =>
       'Jedes Netzwerk hat eine eigene Wallet. Für ein Netzwerk ohne Wallet wird eine neue erstellt.';
-
-  @override
-  String get setupRelayHealthyIconLabel => 'Funktioniert';
-
-  @override
-  String get setupRelayDownIconLabel => 'Ausgefallen';
-
-  @override
-  String setupRelayHealthUnavailable(String site) {
-    return 'Der Serverstatus ist bei $site nicht abrufbar.';
-  }
-
-  @override
-  String setupRelayHealthSource(String site) {
-    return 'Status von $site, gemessen von dessen Server aus.';
-  }
-
-  @override
-  String get setupRelayNotMonitored => 'Nicht überwacht';
-
-  @override
-  String get setupRelayUp => 'Online';
-
-  @override
-  String get setupRelayDown => 'Offline';
-
-  @override
-  String get setupRelayOfficial => 'offiziell';
-
-  @override
-  String setupRelayUptime(String percent) {
-    return '$percent % erreichbar in den letzten 24 h';
-  }
 
   @override
   String get restoreTitle => 'Wallet wiederherstellen';
@@ -2004,6 +1909,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get restoreStartByDate => 'Datum';
+
+  @override
+  String get restoreStartByMonth => 'Monat';
 
   @override
   String get restoreStartByHeight => 'Blockhöhe';
@@ -2044,6 +1952,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get restoreWholeChain => 'Stattdessen die gesamte Blockchain scannen';
+
+  @override
+  String get restorePickMonth => 'Erstellungsmonat der Wallet wählen';
+
+  @override
+  String get restorePickMonthShort => 'Monat wählen';
+
+  @override
+  String get restorePickMonthFirst => 'Wählen Sie zuerst einen Monat.';
+
+  @override
+  String get restoreMonthHint =>
+      'Optional. Bei Unsicherheit einen früheren Monat wählen: Ein späterer kann Guthaben übersehen.';
+
+  @override
+  String restoreMonthStart(String height) {
+    return 'Der Scan beginnt ab Block $height.';
+  }
+
+  @override
+  String get restoreMonthRecent =>
+      'Ein aktueller Monat: Guthaben aus früheren Monaten kann übersehen werden.';
+
+  @override
+  String get restoreMonthEarlierYear => 'Früheres Jahr';
+
+  @override
+  String get restoreMonthLaterYear => 'Späteres Jahr';
 
   @override
   String get restoreScanIntro =>
@@ -2088,7 +2024,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get restoreFinishOnHome =>
-      'Das Guthaben ab dem gewählten Start wurde gefunden. Ein Scan ab Block 0 schließt die Wiederherstellung jetzt auf der Startseite ab; Empfangen und Senden sind möglich, sobald er beendet ist.';
+      'Coins ab dem gewählten Start wurden gefunden. Ein Scan ab Block 0 schließt die Wiederherstellung jetzt auf der Startseite ab; Empfangen und Senden sind möglich, sobald er beendet ist.';
 
   @override
   String get unlockDatabaseRebuilt =>
@@ -2109,6 +2045,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String restorePhraseUnknownWord(int position, String word) {
     return 'Wort $position, „$word“, steht nicht in der Wortliste.';
+  }
+
+  @override
+  String restorePhraseUnknownWords(String words) {
+    return 'Nicht in der Wortliste: $words.';
   }
 
   @override
@@ -2215,7 +2156,7 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Schreiben Sie diese $count Wörter der Reihe nach auf Papier und halten Sie sie geheim. Nur mit ihnen lässt sich diese Wallet wiederherstellen.',
+          'Schreiben Sie diese $count Wörter der Reihe nach auf Papier. Nur mit ihnen lässt sich diese Wallet wiederherstellen.',
     );
     return '$_temp0';
   }
@@ -2276,8 +2217,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pinBiometricsIconLabel => 'Biometrie';
 
   @override
-  String get pinBiometricsQuestion =>
-      'Mit Fingerabdruck oder Gesicht entsperren?';
+  String get pinBiometricsQuestion => 'Mit Biometrie entsperren?';
 
   @override
   String get pinBiometricsPinStillWorks => 'Die PIN funktioniert weiterhin.';
@@ -2408,10 +2348,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendAmountZero => 'Geben Sie einen Betrag über null ein.';
 
   @override
-  String get sendUrlUnsupported =>
-      'Zahlungen an eine Wallet-URL werden nicht unterstützt. Fragen Sie den Empfänger nach seiner Epicbox-Adresse.';
-
-  @override
   String get scanQrTooltip => 'QR-Code scannen';
 
   @override
@@ -2422,12 +2358,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendContactsButton => 'Kontakte';
-
-  @override
-  String get sendMethodEpicbox => 'Epicbox-Adresse';
-
-  @override
-  String get sendMethodFile => 'Transaktionsdatei';
 
   @override
   String get sendFileHelpTooltip => 'So funktioniert das Bezahlen per Datei';
@@ -2492,11 +2422,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendReviewTotal => 'Gesamt';
-
-  @override
-  String sendReviewTotalWithFiat(String amount, String fiat) {
-    return '$amount (≈ $fiat)';
-  }
 
   @override
   String sendReviewSendButton(String amount) {
@@ -2622,6 +2547,22 @@ class AppLocalizationsDe extends AppLocalizations {
       'Richten Sie die Kamera auf den QR-Code des Empfängers.';
 
   @override
+  String get scanPhraseFoundQr =>
+      'Dieser QR-Code enthält eine Wiederherstellungsphrase. Halten Sie sie geheim.';
+
+  @override
+  String get scanPhraseFoundPasted =>
+      'Das ist eine Wiederherstellungsphrase, sie wurde nicht eingefügt. Halten Sie sie geheim.';
+
+  @override
+  String get scanQrPhraseHint =>
+      'Richten Sie die Kamera auf den QR-Code der Wiederherstellungsphrase.';
+
+  @override
+  String get restoreScanNoPhrase =>
+      'Dieser QR-Code enthält keine Wiederherstellungsphrase.';
+
+  @override
   String get scanQrCameraDenied =>
       'Kamerazugriff ist aus. Erlauben Sie ihn in den Einstellungen des Smartphones oder fügen Sie die Adresse ein.';
 
@@ -2717,11 +2658,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeigen Sie ihn erneut, wenn das andere Smartphone bereit ist.';
 
   @override
-  String qrTimedOutAnnounce(int seconds) {
-    return 'Nach $seconds Sekunden verborgen';
-  }
-
-  @override
   String get qrAwayTitle => 'Verborgen, während die App weg war';
 
   @override
@@ -2762,7 +2698,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get qrScanSteady => 'Ruhig halten oder etwas näher herangehen.';
 
   @override
-  String get qrScanGot => 'Gelesen';
+  String get qrScanGot => 'Code gelesen';
 
   @override
   String qrScanCount(int got, int count) {
@@ -2774,7 +2710,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get qrScanNotPayment =>
-      'Das ist kein Zahlungs-QR. Bitten Sie die Gegenseite, den Zahlungscode auf ihrem Smartphone anzuzeigen.';
+      'Das ist kein Zahlungs-QR. Bitten Sie die Gegenseite, den Zahlungs-QR anzuzeigen.';
 
   @override
   String get qrScanNotReply =>
@@ -2831,17 +2767,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get methodQr => 'QR-Zahlung';
 
   @override
-  String get methodQrChip => 'QR-Code';
-
-  @override
-  String get receiveTabQr => 'QR-Code';
-
-  @override
   String get methodArtCaptionQr => 'Persönlich';
-
-  @override
-  String get methodArtLabelQr =>
-      'Direkt · QR-Zahlung: Ein Code wandert von einem Smartphone zum Smartphone daneben';
 
   @override
   String get methodSendQrTitle => 'Für ein Smartphone neben Ihnen.';
@@ -2862,21 +2788,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get receiveQrBody =>
-      'Scannen Sie eine Zahlung von deren Bildschirm und zeigen Sie Ihre Antwort, oder fordern Sie einen Betrag an und zeigen Sie ihn als Code zum Scannen.';
+      'Oder fordern Sie einen Betrag an: Zeigen Sie einen QR zum Scannen.';
 
   @override
   String get txQrHint =>
       'QR-Zahlung zeigt die Zahlung als animierten Code, den das andere Smartphone mit der Kamera scannt, und nimmt die Antwort auf dieselbe Weise entgegen. Das geht nur zwischen Smartphones nebeneinander, braucht keine Verbindung zwischen den beiden Wallets, und der Code verbirgt sich nach 40 Sekunden. Fügt QR-Zahlung zu Senden und Empfangen hinzu.';
 
   @override
-  String get advTransactionFiles => 'Dateiübertragung';
+  String get advTransactionFiles => 'Direkt · Dateiübertragung';
 
   @override
   String get advTransactionFilesHint =>
-      'Fügt unter Einstellungen › Transaktionen die Dateiübertragung hinzu: mit einer Datei zahlen oder bezahlt werden, die Sie selbst weitergeben.';
-
-  @override
-  String get sendQrTitle => 'QR-Zahlung';
+      'Fügt unter Einstellungen › Transaktionen die Dateiübertragung hinzu: mit einer Datei zahlen oder bezahlt werden, die Sie selbst weitergeben.';
 
   @override
   String get sendMakeQr => 'Zahlungs-QR erstellen';
@@ -2885,9 +2808,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String sendQrPinReason(String amount) {
     return 'Geben Sie die PIN ein, um einen Zahlungs-QR über $amount zu erstellen.';
   }
-
-  @override
-  String get sendQrMade => 'Zahlungs-QR bereit';
 
   @override
   String get sendQrHint =>
@@ -2949,16 +2869,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contactsAdd => 'Kontakt hinzufügen';
 
   @override
-  String get contactsEmpty =>
-      'Noch keine Kontakte. Fügen Sie Personen hinzu, die Sie oft bezahlen, damit Sie deren Adresse nicht jedes Mal einfügen müssen.';
-
-  @override
-  String get contactsSearchLabel => 'Kontakte durchsuchen';
-
-  @override
-  String get contactsNoMatch => 'Kein passender Kontakt.';
-
-  @override
   String get contactsNameMissing => 'Geben Sie einen Namen ein.';
 
   @override
@@ -3012,9 +2922,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsTitle => 'Einstellungen';
 
   @override
-  String get settingsSectionNetwork => 'Server';
-
-  @override
   String get settingsSectionDisplay => 'Darstellung';
 
   @override
@@ -3055,9 +2962,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsBiometrics => 'Mit Biometrie entsperren';
-
-  @override
-  String get settingsBiometricsOn => 'Biometrische Entsperrung aktiviert';
 
   @override
   String get settingsBiometricsOff => 'Biometrische Entsperrung deaktiviert';
@@ -3101,9 +3005,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsContacts => 'Kontakte';
 
   @override
-  String get settingsSectionInvoices => 'Rechnungen';
-
-  @override
   String get settingsInvoices => 'Rechnungen';
 
   @override
@@ -3124,6 +3025,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsRescanFromDate => 'Ab einem Datum';
+
+  @override
+  String get settingsRescanFromMonth => 'Ab einem Monat';
 
   @override
   String get settingsRescanFromHeight => 'Ab einer Blockhöhe';
@@ -3166,7 +3070,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'Dadurch werden die Wallet, ihr Verlauf und ihre PIN von diesem Gerät entfernt. Nur die Wiederherstellungsphrase kann das Guthaben zurückbringen. Ohne sie ist es endgültig verloren.';
+      'Dadurch werden die Wallet, ihr Verlauf und ihre PIN von diesem Smartphone entfernt. Nur die Wiederherstellungsphrase kann das Guthaben zurückbringen. Ohne sie ist es endgültig verloren.';
 
   @override
   String get settingsDeleteHavePhrase =>
@@ -3230,7 +3134,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Open-Source-Software in dieser Wallet, jede unter ihrer eigenen Lizenz.';
 
   @override
-  String get licencesApp => 'Epic Cash Mobile von BT Labs: Apache 2.0.';
+  String get licencesApp => 'BT Wallet von BT Labs: Apache-2.0.';
 
   @override
   String get licencesFlutter =>
@@ -3238,7 +3142,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get licencesLepic =>
-      'LEPIC, die Epic-Cash-Wallet-Bibliothek: Apache 2.0, mit dem secp256k1-zkp-Fork von Epic Cash (CC0) und Rust-Crates unter MIT oder Apache 2.0, darunter tokio, rustls, rusqlite und blake2.';
+      'LEPIC, die Epic-Cash-Wallet-Bibliothek: Apache-2.0, mit dem secp256k1-zkp-Fork von Epic Cash (CC0) und Rust-Crates unter MIT oder Apache-2.0, darunter tokio, rustls, rusqlite und blake2.';
 
   @override
   String get licencesTor =>
@@ -3246,10 +3150,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get licencesFonts =>
-      'Schriften Montserrat, JetBrains Mono und Noto Sans Thai: SIL Open Font License 1.1.';
+      'Schriften Montserrat, JetBrains Mono, Geist, Geist Mono und Noto Sans Thai: SIL Open Font License 1.1.';
 
   @override
   String get licencesFull => 'Alle Lizenztexte';
+
+  @override
+  String licencesPackageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Lizenzen',
+      one: '$count Lizenz',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get settingsCopyLink => 'Link kopieren';
@@ -3271,6 +3186,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsPinCurrentLabel => 'Aktuelle PIN';
+
+  @override
+  String get settingsPinNewLabel => 'Neue PIN';
 
   @override
   String settingsPinChooseNew(int digits) {
@@ -3340,7 +3258,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get feedbackAttachLogsHint =>
-      'Protokolle helfen, das Problem zu finden. Wiederherstellungsphrase, PIN und andere Geheimnisse werden vorher entfernt.';
+      'Der neueste Teil des App-Protokolls, ohne Wiederherstellungsphrase, PIN und andere Geheimnisse.';
 
   @override
   String get feedbackPreviewButton => 'Was gesendet wird';
@@ -3395,29 +3313,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String get feedbackPreviewTitle => 'Was gesendet wird';
 
   @override
-  String get settingsAdvancedOptions => 'Erweiterte Optionen';
-
-  @override
-  String get settingsAdvancedOptionsSubtitle =>
-      'Zeigt die technische Seite: Details zu Node und Epicbox-Server, Blockhöhen, Transaktionsdateien und Protokolle. Aus bleibt die App bei dem, was der Alltag braucht.';
-
-  @override
   String get settingsSectionPrivacy => 'Datenschutz';
 
   @override
   String get settingsSectionPrivacyNetwork => 'Datenschutz & Netzwerk';
 
   @override
+  String get settingsSectionNetworkPrivacy => 'Netzwerk & Datenschutz';
+
+  @override
+  String get netSummaryTorOn => 'Tor an';
+
+  @override
+  String get netSummaryTorOff => 'Tor aus';
+
+  @override
+  String get netPageServers => 'Server';
+
+  @override
   String get settingsSectionHelpFeedback => 'Hilfe';
+
+  @override
+  String get settingsDonate => 'Spenden';
+
+  @override
+  String get settingsExperimentTag => 'Experiment';
+
+  @override
+  String get donateLead => 'Spenden finanzieren die Entwicklung dieser Wallet.';
+
+  @override
+  String get donateAddress => 'Epic-Cash-Adresse';
+
+  @override
+  String get donateQrLabel => 'QR-Code der Spendenadresse';
+
+  @override
+  String get donateInContacts => 'In Ihren Kontakten';
 
   @override
   String get settingsStateBackUp => 'Wiederherstellungsphrase sichern';
 
   @override
   String get settingsStateNotBackedUp => 'Noch nicht gesichert';
-
-  @override
-  String get settingsHubBackup => 'Sicherung';
 
   @override
   String settingsStateJoin(String a, String b) {
@@ -3431,7 +3369,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsUseStatusSiteSubtitle =>
-      'Zeigt, welche Nodes und Epicbox-Server online sind. Lädt nur eine öffentliche Liste herunter; aus der Wallet wird nichts gesendet.';
+      'Zeigt, welche Nodes und Epicbox-Server online sind, aus einer öffentlichen Liste auf status.btlabs.uk.';
 
   @override
   String get txStepStarted => 'Zahlung gestartet';
@@ -3535,13 +3473,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendHowItWorks => 'So funktioniert es';
 
   @override
-  String get sendAddressLabel => 'Epic-Adresse';
-
-  @override
   String get sendAddressMissing => 'Geben Sie die Adresse der Gegenseite ein.';
-
-  @override
-  String get sendAddressWebLink => 'Das ist ein Weblink, keine Epic-Adresse.';
 
   @override
   String get sendAddressIncomplete => 'Diese Adresse scheint unvollständig.';
@@ -3557,9 +3489,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendRecent => 'Zuletzt';
-
-  @override
-  String get sendUseFile => 'Keine Adresse? Mit Transaktionsdatei zahlen';
 
   @override
   String sendTo(String who) {
@@ -3587,7 +3516,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendReviewMessageKept =>
-      'Der Empfänger sieht sie. Eine Kopie bleibt auch als Ihre private Notiz gespeichert, die Sie bearbeiten können.';
+      'Der Empfänger sieht sie. Eine Kopie bleibt als Ihre private Notiz gespeichert.';
 
   @override
   String get sendNetworkFee => 'Netzwerkgebühr';
@@ -3617,34 +3546,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendAnyway => 'Trotzdem senden';
 
   @override
-  String sendTrackSentTo(String name) {
-    return 'An $name gesendet';
-  }
-
-  @override
-  String get sendTrackSent => 'Gesendet';
-
-  @override
   String sendTrackWaitingFor(String name) {
     return 'Warten auf die Wallet von $name';
   }
 
   @override
   String get sendTrackWaiting => 'Warten auf die Wallet der Gegenseite';
-
-  @override
-  String sendTrackSignedBy(String name) {
-    return 'Wallet von $name hat signiert';
-  }
-
-  @override
-  String get sendTrackSigned => 'Die Wallet der Gegenseite hat signiert';
-
-  @override
-  String get sendTrackOnNetwork => 'An das Netzwerk gesendet';
-
-  @override
-  String get sendTrackConfirmed => 'Bestätigt';
 
   @override
   String sendTrackOffline(String amount) {
@@ -3667,9 +3574,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendMakeFile => 'Transaktionsdatei erstellen';
 
   @override
-  String get sendFileMade => 'Datei erstellt';
-
-  @override
   String sendFileOnHold(String amount) {
     return '$amount gesperrt';
   }
@@ -3683,9 +3587,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendOpenReply => 'Antwortdatei öffnen';
-
-  @override
-  String get handshakePayment => 'Zahlung';
 
   @override
   String get handshakeRequest => 'Rechnung';
@@ -3852,6 +3753,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get demoTestCoinsPill => 'Test-Coins';
 
   @override
+  String get demoStripeLabel => 'Demo';
+
+  @override
   String get demoTestCoinsPillTip =>
       'Das Testnetz von Epic. Die Coins haben keinen Wert.';
 
@@ -3907,33 +3811,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get receiveTabEpicbox => 'Epicbox';
-
-  @override
-  String get receiveTabTor => 'Tor';
-
-  @override
-  String get receiveTabFile => 'Datei';
-
-  @override
   String get receiveTorAddressLabel => 'Link · Tor-Adresse';
 
   @override
   String get receiveTorQrLabel => 'QR-Code Ihrer Tor-Adresse';
 
   @override
-  String get torReceivingTitle => 'Empfang über Tor';
-
-  @override
-  String get torHonestLine =>
-      'Tor-Empfang funktioniert, solange die App geöffnet oder kurz im Hintergrund ist.';
-
-  @override
   String get torStateOff => 'Empfang über Tor ist aus';
 
   @override
   String torStateStarting(int percent) {
-    return 'Verbindung mit Tor… $percent %';
+    return 'Verbindung mit Tor… $percent %';
   }
 
   @override
@@ -3955,7 +3843,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get torFailureNetwork =>
-      'Das Tor-Netzwerk ist nicht erreichbar. Prüfen Sie die Verbindung.';
+      'Tor konnte keine Verbindung herstellen. Versuchen Sie es erneut oder schalten Sie Tor aus.';
 
   @override
   String get torFailureClock =>
@@ -3986,9 +3874,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendOverTor => 'Über Tor';
-
-  @override
-  String get sendTorConnectsOnSend => 'Tor verbindet sich beim Senden.';
 
   @override
   String get sendTorReady => 'Bereit zum Senden über Tor';
@@ -4025,9 +3910,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendCancelPayment => 'Zahlung stornieren';
 
   @override
-  String get settingsSectionReceiving => 'Empfangen';
-
-  @override
   String get homeAvailableToSpend => 'Verfügbar';
 
   @override
@@ -4035,9 +3917,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get homeTileLocked => 'In Zahlungen gesperrt';
-
-  @override
-  String get homeTileMaturing => 'Unreif';
 
   @override
   String get homeTileTotal => 'Gesamt';
@@ -4076,7 +3955,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tourPhoneSendText =>
-      'Fügen Sie eine Adresse ein oder scannen Sie sie, oder wählen Sie einen Kontakt. Epicbox zahlt an eine Adresse; QR zeigt einem Smartphone neben Ihnen einen Code. Weitere Wege: Einstellungen › Transaktionen. Zuerst kommt eine Prüfung.';
+      'Fügen Sie eine Adresse ein oder scannen Sie sie, oder wählen Sie einen Kontakt. Epicbox zahlt an eine Adresse; QR zeigt einem Smartphone neben Ihnen einen Code. Weitere Wege: Einstellungen › Transaktionen. Zuerst kommt eine Prüfung.';
 
   @override
   String get tourPhoneReceiveTitle => 'Empfangen';
@@ -4093,18 +3972,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Jede Zahlung mit Stand und Details. Tippen Sie auf eine, um sie zu öffnen.';
 
   @override
-  String get tourPhoneContactsTitle => 'Kontakte';
-
-  @override
-  String get tourPhoneContactsText =>
-      'Gespeicherte Adressen mit Namen. Senden wählt von hier.';
-
-  @override
   String get tourPhoneInvoicesTitle => 'Rechnungen';
 
   @override
   String get tourPhoneInvoicesText =>
       'Bezahlen Sie eine Rechnung, die Ihnen jemand geschickt hat, oder bitten Sie jemanden um eine Zahlung. Die Tabs wechseln zwischen beiden.';
+
+  @override
+  String get tourPhoneDevicesText =>
+      'Diese Wallet auf einem zweiten Gerät: Jedes zeigt die Zahlungen des anderen. Ein Experiment.';
 
   @override
   String get tourPhonePrivacyTitle => 'Datenschutz & Netzwerk';
@@ -4114,6 +3990,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Welchen Node und welchen Epicbox-Server die Wallet nutzt, und der Tor-Schalter. Tippen Sie auf einen Server, um ihn zu ändern.';
 
   @override
+  String get tourPhoneNetworkText =>
+      'Der Netzwerkmodus, der Tor-Schalter und die Server, die die Wallet nutzt. Tippen Sie auf einen Server, um ihn zu ändern.';
+
+  @override
+  String get tourPhoneNetworkTextNoTor =>
+      'Der Netzwerkmodus und die Server, die die Wallet nutzt. Tippen Sie auf einen Server, um ihn zu ändern.';
+
+  @override
   String get tourPhoneAdvancedTitle => 'Erweitert';
 
   @override
@@ -4121,11 +4005,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Nur-Tor-Modus, Outputs und technische Details sind hier. Schalten Sie ein, was Sie brauchen.';
 
   @override
+  String get tourAdvancedShowsText =>
+      'Outputs und technische Details sind hier. Schalten Sie ein, was Sie brauchen.';
+
+  @override
   String get tourPhoneHelpTitle => 'Hilfe';
 
   @override
   String get tourPhoneHelpText =>
-      'Durchsuchen Sie die Themen oder senden Sie Feedback. „Tour erneut zeigen“ steht unten in der Liste.';
+      'Hilfethemen, Problem melden und Tour erneut zeigen.';
 
   @override
   String get tourPhoneShowAgain => 'Tour erneut zeigen';
@@ -4165,9 +4053,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get outputsLockedTile => 'In Zahlungen gesperrt';
 
   @override
-  String get outputsImmature => 'Unreif';
-
-  @override
   String outputsCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4200,7 +4085,7 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$blocks Bestätigungen',
       one: '$blocks Bestätigung',
     );
-    return 'Warten, bis die laufende Zahlung bestätigt ist ($_temp0).';
+    return 'Warten, bis die laufende Zahlung $_temp0 hat.';
   }
 
   @override
@@ -4208,7 +4093,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get outputsStrategyHint =>
-      'Welche Outputs eine Zahlung verbraucht. Kleinste verbraucht möglichst wenige kleine Outputs, sodass der Rest verfügbar bleibt, während das Wechselgeld bestätigt wird. Alle verbraucht jeden verfügbaren Output und gibt einen Wechselgeld-Output zurück: Alles ist gesperrt, bis er bestätigt ist, und danach bleiben weniger, größere Outputs.';
+      'Welche Outputs eine Zahlung verbraucht. Kleinste verbraucht die kleinsten Outputs, die den Betrag decken; Alle verbraucht jeden Output und gibt einen zurück.';
 
   @override
   String get outputsSmallest => 'Kleinste';
@@ -4218,7 +4103,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get outputsSmallestText =>
-      'Verbraucht möglichst wenige kleine Outputs; der Rest bleibt verfügbar, bis das Wechselgeld bestätigt ist.';
+      'Verbraucht die kleinsten Outputs, die den Betrag decken; der Rest bleibt verfügbar.';
 
   @override
   String get outputsAllText =>
@@ -4264,10 +4149,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get outputsWordConfirming => 'Wird bestätigt';
 
   @override
-  String get outputsWordFinalizing => 'Wartet auf Abschluss';
+  String get outputsWordFinalizing => 'Wartet auf die Antwort';
 
   @override
-  String get outputsWordImmature => 'Unreif';
+  String get outputsWordImmature => 'Reift';
 
   @override
   String get outputsWordMining => 'Mining';
@@ -4340,8 +4225,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get outputsEmpty => 'Noch keine Outputs';
 
   @override
-  String get outputsEmptyHint =>
-      'Die erste empfangene Zahlung erzeugt einen. Unter Empfangen steht die Adresse.';
+  String get outputsEmptyHint => 'Die erste empfangene Zahlung erzeugt einen.';
 
   @override
   String get outputsNoMatch => 'Keine Outputs in dieser Ansicht';
@@ -4632,7 +4516,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String netStatusSyncingPercent(int percent) {
-    return 'Synchronisierung $percent %';
+    return 'Synchronisierung $percent %';
   }
 
   @override
@@ -4657,9 +4541,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get netStatusOffline => 'Offline';
 
   @override
-  String get netStatusOnline => 'Online';
-
-  @override
   String get netStatusOff => 'Aus';
 
   @override
@@ -4669,27 +4550,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get netStatusNotConnected => 'Nicht verbunden';
 
   @override
+  String get stateReceiving => 'Empfängt';
+
+  @override
+  String get stateUnchecked => 'Nicht geprüft';
+
+  @override
   String get serverUpNotConnected => 'Server erreichbar · nicht verbunden';
 
   @override
   String get netStatusOn => 'An';
 
   @override
-  String get netStatusFailed => 'Fehlgeschlagen';
-
-  @override
-  String netStatusStarting(int percent) {
-    return 'Startet $percent %';
-  }
-
-  @override
   String get netStatusTitle => 'Netzwerkstatus';
-
-  @override
-  String get serverMyRelays => 'Meine Server';
-
-  @override
-  String get serverMenuDelete => 'Löschen';
 
   @override
   String get netStatusReachable => 'Erreichbar';
@@ -4717,21 +4590,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get serverEpicboxTitle => 'Epicbox';
 
   @override
-  String get serverSearchHint => 'Node suchen';
-
-  @override
   String serverTestFailed(String error) {
     return 'Keine Antwort. $error';
   }
-
-  @override
-  String get serverMyNodes => 'Meine Nodes';
-
-  @override
-  String get serverPublicNodes => 'Öffentliche Nodes';
-
-  @override
-  String get serverPublicRelays => 'Öffentliche Server';
 
   @override
   String serverHealthUnknown(String site) {
@@ -4739,11 +4600,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get serverAtTip => 'aktuell';
+  String get serverAtTip => 'synchronisiert';
 
   @override
   String serverBehindShort(String count) {
-    return '−$count';
+    return '$count zurück';
   }
 
   @override
@@ -4772,13 +4633,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get serverHealthy => 'Funktioniert';
 
   @override
-  String get serverDegraded => 'Eingeschränkt';
+  String get serverDegraded => 'Im Rückstand';
 
   @override
-  String get serverHealthNone => 'Zustand unbekannt';
+  String get serverHealthNone => 'Status unbekannt';
 
   @override
-  String get serverCurrent => 'Aktuell';
+  String get serverCurrent => 'In Verwendung';
 
   @override
   String get serverDefault => 'Standard';
@@ -4790,50 +4651,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String serverUptime(String percent) {
-    return '$percent % erreichbar';
-  }
-
-  @override
-  String get serverRelayWarning =>
-      'Ihre Adresse enthält diesen Server. Ein Wechsel ändert Ihre Adresse; Absender brauchen die neue.';
-
-  @override
-  String get serverOtherRelay => 'Anderer Server, host oder host:port';
-
-  @override
-  String get serverMyListNote =>
-      'Der verwendete und die, die Sie hinzugefügt haben.';
-
-  @override
-  String get serverPublicNote => 'Zum Wechseln antippen.';
-
-  @override
-  String get serverOtherNode => 'Anderer Node, host oder host:port';
-
-  @override
-  String serverOtherNodeInvalid(String port) {
-    return 'Geben Sie eine Node-Adresse ein, z. B. node.example.com:$port';
+    return '$percent % erreichbar';
   }
 
   @override
   String get serverAdd => 'Hinzufügen';
 
   @override
-  String get serverAddedNode => 'Zu Meine Nodes hinzugefügt.';
-
-  @override
-  String get serverAddedRelay => 'Zu Meine Server hinzugefügt.';
-
-  @override
-  String serverDeleted(String host) {
-    return '$host gelöscht.';
-  }
-
-  @override
   String get serverAlreadyInUse => 'Wird bereits verwendet.';
-
-  @override
-  String get serverNoMatch => 'Keine Treffer.';
 
   @override
   String get serverFactHeight => 'Höhe';
@@ -4849,7 +4674,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String serverHeightAtTip(String height) {
-    return '$height · aktuell';
+    return '$height · synchronisiert';
   }
 
   @override
@@ -4946,26 +4771,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get methodArtCaptionHttp => 'Direkt zur Wallet';
 
   @override
-  String get methodArtCaptionTor => 'Direkt, über Tor';
-
-  @override
   String get methodArtCaptionFile => 'Datei hin, Antwort zurück';
 
   @override
   String get methodArtLabelEpicbox =>
       'Epicbox: Die Zahlung geht an den Epicbox-Server, der sie hält, bis die Wallet der Gegenseite wieder da ist';
-
-  @override
-  String get methodArtLabelHttp =>
-      'Link · HTTP: Die Zahlung geht direkt an die Wallet der Gegenseite, die geöffnet sein muss';
-
-  @override
-  String get methodArtLabelTor =>
-      'Link · Tor: Die Zahlung geht direkt an die Wallet der Gegenseite, über das Tor-Netzwerk';
-
-  @override
-  String get methodArtLabelFile =>
-      'Direkt · Dateiübertragung: Eine Transaktionsdatei wird übergeben, eine Antwortdatei kommt zurück, dann schließt der Absender ab';
 
   @override
   String get methodSendEpicboxTitle => 'Die Gegenseite kann offline sein.';
@@ -4987,37 +4797,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get methodSendHttpTitle => 'Direkt zur Wallet der Gegenseite.';
 
   @override
-  String get methodSendHttpLine =>
-      'Sie muss geöffnet und unter ihrer HTTP-Adresse erreichbar sein.';
-
-  @override
-  String get methodSendTorTitle =>
-      'Direkt zur Wallet der Gegenseite, über Tor.';
-
-  @override
-  String get methodSendTorLine =>
-      'Langsamer und privater. Ihre Wallet muss geöffnet sein.';
-
-  @override
   String get methodSendFileTitle => 'Keine Verbindung nötig.';
 
   @override
   String get methodSendFileLine =>
-      'Datei übergeben, Antwortdatei zurückbekommen, dann hier abschließen.';
+      'Datei übergeben, Antwortdatei zurückbekommen, dann hier öffnen.';
 
   @override
   String get methodReceiveEpicboxTitle => 'Teilen, um bezahlt zu werden.';
-
-  @override
-  String get methodReceiveEpicboxLine =>
-      'Funktioniert auch bei geschlossener Wallet: der Epicbox-Server hält Zahlungen, bis sie wieder da ist.';
-
-  @override
-  String get methodReceiveTorTitle => 'Langsamer und privater.';
-
-  @override
-  String get methodReceiveTorLine =>
-      'Funktioniert nur, solange die App geöffnet oder kurz im Hintergrund ist.';
 
   @override
   String get methodReceiveFileTitle => 'Eine Datei hin und her geben.';
@@ -5039,25 +4826,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendToHint => 'Adresse oder Kontakt';
 
   @override
-  String get sendSwitchedHttp => 'Link · HTTP';
-
-  @override
   String get sendSwitchedEpicbox => 'Über Epicbox';
-
-  @override
-  String get sendSwitchedTorAnnounce =>
-      'Tor-Adresse. Methode auf Link · Tor gestellt.';
-
-  @override
-  String get sendSwitchedHttpAnnounce =>
-      'HTTP-Adresse. Methode auf Link · HTTP gestellt.';
 
   @override
   String get sendSwitchedEpicboxAnnounce =>
       'Epicbox-Adresse. Methode auf Epicbox gestellt.';
-
-  @override
-  String get sendReviewMethodHttp => 'Link · HTTP, direkt zur Wallet';
 
   @override
   String get sendCancelRuleEpicbox =>
@@ -5069,7 +4842,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendCancelRuleFile =>
-      'Kann storniert werden, bis die Antwortdatei abgeschlossen ist.';
+      'Kann storniert werden, bis Sie die Antwortdatei öffnen.';
 
   @override
   String get sendHttpReaching =>
@@ -5079,19 +4852,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendDeliveredWaitingBlock => 'Zugestellt · Wartet auf einen Block';
 
   @override
-  String get sendHttpAddressShape =>
-      'Eine HTTP-Adresse beginnt mit http:// oder https://.';
+  String get sendPlainHttpOffWithTor =>
+      'Reines http:// geht nicht, solange Tor an ist.';
 
   @override
-  String get sendPlainHttpTitle => 'Nicht verschlüsselt. Trotzdem senden?';
-
-  @override
-  String get sendPlainHttpBody =>
-      'Unverschlüsseltes HTTP zu einem anderen Gerät. Jeder auf dem Weg kann die Transaktion lesen. Eine https://-Adresse ist verschlüsselt.';
-
-  @override
-  String get receiveEpicboxCaption =>
-      'Beim Vorlesen die ersten sechs und letzten sechs Zeichen prüfen.';
+  String get sendPlainHttpOffWithTorWhy =>
+      'Nehmen Sie eine https://- oder Onion-Adresse oder Epicbox.';
 
   @override
   String get receiveTorCaption =>
@@ -5183,11 +4949,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskInvTabIssue => 'Ausstellen';
 
   @override
-  String deskInvTabCount(String label, int count) {
-    return '$label ($count)';
-  }
-
-  @override
   String get deskInvIssueAction => 'Rechnung ausstellen';
 
   @override
@@ -5241,16 +5002,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskInvPayWaiting => 'Zu zahlen';
 
   @override
-  String get deskInvPayPaying => 'Wird bezahlt';
-
-  @override
   String get deskInvPayNotDelivered => 'Nicht zugestellt';
 
   @override
   String get deskInvPayDelivered => 'Wartet auf Netzwerk';
 
   @override
-  String get deskInvPayPosted => 'Vom Dienst gesendet';
+  String deskInvPayPosted(String name) {
+    return 'Von $name veröffentlicht';
+  }
 
   @override
   String get deskInvPayWithdrawnAfterPay => 'Nach Zahlung zurückgezogen';
@@ -5314,7 +5074,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskInvIssuerMessageCount(int used, int max) {
-    return '$used von $max Byte';
+    return '$used / $max Byte';
   }
 
   @override
@@ -5349,9 +5109,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskInvIssuerPayerFact => 'Zahler';
-
-  @override
-  String get deskInvIssuerAmountFact => 'Betrag';
 
   @override
   String get deskInvIssuerMessageFact => 'Nachricht';
@@ -5609,7 +5366,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskInvPayerNodeDownText =>
-      'Die Wallet kann Ihr Guthaben nicht prüfen und daher nicht zahlen. Zustimmen geht wieder, sobald der Node antwortet; unter Einstellungen › Node können Sie einen anderen wählen.';
+      'Die Wallet kann Ihr Guthaben nicht prüfen und daher nicht zahlen. Zustimmen geht wieder, sobald der Node antwortet; unter Einstellungen › Node können Sie einen anderen wählen.';
 
   @override
   String get deskInvPayerPaid =>
@@ -5668,7 +5425,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskInvPayerNotDeliveredToastText =>
-      'Der Epicbox-Server antwortet nicht. Senden Sie sie unter Rechnungen › Bezahlen erneut; ohne zweite Zustimmung.';
+      'Der Epicbox-Server antwortet nicht. Senden Sie sie unter Rechnungen › Bezahlen erneut; ohne zweite Zustimmung.';
 
   @override
   String get deskInvPayerRetryFailed => 'Immer noch nicht zugestellt';
@@ -5682,7 +5439,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskInvPayerCancelText =>
-      'Das Stornieren gibt Ihr Guthaben hier frei. Der Dienst hat Ihre signierte Zahlung noch und könnte sie abschließen, bis dieses Guthaben erneut ausgegeben ist.';
+      'Die andere Seite kann diese Zahlung noch abschließen.';
 
   @override
   String deskInvPayerCancelWho(String amount, String service) {
@@ -5711,19 +5468,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Rechnung abgelehnt. Es wurde nichts bezahlt.';
 
   @override
-  String get deskInvPayerSpendToSelf => 'Jetzt an diese Wallet zurücksenden';
-
-  @override
-  String get deskInvPayerSpendToSelfHelp =>
-      'Macht die Stornierung endgültig: Die signierte Kopie des Dienstes kann nicht mehr abgeschlossen werden. Kostet eine Netzwerkgebühr.';
-
-  @override
   String get deskInvPayerSpentText =>
-      'Ihr Guthaben ist freigegeben und innerhalb dieser Wallet verschoben. Die Stornierung ist endgültig.';
+      'Die Coins sind auf dem Weg zurück zu dieser Wallet.';
 
   @override
   String get deskInvPayerSpendFailedText =>
-      'Ihr Guthaben ist freigegeben, aber das Verschieben hat nicht geklappt. Die Stornierung ist noch nicht endgültig.';
+      'Die Coins konnten noch nicht zurückgeschickt werden. Die Wallet versucht es erneut, solange sie geöffnet ist; bis dahin kann die Zahlung noch durchgehen.';
 
   @override
   String get deskInvPayerLocked =>
@@ -5751,17 +5501,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskInvSetReceiveHint =>
       'Bitten Sie einen gekoppelten Kontakt um Zahlung oder speichern Sie die Rechnung als Datei.';
-
-  @override
-  String get serverSwitchRelayTitle => 'Epicbox-Server wechseln?';
-
-  @override
-  String serverSwitchRelayBody(String relay) {
-    return 'Die Epicbox-Adresse ändert sich zu …@$relay. Absender brauchen die neue Adresse. An die alte Adresse gesendete Zahlungen bleiben auf dem alten Server.';
-  }
-
-  @override
-  String get serverSwitchRelayConfirm => 'Wechseln';
 
   @override
   String get helpButton => 'Hilfe';
@@ -5805,6 +5544,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verfügbar, bis das Wechselgeld bestätigt ist';
 
   @override
+  String get sendAvailableWhileConfirms =>
+      'Verfügbar, solange dies bestätigt wird';
+
+  @override
   String get sendSpendableUntilChangeHint =>
       'Das Wechselgeld kommt zurück, sobald die Zahlung bestätigt ist.';
 
@@ -5817,9 +5560,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get methodDirect => 'Link';
 
   @override
-  String get methodLinkPayment => 'Link-Zahlung';
-
-  @override
   String methodDirectShape(String port) {
     return 'http://host:$port oder xxxx….onion';
   }
@@ -5827,10 +5567,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get methodSendDirectLine =>
       'Ihre Wallet muss geöffnet sein. Eine Onion-Adresse läuft über Tor.';
-
-  @override
-  String get methodArtLabelDirect =>
-      'Link: Die Zahlung geht direkt an die Wallet des Empfängers, die geöffnet sein muss';
 
   @override
   String methodArtSpokenLink(String method) {
@@ -5849,7 +5585,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get methodReceiveEpicboxShort =>
-      'Absender können zahlen, während diese Wallet geschlossen ist.';
+      'Adresse teilen, um bezahlt zu werden.';
+
+  @override
+  String get methodReceiveEpicboxMore =>
+      'Der Epicbox-Server hält eine Zahlung bereit, bis diese Wallet geöffnet wird.';
 
   @override
   String get methodReceiveDirectTitle => 'Direkt an diese Wallet.';
@@ -5875,7 +5615,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eine Link-Adresse beginnt mit http:// oder https:// oder endet auf .onion.';
 
   @override
-  String get torNotOverTor => 'Nicht über Tor';
+  String get torNotOverTor => 'Ohne Tor';
 
   @override
   String get torNeeds => 'Link · Tor braucht Tor.';
@@ -5885,6 +5625,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get torTurnOff => 'Tor ausschalten';
+
+  @override
+  String get torTurnOffCaption =>
+      'Gilt für jede Verbindung, nicht nur für diese Zahlung.';
 
   @override
   String get torNotConnectedNotice => 'Tor ist nicht verbunden.';
@@ -5906,7 +5650,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'Die Netzwerkaktivität läuft über das Tor-Netzwerk. Tor verbirgt die Internetadresse der Wallet: Jede Verbindung geht über mehrere ehrenamtlich betriebene Relays, sodass kein Server erfährt, wo die Wallet ist. Um unter einer Tor-Adresse bezahlt zu werden, schalten Sie Link · Tor unter Einstellungen › Transaktionen ein.';
+      'Die Netzwerkaktivität läuft über das Tor-Netzwerk. Tor verbirgt die IP-Adresse der Wallet: Jede Verbindung geht über mehrere ehrenamtlich betriebene Relays, sodass kein Server erfährt, wo die Wallet ist. Um unter einer Tor-Adresse bezahlt zu werden, schalten Sie Link · Tor unter Einstellungen › Transaktionen ein.';
 
   @override
   String get receiveTabDirect => 'Link';
@@ -5919,35 +5663,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Teilen Sie bis dahin die Epicbox-Adresse.';
 
   @override
-  String get receiveHttpTitle => 'Link · HTTP-Adresse';
-
-  @override
-  String get receiveHttpLanLine =>
-      'Für Wallets in diesem WLAN, solange diese Wallet geöffnet ist.';
-
-  @override
-  String get receiveHttpNoNetwork =>
-      'Nicht in einem WLAN. Keine Adresse zum Weitergeben.';
-
-  @override
-  String get receiveHttpOffWhileTor => 'Aus, solange Tor an ist.';
-
-  @override
-  String receiveHttpPortInUse(String port) {
-    return 'Port $port wird von einem anderen Programm benutzt.';
-  }
-
-  @override
-  String get receiveHttpFailed => 'Konnte nicht gestartet werden.';
-
-  @override
   String get receiveHttpShowQr => 'QR anzeigen';
 
   @override
   String get receiveHttpHideQr => 'QR ausblenden';
-
-  @override
-  String get receiveHttpQrLabel => 'QR-Code der Link · HTTP-Adresse';
 
   @override
   String get netStatusOverTor => 'über Tor';
@@ -6185,7 +5904,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskErrListNotSaved => 'Wallet-Liste nicht gespeichert';
 
   @override
-  String get deskErrProofSeedRead => 'Seed gelesen';
+  String get deskErrProofSeedRead => 'Wiederherstellungsphrase gelesen';
 
   @override
   String get deskErrProofWalletCreated => 'Wallet erstellt';
@@ -6204,11 +5923,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String deskErrProofNode(String name) {
     return 'Node $name zur Node-Liste hinzugefügt';
-  }
-
-  @override
-  String deskErrProofEpicbox(String old, String current) {
-    return 'Die ältere App nutzte den Epicbox-Server $old; diese App nutzt $current';
   }
 
   @override
@@ -6349,9 +6063,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Passwort nicht geändert. Das bisherige Passwort öffnet die Wallet weiterhin.';
 
   @override
-  String get deskErrNothingToSpend => 'Nichts auszugeben';
-
-  @override
   String get deskTorLineOff => 'Aus';
 
   @override
@@ -6367,7 +6078,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskTorLineConnecting(int percent) {
-    return 'Verbindung mit Tor… $percent %';
+    return 'Verbindung mit Tor… $percent %';
   }
 
   @override
@@ -6415,7 +6126,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskErrHistNotOursText =>
-      'Die Datei wurde nicht von Epic Cash Desktop oder Epic Cash Mobile erstellt.';
+      'Die Datei wurde nicht von BT Wallet erstellt.';
 
   @override
   String get deskDataHttpEnter => 'Geben Sie die Adresse des Empfängers ein';
@@ -6527,7 +6238,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskNodeAtTip => 'aktuell';
+  String get deskNodeAtTip => 'synchronisiert';
 
   @override
   String get deskNodeLocal => 'Lokaler Node';
@@ -6575,7 +6286,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskNodeStartIt => 'Starten Sie ihn unter Einstellungen › Node.';
+  String get deskNodeStartIt => 'Starten Sie ihn unter Einstellungen › Node.';
 
   @override
   String deskNodeFailPort(String port) {
@@ -6609,7 +6320,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskNodeStageChainDownload => 'Download des Chain-Zustands';
 
   @override
-  String get deskNodeStageKernels => 'Prüfung der Kernels';
+  String get deskNodeStageKernels => 'Prüfung der Blockchain';
 
   @override
   String get deskNodeStageRangeProofs => 'Prüfung der Range Proofs';
@@ -6650,11 +6361,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskNodeLineKernels(String done, String total) {
-    return 'Kernels werden geprüft · $done von $total Mio.';
+    return 'Blockchain wird geprüft · $done von $total Mio.';
   }
 
   @override
-  String get deskNodeLineKernelsBare => 'Kernels werden geprüft';
+  String get deskNodeLineKernelsBare => 'Blockchain wird geprüft';
 
   @override
   String deskNodeLineRangeProofs(String done, String total) {
@@ -6699,7 +6410,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskTorNetworkHint =>
-      'Die Netzwerkaktivität läuft über das Tor-Netzwerk. Tor verbirgt die Internetadresse der Wallet: Jede Verbindung geht über mehrere ehrenamtlich betriebene Relays, sodass kein Server erfährt, wo die Wallet ist.';
+      'Die Netzwerkaktivität läuft über das Tor-Netzwerk. Tor verbirgt die IP-Adresse der Wallet: Jede Verbindung geht über mehrere ehrenamtlich betriebene Relays, sodass kein Server erfährt, wo die Wallet ist.';
 
   @override
   String get deskTorOff => 'Aus';
@@ -6733,9 +6444,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskRecvReceiving => 'Empfang';
 
   @override
-  String get deskRecvNameFile => 'Direkt · Dateiübertragung';
-
-  @override
   String deskRecvTurnOnFailed(String method) {
     return '$method nicht eingeschaltet';
   }
@@ -6759,7 +6467,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskRecvTorDownText =>
-      'Jede Verbindung wartet auf Tor. Versuchen Sie es erneut oder schalten Sie Tor aus.';
+      'Tor konnte keine Verbindung herstellen. Versuchen Sie es erneut oder schalten Sie Tor aus.';
 
   @override
   String get deskRecvTorStartingText =>
@@ -6825,8 +6533,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskRecvCopyEpicbox => 'Epicbox-Adresse kopieren';
 
   @override
-  String get deskRecvEpicboxIntro =>
-      'Teilen, um bezahlt zu werden. Absender können zahlen, während diese Wallet geschlossen ist.';
+  String get deskRecvEpicboxIntro => 'Teilen, um bezahlt zu werden.';
 
   @override
   String get deskRecvCheckSix =>
@@ -6839,28 +6546,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskRecvCopyHttp => 'Link · HTTP-Adresse kopieren';
 
   @override
-  String deskRecvHttpPublic(int port) {
-    return 'Die öffentliche Adresse Ihres Routers. Absender im Internet nutzen sie, sobald der Router Port $port weiterleitet.';
-  }
-
-  @override
-  String get deskRecvHttpLocal =>
-      'Programme auf diesem Computer können an diese Adresse zahlen. Für andere Geräte siehe Einstellungen › Transaktionen.';
-
-  @override
   String get deskRecvHttpIntro =>
-      'Für Wallets auf diesem Computer, solange diese Wallet geöffnet ist.';
+      'Für Wallets im lokalen Netzwerk, solange diese Wallet geöffnet ist.';
 
   @override
   String get deskRecvHttpTorHint =>
-      'Schalten Sie Tor unter Einstellungen › Datenschutz ein, um stattdessen eine Tor-Adresse zu erhalten.';
+      'Schalten Sie Tor unter Einstellungen › Datenschutz ein, um stattdessen eine Tor-Adresse zu erhalten.';
 
   @override
   String get deskRecvDirectTor => 'Link · Tor-Adresse';
 
   @override
   String get deskRecvTorIntro =>
-      'Direkt von einer anderen Wallet über Tor, solange diese geöffnet ist. Tor wird unter Einstellungen › Datenschutz eingestellt.';
+      'Direkt von einer anderen Wallet über Tor, solange diese geöffnet ist. Tor wird unter Einstellungen › Datenschutz eingestellt.';
 
   @override
   String get deskRecvTorAddress => 'Link · Tor-Adresse';
@@ -6909,6 +6607,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskSendSpendableUntil =>
       'Verfügbar, bis das Wechselgeld bestätigt ist';
+
+  @override
+  String get deskSendSpendableWhile => 'Verfügbar, solange dies bestätigt wird';
 
   @override
   String deskSendSplitLine(int outputs, String fee) {
@@ -7030,6 +6731,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String deskSendReviewSetAsideNone(String locked) {
+    return '$locked EPIC gehen unverändert raus; nichts wird zurückgehalten.';
+  }
+
+  @override
   String deskSendReviewLocksAll(int count, String locked, int blocks) {
     String _temp0 = intl.Intl.pluralLogic(
       blocks,
@@ -7055,6 +6761,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String deskSendReviewSetAsideAll(String locked, int blocks) {
+    String _temp0 = intl.Intl.pluralLogic(
+      blocks,
+      locale: localeName,
+      other: '($blocks Blöcke)',
+      one: '(1 Block)',
+    );
+    return 'Alles: $locked EPIC sind zurückgehalten, bis diese Zahlung bestätigt ist $_temp0. Nichts bleibt verfügbar.';
+  }
+
+  @override
   String deskSendReviewLocksEverything(int count, String locked, int blocks) {
     String _temp0 = intl.Intl.pluralLogic(
       blocks,
@@ -7077,6 +6794,17 @@ class AppLocalizationsDe extends AppLocalizations {
           '$locked EPIC in 1 Output, bis das Wechselgeld bestätigt ist $_temp1. Bis dahin ist nichts anderes verfügbar.',
     );
     return '$_temp2';
+  }
+
+  @override
+  String deskSendReviewSetAsideEverything(String locked, int blocks) {
+    String _temp0 = intl.Intl.pluralLogic(
+      blocks,
+      locale: localeName,
+      other: '($blocks Blöcke)',
+      one: '(1 Block)',
+    );
+    return '$locked EPIC sind zurückgehalten, bis diese Zahlung bestätigt ist $_temp0. Bis dahin ist nichts anderes verfügbar.';
   }
 
   @override
@@ -7107,6 +6835,21 @@ class AppLocalizationsDe extends AppLocalizations {
           '$locked EPIC in 1 Output, bis das Wechselgeld bestätigt ist $_temp1. $spendable EPIC bleiben verfügbar.',
     );
     return '$_temp2';
+  }
+
+  @override
+  String deskSendReviewSetAsideSome(
+    String locked,
+    int blocks,
+    String spendable,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      blocks,
+      locale: localeName,
+      other: '($blocks Blöcke)',
+      one: '(1 Block)',
+    );
+    return '$locked EPIC sind zurückgehalten, bis diese Zahlung bestätigt ist $_temp0. $spendable EPIC bleiben verfügbar.';
   }
 
   @override
@@ -7142,7 +6885,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSendAdvSmallestText =>
-      'Verbraucht möglichst wenige kleine Outputs; der Rest des Guthabens bleibt verfügbar, während das Wechselgeld bestätigt wird.';
+      'Verbraucht die kleinsten Outputs, die den Betrag decken; der Rest bleibt verfügbar.';
 
   @override
   String get deskSendAdvAllText =>
@@ -7264,7 +7007,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskSendNodeSyncingPct(int percent) {
-    return 'Senden ist wieder möglich, sobald der Node synchronisiert ist ($percent %).';
+    return 'Senden ist wieder möglich, sobald der Node synchronisiert ist ($percent %).';
   }
 
   @override
@@ -7295,6 +7038,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schalten Sie den Epicbox-Empfang ein, um über Epicbox zu senden, oder nutzen Sie Direkt · Dateiübertragung.';
 
   @override
+  String deskSendEpicboxOffTab(String method) {
+    return 'Epicbox-Empfang einschalten, um über Epicbox zu senden, oder $method nutzen.';
+  }
+
+  @override
   String get deskSendEpicboxTurnOn => 'Epicbox-Empfang einschalten';
 
   @override
@@ -7306,19 +7054,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'An Epicbox übergeben. Wird abgeschlossen, sobald der Empfänger antwortet.';
 
   @override
-  String get deskSendViewTx => 'Zahlung anzeigen';
+  String get deskSendViewTx => 'In Aktivität anzeigen';
 
   @override
   String get deskSendFailedTitle => 'Senden fehlgeschlagen';
 
   @override
   String get deskSendReviewAgain => 'Erneut prüfen';
-
-  @override
-  String get deskSendMethodDirect => 'Link';
-
-  @override
-  String get deskSendMethodFile => 'Direkt · Datei';
 
   @override
   String get deskSendTo => 'An';
@@ -7388,7 +7130,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSendMessage => 'Nachricht';
 
   @override
-  String get deskSendMessageHelp => 'Der Empfänger sieht diese Nachricht.';
+  String get deskSendMessageHelp => 'Der Empfänger sieht sie.';
 
   @override
   String get deskSendPrivacyOn => 'Privatsphäre · Dandelion++ an';
@@ -7424,15 +7166,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schalten Sie Tor ein, um an eine Onion-Adresse zu senden.';
 
   @override
-  String get deskSendHintFix => 'Korrigieren Sie die rot markierten Felder.';
+  String get deskSendHintFix => 'Korrigieren Sie die markierten Felder.';
 
   @override
   String get deskSendHintChecking =>
       'Die Gebühr für diesen Betrag wird geprüft.';
 
   @override
-  String get deskSendHintDefault =>
-      'Gesendet wird erst nach Ihrer Bestätigung.';
+  String get deskSendHintDefault => 'Vor der Prüfung wird nichts gesendet.';
 
   @override
   String get deskSendReviewWaitTor => 'Warten auf Tor';
@@ -7457,9 +7198,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Guthaben wird aktualisiert, während die Wallet scannt.';
 
   @override
-  String get deskSendEpicboxLine1 => 'Der Empfänger kann offline sein.';
-
-  @override
   String get deskSendEpicboxLine2 =>
       'Der Epicbox-Server hält die Zahlung, bis der Empfänger seine Wallet öffnet.';
 
@@ -7468,7 +7206,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSendDirectLine2 =>
-      'Eine http(s)- oder .onion-Adresse; die Wallet des Empfängers muss geöffnet sein.';
+      'Ihre Wallet muss geöffnet sein. Eine Onion-Adresse läuft über Tor.';
 
   @override
   String get deskSendFileLine1 => 'Keine Verbindung nötig.';
@@ -7476,15 +7214,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskSendFileLine2 =>
       'Datei übergeben, Antwortdatei zurückbekommen, dann hier abschließen.';
-
-  @override
-  String get deskSendTagDirect => 'Link';
-
-  @override
-  String get deskSendTagFile => 'Direkt · Datei';
-
-  @override
-  String get deskSendTagEpicbox => 'Über Epicbox';
 
   @override
   String get deskSendSwitchedDirect =>
@@ -7601,16 +7330,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskSendConfirm(String amount) {
     return '$amount EPIC senden';
   }
-
-  @override
-  String get deskSendPlainTitle => 'Nicht verschlüsselt. Trotzdem senden?';
-
-  @override
-  String get deskSendPlainDesc =>
-      'Unverschlüsseltes HTTP zu einem anderen Computer. Jeder auf dem Weg kann die Transaktion lesen. https:// ist verschlüsselt.';
-
-  @override
-  String get deskSendPlainConfirm => 'Trotzdem senden';
 
   @override
   String deskSendEpicboxSwitched(String domain) {
@@ -7784,10 +7503,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskActNotUpdated => 'Nicht aktualisiert';
 
   @override
-  String get deskActSearchHint => 'Notiz, Kontakt, Adresse oder Betrag';
-
-  @override
-  String get deskActSearchHintEmpty => 'Noch nichts zu suchen';
+  String get deskActSearchHint => 'Zahlungen suchen';
 
   @override
   String get deskActSearchLabel => 'Zahlungen durchsuchen';
@@ -7808,10 +7524,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskActTitle => 'Aktivität';
 
   @override
-  String get deskActDetailReceived => 'Empfangene Zahlung';
+  String get deskActDetailReceived => 'Eingehende Zahlung';
 
   @override
-  String get deskActDetailSent => 'Gesendete Zahlung';
+  String get deskActDetailSent => 'Ausgehende Zahlung';
 
   @override
   String get deskActLoading => 'Zahlungen werden geladen';
@@ -7865,34 +7581,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskActEmptyText =>
       'Gesendete und empfangene Zahlungen, die neueste zuerst.';
-
-  @override
-  String get deskActStageWaiting => 'Wartet';
-
-  @override
-  String get deskActStageWaitingText =>
-      'Beide Wallets signieren sie. Über Epicbox geschieht das automatisch.';
-
-  @override
-  String get deskActStageConfirming => 'Wird bestätigt';
-
-  @override
-  String get deskActStageConfirmingText =>
-      'In der Blockchain. Etwa ein Block pro Minute.';
-
-  @override
-  String get deskActStageSpendable => 'Verfügbar';
-
-  @override
-  String deskActStageSpendableText(int needed) {
-    String _temp0 = intl.Intl.pluralLogic(
-      needed,
-      locale: localeName,
-      other: 'Nach $needed Bestätigungen, etwa $needed Minuten.',
-      one: 'Nach $needed Bestätigung, etwa $needed Minute.',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get deskActShowAddress => 'Adresse anzeigen';
@@ -7956,7 +7644,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskConSortRecent => 'Zuletzt';
 
   @override
-  String get deskConNone => 'Noch keine Kontakte.';
+  String get deskConNone => 'Noch keine Kontakte';
 
   @override
   String get deskConNoMatchList => 'Keine passenden Kontakte';
@@ -7971,12 +7659,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskConEmptyTitle => 'Noch keine Kontakte';
 
   @override
-  String get deskConEmptyText =>
-      'Speichern Sie Personen und Shops, die Sie oft bezahlen, und wählen Sie sie unter Senden per Name.';
-
-  @override
-  String get deskConEmptyLocal =>
-      'Kontakte bleiben auf diesem Computer; exportieren Sie sie für eine Kopie.';
+  String get deskConEmptyText => 'Ein Kontakt ist ein Name für eine Adresse.';
 
   @override
   String get deskConSendToAddress => 'An Adresse senden';
@@ -8144,8 +7827,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Verbraucht $count Outputs. Gebühr ab $fee EPIC.',
-      one: 'Verbraucht $count Output. Gebühr ab $fee EPIC.',
+      other: 'Verbraucht $count Outputs. Gebühr mindestens $fee EPIC.',
+      one: 'Verbraucht $count Output. Gebühr mindestens $fee EPIC.',
     );
     return '$_temp0';
   }
@@ -8256,7 +7939,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOutTileConfirming => 'Wird bestätigt';
 
   @override
-  String get deskOutTileImmature => 'Unreif';
+  String get deskOutTileImmature => 'Mining-Belohnungen';
 
   @override
   String get deskOutTileLocked => 'In Zahlungen gesperrt';
@@ -8319,7 +8002,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskOutStatusAwaiting => 'Wartet auf Abschluss';
+  String get deskOutStatusAwaiting => 'Wartet auf die Antwort';
 
   @override
   String get deskOutNoteWaitingSender => 'wartet auf den Absender';
@@ -8331,15 +8014,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOutNoteNotInBalance => 'nicht im Guthaben';
 
   @override
-  String get deskOutStatusImmature => 'Unreif';
+  String get deskOutStatusImmature => 'Reift';
 
   @override
   String deskOutNoteBlocksToGo(int count, String number) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'noch $number Blöcke',
-      one: 'noch $number Block',
+      other: 'noch $number Bestätigungen',
+      one: 'noch $number Bestätigung',
     );
     return '$_temp0';
   }
@@ -8353,6 +8036,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String deskOutNoteBySend(int id) {
     return 'durch Zahlung #$id';
+  }
+
+  @override
+  String deskOutNoteByPendingSend(String date) {
+    return 'durch eine laufende Zahlung · $date';
   }
 
   @override
@@ -8604,8 +8292,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOvNodeAddrTitle => 'Node-Adresse aktualisiert';
 
   @override
-  String deskOvNodeAddrText(String node, String old) {
-    return 'Jetzt wird $node statt $old genutzt.';
+  String deskOvNodeAddrText(String node) {
+    return 'Gespeichert als $node.';
   }
 
   @override
@@ -8632,7 +8320,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOvCantReachNodeText =>
-      'Prüfen Sie, ob er läuft und erreichbar ist. Die Guthaben sind möglicherweise nicht aktuell, und das Senden ist pausiert.';
+      'Die Guthaben sind möglicherweise nicht aktuell. Prüfen Sie den Node oder wählen Sie in den Node-Einstellungen einen anderen.';
 
   @override
   String get deskOvStarting => 'Startet';
@@ -8686,19 +8374,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskOvSyncTitle(int percent) {
-    return 'Node wird synchronisiert: $percent %';
+    return 'Node wird synchronisiert: $percent %';
   }
 
   @override
-  String get deskOvSyncText =>
-      'Blöcke werden heruntergeladen. Senden ist wieder möglich, sobald der Node synchronisiert ist.';
+  String get deskOvSyncText => 'Blöcke werden heruntergeladen.';
 
   @override
   String get deskOvSyncProgress => 'Fortschritt der Node-Synchronisierung';
 
   @override
   String deskOvSyncOfChain(int percent) {
-    return '$percent % der Blockchain';
+    return '$percent % der Blockchain';
   }
 
   @override
@@ -8727,7 +8414,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Teilen Sie die Epicbox-Adresse, um die ersten EPIC zu empfangen.';
 
   @override
-  String get deskOvFiatNote => '  gesamtes Guthaben, CoinGecko';
+  String get deskOvFiatNote => '  gesamtes Guthaben';
 
   @override
   String get deskOvBreakTotal => 'Gesamt';
@@ -8736,7 +8423,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOvBreakConfirming => 'Wird bestätigt';
 
   @override
-  String get deskOvBreakImmature => 'Unreif';
+  String get deskOvBreakImmature => 'Mining-Belohnungen';
 
   @override
   String get deskOvBreakAwaiting => 'Wartet auf Absender';
@@ -8802,9 +8489,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOvFinalize => 'Abschließen';
 
   @override
-  String get deskTxMethodFile => 'Direkt · Datei';
-
-  @override
   String get deskTxMiningReward => 'Mining-Belohnung';
 
   @override
@@ -8820,8 +8504,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxUnknownRecipient => 'Unbekannter Empfänger';
 
   @override
-  String get deskTxNoteBlock =>
-      'Zeit des Blocks. Der Absender ist nicht gespeichert.';
+  String get deskTxNoteBlock => 'Zeit des Blocks. Der Absender ist unbekannt.';
 
   @override
   String get deskTxNoteScanTime =>
@@ -8834,11 +8517,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxFoundRestoredLabel => 'Wiederhergestellt';
 
   @override
-  String get deskTxFoundRestoredLine => 'Bei der Wiederherstellung gefunden';
+  String get deskTxFoundRestoredLine => 'In der Blockchain gefunden';
 
   @override
-  String get deskTxFoundRestoredStep =>
-      'Bei der Wiederherstellung dieser Wallet gefunden';
+  String get deskTxFoundRestoredStep => 'In der Blockchain gefunden';
 
   @override
   String get deskTxFoundRestoredTip =>
@@ -8874,7 +8556,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxFromBackup => 'Importiert';
 
   @override
-  String get deskTxStatusImmature => 'Unreif';
+  String get deskTxStatusImmature => 'Reift';
 
   @override
   String get deskTxStatusWaitingSender => 'Wartet auf Absender';
@@ -8932,9 +8614,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskTxFee(String amount) {
     return 'Gebühr $amount';
   }
-
-  @override
-  String get deskTxPaymentProof => 'Zahlungsnachweis';
 
   @override
   String get deskTxFinalize => 'Abschließen';
@@ -9023,7 +8702,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskTxNowCancelled => 'Storniert.';
+  String get deskTxNowCancelled => 'Storniert';
 
   @override
   String get deskTxNotCancelled => 'Nicht storniert';
@@ -9038,7 +8717,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxHeadRestored => 'wiederhergestellt';
 
   @override
-  String get deskTxHeadFoundOnChain => 'in der Blockchain gefunden';
+  String get deskTxHeadFoundOnChain => 'In der Blockchain gefunden';
 
   @override
   String get deskTxHeadBackup => 'aus einer Wallet-Datendatei importiert';
@@ -9090,40 +8769,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxSignedByRecipient => 'Empfänger hat signiert';
 
   @override
-  String get deskTxProofView => 'Anzeigen';
-
-  @override
   String get deskTxTechTitle => 'Technische Details';
-
-  @override
-  String get deskTxTechId => 'ID';
-
-  @override
-  String get deskTxTechSlate => 'Slate-ID';
-
-  @override
-  String get deskTxCopySlate => 'Slate-ID kopieren';
-
-  @override
-  String get deskTxTechHeight => 'Höhe';
-
-  @override
-  String get deskTxTechKernel => 'Kernel';
-
-  @override
-  String get deskTxTechConfirmed => 'Bestätigt';
-
-  @override
-  String get deskTxTechCredited => 'Gutgeschrieben';
-
-  @override
-  String get deskTxTechDebited => 'Abgebucht';
-
-  @override
-  String get deskTxTechStatus => 'Status';
-
-  @override
-  String get deskTxTechType => 'Typ';
 
   @override
   String get deskTxStepMined => 'In einem Block gemint';
@@ -9136,8 +8782,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'noch $count Blöcke',
-      one: 'noch $count Block',
+      other: 'noch $count Bestätigungen',
+      one: 'noch $count Bestätigung',
     );
     return '$_temp0';
   }
@@ -9175,13 +8821,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxCancelOutgoingTitle => 'Diese Zahlung stornieren?';
 
   @override
-  String deskTxCancelIncomingBody(String amount, String who) {
-    return '$amount EPIC von $who verlassen Ihr Guthaben. Die Wallet fragt zuerst den Node und lehnt ab, wenn die Zahlung schon in seinem Pool oder in einem Block ist. Veröffentlicht der Absender sie später doch, trifft sie trotzdem ein.';
-  }
-
-  @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '$amount EPIC an $who. Die Wallet des Empfängers kann sie ohne Ihre nicht abschließen: Der gesperrte Betrag kehrt ins Guthaben zurück.';
+    return '$amount EPIC an $who. Noch wurde nichts bezahlt: Stornieren ist kostenlos und sicher.';
   }
 
   @override
@@ -9194,43 +8835,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxCancelOutgoingAction => 'Zahlung stornieren';
 
   @override
-  String deskTxProofIncoming(String amount) {
-    return 'Belegt, dass diese Wallet $amount EPIC in diesem Kernel empfangen hat.';
-  }
-
-  @override
-  String deskTxProofOutgoing(String amount) {
-    return 'Belegt, dass der Empfänger $amount EPIC in diesem Kernel empfangen hat.';
-  }
-
-  @override
-  String get deskTxProofSenderAddress => 'Absenderadresse';
-
-  @override
-  String get deskTxProofRecipientAddress => 'Empfängeradresse';
-
-  @override
-  String get deskTxProofRecipientSignature => 'Signatur des Empfängers';
-
-  @override
-  String get deskTxProofCopyKernel => 'Kernel kopieren';
-
-  @override
-  String get deskTxProofCopySender => 'Absenderadresse kopieren';
-
-  @override
-  String get deskTxProofCopyRecipient => 'Empfängeradresse kopieren';
-
-  @override
-  String get deskTxProofCopySignature => 'Signatur des Empfängers kopieren';
-
-  @override
-  String get deskTxProofExport => 'Exportieren';
-
-  @override
-  String get deskTxProofSaved => 'Nachweis gespeichert';
-
-  @override
   String get deskOnbWelcomeAdd => 'Wallet hinzufügen';
 
   @override
@@ -9241,9 +8845,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbWelcomeCreate => 'Neue Wallet erstellen';
 
   @override
-  String get deskOnbWelcomeCreateSub => 'Neue Wiederherstellungsphrase';
-
-  @override
   String get deskOnbWelcomeImport => 'Wallets importieren';
 
   @override
@@ -9251,10 +8852,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Aus einer älteren Epic Wallet oder einem Ordner';
 
   @override
-  String get deskOnbWelcomeRestore => 'Mit Phrase wiederherstellen';
+  String get deskOnbWelcomeCreateSub =>
+      'Mit einer neuen Wiederherstellungsphrase';
 
   @override
-  String get deskOnbWelcomeRestoreSub => 'Aus der Wiederherstellungsphrase';
+  String get deskOnbWelcomeRestoreSub => 'Auch aus Stack Wallet oder Epic Pay';
+
+  @override
+  String get deskOnbWelcomeRestore => 'Mit Phrase wiederherstellen';
 
   @override
   String get deskOnbWelcomeTestNote =>
@@ -9341,8 +8946,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wallet nicht gespeichert: Der Datenträger ist voll. Geben Sie Speicherplatz frei und versuchen Sie es erneut.';
 
   @override
-  String get deskOnbCreateWait =>
-      'Das kann bis zu einer Minute dauern. Lassen Sie die App geöffnet.';
+  String get deskOnbCreateWait => 'Lassen Sie die App geöffnet.';
 
   @override
   String get deskOnbCreateLocking => 'Die geöffnete Wallet wird gesperrt';
@@ -9363,13 +8967,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOnbCreatePhraseLead =>
-      'Schreiben Sie diese Wörter der Reihe nach auf Papier: Nur mit ihnen lassen sich die Coins wiederherstellen.';
+      'Schreiben Sie diese Wörter der Reihe nach auf Papier. Nur mit ihnen lässt sich diese Wallet wiederherstellen.';
 
   @override
   String get deskOnbCreateRevealFirst => 'Zuerst die Phrase aufdecken';
 
   @override
-  String get deskOnbCreateWarn => 'Wer diese Wörter hat, kann die Coins nehmen';
+  String get deskOnbCreateWarn =>
+      'Wer diese Wörter hat, kann die Coins nehmen.';
 
   @override
   String get deskOnbCreateReveal => 'Phrase aufdecken';
@@ -9419,12 +9024,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbRestoreRestoring => 'Wallet wird wiederhergestellt';
 
   @override
-  String get deskOnbRestorePermission =>
-      'Wallet-Dateien nicht geschrieben: keine Berechtigung für ~/.config/Epic Cash Desktop. Erlauben Sie das Schreiben in diesen Ordner und versuchen Sie es erneut.';
+  String deskOnbRestorePermission(String folder) {
+    return 'Wallet-Dateien nicht geschrieben: keine Berechtigung für $folder. Erlauben Sie das Schreiben in diesen Ordner und versuchen Sie es erneut.';
+  }
 
   @override
   String get deskOnbRestoreWait =>
-      'Das kann bis zu einer Minute dauern. Das Guthaben erscheint nach dem ersten Scan der Blockchain.';
+      'Lassen Sie die App geöffnet. Das Guthaben erscheint nach dem ersten Scan.';
 
   @override
   String get deskOnbRestoreSide => 'Wallet wiederherstellen';
@@ -9454,10 +9060,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskOnbRestoreStaysHere =>
-      'Die Phrase verlässt diesen Computer nie.';
-
-  @override
   String get deskOnbRestoreChecksumFirm =>
       'Die Prüfsumme dieser Phrase stimmt nicht. Vergleichen Sie jedes Wort mit dem Papier.';
 
@@ -9482,17 +9084,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbRestoreClear => 'Leeren';
 
   @override
-  String deskOnbRestoreUseWords(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Wörter verwenden',
-      one: '$count Wort verwenden',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get deskOnbRestoreWords => 'Wörter';
 
   @override
@@ -9505,32 +9096,6 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$filled von $_temp0';
   }
-
-  @override
-  String get deskOnbKillTitle => 'Epic läuft bereits';
-
-  @override
-  String get deskOnbKillBody =>
-      'Ein anderer Wallet- oder Node-Prozess nutzt die Wallet-Dateien und Ports. Schließen Sie ihn, um hier zu entsperren, oder brechen Sie ab und schließen Sie ihn selbst.';
-
-  @override
-  String get deskOnbKillProcesses => 'Laufende Prozesse';
-
-  @override
-  String get deskOnbKillRoleWallet => 'Wallet-Dienst';
-
-  @override
-  String get deskOnbKillRoleNode => 'Node';
-
-  @override
-  String get deskOnbKillNote =>
-      'Das Schließen beendet etwa eine Node-Synchronisierung oder den Empfang; diese App startet sie nach dem Entsperren wieder.';
-
-  @override
-  String get deskOnbKillClosing => 'Wird geschlossen…';
-
-  @override
-  String get deskOnbKillClose => 'Schließen und entsperren';
 
   @override
   String get deskOnbSameTitle => 'Diese Wallet ist schon vorhanden';
@@ -9570,14 +9135,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbUnlockStageCheck => 'Wallet-Dateien werden geprüft';
 
   @override
-  String get deskOnbUnlockStageProcesses =>
-      'Suche nach noch laufenden Wallet-Prozessen';
-
-  @override
-  String get deskOnbUnlockStageClosing =>
-      'Alte Wallet-Prozesse werden geschlossen';
-
-  @override
   String get deskOnbUnlockStageWallet => 'Wallet-Dienst wird gestartet';
 
   @override
@@ -9585,10 +9142,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOnbUnlockEnter => 'Geben Sie das Passwort ein';
-
-  @override
-  String get deskOnbUnlockCloseOthers =>
-      'Schließen Sie die anderen Epic-Prozesse und entsperren Sie dann.';
 
   @override
   String get deskOnbUnlockRememberedUnavailable =>
@@ -9624,9 +9177,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbUnlockTitle => 'Wallet entsperren';
 
   @override
-  String get deskOnbUnlockLead => 'Die Schlüssel bleiben auf diesem Computer.';
-
-  @override
   String get deskOnbUnlockRemember => 'Auf diesem Computer merken';
 
   @override
@@ -9639,7 +9189,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskOnbUnlockMissingText(String folder) {
-    return 'Er lag unter $folder';
+    return 'Er lag unter $folder. Entfernen Sie die Wallet aus der Liste oder stellen Sie sie aus der Wiederherstellungsphrase wieder her.';
   }
 
   @override
@@ -9670,12 +9220,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskOnbNodeSeparate => 'Ein eigenes Programm.';
-
-  @override
-  String get deskOnbNodeSeparateText => 'Startet und stoppt mit der App.';
-
-  @override
   String get deskOnbNodeFirewall => 'Windows fragt einmal,';
 
   @override
@@ -9686,20 +9230,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskOnbNodeGrowing(String free) {
     return 'wächst langsam · $free';
   }
-
-  @override
-  String get deskOnbNodeHours => 'Erste Synchronisierung';
-
-  @override
-  String get deskOnbNodeHoursText =>
-      'zeigt ihren Fortschritt; solange springt ein öffentlicher Node ein.';
-
-  @override
-  String get deskOnbNodeDownload => 'Etwa 4 GB Download';
-
-  @override
-  String get deskOnbNodeDownloadText =>
-      'beim ersten Mal, danach jeden Tag ein wenig.';
 
   @override
   String get deskOnbNodeFound => 'Gefunden';
@@ -9740,7 +9270,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskOnbNodeCheck => 'Prüfen';
 
   @override
-  String get deskOnbNodeBundled => 'Mitgelieferten Node starten';
+  String get deskOnbNodeBundled => 'Lokalen Node starten';
 
   @override
   String get deskOnbNodeBundledText =>
@@ -9769,8 +9299,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Wörter eingefügt; eine Phrase hat 12, 15, 18, 21 oder 24',
-      one: '$count Wort eingefügt; eine Phrase hat 12, 15, 18, 21 oder 24',
+      other: '$count Wörter eingefügt; eine Phrase hat 12, 15, 18, 21 oder 24.',
+      one: '$count Wort eingefügt; eine Phrase hat 12, 15, 18, 21 oder 24.',
     );
     return '$_temp0';
   }
@@ -9825,7 +9355,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOnbImportFindingLead =>
-      'Die Ordner älterer Epic-Wallet-Versionen und des Programms epic werden durchsucht; alte Ordner werden nur gelesen.';
+      'Die Ordner älterer Epic-Wallet-Versionen und des Programms epic werden durchsucht.';
 
   @override
   String deskOnbImportFoundTitle(int count) {
@@ -9837,9 +9367,6 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get deskOnbImportFoundLead => 'Alte Ordner werden nur gelesen.';
 
   @override
   String get deskOnbImportNoneTitle => 'Keine Wallets gefunden';
@@ -10130,7 +9657,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskAppFirstScanBody =>
-      'Die Wallet durchsucht die Blockchain nach ihren Outputs. Sie bleibt nutzbar; das Guthaben wird aktualisiert, sobald der Scan fertig ist.';
+      'Die Wallet durchsucht die Blockchain nach ihren Coins und bleibt dabei nutzbar.';
 
   @override
   String get deskAppScanOutput => 'Scan-Ausgabe';
@@ -10192,14 +9719,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskShellMainNav => 'Hauptnavigation';
 
   @override
-  String deskShellVersion(String version) {
-    return 'Version $version';
-  }
-
-  @override
-  String get deskShellOpenWalletSettings => 'Wallet-Einstellungen öffnen';
-
-  @override
   String deskShellOpenWalletSettingsNamed(String name) {
     return 'Wallet-Einstellungen öffnen: $name';
   }
@@ -10208,16 +9727,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskShellSwitchWallet => 'Wallet wechseln';
 
   @override
-  String deskShellWalletBy(String maker) {
-    return 'Wallet von $maker';
-  }
-
-  @override
   String get deskTourOverviewTitle => 'Übersicht';
 
   @override
   String get deskTourOverviewText =>
-      'Das Guthaben und was noch bestätigt wird, darunter die letzten Transaktionen. Alles andere finden Sie in der Seitenleiste.';
+      'Das Guthaben und was noch bestätigt wird, darunter die letzten Zahlungen. Alles andere finden Sie in der Seitenleiste.';
 
   @override
   String get deskTourSendTitle => 'Senden';
@@ -10255,7 +9769,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Gespeicherte Adressen mit Namen. Senden wählt von hier.';
 
   @override
-  String get deskTourNodeTitle => 'Einstellungen › Node';
+  String get deskTourNodeTitle => 'Einstellungen › Node';
 
   @override
   String get deskTourNodeText =>
@@ -10321,21 +9835,6 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$label, $_temp0';
   }
-
-  @override
-  String get deskKitHealthOn => 'An';
-
-  @override
-  String get deskKitHealthSlow => 'Langsam';
-
-  @override
-  String get deskKitHealthOffline => 'Offline';
-
-  @override
-  String get deskKitHealthOff => 'Aus';
-
-  @override
-  String get deskKitHealthChecking => 'Wird geprüft';
 
   @override
   String get deskKitCloseEsc => 'Schließen (Esc)';
@@ -10556,7 +10055,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskKitFactOperator => 'Betreiber';
 
   @override
-  String get deskKitAtTip => 'aktuell';
+  String get deskKitAtTip => 'synchronisiert';
 
   @override
   String deskKitBehind(int count, String blocks) {
@@ -10617,6 +10116,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskKitNodeDownTitle => 'Node antwortet nicht.';
 
   @override
+  String get deskKitNodeDownHead => 'Node antwortet nicht';
+
+  @override
   String deskKitNodeDownText(String host) {
     return 'Zu $host wechseln, dem besten anderen Node?';
   }
@@ -10662,9 +10164,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskKitLocalNodeUse(String state) {
     return 'Lokalen Node nutzen, $state';
   }
-
-  @override
-  String get deskKitLocalNode => 'Lokaler Node';
 
   @override
   String get deskKitMethodWaitingTor => 'Wartet auf Tor';
@@ -10718,7 +10217,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskKitMethodPortInUse(String port) {
-    return 'Port $port wird von einem anderen Programm genutzt. Schließen Sie es oder wählen Sie in den Einstellungen einen anderen Port.';
+    return 'Port $port wird von einem anderen Programm genutzt. Schließen Sie es oder ändern Sie unten den Port.';
   }
 
   @override
@@ -10768,7 +10267,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskKitChipNotConnected => 'Tor nicht verbunden';
 
   @override
-  String get deskKitChipNotOverTor => 'Nicht über Tor';
+  String get deskKitChipNotOverTor => 'Ohne Tor';
 
   @override
   String get deskKitPasswordNote =>
@@ -10836,23 +10335,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetAcctSaveLabel => 'Name speichern';
 
   @override
-  String get deskSetAcctPhraseHint =>
-      'Die Wörter, mit denen sich diese Wallet wiederherstellen lässt. Halten Sie sie geheim.';
-
-  @override
-  String get deskSetAcctShowPhrase => 'Wiederherstellungsphrase anzeigen…';
-
-  @override
-  String get deskSetAcctRescanHint =>
-      'Liest die Blockchain erneut, wenn das Guthaben falsch aussieht.';
-
-  @override
-  String get deskSetAcctRecheck => 'Neu prüfen…';
-
-  @override
-  String get deskSetAcctFiles => 'Dateien';
-
-  @override
   String get deskSetAcctWalletFolder => 'Wallet-Ordner';
 
   @override
@@ -10866,13 +10348,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetAcctNetworkHint => 'Beim Erstellen der Wallet festgelegt.';
-
-  @override
-  String get deskSetAcctSetup => 'Einrichtungsassistent';
-
-  @override
-  String get deskSetAcctSetupHint =>
-      'Node und Empfang noch einmal durchgehen. Nichts geht verloren.';
 
   @override
   String get deskSetAcctRunSetup => 'Einrichtung starten…';
@@ -10958,9 +10433,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Datei konnte nicht geschrieben werden. Wählen Sie einen anderen Ordner.';
 
   @override
-  String get deskSetBackupGroup => 'Wallet-Daten';
-
-  @override
   String get deskSetBackupExportTitle => 'Wallet-Daten exportieren';
 
   @override
@@ -10984,14 +10456,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetBackupImportButton => 'Importieren…';
 
   @override
-  String get deskSetBackupCsvTitle => 'Zahlungen als CSV';
-
-  @override
   String get deskSetBackupCsvHint =>
       'Eine einfache Tabelle für Tabellenkalkulationen. Nicht verschlüsselt, nicht importierbar.';
-
-  @override
-  String get deskSetBackupCsvButton => 'CSV exportieren…';
 
   @override
   String get deskSetBackupSaveDialogTitle => 'Wallet-Daten speichern';
@@ -11045,7 +10511,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetBackupExportDesc =>
-      'Eine Datei mit Zahlungsverlauf, Kontakten, Rechnungen und Einstellungen dieser Wallet. Allein kann sie die Wallet nicht wiederherstellen: zuerst aus der Wiederherstellungsphrase wiederherstellen, dann diese Datei importieren.';
+      'Eine Datei mit Zahlungsverlauf, Kontakten, Rechnungen und Einstellungen dieser Wallet.';
 
   @override
   String get deskSetBackupSaved => 'Gespeichert';
@@ -11165,12 +10631,12 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$count Zahlungen',
       one: '1 Zahlung',
     );
-    return '$_temp0 · Spalten: Datum, Typ, Status, Betrag, Gebühr, Gegenseite, Notiz, Slate-ID, Kernel, Blockhöhe. Datei $file.';
+    return '$_temp0 · $file';
   }
 
   @override
   String deskSetBackupCsvInfoNoCount(String file) {
-    return '– · Spalten: Datum, Typ, Status, Betrag, Gebühr, Gegenseite, Notiz, Slate-ID, Kernel, Blockhöhe. Datei $file.';
+    return '$file';
   }
 
   @override
@@ -11178,7 +10644,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetBackupNotEncryptedBody =>
-      'Wer die Datei hat, kann Beträge, Datumsangaben, Adressen und Notizen lesen. Sie lässt sich nicht importieren; dafür ist „Wallet-Daten exportieren“ da.';
+      'Jeder mit der Datei kann Beträge, Datumsangaben, Adressen und Notizen lesen.';
 
   @override
   String deskSetBackupReminderNever(int count) {
@@ -11243,7 +10709,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetDlgChainOlderWallet =>
-      'Eine ältere Epic Wallet, die diesen Ordner nutzt, muss danach vielleicht neu synchronisieren. Die Coins sind davon nicht betroffen.';
+      'Eine ältere Epic Wallet, die diesen Ordner nutzt, synchronisiert danach neu.';
 
   @override
   String get deskSetDlgChainFresh => 'Neu herunterladen';
@@ -11260,6 +10726,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskSetDlgPwDesc =>
       'Ab jetzt entsperrt das neue Passwort diese Wallet; „Auf diesem Computer merken“ wird ausgeschaltet.';
+
+  @override
+  String get deskSetDlgPwDescPlain =>
+      'Ab jetzt entsperrt das neue Passwort diese Wallet, und dieser Computer merkt es sich nicht mehr.';
 
   @override
   String get deskSetDlgPwCurrent => 'Aktuelles Passwort';
@@ -11312,7 +10782,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetDlgRemoveUnlockHint =>
-      'Um auch ihre Dateien zu löschen, entsperren Sie diese Wallet und nutzen Sie „Wallet löschen“ unter Einstellungen › Diese Wallet.';
+      'Um auch ihre Dateien zu löschen, entsperren Sie diese Wallet und nutzen Sie „Wallet löschen“ unter Einstellungen › Diese Wallet.';
 
   @override
   String get deskSetDlgRemoveUnlock => 'Diese Wallet entsperren';
@@ -11409,17 +10879,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetFrameNodeSyncing => 'Synchronisierung';
-
-  @override
-  String get deskSetFrameConnecting => 'Verbindung…';
-
-  @override
-  String get deskSetFrameListening => 'Empfangsbereit';
-
-  @override
-  String deskSetFrameHealthLatency(String word, int ms) {
-    return '$word · $ms ms';
-  }
 
   @override
   String get deskSetFrameNever => 'nie';
@@ -11604,7 +11063,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetLnodeNoProgressText =>
-      'Neu starten oder das Node-Protokoll prüfen.';
+      'Den Node erneut starten oder das Node-Protokoll prüfen.';
 
   @override
   String deskSetLnodePortInUse(String port) {
@@ -11763,7 +11222,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetLndAskNote =>
-      'Wird einmal gefragt. Node und Auswahl lassen sich unter Einstellungen › Node › Während der Synchronisierung ändern.';
+      'Wird einmal gefragt. Node und Auswahl lassen sich unter Einstellungen › Node › Während der Synchronisierung ändern.';
 
   @override
   String get deskSetLndAskWait => 'Auf den lokalen Node warten';
@@ -11806,7 +11265,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskSetLndTypeToConfirm(String word) {
-    return 'Geben Sie zur Bestätigung $word ein.';
+    return 'Zur Bestätigung „$word“ eingeben';
   }
 
   @override
@@ -11841,9 +11300,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetLndLooking => 'Wird gesucht…';
-
-  @override
-  String get deskSetLndUseIt => 'Nutzen';
 
   @override
   String deskSetLndLastWritten(String date) {
@@ -12161,28 +11617,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskSetNodeStartTitle => 'Lokalen Node starten?';
-
-  @override
-  String get deskSetNodeStartDesc =>
-      'Ein eigenes Programm synchronisiert die Epic-Blockchain auf diesem Computer.';
-
-  @override
-  String get deskSetNodeStartLine1 =>
-      'Lädt die ganze Blockchain herunter: mehrere GB Speicher und Datenvolumen.';
-
-  @override
-  String get deskSetNodeStartLine2 =>
-      'Die erste Synchronisierung dauert Stunden. Bis dahin zeigt der Node „Synchronisierung“.';
-
-  @override
-  String get deskSetNodeStartLine3 =>
-      'Die Firewall fragt vielleicht, ob das Node-Programm zugelassen werden soll.';
-
-  @override
-  String get deskSetNodeStartButton => 'Lokalen Node starten';
-
-  @override
   String get deskSetNodeRowNotSetUp => 'Nicht eingerichtet';
 
   @override
@@ -12253,7 +11687,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetPhraseIntro =>
-      'Schreiben Sie die Wörter in dieser Reihenfolge auf Papier. Geben Sie sie nie auf einer Website oder in einem Chat ein.';
+      'Schreiben Sie diese Wörter der Reihe nach auf Papier. Nur mit ihnen lässt sich diese Wallet wiederherstellen.';
 
   @override
   String get deskSetPhrasePanel =>
@@ -12295,7 +11729,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetPhraseBackUpText =>
-      'Wer diese Wörter hat, kann die EPIC nehmen. Achten Sie darauf, dass niemand den Bildschirm sieht.';
+      'Wer diese Wörter hat, kann die Coins nehmen. Achten Sie darauf, dass niemand den Bildschirm sieht.';
 
   @override
   String get deskSetPrivTorOnFailed => 'Tor nicht eingeschaltet';
@@ -12320,7 +11754,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskSetPrivStartingDetail(int progress) {
-    return '$progress %. Jede Verbindung wartet auf Tor.';
+    return '$progress %. Jede Verbindung wartet auf Tor.';
   }
 
   @override
@@ -12357,7 +11791,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetPrivUseStatusHint =>
-      'Zeigt, welche Nodes und Epicbox-Server online sind. Lädt nur eine öffentliche Liste herunter; aus der Wallet wird nichts gesendet.';
+      'Zeigt, welche Nodes und Epicbox-Server online sind, aus einer öffentlichen Liste auf status.btlabs.uk.';
 
   @override
   String deskSetRecvMethodOnFailed(String method) {
@@ -12401,7 +11835,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetRecvEpicboxText =>
-      'Zahlungen kommen über den Epicbox-Server an, auch bei geschlossener Wallet.';
+      'Der Epicbox-Server hält Zahlungen, bis die Wallet geöffnet wird.';
 
   @override
   String get deskSetRecvEpicboxServer => 'Epicbox-Server';
@@ -12439,25 +11873,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetHttpPortError => 'Port muss zwischen 1 und 65535 liegen';
 
   @override
-  String get deskSetHttpReachable => 'Erreichbar';
-
-  @override
-  String get deskSetHttpReachableHint => 'Wer an die HTTP-Adresse zahlen kann.';
-
-  @override
-  String get deskSetHttpLocalOnly => 'Nur lokal';
-
-  @override
-  String get deskSetHttpFromInternet => 'Aus dem Internet';
-
-  @override
   String get deskSetHttpGuideHelp =>
       'Aus dem Internet empfangen: So funktioniert es';
-
-  @override
-  String deskSetHttpPublicNote(String port) {
-    return 'Antwortet auf allen Schnittstellen; der Router muss TCP $port an diesen Computer weiterleiten.';
-  }
 
   @override
   String get deskSetHttpPort => 'Port';
@@ -12579,11 +11996,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eine E-Mail-Adresse oder ein anderer Name, für eine Antwort';
 
   @override
-  String get deskSetReportAttach => 'Protokolle anhängen (empfohlen)';
+  String get deskSetReportAttach => 'Protokolle anhängen';
 
   @override
   String get deskSetReportAttachHint =>
-      'Der neueste Teil des App-Protokolls, bereinigt um Phrasen, Passwörter, Adressen, IPs und Benutzerordner.';
+      'Der neueste Teil des App-Protokolls, ohne Wiederherstellungsphrase, Passwort und andere Geheimnisse.';
 
   @override
   String get deskSetReportSentWhat => 'Was gesendet wird';
@@ -12611,10 +12028,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetRescanText =>
-      'Liest die Blockchain erneut und baut das Guthaben neu auf. Nutzen Sie das, wenn das Guthaben falsch aussieht oder Outputs gesperrt bleiben.';
-
-  @override
-  String get deskSetRescanStartAgain => 'Erneut starten';
+      'Prüft die Blockchain erneut auf das Guthaben dieser Wallet. Nutzen Sie das, wenn das Guthaben falsch aussieht.';
 
   @override
   String get deskSetRescanDeleteUnconfirmed => 'Unbestätigte löschen';
@@ -12632,7 +12046,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskSetRescanChecking(int percent) {
-    return 'Wird geprüft… $percent %';
+    return 'Wird geprüft… $percent %';
   }
 
   @override
@@ -12680,7 +12094,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetRescanRestored => 'Wiederhergestellt';
 
   @override
-  String get deskSetRescanRevived => 'Wieder unverbraucht';
+  String get deskSetRescanRevived => 'Wieder entsperrt';
 
   @override
   String get deskSetRescanUnlocked => 'Freigegeben';
@@ -12804,7 +12218,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Was es bedeutet, den Node hier zu betreiben, und welcher Node genutzt wird.';
 
   @override
-  String get deskSetupEpicboxTitle => 'Offline empfangen';
+  String get deskSetupEpicboxTitle => 'Epicbox';
 
   @override
   String get deskSetupReviewTitle => 'Einstellungen prüfen';
@@ -12847,7 +12261,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetupEpicboxText =>
-      'Epicbox stellt Zahlungen an die Epicbox-Adresse zu und hält sie, bis die Wallet online ist.';
+      'Der Epicbox-Server hält Zahlungen, bis die Wallet geöffnet wird.';
 
   @override
   String get deskSetupEpicboxPrivacy =>
@@ -12880,7 +12294,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskSetupBundledNode => 'Lokaler Node, mitgeliefert';
+  String get deskSetupBundledNode => 'Lokaler Node';
 
   @override
   String get deskSetupWhileSyncing => 'Beim Synchronisieren';
@@ -12911,8 +12325,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Open-Source-Software in dieser Wallet, jede unter ihrer eigenen Lizenz.';
 
   @override
-  String get deskSetAboutLicenceApp =>
-      'Epic Cash Desktop von BT Labs: Apache-2.0.';
+  String get deskSetAboutLicenceApp => 'BT Wallet von BT Labs: Apache-2.0.';
 
   @override
   String get deskSetAboutBrowserNotOpened => 'Browser nicht geöffnet';
@@ -12922,16 +12335,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskSetAboutVersion(String version) {
-    return 'Version  $version';
+    return 'Version $version';
   }
 
   @override
   String deskSetAboutNode(String version) {
-    return 'Node  $version';
+    return 'Node $version';
   }
-
-  @override
-  String get deskSetAboutCommunity => 'Community';
 
   @override
   String get deskSetAboutLicences => 'Lizenzen';
@@ -12964,7 +12374,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetAboutUpdates => 'Updates';
 
   @override
-  String get deskSetAboutCheckNow => 'Jetzt prüfen';
+  String get deskSetAboutCheckNow => 'Prüfen';
 
   @override
   String get deskSetAboutAgoNow => 'gerade eben';
@@ -13165,14 +12575,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskKeyringMissingText =>
-      'Epic Cash speichert seine Einstellungen und das versiegelte Passwort deiner Wallet im Schlüsselbund des Systems, aber keiner hat geantwortet. Installiere oder starte einen Schlüsselbund (GNOME Keyring oder KWallet), melde dich in einer Desktop-Sitzung an, die einen ausführt, und wähle dann Wiederholen.';
+      'BT Wallet speichert seine Einstellungen und das versiegelte Passwort deiner Wallet im Schlüsselbund des Systems, aber keiner hat geantwortet. Installiere oder starte einen Schlüsselbund (GNOME Keyring oder KWallet), melde dich in einer Desktop-Sitzung an, die einen ausführt, und wähle dann Wiederholen.';
 
   @override
   String get deskKeyringLockedTitle => 'Der Schlüsselbund ist gesperrt';
 
   @override
   String get deskKeyringLockedText =>
-      'Epic Cash speichert seine Einstellungen und das versiegelte Passwort deiner Wallet im Schlüsselbund des Systems, und der ist gesperrt. Entsperre ihn (er öffnet sich mit deinem Anmeldepasswort) und wähle dann Wiederholen, oder wähle Jetzt entsperren, damit das System danach fragt.';
+      'BT Wallet speichert seine Einstellungen und das versiegelte Passwort deiner Wallet im Schlüsselbund des Systems, und der ist gesperrt. Entsperre ihn (er öffnet sich mit deinem Anmeldepasswort) und wähle dann Wiederholen, oder wähle Jetzt entsperren, damit das System danach fragt.';
 
   @override
   String get deskKeyringUnlockNow => 'Jetzt entsperren';
@@ -13263,9 +12673,18 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String deskSendMessageCount(int used, int max) {
+    return '$used / $max';
+  }
+
+  @override
   String deskSendMessageTooLong(int max) {
     return 'Die Nachricht ist länger als $max Byte. Kürze sie.';
   }
+
+  @override
+  String get deskSendMessageTooLongPlain =>
+      'Die Nachricht ist zu lang. Bitte kürzen.';
 
   @override
   String get deskSetPhraseCopyTitle => 'Wiederherstellungsphrase kopieren?';
@@ -13279,7 +12698,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOutStrategyHint =>
-      'Welche Outputs eine Zahlung verbraucht. Kleinste verbraucht möglichst wenige kleine Outputs und lässt den Rest verfügbar; Alle verbraucht alles und gibt einen Output zurück. Unter Senden › Erweitert lässt sich das für eine Zahlung ändern.';
+      'Welche Outputs eine Zahlung verbraucht. Kleinste verbraucht die kleinsten Outputs, die den Betrag decken; Alle verbraucht jeden Output und gibt einen zurück.';
 
   @override
   String get txStatusNotPosted => 'Nicht im Netzwerk';
@@ -13289,7 +12708,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get txDetailsStalledBody =>
-      'Hängt fest, nicht zugestellt. Deine Zahlung hat das Netzwerk noch nicht erreicht. Sende sie erneut.';
+      'Die Gegenseite hat diese Zahlung noch nicht übertragen.';
 
   @override
   String get txDetailsNotDeliveredDirectBody =>
@@ -13343,10 +12762,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskTxLabelField => 'Bezeichnung';
 
   @override
-  String get deskTxLabelTip =>
-      'Ein Name für diese Zahlung, nur für Sie. Wird in der Aktivität und in Exporten angezeigt.';
-
-  @override
   String get deskTxLabelAdded => 'Bezeichnung hinzugefügt';
 
   @override
@@ -13379,7 +12794,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskTxDetailsFromTip =>
-      'Wer bezahlt hat, für Ihre Unterlagen. Nicht geprüft und nie für Zahlungsnachweise verwendet.';
+      'Wer bezahlt hat, für Ihre Unterlagen. Nicht geprüft.';
 
   @override
   String get deskTxDetailsFromHint => 'Adresse des Absenders';
@@ -13433,9 +12848,8 @@ class AppLocalizationsDe extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'Die Datei enthält andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
-      one:
-          'Die Datei enthält andere Details für $n Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
+          'Die Datei hat andere Details für $n Zahlungen. Ihre bleiben erhalten, wenn Sie nicht die der Datei wählen.',
+      one: 'Die Datei hat andere Details für 1 Zahlung. Ihre bleiben erhalten, wenn Sie nicht die der Datei wählen.',
     );
     return '$_temp0';
   }
@@ -13514,9 +12928,9 @@ class AppLocalizationsDe extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          'Der Verlauf des alten Wallets enthält andere Details für $n Zahlungen, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
+          'Der Verlauf des alten Wallets hat andere Details für $n Zahlungen. Ihre bleiben erhalten, wenn Sie nicht die des alten Wallets wählen.',
       one:
-          'Der Verlauf des alten Wallets enthält andere Details für $n Zahlung, die Sie beschrieben haben. Ihre bleiben erhalten, außer Sie wählen anders.',
+          'Der Verlauf des alten Wallets hat andere Details für $n Zahlung. Ihre bleiben erhalten, wenn Sie nicht die des alten Wallets wählen.',
     );
     return '$_temp0';
   }
@@ -13528,16 +12942,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskHistConflictApply => 'Übernehmen';
 
   @override
-  String get deskTxProofNone =>
-      'Für diese Zahlung gibt es keinen Zahlungsnachweis.';
-
-  @override
   String get deskUpdAvailable => 'Update verfügbar';
-
-  @override
-  String deskUpdNotice(String version) {
-    return 'Update verfügbar · $version';
-  }
 
   @override
   String deskUpdDownload(String version) {
@@ -13549,7 +12954,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskUpdDownloading(String percent) {
-    return 'Wird heruntergeladen: $percent %';
+    return 'Wird heruntergeladen: $percent %';
   }
 
   @override
@@ -13598,9 +13003,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get advTitle => 'Erweitert';
 
   @override
-  String get advStateOff => 'Aus';
-
-  @override
   String get advIntro =>
       'Jeder Schalter blendet einen weiteren Teil der Wallet an der passenden Stelle ein.';
 
@@ -13609,10 +13011,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get advNetworkHeader => 'Netzwerk';
-
-  @override
-  String get advNetworkHint =>
-      'Wie die Wallet das Netzwerk erreicht. Standard verbindet direkt; Tor lässt sich unter Datenschutz & Netzwerk einschalten. Nur Tor verbindet nie direkt: ohne Tor bleibt die Wallet offline und sagt es auf der Startseite. Offline bleibt auf diesem Smartphone und Ihrem lokalen Netzwerk: QR-Zahlung und Dateiübertragung funktionieren weiter über den verwendeten Node; mit einem Node in Ihrem Netzwerk können Sie außerdem an lokale Adressen zahlen, und das Guthaben wird aktualisiert.';
 
   @override
   String get advOutputs => 'Outputs';
@@ -13633,7 +13031,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get advSendOptionsHint =>
-      'Zeigt Strategie für Zahlungen und Wechselgeld aufteilen unter Einstellungen › Transaktionen: welche Outputs eine Zahlung verbraucht und ob ihr Wechselgeld aufgeteilt wird. Bleibt sichtbar, solange einer der Werte nicht der Vorgabe entspricht.';
+      'Zeigt Strategie für Zahlungen und Wechselgeld aufteilen unter Einstellungen › Transaktionen: welche Outputs eine Zahlung verbraucht und ob ihr Wechselgeld aufgeteilt wird. Bleibt sichtbar, solange einer der Werte nicht der Vorgabe entspricht.';
 
   @override
   String get advServerDetails => 'Server-Details';
@@ -13650,51 +13048,26 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lässt „Guthaben neu prüfen“ bei einer Blockhöhe oder einem Datum beginnen statt beim ersten Block. Schneller, und der einzige Weg, frühe Blöcke zu überspringen. Beim Wiederherstellen steht die Wahl immer offen.';
 
   @override
-  String get advModeStandard => 'Standard';
-
-  @override
-  String get advModeStandardLine =>
-      'Verbindet direkt. Tor lässt sich unter Datenschutz & Netzwerk einschalten.';
+  String get advModeStandard => 'Normal';
 
   @override
   String get advModeTorOnly => 'Nur Tor';
 
   @override
   String get advModeTorOnlyLine =>
-      'Jede Verbindung läuft über Tor. Ohne Tor bleibt die Wallet offline.';
-
-  @override
-  String get advModeOffline => 'Offline';
-
-  @override
-  String get advModeOfflineLine =>
-      'Nur dieses Smartphone und das lokale Netzwerk. QR-Zahlung und Dateiübertragung funktionieren weiter; der Rest wartet.';
-
-  @override
-  String get advOfflineNote =>
-      'Offline pausiert Epicbox, Tor und Statusprüfungen. QR-Zahlung und Dateiübertragung funktionieren weiter: Beide nutzen den verwendeten Node, um die Chain zu lesen und zu senden, auch einen öffentlichen. Mit einem Node in Ihrem lokalen Netzwerk funktionieren außerdem „Guthaben neu prüfen“ und Link-Zahlungen an lokale Adressen. Die Peers des Nodes sind eine Einstellung des Nodes.';
+      'Jede Verbindung läuft über Tor. Bis Tor bereit ist, verbindet sich nichts.';
 
   @override
   String get advReset => 'Alles wieder ausblenden';
 
   @override
-  String get advHomeOffline => 'Offline';
-
-  @override
-  String get advHomeTorOnlyWaiting => 'Nur Tor · wartet auf Tor';
-
-  @override
-  String get advBuiltInNode => 'Integrierter Node';
+  String get advBuiltInNode => 'Lokaler Node';
 
   @override
   String get advLogs => 'Protokolle';
 
   @override
   String get deskSetFrameAdvanced => 'Erweitert';
-
-  @override
-  String get deskSetAdvIntro =>
-      'Jeder Schalter blendet einen weiteren Teil der Wallet an der passenden Stelle ein.';
 
   @override
   String get deskSetAdvShows => 'Zeigt mehr';
@@ -13711,7 +13084,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetAdvTechnicalHint =>
-      'Zeigt den Bereich Technische Details bei jeder Transaktion: Slate-ID, Kernel, Blockhöhe, Status und Typ des Kerns und den Zahlungsnachweis. Ohne den Schalter zeigt ein Link „Mehr“ an einer Transaktion sie einmalig. Bei Rechnungen werden die erweiterten Bereiche gezeigt.';
+      'Zeigt den Bereich Technische Details bei jeder Transaktion: Kernel, Slate-ID, Commitments und Blockhöhe. Ohne den Schalter zeigt ein Link „Mehr“ an einer Transaktion sie einmalig. Bei Rechnungen werden die erweiterten Bereiche gezeigt.';
 
   @override
   String get deskSetAdvSendOptions => 'Zahlungsoptionen';
@@ -13735,7 +13108,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lässt „Guthaben neu prüfen“ auch unbestätigte Transaktionen verwerfen. Beim Wiederherstellen steht allen ein Startblock zur Wahl, unabhängig von diesem Schalter.';
 
   @override
-  String get deskSetAdvBuiltInNode => 'Integrierter Node';
+  String get deskSetAdvBuiltInNode => 'Lokaler Node';
 
   @override
   String get deskSetAdvBuiltInNodeHint =>
@@ -13746,43 +13119,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetAdvLogsHint =>
-      'Zeigt die Gruppe Protokolle unter Hilfe: Protokollordner öffnen, Protokolle löschen. „Problem melden“ hängt das Protokoll in jedem Fall an.';
+      'Zeigt die Gruppe Protokolle unter Dateien & Protokolle: Protokollordner öffnen, Protokolle löschen. „Problem melden“ hängt das Protokoll in jedem Fall an.';
 
   @override
   String get deskSetAdvNetwork => 'Netzwerk';
 
   @override
-  String get deskSetAdvNetworkHint =>
-      'Wie die Wallet das Netzwerk erreicht. Standard verbindet direkt; Tor lässt sich unter Datenschutz einschalten. Nur Tor verbindet nie direkt: ohne Tor bleibt die Wallet offline und sagt es in der Seitenleiste. Offline bleibt auf diesem Computer und Ihrem lokalen Netzwerk: Die Dateiübertragung funktioniert weiter über den verwendeten Node; mit einem Node hier oder in Ihrem Netzwerk können Sie außerdem an lokale Adressen zahlen und über Link empfangen, und das Guthaben wird aktualisiert. Der integrierte Node läuft weiter, seine Peers sind eine Einstellung des Nodes.';
-
-  @override
-  String get deskSetAdvModeStandard => 'Standard';
-
-  @override
-  String get deskSetAdvModeStandardText =>
-      'Verbindet direkt. Tor lässt sich unter Datenschutz einschalten.';
-
-  @override
-  String get deskSetAdvModeTorOnly => 'Nur Tor';
-
-  @override
   String get deskSetAdvModeTorOnlyText =>
-      'Jede Verbindung läuft über Tor. Ohne Tor bleibt die Wallet offline.';
-
-  @override
-  String get deskSetAdvModeOffline => 'Offline';
-
-  @override
-  String get deskSetAdvModeOfflineText =>
-      'Nur dieser Computer und das lokale Netzwerk; ein lokaler Node behält seine eigenen Peers.';
-
-  @override
-  String get deskSetAdvTorOnlyNote =>
-      'Nur Tor schaltet den Link · HTTP-Empfang aus: Eine einfache Adresse würde diesen Computer verraten.';
-
-  @override
-  String get deskSetAdvOfflineNote =>
-      'Epicbox, Tor und Statusprüfungen pausieren. Die Dateiübertragung funktioniert weiter über den verwendeten Node, auch einen öffentlichen. Mit einem Node auf diesem Computer oder in Ihrem Netzwerk funktionieren außerdem „Guthaben neu prüfen“ und Link-Zahlungen an lokale Adressen.';
+      'Jede Verbindung läuft über Tor. Bis Tor bereit ist, verbindet sich nichts.';
 
   @override
   String get deskSetAdvNotInBuild => 'Nicht in dieser Version';
@@ -13802,27 +13146,20 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskShellOffline => 'Offline';
-
-  @override
-  String get deskShellTorOnlyWaiting => 'Nur Tor · wartet auf Tor';
-
-  @override
   String get deskSetAcctAutoLockHint =>
-      'Sperrt die Wallet nach dieser Zeit ohne Tastendruck oder Mausbewegung. Bei „Nie“ sperrt nur „Wallet sperren“.';
+      'Sperrt die Wallet nach dieser Zeit ohne Tastendruck oder Mausbewegung. Bei „Nie“ sperrt nur „Wallet sperren“. Alle Wallets.';
 
   @override
-  String get netBlockOffline => 'Offline ist unter Erweitert eingeschaltet.';
+  String get torUndercoverKeepsOn => 'Inkognito lässt Tor eingeschaltet.';
 
   @override
-  String get netBlockTorOnly => 'Nur Tor ist unter Erweitert eingeschaltet.';
+  String get torLockedTorOnly => 'An bei „Nur Tor“.';
 
   @override
-  String get netBlockWaitingForTor => 'Wartet auf Tor.';
+  String get torUndercoverChange => 'Inkognito ändern';
 
   @override
-  String get receiveOfflineLine =>
-      'Solange Offline eingeschaltet ist, ist so kein Empfang möglich.';
+  String get torUndercoverChangeShort => 'Ändern';
 
   @override
   String get txDetailsMore => 'Mehr';
@@ -13831,12 +13168,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get restoreStartFromLink => 'Ab einem Datum oder einer Höhe starten';
 
   @override
-  String get homeOfflineDetail =>
-      'Offline ist unter Erweitert eingeschaltet. Das Guthaben ist das zuletzt gesehene.';
-
-  @override
-  String get homeWaitingTorDetail =>
-      'Nur Tor ist unter Erweitert eingeschaltet. Wartet auf die Tor-Verbindung.';
+  String get restoreStartFromMonthLink =>
+      'Ab einem Monat oder einer Höhe starten';
 
   @override
   String get settingsRescanBodyPlain =>
@@ -13859,7 +13192,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get slSwitchBody =>
-      'Ihre Epicbox-Adresse wird sich ändern. Teilen Sie die neue.';
+      'Beim Wechsel erhalten Sie eine neue Epicbox-Adresse.';
 
   @override
   String get slSwitch => 'Wechseln';
@@ -13915,25 +13248,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get slInUseSwitchFirst => 'In Verwendung. Zuerst wechseln.';
 
   @override
-  String get slRestore => 'Entfernte Server wiederherstellen';
-
-  @override
-  String slRemovedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count entfernt',
-      one: '$count entfernt',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get slRestored => 'Entfernte Server wiederhergestellt.';
-
-  @override
   String get slRelayWarning =>
-      'Ein Serverwechsel ändert Ihre Epicbox-Adresse. Teilen Sie die neue.';
+      'Beim Wechsel erhalten Sie eine neue Epicbox-Adresse.';
 
   @override
   String get slNotAnAddress =>
@@ -13952,7 +13268,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSlInUse => 'In Verwendung';
 
   @override
-  String get deskSlHealthUnknown => 'Zustand unbekannt';
+  String get deskSlHealthUnknown => 'Status unbekannt';
 
   @override
   String get deskSlNodeNoAnswer =>
@@ -13983,9 +13299,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wählen Sie einen aus oder tippen Sie, um die Liste zu filtern oder einen Server hinzuzufügen.';
 
   @override
-  String get deskOnbRestoreFromLink => 'Ab einer Blockhöhe starten';
-
-  @override
   String get deskOnbRestoreFromHide => 'Gesamte Blockchain prüfen';
 
   @override
@@ -14003,15 +13316,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur Ziffern verwenden oder leer lassen.';
 
   @override
-  String get deskNetOfflineReason =>
-      'Offline ist unter Erweitert eingeschaltet.';
-
-  @override
   String get deskNetWaitingTorReason =>
       'Wartet auf Tor. Nur Tor ist unter Erweitert eingeschaltet.';
-
-  @override
-  String get deskNetTorOnlyLine => 'Nur Tor ist unter Erweitert eingeschaltet.';
 
   @override
   String get deskNetOpenAdvanced => 'Erweitert öffnen';
@@ -14021,18 +13327,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Dateiübertragung funktioniert weiterhin.';
 
   @override
-  String get deskNetRecvOfflineText =>
-      'Ihre Adresse bleibt gleich. Solange Offline eingeschaltet ist, kann nichts ankommen.';
-
-  @override
   String get deskNetRecvWaitTorText =>
       'Der Empfang startet, sobald Tor verbunden ist. Die Dateiübertragung funktioniert weiterhin.';
-
-  @override
-  String get deskNetCantReceive => 'Empfang pausiert';
-
-  @override
-  String get deskRailOffline => 'Offline';
 
   @override
   String get deskTourAdvancedTitle => 'Erweitert';
@@ -14051,15 +13347,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsSectionTransactions => 'Transaktionen';
 
   @override
-  String get settingsHubMethods => 'Methoden';
-
-  @override
-  String get settingsHubDefault => 'Standardmethode';
-
-  @override
-  String get settingsHubSendDefaults => 'Zahlungsvorgaben';
-
-  @override
   String get txMethodsHeader => 'Zahlungsmethoden';
 
   @override
@@ -14072,8 +13359,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Link · Tor zahlt direkt an eine Wallet unter einer Onion-Adresse und gibt diesem Telefon eine Tor-Adresse, unter der es bezahlt werden kann. Beide Wallets müssen geöffnet sein. Braucht Tor: Der Tor-Schalter unter Datenschutz & Netzwerk leitet die Verbindungen der Wallet über Tor; dieser Schalter schaltet nur die Adresse ein. Fügt Link · Tor zu Senden und Empfangen hinzu.';
 
   @override
+  String get txLinkTorHintNet =>
+      'Link · Tor zahlt direkt an eine Wallet unter einer Onion-Adresse und gibt diesem Telefon eine Tor-Adresse, unter der es bezahlt werden kann. Beide Wallets müssen geöffnet sein. Braucht Tor: Der Tor-Schalter unter Netzwerk & Datenschutz leitet die Verbindungen der Wallet über Tor; dieser Schalter schaltet nur die Adresse ein. Fügt Link · Tor zu Senden und Empfangen hinzu.';
+
+  @override
   String get txLinkTorNeedsTor =>
       'Braucht Tor. Schalten Sie es unter Datenschutz & Netzwerk ein.';
+
+  @override
+  String get txLinkTorNeedsTorNet =>
+      'Braucht Tor. Schalten Sie es unter Netzwerk & Datenschutz ein.';
 
   @override
   String get txLastMethodNotice =>
@@ -14082,14 +13377,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get txEpicboxHint =>
       'Epicbox zahlt über einen Server, die andere Wallet muss also nicht geöffnet sein. Aus: Die Wallet verbindet sich mit keinem Server, also keine Epicbox-Zahlungen oder Rechnungen. Die anderen Methoden funktionieren weiter.';
-
-  @override
-  String get txDirectLine =>
-      'An Web- und Onion-Adressen zahlen; direkt von anderen Wallets bezahlt werden.';
-
-  @override
-  String get txDirectHint =>
-      'Link zahlt direkt an die andere Wallet unter einer Web- oder Onion-Adresse und lässt dieses Telefon auf demselben Weg bezahlt werden. Beide Wallets müssen geöffnet sein. HTTP funktioniert in diesem WLAN; Tor braucht Tor. Fügt Link zu Senden und Empfangen hinzu.';
 
   @override
   String get txFileHint =>
@@ -14103,7 +13390,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get outputsDefaultsMoved =>
-      'Die Zahlungsvorgaben sind unter Einstellungen › Transaktionen';
+      'Die Zahlungsvorgaben sind unter Einstellungen › Transaktionen';
 
   @override
   String get advNodeFailover => 'Automatischer Node-Wechsel';
@@ -14150,7 +13437,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get advConfirmationsLowNote =>
-      'Weniger Bestätigungen sind schneller, schützen aber weniger vor einer Reorganisation der Blockchain.';
+      'Weniger Bestätigungen sind schneller, aber weniger sicher.';
 
   @override
   String nodeFailoverSwitched(String host) {
@@ -14180,9 +13467,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get netOfflineOnlyLocal => 'Offline: nur lokale Adressen.';
-
-  @override
   String get netOfflineNoPeers =>
       'Ihr Node hat keine Peers: Die Zahlung wartet in seinem Pool, bis er sich wieder verbindet.';
 
@@ -14195,11 +13479,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get netBlockEpicboxOff =>
-      'Epicbox ist unter Einstellungen › Transaktionen aus.';
+      'Epicbox ist unter Einstellungen › Transaktionen aus.';
 
   @override
   String netBlockMethodOff(String method) {
-    return '$method ist in Einstellungen › Transaktionen ausgeschaltet.';
+    return '$method ist in Einstellungen › Transaktionen ausgeschaltet.';
   }
 
   @override
@@ -14239,13 +13523,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get receiveNoMethodsBody =>
-      'Schalten Sie eine unter Einstellungen › Transaktionen an.';
+      'Schalten Sie eine unter Einstellungen › Transaktionen an.';
 
   @override
   String get receiveNoMethodsButton => 'Einstellungen öffnen';
-
-  @override
-  String get deskErrOfflineOnlyLocal => 'Offline: nur lokale Adressen.';
 
   @override
   String get deskNetOfflineNoPeers =>
@@ -14253,39 +13534,36 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOutDefaultsMoved =>
-      'Strategie und Wechselgeld aufteilen für Zahlungen stellen Sie unter Einstellungen › Transaktionen ein.';
+      'Strategie und Wechselgeld aufteilen für Zahlungen stellen Sie unter Einstellungen › Zahlungen ein.';
 
   @override
-  String get deskOutDefaultsOpen => 'Transaktionen öffnen';
+  String get deskOutDefaultsOpen => 'Zahlungen öffnen';
 
   @override
   String get deskSetFrameTransactions => 'Transaktionen';
 
   @override
-  String get deskSetTxMethods => 'Zahlungsmethoden';
+  String get deskSetTxMethods => 'Methoden';
 
   @override
   String get deskSetTxEpicboxHint =>
-      'Zahlen und bezahlt werden über einen Epicbox-Server. Die meisten Zahlungen laufen so. Aus: Die Wallet verbindet sich mit keinem Epicbox-Server, also keine Epicbox-Zahlungen oder Rechnungen. Die anderen Methoden funktionieren weiter.';
+      'Zahlen und bezahlt werden über einen Epicbox-Server. Die meisten Zahlungen laufen so. Aus: Die Wallet verbindet sich mit keinem Epicbox-Server, also keine Epicbox-Zahlungen oder Rechnungen. Die anderen Methoden funktionieren weiter. Alle Wallets.';
 
   @override
   String deskSetTxDirectHint(String port) {
-    return 'Zahlen und bezahlt werden direkt von Wallet zu Wallet unter einer Web-Adresse (http://host:$port), ohne Server dazwischen. Funktioniert nur, solange beide Wallets geöffnet sind; aus, solange Tor an ist. Fügt Link · HTTP zu Senden und seine Adresse zu Empfangen hinzu.';
+    return 'Zahlen und bezahlt werden direkt von Wallet zu Wallet unter einer Web-Adresse (http://host:$port), ohne Server dazwischen. Funktioniert nur, solange beide Wallets geöffnet sind; aus, solange Tor an ist. Fügt Link · HTTP zu Senden und seine Adresse zu Empfangen hinzu. Alle Wallets.';
   }
 
   @override
   String get deskSetTxFileHint =>
-      'Zahlen und bezahlt werden, indem Sie eine Transaktionsdatei übergeben, ganz ohne Netzwerk. Fügt die Dateiübertragung zu Senden und die Dateischritte zu Empfangen hinzu.';
-
-  @override
-  String get deskSetTxSend => 'Senden';
+      'Zahlen und bezahlt werden, indem Sie eine Transaktionsdatei übergeben, ganz ohne Netzwerk. Fügt die Dateiübertragung zu Senden und die Dateischritte zu Empfangen hinzu. Alle Wallets.';
 
   @override
   String get deskSetTxStart => 'Standardmethode';
 
   @override
   String get deskSetTxStartHint =>
-      'Die Methode, mit der die Seite Senden sich öffnet. Für eine einzelne Zahlung können Sie sie auf Senden trotzdem ändern.';
+      'Die Methode, mit der die Seite Senden sich öffnet. Für eine einzelne Zahlung können Sie sie auf Senden trotzdem ändern. Alle Wallets.';
 
   @override
   String get deskSendMethodHeader => 'Zahlungsart';
@@ -14320,11 +13598,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ein Teil dieses Codes war zu lang und wurde ignoriert.';
 
   @override
-  String get payeeNameLabel =>
-      'Vom Zahlungsempfänger angegebener Name (ungeprüft)';
+  String get payeeNameLabel => 'Name vom Empfänger (ungeprüft)';
 
   @override
-  String get payeeNoteLabel => 'Notiz des Zahlungsempfängers (ungeprüft)';
+  String get payeeNoteLabel => 'Nachricht vom Empfänger (ungeprüft)';
 
   @override
   String get payeeUnverifiedTitle => 'Ungeprüft';
@@ -14348,9 +13625,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendDirectHost => 'Host';
-
-  @override
-  String get sendPlainHttpRow => 'Nicht verschlüsselt (reines HTTP)';
 
   @override
   String get scanNotEpicTitle => 'Kein Epic-Code';
@@ -14401,7 +13675,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSendToQrPayment =>
-      'Ein QR-Zahlungscode. Scannen Sie ihn mit Epic Cash Mobile.';
+      'Ein QR-Zahlungscode. Scannen Sie ihn mit BT Wallet auf dem Telefon.';
 
   @override
   String get deskSetRecvTorText =>
@@ -14424,7 +13698,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskRecvTorOffText =>
-      'Die Tor-Adresse funktioniert, solange Tor an ist. Tor ist der Schalter unter Einstellungen › Datenschutz; er leitet die Verbindungen der Wallet über Tor.';
+      'Die Tor-Adresse funktioniert, solange Tor an ist. Tor ist der Schalter unter Einstellungen › Datenschutz; er leitet die Verbindungen der Wallet über Tor.';
 
   @override
   String get deskSetupSaveFailedTitle => 'Einstellungen nicht gespeichert';
@@ -14496,7 +13770,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskTxNowSenderPosted =>
-      'Signiert und zurückgeschickt. Laut Absender im Netzwerk; abgeschlossen nach der Bestätigung.';
+      'Laut Absender ist diese Zahlung gesendet. Sie wird abgeschlossen, sobald das Netzwerk sie bestätigt.';
 
   @override
   String get deskImpWrongTypePasted =>
@@ -14511,28 +13785,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get pairLead =>
-      'Koppeln Sie Ihre Wallet einmal mit jemandem. Transaktionsdateien und Rechnungen zwischen den beiden Wallets sind dann versiegelt: Nur diese beiden können sie lesen.';
-
-  @override
   String get pairInPerson => 'Persönlich';
 
   @override
   String get pairInPersonHint => 'Ihren Code zeigen und den anderen scannen';
 
   @override
-  String get pairOnline => 'Online';
-
-  @override
-  String get pairOnlineHint =>
-      'Einen Einladungslink senden oder Kopplungswörter vorlesen';
-
-  @override
   String get pairOfflineHint =>
       'Sie sind offline. Einladung und Antwort gehen von Hand.';
-
-  @override
-  String get pairEnter => 'Link oder Wörter eingeben';
 
   @override
   String get pairEnterHint =>
@@ -14549,7 +13809,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairInPersonTitle => 'Persönlich koppeln';
 
   @override
-  String get pairShowMyCode => 'Meinen Code zeigen';
+  String get pairShowMyCode => 'Meine Einladung zeigen';
 
   @override
   String get pairScanTheirs => 'Code scannen';
@@ -14563,7 +13823,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Beide scannen. Die Wortprüfung öffnet sich, sobald beide Codes gelesen sind.';
 
   @override
-  String get pairScanPrompt => 'Richten Sie die Kamera auf den anderen Code';
+  String get pairScanPrompt => 'Scanne ihren QR';
 
   @override
   String get pairSeenAs => 'Die andere Seite sieht Sie als';
@@ -14576,7 +13836,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairCameraDeniedBody =>
-      'Erlauben Sie die Kamera zum Scannen oder verwenden Sie stattdessen Wörter.';
+      'Erlaube die Kamera zum Scannen, oder füge die Einladung ein.';
 
   @override
   String get pairOpenSettings => 'Einstellungen öffnen';
@@ -14635,10 +13895,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairEnterTryAgain => 'Erneut versuchen';
 
   @override
-  String get pairEnterDesktopHint =>
-      'Ein eingefügter Link oder eingetippte Wörter ersetzen den Scan am Telefon.';
-
-  @override
   String get pairCardCopy => 'Meinen Kopplungslink kopieren';
 
   @override
@@ -14658,17 +13914,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pairEnterDesktopPlaceholder =>
       'Einladungslink einfügen oder die fünf Wörter tippen';
-
-  @override
-  String get pairOnlineTitle => 'Online koppeln';
-
-  @override
-  String get pairOnlineLead =>
-      'Senden Sie die Einladung über einen Weg, den Sie mit der Person schon nutzen. Die Kopplung ist fertig, wenn deren Wallet sie öffnet.';
-
-  @override
-  String get pairOnlineLeadByHand =>
-      'Senden Sie die Einladung über einen Weg, den Sie mit der Person schon nutzen. Die Antwort kommt auf demselben Weg zurück: Fügen Sie sie unter Link oder Wörter eingeben ein.';
 
   @override
   String get pairExpiresIn => 'Einladung läuft ab in';
@@ -14710,7 +13955,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairWayWords => 'Wörter';
 
   @override
-  String get pairWayAutomatic => 'Automatisch';
+  String get pairWayAutomatic => 'Gesprochen';
 
   @override
   String get pairWayWordsHint =>
@@ -14782,17 +14027,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String pairInviteMessage(String link) {
-    return 'Einladung zur Kopplung in Epic Cash: $link';
+    return 'Einladung zur Kopplung in BT Wallet: $link';
   }
 
   @override
   String pairReplyMessage(String link) {
-    return 'Meine Antwort zur Epic-Cash-Kopplung: $link';
+    return 'Meine Antwort zur BT-Wallet-Kopplung: $link';
   }
 
   @override
   String pairFinishMessage(String link) {
-    return 'Abschluss unserer Epic-Cash-Kopplung: $link';
+    return 'Abschluss unserer BT-Wallet-Kopplung: $link';
+  }
+
+  @override
+  String pairFinishLinkMessage(String link) {
+    return 'BT-Wallet-Kopplung abschließen: $link';
   }
 
   @override
@@ -14838,6 +14088,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairPasteFinish => 'Abschlusslink einfügen';
 
   @override
+  String get pairPasteLink => 'Link einfügen';
+
+  @override
   String get pairFinishTitle => 'Abschlusslink senden';
 
   @override
@@ -14850,29 +14103,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairFinishThenCheck => 'Prüfen Sie dann gemeinsam die Wörter.';
-
-  @override
-  String get pairClipTitle => 'Kopplungslink gefunden';
-
-  @override
-  String pairClipInvite(String name) {
-    return 'In der Zwischenablage liegt eine Einladung von „$name“. Verwenden?';
-  }
-
-  @override
-  String get pairClipReply =>
-      'In der Zwischenablage liegt eine Antwort auf Ihre Einladung. Verwenden?';
-
-  @override
-  String get pairClipFinish =>
-      'In der Zwischenablage liegt der Abschlusslink Ihrer Kopplung. Verwenden?';
-
-  @override
-  String get pairClipCard =>
-      'In der Zwischenablage liegt ein Kopplungscode. Verwenden?';
-
-  @override
-  String get pairClipUse => 'Verwenden';
 
   @override
   String pairAlreadyPaired(String name) {
@@ -14919,17 +14149,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairCopyInvite => 'Einladung kopieren';
-
-  @override
-  String get pairUseWordsShort => 'Wörter verwenden';
-
-  @override
-  String get pairInviteSentTitle => 'Einladung gesendet';
-
-  @override
-  String pairInviteSentBody(String name) {
-    return 'Die Kopplung ist fertig, wenn die Wallet von $name die Einladung öffnet. Sie können diesen Bildschirm verlassen; die Einladung bleibt unter Kontakte › Offene Einladungen.';
-  }
 
   @override
   String get pairCancelInvite => 'Einladung zurückziehen';
@@ -14983,16 +14202,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairNotNow => 'Nicht jetzt';
 
   @override
-  String pairWaitingTitle(String name) {
-    return 'Warten auf die Wallet von $name…';
-  }
-
-  @override
   String get pairWaitingBody =>
       'Die andere Wallet antwortet, sobald sie geöffnet wird. Sie können diese Seite schließen; die Verifizierung erscheint, wenn die Kopplung fertig ist.';
 
   @override
   String get pairSendByHand => 'Von Hand senden';
+
+  @override
+  String get pairReplyLateTitle => 'Noch nicht gekoppelt?';
+
+  @override
+  String pairReplyLateBody(String name) {
+    return 'Ihre Antwort ging über den Epicbox-Server an $name. Ist deren Wallet geschlossen oder erreicht keinen, senden Sie die Antwort stattdessen im Chat.';
+  }
 
   @override
   String get pairRelayUnreachableTitle => 'Der Server ist nicht erreichbar';
@@ -15038,18 +14260,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String pairExpiredBody(String name) {
-    return 'Bitten Sie $name um eine neue.';
+    return 'Bitte um eine neue.';
   }
 
   @override
-  String get pairUsedTitle => 'Diese Einladung wurde schon verwendet';
+  String get pairUsedTitle => 'Diese Einladung wurde schon benutzt';
 
   @override
   String get pairUsedBody => 'Bitten Sie um eine neue.';
 
   @override
   String pairCancelledTitle(String name) {
-    return '$name hat diese Einladung zurückgezogen';
+    return '$name hat diese Kopplung abgebrochen';
   }
 
   @override
@@ -15082,7 +14304,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noticeUnpaired(String name) {
-    return '$name hat die Kopplung entfernt. Zahlungen darüber kommen nicht mehr an.';
+    return '$name hat die Kopplung entfernt.';
   }
 
   @override
@@ -15102,7 +14324,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get pairNewerTitle => 'Aktualisieren Sie Epic Cash, um dies zu öffnen';
+  String get pairNewerTitle => 'Aktualisieren Sie BT Wallet, um dies zu öffnen';
 
   @override
   String get pairNewerInviteBody =>
@@ -15117,19 +14339,19 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String pairSecondReplyTitle(String name) {
-    return 'Jemand anderes hat ebenfalls auf die Einladung von $name geantwortet. Siehe Offene Einladungen.';
+    return 'Jemand anderes hat deine Einladung ebenfalls beantwortet';
   }
 
   @override
   String get pairAnsweredSameInvite =>
-      'Hat auf dieselbe Einladung geantwortet · nicht gespeichert';
+      'Hat dieselbe Einladung beantwortet · nicht gespeichert';
 
   @override
-  String get sasTitle => 'Prüfwörter vergleichen';
+  String get sasTitle => 'Wörter prüfen';
 
   @override
   String sasLead(String name) {
-    return 'Die Wallet von $name zeigt dieselben vier Prüfwörter. Vergleichen Sie sie am Telefon oder persönlich.';
+    return 'Die Wallet von $name zeigt dieselben vier. Vergleicht sie.';
   }
 
   @override
@@ -15139,7 +14361,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sasLeadRecheck(String name) {
-    return 'Die Wallet von $name zeigt diese unter $name › Wörter prüfen. Vergleichen Sie sie am Telefon oder persönlich.';
+    return 'Die Wallet von $name zeigt diese unter $name › Wörter prüfen. Vergleichen Sie sie am Telefon oder persönlich.';
   }
 
   @override
@@ -15169,7 +14391,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sasNoMatchBody =>
-      'Möglicherweise hat jemand die Einladung unterwegs verändert. Es wird nichts behalten. Koppeln Sie erneut, persönlich oder mit einer neuen Einladung.';
+      'Die Kopplung endet auf beiden Seiten, und nichts, was hindurch gesendet wurde, wird abgeschlossen. Kopple erneut mit einer frischen Einladung.';
 
   @override
   String get sasStopPairing => 'Kopplung abbrechen';
@@ -15387,9 +14609,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get addrDesktopRule => 'Eine Adresse je Typ.';
-
-  @override
   String get pendingTitle => 'Offene Einladungen';
 
   @override
@@ -15434,9 +14653,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pendingShowWords => 'Einladung zeigen';
-
-  @override
-  String get pendingCopyLink => 'Link kopieren';
 
   @override
   String get invSetTitle => 'Rechnungen';
@@ -15554,11 +14770,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reqTlConfirmed => 'Bestätigt';
 
   @override
-  String reqTlWaiting(String time) {
-    return 'Wartet seit $time';
-  }
-
-  @override
   String reqNotPostedTitle(String name) {
     return '$name hat noch nicht veröffentlicht';
   }
@@ -15590,11 +14801,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reqWithdrewBody =>
       'Ihr Geld ist freigegeben. Es wurde nichts bezahlt.';
-
-  @override
-  String reqWithdrewUnpaid(String name) {
-    return '$name hat diese Rechnung zurückgezogen';
-  }
 
   @override
   String reqTwoSame(String name, int count, String amount) {
@@ -15648,9 +14854,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reqNewToHint =>
       'Gekoppelte Kontakte, deren Wallet Rechnungen bezahlt. Alle anderen: Rechnung als Datei speichern.';
-
-  @override
-  String get reqNewSaveFile => 'Als Datei speichern';
 
   @override
   String get reqNewSend => 'Rechnung senden';
@@ -15753,7 +14956,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noticePairingReplied(String name) {
-    return '$name hat Ihre Einladung beantwortet. Verifizieren Sie gemeinsam.';
+    return '$name hat geantwortet. Gemeinsam verifizieren.';
   }
 
   @override
@@ -15763,17 +14966,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noticeRequest(String name, String amount) {
-    return '$name fordert $amount EPIC an. Prüfen Sie es unter Rechnungen.';
+    return '$name fordert $amount EPIC an.';
   }
 
   @override
   String noticeWithdrawal(String amount, String name) {
-    return '$amount EPIC von $name empfangen. Warten auf die Veröffentlichung.';
+    return '$amount EPIC von $name empfangen.';
   }
 
   @override
   String noticeKeysChanged(String name) {
-    return 'Die Schlüssel von $name haben sich geändert. Verifizieren Sie erneut, bevor Sie zahlen.';
+    return 'Die Schlüssel von $name haben sich geändert. Erneut verifizieren.';
   }
 
   @override
@@ -15783,12 +14986,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noticeRelayDown(String name) {
-    return 'Der Epicbox-Server von $name antwortet nicht. Wird erneut versucht.';
+    return 'Der Epicbox-Server von $name antwortet nicht.';
   }
 
   @override
   String noticeWithdrew(String name) {
-    return '$name hat die Rechnung zurückgezogen. Ihr Geld ist freigegeben.';
+    return '$name hat die Rechnung zurückgezogen. Geld freigegeben.';
   }
 
   @override
@@ -15811,24 +15014,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get restoreUseHere => 'Hier verwenden';
 
   @override
-  String restorePairingsOnOtherDevice(int count) {
-    return '$count · auf einem anderen Gerät';
-  }
-
-  @override
-  String get pairInviteSentBodyAnyone =>
-      'Die Kopplung ist fertig, wenn die andere Wallet die Einladung öffnet. Sie können diesen Bildschirm verlassen; die Einladung bleibt unter Kontakte › Offene Einladungen.';
-
-  @override
-  String get pairInvalidLink => 'Das ist kein Kopplungslink';
+  String get pairInvalidLink => 'Keine Kopplungs-Einladung.';
 
   @override
   String get pairInvalidBody =>
-      'Prüfen Sie, ob der ganze Link kopiert wurde, oder bitten Sie um einen neuen.';
+      'Prüfe, ob die ganze Einladung kopiert wurde, oder bitte um eine neue.';
 
   @override
   String get pairWrongNetworkBody =>
-      'Er wurde von einer Wallet im anderen Netzwerk erstellt. Wallets koppeln sich nur im selben Netzwerk.';
+      'Diese Einladung ist für ein anderes Netzwerk.';
 
   @override
   String get pairOwnCode => 'Das ist Ihr eigener Code';
@@ -15890,7 +15084,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sasDialogTitle(String name) {
-    return 'Wörter mit $name prüfen';
+    return 'Wörter prüfen mit $name';
   }
 
   @override
@@ -15967,7 +15161,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noticeTooMany(String name) {
-    return '$name hat zu viele Rechnungen gesendet. Weitere wurden verworfen. Schalten Sie die Rechnungen des Kontakts aus, wenn das weiter passiert.';
+    return '$name hat zu viele Rechnungen gesendet.';
   }
 
   @override
@@ -15980,26 +15174,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noticeView => 'Ansehen';
 
   @override
-  String get restorePairings => 'Kopplungen';
-
-  @override
-  String get pairingDesktopShowCodeLead =>
-      'Lassen Sie diesen Code mit dem Telefon scannen oder lesen Sie die Kopplungswörter vor.';
-
-  @override
-  String get pairingDesktopInviteLead =>
-      'Senden Sie eine Einladung über einen Weg, den Sie mit der Person schon nutzen. Die Kopplung ist fertig, wenn deren Wallet sie öffnet.';
-
-  @override
-  String get pairingInviteOnline => 'Online einladen';
-
-  @override
   String pairSaveContactTitle(String name) {
     return '$name in Ihren Kontakten speichern?';
   }
 
   @override
   String get pairSaveNewContact => 'Als neuen Kontakt speichern';
+
+  @override
+  String pairOtherAddressTitle(String name) {
+    return 'Nicht zu $name hinzugefügt';
+  }
+
+  @override
+  String pairOtherAddressBody(String name) {
+    return '$name hat eine Epicbox-Adresse, die diese Kopplung nicht bestätigen kann.';
+  }
+
+  @override
+  String get pairOtherAddress =>
+      'Dieser Kontakt hat eine Epicbox-Adresse, die diese Kopplung nicht bestätigen kann.';
 
   @override
   String pairAddToNamed(String name) {
@@ -16039,9 +15233,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairNotInContacts => 'Nicht in den Kontakten';
 
   @override
-  String get pairAddToContacts => 'Zu Kontakten hinzufügen';
-
-  @override
   String get helpPairingSection => 'Kopplung';
 
   @override
@@ -16057,7 +15248,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairWhatP1 =>
-      'Die Kopplung verbindet zwei Wallets einmalig: persönlich, indem beide den Code des anderen scannen, oder online mit einem Einladungslink oder fünf Kopplungswörtern. Jede Wallet behält einen Schlüssel nur für diesen einen Kontakt; nichts davon wird mit dem Epicbox-Server geteilt.';
+      'Koppeln verbindet zwei Wallets einmal: mit einer Anfrage an einen Kontakt, dem du über Epicbox gezahlt hast, oder mit deiner Einladung, als QR gescannt oder als Link geöffnet. Jede Wallet behält einen Schlüssel nur für diesen einen Kontakt; mit niemandem sonst wird etwas geteilt.';
 
   @override
   String get helpPairWhatP2 =>
@@ -16069,15 +15260,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpPairWhatStep2 =>
-      'Wählen Sie einen Weg: Gesprochen, Einladung per Nachricht oder Persönlich.';
+      'Kopple mit einem Kontakt, oder zeige deine Einladung und lass sie scannen.';
 
   @override
   String get helpPairWhatStep3 =>
-      'Verifizieren Sie gemeinsam und tippen Sie dann **Sie stimmen überein**.';
+      'Prüft die Wörter gemeinsam (nach einer Anfrage nicht nötig), dann **Sie stimmen überein**.';
 
   @override
   String get helpPairWhatP3 =>
-      'Kopplung braucht Epic Cash auf beiden Seiten. Ein nicht gekoppelter Kontakt bekommt weiterhin gewöhnliche Transaktionsdateien und Epicbox-Zahlungen.';
+      'Kopplung braucht BT Wallet auf beiden Seiten. Ein nicht gekoppelter Kontakt bekommt weiterhin gewöhnliche Transaktionsdateien und Epicbox-Zahlungen.';
 
   @override
   String get helpPairWhyTitle => 'Warum verifizieren';
@@ -16180,45 +15371,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Geben Sie den Namen ein, den die andere Seite sieht; dann erscheint hier Ihr Code.';
 
   @override
-  String get pairYourNamePlaceholder => 'Ihr Name';
-
-  @override
   String get deskConPickForPairing =>
       'Die Kopplung kommt zu dem Kontakt, den Sie wählen.';
-
-  @override
-  String txDetailsAcceptedAgoMinutes(int minutes) {
-    String _temp0 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: 'Vor $minutes Minuten angenommen.',
-      one: 'Vor 1 Minute angenommen.',
-      zero: 'Gerade eben angenommen.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String txDetailsAcceptedAgoHours(int hours) {
-    String _temp0 = intl.Intl.pluralLogic(
-      hours,
-      locale: localeName,
-      other: 'Vor $hours Stunden angenommen.',
-      one: 'Vor 1 Stunde angenommen.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String txDetailsAcceptedAgoDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'Vor $days Tagen angenommen.',
-      one: 'Vor 1 Tag angenommen.',
-    );
-    return '$_temp0';
-  }
 
   @override
   String txDetailsCancelHold(int minutes) {
@@ -16231,10 +15385,6 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get txDetailsCancelOffered =>
-      'Nur stornieren, wenn sie nie eintrifft: die Wallet prüft zuerst das Netzwerk.';
 
   @override
   String get txDetailsCancelWhileReported =>
@@ -16379,7 +15529,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactsImportNewer =>
-      'Diese Datei stammt von einer neueren Version von Epic Cash. Aktualisieren Sie, um sie zu importieren.';
+      'Diese Datei stammt von einer neueren Version von BT Wallet. Aktualisieren Sie, um sie zu importieren.';
 
   @override
   String get contactsImportEmpty => 'Die Datei enthält keine Kontakte.';
@@ -16410,14 +15560,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get expPairingOffBody =>
-      'Einschalten unter Einstellungen › Erweitert.';
+      'Einschalten unter Einstellungen › Erweitert.';
 
   @override
   String get expInvoicesOffTitle => 'Rechnungen sind experimentell';
 
   @override
   String get expInvoicesOffBody =>
-      'Einschalten unter Einstellungen › Erweitert.';
+      'Einschalten unter Einstellungen › Erweitert.';
 
   @override
   String get expOpenAdvanced => 'Erweitert öffnen';
@@ -16644,13 +15794,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetRescanStartHeading => 'Wo beginnen';
 
   @override
-  String get deskSetRescanRecent => 'Letzte Blöcke';
-
-  @override
-  String get deskSetRescanRecentHint =>
-      'Ab 100 Blöcken vor dem letzten gescannten. Reicht nach einer fehlgeschlagenen Zahlung oder einem Guthaben, das falsch aussieht.';
-
-  @override
   String get deskSetRescanFromHeight => 'Ab einer Blockhöhe';
 
   @override
@@ -16700,19 +15843,18 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deskOvRestoredImportTitle =>
-      'Verlauf und Einstellungen zurückholen?';
+  String get deskOvRestoredImportTitle => 'Ihre Wallet ist wiederhergestellt';
 
   @override
   String get deskOvRestoredImportBody =>
-      'Die Wiederherstellungsphrase hat das Guthaben zurückgeholt. Eine aus dieser Wallet exportierte Wallet-Datendatei bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen zurück: die Datei, die außerhalb des alten Computers gespeichert wurde.';
+      'Das Guthaben ist zurück. Eine Wallet-Datendatei dieser Wallet bringt Verlauf, Kontakte, Rechnungen und Einstellungen zurück.';
 
   @override
   String get deskOvRestoredImportButton => 'Wallet-Daten importieren';
 
   @override
   String get deskOvRestoredImportLater =>
-      'Später unter Einstellungen › Diese Wallet › Wallet-Daten.';
+      'Später unter Einstellungen › Wallet › Sicherung.';
 
   @override
   String get deskOnbForgotNoCheck =>
@@ -16829,7 +15971,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get reqQrOpenNote =>
-      '24 h offen unter Rechnungen › Gesendet, dann läuft sie ab.';
+      '24 h offen unter Rechnungen › Gesendet, dann läuft sie ab.';
 
   @override
   String get reqQrWrongReply =>
@@ -16974,15 +16116,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupSettingsKeepMine => 'Meine behalten';
 
   @override
-  String get backupFromOtherWallet =>
-      'Diese Datei gehört zu einer anderen Wallet. Nur die aus derselben Wiederherstellungsphrase wiederhergestellte Wallet kann sie öffnen.';
-
-  @override
   String get deskEpicboxBlockedWord => 'Blockiert';
 
   @override
   String deskEpicboxBlockedText(String host) {
     return 'Dieses Netzwerk blockiert $host. Wählen Sie einen anderen Epicbox-Server oder ein privates DNS.';
+  }
+
+  @override
+  String deskEpicboxBlockedShort(String host) {
+    return 'Dieses Netzwerk blockiert $host. Anderen Server oder privates DNS nutzen.';
   }
 
   @override
@@ -16995,12 +16138,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSlotHelp => 'Hilfe';
-
-  @override
-  String get deskSlotOffline => 'Offline';
-
-  @override
-  String get deskSlotOfflineDetail => 'nichts wird gesendet oder empfangen';
 
   @override
   String get deskSlotScanning => 'Chain wird durchsucht';
@@ -17045,9 +16182,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSlotNodeSyncing => 'Lokaler Node synchronisiert';
-
-  @override
-  String get deskSlotOpenAdvanced => 'Erweiterte Einstellungen öffnen';
 
   @override
   String get deskSlotOpenRecheck => '„Guthaben neu prüfen“ öffnen';
@@ -17145,53 +16279,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskBarBuildCopied => 'Build-Info kopiert';
 
   @override
-  String deskBarBuildTip(String version, String commit) {
-    return 'Version $version, Commit $commit. Ein Klick kopiert die Build-Info.';
-  }
-
-  @override
-  String deskBarBuildTipRebuild(String version, String rebuild, String commit) {
-    return 'Version $version, Neubau $rebuild, Commit $commit. Ein Klick kopiert die Build-Info.';
-  }
-
-  @override
-  String deskBarBuildTipDev(String version) {
-    return 'Version $version. Ein Entwicklungs-Build. Ein Klick kopiert die Build-Info.';
-  }
-
-  @override
   String get deskBarKeyMenu => 'App-Menü öffnen';
 
   @override
   String get txDetailsCancelRequestBody =>
-      'Die andere Seite hält Ihre signierte Zahlung und könnte sie noch senden, bis diese Coins wieder ausgegeben sind. Stornieren gibt Ihre Coins hier frei.';
+      'Die andere Seite kann diese Zahlung noch abschließen.';
 
   @override
-  String get cancelMoreInHelp => 'Mehr in der Hilfe';
+  String get txDetailsCancelNotPostedBody =>
+      'Diese Zahlung könnte später noch durchgehen.';
 
   @override
-  String get cancelNoteSendWaiting =>
-      'Noch nicht ins Netzwerk gestellt: Stornieren gibt die Coins frei.';
-
-  @override
-  String get cancelNoteNotPosted =>
-      'Noch nicht im Netzwerk: Stornieren gibt die Coins nach einer Netzwerkprüfung frei.';
-
-  @override
-  String get cancelNoteDirectFailed =>
-      'Beim Empfänger ist nichts angekommen: Stornieren gibt die Coins frei.';
-
-  @override
-  String get cancelNoteRequestPaid =>
-      'Die andere Seite hält Ihre signierte Zahlung und könnte sie noch senden. Stornieren gibt Ihre Coins hier frei.';
-
-  @override
-  String get cancelNoteRequestWithdraw =>
-      'Nichts wurde bezahlt: Zurückziehen bewegt keine Coins.';
+  String get cancelMoreInHelp => 'So funktioniert Stornieren';
 
   @override
   String deskTxCancelNotPostedBody(String amount, String who) {
-    return '$amount EPIC an $who. Beide Wallets haben signiert, aber das Netzwerk hat die Zahlung nicht angenommen. Die Wallet fragt zuerst den Node und lehnt ab, wenn das Netzwerk sie hat; sonst kehrt der gesperrte Betrag ins Guthaben zurück.';
+    return '$amount EPIC an $who. Diese Zahlung könnte später noch durchgehen.';
   }
 
   @override
@@ -17348,7 +16451,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOwnDlgPlainText =>
-      'In Ordnung in einem Netz, das nur Sie nutzen. Sonst erreichen Sie den Node über ein VPN, über https, oder nutzen die Wallet auf dem Computer des Nodes.';
+      'In einem gemeinsam genutzten Netz erreichen Sie den Node über ein VPN oder https, oder nutzen die Wallet auf dem Computer des Nodes.';
 
   @override
   String get deskOwnDlgPlainAgain => 'Für diesen Node nicht mehr zeigen';
@@ -17529,17 +16632,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ihre Wallet sendet die Zahlung direkt an die Wallet der Gegenseite, über das Internet. Die Coins werden gesperrt.';
 
   @override
-  String get advNetworkHintNoTor =>
-      'Wie die Wallet das Netzwerk erreicht. Standard verbindet direkt. Offline bleibt auf diesem Smartphone und Ihrem lokalen Netzwerk: QR-Zahlung und Dateiübertragung funktionieren weiter über den verwendeten Node; mit einem Node in Ihrem Netzwerk können Sie außerdem an lokale Adressen zahlen, und das Guthaben wird aktualisiert.';
-
-  @override
-  String get advModeStandardLineNoTor => 'Verbindet direkt.';
-
-  @override
-  String get advOfflineNoteNoTor =>
-      'Offline pausiert Epicbox und Statusprüfungen. QR-Zahlung und Dateiübertragung funktionieren weiter: Beide nutzen den verwendeten Node, um die Chain zu lesen und zu senden, auch einen öffentlichen. Mit einem Node in Ihrem lokalen Netzwerk funktionieren außerdem „Guthaben neu prüfen“ und Link-Zahlungen an lokale Adressen. Die Peers des Nodes sind eine Einstellung des Nodes.';
-
-  @override
   String txLinkHttpHintNoTor(String port) {
     return 'Link · HTTP zahlt direkt an eine Wallet unter einer Web-Adresse (http://host:$port) und gibt diesem Telefon eine Adresse, an die Wallets im selben WLAN zahlen können. Beide Wallets müssen geöffnet sein. Es ist unterwegs nicht verschlüsselt und aus dem Internet oder über Mobilfunk nicht erreichbar. Fügt Link · HTTP zu Senden und Empfangen hinzu.';
   }
@@ -17562,16 +16654,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskNoTorSetTxDirectHint(String port) {
-    return 'Zahlen und bezahlt werden direkt von Wallet zu Wallet unter einer Web-Adresse (http://host:$port), ohne Server dazwischen. Funktioniert nur, solange beide Wallets geöffnet sind. Fügt Link · HTTP zu Senden und seine Adresse zu Empfangen hinzu.';
+    return 'Zahlen und bezahlt werden direkt von Wallet zu Wallet unter einer Web-Adresse (http://host:$port), ohne Server dazwischen. Funktioniert nur, solange beide Wallets geöffnet sind. Fügt Link · HTTP zu Senden und seine Adresse zu Empfangen hinzu. Alle Wallets.';
   }
-
-  @override
-  String get deskNoTorAdvNetworkHint =>
-      'Wie die Wallet das Netzwerk erreicht. Standard verbindet direkt. Offline bleibt auf diesem Computer und Ihrem lokalen Netzwerk: Die Dateiübertragung funktioniert weiter über den verwendeten Node; mit einem Node hier oder in Ihrem Netzwerk können Sie außerdem an lokale Adressen zahlen und über Link empfangen, und das Guthaben wird aktualisiert. Der integrierte Node läuft weiter, seine Peers sind eine Einstellung des Nodes.';
-
-  @override
-  String get deskNoTorAdvOfflineNote =>
-      'Epicbox und Statusprüfungen pausieren. Die Dateiübertragung funktioniert weiter über den verwendeten Node, auch einen öffentlichen. Mit einem Node auf diesem Computer oder in Ihrem Netzwerk funktionieren außerdem „Guthaben neu prüfen“ und Link-Zahlungen an lokale Adressen.';
 
   @override
   String get deskNoTorTxDetailsFromBad =>
@@ -17640,94 +16724,20 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get connServers => 'Verbindungsserver';
-
-  @override
-  String get connServersHint =>
-      'Hier finden sich zwei Wallets, wenn sie sich verbinden. Die andere Wallet muss mindestens einen davon ebenfalls nutzen.';
-
-  @override
-  String get connServersNote => 'Bis zu 3 wählen.';
-
-  @override
-  String connServersDefaults(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n Server',
-      one: '$n Server',
-    );
-    return '$_temp0 · Standard';
-  }
-
-  @override
-  String connServersChanged(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n Server',
-      one: '$n Server',
-    );
-    return '$_temp0 · Geändert';
-  }
-
-  @override
-  String connServersDown(int down, int n) {
-    return '$down von $n antworten nicht. Das Verbinden funktioniert weiter über die anderen.';
-  }
-
-  @override
-  String get connServersAllDown =>
-      'Kein Verbindungsserver antwortet. Nutzen Sie „Per Nachricht“ oder „Persönlich“.';
-
-  @override
-  String get connServersEpicboxOff =>
-      'Pausiert, solange Epicbox aus ist. „Per Nachricht“ und „Persönlich“ funktionieren weiterhin.';
-
-  @override
-  String get connServersOffline =>
-      'Pausiert, solange Offline eingeschaltet ist.';
-
-  @override
-  String connServersNonDefault(String host) {
-    return '$host ist kein Standard. Wallets, die ihn ebenfalls nutzen, finden Sie dort.';
-  }
-
-  @override
-  String get connServersInfo1 =>
-      'Wenn sich zwei Wallets zum ersten Mal verbinden, sucht jede die andere auf den Servern, die hier gewählt sind. Beide müssen mindestens einen gemeinsam haben, sonst treffen sie sich nie.';
-
-  @override
-  String get connServersInfo2 =>
-      'Die Standardserver kennt jede Epic-Cash-Wallet. Behalten Sie sie, außer einer ist in diesem Netzwerk gesperrt.';
-
-  @override
-  String get connServersInfo3 =>
-      '„Per Nachricht“ und „Persönlich“ brauchen sie nicht, ebenso wenig alles nach dem Verbinden: Das läuft über den eigenen Epicbox-Server dieser Wallet.';
-
-  @override
-  String get connServersInfo4 =>
-      'Jeder gewählte Server sieht, dass ein Verbinden begonnen wurde, nie mit wem.';
-
-  @override
-  String get connServersInfoTor =>
-      'Mit eingeschaltetem Tor werden die Server über Tor erreicht.';
-
-  @override
-  String get txSentFromOtherWallet => 'Von einer anderen Wallet gesendet';
+  String get txSentFromOtherWallet => 'Von einem anderen Gerät gesendet';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return 'Von einer anderen Wallet gesendet, $amount';
+    return 'Von einem anderen Gerät gesendet, $amount';
   }
 
   @override
   String get txDetailsOtherWallet =>
-      'Der Node zeigt diese Coins als ausgegeben, und diese Wallet hat sie nicht ausgegeben: Wahrscheinlich war es eine andere Wallet mit Ihrer Wiederherstellungsphrase. Diese Wallet zeigt den Betrag, der abgeflossen ist, nicht den Empfänger und nicht die Gebühr.';
+      'Von einem anderen Gerät mit der Wiederherstellungsphrase dieser Wallet gesendet. Nur der Betrag ist bekannt.';
 
   @override
   String get txSentFromOtherWalletUnverified =>
-      'Von einer anderen Wallet gesendet · ungeprüft';
+      'Von einem anderen Gerät gesendet · ungeprüft';
 
   @override
   String get txDetailsUnverified =>
@@ -17737,23 +16747,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get txDetailsNotKnown => 'Nicht bekannt';
 
   @override
-  String get txReceivedByOtherWallet => 'Von einer anderen Wallet empfangen';
+  String get txReceivedByOtherWallet => 'Von einem anderen Gerät empfangen';
 
   @override
   String txSpokenReceivedByOtherWallet(String amount) {
-    return 'Von einer anderen Wallet empfangen, $amount';
+    return 'Von einem anderen Gerät empfangen, $amount';
   }
 
   @override
   String get txDetailsOtherWalletIn =>
-      'Eine andere Wallet mit Ihrer Wiederherstellungsphrase hat diese Coins empfangen. Diese Wallet zeigt den Betrag, nicht den Absender.';
+      'Von einem anderen Gerät mit der Wiederherstellungsphrase dieser Wallet empfangen. Nur der Betrag ist bekannt.';
 
   @override
   String get expLinkedDevices => 'Verknüpfte Geräte';
 
   @override
   String get expLinkedDevicesHint =>
-      'Diese Wallet auf zwei Geräten nutzen: diesem und einem verknüpften Gerät. Jedes meldet dem anderen seine Zahlungen, so bleiben Münzen, die eines gerade ausgibt, auf dem anderen zurückgehalten, und seine Zahlungen erscheinen im Verlauf des anderen. Die Verknüpfung schützt das Geteilte, nicht das Geld: Jedes Gerät mit der Wiederherstellungsphrase kann ausgeben. Experimentell: Es kann sich noch ändern.';
+      'Diese Wallet auf zwei Geräten: Jedes zeigt die Zahlungen des anderen und hält die Münzen zurück, die das andere gerade ausgibt. Experimentell.';
 
   @override
   String get devicesThisPhone => 'Telefon';
@@ -17815,24 +16825,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String devicesServerCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Server',
-      one: '$count Server',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get devicesThisDevice => 'Dieses Gerät';
 
   @override
   String get devicesOthers => 'Verknüpftes Gerät';
 
   @override
-  String get devicesEmpty => 'Noch kein Gerät verknüpft.';
+  String get devicesEmpty =>
+      'Diese Wallet auf dem anderen Gerät wiederherstellen, dann die beiden hier verknüpfen.';
 
   @override
   String get devicesLink => 'Gerät verknüpfen';
@@ -17841,31 +16841,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesServers => 'Server';
 
   @override
-  String get devicesServersNote =>
-      'Meldungen zwischen den beiden Geräten laufen über jeden gewählten Server.';
-
-  @override
-  String devicesServersWaiting(String name) {
-    return 'Warten, bis $name die neuen Server annimmt.';
-  }
-
-  @override
-  String devicesProposal(String name, String servers) {
-    return '$name schlägt diese Server vor: $servers.';
-  }
-
-  @override
-  String get devicesAccept => 'Annehmen';
-
-  @override
-  String get devicesNotNow => 'Nicht jetzt';
-
-  @override
   String get devicesPause => 'Abgleich pausieren';
 
   @override
   String get devicesPauseHint =>
-      'Während der Pause liest und sendet dieses Gerät keine Meldungen; sie warten bis zu 7 Tage auf den Servern. Offline pausiert ebenfalls.';
+      'Während der Pause warten Meldungen bis zu 7 Tage auf den Servern. „Nur Node“ und „Notaus“ pausieren ebenfalls.';
 
   @override
   String get devicesHeld => 'Zurückgehaltene Münzen';
@@ -17905,7 +16885,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return '$name erhält und sendet keine Meldungen mehr, und Münzen, die es hier zurückhält, werden freigegeben. Das schützt das Geld nicht: Ein Gerät mit der Wiederherstellungsphrase kann es immer ausgeben. Falls $name in fremden Händen sein könnte, das Guthaben auf eine Wallet mit neuer Wiederherstellungsphrase verschieben.';
+    return '$name erhält keine Meldungen dieser Wallet mehr; Münzen, die es hier zurückhält, werden freigegeben. Mit der Wiederherstellungsphrase kann es weiterhin ausgeben: Könnte es in fremden Händen sein, das Guthaben in eine neue Wallet verschieben.';
   }
 
   @override
@@ -17915,7 +16895,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return '$name hat dieses Gerät aus der Verknüpfung entfernt.';
+    return '$name hat dieses Gerät entfernt.';
   }
 
   @override
@@ -17932,34 +16912,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get linkLead =>
-      'Beide Geräte müssen diese Wallet enthalten. Eines zeigt einen Code, das andere scannt ihn oder fügt ihn ein.';
+      'Für diese Wallet auf dem anderen Gerät. Dort zuerst aus der Wiederherstellungsphrase wiederherstellen.';
 
   @override
-  String get linkShow => 'Code zeigen';
+  String get linkShow => 'QR zeigen';
 
   @override
-  String get linkScan => 'Code scannen';
+  String get linkScan => 'QR scannen';
 
   @override
-  String get linkPaste => 'Code einfügen';
+  String get linkPaste => 'Einladung einfügen';
 
   @override
-  String get linkShowLead =>
-      'Auf dem anderen Gerät „Gerät verknüpfen“ öffnen und diesen Code scannen oder kopieren und dort einfügen.';
+  String get linkCopy => 'Einladung kopieren';
 
   @override
-  String get linkCopy => 'Code kopieren';
-
-  @override
-  String get linkCopied => 'Code kopiert.';
+  String get linkCopied => 'Einladung kopiert.';
 
   @override
   String linkExpires(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Der Code gilt $count Min.',
-      one: 'Der Code gilt $count Min.',
+      other: 'Die Einladung gilt noch $count Min.',
+      one: 'Die Einladung gilt noch $count Min.',
     );
     return '$_temp0';
   }
@@ -17973,76 +16949,52 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get linkPasteLabel => 'Code zum Verknüpfen';
+  String get linkPasteLabel => 'Einladung';
 
   @override
   String get linkGo => 'Verknüpfen';
 
   @override
-  String get linkCheckTitle => 'Bilder prüfen';
-
-  @override
-  String linkCheckLead(String name) {
-    return '$name zeigt ebenfalls vier Bilder. Nur verknüpfen, wenn sie gleich sind und in derselben Reihenfolge stehen.';
-  }
-
-  @override
   String get linkPicturesLabel => 'Die vier Bilder';
-
-  @override
-  String linkWaitingCheck(String name) {
-    return 'Warten, bis $name die Bilder prüft.';
-  }
 
   @override
   String get linkDoneTitle => 'Verknüpft';
 
   @override
   String linkDone(String name) {
-    return '$name ist verknüpft. Eine Zahlung eines der beiden Geräte erscheint auf beiden, und ihre Münzen werden auf dem anderen zurückgehalten.';
+    return 'Mit $name verknüpft.';
   }
 
   @override
   String get linkFailedTitle => 'Nicht verknüpft';
 
   @override
-  String get linkFailInvalid =>
-      'Das ist kein Code zum Verknüpfen, oder er ist beschädigt.';
+  String get linkFailInvalid => 'Keine Geräte-Einladung.';
 
   @override
   String get linkFailExpired =>
-      'Der Code ist abgelaufen. Einen neuen erstellen.';
+      'Die Einladung ist abgelaufen. Eine neue machen.';
 
   @override
-  String get linkFailNotFound =>
-      'Dieser Code wurde schon benutzt oder abgebrochen.';
+  String get linkFailNotFound => 'Diese Einladung wurde schon verwendet.';
 
   @override
   String get linkFailOwn =>
-      'Dieser Code stammt von diesem Gerät. Ihn auf dem anderen scannen.';
+      'Diese Einladung ist von diesem Gerät. Auf dem anderen scannen.';
 
   @override
-  String get linkFailOtherWallet => 'Dieses Gerät enthält eine andere Wallet.';
+  String get linkFailOtherWallet =>
+      'Dieses Gerät enthält eine andere Wallet. Verknüpfen braucht dieselbe Wiederherstellungsphrase.';
 
   @override
   String get linkFailOtherWalletCode =>
-      'Dieser Code stammt von einer anderen Wallet.';
+      'Diese Einladung ist von einer anderen Wallet. Verknüpfen braucht dieselbe Wiederherstellungsphrase.';
 
   @override
-  String get linkFailMismatch =>
-      'Die Bilder unterscheiden sich, daher wurden die Geräte nicht verknüpft.';
+  String get linkFailTooMany => 'Es ist schon ein Gerät verknüpft.';
 
   @override
-  String get linkFailCancelled =>
-      'Das andere Gerät hat abgebrochen oder die Bilder nicht rechtzeitig geprüft.';
-
-  @override
-  String get linkFailTooMany =>
-      'Es ist schon ein Gerät verknüpft. Zum Verknüpfen eines anderen zuerst dieses entfernen.';
-
-  @override
-  String get linkFailUnreachable =>
-      'Kein Server hat geantwortet. Später erneut versuchen.';
+  String get linkFailUnreachable => 'Das andere Gerät war nicht erreichbar.';
 
   @override
   String get linkTryAgain => 'Erneut versuchen';
@@ -18066,12 +17018,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC sind durch eine Zahlung von $name zurückgehalten.';
+    return '$amount EPIC sind durch eine Zahlung von „$name“ zurückgehalten.';
   }
 
   @override
   String get offerLinkRestore =>
-      'Diese Wallet auch auf einem anderen Gerät? Verknüpfen, um den Verlauf zu teilen und die Zahlungen des anderen zu sehen.';
+      'Diese Wallet auch auf einem anderen Gerät? Verknüpfen, um die Zahlungen des anderen zu sehen.';
 
   @override
   String get offerLinkOtherWallet =>
@@ -18081,33 +17033,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String devicesReleasedRow(String name) {
     return 'Hier freigegeben · $name sendet sie womöglich noch';
   }
-
-  @override
-  String get deskDevServersNote => 'Wählen Sie bis zu 2.';
-
-  @override
-  String get deskDevServersCancel => 'Änderung abbrechen';
-
-  @override
-  String deskDevServersDown(int down, int n) {
-    return '$down von $n antwortet nicht. Meldungen laufen über den anderen.';
-  }
-
-  @override
-  String get deskDevServersAllDown =>
-      'Kein Server antwortet. Meldungen warten und gehen weiter, sobald einer wieder erreichbar ist.';
-
-  @override
-  String get deskDevServersInfo1 =>
-      'Die beiden verknüpften Geräte schicken sich Meldungen über diese Server. Jede Meldung geht an alle gewählten Server, ein ausgefallener Server ändert also nichts.';
-
-  @override
-  String get deskDevServersInfo2 =>
-      'Eine Änderung wird zuerst an das andere Gerät gesendet und gilt erst, wenn dieses sie angenommen hat. Bis dahin bleiben die bisherigen Server in Gebrauch und werden danach noch 7 Tage gelesen.';
-
-  @override
-  String get deskDevServersInfo3 =>
-      'Die Server sehen, dass zwei Geräte Meldungen austauschen und wann, und ohne Tor auch von welchen Adressen; nie den Inhalt. Bei zwei Servern sehen zwei Betreiber das.';
 
   @override
   String get deskDevPausedOffline =>
@@ -18120,9 +17045,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String deskDevHeldAmount(String amount) {
     return '$amount EPIC';
   }
-
-  @override
-  String get deskDevHeldNone => 'Keine Münzen zurückgehalten.';
 
   @override
   String get deskDevRenameThis => 'Diesen Computer umbenennen';
@@ -18144,11 +17066,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskDevTheOther => 'Das andere Gerät';
-
-  @override
-  String deskDevServersLine(String servers) {
-    return 'Server: $servers';
-  }
 
   @override
   String get deskDevOfferReceived =>
@@ -18230,7 +17147,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get syncHelpStep4 =>
-      'Die Blockchain bestätigt. Sie entscheidet über den endgültigen Stand.';
+      'Die Chain bestätigt. Sie entscheidet über den endgültigen Stand.';
 
   @override
   String get syncHelpDiagram =>
@@ -18250,9 +17167,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get syncHelpNotChecked => 'Nicht geprüft';
-
-  @override
-  String get deskSetAdvBalance => 'Guthaben';
 
   @override
   String get deskSetAdvConfirmations => 'Bestätigungen';
@@ -18289,7 +17203,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetAdvConfirmationsLowNote =>
-      'Weniger Bestätigungen sind schneller, schützen aber weniger vor einer Reorganisation der Blockchain.';
+      'Weniger Bestätigungen sind schneller, aber weniger sicher.';
 
   @override
   String get deskSetAdvConfirmationsNotSaved => 'Bestätigungen nicht geändert';
@@ -18300,7 +17214,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deskAppFirstScanProgress(int percent) {
-    return 'Blockchain wird gescannt · $percent %';
+    return 'Blockchain wird gescannt · $percent %';
   }
 
   @override
@@ -18370,9 +17284,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get slSwitchFirst => 'Erst wechseln';
 
   @override
-  String get netStatusPausedOffline => 'Pausiert · Offline';
-
-  @override
   String get contactPaymentsNone => 'Noch keine Zahlungen mit diesem Kontakt.';
 
   @override
@@ -18438,10 +17349,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskActNoneUnderFilter => 'Nichts unter diesem Filter';
 
   @override
-  String get deskRecvHttpIntroInternet =>
-      'Für Wallets im Internet, solange diese Wallet geöffnet ist.';
-
-  @override
   String get deskKitMethodConnected => 'Verbunden';
 
   @override
@@ -18470,26 +17377,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get netStatusTurnOnHint =>
-      'Aus. Einschalten unter Einstellungen › Transaktionen.';
+      'Aus. Einschalten unter Einstellungen › Transaktionen.';
 
   @override
   String get netStatusTurnOnHintPrivacy =>
-      'Aus. Einschalten unter Einstellungen › Datenschutz & Netzwerk.';
+      'Aus. Einschalten unter Einstellungen › Datenschutz & Netzwerk.';
+
+  @override
+  String get netStatusTurnOnHintNet =>
+      'Aus. Einschalten unter Einstellungen › Netzwerk & Datenschutz.';
 
   @override
   String get deskBarTurnOnHint =>
-      'Aus. Einschalten unter Einstellungen › Transaktionen.';
+      'Aus. Einschalten unter Einstellungen › Transaktionen.';
 
   @override
   String get deskErrMacKeychain =>
-      'macOS hat der App nicht erlaubt, ihre gespeicherten Daten im Schlüsselbund zu lesen. Beenden Sie Epic Cash Desktop und öffnen Sie es erneut; wenn macOS fragt, geben Sie Ihr Mac-Anmeldepasswort ein und wählen Sie „Immer erlauben“.';
+      'macOS hat der App nicht erlaubt, ihre gespeicherten Daten im Schlüsselbund zu lesen. Beenden Sie BT Wallet und öffnen Sie es erneut; wenn macOS fragt, geben Sie Ihr Mac-Anmeldepasswort ein und wählen Sie „Immer erlauben“.';
 
   @override
   String get deskUpdOpenDmg => 'Disk-Image öffnen';
 
   @override
   String get deskUpdDmgHint =>
-      'Die App schließt sich und das Disk-Image öffnet sich: Ziehen Sie Epic Cash Desktop in „Programme“, ersetzen Sie die alte App und öffnen Sie sie dann.';
+      'Die App schließt sich und das Disk-Image öffnet sich: Ziehen Sie BT Wallet in „Programme“ und ersetzen Sie die alte App. Legen Sie Epic Cash Desktop, falls vorhanden, in den Papierkorb.';
 
   @override
   String get balanceSheetTitle => 'Guthaben';
@@ -18638,21 +17549,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es kann ein Gerät verknüpft sein. Zum Verknüpfen eines anderen zuerst dieses entfernen.';
 
   @override
-  String devicesRelayAsk(String relay, String next) {
-    return 'Beide Geräte nutzen $relay. Auf diesem Gerät $next nutzen?';
-  }
-
-  @override
-  String get devicesRelayUse => 'Nutzen';
-
-  @override
-  String get devicesRelayKeep => 'Beibehalten';
-
-  @override
-  String get devicesRelayWhy =>
-      'Auf einem Epicbox-Server beantworten beide Geräte dieselben Zahlungen. Auf verschiedenen Servern beantwortet jedes die Zahlungen an seine eigene Adresse.';
-
-  @override
   String txReceivedOnDevice(String device) {
     return 'Empfangen auf $device';
   }
@@ -18726,4 +17622,3115 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetLnodePortsNotSaved => 'Ports nicht gespeichert';
+
+  @override
+  String get deskKitInfoLabel => 'Weitere Informationen';
+
+  @override
+  String get advModeNodeOnly => 'Nur Node';
+
+  @override
+  String get advModeKillSwitch => 'Notaus';
+
+  @override
+  String get advModeStandardHint =>
+      'Verbindet sich direkt. Schalten Sie Tor unter Datenschutz & Netzwerk ein, um die IP-Adresse zu verbergen.';
+
+  @override
+  String get advModeStandardHintHere =>
+      'Verbindet sich direkt. Schalten Sie Tor weiter unten ein, um die IP-Adresse zu verbergen.';
+
+  @override
+  String get advModeStandardHintNoTor =>
+      'Verbindet sich direkt mit dem Node und den Diensten, die Sie nutzen.';
+
+  @override
+  String get advModeTorOnlyHint =>
+      'Alles läuft über Tor. Nichts verbindet sich, bis Tor bereit ist.';
+
+  @override
+  String get advModeNodeOnlyHint =>
+      'Nur der verwendete Node verbindet sich. Direkt · QR und Direkt · Datei funktionieren.';
+
+  @override
+  String get advModeKillSwitchHint =>
+      'Nichts verbindet sich. Die Wallet arbeitet offline mit dem zuletzt bekannten Guthaben, Zahlungen laufen per Datei oder QR-Code.';
+
+  @override
+  String advModeConfirmTitle(String mode) {
+    return 'Zu „$mode“ wechseln?';
+  }
+
+  @override
+  String advModeConfirmBody(int count, String mode) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Zahlungen warten über Epicbox oder Link auf den Empfänger. Sie pausieren und laufen weiter, wenn Sie „$mode“ verlassen. Nichts wird abgebrochen.',
+      one:
+          '1 Zahlung wartet über Epicbox oder Link auf den Empfänger. Sie pausiert und läuft weiter, wenn Sie „$mode“ verlassen. Nichts wird abgebrochen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get advModeConfirmSwitch => 'Wechseln';
+
+  @override
+  String netMarkSemantics(String mode) {
+    return 'Netzwerkmodus: $mode. Öffnet den Bereich Netzwerk.';
+  }
+
+  @override
+  String netMarkSemanticsDesk(String mode) {
+    return 'Netzwerkmodus: $mode. Zeigt, was er bewirkt.';
+  }
+
+  @override
+  String get netMarkLineTorOnly => 'Jede Verbindung läuft über Tor.';
+
+  @override
+  String get netMarkLineTorWaiting =>
+      'Wartet auf Tor. Nichts verbindet sich, bis es bereit ist.';
+
+  @override
+  String get netMarkLineNodeOnly =>
+      'Nur der verwendete Node. Epicbox, Link, Updates und Kurs sind aus.';
+
+  @override
+  String get netMarkLineKillSwitch =>
+      'Nichts verbindet sich. Guthaben und Verlauf sind, wie zuletzt gesehen.';
+
+  @override
+  String get netMarkChange => 'Ändern';
+
+  @override
+  String statusOffByMode(String mode) {
+    return 'Aus ($mode)';
+  }
+
+  @override
+  String get statusOffByModeDetail =>
+      'Vom Netzwerkmodus ausgeschaltet. Ändern unter Einstellungen › Erweitert › Netzwerk.';
+
+  @override
+  String get statusOffByModeDetailNet =>
+      'Vom Netzwerkmodus ausgeschaltet. Ändern unter Einstellungen › Netzwerk & Datenschutz.';
+
+  @override
+  String get netBlockEpicboxNodeOnly =>
+      '„Nur Node“ ist an: Epicbox ist aus. Direkt · QR-Zahlung und Direkt · Dateiübertragung funktionieren.';
+
+  @override
+  String get netBlockLinkNodeOnly =>
+      '„Nur Node“ ist an: Link ist aus. Direkt · QR-Zahlung und Direkt · Dateiübertragung funktionieren.';
+
+  @override
+  String get netBlockSendKillSwitch =>
+      '„Notaus“ ist an: Nichts verbindet sich. Direkt · QR-Zahlung und Direkt · Dateiübertragung funktionieren.';
+
+  @override
+  String get netBlockNodeOnly => 'Aus bei „Nur Node“.';
+
+  @override
+  String get netBlockKillSwitch => 'Aus bei „Notaus“: Nichts verbindet sich.';
+
+  @override
+  String get netBlockWaitingForTorLong =>
+      'Wartet auf Tor. Nichts verbindet sich, bis es bereit ist.';
+
+  @override
+  String receiveEpicboxOffMode(String mode) {
+    return 'Epicbox ist bei „$mode“ aus.';
+  }
+
+  @override
+  String receiveEpicboxOffModeBody(String mode) {
+    return 'Zahlungen an diese Adresse warten auf dem Epicbox-Server und kommen an, sobald Sie „$mode“ verlassen.';
+  }
+
+  @override
+  String receiveLinkOffMode(String mode) {
+    return 'Der Link-Empfang ist bei „$mode“ aus.';
+  }
+
+  @override
+  String updatesOffMode(String mode) {
+    return 'Die Update-Prüfung ist bei „$mode“ aus.';
+  }
+
+  @override
+  String reportOffMode(String mode) {
+    return 'Aus bei „$mode“. Speichern Sie den Bericht stattdessen als Datei.';
+  }
+
+  @override
+  String get recheckOffKill =>
+      '„Guthaben neu prüfen“ braucht den Node. Aus bei „Notaus“.';
+
+  @override
+  String get postFinishedOffKill =>
+      'Aus bei „Notaus“: Hier verbindet sich nichts.';
+
+  @override
+  String get postFinishedOffTor =>
+      'Wartet auf Tor. Das Senden braucht den Node.';
+
+  @override
+  String get browserOffTorOnly =>
+      'Öffnet sich außerhalb von Tor. Kopieren Sie stattdessen den Link.';
+
+  @override
+  String browserOffMode(String mode) {
+    return 'Aus bei „$mode“. Kopieren Sie stattdessen den Link.';
+  }
+
+  @override
+  String get netChangeLink => 'Ändern';
+
+  @override
+  String get lastKnownCaption => 'Zuletzt bekannt';
+
+  @override
+  String get lastKnownList => 'Zuletzt bekannt · Notaus';
+
+  @override
+  String lastKnownConfirming(String text) {
+    return '$text · zuletzt bekannt';
+  }
+
+  @override
+  String get coldNeedsOnlineCheck =>
+      'Braucht zuerst eine Guthabenprüfung online.';
+
+  @override
+  String get finalizeNotPostedTitle => 'Abgeschlossen, nicht gesendet';
+
+  @override
+  String finalizeNotPostedBody(String amount) {
+    return '$amount sind abgeschlossen. „Notaus“ ist an, daher kann dieses Smartphone die Zahlung nicht senden: Speichern Sie sie oder zeigen Sie sie als QR-Code für ein Gerät, das online ist.';
+  }
+
+  @override
+  String get finishedSaveFile => 'Datei speichern';
+
+  @override
+  String get finishedShowQr => 'QR zeigen';
+
+  @override
+  String finishedSaved(String name) {
+    return '$name gespeichert';
+  }
+
+  @override
+  String get finishedQrTitle => 'Fertige Zahlung';
+
+  @override
+  String get finishedUnavailable =>
+      'Diese Version kann eine fertige Zahlung noch nicht speichern.';
+
+  @override
+  String get finishedFailed =>
+      'Die fertige Zahlung konnte nicht gelesen werden.';
+
+  @override
+  String get txPostElsewhere => 'Wird anderswo gesendet';
+
+  @override
+  String get txPostElsewhereKill =>
+      'Unter „Notaus“ abgeschlossen. Speichern Sie sie oder zeigen Sie den QR-Code und senden Sie sie dann von einem Gerät, das online ist.';
+
+  @override
+  String get txPostElsewhereAfter =>
+      'Unter „Notaus“ abgeschlossen, noch nicht in der Chain. Senden Sie sie von hier, oder warten Sie auf das Gerät, das sie gesendet hat.';
+
+  @override
+  String get txPostNow => 'Jetzt senden';
+
+  @override
+  String get txModeFinishedKill => 'Unter „Notaus“ abgeschlossen';
+
+  @override
+  String get txModeRow => 'Modus';
+
+  @override
+  String get postFinishedTitle => 'Fertige Zahlung senden';
+
+  @override
+  String get postFinishedIntro =>
+      'Senden Sie eine Zahlung, die ein anderes Gerät unter „Notaus“ abgeschlossen hat.';
+
+  @override
+  String get postFinishedIntroOffline =>
+      'Eine Zahlung senden, die ein anderes Gerät ohne Verbindung abgeschlossen hat.';
+
+  @override
+  String get postFinishedOpenFile => 'Datei öffnen';
+
+  @override
+  String get postFinishedScanQr => 'QR scannen';
+
+  @override
+  String get postFinishedPaste => 'Einfügen';
+
+  @override
+  String get postFinishedChooseFile => 'Datei wählen';
+
+  @override
+  String get postFinishedSummary => 'Fertige Zahlung';
+
+  @override
+  String get postFinishedAmount => 'Betrag';
+
+  @override
+  String get postFinishedFee => 'Gebühr';
+
+  @override
+  String get postFinishedKernel => 'Kernel';
+
+  @override
+  String get postFinishedNote =>
+      'Das Senden bringt sie ins Netzwerk. Die Wallet, die sie erstellt hat, zeigt sie als bestätigend, sobald sie sie in der Chain sieht.';
+
+  @override
+  String get postFinishedPost => 'Senden';
+
+  @override
+  String get postFinishedPosting => 'Wird gesendet …';
+
+  @override
+  String get postFinishedDone => 'An das Netzwerk gesendet';
+
+  @override
+  String get postFinishedDoneBody =>
+      'Der Node hat sie. Die Wallet, die sie erstellt hat, zeigt sie als bestätigend, sobald sie sie in der Chain sieht.';
+
+  @override
+  String get postFinishedNotFinished =>
+      'Keine fertige Zahlung. Öffnen Sie die Datei, die unter „Wird anderswo gesendet“ gespeichert wurde, oder scannen Sie ihren QR-Code.';
+
+  @override
+  String get postFinishedFailed =>
+      'Der Node hat sie nicht angenommen. Versuchen Sie es erneut.';
+
+  @override
+  String get postFinishedUnreachable => 'Der Node antwortet nicht.';
+
+  @override
+  String get postFinishedDeskRow => 'Fertige Zahlung senden';
+
+  @override
+  String get postFinishedDeskRowText =>
+      'Senden Sie eine Zahlung, die ein anderes Gerät unter „Notaus“ abgeschlossen hat.';
+
+  @override
+  String get postFinishedOpen => 'Öffnen';
+
+  @override
+  String get deskSetAdvModeStandardHint =>
+      'Verbindet sich direkt. Schalten Sie Tor unter Datenschutz ein, um die IP-Adresse zu verbergen.';
+
+  @override
+  String deskFinNotPostedKillBody(String amount) {
+    return '$amount sind abgeschlossen. „Notaus“ ist an, daher kann dieser Computer die Zahlung nicht senden. Speichern oder kopieren Sie sie und senden Sie sie dann von einem Gerät, das online ist: Empfangen › Transaktionsdateien › Fertige Zahlung senden.';
+  }
+
+  @override
+  String netMarkRowLabel(String mode) {
+    return 'Netzwerkmodus: $mode';
+  }
+
+  @override
+  String get qrStatusFinishedHidden => 'Verborgen';
+
+  @override
+  String get qrStatusFinishedShowing =>
+      'Wartet darauf, dass ein Gerät online scannt.';
+
+  @override
+  String qrShowSubFinished(String amount) {
+    return '$amount, abgeschlossen';
+  }
+
+  @override
+  String qrSemanticsFinished(String state) {
+    return 'QR-Code der fertigen Zahlung, $state';
+  }
+
+  @override
+  String get qrHiddenBodyFinished =>
+      'Zeigen Sie ihn einem Gerät, das online ist. Es sendet die Zahlung; dafür ist kein Schlüssel nötig.';
+
+  @override
+  String get qrScanFinished => 'Fertige Zahlung scannen';
+
+  @override
+  String get qrScanNotFinished => 'Dieser Code ist keine fertige Zahlung.';
+
+  @override
+  String get qrScanAimFinished =>
+      'Richten Sie die Kamera auf den Code des anderen Geräts.';
+
+  @override
+  String get deskRailOpenNetwork => 'Netzwerk-Einstellungen öffnen';
+
+  @override
+  String get cancelFeeLine => 'Kostet die normale Netzwerkgebühr.';
+
+  @override
+  String get cancelForSure => 'Sicher stornieren';
+
+  @override
+  String get cancelStopWaiting => 'Nicht mehr warten';
+
+  @override
+  String get cancelStopWaitingLine =>
+      'Kostenlos. Die Zahlung kann noch durchgehen.';
+
+  @override
+  String get cancelMoveBack => 'Coins zurückholen';
+
+  @override
+  String cancelMoveBackFee(String fee) {
+    return 'Coins zurückholen · Gebühr $fee';
+  }
+
+  @override
+  String get cancelUnlockOpen => 'Coins freigeben, Zahlung offen lassen';
+
+  @override
+  String get cancelCompareMoveBack =>
+      'Coins zurückholen: sicher, gegen die Netzwerkgebühr.';
+
+  @override
+  String get cancelCompareUnlock =>
+      'Coins freigeben: kostenlos, die Zahlung kann noch durchgehen.';
+
+  @override
+  String get cancelChoicesTitle => 'Zwei Wege zu stornieren';
+
+  @override
+  String get cancelChoicesWhy =>
+      'Sicher stornieren schickt die Coins zuerst an diese Wallet zurück, gegen die normale Netzwerkgebühr. Danach kann die alte Zahlung nie mehr durchgehen; das ist der sichere Weg.\n\nNicht mehr warten ist kostenlos und verschiebt nichts. Die Coins sind wieder ausgebbar, und die Zahlung bleibt, wie sie ist. Schließt die andere Seite sie später doch ab, geht sie durch und erscheint als bezahlt; wenn nicht, passiert nichts.';
+
+  @override
+  String get cancelStoppedWaitingTitle => 'Warten beendet';
+
+  @override
+  String get cancelStoppedWaitingText =>
+      'Die Coins sind wieder ausgebbar. Die Zahlung kann noch durchgehen; wenn ja, erscheint sie als bezahlt.';
+
+  @override
+  String get txDetailsStoppedWaiting =>
+      'Warten beendet. Die Coins sind wieder ausgebbar. Die Zahlung kann noch durchgehen; wenn ja, erscheint sie als bezahlt.';
+
+  @override
+  String get errorPaymentCancelledCoinsMoved =>
+      'Diese Zahlung wurde storniert, und ihre Coins wurden bereits verschoben. Sie kann nicht mehr durchgehen.';
+
+  @override
+  String get errorPaymentAlreadyWentThrough =>
+      'Die Coins konnten nicht zurückgeschickt werden: Die Zahlung selbst ist bereits durchgegangen. Sie erscheint als bezahlt.';
+
+  @override
+  String get errorPinKeyLost =>
+      'Die PIN öffnet diese Wallet nicht mehr. Ihre Coins sind sicher: Tippen Sie auf „PIN vergessen?“ und stellen Sie die Wallet mit ihrer Wiederherstellungsphrase wieder her.';
+
+  @override
+  String get settingsUsePassphrase => 'Passphrase verwenden';
+
+  @override
+  String get settingsChangePassphrase => 'Passphrase ändern';
+
+  @override
+  String get passphraseLabel => 'Passphrase';
+
+  @override
+  String passphraseChoose(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Wählen Sie eine Passphrase mit mindestens $count Zeichen, nicht nur Ziffern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passphraseRepeat => 'Passphrase wiederholen';
+
+  @override
+  String get passphraseMismatch => 'Die beiden Passphrasen sind verschieden';
+
+  @override
+  String get passphraseSet => 'Passphrase festgelegt';
+
+  @override
+  String get passphraseSetBiometricsOff =>
+      'Passphrase festgelegt. Schalten Sie biometrisches Entsperren unten wieder ein.';
+
+  @override
+  String get passphraseForgot => 'Passphrase vergessen?';
+
+  @override
+  String get passphrasePromptTitle => 'Passphrase eingeben';
+
+  @override
+  String get passphraseEnterCurrent => 'Geben Sie Ihre aktuelle Passphrase ein';
+
+  @override
+  String get passphraseCurrentLabel => 'Aktuelle Passphrase';
+
+  @override
+  String get passphraseChooseTitle => 'Passphrase wählen';
+
+  @override
+  String passphraseRules(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mindestens $count Zeichen und nicht nur Ziffern.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passphraseUsePinInstead => 'Stattdessen PIN verwenden';
+
+  @override
+  String get passphraseUsePassphraseInstead =>
+      'Stattdessen Passphrase verwenden';
+
+  @override
+  String get invoicePassphraseReason =>
+      'Geben Sie Ihre Passphrase ein, um diese Rechnung zu bezahlen.';
+
+  @override
+  String get restoreReplacePassphraseReason =>
+      'Geben Sie Ihre Passphrase ein, um diese Wallet zu ersetzen. Die wiederhergestellte Wallet behält diese Passphrase.';
+
+  @override
+  String get backupPassphraseReason =>
+      'Geben Sie Ihre Passphrase ein, um die Wiederherstellungsphrase anzuzeigen.';
+
+  @override
+  String sendQrPassphraseReason(String amount) {
+    return 'Geben Sie Ihre Passphrase ein, um einen Zahlungs-QR über $amount zu erstellen.';
+  }
+
+  @override
+  String get settingsBiometricsPassphraseReason =>
+      'Geben Sie Ihre Passphrase ein, um die biometrische Entsperrung zu aktivieren.';
+
+  @override
+  String get settingsDeletePassphraseReason =>
+      'Geben Sie Ihre Passphrase ein, um diese Wallet zu löschen.';
+
+  @override
+  String sendPassphraseReason(String amount) {
+    return 'Geben Sie Ihre Passphrase ein, um $amount zu senden.';
+  }
+
+  @override
+  String sendFilePassphraseReason(String amount) {
+    return 'Geben Sie Ihre Passphrase ein, um eine Transaktionsdatei über $amount zu erstellen.';
+  }
+
+  @override
+  String get passphraseSetTitle => 'Passphrase festlegen';
+
+  @override
+  String get deskSetReportFullDetails => 'Alle Details mitsenden';
+
+  @override
+  String get deskSetReportPartFullDetails => 'Alle Details';
+
+  @override
+  String get deskSetReportFullDetailsInfo =>
+      'Sendet Adressen und Beträge unverkürzt. Wiederherstellungsphrasen, Schlüssel und Passwörter werden nie gesendet.';
+
+  @override
+  String get deskOutNoteWaitingRecipient => 'wartet auf den Empfänger';
+
+  @override
+  String get deskSlotNotPosted => 'Zahlung nicht im Netzwerk';
+
+  @override
+  String get txOtherWalletMore => 'Zahlungen einer anderen Wallet';
+
+  @override
+  String get finalizeNotPostedHelp => 'Zahlen mit „Notaus“';
+
+  @override
+  String get deskActSearchHintFull => 'Notiz, Kontakt, Adresse oder Betrag';
+
+  @override
+  String get deskOutFilterWaiting => 'Wartend';
+
+  @override
+  String deskRecvHeaderTip(String methods) {
+    return 'Empfang: $methods';
+  }
+
+  @override
+  String deskSendHintNeedsMethod(String method) {
+    return 'Prüfen braucht $method';
+  }
+
+  @override
+  String get deskSetAboutVersionLabel => 'Version';
+
+  @override
+  String get deskSetAboutNodeLabel => 'Node';
+
+  @override
+  String deskTxNowConfirmedBlock(int confirmations, String block) {
+    final intl.NumberFormat confirmationsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String confirmationsString = confirmationsNumberFormat.format(
+      confirmations,
+    );
+
+    String _temp0 = intl.Intl.pluralLogic(
+      confirmations,
+      locale: localeName,
+      other: 'Bestätigt, $confirmationsString Bestätigungen · Block $block.',
+      one: 'Bestätigt, $confirmationsString Bestätigung · Block $block.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskKitNoAnswerSince(String time) {
+    return 'Keine Antwort seit $time';
+  }
+
+  @override
+  String get deskKitMoreInHelp => 'Mehr in der Hilfe';
+
+  @override
+  String get homeReceiveEpicButton => 'EPIC empfangen';
+
+  @override
+  String txDeviceStatusMadeOn(String device) {
+    return 'Erstellt auf $device.';
+  }
+
+  @override
+  String txDeviceStatusHeld(String device) {
+    return 'Erstellt auf $device. Das Geld bleibt hier gehalten, bis die Chain die Zahlung zeigt.';
+  }
+
+  @override
+  String get deskSendEpicboxNodeOnly =>
+      '„Nur Node“ ist an: Epicbox ist aus. Direkt · Dateiübertragung funktioniert.';
+
+  @override
+  String deskSendEpicboxNodeOnlyTab(String method) {
+    return '„Nur Node“ ist an: Epicbox ist aus. $method funktioniert.';
+  }
+
+  @override
+  String get deskSendLinkNodeOnly =>
+      '„Nur Node“ ist an: Link ist aus. Direkt · Dateiübertragung funktioniert.';
+
+  @override
+  String deskSendLinkNodeOnlyTab(String method) {
+    return '„Nur Node“ ist an: Link ist aus. $method funktioniert.';
+  }
+
+  @override
+  String get deskSendKillSwitch =>
+      '„Notaus“ ist an: Nichts verbindet sich. Direkt · Dateiübertragung funktioniert.';
+
+  @override
+  String deskSendKillSwitchTab(String method) {
+    return '„Notaus“ ist an: Nichts verbindet sich. $method funktioniert.';
+  }
+
+  @override
+  String get levelOneTitle => 'Nur senden und empfangen';
+
+  @override
+  String get levelOneLine => 'Geld rein, Geld raus. Nichts zu lernen.';
+
+  @override
+  String get levelTwoTitle => 'Nicht zu technisch, aber sag mir, was passiert';
+
+  @override
+  String get levelTwoLine => 'Klare Worte dazu, was die Wallet gerade tut.';
+
+  @override
+  String get levelThreeTitle => 'Ich will alles erkunden';
+
+  @override
+  String get levelThreeLine =>
+      'Jeder Schalter, jede Zahl. Vorsicht bei den Reglern.';
+
+  @override
+  String get levelUndercoverTitle => 'Nur Tor';
+
+  @override
+  String get levelFooter =>
+      'Jederzeit änderbar unter Einstellungen › Erweitert.';
+
+  @override
+  String get levelRowTitle => 'Wallet-Ansicht';
+
+  @override
+  String get levelChangeTitle => 'Ansicht ändern';
+
+  @override
+  String get lvPickStopOne => 'Flach';
+
+  @override
+  String get lvPickStopTwo => 'Tiefer';
+
+  @override
+  String get lvPickStopThree => 'Ganz tief';
+
+  @override
+  String get lvPickLineOne =>
+      'Senden, empfangen, fertig. Den Rest erledigt die Wallet.';
+
+  @override
+  String get lvPickLineTwo => 'Sieh, was sie gerade tut, in einfachen Worten.';
+
+  @override
+  String get lvPickLineThree => 'Jeder Schalter, jede Zahl. Alles deins.';
+
+  @override
+  String get lvPickNone => 'Wähle eine Stufe';
+
+  @override
+  String get lvPickNoneLine => 'Die Vorschau folgt dem Regler.';
+
+  @override
+  String get lvPickDepth => 'Ansicht';
+
+  @override
+  String get lvPickPreview =>
+      'Vorschau des Startbildschirms. Sie zeigt mehr, je tiefer der Regler steht.';
+
+  @override
+  String get lvPickHelpTitle => 'Was das bestimmt';
+
+  @override
+  String get lvPickHelpText =>
+      'Nur, wie viel die App zeigt. Jede Ansicht sendet und empfängt gleich, mit denselben Schlüsseln und denselben Coins.';
+
+  @override
+  String get lvPickUndercoverHelp =>
+      'Nur Tor, ab der ersten Verbindung. Jede Verbindung läuft über Tor; der Start dauert länger.\n\nBisher wurde nichts verbunden. Wie Netzwerkmodus › Nur Tor; lässt sich später unter Einstellungen › Erweitert ausschalten.';
+
+  @override
+  String get lvPickUndercoverHelpNet =>
+      'Nur Tor, ab der ersten Verbindung. Jede Verbindung läuft über Tor; der Start dauert länger.\n\nBisher wurde nichts verbunden. Wie Verbindungsmodus › Nur Tor; lässt sich später unter Einstellungen › Netzwerk & Datenschutz ausschalten.';
+
+  @override
+  String get lvPickUndercover => 'Inkognito';
+
+  @override
+  String get lvPickUndercoverLaterHelp =>
+      'Nur Tor. Jede Verbindung läuft über Tor; der Start dauert länger. Wo Tor gesperrt ist, kann die Wallet sich erst verbinden, wenn das aus ist.';
+
+  @override
+  String get lvPickTakesEffect => 'Gilt sofort.';
+
+  @override
+  String get lvPickSaved => 'Ansicht gespeichert';
+
+  @override
+  String get lvPickTorTitle => 'Verbindung über Tor';
+
+  @override
+  String get lvPickTorLead =>
+      'Die erste Verbindung kann eine Minute dauern. Nichts geht an Tor vorbei.';
+
+  @override
+  String get lvPickTorBusy => 'Verbindung wird aufgebaut…';
+
+  @override
+  String get lvPickTorBlocked =>
+      'Ist Tor bei dir gesperrt, kann die Wallet sich erst verbinden, wenn Inkognito aus ist.';
+
+  @override
+  String get lvPickTorOff => 'Inkognito ausschalten';
+
+  @override
+  String get lvPickTorOffDone => 'Inkognito ist aus. Direkte Verbindung.';
+
+  @override
+  String get lvPickNetworkOk => 'Netzwerk OK';
+
+  @override
+  String get lvPickEpicboxOk => 'Epicbox OK';
+
+  @override
+  String get lvPayArriving => 'Unterwegs';
+
+  @override
+  String lvPayConfirming(int count, int target) {
+    return 'Bestätigung $count von $target';
+  }
+
+  @override
+  String lvPayConfirmingOf(int count, int target) {
+    return 'Bestätigung $count von $target';
+  }
+
+  @override
+  String lvPaySigned(String name) {
+    return '$name hat signiert';
+  }
+
+  @override
+  String get lvPaySendQrLink => 'Beide Handys da? QR-Zahlung';
+
+  @override
+  String get lvPaySendAddressLink => 'Stattdessen an eine Adresse senden';
+
+  @override
+  String get lvPayOnItsWay => 'Unterwegs';
+
+  @override
+  String get lvPayCloseNote =>
+      'Sie können das schließen. Die Zahlung steht unter Aktivität, bis sie fertig ist.';
+
+  @override
+  String lvPayArrivalFrom(String amount, String name) {
+    return '$amount von $name';
+  }
+
+  @override
+  String get lvPayOpen => 'Öffnen';
+
+  @override
+  String get lvPayNewToday => 'Neu heute';
+
+  @override
+  String get lvPayNewAddress => 'Ihre neue Adresse';
+
+  @override
+  String lvPayServerLine(String name) {
+    return 'Epicbox-Server: $name.';
+  }
+
+  @override
+  String get lvPayOldAddressLine =>
+      'Wer die alte Adresse hat, braucht die neue.';
+
+  @override
+  String get lvPayReceiveBack => 'Zurück zu meiner Adresse';
+
+  @override
+  String lvPayDoneSent(String when) {
+    return 'Gesendet. Fertig: $when.';
+  }
+
+  @override
+  String lvPayDoneReceived(String when) {
+    return 'Empfangen. Fertig: $when.';
+  }
+
+  @override
+  String get lvPayShowSteps => 'Schritte anzeigen';
+
+  @override
+  String get lvPayHideSteps => 'Schritte ausblenden';
+
+  @override
+  String get lvPayDetails => 'Details';
+
+  @override
+  String get lvPayStarted => 'Gestartet';
+
+  @override
+  String get lvPayPosted => 'An das Netzwerk gesendet';
+
+  @override
+  String get lvPayPaymentId => 'Zahlungs-ID';
+
+  @override
+  String get lvPayConfirmations => 'Bestätigungen';
+
+  @override
+  String lvPayOf(int count, int target) {
+    return '$count von $target';
+  }
+
+  @override
+  String get lvPayCopyDetails => 'Details kopieren';
+
+  @override
+  String get lvPayDetailsCopied => 'Details kopiert';
+
+  @override
+  String lvShellStatusTip(String name, String state) {
+    return '$name · $state';
+  }
+
+  @override
+  String get lvShellStateBehind => 'Im Rückstand';
+
+  @override
+  String get lvShellStateCatchingUp => 'Holt auf';
+
+  @override
+  String get lvShellStateConnecting => 'Verbindet';
+
+  @override
+  String get lvShellOpensDetails => 'Zeigt Details';
+
+  @override
+  String get lvShellLatestBlock => 'Neuester Block';
+
+  @override
+  String get lvShellThisWallet => 'Diese Wallet';
+
+  @override
+  String get lvShellUpToDate => 'Aktuell';
+
+  @override
+  String get lvShellNotChecked => 'Noch nicht geprüft';
+
+  @override
+  String get lvShellLastChange => 'Letzte Änderung';
+
+  @override
+  String get lvShellBoxListening => 'Verbunden · wartet auf Zahlungen';
+
+  @override
+  String get lvShellBoxNotReachable => 'Nicht erreichbar · versucht es weiter';
+
+  @override
+  String get lvShellBoxDownBody =>
+      'Zahlungen an Sie warten und kommen an, sobald der Server zurück ist. Nichts ändert sich, solange Sie nicht wechseln.';
+
+  @override
+  String lvShellOfferReady(String name) {
+    return '$name ist bereit';
+  }
+
+  @override
+  String lvShellOfferBody(String name) {
+    return 'Ein Wechsel gibt Ihnen eine neue Adresse bei $name. Wer Ihre alte Adresse hat, braucht die neue.';
+  }
+
+  @override
+  String lvShellSwitchTo(String name) {
+    return 'Zu $name wechseln';
+  }
+
+  @override
+  String get lvShellKeepWaiting => 'Weiter warten';
+
+  @override
+  String get lvShellRelayDownTitle =>
+      'Ihr Epicbox-Server ist nicht erreichbar.';
+
+  @override
+  String lvShellRelayDownShort(String name) {
+    return '$name kann übernehmen; Ihre Adresse ändert sich damit.';
+  }
+
+  @override
+  String get lvShellSwitch => 'Wechseln';
+
+  @override
+  String lvShellSwitchedNotice(String name) {
+    return 'Jetzt bei $name. Ihre neue Adresse ist bereit.';
+  }
+
+  @override
+  String lvShellNowOn(String name) {
+    return 'Jetzt bei $name';
+  }
+
+  @override
+  String get lvShellSwitchedBody =>
+      'Ihre neue Adresse ist bereit. Wer Ihre alte Adresse hat, braucht die neue.';
+
+  @override
+  String get lvShellShowNewAddress => 'Neue Adresse zeigen';
+
+  @override
+  String get lvShellServer => 'Server';
+
+  @override
+  String get lvShellAddress => 'Adresse';
+
+  @override
+  String lvShellPairNotice(String name) {
+    return '$name möchte sich mit dieser Wallet koppeln.';
+  }
+
+  @override
+  String get lvShellSeeRequest => 'Anfrage ansehen';
+
+  @override
+  String lvShellQuietArriving(String amount) {
+    return '+$amount unterwegs';
+  }
+
+  @override
+  String lvShellQuietOnHold(String amount) {
+    return '$amount zurückgehalten';
+  }
+
+  @override
+  String get lvShellLevelCaption =>
+      'Eine tiefere Ansicht zeigt mehr von der Wallet. Gespeichertes ändert sich nicht.';
+
+  @override
+  String get lvPolPosted => 'Gesendet';
+
+  @override
+  String get lvPolInvoiceWaiting => 'Rechnung · wartet auf Ihre Zustimmung';
+
+  @override
+  String lvPolAbout(String name) {
+    return 'Über $name';
+  }
+
+  @override
+  String get deskLvStartPreviewLabel =>
+      'Vorschau der Übersicht. Sie zeigt mehr, je tiefer der Regler steht.';
+
+  @override
+  String get deskLvStartPreviewCaption =>
+      'Ihre Übersicht in dieser Ansicht. Gespeichert wird nichts anders.';
+
+  @override
+  String get deskLvStartCover => 'Stufe wählen, um die Vorschau zu sehen';
+
+  @override
+  String get deskLvStartUndercoverAbout => 'Über Nur Tor';
+
+  @override
+  String get deskLvStartHelpShallow =>
+      'Flach · eine Adresse, keine Servernamen, keine Schalter.';
+
+  @override
+  String get deskLvStartHelpDeeper =>
+      'Tiefer · dieselbe Wallet, dazu, was sie gerade tut, in einfachen Worten.';
+
+  @override
+  String get deskLvStartHelpDeep =>
+      'Ganz tief · jeder Schalter, jede Zahl: die App von heute.';
+
+  @override
+  String get deskLvStartMiniWallet => 'Hauptwallet';
+
+  @override
+  String get deskLvStartMiniLine => '+12,5 kommen an · 25,0 gehalten';
+
+  @override
+  String get deskLvStartMiniFresh => 'Frisch vom Mining';
+
+  @override
+  String get deskLvStartMiniWaiting => 'Wartet auf die Gegenseite';
+
+  @override
+  String get deskLvSendHowTo => 'So senden';
+
+  @override
+  String get deskLvSendButton => 'Senden';
+
+  @override
+  String deskLvSendButtonAmount(String amount) {
+    return '$amount EPIC senden';
+  }
+
+  @override
+  String deskLvSendButtonTo(String amount, String name) {
+    return '$amount EPIC an $name senden';
+  }
+
+  @override
+  String get deskLvSendNothingLeaves =>
+      'Nichts verlässt die Wallet, bevor Sie auf Senden drücken. Danach lässt es sich nicht zurücknehmen.';
+
+  @override
+  String get deskLvSendPasswordTitle => 'Ihr Passwort';
+
+  @override
+  String get deskLvSendConfirm => 'Senden';
+
+  @override
+  String deskLvSendLiveTo(String name) {
+    return 'Unterwegs zu $name';
+  }
+
+  @override
+  String deskLvSendLiveAmountTo(String amount, String name) {
+    return '$amount EPIC an $name';
+  }
+
+  @override
+  String deskLvSendLiveAmount(String amount) {
+    return '$amount EPIC';
+  }
+
+  @override
+  String get deskLvSendYourAddress => 'Ihre Adresse';
+
+  @override
+  String get deskLvSendReady => 'Bereit zum Empfangen';
+
+  @override
+  String get deskLvSendClosedInfo =>
+      'Zahlungen, die gesendet wurden, während die Wallet geschlossen war, kommen an, sobald sie sich öffnet.';
+
+  @override
+  String get deskLvSendPayFiles => 'Zahlungsdateien';
+
+  @override
+  String get deskLvSendSignFile => 'Zahlungsdatei signieren';
+
+  @override
+  String get deskLvSendSignFileText =>
+      'Öffnen Sie die Datei des Absenders und speichern Sie Ihre Antwort.';
+
+  @override
+  String get deskLvSendFinishFile => 'Antwortdatei abschließen';
+
+  @override
+  String get deskLvSendFinishFileText =>
+      'Öffnen Sie die erhaltene Antwort, um die Zahlung zu senden.';
+
+  @override
+  String get deskLvSendPrevAddress => 'Frühere Adresse';
+
+  @override
+  String deskLvSendPrevText(String server) {
+    return 'Die alte Adresse lag auf $server. Wer sie hat, braucht die neue.';
+  }
+
+  @override
+  String get deskLvPayS1Sent =>
+      'Slate S1 über Epicbox gesendet · wartet auf S2';
+
+  @override
+  String deskLvPayS1On(String relay) {
+    return 'S1 auf $relay · wartet auf S2';
+  }
+
+  @override
+  String deskLvPayNotOpen(String name) {
+    return 'Die Wallet von $name ist noch nicht geöffnet';
+  }
+
+  @override
+  String deskLvPayWaitingOpen(String name) {
+    return 'Warten, bis die Wallet von $name sich öffnet';
+  }
+
+  @override
+  String get deskLvPaySenderFinished => 'Absender fertig';
+
+  @override
+  String get deskLvPayPostedNode => 'An Node gesendet';
+
+  @override
+  String deskLvPayConfirmingComma(int count, int target) {
+    return 'Wird bestätigt, $count von $target';
+  }
+
+  @override
+  String deskLvPayConfirmationsOf(int count, int target) {
+    return 'Bestätigungen $count / $target';
+  }
+
+  @override
+  String get deskLvPayDone => 'Fertig';
+
+  @override
+  String deskLvPayOnItsWayTo(String name) {
+    return 'Unterwegs zu $name';
+  }
+
+  @override
+  String deskLvPaySendingTo(String name) {
+    return 'Senden an $name';
+  }
+
+  @override
+  String deskLvPayArrivingFrom(String name) {
+    return 'Kommt von $name';
+  }
+
+  @override
+  String deskLvPayStartedAt(String amount, String time) {
+    return '$amount EPIC · gestartet $time';
+  }
+
+  @override
+  String deskLvPayHeroArriving(String amount, String name) {
+    return '+$amount kommen von $name';
+  }
+
+  @override
+  String deskLvPayHeroArrivingMany(String amount) {
+    return '+$amount kommen an';
+  }
+
+  @override
+  String deskLvPayHeroHold(String amount, String name) {
+    return '$amount gehalten, bis $name signiert';
+  }
+
+  @override
+  String deskLvPayHeroHoldMany(String amount) {
+    return '$amount gehalten, bis signiert wird';
+  }
+
+  @override
+  String get deskLvPayHeroNothing => 'Noch nichts unterwegs.';
+
+  @override
+  String get deskLvPayReadyTitle => 'Ihre Wallet ist bereit.';
+
+  @override
+  String get deskLvPayReadyHead => 'Wallet bereit';
+
+  @override
+  String get deskLvPayReadyText =>
+      'Adresse teilen, um die ersten EPIC zu erhalten.';
+
+  @override
+  String get deskLvPayTileConfirming => 'Wird noch bestätigt';
+
+  @override
+  String get deskLvPayTileMining => 'Frisch vom Mining';
+
+  @override
+  String get deskLvPayTileWaiting => 'Wartet auf die Gegenseite';
+
+  @override
+  String get deskLvPayTileAwaiting => 'Wartet auf Antwort';
+
+  @override
+  String get deskLvPayTileLocked => 'Für Sendungen reserviert';
+
+  @override
+  String get deskLvPayImmatureCasual =>
+      'Frisch vom Mining, noch nicht verfügbar';
+
+  @override
+  String get deskLvPayKind => 'Zahlung';
+
+  @override
+  String get deskLvShellNewsTitle => 'Neu: Wallet-Ansicht';
+
+  @override
+  String get deskLvShellNewsText =>
+      'Diese Installation zeigt wie bisher alles. Flach und Tiefer zeigen weniger.';
+
+  @override
+  String get deskLvShellNewsLook => 'Ansehen';
+
+  @override
+  String get deskLvShellFailover => 'Node-Wechsel';
+
+  @override
+  String get deskLvShellOn => 'Ein';
+
+  @override
+  String get deskLvShellHeight => 'Höhe';
+
+  @override
+  String get deskLvShellVersion => 'Version';
+
+  @override
+  String get deskLvShellRecheckHint =>
+      'Wirkt der Betrag falsch, liest die Wallet die Chain erneut.';
+
+  @override
+  String get lvShellSwitchServer => 'Server wechseln';
+
+  @override
+  String get lvShellNoOtherServer => 'Kein anderer Server in der Liste.';
+
+  @override
+  String get deskLvShellSwitchServer => 'Server wechseln';
+
+  @override
+  String get deskLvShellNoOtherServer => 'Keine anderen Server in der Liste.';
+
+  @override
+  String get deskLastSessionFroze =>
+      'Die App hat beim letzten Mal nicht mehr reagiert. Protokoll senden?';
+
+  @override
+  String get deskLastSessionClosed =>
+      'Die App wurde beim letzten Mal unerwartet beendet. Protokoll senden?';
+
+  @override
+  String get deskLastSessionSend => 'Senden';
+
+  @override
+  String get deskLastSessionNotNow => 'Nicht jetzt';
+
+  @override
+  String get deskLastSessionReportFroze => 'Die App hat nicht mehr reagiert.';
+
+  @override
+  String get deskLastSessionReportClosed => 'Die App wurde unerwartet beendet.';
+
+  @override
+  String get deskLastSessionAttached =>
+      'Mit dem Protokoll der letzten Sitzung.';
+
+  @override
+  String get deskSetPrivUndercoverLine => 'Inkognito lässt Tor eingeschaltet.';
+
+  @override
+  String get deskSetPrivUndercoverChange => 'Inkognito ändern';
+
+  @override
+  String get deskNodeEtaCalculating => 'Restzeit wird berechnet…';
+
+  @override
+  String deskNodeEtaLeft(String time) {
+    return 'noch etwa $time';
+  }
+
+  @override
+  String get deskNodeEtaMinute => 'eine Minute';
+
+  @override
+  String deskNodeEtaMinutes(int minutes) {
+    return '$minutes Min.';
+  }
+
+  @override
+  String deskNodeEtaHours(int hours) {
+    return '$hours Std.';
+  }
+
+  @override
+  String deskNodeEtaHoursMinutes(int hours, int minutes) {
+    return '$hours Std. $minutes Min.';
+  }
+
+  @override
+  String deskNodeSwitchConnecting(String host) {
+    return 'Verbindung zu $host…';
+  }
+
+  @override
+  String get deskNodeSwitchStarting => 'Lokaler Node startet…';
+
+  @override
+  String get deskNodeSwitchStopping => 'Lokaler Node wird gestoppt…';
+
+  @override
+  String get deskNodeSwitchStoppingWord => 'Stoppt';
+
+  @override
+  String get deskOnbFailedTitle => 'Nicht abgeschlossen';
+
+  @override
+  String get deskDemoStripe => 'Demo · Beispieldaten';
+
+  @override
+  String deskOnbRestoreBadWords(String words) {
+    return 'Nicht in der Wortliste: $words.';
+  }
+
+  @override
+  String get deskSetupExistingNodeType => 'Vorhandener Node';
+
+  @override
+  String get deskLvPayOnEpicbox => 'Auf Epicbox';
+
+  @override
+  String get deskRailReceivingInternet => 'Empfängt · Internet';
+
+  @override
+  String get deskRailReceivingLocal => 'Empfängt · lokal';
+
+  @override
+  String get deskOnbImportFoundLead =>
+      'Weiter, um die Wallets zum Hinzufügen auszuwählen.';
+
+  @override
+  String get deskOnbForgotFailedTitle => 'Passwort nicht geändert';
+
+  @override
+  String get deskOnbForgotFailedLead =>
+      'Das bisherige Passwort öffnet die Wallet weiterhin.';
+
+  @override
+  String get deskSetHelpSupportHead => 'Support';
+
+  @override
+  String deskKitPasswordRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Zeichen oder mehr',
+      one: '$count Zeichen oder mehr',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trustLineOtherApp(Object name) {
+    return 'Die letzte Zahlung von $name wurde von einer anderen Wallet-App beantwortet.';
+  }
+
+  @override
+  String trustLineNotHeard(Object name, Object date) {
+    return 'Seit $date nichts von der Wallet von $name gehört.';
+  }
+
+  @override
+  String get mailboxNotAnswered => 'Noch nicht beantwortet';
+
+  @override
+  String get mailboxNotPickedUp => 'Nicht abgeholt';
+
+  @override
+  String mailboxNeverPickedUp(Object name) {
+    return 'Die Wallet von $name hat dies nie abgeholt.';
+  }
+
+  @override
+  String get mailboxResendTitle => 'Stornieren und per Epicbox senden';
+
+  @override
+  String mailboxResendBody(Object name) {
+    return 'Die wartende Zahlung wird storniert und derselbe Betrag geht als gewöhnliche Zahlung an die Epicbox-Adresse von $name. Beide Zeilen bleiben im Verlauf.';
+  }
+
+  @override
+  String get mailboxResendAction => 'Stornieren und senden';
+
+  @override
+  String get mailboxKeepWaiting => 'Weiter warten';
+
+  @override
+  String get mailboxResent => 'Storniert und per Epicbox gesendet.';
+
+  @override
+  String get torRelayCaption =>
+      'Über Tor sieht der Epicbox-Server die Adresse dieses Geräts nicht.';
+
+  @override
+  String get inviteLinkUnreadable => 'Dieser Link lässt sich nicht öffnen.';
+
+  @override
+  String inviteLinkNoHandler(String feature) {
+    return '$feature ist ausgeschaltet oder in dieser Wallet nicht verfügbar.';
+  }
+
+  @override
+  String get linkShowMine => 'Meinen QR zeigen';
+
+  @override
+  String get linkPasteAnother => 'Andere Einladung einfügen';
+
+  @override
+  String linkLinkingWith(String name) {
+    return 'Verknüpfung mit $name…';
+  }
+
+  @override
+  String linkLinkingSame(String name) {
+    return '$name zeigt dieselben vier.';
+  }
+
+  @override
+  String linkFailFull(String name) {
+    return '$name ist schon mit einem anderen Gerät verknüpft. Dieses zuerst auf $name entfernen.';
+  }
+
+  @override
+  String get linkFailUpdate =>
+      'Das andere Gerät hat eine neuere App. Diese aktualisieren und erneut versuchen.';
+
+  @override
+  String linkFailUpdateOther(String name) {
+    return '$name hat eine ältere App. Dort aktualisieren und erneut versuchen.';
+  }
+
+  @override
+  String linkReplaceTitle(String name) {
+    return '$name ersetzen?';
+  }
+
+  @override
+  String linkReplaceBody(String name) {
+    return 'Ein neues Gerät möchte sich verknüpfen. $name erhält keine Meldungen dieser Wallet mehr; Münzen, die es hier zurückhält, werden freigegeben.';
+  }
+
+  @override
+  String get linkReplace => 'Ersetzen';
+
+  @override
+  String linkKeep(String name) {
+    return '$name behalten';
+  }
+
+  @override
+  String devicesEpicboxOff(String name) {
+    return 'Epicbox ist aus: $name sieht die Zahlungen dieses Geräts nicht.';
+  }
+
+  @override
+  String get devicesEpicboxOffNone => 'Epicbox ist aus.';
+
+  @override
+  String devicesUpdateOther(String name) {
+    return '$name aktualisieren, damit diese Wallet abgeglichen bleibt.';
+  }
+
+  @override
+  String get devicesAbout => 'Über das verknüpfte Gerät';
+
+  @override
+  String get offerLinkThird =>
+      'Ein drittes Gerät hat diese Wallet. Zwei lassen sich verknüpfen.';
+
+  @override
+  String devicesForwardedInvoice(String name) {
+    return '$name hat eine Zahlungsanfrage erhalten. Dort bezahlen.';
+  }
+
+  @override
+  String get linkConfirmInvite =>
+      'Dieses Gerät mit dem verknüpfen, das die Einladung gesendet hat?';
+
+  @override
+  String get pairYourCode => 'Deine Einladung';
+
+  @override
+  String get pairCodeCaption =>
+      'Lass sie den QR scannen, oder sende die Einladung.';
+
+  @override
+  String pairCodeCaptionFor(String name) {
+    return 'Lass $name den QR scannen, oder sende die Einladung.';
+  }
+
+  @override
+  String pairSeenAsLine(String name) {
+    return 'Sie sehen dich als $name';
+  }
+
+  @override
+  String get pairChange => 'Ändern';
+
+  @override
+  String get pairSeenAsField => 'Sie sehen dich als';
+
+  @override
+  String get pairCopyLink => 'Einladung kopieren';
+
+  @override
+  String get pairHaveTheirCode => 'Hast du ihre Einladung?';
+
+  @override
+  String pairHaveNamesCode(String name) {
+    return 'Hast du die Einladung von $name?';
+  }
+
+  @override
+  String get pairScan => 'QR scannen';
+
+  @override
+  String get pairPasteField => 'Einladung einfügen';
+
+  @override
+  String get pairNotACode => 'Keine Kopplungs-Einladung.';
+
+  @override
+  String get pairEpicboxOffLine =>
+      'Epicbox ist aus. Füge die Antwort unten ein, wenn sie zurückkommt.';
+
+  @override
+  String get pairWaitingAnswer => 'Warten auf die Antwort …';
+
+  @override
+  String pairAnsweredFinishing(String name) {
+    return '$name hat deine Einladung beantwortet. Warten, bis die Wallet von $name fertig ist.';
+  }
+
+  @override
+  String get pairFinishCodeTitle => 'Bestätigung';
+
+  @override
+  String pairFinishCodeBody(String name) {
+    return 'Sende das an $name. Die Wortprüfung öffnet sich, sobald diese Wallet es liest.';
+  }
+
+  @override
+  String get pairYourAnswerBody =>
+      'Sende sie auf dem Weg zurück, auf dem die Einladung kam. Füge dann ein, was zurückkommt.';
+
+  @override
+  String get pairPasteFinishField => 'Bestätigung einfügen';
+
+  @override
+  String pairPairingWith(String name) {
+    return 'Koppeln mit $name …';
+  }
+
+  @override
+  String get pairInContacts => 'In deinen Kontakten';
+
+  @override
+  String get pairRequestBody =>
+      'Eine Anfrage geht an die Epicbox-Adresse dieses Kontakts. Seine Wallet zeigt sie, wenn sie offen ist.';
+
+  @override
+  String get pairSendRequest => 'Anfrage senden';
+
+  @override
+  String get pairShowMyCodeInstead => 'Stattdessen meine Einladung zeigen';
+
+  @override
+  String pairRequestSent(String date) {
+    return 'Anfrage gesendet · $date';
+  }
+
+  @override
+  String pairWaitingFor(String name) {
+    return 'Warten auf die Wallet von $name';
+  }
+
+  @override
+  String get pairAnsweredNotHeard =>
+      'Hat deine Einladung beantwortet · noch nichts gehört';
+
+  @override
+  String pairNotChecked(String name) {
+    return '$name hat noch nicht geprüft';
+  }
+
+  @override
+  String pairConfirmedToo(String name) {
+    return '$name hat auch bestätigt.';
+  }
+
+  @override
+  String get pairEndedShort => 'Kopplung beendet';
+
+  @override
+  String get pairEndedMismatch =>
+      'Du hast gemeldet, dass die Wörter nicht übereinstimmen.';
+
+  @override
+  String pairEndedPeerMismatch(String name) {
+    return '$name hat gemeldet, dass die Wörter nicht übereinstimmen.';
+  }
+
+  @override
+  String pairEndedNeverFinished(String name) {
+    return 'Die Wallet von $name hat nie abgeschlossen.';
+  }
+
+  @override
+  String pairNoAnswerFrom(String name) {
+    return 'Keine Antwort von der Wallet von $name';
+  }
+
+  @override
+  String get pairAgain => 'Erneut koppeln';
+
+  @override
+  String get pairAddressNotConfirmed =>
+      'Adresse nicht durch die Kopplung bestätigt.';
+
+  @override
+  String get pairHeldSend => 'Wartet auf Empfänger';
+
+  @override
+  String pairProvesOther(String name) {
+    return 'Die Wallet von $name belegt eine andere Adresse';
+  }
+
+  @override
+  String get pairUpdateAddress => 'Adresse des Kontakts aktualisieren';
+
+  @override
+  String get pairDetach => 'Trennen';
+
+  @override
+  String get pairCheckWords => 'Wörter prüfen';
+
+  @override
+  String pairWantsToPair(String name) {
+    return '$name möchte koppeln.';
+  }
+
+  @override
+  String pairPairedWith(String name) {
+    return 'Gekoppelt mit $name.';
+  }
+
+  @override
+  String pairPairedOn(String device) {
+    return 'Gekoppelt auf $device.';
+  }
+
+  @override
+  String pairRequestsRow(int count) {
+    return 'Kopplungsanfragen · $count';
+  }
+
+  @override
+  String get pairRequestsTitle => 'Kopplungsanfragen';
+
+  @override
+  String get pairEndedNotice =>
+      'Die Kopplung ist beendet. Kopple erneut mit einer frischen Einladung.';
+
+  @override
+  String get pairOtherWalletTitle =>
+      'Diese Antwort kam von einer anderen Wallet.';
+
+  @override
+  String get pairOtherWalletBody => 'Nichts wurde gespeichert.';
+
+  @override
+  String pairNotProvenBody(String name) {
+    return 'Noch keine Epic-Cash-Zahlung mit $name, daher kann keine Anfrage gesendet werden.';
+  }
+
+  @override
+  String pairInProgressTitle(String name) {
+    return 'Eine Kopplung mit $name läuft bereits.';
+  }
+
+  @override
+  String pairCrossedTitle(String name) {
+    return 'Die Wallet von $name hat ebenfalls eine Kopplung gestartet. Warten auf ihre Antwort.';
+  }
+
+  @override
+  String pairDismissedTitle(String name) {
+    return 'Diese Anfrage wurde abgelehnt. Bitte $name um eine neue.';
+  }
+
+  @override
+  String get pairEndedBody =>
+      'Nichts Neues geht mehr hindurch. Entferne sie, oder kopple erneut mit einer frischen Einladung.';
+
+  @override
+  String get pairWaitingSendBody => 'Stattdessen per Epicbox senden.';
+
+  @override
+  String get pairNotFoundTitle => 'Keine Kopplung passt dazu.';
+
+  @override
+  String get trustWaiting => 'Wartet';
+
+  @override
+  String get trustEnded => 'Beendet';
+
+  @override
+  String get pairRequestPair => 'Koppeln';
+
+  @override
+  String get pairCancelPairingTitle => 'Diese Kopplung abbrechen?';
+
+  @override
+  String pairCancelPairingBody(String name) {
+    return 'Die Wallet von $name erfährt es, falls sie spät antwortet. Nichts wird behalten.';
+  }
+
+  @override
+  String get pairCancelPairing => 'Kopplung abbrechen';
+
+  @override
+  String get pairBackLater => 'Zurück';
+
+  @override
+  String get helpPairTwoWaysTitle => 'Zwei Wege zum Koppeln';
+
+  @override
+  String get helpPairTwoWaysShort =>
+      'Eine Anfrage an einen Kontakt, oder deine Einladung.';
+
+  @override
+  String get helpPairTwoWaysP1 =>
+      '**Mit einem Kontakt koppeln.** Bei einem Kontakt, dem du über Epicbox gezahlt hast oder von dem du Zahlungen erhalten hast, sendet Koppeln eine Anfrage an diese Adresse. Seine Wallet zeigt sie, wenn sie offen ist; ein Tipp antwortet. Beide Wallets enden Verifiziert ohne Wortprüfung: Anfrage und Antwort belegen jeweils die Adresse, die schon in den Kontakten der anderen Seite steht.';
+
+  @override
+  String get helpPairTwoWaysP2 =>
+      '**Per Einladung koppeln.** Kontakte › Koppeln zeigt deine Einladung, 7 Tage gültig. Die andere Wallet scannt sie oder öffnet den Link; beide schließen über Epicbox ab und vergleichen dann die vier Wörter. Ist Epicbox auf einer Seite aus, trägt derselbe Bildschirm Antwort und Bestätigung von Hand: Teilen und Einfügen.';
+
+  @override
+  String get helpPairTwoWaysP3 =>
+      'Eine Anfrage geht nur an eine Wallet, die gezeigt hat, dass sie BT Wallet ausführt: eine markierte Zahlung zwischen den beiden Adressen in den letzten 30 Tagen. Für alle anderen zeigt Koppeln deine Einladung.';
+
+  @override
+  String get helpPairWhyTitle2 => 'Warum die Wörter prüfen';
+
+  @override
+  String get helpPairWhyShort2 =>
+      'Vergleicht sie persönlich, per Sprache oder Video.';
+
+  @override
+  String get helpPairWhyP1b =>
+      'Nach dem Koppeln per Einladung zeigen beide Wallets dieselben vier Bilder und Namen. Vergleiche sie mit der anderen Person persönlich, per Sprache oder in einem Videoanruf, nie in dem Chat, durch den die Einladung kam: Wer die Einladung unterwegs ändern könnte, könnte auch ändern, was dieser Chat zeigt.';
+
+  @override
+  String get helpPairWhyP2b =>
+      '**Sie stimmen überein** markiert den Kontakt als Verifiziert; die andere Wallet erfährt es und zeigt „hat auch bestätigt“. **Sie stimmen nicht überein** beendet die Kopplung auf beiden Seiten, und nichts, was hindurch gesendet wurde, wird abgeschlossen. Ein versehentliches Nein beendet sie ebenfalls: kopple erneut mit einer frischen Einladung.';
+
+  @override
+  String get helpPairWhyP3b =>
+      'Verifiziert bedeutet: die Wallet hinter der Adresse in deinen Kontakten. Nach einer Anfrage zwischen zwei Kontakten wird es ohne Wörter gesetzt, weil Anfrage und Antwort diese Adresse jeweils belegt haben.';
+
+  @override
+  String get helpPairWhyP4b =>
+      '„Belegt“ heißt: Eine von beiden Wallets markierte Zahlung ist in den letzten 30 Tagen zwischen den beiden Epicbox-Adressen gelaufen. Ein Kontakt, der seitdem von einer anderen Wallet-App beantwortet wurde, gilt bis zur nächsten markierten Zahlung nicht als belegt.';
+
+  @override
+  String get pairStandingFootnote =>
+      'Gültig für 7 Tage. Eine neue Einladung erscheint, sobald diese benutzt wurde.';
+
+  @override
+  String get storeEncrypting => 'Wallet-Daten werden verschlüsselt…';
+
+  @override
+  String get storeRecordsPlain =>
+      'Die Wallet-Daten bleiben vorerst unverschlüsselt. Beim nächsten Start wird es erneut versucht.';
+
+  @override
+  String get errorStoreWrongKey =>
+      'Die Daten dieser Wallet ließen sich mit dieser Phrase nicht öffnen. Nichts wurde geändert.';
+
+  @override
+  String get contactsClosedTitle => 'Adressbuch geschlossen';
+
+  @override
+  String get contactsClosedText =>
+      'Es öffnet sich, sobald eine Wallet entsperrt wird, die es nutzt.';
+
+  @override
+  String get pairSeenAsAskTitle => 'Name, den andere sehen';
+
+  @override
+  String get pairSeenAsHint => 'Ihr Name';
+
+  @override
+  String devicesNameWithCode(String name, String code) {
+    return '$name $code';
+  }
+
+  @override
+  String get deskSetDlgRemoveUnlockHintSecurity =>
+      'Um auch ihre Dateien zu löschen, entsperren Sie diese Wallet und nutzen Sie „Wallet löschen“ unter Einstellungen › Wallet.';
+
+  @override
+  String get deskRecvHttpTorHintNet =>
+      'Schalten Sie Tor unter Einstellungen › Netzwerk & Datenschutz ein, um stattdessen eine Tor-Adresse zu erhalten.';
+
+  @override
+  String get deskRecvTorIntroNet =>
+      'Direkt von einer anderen Wallet über Tor, solange diese geöffnet ist. Tor wird unter Einstellungen › Netzwerk & Datenschutz eingestellt.';
+
+  @override
+  String get deskRecvTorOffTextNet =>
+      'Die Tor-Adresse funktioniert, solange Tor an ist. Tor ist der Schalter unter Einstellungen › Netzwerk & Datenschutz; er leitet die Verbindungen der Wallet über Tor.';
+
+  @override
+  String get deskRailOpenNetworkPrivacy => 'Netzwerk & Datenschutz öffnen';
+
+  @override
+  String get deskSetSearchHint => 'Einstellungen durchsuchen';
+
+  @override
+  String get deskSetSearchKeyHint => 'Strg K';
+
+  @override
+  String get deskSetSearchClear => 'Suche leeren';
+
+  @override
+  String deskSetSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Treffer',
+      one: '1 Treffer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskSetSearchFor(String query) {
+    return 'für „$query“';
+  }
+
+  @override
+  String get deskSetSearchKeysMove => 'wählen';
+
+  @override
+  String get deskSetSearchKeysGo => 'zur Einstellung';
+
+  @override
+  String get deskSetSearchKeysClear => 'leeren';
+
+  @override
+  String deskSetSearchMatches(String word) {
+    return 'Passt zu „$word“';
+  }
+
+  @override
+  String get deskSetSearchHelpTopics => 'Hilfethemen';
+
+  @override
+  String get deskSetSearchHidden => 'Hier ausgeblendet';
+
+  @override
+  String get deskSetSearchHiddenLine =>
+      'Eine andere Ansicht oder ein Schalter unter Erweitert zeigt sie';
+
+  @override
+  String deskSetSearchShowIn(String view) {
+    return 'In $view zeigen';
+  }
+
+  @override
+  String get deskSetSearchTurnOn => 'Einschalten';
+
+  @override
+  String get deskSetSearchOpen => 'Öffnen';
+
+  @override
+  String get deskSetSearchRead => 'Lesen';
+
+  @override
+  String deskSetSearchNone(String query) {
+    return 'Keine Einstellung passt zu „$query“.';
+  }
+
+  @override
+  String get deskSetSearchTry => 'Versuchen Sie';
+
+  @override
+  String get deskSetSearchTryWords =>
+      'passwort,tor,seed,sicherung,gebühr,node,sperre';
+
+  @override
+  String get deskSetSearchNoResults => 'Keine Treffer';
+
+  @override
+  String get deskSetSearchResults => 'Suchergebnisse';
+
+  @override
+  String deskSetSearchViewGate(String view) {
+    return 'Ansicht $view';
+  }
+
+  @override
+  String deskSetSearchFeatGate(String feature) {
+    return 'Erweitert › $feature';
+  }
+
+  @override
+  String deskSetSearchGateJoin(String first, String last) {
+    return '$first und $last';
+  }
+
+  @override
+  String deskSetSearchMore(int count, String gates) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere Optionen · gezeigt mit $gates',
+      one: '1 weitere Option · gezeigt mit $gates',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskSetSearchLess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Die $count zusätzlichen Optionen ausblenden',
+      one: 'Die zusätzliche Option ausblenden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deskSetSearchViewApplied(String view) {
+    return 'Ansicht: $view';
+  }
+
+  @override
+  String deskSetSearchFeatApplied(String feature) {
+    return 'Erweitert › $feature: an';
+  }
+
+  @override
+  String deskSetSearchFallbackView(String page, String view) {
+    return '$page gibt es in der Ansicht $view.';
+  }
+
+  @override
+  String deskSetSearchFallbackFeat(String page, String feature) {
+    return '$page erscheint mit Erweitert › $feature.';
+  }
+
+  @override
+  String get deskSetSecWallet => 'Wallet';
+
+  @override
+  String get deskSetSecPayments => 'Zahlungen';
+
+  @override
+  String get deskSetSecDevices => 'Verknüpfte Geräte';
+
+  @override
+  String get deskSetSecWallets => 'Wallets';
+
+  @override
+  String get deskSetSecFiles => 'Dateien & Protokolle';
+
+  @override
+  String get deskSetSecDonate => 'Spenden';
+
+  @override
+  String get deskSetNavApp => 'App';
+
+  @override
+  String get deskSetNavComputer => 'Dieser Computer';
+
+  @override
+  String get deskSetGrpBackup => 'Sicherung';
+
+  @override
+  String get deskSetGrpBalance => 'Guthaben';
+
+  @override
+  String get deskSetGrpRemove => 'Entfernen';
+
+  @override
+  String get deskSetGrpMethods => 'Methoden';
+
+  @override
+  String get deskSetGrpSending => 'Senden';
+
+  @override
+  String get deskSetGrpReceiving => 'Empfangen';
+
+  @override
+  String get deskSetGrpThisDevice => 'Dieses Gerät';
+
+  @override
+  String get deskSetGrpLinkedDevice => 'Verknüpftes Gerät';
+
+  @override
+  String get deskSetGrpSync => 'Abgleich';
+
+  @override
+  String get deskSetGrpConnection => 'Verbindung';
+
+  @override
+  String get deskSetGrpLocalNode => 'Node auf diesem Computer';
+
+  @override
+  String get deskSetGrpConnections => 'Verbindungen';
+
+  @override
+  String get deskSetGrpTor => 'Tor';
+
+  @override
+  String get deskSetGrpServerStatus => 'Serverstatus';
+
+  @override
+  String get deskSetGrpView => 'Ansicht';
+
+  @override
+  String get deskSetGrpShowsMore => 'Zeigt mehr';
+
+  @override
+  String get deskSetGrpExperiments => 'Experimente';
+
+  @override
+  String get deskSetGrpOnComputer => 'Auf diesem Computer';
+
+  @override
+  String get deskSetGrpAddWallet => 'Wallet hinzufügen';
+
+  @override
+  String get deskSetGrpFolders => 'Ordner';
+
+  @override
+  String get deskSetGrpLogs => 'Protokolle';
+
+  @override
+  String get deskSetGrpSupport => 'Support';
+
+  @override
+  String get deskSetGrpStartAgain => 'Neu beginnen';
+
+  @override
+  String get deskSetGrpLinks => 'Links';
+
+  @override
+  String get deskSetRowNameHint => 'Nur in dieser App zu sehen.';
+
+  @override
+  String get deskSetSynName => 'umbenennen, wallet-name, bezeichnung, name';
+
+  @override
+  String get deskSetRowExportDataHint =>
+      'Verlauf, Kontakte, Rechnungen und Einstellungen in einer verschlüsselten Datei.';
+
+  @override
+  String get deskSetRowExportDataInfo =>
+      'Nur eine Wallet mit dieser Seed-Phrase kann die Datei öffnen. Die Coins selbst stellt die Seed-Phrase wieder her.';
+
+  @override
+  String get deskSetSynExportData =>
+      'sicherung, backup, speichern, verlauf, kontakte, datei';
+
+  @override
+  String get deskSetRowImportDataHint =>
+      'Holt Verlauf, Kontakte, Rechnungen und Einstellungen aus einem Export zurück.';
+
+  @override
+  String get deskSetSynImportData =>
+      'wiederherstellen, sicherung, backup, verlauf, laden';
+
+  @override
+  String get deskSetRowExportCsvHint =>
+      'Eine einfache Tabelle für Tabellenkalkulationen. Nicht verschlüsselt.';
+
+  @override
+  String get deskSetSynExportCsv =>
+      'csv, excel, tabelle, steuer, verlauf, bericht';
+
+  @override
+  String get deskSetRowRecheckGoHint =>
+      'Liest die Chain erneut nach den Coins dieser Wallet.';
+
+  @override
+  String get deskSetSynRecheckGo =>
+      'neu scannen, scan, guthaben falsch, fehlt, resync, aktualisieren, reparieren';
+
+  @override
+  String get deskSetRowDeleteWalletHint =>
+      'Löscht ihre Schlüssel und Datenbank von diesem Computer.';
+
+  @override
+  String get deskSetSynDeleteWallet => 'entfernen, löschen, tilgen';
+
+  @override
+  String get deskSetSynRecheckFrom => 'start, datum, höhe, block';
+
+  @override
+  String get deskSetRowRecheckMonth => 'Monat';
+
+  @override
+  String get deskSetSynRecheckMonth => 'monat, datum, kalender, erstellt, wann';
+
+  @override
+  String get deskSetRowRecheckHeight => 'Startblock';
+
+  @override
+  String get deskSetSynRecheckHeight => 'höhe, block';
+
+  @override
+  String get deskSetRowRecheckDropHint =>
+      'Bricht auch unbestätigte Transaktionen ab. Eine Zahlung unterwegs kann dann scheitern.';
+
+  @override
+  String get deskSetSynRecheckDrop =>
+      'unbestätigt, hängt, abbrechen, freigeben';
+
+  @override
+  String get deskSetRowPhraseGoHint =>
+      'Die 24 Wörter, die diese Wallet wiederherstellen.';
+
+  @override
+  String get deskSetSynPhraseGo =>
+      'seed, mnemonic, wörter, sicherung, geheim, wiederherstellen, 24 wörter, privater schlüssel';
+
+  @override
+  String get deskSetRowPasswordHint => 'Entsperrt diese Wallet.';
+
+  @override
+  String get deskSetSynPassword =>
+      'passwort, kennwort, passwort ändern, entsperren, pin';
+
+  @override
+  String get deskSetRowRememberedHint =>
+      'Öffnet beim Start ohne Passwort. Beim Senden wird es weiter abgefragt.';
+
+  @override
+  String get deskSetSynRemembered =>
+      'angemeldet bleiben, passwort, entsperren, automatisch entsperren, vergessen';
+
+  @override
+  String get deskSetRowAutolockHint =>
+      'Sperrt, wenn keine Taste gedrückt und die Maus nicht bewegt wird. Alle Wallets.';
+
+  @override
+  String get deskSetSynAutolock =>
+      'sperre, zeitlimit, leerlauf, inaktivität, bildschirmsperre';
+
+  @override
+  String get deskSetRowEpicboxHint =>
+      'Bezahlen und bezahlt werden über einen Epicbox-Server. Die meisten Zahlungen laufen so. Alle Wallets.';
+
+  @override
+  String get deskSetSynEpicbox =>
+      'relay, server, adresse, empfangen, senden, methode';
+
+  @override
+  String get deskSetSynEpicboxRecv => 'lauschen, eingehend, empfangen';
+
+  @override
+  String get deskSetRowEpicboxServerHint => 'Teil der Adresse dieser Wallet.';
+
+  @override
+  String get deskSetSynEpicboxServer => 'relay, server, host, adresse';
+
+  @override
+  String get deskSetSynEpicboxStart => 'autostart, beim start';
+
+  @override
+  String get deskSetRowHttpHint =>
+      'Wallet zu Wallet an einer Webadresse, solange beide offen sind. Alle Wallets.';
+
+  @override
+  String get deskSetSynHttp => 'http, ip, port, direkt, listener, methode';
+
+  @override
+  String get deskSetSynHttpReach =>
+      'internet, router, portweiterleitung, öffentlich';
+
+  @override
+  String get deskSetSynHttpPort => 'port, tcp';
+
+  @override
+  String get deskSetRowTorPayHint =>
+      'Wallet zu Wallet an der Tor-Adresse dieser Wallet, solange beide offen sind. Alle Wallets.';
+
+  @override
+  String get deskSetRowTorPayInfo =>
+      'Tor läuft nur, um Zahlungen an der Tor-Adresse zu senden und zu empfangen. Node, Preise und Updates folgen der Einstellung unter Netzwerk & Datenschutz.';
+
+  @override
+  String get deskSetSynTorPay =>
+      'tor, onion, anonym, hidden service, datenschutz, methode';
+
+  @override
+  String get deskSetRowFileHint =>
+      'Durch Übergabe einer Transaktionsdatei. Kein Netzwerk nötig. Alle Wallets.';
+
+  @override
+  String get deskSetSynFile =>
+      'datei, offline, slate, tx-datei, usb, e-mail, methode, manuell';
+
+  @override
+  String get deskSetRowDefaultMethodHint =>
+      'Womit Senden öffnet. Alle Wallets.';
+
+  @override
+  String get deskSetSynDefaultMethod => 'senden, methode, standard';
+
+  @override
+  String get deskSetRowStrategy => 'Outputs, die ein Senden ausgibt';
+
+  @override
+  String get deskSetRowStrategyHint =>
+      'Kleinste deckt den Betrag; Alle gibt jeden Output aus.';
+
+  @override
+  String get deskSetRowStrategyInfo =>
+      'Mehr ausgegebene Outputs bedeuten eine höhere Gebühr.';
+
+  @override
+  String get deskSetSynStrategy =>
+      'gebühr, gebühren, strategie, coin-auswahl, inputs, utxo, outputs';
+
+  @override
+  String get deskSetRowSplitChangeHint =>
+      'Wechselgeld kommt als bis zu 4 Outputs zurück, wenn nur wenige übrig sind.';
+
+  @override
+  String get deskSetRowSplitChangeInfo =>
+      'Nur wenn ein Senden weniger als 3 verfügbare Outputs übrig ließe und das Wechselgeld mindestens 1 EPIC beträgt. Jeder zusätzliche Output kostet 0,004 EPIC.';
+
+  @override
+  String get deskSetSynSplitChange =>
+      'gebühr, wechselgeld, outputs, utxo, teilen';
+
+  @override
+  String get deskSetRowConfirmationsHint =>
+      'Blöcke, die eine empfangene Zahlung wartet, bevor sie ausgegeben werden kann.';
+
+  @override
+  String get deskSetSynConfirmations =>
+      'bestätigen, blöcke, verfügbar, gesperrt, ausstehend, warten';
+
+  @override
+  String get deskSetRowPairShopHint =>
+      'Ein gekoppelter Kontakt, dem Sie es erlauben, kann dieser Wallet Rechnungen senden.';
+
+  @override
+  String get deskSetSynPairShop =>
+      'koppeln, kopplung, rechnung, shop, börse, händler';
+
+  @override
+  String get deskSetRowTimeToPayHint =>
+      'Wie lange eine Rechnung bezahlbar bleibt.';
+
+  @override
+  String get deskSetSynTimeToPay => 'rechnung, ablauf, verfällt, frist';
+
+  @override
+  String get deskSetSynDeviceName => 'gerätename, umbenennen';
+
+  @override
+  String get deskSetRowLinkDeviceHint =>
+      'Diese Wallet auf zwei Geräten: jedes zeigt die Zahlungen des anderen.';
+
+  @override
+  String get deskSetRowLinkDeviceInfo =>
+      'Ein Gerät kann verknüpft werden. Jedes hält die Coins, die das andere ausgibt, sodass nie beide dieselbe Coin ausgeben.';
+
+  @override
+  String get deskSetSynLinkDevice =>
+      'gerät verknüpfen, handy koppeln, zweites gerät, telefon, abgleich, mobil, mehrere geräte';
+
+  @override
+  String get deskSetRowPauseSyncHint =>
+      'Mitteilungen warten auf den Servern, solange pausiert ist.';
+
+  @override
+  String get deskSetSynPauseSync => 'abgleich, sync, pause, verknüpft';
+
+  @override
+  String get deskSetSynTheme =>
+      'dunkelmodus, hellmodus, farbe, nacht, dark mode';
+
+  @override
+  String get deskSetSynLanguage =>
+      'sprache, übersetzung, deutsch, english, polski';
+
+  @override
+  String get deskSetRowScaleHint =>
+      'Text und Bedienelemente, größer oder kleiner.';
+
+  @override
+  String get deskSetSynScale =>
+      'zoom, größe, schriftgröße, größer, kleiner, textgröße, dpi';
+
+  @override
+  String get deskSetRowHideAmountsHint => 'Punkte statt Guthaben und Beträgen.';
+
+  @override
+  String get deskSetSynHideAmounts =>
+      'datenschutz, guthaben verbergen, maskieren, bildschirmfreigabe, stream';
+
+  @override
+  String get deskSetRowNodeServerHint =>
+      'Liest die Chain und sendet die Transaktionen dieser Wallet.';
+
+  @override
+  String get deskSetSynNodeServer =>
+      'node, knoten, server, host, rpc, api, url';
+
+  @override
+  String get deskSetRowFailover => 'Node automatisch wechseln';
+
+  @override
+  String get deskSetRowFailoverHint =>
+      'Antwortet der Node nicht mehr, den nächsten funktionierenden nehmen.';
+
+  @override
+  String get deskSetSynFailover => 'failover, ausweich, automatisch';
+
+  @override
+  String get deskSetRowMyNodeHint =>
+      'Fragt den Node selbst nach seinem Zustand und bietet Besitzerzugriff.';
+
+  @override
+  String get deskSetSynMyNode =>
+      'eigener node, mein node, selbst gehostet, besitzer, api-secret';
+
+  @override
+  String get deskSetRowLocalNode => 'Node auf diesem Computer';
+
+  @override
+  String get deskSetRowLocalNodeHint =>
+      'Betreibt hier einen eigenen Node. Mehrere Gigabyte Speicher.';
+
+  @override
+  String get deskSetSynLocalNode =>
+      'lokaler node, eingebauter node, full node, node betreiben, chain synchronisieren';
+
+  @override
+  String get deskSetRowLocalStartHint =>
+      'Hält den Node synchron, solange die App offen ist.';
+
+  @override
+  String get deskSetSynLocalStart => 'autostart, lokaler node';
+
+  @override
+  String get deskSetRowNetMode => 'Verbindungsmodus';
+
+  @override
+  String get deskSetSynNetMode =>
+      'nur tor, undercover, offline, kill switch, nur node, vpn, ip, datenschutz, flugmodus';
+
+  @override
+  String get deskSetRowTorAll => 'Tor für alle Verbindungen';
+
+  @override
+  String get deskSetRowTorAllHint =>
+      'Node, Epicbox, Preise und Updates laufen über Tor.';
+
+  @override
+  String get deskSetRowTorAllInfo =>
+      'Tor verbirgt die IP-Adresse der Wallet. Nur für Zahlungen an der Tor-Adresse: siehe Zahlungen › Link · Tor.';
+
+  @override
+  String get deskSetSynTorAll =>
+      'tor, onion, anonym, ip, ip verbergen, proxy, datenschutz';
+
+  @override
+  String get deskSetRowStatusSiteHint =>
+      'Zeigt, welche Nodes und Epicbox-Server online sind.';
+
+  @override
+  String get deskSetSynStatusSite =>
+      'status, zustand, verfügbarkeit, überwachung';
+
+  @override
+  String get deskSetRowView => 'Ansicht';
+
+  @override
+  String get deskSetRowViewHint =>
+      'Flach, Tiefer oder Ganz tief: wie viel der Wallet zu sehen ist.';
+
+  @override
+  String get deskSetSynView =>
+      'stufe, tiefe, flach, tiefer, ganz tief, einfach, experte, anfänger, erweiterter modus';
+
+  @override
+  String get deskSetRowAdvOutputsHint =>
+      'Die Seite Outputs: die Coins, aus denen das Guthaben besteht.';
+
+  @override
+  String get deskSetSynAdvOutputs =>
+      'utxo, coins, outputs, teilen, zusammenführen';
+
+  @override
+  String get deskSetRowAdvTechHint =>
+      'Kernel, Slate-ID und Commitments bei jeder Transaktion.';
+
+  @override
+  String get deskSetSynAdvTech => 'kernel, slate, commitment, tx-id, details';
+
+  @override
+  String get deskSetRowAdvSendoptsHint =>
+      'Output- und Wechselgeld-Optionen beim Senden und unter Zahlungen.';
+
+  @override
+  String get deskSetSynAdvSendopts =>
+      'gebühr, coin control, outputs, wechselgeld';
+
+  @override
+  String get deskSetRowAdvServersHint =>
+      'Hosts, Latenz, Version und Höhe in Serverlisten.';
+
+  @override
+  String get deskSetSynAdvServers => 'latenz, ping, höhe, version, host';
+
+  @override
+  String get deskSetRowAdvHeightHint =>
+      'Wo beginnen und Unbestätigte löschen beim Guthaben neu prüfen.';
+
+  @override
+  String get deskSetSynAdvHeight => 'neu scannen, höhe, block';
+
+  @override
+  String get deskSetRowAdvLocalHint =>
+      'Einen Node auf diesem Computer betreiben, unter Node.';
+
+  @override
+  String get deskSetSynAdvLocal => 'full node, lokaler node';
+
+  @override
+  String get deskSetRowAdvLogsHint =>
+      'Protokollstufe und Protokolldateien unter Dateien & Protokolle.';
+
+  @override
+  String get deskSetSynAdvLogs => 'protokoll, log, debug, diagnose';
+
+  @override
+  String get deskSetRowXInvoicesHint =>
+      'Gekoppelte Kontakte um Zahlungen bitten; ihre genehmigen.';
+
+  @override
+  String get deskSetSynXInvoices =>
+      'rechnung, zahlung anfordern, kopplung, abrechnung';
+
+  @override
+  String get deskSetRowWalletRows => 'Wallet-Liste';
+
+  @override
+  String get deskSetRowWalletRowsHint =>
+      'Die Wallets auf diesem Computer; eine öffnen oder entfernen.';
+
+  @override
+  String get deskSetSynWalletRows =>
+      'wallets, wallet wechseln, andere wallet, liste';
+
+  @override
+  String get deskSetRowCreateWalletHint =>
+      'Eine neue Wallet mit neuer Seed-Phrase.';
+
+  @override
+  String get deskSetSynCreateWallet => 'neue wallet, wallet hinzufügen';
+
+  @override
+  String get deskSetRowImportWalletsHint =>
+      'Aus einer älteren Epic Wallet oder einem Ordner.';
+
+  @override
+  String get deskSetSynImportWallets =>
+      'migrieren, alte wallet, electron, gui-wallet, ordner';
+
+  @override
+  String get deskSetRowRestoreWalletHint => 'Aus der 24-Wörter-Seed-Phrase.';
+
+  @override
+  String get deskSetSynRestoreWallet => 'seed, wiederherstellen, mnemonic';
+
+  @override
+  String get deskSetRowWalletFolderHint =>
+      'Schlüssel und Datenbank dieser Wallet.';
+
+  @override
+  String get deskSetSynWalletFolder =>
+      'datenordner, verzeichnis, pfad, dateien, speicherort';
+
+  @override
+  String get deskSetRowAppFilesHint => 'settings.toml und das Protokoll.';
+
+  @override
+  String get deskSetSynAppFiles =>
+      'einstellungsdatei, settings.toml, konfiguration, toml, verzeichnis';
+
+  @override
+  String get deskSetRowLogLevelHint =>
+      'Ausführlich behält mehr Zeilen; Berichte lassen Adressen weg.';
+
+  @override
+  String get deskSetSynLogLevel => 'protokoll, log, debug, ausführlich';
+
+  @override
+  String get deskSetRowLogFilesHint =>
+      'Die Protokolldateien leeren oder ihren Ordner öffnen.';
+
+  @override
+  String get deskSetSynLogFiles =>
+      'protokoll, log, protokolle leeren, protokolle löschen';
+
+  @override
+  String get deskSetRowReportHint =>
+      'Beschreiben Sie, was schiefging; das bereinigte App-Protokoll kann mitgehen.';
+
+  @override
+  String get deskSetSynReport =>
+      'fehler, bug, problem, support, kontakt, absturz, fehlerbericht';
+
+  @override
+  String get deskSetSynTour => 'tour, anleitung, einführung, rundgang';
+
+  @override
+  String get deskSetRowSetup => 'Einrichtung erneut ausführen';
+
+  @override
+  String get deskSetRowSetupHint => 'Node und Empfang, Schritt für Schritt.';
+
+  @override
+  String get deskSetSynSetup => 'einrichtung, assistent, neu einrichten, setup';
+
+  @override
+  String get deskSetRowUpdatesHint => 'Sucht nach einer neuen Version.';
+
+  @override
+  String get deskSetSynUpdates =>
+      'update, aktualisierung, neue version, download, release';
+
+  @override
+  String get deskSetRowWebsite => 'Website';
+
+  @override
+  String get deskSetSynWebsite => 'website, webseite, internet, epic cash';
+
+  @override
+  String get deskSetSynSource =>
+      'github, quellcode, code, open source, repository';
+
+  @override
+  String get deskSetSynPrivacyPolicy => 'datenschutz, richtlinie, dsgvo, daten';
+
+  @override
+  String get deskSetSynContact => 'e-mail, support, kontakt, mail';
+
+  @override
+  String get deskSetAcctBackup => 'Sicherung';
+
+  @override
+  String get deskSetAcctBalance => 'Guthaben';
+
+  @override
+  String get deskSetAcctRemove => 'Entfernen';
+
+  @override
+  String get deskSetAdvViewLineOne =>
+      'Senden, Empfangen und Sicherungen. Node und Epicbox-Server werden automatisch gewählt.';
+
+  @override
+  String get deskSetAdvViewLineTwo =>
+      'Dazu Zahlungsmethoden, der Node, Netzwerkmodi und weitere Wallets.';
+
+  @override
+  String get deskSetAdvViewLineThree =>
+      'Dazu Outputs, Rechnungen, der lokale Node und jeder Schalter unter Erweitert.';
+
+  @override
+  String get deskSetAdvExperiments => 'Experimente';
+
+  @override
+  String get deskSetFrameBack => 'Wallet';
+
+  @override
+  String get deskSetFrameBackTip => 'Zurück zur Wallet (Esc)';
+
+  @override
+  String deskSetFrameBackTo(String page) {
+    return 'Zurück zu $page';
+  }
+
+  @override
+  String get deskSetFrameEscKey => 'Esc';
+
+  @override
+  String get deskSetFrameEscHint => 'zurück zur Wallet';
+
+  @override
+  String get deskSetFrameExperiment => 'Experiment';
+
+  @override
+  String get deskSetHelpReportButton => 'Melden…';
+
+  @override
+  String get deskSetHelpSetupAgain => 'Einrichtung erneut ausführen';
+
+  @override
+  String get deskSetHelpSetupHint => 'Node und Empfang, Schritt für Schritt.';
+
+  @override
+  String get deskSetHelpStartAgain => 'Neu beginnen';
+
+  @override
+  String get deskSetHelpTourStart => 'Tour starten';
+
+  @override
+  String get deskSetFilesFolders => 'Ordner';
+
+  @override
+  String get deskSetNodeConnection => 'Verbindung';
+
+  @override
+  String get deskSetNodeFailover => 'Node automatisch wechseln';
+
+  @override
+  String get deskSetNodeStatus => 'Status';
+
+  @override
+  String get deskSetPrivTorAll => 'Tor für alle Verbindungen';
+
+  @override
+  String get deskSetPrivServerStatus => 'Serverstatus';
+
+  @override
+  String get deskSetPrivMode => 'Verbindungsmodus';
+
+  @override
+  String get deskSetTxSending => 'Senden';
+
+  @override
+  String get deskSetTxTorPayHint =>
+      'Tor läuft nur, um Zahlungen an der Tor-Adresse zu senden und zu empfangen. Node, Kurse und Updates folgen der Einstellung unter Netzwerk & Datenschutz. Alle Wallets.';
+
+  @override
+  String get deskSetWalletsOnComputer => 'Auf diesem Computer';
+
+  @override
+  String get deskSetSearchKeyEnter => 'Eingabe';
+
+  @override
+  String get deskSetSearchKeyEsc => 'Esc';
+
+  @override
+  String get deskDonateLead =>
+      'Spenden finanzieren die Entwicklung dieser Wallet.';
+
+  @override
+  String get deskDonateOpen => 'Öffnen';
+
+  @override
+  String get deskDonateAddress => 'Epic-Cash-Adresse';
+
+  @override
+  String get deskDonateAddressQr => 'Spendenadresse';
+
+  @override
+  String get deskDonateCopy => 'Spendenadresse kopieren';
+
+  @override
+  String get deskSetRescanByWholeChain => 'Ganze Kette';
+
+  @override
+  String get deskTorPayOff => 'Aus';
+
+  @override
+  String get deskTorPayStarting => 'Tor startet · nur für Zahlungen';
+
+  @override
+  String get deskTorPayReady => 'Empfängt';
+
+  @override
+  String deskTorPayBlockedNodeOnly(String mode) {
+    return 'Aus in $mode: Nur der Node verbindet sich.';
+  }
+
+  @override
+  String deskTorPayBlockedKill(String mode) {
+    return 'Aus in $mode: Nichts verbindet sich.';
+  }
+
+  @override
+  String get deskTorPayFailed => 'Tor hat keine Verbindung hergestellt.';
+
+  @override
+  String deskTorPayFailedWhy(String problem) {
+    return 'Tor hat keine Verbindung hergestellt: $problem.';
+  }
+
+  @override
+  String get deskTorPayRestOn =>
+      'Tor für jede Verbindung: an (Netzwerk & Datenschutz).';
+
+  @override
+  String get deskTorPayRestOff =>
+      'Tor für jede Verbindung: aus (Netzwerk & Datenschutz).';
+
+  @override
+  String get deskRailTorForPayments => 'Für Zahlungen';
+
+  @override
+  String get deskBarKeySearch => 'Einstellungen durchsuchen';
+
+  @override
+  String get deskBarKeySearchHere => 'Suchen, in den Einstellungen';
+
+  @override
+  String get deskDonateInContacts => 'In Ihren Kontakten';
+
+  @override
+  String get deskHttpLocalTitle => 'Lokales Netzwerk';
+
+  @override
+  String get deskHttpLocalSwitch => 'Auf diesem Computer empfangen';
+
+  @override
+  String get deskHttpPublicTitle => 'Internet';
+
+  @override
+  String deskHttpPublicNote(String port) {
+    return 'Für Wallets im Internet. Der Router muss Port $port an diesen Computer weiterleiten.';
+  }
+
+  @override
+  String deskKitMethodHttpNotReachable(String port) {
+    return 'nur im lokalen Netzwerk. Für Zahlungen aus dem Internet muss der Router Port $port an diesen Computer weitergeben.';
+  }
+
+  @override
+  String get sendRouteLinkHttps => 'Link · HTTPS';
+
+  @override
+  String get sendRouteThisPhone => 'Dieses Smartphone';
+
+  @override
+  String get sendRouteThisComputer => 'Dieser Computer';
+
+  @override
+  String get sendRouteYourNetwork => 'Ihr Netzwerk';
+
+  @override
+  String get sendRouteOverTor => 'Über Tor';
+
+  @override
+  String get sendRouteTorStarts => 'Tor startet beim Senden.';
+
+  @override
+  String get sendRouteChange => 'Ändern';
+
+  @override
+  String sendRouteChangeSem(int count) {
+    return 'Adresse ändern, $count weitere';
+  }
+
+  @override
+  String sendRouteAddressesOf(String name) {
+    return 'Adressen von $name';
+  }
+
+  @override
+  String sendRouteMore(int count) {
+    return '$count weitere';
+  }
+
+  @override
+  String sendRouteSemantics(String method, String host) {
+    return 'Sendet per $method an $host';
+  }
+
+  @override
+  String get sendHeldKillSwitch => '„Notaus“ ist an. Nichts verbindet sich.';
+
+  @override
+  String get sendHeldNodeOnly =>
+      '„Nur Node“ ist an. Nur der Node verbindet sich.';
+
+  @override
+  String get sendHeldTorOnly =>
+      '„Nur Tor“ ist an. Einfaches http:// kann nicht über Tor laufen.';
+
+  @override
+  String get sendHeldTorOn =>
+      'Tor ist an. Einfaches http:// kann nicht über Tor laufen.';
+
+  @override
+  String get sendHeldFixKillSwitch => '„Notaus“ ausschalten';
+
+  @override
+  String get sendHeldFixNodeOnly => '„Nur Node“ ausschalten';
+
+  @override
+  String get sendHeldFixTorOnly => '„Nur Tor“ ausschalten';
+
+  @override
+  String get sendHeldByKillSwitch => 'Gesperrt durch „Notaus“';
+
+  @override
+  String get sendHeldByNodeOnly => 'Gesperrt durch „Nur Node“';
+
+  @override
+  String get sendHeldByTorOnly => 'Gesperrt durch „Nur Tor“';
+
+  @override
+  String get sendHeldWhileTorOn => 'Gesperrt, solange Tor an ist';
+
+  @override
+  String get sendHeldModeNormal => 'Netzwerkmodus: Normal.';
+
+  @override
+  String get sendHeldTorIsOff => 'Tor ist aus.';
+
+  @override
+  String get sendNoAddress => 'Keine Adresse?';
+
+  @override
+  String get sendWithoutConnection => 'Ohne Verbindung:';
+
+  @override
+  String get sendPayInPerson => 'Persönlich bezahlen';
+
+  @override
+  String get sendPayByFile => 'Per Datei bezahlen';
+
+  @override
+  String get sendIsSlateText => 'Das ist ein Transaktionstext, keine Adresse.';
+
+  @override
+  String get sendOpenSlateText => 'Öffnen';
+
+  @override
+  String get sendSendsTo => 'Sendet an';
+
+  @override
+  String get sendProblemNotAddress =>
+      'Keine Adresse, und kein Kontakt hat diesen Namen.';
+
+  @override
+  String get sendProblemOtherScheme =>
+      'Keine Adresse, an die diese Wallet zahlen kann.';
+
+  @override
+  String get sendProblemIncomplete => 'Diese Adresse scheint unvollständig.';
+
+  @override
+  String get sendProblemOnion =>
+      'Das ist keine vollständige Tor-Adresse. Kopieren Sie sie erneut vom Empfänger.';
+
+  @override
+  String get sendProblemPort => 'Der Port muss zwischen 1 und 65535 liegen.';
+
+  @override
+  String get sendProblemCredentials =>
+      'An eine Adresse mit Benutzernamen kann nicht gezahlt werden.';
+
+  @override
+  String get sendProblemCharacters =>
+      'Diese Adresse enthält Zeichen, die eine Adresse nicht enthalten kann.';
+
+  @override
+  String get sendProblemTooLong => 'Diese Adresse ist zu lang.';
+
+  @override
+  String get sendProblemOwn => 'Das ist die eigene Adresse dieser Wallet.';
+
+  @override
+  String get sendReachChecking => 'Wird geprüft…';
+
+  @override
+  String sendReachNone(String host) {
+    return 'Unter $host antwortet keine Wallet.';
+  }
+
+  @override
+  String sendReachNotWallet(String host) {
+    return 'Unter $host antwortet etwas, aber keine Epic-Wallet.';
+  }
+
+  @override
+  String get sendReachTheirOnion => 'der Tor-Adresse des Empfängers';
+
+  @override
+  String get sendReachOpenFirst =>
+      'Die Wallet des Empfängers muss zum Empfangen geöffnet sein.';
+
+  @override
+  String get sendReachCheckAddress =>
+      'Prüfen Sie die Adresse mit dem Empfänger.';
+
+  @override
+  String get sendReachTryAgain => 'Erneut versuchen';
+
+  @override
+  String get sendFactVia => 'Über';
+
+  @override
+  String get sendFactHost => 'Host';
+
+  @override
+  String get sendFactConnection => 'Verbindung';
+
+  @override
+  String get sendFactNotEncrypted => 'Nicht verschlüsselt · http://';
+
+  @override
+  String get sendFactTor => 'Tor';
+
+  @override
+  String get sendFactTorStarts => 'Startet beim Senden';
+
+  @override
+  String get sendFactOffline => 'Die Wallet des Empfängers darf offline sein.';
+
+  @override
+  String get sendFactOnline => 'Die Wallet des Empfängers muss geöffnet sein.';
+
+  @override
+  String get deskTfOpenTitle => 'Transaktionsdateien öffnen';
+
+  @override
+  String get deskTfOpenText =>
+      'Wählen Sie eine oder mehrere Dateien. Die Wallet liest jede Datei und signiert sie, schließt sie ab oder sendet sie an das Netzwerk.';
+
+  @override
+  String get deskTfPickTitle => 'Transaktionsdateien';
+
+  @override
+  String get deskTfResults => 'Geöffnete Dateien';
+
+  @override
+  String get deskTfWorking => 'Wird bearbeitet…';
+
+  @override
+  String deskTfSigned(String path) {
+    return 'Signiert. Antwort gespeichert unter $path';
+  }
+
+  @override
+  String get deskTfAlreadyPosted => 'Bereits an das Netzwerk gesendet';
+
+  @override
+  String deskTfInvoice(String amount) {
+    return 'Eine Rechnung über $amount. Prüfen Sie sie, um zu bezahlen.';
+  }
+
+  @override
+  String get deskTfReview => 'Prüfen';
+
+  @override
+  String get deskTfCreate => 'Zahlungsdatei erstellen';
+
+  @override
+  String get deskTfDropHint => 'Sie können sie auch hierher ziehen.';
+
+  @override
+  String get deskSaToAddress => 'An eine Adresse senden';
+
+  @override
+  String deskSaToContactSem(String name) {
+    return 'An $name';
+  }
+
+  @override
+  String get netModesTitle => 'Verbindungsmodi';
+
+  @override
+  String get netModesAbout => 'Über die Verbindungsmodi';
+
+  @override
+  String get netModesGroup => 'Verbindungsmodus';
+
+  @override
+  String get netModesTag => '[NET]';
+
+  @override
+  String get netModesTopology => 'Topologie';
+
+  @override
+  String get netModesDevice => 'Gerät';
+
+  @override
+  String get netModesDeviceSub => 'diese Wallet';
+
+  @override
+  String get netModesTorSub => 'integriert';
+
+  @override
+  String get netModesEpicboxSub => 'Relay';
+
+  @override
+  String get netModesNode => 'Node';
+
+  @override
+  String get netModesNodeSub => 'verwendeter Node';
+
+  @override
+  String get netModesNetwork => 'Netzwerk';
+
+  @override
+  String get netModesNetworkSub => 'Peers';
+
+  @override
+  String get netModesPostElsewhere => 'Anderswo senden';
+
+  @override
+  String get netModesLeaves => 'Verlässt das Gerät';
+
+  @override
+  String get netModesDirect => 'Direkt';
+
+  @override
+  String get netModesViaTor => 'Über Tor';
+
+  @override
+  String get netModesOptional => 'Optional';
+
+  @override
+  String get netModesAllTraffic => 'Gesamter Verkehr';
+
+  @override
+  String get netModesOff => 'Aus';
+
+  @override
+  String get netModesYes => 'Ja';
+
+  @override
+  String get netModesNo => 'Nein';
+
+  @override
+  String get netModesDescStandard =>
+      'Verbindet sich direkt mit dem Node, mit Epicbox und mit den Diensten, die Sie nutzen. Bei aktivem Tor laufen Zahlungen über Tor.';
+
+  @override
+  String get netModesDescNodeOnly =>
+      'Nur der verwendete Node verbindet sich, bei aktivem Tor über Tor. Epicbox, Link, verknüpfte Geräte sowie Preis- und Update-Prüfung sind aus.';
+
+  @override
+  String get netModesDescKillSwitch =>
+      'Nichts verbindet sich, auch nicht der Node. Zahlungen werden offline erstellt und abgeschlossen und dann von einem Gerät gesendet, das online ist.';
+
+  @override
+  String netModesLiveLinks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aktive Verbindungen',
+      one: '1 aktive Verbindung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String netModesDiagramLabel(String mode, String description) {
+    return 'Netzwerktopologie, Modus $mode: $description';
+  }
+
+  @override
+  String get netModesModeTag => '[Modus]';
+
+  @override
+  String get deskOldAppTitle => 'Alte App gefunden';
+
+  @override
+  String deskOldAppBody(String app, String folder) {
+    return '$app ist noch in $folder.';
+  }
+
+  @override
+  String get deskOldAppTrash => 'In den Papierkorb legen';
+
+  @override
+  String get deskOldAppKeep => 'Behalten';
+
+  @override
+  String deskOldAppTrashed(String app) {
+    return '$app in den Papierkorb gelegt';
+  }
+
+  @override
+  String deskOldAppNotTrashed(String app) {
+    return '$app konnte nicht in den Papierkorb gelegt werden';
+  }
+
+  @override
+  String deskOvInflightMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere Zahlungen unterwegs',
+      one: '$count weitere Zahlung unterwegs',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskOvInflightView => 'Anzeigen';
 }

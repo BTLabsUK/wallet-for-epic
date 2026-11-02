@@ -25,6 +25,7 @@ enum SessionMember {
   mnemonic,
   changePassword,
   mnemonicWithPin,
+  checkPin,
   changePin,
   confirmPinChange,
   cancelTransaction,
@@ -60,7 +61,7 @@ enum SessionMember {
   exportHistoryCsv,
   importHistory,
   estimateMax,
-  drainInvoices,
+  collectInvoices,
   pendingInvoices,
   payInvoice,
   payRequestFile,
@@ -87,17 +88,20 @@ enum SessionMember {
   pairingForContact,
   pairingStrays,
   pairingRemoveStray,
-  pairingMakeInvite,
+  pairingStandingCode,
+  pairingSetOwnName,
+  pairingRequest,
   pairingCancelInvite,
   pairingOpenReply,
   pairingConfirmLink,
   pairingOpenInvite,
-  pairingOpenWords,
+  pairingRequests,
+  pairingOpenRequest,
+  pairingDismissRequest,
+  pairingRequestHandledOn,
   pairingAccept,
   pairingReplyLink,
   pairingOpenConfirm,
-  pairingShowCard,
-  pairingScanCard,
   pairingCheckWords,
   pairingCollect,
   pairingRemove,
@@ -132,6 +136,8 @@ const Set<String> localPairingMembers = {
   'payloads',
   'ackPayloads',
   'setConnectionServers',
+  // A request a linked device passed on: linked devices are not offered through the protocol.
+  'takeForwardedRequest',
 };
 
 /// Interface members the client answers without the server.
@@ -148,19 +154,25 @@ const Set<String> localServiceMembers = {
   // Synchronous, so no call can answer it; refused by the client (the open wallet's
   // fingerprint goes to the server).
   'walletFingerprint',
+  // The demo server's wallets are made encrypted: no copy step to report; answered by the client.
+  'storeMigrationProgress',
+  // What a peer's wallet showed it can do is the app's own store's; the client knows none.
+  'peerCompat',
 };
 const Set<String> localSessionMembers = {
   'supportsInvoices',
+  // Remote wallets are PIN wallets: the password is never asked again; refused by the client.
+  'checkPassword',
   // Linked devices are not offered through the remote protocol: no coins are held here;
   // answered by the client.
   'heldOutputs',
+  'kernelOnChain',
   'supportsRequestFiles',
   // Reach other computers or open a port on the server; refused by the client.
   'sendHttp',
   'resendHttp',
   'startHttpListener',
   'stopHttpListener',
-  'httpListenerStatus',
   // Run a tor process and reach other computers from the server; refused by the client.
   'onionAddress',
   'startTor',
@@ -172,6 +184,7 @@ const Set<String> localSessionMembers = {
   'resendTor',
   // Route the server's own Epicbox connection through its tor; answered by the client.
   'setEpicboxOverTor',
+  'setNodeAndHttpOverTor',
   'epicboxOverTor',
   'expectTor',
   'setOnionRoutes',
@@ -180,8 +193,19 @@ const Set<String> localSessionMembers = {
   // Answered by the client: it cancels the scan stream, and the server stops the scan.
   'cancelScan',
   // Linked devices are the app's own; refused by the client.
-  'signWithAddressKey',
-  'verifyAddressSignature',
+  'signDeviceLink',
+  'verifyDeviceLink',
+  // The server's wallets are made encrypted and keep their own book; answered by the client.
+  'storeOpen',
+  'contactsAvailable',
+  // The trust facts live with the server's wallet; nothing to forget here.
+  'forgetPeers',
+  'unmatchedNotices',
+  'applyForwardedNotice',
+  // The cold flow (Kill switch) is the wallet's own device's; refused by the client.
+  'finishedPaymentText',
+  'inspectFinished',
+  'postFinished',
 };
 
 /// The largest frame the dispatcher reads, in UTF-8 bytes.

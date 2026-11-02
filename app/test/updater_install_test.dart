@@ -30,7 +30,7 @@ class _Platform implements UpdatePlatform {
 
   @override
   Future<InstalledApp> installedApp() async => InstalledApp(
-    packageName: 'uk.btlabs.epiccash.mobile',
+    packageName: 'uk.btlabs.btwallet',
     versionCode: 26100000,
     versionName: '26.10.0',
     abis: const ['arm64-v8a'],
@@ -167,7 +167,7 @@ void main() {
     expect(hits, 0, reason: 'no download before the permission');
     expect(platform.installs, isEmpty);
     expect(state().phase, UpdatePhase.needsPermission);
-    expect(state().text!(l), 'Allow installs from Epic Cash Mobile, then return.');
+    expect(state().text!(l), 'Allow installs from BT Wallet, then return.');
     expect(state().update, update);
   });
 

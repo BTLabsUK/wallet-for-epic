@@ -77,13 +77,13 @@ void main() {
     made++;
     final w = await lepic.EpicWallet.create(
       runtime: runtime,
-      config: lepic.WalletConfig(
+      config: lepic.WalletConfig(torWanted: false, hostFeatures: 0, 
         dataDir: (Directory('${root.path}/w$made')..createSync()).path,
         chain: lepic.Chain.floonet,
         nodeUrl: 'http://127.0.0.1:1',
         epicboxDomain: _relay,
         epicboxPort: 443,
-        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
+        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig), offline: false,
       ),
       store: lepic.lepicSecretStore(_MemoryStore()),
       mnemonic: mnemonic,
@@ -110,7 +110,7 @@ void main() {
   /// Pairs [a] (the inviter) and [b] by an invite through the relay and checks the words on
   /// both sides. Returns each side's id of the other.
   Future<({String aSide, String bSide})> pair(LepicWalletSession a, LepicWalletSession b) async {
-    final invite = await a.pairing.makeInvite(name: 'Anna', expiry: const Duration(days: 1));
+    final invite = await a.pairing.standingCode(name: 'Anna');
     expect(invite.state, PairingState.pendingInvite);
     expect(invite.inviteLink, startsWith('epiccash://pair/1/'));
     final preview = await b.pairing.openInvite(invite.inviteLink!);
@@ -146,7 +146,7 @@ void main() {
   test('a wallet opening its own invite is refused before the answer, also after a restart', () async {
     final (anna, w) = await wallet();
     final (carl, _) = await wallet();
-    final invite = await anna.pairing.makeInvite(name: 'Anna', expiry: const Duration(days: 1));
+    final invite = await anna.pairing.standingCode(name: 'Anna');
     Future<PairingFailure?> failureOf(Future<Object?> call) async {
       try {
         await call;
@@ -162,18 +162,6 @@ void main() {
     expect((await carl.pairing.openInvite(invite.inviteLink!)).name, 'Anna');
   }, skip: _lib == null ? 'needs WFE_LEPIC_MOCK_LIB (the mock build)' : false);
 
-  test('two phones pair in person by their cards, with no relay', () async {
-    final (anna, _) = await wallet();
-    final (carl, _) = await wallet();
-    final annaCard = await anna.pairing.showCard(name: 'Anna');
-    final carlCard = await carl.pairing.showCard(name: 'Carl');
-    final a = await anna.pairing.scanCard(cardId: annaCard.id, text: carlCard.link);
-    final c = await carl.pairing.scanCard(cardId: carlCard.id, text: annaCard.link);
-    expect(a.name, 'Carl');
-    expect(c.name, 'Anna');
-    expect([for (final w in a.sas) w.name], [for (final w in c.sas) w.name]);
-  }, skip: _lib == null ? 'needs WFE_LEPIC_MOCK_LIB (the mock build)' : false);
-
   test('a request to a verified contact that allows it is paid and finalized', () async {
     final (anna, _) = await wallet(funded: 10);
     final (ben, _) = await wallet();
@@ -184,7 +172,7 @@ void main() {
     expect(asked.pairingId, ids.aSide);
     expect(asked.payerAddress, isEmpty);
 
-    expect((await anna.drainInvoices()).parked, 1);
+    expect((await anna.collectInvoices()).parked, 1);
     final waiting = (await anna.pendingInvoices()).single;
     expect(waiting.slateId, asked.slateId);
     expect(waiting.pairingId, ids.bSide);
@@ -201,7 +189,7 @@ void main() {
 
     final told = <IssuerEvent>[];
     final sub = ben.issuerEvents().listen(told.add);
-    await ben.drainInvoices();
+    await ben.collectInvoices();
     expect(chain.pushedCount(), 1);
     final issued = (await ben.issuedInvoice(slateId: asked.slateId))!;
     expect(issued.state, IssuedInvoiceState.paid);

@@ -24,7 +24,7 @@ Future<void> _open(WidgetTester tester) async {
     await n.refresh();
     await n.saveSettings(_container.read(deskProvider).settings.copyWith(tourSeen: true));
   });
-  _container.read(deskNavProvider.notifier).reset(DeskRoute.settingsAdvanced);
+  _container.read(deskNavProvider.notifier).reset(DeskRoute.settingsReceiving);
   await tester.pumpWidget(UncontrolledProviderScope(container: _container, child: const DeskApp()));
   await _settle(tester);
 }
@@ -79,7 +79,7 @@ void main() {
     }
     expect(_shown(tester), '3');
     expect(find.byKey(const ValueKey('adv-minConfirmations-note')), findsOneWidget);
-    expect(find.text('Fewer confirmations are faster but give less protection against chain reorganisations.'), findsOneWidget);
+    expect(find.text('Fewer confirmations are faster but less safe.'), findsOneWidget);
     final after = _container.read(deskProvider).balance!;
     expect(after.minConfirmations, 3);
     expect(before.awaitingConfirmation, greaterThan(0));

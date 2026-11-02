@@ -4,40 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models.dart' show PairingRecord;
-import '../../../payment_prefs.dart' show PaymentPrefs;
-import '../../../recipient.dart' show RecipientKind;
 import '../../../ui/pairing/pairing_parts.dart' show TrustBadge;
 import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairsProvider;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 
-/// The address Send pays [c] at: the first of its addresses, Epicbox, Tor, HTTP (the
-/// [Contact.address] order), that this build sends to and whose method is on in [payments];
-/// else [Contact.address], so Send names the method that is off.
-String contactAddress(Contact c, PaymentPrefs payments) {
-  for (final kind in const [RecipientKind.epicbox, RecipientKind.tor, RecipientKind.http]) {
-    final address = c.addressOf(kind);
-    final built = switch (kind) {
-      RecipientKind.tor => DeskFeatures.tor,
-      RecipientKind.http => DeskFeatures.httpDirect,
-      RecipientKind.epicbox => true,
-    };
-    if (address != null && built && payments.offers(MethodKind.ofRecipient(kind))) return address;
-  }
-  return c.address;
-}
-
-/// The way a contact's [address] ([Contact.address] when null) is sent to (by its kind).
-TxMethod contactMethod(Contact c, [String? address]) => switch (addressKindOf(address ?? c.address)) {
-  AddressKind.tor when DeskFeatures.tor => TxMethod.tor,
-  AddressKind.http when DeskFeatures.httpDirect => TxMethod.http,
-  _ => TxMethod.epicbox,
-};
-
 /// Whether Send can reach the contact: HTTP and Tor addresses need their feature on.
 bool contactSendable(Contact c) => switch (addressKindOf(c.address)) {
   AddressKind.tor => DeskFeatures.tor,
-  AddressKind.http => DeskFeatures.httpDirect,
   _ => true,
 };
 
@@ -140,6 +114,7 @@ class _ContactPickerDialogState extends ConsumerState<ContactPickerDialog> {
     }
     return EDialog(
       title: l.deskSendPickTitle,
+      icon: EIcons.contacts,
       description: widget.description ?? l.deskSendPickDesc,
       body: Column(
         mainAxisSize: MainAxisSize.min,
@@ -157,12 +132,12 @@ class _ContactPickerDialogState extends ConsumerState<ContactPickerDialog> {
                 }
                 return KeyEventResult.ignored;
               },
-              child: EInput(
+              child: ESearch(
                 controller: _q,
                 hint: l.deskSendPickSearch,
-                leading: EIcons.search,
+                label: l.deskSendPickSearch,
+                clearLabel: l.deskActClearSearch,
                 autofocus: true,
-                semanticLabel: l.deskSendPickSearch,
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) {
                   if (shown.isNotEmpty) Navigator.of(context).pop(shown.first);
@@ -175,8 +150,8 @@ class _ContactPickerDialogState extends ConsumerState<ContactPickerDialog> {
         ],
       ),
       actions: [
-        if (contacts != null && contacts.isNotEmpty) EButton.ghost(label: l.deskSendPickOpen, onPressed: _openContacts),
-        EButton(label: l.commonCancel, kind: EBtnKind.ghost, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop()),
+        if (contacts != null && contacts.isNotEmpty) EButton(label: l.deskSendPickOpen, onPressed: _openContacts),
+        EButton(label: l.commonCancel, onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }
@@ -210,7 +185,7 @@ class _PickRowState extends State<_PickRow> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         cursor: SystemMouseCursors.click,
-        child: InkWell(
+        child: EInkWell(
           onTap: widget.onTap,
           child: Container(
             color: _hover ? c.hover : Colors.transparent,

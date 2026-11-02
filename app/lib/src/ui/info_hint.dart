@@ -8,21 +8,42 @@
 /// view never carries explanation text.
 library;
 
+import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import 'theme/tokens.dart';
 
-/// The info icon with [text] as its explanation, [size] square (a 40 dp target inside a row
-/// that is itself the 48 dp target). A tap opens [InfoSheet] with [title] (the row's name,
-/// required: a sheet with no title reads as a stray sentence) and [icon] beside it.
+/// The info icon with [text] as its explanation. The drawn icon is 18 dp; [size] is its tap
+/// square, 48 dp by default, so an icon standing on its own is a full target. Inside a row
+/// that is itself the 48 dp target (a settings tile, a transaction row) it takes [inRow] so
+/// the row keeps its height. A tap opens [InfoSheet] with [title] (the row's name,
+/// required: a sheet with no title reads as a stray sentence) and [icon] beside it; [onHelp]
+/// adds "More in Help" under the text, as the desktop's popover does.
 class InfoHint extends StatelessWidget {
-  const InfoHint(this.text, {super.key, this.size = 40, required this.title, this.icon, this.labelled = true});
+  const InfoHint(this.text, {super.key, this.size = target, required this.title, this.icon, this.labelled = true, this.label, this.onHelp, this.onOpen});
+
+  /// The tap square of an icon standing on its own, the default [size].
+  static const double target = 48;
+
+  /// The tap square inside a row that is itself the 48 dp target.
+  static const double inRow = 32;
 
   final String text;
   final double size;
   final String title;
   final IconData? icon;
+
+  /// What a screen reader calls the icon when the row beside it already carries [title] (a
+  /// switch row): "About Undercover", so the icon is not announced as the switch again.
+  final String? label;
+
+  /// Opens the Help topic that says more (an explanation longer than a few lines lives there).
+  final VoidCallback? onHelp;
+
+  /// Opens a richer explanation in place of the info sheet (the network-modes picture); [text]
+  /// stays what a screen reader hears.
+  final VoidCallback? onOpen;
 
   /// False where the row's own title names it already: a disabled row merges the icon into
   /// itself, and its label would say the title twice.
@@ -38,10 +59,10 @@ class InfoHint extends StatelessWidget {
     // The semantics node carries the tap itself: the row around it is a button too, and a
     // tap sent to this node (a screen reader, a browser with semantics on) must open the
     // hint, not the row.
-    void open() => showInfoSheet(context, title: title, text: text, icon: icon);
+    void open() => onOpen != null ? onOpen!() : showInfoSheet(context, title: title, text: text, icon: icon, onHelp: onHelp);
     return Semantics(
       button: true,
-      label: labelled ? title : null,
+      label: labelled ? (label ?? title) : null,
       hint: text,
       excludeSemantics: true,
       onTap: open,
@@ -56,10 +77,11 @@ Future<void> showInfoSheet(
   required String title,
   required String text,
   IconData? icon,
-}) => showModalBottomSheet<void>(
+  VoidCallback? onHelp,
+}) => showPhoneSheet<void>(
   context: context,
   showDragHandle: true,
-  builder: (_) => InfoSheet(title: title, text: text, icon: icon),
+  builder: (_) => InfoSheet(title: title, text: text, icon: icon, onHelp: onHelp),
 );
 
 /// The info card: the icon and the title on one line, the explanation under it at a reading
@@ -67,11 +89,14 @@ Future<void> showInfoSheet(
 /// long explanation (large text on a short phone) scrolls under the title with Close still in
 /// reach. The desktop's hover card ([EInfoHint] with a title) has the same shape.
 class InfoSheet extends StatelessWidget {
-  const InfoSheet({super.key, required this.title, required this.text, this.icon});
+  const InfoSheet({super.key, required this.title, required this.text, this.icon, this.onHelp});
 
   final String title;
   final String text;
   final IconData? icon;
+
+  /// "More in Help": closes the sheet, then opens the topic.
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -112,12 +137,24 @@ class InfoSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l.commonClose),
-              ),
+            Row(
+              children: [
+                if (onHelp case final help?)
+                  TextButton(
+                    key: const ValueKey('info-sheet-help'),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      help();
+                    },
+                    // The desktop popover's words, shared.
+                    child: Text(l.deskKitMoreInHelp),
+                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(l.commonClose),
+                ),
+              ],
             ),
           ],
         ),
@@ -131,7 +168,7 @@ class InfoSheet extends StatelessWidget {
 /// the row at its usual height. The sheet is titled [sheetTitle], or [title] itself, with
 /// [icon] beside it.
 class TitleWithHint extends StatelessWidget {
-  const TitleWithHint(this.title, {super.key, required this.hint, this.sheetTitle, this.icon, this.labelled = true});
+  const TitleWithHint(this.title, {super.key, required this.hint, this.sheetTitle, this.icon, this.labelled = true, this.hintKey, this.onHelp, this.onOpen});
 
   final String title;
   final String hint;
@@ -141,13 +178,22 @@ class TitleWithHint extends StatelessWidget {
   /// [InfoHint.labelled].
   final bool labelled;
 
+  /// The key of the [InfoHint] itself (a tap on the title is the row's).
+  final Key? hintKey;
+
+  /// [InfoHint.onHelp].
+  final VoidCallback? onHelp;
+
+  /// [InfoHint.onOpen].
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Flexible(child: Text(title)),
       const SizedBox(width: 4),
-      InfoHint(hint, size: 32, title: sheetTitle ?? title, icon: icon, labelled: labelled),
+      InfoHint(hint, key: hintKey, size: InfoHint.inRow, title: sheetTitle ?? title, icon: icon, labelled: labelled, onHelp: onHelp, onOpen: onOpen),
     ],
   );
 }
@@ -162,40 +208,52 @@ class HintSwitchTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.hint,
+    this.hint,
     required this.value,
     required this.onChanged,
     this.subtitle,
     this.sheetTitle,
     this.sheetIcon,
+    this.onHelp,
   });
 
   final IconData icon;
   final String title;
-  final String hint;
+
+  /// The explanation behind the title's info icon; a plain title without one (the settings
+  /// switch row, `settings_rows.dart`).
+  final String? hint;
   final bool value;
   final ValueChanged<bool>? onChanged;
   final Widget? subtitle;
   final String? sheetTitle;
   final IconData? sheetIcon;
 
+  /// [InfoHint.onHelp].
+  final VoidCallback? onHelp;
+
   @override
   Widget build(BuildContext context) {
     final onChanged = this.onChanged;
-    return ListTile(
+    final tile = ListTile(
       leading: Icon(icon),
-      title: TitleWithHint(
-        title,
-        hint: hint,
-        sheetTitle: sheetTitle,
-        icon: sheetIcon ?? icon,
-        // Disabled, the row takes the icon into its own node, which has the title already.
-        labelled: onChanged != null,
-      ),
+      title: hint == null
+          ? Text(title)
+          : TitleWithHint(
+              title,
+              hint: hint!,
+              sheetTitle: sheetTitle,
+              icon: sheetIcon ?? icon,
+              // Disabled, the row takes the icon into its own node, which has the title already.
+              labelled: onChanged != null,
+              onHelp: onHelp,
+            ),
       subtitle: subtitle,
       trailing: Switch(value: value, onChanged: onChanged),
       enabled: onChanged != null,
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
+    // Without an info icon the row reads as one switch with its title, as SwitchListTile does.
+    return hint == null ? MergeSemantics(child: tile) : tile;
   }
 }

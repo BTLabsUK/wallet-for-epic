@@ -4,19 +4,25 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
+import '../../cancel_final.dart' show CancelResult;
 import 'api.dart';
 import 'devices_state.dart' show deskDeviceHandleProvider;
 import 'desk_store.dart';
 import 'mock_wallet.dart';
+import 'node_switch.dart' show NodeSwitchStep, deskNodeSwitchProvider;
 import 'models.dart';
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../relay_directory.dart' show statusSite;
+import '../../settings_file/network_mode_file.dart' show networkModeIn, saveNetworkMode;
 import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
-import '../widgets/kit.dart' show DeskFeatures;
 import '../../phrase_clipboard.dart';
+import '../../tor_build.dart' show torBuilt;
+import '../../tor_pay.dart';
+import 'net_mode_view.dart' show torProcessState;
 
 /// The wallet behind the desktop UI. Override with a LEPIC adapter to go live.
 final deskApiProvider = Provider<DeskWalletApi>((ref) => MockDeskWallet());
@@ -97,16 +103,28 @@ class DeskController extends Notifier<DeskState> {
   StreamSubscription<void>? _changes;
   Timer? _statusPoll;
   Timer? _reload;
+  int _nodesShown = 0;
+  Timer? _nodesPoll;
 
   @override
   DeskState build() {
     ref.onDispose(_stopLive);
+    ref.onDispose(() => _nodesPoll?.cancel());
     // The status-site switch is the settings file's `status.enabled`, a hand edit too.
-    final settings = ref.read(deskBootProvider).settings.copyWith(useStatusSite: ref.read(hostSettingsProvider).statusEnabled);
+    final boot = ref.read(deskBootProvider).settings;
+    final host = ref.read(hostSettingsProvider);
+    // The network mode is settings.toml's too (`network_mode_file.dart`): a hand edit or a
+    // restored backup applies at once, as the Advanced page's choice does.
+    final settings = boot.copyWith(useStatusSite: host.statusEnabled, advanced: boot.advanced.withMode(networkModeIn(host)));
     statusSite.on = settings.useStatusSite;
     ref.listen(hostSettingsProvider.select((h) => h.statusEnabled), (_, on) {
       statusSite.on = on;
       if (state.settings.useStatusSite != on) state = state.copyWith(settings: state.settings.copyWith(useStatusSite: on));
+    });
+    ref.listen(hostSettingsProvider.select(networkModeIn), (_, mode) {
+      if (state.settings.advanced.networkMode != mode) {
+        unawaited(saveSettings(state.settings.copyWith(advanced: state.settings.advanced.withMode(mode))));
+      }
     });
     return DeskState(settings: settings);
   }
@@ -119,6 +137,7 @@ class DeskController extends Notifier<DeskState> {
   /// it over on first read) and goes when the screens stop passing it.
   Future<void> startLive({bool? listen}) async {
     _stopLive();
+    final closes = _closes;
     _changes = api.changes().listen((_) {
       // Bursts of events (sync progress) reload the lists once, the status at once.
       unawaited(_loadStatus());
@@ -128,7 +147,9 @@ class DeskController extends Notifier<DeskState> {
     _statusPoll = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_loadStatus()));
     // The reach, port, autostart and Tor are the opened wallet's own: read them from it.
     final own = await api.settings();
-    final http = DeskFeatures.httpDirect && own.payments.linkHttp;
+    // Locked meanwhile: nothing of that wallet is written or started.
+    if (_closes != closes) return;
+    final http = own.payments.linkHttp;
     // The method switches are the wallet's view too (app-wide, read at its unlock), so a
     // container that has not loaded settings yet does not write defaults over them.
     final s = state.settings.copyWith(
@@ -142,7 +163,7 @@ class DeskController extends Notifier<DeskState> {
       tor: own.tor,
     );
     state = state.copyWith(settings: s);
-    await api.saveSettings(s);
+    await _serially(() => api.saveSettings(state.settings));
     try {
       await api.startAutostart();
     } on Object {
@@ -150,6 +171,7 @@ class DeskController extends Notifier<DeskState> {
     }
     // Tor's now-state may have changed with its autostart.
     final tor = (await api.settings()).tor;
+    if (_closes != closes) return;
     state = state.copyWith(settings: state.settings.copyWith(tor: tor));
   }
 
@@ -162,8 +184,13 @@ class DeskController extends Notifier<DeskState> {
     _reload = null;
   }
 
+  /// Moves on every lock (and a reopen that closed the wallet): a load that began before it
+  /// writes nothing after it ([refresh], [startLive]).
+  int _closes = 0;
+
   /// Ctrl+L and Lock: the session closed, the open wallet's data dropped.
   Future<void> lock() async {
+    _closes++;
     _stopLive();
     // A recovery phrase copied in this session leaves the clipboard with it.
     unawaited(clearCopiedPhrase());
@@ -216,7 +243,10 @@ class DeskController extends Notifier<DeskState> {
     try {
       final s = await api.status();
       // A reopen the wallet made by itself (node fallback, the built-in node) shows here too.
-      if (_changes != null) state = state.copyWith(status: s, session: api.sessionRevision);
+      final session = api.sessionRevision;
+      // Most polls find nothing new: an equal status is not written, so nothing redraws.
+      if (s == state.status && session == state.session) return;
+      if (_changes != null) state = state.copyWith(status: s, session: session);
     } on Object {
       // Locked meanwhile.
     }
@@ -224,15 +254,45 @@ class DeskController extends Notifier<DeskState> {
 
   Future<void> _refreshQuietly() async {
     if (_changes == null) return;
+    final closes = _closes;
     try {
       final a = api;
       final balance = await a.balance();
       final txs = await a.transactions();
       final contacts = await a.contacts();
-      final nodes = await a.nodes();
+      // Asking the nodes is for the Node page ([showNodes]); off it the rows keep what was read.
+      final nodes = _nodesShown > 0 ? await a.nodes() : null;
       final boxes = await a.epicboxes();
       final status = await a.status();
-      if (_changes != null) state = state.copyWith(balance: balance, txs: txs, contacts: contacts, nodes: nodes, epicboxes: boxes, status: status, oldHistory: a.oldHistoryConflicts);
+      if (_changes != null && _closes == closes) state = state.copyWith(balance: balance, txs: txs, contacts: contacts, nodes: nodes, epicboxes: boxes, status: status, oldHistory: a.oldHistoryConflicts);
+    } on Object {
+      // Locked meanwhile.
+    }
+  }
+
+  /// The Node page (its list and pickers) is on screen, or no longer: while it is, the nodes
+  /// are read at once and every 15 s, so each one is asked again after nodeRecheck and the
+  /// heights the rows compare stay fresh. Off it, nothing asks the nodes the wallet does not use.
+  void showNodes(bool on) {
+    if (on) {
+      _nodesShown++;
+    } else if (_nodesShown > 0) {
+      _nodesShown--;
+    }
+    if (_nodesShown == 0) {
+      _nodesPoll?.cancel();
+      _nodesPoll = null;
+      return;
+    }
+    if (_nodesPoll != null) return;
+    unawaited(_loadNodes());
+    _nodesPoll = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_loadNodes()));
+  }
+
+  Future<void> _loadNodes() async {
+    try {
+      final nodes = await api.nodes();
+      if (_nodesShown > 0 && !listEquals(nodes, state.nodes)) state = state.copyWith(nodes: nodes);
     } on Object {
       // Locked meanwhile.
     }
@@ -242,18 +302,33 @@ class DeskController extends Notifier<DeskState> {
   /// they show (a payment of the other device, coins it holds).
   Future<void> reloadWallet() async {
     if (_changes == null) return;
+    final closes = _closes;
     try {
       final balance = await api.balance();
       final txs = await api.transactions();
-      if (_changes != null) state = state.copyWith(balance: balance, txs: txs);
+      if (_changes != null && _closes == closes) state = state.copyWith(balance: balance, txs: txs);
     } on Object {
       // Locked meanwhile.
     }
   }
 
-  /// Loads everything; called after unlock and by Refresh.
+  /// Loads everything; called after unlock and by Refresh. A lock meanwhile drops what was
+  /// read; a reopen of the wallet meanwhile (a node or Epicbox change) reads it again.
   Future<void> refresh() async {
     final a = api;
+    for (var tries = 0; ; tries++) {
+      final closes = _closes;
+      final revision = a.sessionRevision;
+      final read = await _readAll(a);
+      if (_closes != closes) return;
+      if (a.sessionRevision != revision && tries < 2) continue;
+      state = read;
+      return;
+    }
+  }
+
+  /// Everything [refresh] shows, read from [a].
+  Future<DeskState> _readAll(DeskWalletApi a) async {
     final results = await Future.wait<Object>([
       a.account(),
       a.balance(),
@@ -267,7 +342,7 @@ class DeskController extends Notifier<DeskState> {
     ]);
     // Read last: a save made while the lists loaded (the tour's seen flag) is in it.
     final settings = await a.settings();
-    state = DeskState(
+    return DeskState(
       account: results[0] as WalletAccount,
       balance: results[1] as Balance,
       txs: results[2] as List<Tx>,
@@ -314,14 +389,48 @@ class DeskController extends Notifier<DeskState> {
     s = _keepTourSeen(s);
     state = state.copyWith(settings: s);
     statusSite.on = s.useStatusSite;
-    if (ref.read(hostSettingsProvider).statusEnabled != s.useStatusSite) {
-      await ref.read(hostSettingsProvider.notifier).set('online.status_site', s.useStatusSite);
-    }
-    await api.saveSettings(s);
-    await ref.read(deskStoreProvider)?.saveSettings(s);
+    // Each write takes the settings as they are when its turn comes, never the copy it was
+    // given: two saves close together cannot leave the older one stored.
+    await _serially(() async {
+      final status = state.settings.useStatusSite;
+      if (ref.read(hostSettingsProvider).statusEnabled != status) {
+        await ref.read(hostSettingsProvider.notifier).set('online.status_site', status);
+      }
+      final mode = state.settings.advanced.networkMode;
+      if (networkModeIn(ref.read(hostSettingsProvider)) != mode) {
+        await saveNetworkMode(mode, ref.read(hostSettingsProvider.notifier).setAll);
+      }
+      await api.saveSettings(state.settings);
+      // The wallet may have moved Tor with the mode (out of Tor only: Tor for every
+      // connection goes): take its Tor fields, so a later save does not turn it back on.
+      final saved = await api.settings();
+      if (saved.tor != state.settings.tor || saved.torAutostart != state.settings.torAutostart) {
+        state = state.copyWith(settings: state.settings.copyWith(tor: saved.tor, torAutostart: saved.torAutostart));
+      }
+      await ref.read(deskStoreProvider)?.saveSettings(state.settings);
+    });
     if (state.account != null) {
       final status = await api.status();
       state = state.copyWith(status: status);
+    }
+  }
+
+  /// The settings write running now, if any ([_serially]); completes when it ends.
+  Completer<void>? _saving;
+
+  /// Runs [write] after the settings writes before it have ended, failed or not; at once when
+  /// none runs. The lock is released inside the write's own frame, never by a callback left
+  /// queued behind it.
+  Future<T> _serially<T>(Future<T> Function() write) async {
+    for (var running = _saving; running != null; running = _saving) {
+      await running.future;
+    }
+    final mine = _saving = Completer<void>();
+    try {
+      return await write();
+    } finally {
+      _saving = null;
+      mine.complete();
     }
   }
 
@@ -339,12 +448,16 @@ class DeskController extends Notifier<DeskState> {
     return s;
   }
 
-  Future<void> useNode(String url) => _reopening(() => api.useNode(url));
+  /// The switch says what happens from the first moment ([deskNodeSwitchProvider]).
+  Future<void> useNode(String url) =>
+      ref.read(deskNodeSwitchProvider.notifier).run(NodeSwitchStep.connecting, url, () => _reopening(() => api.useNode(url)));
 
   /// Node failover's move: [url] for this session, the chosen node kept (`desk_failover.dart`).
   Future<void> useNodeForSession(String url) => _reopening(() => api.useNodeForSession(url));
 
-  Future<void> useBuiltInNode(bool on) => _reopening(() => api.useBuiltInNode(on));
+  Future<void> useBuiltInNode(bool on) => on
+      ? ref.read(deskNodeSwitchProvider.notifier).run(NodeSwitchStep.starting, null, () => _reopening(() => api.useBuiltInNode(on)))
+      : _reopening(() => api.useBuiltInNode(on));
 
   Future<void> followBuiltInNode() => _reopening(() => api.followBuiltInNode());
 
@@ -357,6 +470,7 @@ class DeskController extends Notifier<DeskState> {
       await change();
     } on DeskError catch (e) {
       if (e.locked) {
+        _closes++;
         _stopLive();
         state = DeskState(settings: state.settings, nodes: state.nodes, epicboxes: state.epicboxes);
         ref.read(deskClosedProvider.notifier).set(e.message);
@@ -401,13 +515,21 @@ class DeskController extends Notifier<DeskState> {
       httpAutostart: on,
     );
     state = state.copyWith(settings: s);
-    await api.saveSettings(s);
+    await _serially(() => api.saveSettings(state.settings));
     try {
       await api.setHttpListening(on);
     } on Object {
       // Refused (Offline on a node that is not local): the switch shows it stayed off.
-      state = state.copyWith(settings: was);
-      await api.saveSettings(was);
+      // Only the HTTP fields go back; a setting saved meanwhile stays.
+      final now = state.settings;
+      state = state.copyWith(
+        settings: now.copyWith(
+          payments: now.payments.copyWith(linkHttp: was.payments.linkHttp),
+          directHttp: was.directHttp,
+          httpAutostart: was.httpAutostart,
+        ),
+      );
+      await _serially(() => api.saveSettings(state.settings));
       rethrow;
     }
     final status = await api.status();
@@ -419,10 +541,27 @@ class DeskController extends Notifier<DeskState> {
   /// ([DeskSettings.torAutostart]), tor started or stopped with it. What it covers is
   /// `tor_routes.dart`'s.
   Future<void> setTor(bool on) async {
-    final s = state.settings.copyWith(tor: on, torAutostart: on);
-    state = state.copyWith(settings: s);
-    if (s.torAutostart != (await api.settings()).torAutostart) await api.saveSettings(s);
+    state = state.copyWith(settings: state.settings.copyWith(tor: on, torAutostart: on));
+    if (on != (await api.settings()).torAutostart) await _serially(() => api.saveSettings(state.settings));
     await api.setTor(on);
+    final status = await api.status();
+    state = state.copyWith(status: status);
+  }
+
+  /// The Link · Tor switch (Settings › Payments): saved as `payments.linkTor`, and with it tor
+  /// for payments starts or stops (the adapter's rule, `torPayWantedIn`). The Tor switch of
+  /// Network & privacy is untouched.
+  Future<void> setLinkTor(bool on) async {
+    final s = state.settings;
+    if (s.payments.linkTor == on) return;
+    await saveSettings(s.copyWith(payments: s.payments.copyWith(linkTor: on)));
+    final status = await api.status();
+    state = state.copyWith(status: status);
+  }
+
+  /// Link · Tor's Retry after tor for payments failed.
+  Future<void> retryTorPay() async {
+    await api.retryTorPay();
     final status = await api.status();
     state = state.copyWith(status: status);
   }
@@ -478,13 +617,14 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(txs: txs);
   }
 
-  Future<void> cancelTx(int id) async {
-    await api.cancelTx(id);
+  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+    final result = await api.cancelTx(id, spendBack: spendBack);
     // The other devices free its coins at once, not at the next tick.
     final devices = ref.read(deskDeviceHandleProvider).service;
     if (devices != null) unawaited(devices.announceNow());
     final txs = await api.transactions();
     state = state.copyWith(txs: txs);
+    return result;
   }
 
   /// Names a payment, or removes its name (null or blank); the list shows it at once.
@@ -617,3 +757,33 @@ final deskSendingProvider = NotifierProvider<DeskSending, int>(DeskSending.new);
 
 /// Ends the app (Ctrl+Q) after the wallet is locked; null in the mock, which only locks.
 final deskQuitProvider = Provider<Future<void> Function()?>((ref) => null);
+
+/// The wallet's onion while Link · Tor is on, `<56 characters>.onion` (known before tor runs);
+/// null while it is off or not read.
+final deskTorAddressProvider = FutureProvider<String?>((ref) async {
+  final on = ref.watch(deskProvider.select((s) => s.account != null && s.settings.payments.linkTor));
+  if (!on || !torBuilt) return null;
+  try {
+    final a = await ref.read(deskApiProvider).torAddress();
+    return a.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/+$'), '');
+  } on Object {
+    return null;
+  }
+});
+
+/// Tor for payments now (item 2): the Link · Tor state line and the title-bar Tor icon read it;
+/// `tor_pay.dart` says what each state means.
+final deskTorPayProvider = Provider<TorPay>((ref) {
+  final st = ref.watch(deskProvider);
+  final status = st.status;
+  return torPayOf(
+    linkTor: st.settings.payments.linkTor,
+    built: torBuilt && (status?.torIncluded ?? true),
+    mode: st.settings.advanced.networkMode,
+    torSwitch: st.settings.tor || st.settings.torAutostart,
+    tor: torProcessState(st.settings, status),
+    published: status?.tor == ServiceHealth.ok,
+    onion: ref.watch(deskTorAddressProvider).value,
+    problem: status?.tor == ServiceHealth.down || status?.tor == ServiceHealth.slow ? status?.torProblem : null,
+  );
+});

@@ -281,10 +281,10 @@ void main() {
       },
     );
 
-    test('checks a PIN by sealing again under it', () async {
+    test('checks a PIN without sealing again', () async {
       final session = (await vault.create(config, pin: '123456')).session;
       await vault.checkPin(session, config, '123456');
-      expect(service.confirmedPinChanges, [fakeSealedPassword('123456')]);
+      expect(service.confirmedPinChanges, isEmpty);
       await expectLater(
         vault.checkPin(session, config, '000000'),
         throwsA(isA<PinRejected>()),
@@ -298,7 +298,7 @@ void main() {
 
   group('readUpdateManifest', () {
     const app = InstalledApp(
-      packageName: 'uk.btlabs.epiccash.mobile',
+      packageName: 'uk.btlabs.btwallet',
       versionCode: 2001,
       versionName: '1.0.0',
       abis: ['arm64-v8a', 'armeabi-v7a'],
@@ -441,7 +441,7 @@ void main() {
         notor: false,
         versionName: '1.0.1',
         notes: 'With Tor',
-        apks: [testApk(versionCode: 3002, url: testApkUrl('epic-cash-mobile-1.0.1-arm64-v8a.apk'))],
+        apks: [testApk(versionCode: 3002, url: testApkUrl('bt-wallet-1.0.1-android-arm64-v8a.apk'))],
       )..['notor'] = <String, Object?>{
           'apks': [testApk(versionCode: 4002, url: testApkUrl('epic-cash-mobile-1.0.1-notor-arm64-v8a.apk'))],
         };
@@ -451,7 +451,7 @@ void main() {
 
       final tor = (await as(env, tor: true)).update!;
       expect((tor.apk.versionCode, tor.versionName, tor.notes), (3002, '1.0.1', 'With Tor'));
-      expect(tor.apk.url.pathSegments.last, 'epic-cash-mobile-1.0.1-arm64-v8a.apk');
+      expect(tor.apk.url.pathSegments.last, 'bt-wallet-1.0.1-android-arm64-v8a.apk');
       // Without Tor: the section's files, its version and notes defaulting to the top level.
       final noTor = (await as(env, tor: false)).update!;
       expect((noTor.apk.versionCode, noTor.versionName, noTor.notes), (4002, '1.0.1', 'With Tor'));
@@ -692,6 +692,8 @@ void main() {
       container = ProviderContainer(
         overrides: [
           updatePlatformProvider.overrideWithValue(platform),
+          // The stored update.json state must read, or no update is offered.
+          secretStoreProvider.overrideWithValue(MemorySecretStore()),
           updateTempDirProvider.overrideWithValue(() async => temp),
           updateManifestUrlProvider.overrideWithValue(
             Uri.parse('http://127.0.0.1:${server.port}/update.json'),
@@ -811,6 +813,7 @@ void main() {
         final seen = <Uri>[];
         container.updateOverrides([
           updatePlatformProvider.overrideWithValue(_FakeUpdatePlatform()),
+          secretStoreProvider.overrideWithValue(MemorySecretStore()),
           updateTempDirProvider.overrideWithValue(() async => Directory.systemTemp),
           updateManifestUrlProvider.overrideWithValue(
             Uri.parse('http://127.0.0.1:${server.port}/update.json'),
@@ -833,7 +836,7 @@ void main() {
     );
 
     // Three sources on the local server, in the order of updateManifestSources: BT Labs' own
-    // server, the GitLab copy, GitHub Pages.
+    // server, the GitLab copy, the GitHub release.
     ProviderContainer sources(String first, String second, [String third = 'gone']) {
       final c = ProviderContainer(
         overrides: [
@@ -905,6 +908,7 @@ void main() {
     test('a manifest past the expiry offers nothing', () async {
       container.updateOverrides([
         updatePlatformProvider.overrideWithValue(_FakeUpdatePlatform()),
+        secretStoreProvider.overrideWithValue(MemorySecretStore()),
         updateTempDirProvider.overrideWithValue(() async => Directory.systemTemp),
         updateManifestUrlProvider.overrideWithValue(
           Uri.parse('http://127.0.0.1:${server.port}/update.json'),
@@ -995,7 +999,7 @@ void main() {
         await Future.wait([updates.resumed(), updates.checkOnOpening()]);
         final state = c.read(updateProvider);
         expect(state.phase, UpdatePhase.needsPermission);
-        expect(state.text!(englishStrings), 'Allow installs from Epic Cash Mobile, then return.');
+        expect(state.text!(englishStrings), 'Allow installs from BT Wallet, then return.');
       });
 
       test('back from the home screen while the install dialog was up: offered again, not stuck', () async {
@@ -1093,7 +1097,7 @@ void main() {
           status: 'failed',
           message:
               'INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package '
-              'uk.btlabs.epiccash.mobile signatures do not match newer version; ignoring!',
+              'uk.btlabs.btwallet signatures do not match newer version; ignoring!',
         ));
         await pumpEventQueue();
         var state = container.read(updateProvider);
@@ -1131,6 +1135,25 @@ void main() {
         );
       },
     );
+
+    // The app id changed at 26.10.25 (uk.btlabs.epiccash.mobile → uk.btlabs.btwallet): an install
+    // under the old id reads the new app's manifest. Nothing is offered and nothing installed;
+    // only a check by hand says why.
+    test('an install under the old app id: quiet on opening, a check by hand names it', () async {
+      platform.packageName = 'uk.btlabs.epiccash.mobile';
+      final updates = container.read(updateProvider.notifier);
+      await updates.checkOnOpening();
+      var state = container.read(updateProvider);
+      expect(state.phase, UpdatePhase.idle);
+      expect(state.update, isNull);
+      await updates.check();
+      state = container.read(updateProvider);
+      expect(state.phase, UpdatePhase.failed);
+      expect(state.update, isNull);
+      expect(state.text?.call(englishStrings), englishStrings.updateManifestOtherApp);
+      expect(englishStrings.updateManifestOtherApp, 'The update information is for another app.');
+      expect(platform.installs, 0);
+    });
 
     test('a quiet failure with nothing known stays idle', () async {
       reply = 'error';
@@ -1230,16 +1253,17 @@ void main() {
       expect(await loadCachedBtlabsPublic(file, keyring: testKeyring(), state: ok.state, alsoRevoked: {keyA}), isNull);
     });
 
-    test('a stored state that does not read is ignored, then replaced', () async {
+    test('a stored state that does not read is ignored, kept aside, then replaced', () async {
       for (final bad in ['{not json', '{"serial": "x"}', '[]']) {
         store.values[updateStateKey] = bad;
         body = await serial(1790000100);
         expect((await run()).update?.versionName, '1.0.1', reason: bad);
         expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000100, reason: bad);
+        expect(store.values[updateStateUnreadableKey], bad);
       }
     });
 
-    test('a store that cannot be read is not written over', () async {
+    test('a store that cannot be read is not written over and offers nothing', () async {
       store.values[updateStateKey] = jsonEncode(
         ManifestState(serial: 1790000500, keyid: testUpdateKeyring.keys.first.keyid, digest: 'a' * 64).toJson(),
       );
@@ -1257,6 +1281,8 @@ void main() {
       );
       addTearDown(container.dispose);
       await container.read(updateProvider.notifier).check();
+      expect(container.read(updateProvider).phase, UpdatePhase.upToDate);
+      expect(container.read(updateProvider).update, isNull);
       expect(ManifestState.fromJson(jsonDecode(store.values[updateStateKey]!))?.serial, 1790000500);
       expect(broken.writes, 0);
     });
@@ -1335,6 +1361,7 @@ class _ThrowingStore implements SecretStore {
 }
 
 class _FakeUpdatePlatform implements UpdatePlatform {
+  String packageName = 'uk.btlabs.btwallet';
   String installStatus = 'started';
   int installs = 0;
   bool canInstall = true;
@@ -1343,7 +1370,7 @@ class _FakeUpdatePlatform implements UpdatePlatform {
 
   @override
   Future<InstalledApp> installedApp() async => InstalledApp(
-    packageName: 'uk.btlabs.epiccash.mobile',
+    packageName: packageName,
     versionCode: 2001,
     versionName: '1.0.0',
     abis: const ['arm64-v8a'],

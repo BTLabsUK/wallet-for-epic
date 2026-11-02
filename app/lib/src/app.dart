@@ -1,22 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'scan/incoming_link.dart' show incomingLinkProvider;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
+import 'connection_grace.dart';
 import 'connection_state.dart';
 import 'demo.dart';
 import 'demo_web_connection.dart';
 import 'l10n.dart';
+import 'node_failover.dart' show NodeFailover;
 import 'node_failover_phone.dart';
-import 'phone_http.dart';
+import 'price.dart' show priceProvider;
+import 'levels/level_providers.dart' show effectiveAdvancedProvider;
+import 'levels/relay_switch_providers.dart' show relayDrainWatchProvider, relaySwitchProvider;
 import 'providers.dart';
 import 'restore_scan.dart';
 import 'secret_store.dart' show PlatformBiometricStore;
 import 'settings.dart';
 import 'ui/settings_file_notices.dart';
 import 'ui/common.dart';
+import 'ui/more_below.dart';
 import 'ui/demo_screens.dart';
 import 'ui/launch_screen.dart';
 import 'ui/phone_frame.dart';
@@ -52,28 +58,53 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     _lifecycle;
     // Alive for the app's life: it drains the payments address whenever a wallet opens.
     ref.listenManual(paymentsDrainProvider, (_, _) {});
+    // Alive for the app's life: a link another app opened is taken from the start, so an invite
+    // waits in the invite inbox until a wallet is open (invite_links.dart), and a payment link's
+    // wait for the unlock counts from its arrival (linkMaxAge).
+    ref.listenManual(incomingLinkProvider, (_, _) {});
     // Alive for the app's life: a node that read offline is asked again when the network
     // returns and on resume.
     ref.listenManual(nodeRecheckProvider, (_, _) {});
     // Alive for the app's life: a node that stops answering is left for the next working one
     // of the list for this session, and the notice says so wherever the user is.
     ref.listenManual(nodeFailoverWatchProvider, (_, _) {});
-    ref.listenManual(nodeFailoverProvider, (before, now) {
+    // Item 11: during the connection grace after start and resume the notice waits, and shows
+    // once the grace is over if that node is still the one in use.
+    void sayFailover(NodeFailover now) {
       final context = _navigator.currentContext;
-      if (now == null || now == before || context == null) return;
+      if (context == null) return;
       ref
           .read(noticeProvider.notifier)
           .show(
             context.l10n.nodeFailoverSwitched(serverHost(now.inUse)),
             level: NoticeLevel.info,
           );
+    }
+    NodeFailover? heldFailover;
+    ref.listenManual(nodeFailoverProvider, (before, now) {
+      if (now == null || now == before) {
+        if (now == null) heldFailover = null;
+        return;
+      }
+      if (ref.read(connectionGraceProvider)) {
+        heldFailover = now;
+        return;
+      }
+      sayFailover(now);
+    });
+    ref.listenManual<bool>(connectionGraceProvider, (_, grace) {
+      final held = heldFailover;
+      if (grace || held == null) return;
+      heldFailover = null;
+      if (ref.read(nodeFailoverProvider) == held) sayFailover(held);
     });
     // A wallet rebuilt from its phrase finishes its scan from block 0 by itself, after every
     // unlock (restore_scan.dart); Home shows where it stands.
     ref.listenManual(restoreScanProvider, (_, _) {});
-    // Alive for the app's life: the Link · HTTP listener runs while a wallet is open and its
-    // switch is on, stops on lock and while Tor is on, and starts again on resume.
-    ref.listenManual(phoneHttpProvider, (_, _) {});
+    // Alive for the app's life: at every level an Epicbox relay down for a while is offered a
+    // one-tap move (never made by itself), and an address left behind is read for 30 days.
+    ref.listenManual(relaySwitchProvider, (_, _) {});
+    ref.listenManual(relayDrainWatchProvider, (_, _) {});
   }
 
   @override
@@ -93,6 +124,9 @@ class _WalletAppState extends ConsumerState<WalletApp> {
         // does a scan.
         ref.read(updateProvider.notifier).paused();
         ref.read(scanProvider.notifier).pause();
+        ref.read(nodeFailoverWatchProvider.notifier).paused();
+        ref.read(relaySwitchProvider.notifier).paused();
+        if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).paused();
         if (_leftAt == null &&
             ref.read(sessionProvider) != null &&
             ref.read(autoLockHoldProvider) == 0) {
@@ -102,6 +136,9 @@ class _WalletAppState extends ConsumerState<WalletApp> {
         // An update that waited for the install permission carries on, lock or no lock.
         unawaited(ref.read(updateProvider.notifier).resumed());
         _resumeScan();
+        ref.read(nodeFailoverWatchProvider.notifier).resumed();
+        ref.read(relaySwitchProvider.notifier).resumed();
+        if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).resumed();
         if (ref.read(autoLockHoldProvider) > 0) {
           _leftAt = null;
           _drainPayments();
@@ -202,6 +239,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     final settings = ref.watch(appSettingsProvider).value;
     final themeMode = settings?.themeMode ?? ThemeMode.system;
     return MaterialApp(
+      scrollBehavior: const MoreBelowScrollBehavior(),
       onGenerateTitle: (context) => context.l10n.appTitle,
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
@@ -224,7 +262,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
         return PhoneFrame(
           child: SettingsFileNotices(
             child: AdvancedOptions(
-              prefs: settings?.advanced ?? AdvancedPrefs.none,
+              prefs: ref.watch(effectiveAdvancedProvider),
               child: child!,
             ),
           ),

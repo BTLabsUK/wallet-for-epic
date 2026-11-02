@@ -25,17 +25,22 @@ import '../slate_files.dart';
 import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../wallet_service.dart';
+import 'address_view.dart';
 import 'common.dart';
 import 'demo_screens.dart' show TestCoinsButton;
 import 'file_exchange_help.dart';
 import 'handshake.dart';
 import 'help_screen.dart';
 import 'invoice_request_screen.dart' show InvoiceRequestScreen;
+import 'levels/pay_arrival.dart';
+import '../levels/level_providers.dart' show levelFeaturesProvider;
+import '../levels/relay_switch_providers.dart' show relaySwitchResultProvider;
 import 'method_strip.dart';
 import 'payment_gate.dart';
-import 'receive_http_card.dart';
 import 'settings_screen.dart';
-import 'status.dart' show EpicboxState, relayLabel;
+import 'network_mode_phone.dart' show openNetworkSection;
+import 'network_mode_text.dart';
+import 'status.dart' show EpicboxState, offGlyphColor, relayLabel;
 import 'qr_scan_screen.dart';
 import 'relay_blocked.dart';
 import 'request_qr_screen.dart' show openQrRequest;
@@ -87,8 +92,8 @@ const double receiveQrMaxSize = 240, receiveQrMinSize = 110;
 /// address (tap to copy, Share inside), the epicbox line, the QR code, and the demo's test
 /// coins and requesting a payment when the wallet handles invoices; on Link, stacked, the
 /// onion address in the same card, Tor's state and the QR code (or with Tor off a Turn on
-/// Tor) while Link · Tor is on, and the Link · HTTP card ([ReceiveHttpCard]) while
-/// Link · HTTP is on; on File the file card. Help ends them all. The QR code takes the room
+/// Tor) while Link · Tor is on (the phone receives nothing over Link · HTTP); on File the
+/// file card. Help ends them all. The QR code takes the room
 /// left, so the Epicbox tab fits a phone without scrolling.
 /// Room on each side of a method tab's label.
 const double _tabPad = 4;
@@ -131,6 +136,9 @@ const double _tabPad = 4;
   return (texts: texts, size: (style.fontSize ?? 12) * scale);
 }
 
+/// Level 1's quiet link between QR Payment and the address.
+const Key receiveQuietQrKey = ValueKey('receive-quiet-qr');
+
 class ReceiveView extends ConsumerWidget {
   const ReceiveView({super.key});
 
@@ -148,14 +156,16 @@ class ReceiveView extends ConsumerWidget {
       ref.watch(homeProvider.select((h) => h.value?.transactions)),
     );
     final torState = phoneTorState(ref.watch(phoneTorProvider));
-    // Link: the Tor part where the app has Tor and Link · Tor is on (the tab in use keeps it,
-    // as Tor's own state did before the split); the HTTP card while Link · HTTP is on.
-    final linkTor = torAvailable && (payments.linkTor || (tab == ReceiveTab.direct && !payments.linkHttp));
-    final linkHttp = payments.linkHttp;
-    // The Link tab keeps its page with both Link methods off: it offers to turn one on.
+    // Level 1: no method tabs or strip; QR Payment is a quiet link.
+    final quiet = !ref.watch(levelFeaturesProvider.select((f) => f.methodStrip));
+    final relayMove = quiet ? ref.watch(relaySwitchResultProvider) : null;
+    final arriving = quiet ? arrivingPayment(ref.watch(homeProvider.select((h) => h.value?.transactions)) ?? const []) : null;
+    // Link: the Tor part where the app has Tor and Link · Tor is on. Link · HTTP only sends.
+    // The Link tab keeps its page with Link · Tor off: it offers to turn it on.
     // Offline: the addresses stay to hand out, with a line that nothing arrives meanwhile.
-    final offline = watchNetBlock(context, ref) == NetBlock.offline;
-    final offlineNote = NetBlockNote(NetBlock.offline, line: l.receiveOfflineLine);
+    final offlineBlock = watchNetBlock(context, ref);
+    final offline = offlineBlock.byMode;
+    final offlineNote = NetBlockNote(offlineBlock, line: l.receiveLinkOffMode(networkModeName(l, ref.watch(networkModeProvider))));
     final address = ref.watch(addressProvider);
     // The Epicbox list of the settings file is empty: no server, so no address to hand out
     // (LEPIC's is on a placeholder server, lepic_wallet_service.dart's noEpicboxDomain).
@@ -177,14 +187,16 @@ class ReceiveView extends ConsumerWidget {
         // Epicbox off (Settings › Transactions): no address to hand out, no tab.
         if (payments.epicbox)
           segment(ReceiveTab.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
-        // Link stays whatever Settings › Transactions says, so the strip never jumps:
-        // with both Link methods off its page offers to turn one on.
-        segment(ReceiveTab.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
+        // Link is Link · Tor on the phone (Link · HTTP only sends): no tab without Tor. With
+        // Tor, Link stays whatever Settings › Transactions says, so the strip never jumps:
+        // with Link · Tor off its page offers to turn it on.
+        if (!quiet && torAvailable)
+          segment(ReceiveTab.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
         // QR is the phone next to this one: offered where the camera works.
-        if (tab == ReceiveTab.qr || (payments.directQr && offersQrPayment(ref)))
+        if (tab == ReceiveTab.qr || ((payments.directQr || quiet) && offersQrPayment(ref)))
           segment(ReceiveTab.qr, MethodIcons.of(MethodKind.directQr), MethodIcons.shortName(l, MethodKind.directQr)),
         // The tab in use and a file send waiting for its reply keep File.
-        if (tab == ReceiveTab.file || payments.directFile || filePending)
+        if (!quiet && (tab == ReceiveTab.file || payments.directFile || filePending))
           segment(ReceiveTab.file, MethodIcons.of(MethodKind.directFile), MethodIcons.shortName(l, MethodKind.directFile)),
     ];
     // Every method off: nothing to show but the way to Settings.
@@ -203,7 +215,7 @@ class ReceiveView extends ConsumerWidget {
     }
     // The tab in use went off: the first that is on.
     if (!tabSegments.any((s) => s.value == tab)) tab = tabSegments.first.value;
-    final Widget tabs = tabSegments.length == 1
+    final Widget tabs = tabSegments.length == 1 || quiet
         ? const SizedBox.shrink()
         : LayoutBuilder(
             builder: (context, box) {
@@ -211,6 +223,9 @@ class ReceiveView extends ConsumerWidget {
               // colour (the button's own, accent when selected) and weight, never size. Measured
               // at the heavier weight. Room per tab: its share, less the padding and dividers.
               final style = Theme.of(context).textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w600);
+              // On a narrow phone the icons alone; the label stays in the tooltip and for
+              // screen readers.
+              final iconOnly = box.maxWidth < 360;
               final fit = fitTabLabels(
                 context,
                 [for (final s in tabSegments) s.label],
@@ -227,8 +242,9 @@ class ReceiveView extends ConsumerWidget {
                       label: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(s.icon, size: 18),
-                          const SizedBox(height: 2),
+                          Icon(s.icon, size: 18, semanticLabel: iconOnly ? s.label : null),
+                          if (!iconOnly) const SizedBox(height: 2),
+                          if (!iconOnly)
                           Text(
                             fit.texts[i],
                             maxLines: 2,
@@ -264,7 +280,7 @@ class ReceiveView extends ConsumerWidget {
       children: children,
     );
     // What the tab means, so the sender's side is plain: picture, title, one line.
-    final strip = Padding(
+    final strip = quiet ? const SizedBox.shrink() : Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: DismissibleTip(
         id: receiveMethodTipId,
@@ -291,6 +307,19 @@ class ReceiveView extends ConsumerWidget {
       ),
     );
     final value = noServer ? null : address.value;
+    // Level 1's quiet link: into QR Payment from the address, back out of it.
+    Widget quietLink() {
+      final toQr = tab != ReceiveTab.qr;
+      if (toQr && !tabSegments.any((s) => s.value == ReceiveTab.qr)) return const SizedBox.shrink();
+      return Center(
+        child: TextButton(
+          key: receiveQuietQrKey,
+          style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+          onPressed: () => ref.read(receiveTabProvider.notifier).choose(toQr ? ReceiveTab.qr : ReceiveTab.epicbox),
+          child: Text(toQr ? l.lvPaySendQrLink : l.lvPayReceiveBack),
+        ),
+      );
+    }
     final Widget above;
     final Widget? code;
     final Widget below;
@@ -299,6 +328,7 @@ class ReceiveView extends ConsumerWidget {
         strip,
         const _QrCard(),
         const SizedBox(height: 8),
+        if (quiet) quietLink(),
         help,
       ]);
       code = null;
@@ -312,21 +342,11 @@ class ReceiveView extends ConsumerWidget {
       ]);
       code = null;
       below = const SizedBox.shrink();
-    } else if (tab == ReceiveTab.direct && !payments.linkHttp && !(payments.linkTor && torAvailable)) {
-      // Both Link methods off: say so and offer the switches.
+    } else if (tab == ReceiveTab.direct && !payments.linkTor) {
+      // Link · Tor off: say so and offer its switch. The tab is there only with Tor.
       above = column([
         strip,
-        _LinkOff(payments: payments, tor: torAvailable),
-        const SizedBox(height: 8),
-        help,
-      ]);
-      code = null;
-      below = const SizedBox.shrink();
-    } else if (tab == ReceiveTab.direct && !linkTor) {
-      // Link · HTTP alone: its card.
-      above = column([
-        strip,
-        const ReceiveHttpCard(),
+        _LinkOff(payments: payments),
         const SizedBox(height: 8),
         help,
       ]);
@@ -334,7 +354,7 @@ class ReceiveView extends ConsumerWidget {
       below = const SizedBox.shrink();
     } else if (tab == ReceiveTab.direct && torState == TorState.off) {
       // No Link · Tor receiving without Tor, and no onion to hand out: Tor never runs in
-      // Offline either. Link · HTTP's card under it while that is on.
+      // Offline either.
       above = column([
         strip,
         _DirectNeedsTor(epicbox: payments.epicbox, offline: offline),
@@ -343,7 +363,6 @@ class ReceiveView extends ConsumerWidget {
       ]);
       code = null;
       below = column([
-        if (linkHttp) ...[const SizedBox(height: 8), const ReceiveHttpCard()],
         const SizedBox(height: 8),
         help,
       ]);
@@ -398,7 +417,6 @@ class ReceiveView extends ConsumerWidget {
               ),
             );
       below = column([
-        if (linkHttp) ...[const SizedBox(height: 8), const ReceiveHttpCard()],
         const SizedBox(height: 8),
         help,
       ]);
@@ -413,16 +431,18 @@ class ReceiveView extends ConsumerWidget {
             action: FilledButton.tonal(onPressed: () => showEpicboxPicker(context), child: Text(l.slRelayField)),
           )
         else if (value != null) ...[
+          if (relayMove != null) ...[const NewAddressBadge(), const SizedBox(height: 4)],
           PhoneTourTarget(
             id: 'tour-receive-address',
             child: _AddressRow(
               address: value,
-              label: l.receiveAddressLabel,
+              label: relayMove != null ? l.lvPayNewAddress : l.receiveAddressLabel,
               cardKey: receiveAddressKey,
             ),
           ),
           const SizedBox(height: 8),
-          if (offline) offlineNote else const _EpicboxLine(),
+          if (relayMove != null) ...[NewAddressLines(result: relayMove), const SizedBox(height: 8)],
+          if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const _EpicboxLine(),
           if (demo) const _KeepTabOpenLine(),
           const SizedBox(height: 8),
         ] else if (address.hasError)
@@ -446,16 +466,26 @@ class ReceiveView extends ConsumerWidget {
               ),
             );
       below = column([
+        if (arriving != null) ...[const SizedBox(height: 8), ArrivalCard(tx: arriving)],
+        if (quiet) quietLink(),
         if (demo || invoices) ...[
           const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (demo && value != null) const TestCoinsButton(),
-              if (invoices) const _RequestButton(),
-            ],
+          LayoutBuilder(
+            builder: (context, box) {
+              // Both buttons on a narrow phone: the framework's tighter icon-button padding,
+              // so they share one row instead of stacking (the tab then fits 360 x 800 dp).
+              final tight = demo && value != null && invoices && box.maxWidth < 360;
+              const padding = EdgeInsetsDirectional.fromSTEB(8, 0, 12, 0);
+              return Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (demo && value != null) TestCoinsButton(padding: tight ? padding : null),
+                  if (invoices) _RequestButton(padding: tight ? padding : null),
+                ],
+              );
+            },
           ),
         ],
         const SizedBox(height: 8),
@@ -475,9 +505,6 @@ class ReceiveView extends ConsumerWidget {
                 child: _ReceivePage(
                   height: math.max(0, viewport.maxHeight - 2 * padding),
                   leastCode: receiveQrMinSize + _AddressQr.frame,
-                  // Link's cards without a code start under the tabs: centred they left a
-                  // band of empty page above the tip.
-                  centre: tab != ReceiveTab.direct || code != null,
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -497,7 +524,9 @@ class ReceiveView extends ConsumerWidget {
   }
 }
 
-/// Receive's page: the tabs at the top, then the rest centred in the room under them. With
+/// Receive's page: the tabs at the top, then the rest right under them on every tab, so
+/// switching tabs never moves the content's start (a centred tab left a band of empty page
+/// above it). With
 /// four children the third is the QR code, which gets the room the others leave, at least
 /// [leastCode]: the page is [height] tall, or taller and scrolled when even the least code
 /// does not fit.
@@ -505,26 +534,21 @@ class _ReceivePage extends MultiChildRenderObjectWidget {
   const _ReceivePage({
     required this.height,
     required this.leastCode,
-    this.centre = true,
     required super.children,
   });
 
   final double height;
   final double leastCode;
 
-  /// The part under the tabs centred in the room left; else at the top.
-  final bool centre;
-
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderReceivePage(height, leastCode, centre);
+      _RenderReceivePage(height, leastCode);
 
   @override
   void updateRenderObject(BuildContext context, _RenderReceivePage render) {
     render
       ..height = height
-      ..leastCode = leastCode
-      ..centre = centre;
+      ..leastCode = leastCode;
   }
 }
 
@@ -534,14 +558,7 @@ class _RenderReceivePage extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _ReceivePageData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _ReceivePageData> {
-  _RenderReceivePage(this._height, this._leastCode, this._centre);
-
-  bool _centre;
-  set centre(bool value) {
-    if (value == _centre) return;
-    _centre = value;
-    markNeedsLayout();
-  }
+  _RenderReceivePage(this._height, this._leastCode);
 
   double _height;
   set height(double value) {
@@ -599,9 +616,9 @@ class _RenderReceivePage extends RenderBox
       used += code.size.height;
     }
     size = constraints.constrain(Size(width, math.max(_height, used)));
-    // The tabs stay at the top; the rest is centred in the room under them.
+    // The tabs stay at the top; the rest starts right under them, centred across.
     final head = children.first;
-    var y = head.size.height + (_centre ? (size.height - used) / 2 : 0);
+    var y = head.size.height;
     (head.parentData! as _ReceivePageData).offset = Offset.zero;
     for (final child in children.skip(1)) {
       (child.parentData! as _ReceivePageData).offset = Offset(
@@ -639,26 +656,6 @@ const Key receiveEpicboxKey = ValueKey('receive-epicbox');
 /// The full address in a full-width card that copies on a tap anywhere on it, with the copy
 /// icon and, where the device shares, Share stacked on its right. [label] names the kind of
 /// address above it: the same card for the epicbox and the Tor address.
-/// [address] for the Receive card: an Epicbox address breaks only before its "@",
-/// so the server name is never split, and the key's first and last six characters (the ones
-/// read out) are in [mark]; the server part is [dim]. Other addresses come back as they are.
-TextSpan addressSpans(String address, {required TextStyle base, required Color mark, required Color dim}) {
-  final at = address.indexOf('@');
-  if (at < 14) return TextSpan(text: address, style: base);
-  final key = address.substring(0, at);
-  final server = address.substring(at);
-  final marked = base.copyWith(color: mark, fontWeight: FontWeight.w600);
-  return TextSpan(
-    style: base,
-    children: [
-      TextSpan(text: key.substring(0, 6), style: marked),
-      TextSpan(text: key.substring(6, key.length - 6)),
-      TextSpan(text: key.substring(key.length - 6), style: marked),
-      TextSpan(text: '\n$server', style: base.copyWith(color: dim)),
-    ],
-  );
-}
-
 class _AddressRow extends ConsumerStatefulWidget {
   const _AddressRow({
     required this.address,
@@ -755,15 +752,9 @@ class _AddressRowState extends ConsumerState<_AddressRow> {
                               ),
                               const SizedBox(height: 4),
                               // Selectable for a long press; a tap copies, like the card.
-                              SelectableText.rich(
-                                addressSpans(
-                                  address,
-                                  base: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily) ?? const TextStyle(),
-                                  mark: t.accentText,
-                                  dim: t.dim,
-                                ),
-                                onTap: _copy,
-                              ),
+                              // The server on its own line, shrunk rather than broken inside
+                              // its name on a narrow phone at a large text size.
+                              MarkedAddress(address, selectable: true, onTap: _copy),
                             ],
                           ),
                         ),
@@ -802,6 +793,63 @@ class _AddressRowState extends ConsumerState<_AddressRow> {
   }
 }
 
+/// The Epicbox tab while Node only or Kill switch turns Epicbox off: the status word reads Off
+/// ({mode}), and the address stays shown and copyable above; payments to it wait on the Epicbox
+/// server and arrive when the mode is left.
+class _EpicboxOffByMode extends StatelessWidget {
+  const _EpicboxOffByMode({required this.mode});
+
+  final NetworkMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final name = networkModeName(l, mode);
+    return Column(
+      key: receiveEpicboxOffModeKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(EpicGlyphs.epicbox, size: 16, color: offGlyphColor(t)),
+              const SizedBox(width: 6),
+              Flexible(child: Text(statusOffByModeWord(l, mode), style: theme.textTheme.labelMedium?.copyWith(color: t.dim))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l.receiveEpicboxOffMode(name),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          l.receiveEpicboxOffModeBody(name),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+        ),
+        Center(
+          child: TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            onPressed: () => openNetworkSection(context),
+            child: Text(l.netChangeLink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The key of the Epicbox-off-by-mode notice on Receive, for tests.
+const Key receiveEpicboxOffModeKey = ValueKey('receive-epicbox-off-mode');
+
 /// Where the epicbox listener stands, in one quiet line. Offline or stopped, it says what that
 /// means for receiving and offers Retry, which restarts the listener. Blocked by this network,
 /// it says so and offers another relay in one tap ([RelayBlockedNote]).
@@ -819,11 +867,12 @@ class _EpicboxLine extends ConsumerWidget {
     final blocked = epicbox == EpicboxState.blocked;
     final config = ref.watch(walletConfigProvider);
     // State first, then the server: the server matters after a switch, as the
-    // address changes with it.
-    final host = config == null ? null : relayLabel(config);
+    // address changes with it. Level 1 names no server: the state alone.
+    final hosts = ref.watch(levelFeaturesProvider.select((f) => f.serverNames));
+    final host = config == null || !hosts ? null : relayLabel(config);
     final (IconData icon, String word, Color color) =
         epicbox == EpicboxState.online
-        ? (EpicGlyphs.epicbox, host == null ? l.statusEpicboxOnline : l.receiveEpicboxConnected(host), t.ok)
+        ? (EpicGlyphs.epicbox, host != null ? l.receiveEpicboxConnected(host) : hosts ? l.statusEpicboxOnline : l.lvShellBoxListening, t.ok)
         : blocked
         ? (EpicGlyphs.epicbox, l.statusEpicboxBlocked, t.risk)
         : offline
@@ -885,8 +934,7 @@ class _EpicboxLine extends ConsumerWidget {
 }
 
 /// The key of Turn on Tor on Receive's Link tab, for tests.
-/// The Turn on buttons of Receive › Link while both Link methods are off, for tests.
-const Key receiveTurnOnHttpKey = ValueKey('receive-turn-on-http');
+/// The Turn on button of Receive › Link while Link · Tor is off, for tests.
 const Key receiveTurnOnLinkTorKey = ValueKey('receive-turn-on-link-tor');
 
 const Key receiveTurnOnTorKey = ValueKey('receive-turn-on-tor');
@@ -894,47 +942,32 @@ const Key receiveTurnOnTorKey = ValueKey('receive-turn-on-tor');
 /// Receive's Link tab with Link · Tor on and Tor off: Link · Tor receiving needs Tor, the
 /// Epicbox address works meanwhile (while [epicbox] is on), and Turn on Tor (the one switch,
 /// as in Settings › Privacy).
-/// Receive › Link with both Link methods off: the reason and a Turn on for each.
+/// Receive › Link with Link · Tor off: the reason and its Turn on.
 class _LinkOff extends ConsumerWidget {
-  const _LinkOff({required this.payments, required this.tor});
+  const _LinkOff({required this.payments});
 
   final PaymentPrefs payments;
-
-  /// Whether this build and phone run Tor: without it there is no Link · Tor to turn on.
-  final bool tor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final theme = Theme.of(context);
-    Future<void> turnOn(MethodKind m) =>
-        ref.read(appSettingsProvider.notifier).setPayments(payments.withMethod(m, true));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          l.netBlockMethodOff(MethodIcons.familyName(l, MethodFamily.link)),
+          l.netBlockMethodOff(MethodIcons.fullName(l, MethodKind.linkTor)),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(color: context.tokens.dim),
         ),
         const SizedBox(height: 12),
         FilledButton.tonalIcon(
-          key: receiveTurnOnHttpKey,
+          key: receiveTurnOnLinkTorKey,
           style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
-          icon: Icon(MethodIcons.of(MethodKind.linkHttp)),
-          label: Text(l.sendTurnOnMethod(MethodIcons.fullName(l, MethodKind.linkHttp))),
-          onPressed: () => turnOn(MethodKind.linkHttp),
+          icon: Icon(MethodIcons.of(MethodKind.linkTor)),
+          label: Text(l.sendTurnOnMethod(MethodIcons.fullName(l, MethodKind.linkTor))),
+          onPressed: () => ref.read(appSettingsProvider.notifier).setPayments(payments.withMethod(MethodKind.linkTor, true)),
         ),
-        if (tor) ...[
-          const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            key: receiveTurnOnLinkTorKey,
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
-            icon: Icon(MethodIcons.of(MethodKind.linkTor)),
-            label: Text(l.sendTurnOnMethod(MethodIcons.fullName(l, MethodKind.linkTor))),
-            onPressed: () => turnOn(MethodKind.linkTor),
-          ),
-        ],
       ],
     );
   }
@@ -1008,11 +1041,9 @@ class _KeepTabOpenLine extends StatelessWidget {
 /// The key of the demo's "keep this tab open" line on Receive, for tests.
 const Key receiveKeepOpenKey = ValueKey('receive-keep-open');
 
-/// The address as a QR code of [size] with the mark, framed by corner ticks. Covered until
-/// Show QR is tapped (the QR rule: never shown on open, the box keeps its size so nothing
-/// moves); a tap on the shown code covers it again. Never remembered: a new visit starts
-/// covered.
-class _AddressQr extends StatefulWidget {
+/// The address as a QR code of [size] with the mark, framed by corner ticks. Always shown,
+/// like the desktop Receive: no cover, no tap to hide.
+class _AddressQr extends StatelessWidget {
   const _AddressQr({
     required this.address,
     required this.size,
@@ -1029,27 +1060,12 @@ class _AddressQr extends StatefulWidget {
   static const double frame = 2 * 12 + 2 * 16;
 
   @override
-  State<_AddressQr> createState() => _AddressQrState();
-}
-
-class _AddressQrState extends State<_AddressQr> {
-  bool _shown = false;
-
-  @override
-  void didUpdateWidget(_AddressQr old) {
-    super.didUpdateWidget(old);
-    if (old.address != widget.address) _shown = false;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final code = MarkedQr(data: widget.address, size: widget.size);
     return Center(
-      // As tall as the code, so the page centres it with the rest.
+      // As tall as the code, so the page stacks it with the rest.
       heightFactor: 1,
       // The corner ticks frame the code as the screen's one object.
       child: CustomPaint(
@@ -1069,57 +1085,10 @@ class _AddressQrState extends State<_AddressQr> {
                 ),
               ],
             ),
-            child: AnimatedSwitcher(
-              duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              child: _shown
-                  ? Semantics(
-                      key: const ValueKey('shown'),
-                      label: widget.semanticsLabel ?? l.receiveQrLabel,
-                      image: true,
-                      onTapHint: l.receiveHttpHideQr,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _shown = false),
-                        child: code,
-                      ),
-                    )
-                  : Stack(
-                      key: receiveShowQrKey,
-                      alignment: Alignment.center,
-                      children: [
-                        Semantics(
-                          label: widget.semanticsLabel ?? l.receiveQrLabel,
-                          image: true,
-                          child: ExcludeSemantics(
-                            child: ImageFiltered(
-                              imageFilter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
-                              child: Opacity(opacity: 0.35, child: code),
-                            ),
-                          ),
-                        ),
-                        // Over the code, never wider: the smallest code is narrower than the
-                        // button in some languages.
-                        Positioned.fill(
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: FilledButton.tonalIcon(
-                                // The white box stays white in both themes: the button takes
-                                // the light theme's colours with it.
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: protocolLight.surfaceHi,
-                                  foregroundColor: protocolLight.text,
-                                ),
-                                icon: const Icon(Icons.qr_code_2, size: 18),
-                                label: Text(l.receiveHttpShowQr),
-                                onPressed: () => setState(() => _shown = true),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+            child: Semantics(
+              label: semanticsLabel ?? l.receiveQrLabel,
+              image: true,
+              child: MarkedQr(data: address, size: size),
             ),
           ),
         ),
@@ -1127,9 +1096,6 @@ class _AddressQrState extends State<_AddressQr> {
     );
   }
 }
-
-/// The key of Show QR on the covered address code, for tests.
-const Key receiveShowQrKey = ValueKey('receive-show-qr');
 
 /// Receiving by QR: the sender's phone shows the payment, this one scans it, accepts and shows
 /// its reply. A title, one line and the camera button.
@@ -1314,12 +1280,15 @@ const Key receiveRequestKey = ValueKey('receive-request');
 /// Asking someone to pay this wallet, when the wallet handles invoices: the button to the
 /// request form.
 class _RequestButton extends StatelessWidget {
-  const _RequestButton();
+  const _RequestButton({this.padding});
+
+  /// The side padding where its row is short of room; the theme's when null.
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     key: receiveRequestKey,
-    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), padding: padding),
     icon: const Icon(Icons.request_quote_outlined),
     label: Text(context.l10n.receiveRequestTitle),
     onPressed: () => Navigator.of(context).push(
@@ -1578,15 +1547,11 @@ class ShareCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text(
+                // As on the card in the app: the ends marked, the server whole on its own line.
+                MarkedAddress(
                   address,
-                  textAlign: TextAlign.center,
-                  maxLines: 4,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: t.monoFamily,
-                    color: t.text,
-                    height: 1.35,
-                  ),
+                  center: true,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
                 ),
                 if (network != null) ...[
                   const SizedBox(height: 14),

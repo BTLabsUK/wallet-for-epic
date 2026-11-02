@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/gui_contact_import.dart' show ContactImport;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/server_lists.dart' show ServerKind, deskServerListProvider;
 import '../../../l10n.dart' show localDay, localDigits;
 import '../../desk_l10n.dart';
@@ -364,7 +364,6 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ts = context.ts;
     final l = context.l10n;
     final h = _head(l);
     final chosen = _chosen;
@@ -405,9 +404,9 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
               alignment: Alignment.centerLeft,
               child: EButton.ghost(label: l.commonCancel, icon: EIcons.close, tabStop: false, onPressed: _busy ? null : _cancel),
             ),
+      back: canBack ? backButton(_back, label: l.deskOnbImportBack) : null,
+      status: stat,
       actions: [
-        if (stat != null) Expanded(child: Text(stat, style: ts.small)) else const SizedBox.shrink(),
-        if (canBack) Padding(padding: EdgeInsets.only(right: Sp.x3), child: EButton(label: l.deskOnbImportBack, tabStop: false, onPressed: _back)),
         if (_step == ImportStep.import && current != null)
           // Tab: Import, then Skip (Skip sits left of the main button).
           FocusTraversalGroup(
@@ -487,9 +486,10 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(extra == null ? f.name : '${f.name} · $extra', style: ts.label),
-              Tooltip(
-                message: f.folder,
+              Text(extra == null ? f.name : metaLine([f.name, extra]), style: ts.label),
+              ETip.value(
+                f.folder,
+                mono: true,
                 child: Text(f.folder, style: ts.mono(size: Fs.xs, color: c.dim), overflow: TextOverflow.ellipsis),
               ),
             ],
@@ -531,8 +531,6 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
               ),
             ),
         ]),
-        SizedBox(height: Sp.x4),
-        const EProgress(),
       ],
     );
   }
@@ -596,7 +594,7 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
     final ts = context.ts;
     final c = context.dc;
     final l = context.l10n;
-    final meta = [if (f.lastUsed != null) l.deskOnbImportLastUsed(_date(l, f.lastUsed!)), _size(l, f.sizeBytes)].join(' · ');
+    final meta = metaLine([if (f.lastUsed != null) l.deskOnbImportLastUsed(_date(l, f.lastUsed!)), _size(l, f.sizeBytes)]);
     final notes = [
       if (f.blocked != null) f.blocked!,
       if (f.importable && f.sameAs != null) l.deskOnbImportSecondCopy('${f.sameAs}'),
@@ -619,8 +617,9 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!selectable || !f.importable) Text(f.name, style: ts.label),
-                Tooltip(
-                  message: f.folder,
+                ETip.value(
+                  f.folder,
+                  mono: true,
                   child: Text(f.folder, style: ts.mono(size: Fs.xs, color: c.dim), overflow: TextOverflow.ellipsis),
                 ),
                 if (selectable) Text(meta, style: ts.caption),
@@ -896,7 +895,7 @@ Future<bool?> showImportStopDialog(BuildContext context) => showEDialog<bool>(
     description: ctx.l10n.deskOnbImportStopBody,
     icon: EIcons.stop,
     tone: ETone.warn,
-    width: 420.u,
+    size: DialogWidth.standard,
     actions: [
       EButton(label: ctx.l10n.deskOnbImportGoBack, onPressed: () => Navigator.pop(ctx, false)),
       EButton(label: ctx.l10n.deskOnbImportStop, kind: EBtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),

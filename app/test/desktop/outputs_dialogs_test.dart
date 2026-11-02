@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Outputs page's cards and its Split and Consolidate dialogs.
+import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/models.dart' show nothingToConsolidate;
 import 'package:epic_wallet/src/desktop/screens/wallet/outputs_dialogs.dart';
@@ -67,7 +68,10 @@ class _Wallet extends MockDeskWallet {
   Future<void> repostTx(int id) async => reposts.add(id);
 
   @override
-  Future<void> cancelTx(int id) async => cancels.add(id);
+  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+    cancels.add(id);
+    return CancelResult.cancelled;
+  }
 
   @override
   Future<void> saveOutputPrefs(OutputPrefs prefs) async {
@@ -226,7 +230,7 @@ void main() {
     });
 
     testWidgets('the wallet core finds nothing to merge: said, not an error', (tester) async {
-      wallet.consolidateThrows = const DeskError(nothingToConsolidate);
+      wallet.consolidateThrows = const DeskError(nothingToConsolidate, nothingToMerge: true);
       await open(tester, (c) => showConsolidateDialog(c, spendableCount: 2));
       expect(find.textContaining('fewer than two spendable outputs', findRichText: true), findsOneWidget);
       expect(find.text('No estimate'), findsNothing);
@@ -241,7 +245,7 @@ void main() {
       await tester.tap(find.widgetWithText(EButton, 'Consolidate'));
       await tester.pumpAndSettle();
       expect(wallet.consolidates, 1);
-      expect(find.text('Consolidate posted'), findsOneWidget);
+      expect(find.text('Consolidation posted'), findsOneWidget);
     });
   });
 
@@ -259,7 +263,7 @@ void main() {
       await page(tester, [out(1, 10, OutputStatus.unspent), out(2, 20, OutputStatus.unspent)], bal(30));
       expect(pressed(tester, 'Split…'), isNotNull);
       expect(pressed(tester, 'Consolidate…'), isNotNull);
-      expect(find.textContaining('Fee from'), findsOneWidget);
+      expect(find.textContaining('Fee at least'), findsOneWidget);
     });
 
     testWidgets('something locked: both wait', (tester) async {
@@ -300,7 +304,8 @@ void main() {
       expect(find.text('Spent'), findsNothing);
       // Spendable and Total count the one unspent output; the spent one is in no tile.
       expect(find.text('1 output'), findsNWidgets(2));
-      expect(find.text('0 outputs'), findsNWidgets(2));
+      // Confirming, Immature and Locked: every tile is always there, so the row never jumps.
+      expect(find.text('0 outputs'), findsNWidgets(3));
       await tester.tap(find.text('Show spent'));
       await tester.pumpAndSettle();
       expect(find.text('Spent'), findsOneWidget);

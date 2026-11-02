@@ -6,7 +6,7 @@
   "deskSetPrivTurnOff": "Выключить Tor",
   "deskSetPrivNotInBuild": "Нет в этой сборке",
   "deskSetPrivStarting": "Запуск…",
-  "deskSetPrivStartingDetail": "{progress}%. Все соединения ждут Tor.",
+  "deskSetPrivStartingDetail": "{progress} %. Все соединения ждут Tor.",
   "deskSetPrivNotPublished": "Адрес Tor ещё не опубликован. Отправка работает.",
   "deskSetPrivProblemSendsWork": "{problem}. Отправка работает.",
   "deskSetPrivConnected": "Подключено",
@@ -15,5 +15,10 @@
   "deskSetPrivProblemDetail": "{problem}. Повторите попытку или выключите Tor.",
   "deskSetPrivStatusSite": "Сайт статуса",
   "deskSetPrivUseStatus": "Использовать {site}",
-  "deskSetPrivUseStatusHint": "Показывает, какие узлы и серверы Epicbox в сети. Загружает только публичный список; из кошелька ничего не отправляется."
+  "deskSetPrivUseStatusHint": "Показывает, какие узлы и серверы Epicbox в сети, по публичному списку на status.btlabs.uk.",
+  "deskSetPrivUndercoverLine": "Инкогнито держит Tor включённым.",
+  "deskSetPrivUndercoverChange": "Изменить «Инкогнито»",
+  "deskSetPrivTorAll": "Tor для всех соединений",
+  "deskSetPrivServerStatus": "Состояние серверов",
+  "deskSetPrivMode": "Режим соединения"
 }

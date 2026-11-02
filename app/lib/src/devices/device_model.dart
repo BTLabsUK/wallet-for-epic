@@ -16,8 +16,15 @@ import '../settings_file/host_settings.dart';
 /// Links are pairwise, so a third device would not hear the other's payments.
 const int maxLinkedDevices = 2;
 
+/// A device's short code: the first four characters of its id, upper case. It tells two
+/// devices of one kind apart in their default names.
+String deviceCode(String deviceId) => deviceId.substring(0, min(4, deviceId.length)).toUpperCase();
+
 /// The most servers a link uses: `epicbox.link_servers` of `app-config.toml`.
 int get maxLinkServers => appConfig.linkServerCount;
+
+/// What a device is, for its icon: said in its hello.
+enum DeviceKind { phone, desktop }
 
 /// A random 128-bit id, 32 lowercase hex characters: a device id or a notice id.
 String randomHexId([Random? random]) {
@@ -125,15 +132,25 @@ class LinkedDevice {
     this.waiting = const {},
     this.seenIds = const [],
     this.pending = const [],
-    this.relay,
+    this.early = const {},
+    this.otherVersion,
+    this.kind,
   });
 
   final String deviceId;
   final String name;
 
-  /// The Epicbox relay its payments arrive at (`host`, or `host:port` off 443), as it last told;
-  /// null until it did.
-  final String? relay;
+  /// What it is, as its hello said; null for a link made before hellos said.
+  final DeviceKind? kind;
+
+  /// Sequence numbers among [waiting] whose notices were applied as they came, ahead of a
+  /// missing one (a `send`, a `status` of a known hold, `unlink`, `recv`, `fwd`): they are not
+  /// applied again when the order reaches them.
+  final Set<int> early;
+
+  /// The wire version of the last notice from it that was not this app's, until a notice of
+  /// this version comes: the user is told to update that device. Null while its notices read.
+  final int? otherVersion;
 
   /// Its private pairings, one per server: server → pairing id.
   final Map<String, String> pairings;
@@ -174,11 +191,13 @@ class LinkedDevice {
     Map<int, ({String json, DateTime at})>? waiting,
     List<String>? seenIds,
     List<PendingPairing>? pending,
-    String? relay,
+    Set<int>? early,
+    int? otherVersion,
+    bool clearOtherVersion = false,
   }) => LinkedDevice(
     deviceId: deviceId,
     name: name ?? this.name,
-    relay: relay ?? this.relay,
+    kind: kind,
     pairings: pairings ?? this.pairings,
     linkedAt: linkedAt,
     lastSeen: lastSeen ?? this.lastSeen,
@@ -187,6 +206,8 @@ class LinkedDevice {
     waiting: waiting ?? this.waiting,
     seenIds: seenIds ?? this.seenIds,
     pending: pending ?? this.pending,
+    early: early ?? this.early,
+    otherVersion: clearOtherVersion ? null : otherVersion ?? this.otherVersion,
   );
 
   Map<String, Object?> toJson() => {
@@ -200,7 +221,9 @@ class LinkedDevice {
     'waiting': {for (final e in waiting.entries) '${e.key}': {'json': e.value.json, 'at': e.value.at.millisecondsSinceEpoch}},
     'ids': seenIds,
     'pending': [for (final p in pending) p.toJson()],
-    'relay': relay,
+    'early': early.toList(),
+    'ver': otherVersion,
+    'kind': kind?.name,
   };
 
   static LinkedDevice? fromJson(Object? j) {
@@ -223,7 +246,9 @@ class LinkedDevice {
       },
       seenIds: [for (final s in (j['ids'] as List? ?? const [])) '$s'],
       pending: [for (final p in (j['pending'] as List? ?? const [])) ?PendingPairing.fromJson(p)],
-      relay: j['relay'] as String?,
+      early: {for (final e in (j['early'] as List? ?? const [])) if (e is num) e.toInt()},
+      otherVersion: (j['ver'] as num?)?.toInt(),
+      kind: DeviceKind.values.asNameMap()[j['kind']],
     );
   }
 }
@@ -288,6 +313,8 @@ class HeldPayment {
     this.changedAt,
     this.reason,
     this.why,
+    this.change = const [],
+    this.minedHeight,
   });
 
   final String deviceId;
@@ -321,6 +348,19 @@ class HeldPayment {
   /// `other`), as a status notice carried it.
   final String? why;
 
+  /// The commitments of its change, as its `send` notice named them: once the chain shows one,
+  /// that output is this payment's change, part of its row ([mergeDeviceHistory]). Empty for a
+  /// notice that named none (one stored before notices carried it).
+  final List<String> change;
+
+  /// The block its [kernel] is in, as this device's lookup found it: the payment is on chain.
+  final int? minedHeight;
+
+  /// Its coins went into another payment of the device, or another kernel spent them while its
+  /// own is not on chain ([reason] [replacedReason]): it ended there, and a chain row of those
+  /// coins is never its.
+  bool get replaced => state == HoldState.released && reason == replacedReason;
+
   /// How this payment ended without spending its coins, for its row in the history; null while
   /// it is held or once the chain shows it spent. A hold the device ended itself reads as that
   /// ending; a fallback (past its cutoff, not on chain after posting, seven days) reads Expired.
@@ -335,7 +375,15 @@ class HeldPayment {
     },
   };
 
-  HeldPayment copyWith({HoldState? state, int? postedHeight, String? kernel, DateTime? changedAt, String? reason, String? why}) => HeldPayment(
+  HeldPayment copyWith({
+    HoldState? state,
+    int? postedHeight,
+    String? kernel,
+    DateTime? changedAt,
+    String? reason,
+    String? why,
+    int? minedHeight,
+  }) => HeldPayment(
     deviceId: deviceId,
     slateId: slateId,
     commitments: commitments,
@@ -355,6 +403,8 @@ class HeldPayment {
     changedAt: changedAt ?? this.changedAt,
     reason: reason ?? this.reason,
     why: why ?? this.why,
+    change: change,
+    minedHeight: minedHeight ?? this.minedHeight,
   );
 
   Map<String, Object?> toJson() => {
@@ -377,6 +427,9 @@ class HeldPayment {
     'changed': changedAt?.millisecondsSinceEpoch,
     'reason': reason,
     'why': why,
+    // Written only when known, so a record without them keeps the shape 26.10.24 wrote.
+    if (change.isNotEmpty) 'change': change,
+    if (minedHeight != null) 'mined': minedHeight,
   };
 
   static HeldPayment? fromJson(Object? j) {
@@ -403,9 +456,15 @@ class HeldPayment {
       changedAt: _time(j['changed']),
       reason: j['reason'] as String?,
       why: j['why'] as String?,
+      change: [for (final c in (j['change'] as List? ?? const [])) '$c'],
+      minedHeight: (j['mined'] as num?)?.toInt(),
     );
   }
 }
+
+/// The [HeldPayment.reason] of a payment this device found replaced ([HeldPayment.replaced]):
+/// history reads it as cancelled on its device.
+const String replacedReason = 'replaced';
 
 /// What this device last told the others about one of its own sends.
 enum AnnouncedState { sent, finalized, posted, ended }
@@ -425,14 +484,16 @@ class DeviceBook {
     this.announced = const {},
     this.outbox = const [],
     this.removedBy,
-    this.relaySent,
-    this.relayAsk,
-    this.relayKept,
     this.theirReceives = const {},
   });
 
-  /// A fresh book: a new random device id, [name] as this device's name.
-  factory DeviceBook.fresh(String name) => DeviceBook(deviceId: randomHexId(), deviceName: name);
+  /// A fresh book: a new random device id, [name] as this device's name. With [withCode] the
+  /// name carries the id's short code ([deviceCode]), so two phones of one wallet are told
+  /// apart before either is renamed.
+  factory DeviceBook.fresh(String name, {String Function(String name, String code)? withCode}) {
+    final id = randomHexId();
+    return DeviceBook(deviceId: id, deviceName: withCode == null ? name : withCode(name, deviceCode(id)));
+  }
 
   final String deviceId;
   final String deviceName;
@@ -463,19 +524,10 @@ class DeviceBook {
   /// The name of a device that removed this one, until the user saw it.
   final String? removedBy;
 
-  /// This device's Epicbox relay as last told to the linked device.
-  final String? relaySent;
-
-  /// The relay both devices use, while the question to move this one is waiting for the user.
-  /// Both answer payments to one address when they share a relay (the key is the wallet's).
-  final String? relayAsk;
-
-  /// The shared relay the user chose to keep: not asked again until either device changes.
-  final String? relayKept;
-
   /// Payments the linked device answered (its receives): slate id → the commitments of its
   /// outputs. When the chain shows one of them, this device's own answer to the same payment
-  /// was not used ([mergeDeviceHistory], [DeviceService]).
+  /// was not used ([mergeDeviceHistory], [DeviceService]). Both devices answer payments to the
+  /// wallet's one address: the sender takes the first answer and refuses the second.
   final Map<String, List<String>> theirReceives;
 
   /// The one linked device, or null ([maxLinkedDevices]).
@@ -509,11 +561,6 @@ class DeviceBook {
     List<({String deviceId, String json})>? outbox,
     String? removedBy,
     bool clearRemovedBy = false,
-    String? relaySent,
-    String? relayAsk,
-    bool clearRelayAsk = false,
-    String? relayKept,
-    bool clearRelayKept = false,
     Map<String, List<String>>? theirReceives,
   }) => DeviceBook(
     deviceId: deviceId,
@@ -528,9 +575,6 @@ class DeviceBook {
     announced: announced ?? this.announced,
     outbox: outbox ?? this.outbox,
     removedBy: clearRemovedBy ? null : removedBy ?? this.removedBy,
-    relaySent: relaySent ?? this.relaySent,
-    relayAsk: clearRelayAsk ? null : relayAsk ?? this.relayAsk,
-    relayKept: clearRelayKept ? null : relayKept ?? this.relayKept,
     theirReceives: theirReceives ?? this.theirReceives,
   );
 
@@ -556,9 +600,6 @@ class DeviceBook {
     'announced': {for (final e in announced.entries) e.key: e.value.name},
     'outbox': [for (final o in outbox) {'dev': o.deviceId, 'json': o.json}],
     'removedBy': removedBy,
-    'relaySent': relaySent,
-    'relayAsk': relayAsk,
-    'relayKept': relayKept,
     'theirReceives': theirReceives,
   };
 
@@ -585,9 +626,6 @@ class DeviceBook {
           if (o is Map && o['dev'] is String && o['json'] is String) (deviceId: o['dev'] as String, json: o['json'] as String),
       ],
       removedBy: j['removedBy'] as String?,
-      relaySent: j['relaySent'] as String?,
-      relayAsk: j['relayAsk'] as String?,
-      relayKept: j['relayKept'] as String?,
       theirReceives: {
         if (j['theirReceives'] case final Map m)
           for (final e in m.entries)

@@ -16,6 +16,9 @@ import 'review_password.dart';
 const _onion = 'http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion';
 const _epicbox = 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com';
 const _https = 'https://pay.example.org:3415';
+// Plain http to the internet: held while the Tor switch is on. The local network goes direct.
+const _httpInternet = 'http://pay.example.org:3415';
+const _httpLan = 'http://10.0.0.5:3415';
 
 /// The mock wallet with tor's health set by the test, recording each send and switch change.
 class _Wallet extends MockDeskWallet {
@@ -23,6 +26,7 @@ class _Wallet extends MockDeskWallet {
 
   final List<SendRequest> sent = [];
   final List<bool> torCalls = [];
+  int torRetries = 0;
 
   /// While the switch is on: tor's health and whether sends work.
   ServiceHealth torHealth = ServiceHealth.ok;
@@ -39,6 +43,9 @@ class _Wallet extends MockDeskWallet {
     torCalls.add(on);
     return super.setTor(on);
   }
+
+  @override
+  Future<void> retryTorPay() async => torRetries++;
 
   @override
   Future<ServiceStatus> status() async {
@@ -90,6 +97,7 @@ void main() {
       await n.saveSettings(s.copyWith(payments: s.payments.copyWith(linkHttp: true, linkTor: true)));
     });
     wallet.torCalls.clear();
+    wallet.torRetries = 0;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -114,7 +122,9 @@ void main() {
         await show(tester, SendArgs(recipient: to, amount: '1'));
         expect(chip('Tor starting'), findsOneWidget);
         expect(find.text('Tor is starting'), findsOneWidget);
-        expect(review(tester).label, 'Waiting for Tor');
+        // The button keeps its name; the short reason is its tip.
+        expect(review(tester).label, 'Review');
+        expect(review(tester).tooltip, 'Waiting for Tor');
         expect(review(tester).onPressed, isNull);
         // Enter in Amount does not review either.
         await tester.tap(find.byType(EditableText).at(1));
@@ -132,25 +142,20 @@ void main() {
       wallet.canSend = false;
     });
 
-    testWidgets('a notice with Retry and Turn Tor off; nothing sent', (tester) async {
+    testWidgets('a notice with Retry only, no Turn Tor off; nothing sent', (tester) async {
       await show(tester, const SendArgs(recipient: _epicbox, amount: '1'));
       expect(find.text('Tor is not connected'), findsOneWidget);
       expect(find.text('Nothing is sent until it is, or until Tor is turned off.'), findsOneWidget);
       expect(chip('Tor not connected'), findsOneWidget);
-      expect(review(tester).label, 'Tor not connected');
+      expect(review(tester).label, 'Review');
+      expect(review(tester).tooltip, 'Tor not connected');
       expect(review(tester).onPressed, isNull);
       await tester.tap(find.widgetWithText(EButton, 'Retry'));
       await tester.pumpAndSettle();
-      expect(wallet.torCalls, [true]);
+      expect(wallet.torRetries, 1, reason: 'Retry restarts the tor payments go through');
       expect(wallet.sent, isEmpty);
-      await tester.tap(find.widgetWithText(EButton, 'Turn Tor off'));
-      await tester.pumpAndSettle();
-      expect(wallet.torCalls, [true, false]);
-      // Tor off: Epicbox goes on the clearnet again, and says so.
-      expect(find.text('Tor is not connected'), findsNothing);
-      expect(chip('Not over Tor'), findsOneWidget);
-      expect(review(tester).onPressed, isNotNull);
-      expect(wallet.sent, isEmpty);
+      // an error offers Retry only.
+      expect(find.widgetWithText(EButton, 'Turn Tor off'), findsNothing);
     }, skip: !torBuilt);
 
     testWidgets('an onion is held too', (tester) async {
@@ -160,19 +165,49 @@ void main() {
     }, skip: !torBuilt);
   });
 
-  testWidgets('Link http(s) with Tor on: sendable, "Not over Tor", sent over http', (tester) async {
+  testWidgets('Link https with Tor on: sendable, "Over Tor", sent over http through Tor', (tester) async {
     await show(tester, const SendArgs(method: TxMethod.http, recipient: _https, amount: '5'));
-    expect(chip('Not over Tor'), findsOneWidget);
-    expect(find.text('Link · HTTP goes directly, without Tor.'), findsOneWidget);
+    expect(chip('Over Tor'), findsOneWidget);
+    expect(find.text('Link · HTTP goes directly, without Tor.'), findsNothing);
     expect(review(tester).label, 'Review');
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
-    expect(find.text('Link · HTTP (their wallet must be open)'), findsOneWidget);
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text('Link · HTTPS')), findsOneWidget);
     await enterReviewPassword(tester);
     await tester.tap(find.textContaining('Send 5'));
     await tester.pumpAndSettle();
     expect(wallet.sent.single.method, TxMethod.http);
     expect(wallet.sent.single.to, _https);
+  }, skip: !torBuilt);
+
+  testWidgets('Link plain http to the internet with Tor on: held, and why', (tester) async {
+    await show(tester, const SendArgs(method: TxMethod.http, recipient: _httpInternet, amount: '5'));
+    // The notice under To (Turn Tor off, captioned as the switch for every connection:).
+    expect(find.byKey(const ValueKey('send-hold-torOnPlainHttp')), findsOneWidget);
+    expect(find.text('Tor is on. Plain http:// cannot go over Tor.'), findsWidgets);
+    expect(find.text('Applies to every connection, not only this payment.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('send-hold-fix')), findsOneWidget);
+    expect(review(tester).onPressed, isNull);
+    // Pressed anyway: no consent question, nothing sent.
+    await tester.tap(find.text('Review'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Not encrypted. Send anyway?'), findsNothing);
+    expect(wallet.sent, isEmpty);
+  }, skip: !torBuilt);
+
+  testWidgets('Link plain http to the local network with Tor on: goes direct, not held', (tester) async {
+    await show(tester, const SendArgs(method: TxMethod.http, recipient: _httpLan, amount: '5'));
+    expect(find.byKey(const ValueKey('send-hold-torOnPlainHttp')), findsNothing);
+    expect(chip('Over Tor'), findsNothing);
+    expect(review(tester).onPressed, isNotNull);
+  }, skip: !torBuilt);
+
+  testWidgets('Link plain http opened at the review with Tor on: refused, never asked', (tester) async {
+    await show(tester, const SendArgs(method: TxMethod.http, recipient: _httpInternet, amount: '5', step: SendStep.review));
+    expect(find.text('Not encrypted. Send anyway?'), findsNothing);
+    expect(find.text('Check and send'), findsNothing);
+    expect(find.text('Tor is on. Plain http:// cannot go over Tor.'), findsWidgets);
+    expect(wallet.sent, isEmpty);
   }, skip: !torBuilt);
 
   testWidgets('Link onion with Tor on: "Over Tor", sent over Tor', (tester) async {
@@ -182,18 +217,13 @@ void main() {
     expect(review(tester).onPressed, isNotNull);
   }, skip: !torBuilt);
 
-  testWidgets('an onion with Tor off: "Needs Tor" and Turn on Tor; the form is kept', (tester) async {
+  testWidgets('an onion with the Tor switch off goes over the tor Link · Tor runs for payments', (tester) async {
+    // Item 2: Link · Tor on starts tor for payments; no Turn on Tor, the switch stays off.
     await show(tester, const SendArgs(method: TxMethod.http, recipient: _onion, amount: '1'), tor: false);
-    expect(find.text('Link · Tor needs Tor'), findsOneWidget);
-    expect(chip('Not over Tor'), findsOneWidget);
-    expect(review(tester).onPressed, isNull);
-    expect(find.text('Link · HTTP goes directly, without Tor.'), findsNothing);
-    await tester.tap(find.widgetWithText(EButton, 'Turn on Tor'));
-    await tester.pumpAndSettle();
-    expect(wallet.torCalls, [true]);
-    expect(find.text(_onion), findsOneWidget, reason: 'the form is kept');
     expect(find.text('Link · Tor needs Tor'), findsNothing);
+    expect(find.widgetWithText(EButton, 'Turn on Tor'), findsNothing);
     expect(review(tester).onPressed, isNotNull);
+    expect(wallet.torCalls, isEmpty);
     expect(wallet.sent, isEmpty);
   }, skip: !torBuilt);
 

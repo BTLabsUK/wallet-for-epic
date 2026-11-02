@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../levels/first_start.dart' show firstStartProvider;
+import '../../../network_gate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../app/shots.dart';
 import '../../data/mock_wallet.dart' show MockDeskWallet;
 import '../../widgets/kit.dart';
 import 'create_screen.dart';
 import 'import_warning.dart';
 import 'import_wallets_screen.dart';
-import 'kill_process_dialog.dart';
 import 'onboarding_parts.dart';
 import 'restore_screen.dart';
 import 'same_wallet_dialog.dart';
@@ -16,11 +19,16 @@ import 'unlock_screen.dart';
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
 final List<DeskShot> onboardingShots = [
+  // The first start of a fresh install, as the user meets it: the doors and, in Tor builds,
+  // the Tor only switch (no view picker). The tour harness releases the hold after the shot.
+  DeskShot(id: '00a-first-start', title: 'First start', route: DeskRoute.welcome, before: _firstStart),
+  DeskShot(id: '00b-first-start-tor-only', title: 'First start: Tor only on', route: DeskRoute.welcome, arg: 'tor-only', before: _firstStart),
   const DeskShot(id: '01-welcome', title: 'Welcome', route: DeskRoute.welcome),
   const DeskShot(id: '01b-welcome-advanced', title: 'Welcome: advanced', route: DeskRoute.welcome, arg: 'advanced'),
   const DeskShot(id: '01c-welcome-add', title: 'Add a wallet', route: DeskRoute.welcome, arg: 'add'),
   const DeskShot(id: '02a-create', title: 'Create: password', route: DeskRoute.create, arg: CreateStep.account),
   const DeskShot(id: '02b-create-phrase', title: 'Create: recovery phrase', route: DeskRoute.create, arg: CreateStep.phrase),
+  const DeskShot(id: '02c-create-phrase-shown', title: 'Create: recovery phrase, shown', route: DeskRoute.create, arg: CreateDemo.phraseShown),
   const DeskShot(id: '02d-create-creating', title: 'Create: creating', route: DeskRoute.create, arg: CreateStep.creating),
   const DeskShot(id: '02e-create-failed', title: 'Create: failed', route: DeskRoute.create, arg: CreateStep.failed),
   const DeskShot(id: '02f-create-locking', title: 'Create: locking the open wallet', route: DeskRoute.create, arg: CreateStep.locking),
@@ -83,21 +91,16 @@ final List<DeskShot> onboardingShots = [
   const DeskShot(id: '04c-setup-epicbox', title: 'Setup: Epicbox', route: DeskRoute.setup, arg: SetupStep.epicbox),
   const DeskShot(id: '04e-setup-epicbox-list', title: 'Setup: the Epicbox list open', route: DeskRoute.setup, arg: SetupDemo(SetupStep.epicbox, listOpen: true)),
   const DeskShot(id: '04d-setup-review', title: 'Setup: review', route: DeskRoute.setup, arg: SetupStep.review),
-  const DeskShot(id: '04f-setup-save-failed', title: 'Setup: Save failed on a first run', route: DeskRoute.setup, arg: SetupDemo(SetupStep.review, first: SetupFirstRun(UnlockAdded('Wallet 1', id: 'demo')), saveFailed: true)),
-  const DeskShot(id: '04g-setup-resumed', title: 'Setup: resumed after a restart', route: DeskRoute.setup, arg: SetupDemo(SetupStep.node, first: SetupFirstRun(UnlockAdded('Wallet 1', id: 'demo'), resumed: true))),
+  const DeskShot(id: '04f-setup-save-failed', title: 'Setup: Save failed on a first run', route: DeskRoute.setup, arg: SetupDemo(SetupStep.review, first: SetupFirstRun(UnlockAdded('Wallet', id: 'demo')), saveFailed: true)),
+  const DeskShot(id: '04g-setup-resumed', title: 'Setup: resumed after a restart', route: DeskRoute.setup, arg: SetupDemo(SetupStep.node, first: SetupFirstRun(UnlockAdded('Wallet', id: 'demo'), resumed: true))),
   const DeskShot(id: '05-unlock', title: 'Unlock', route: DeskRoute.unlock),
   const DeskShot(id: '05b-unlock-error', title: 'Unlock: wrong password', route: DeskRoute.unlock, arg: UnlockShow.wrongPassword),
   const DeskShot(id: '05c-unlock-progress', title: 'Unlock: unlocking', route: DeskRoute.unlock, arg: UnlockShow.progress),
+  const DeskShot(id: '05c2-unlock-encrypting', title: 'Unlock: encrypting records', route: DeskRoute.unlock, arg: UnlockShow.encrypting),
   const DeskShot(id: '05d-unlock-failed', title: 'Unlock: failed', route: DeskRoute.unlock, arg: UnlockShow.failed),
   const DeskShot(id: '05e-unlock-missing', title: 'Unlock: folder missing', route: DeskRoute.unlock, arg: UnlockShow.missing),
   const DeskShot(id: '05h-unlock-list', title: 'Unlock: the wallet list open', route: DeskRoute.unlock, arg: UnlockShow.listOpen),
   const DeskShot(id: '05f-unlock-added', title: 'Unlock: wallet added', route: DeskRoute.unlock, arg: UnlockAdded('Savings', id: '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f')),
-  DeskShot(
-    id: '05g-dlg-kill-process',
-    title: 'Epic is already running',
-    route: DeskRoute.unlock,
-    dialog: (context) => showKillProcessDialog(context),
-  ),
   DeskShot(id: '09-dlg-import-warning', title: 'Before you import', route: DeskRoute.welcome, dialog: (context) => showImportWarningDialog(context)),
   const DeskShot(id: '09a-import-finding', title: 'Import: finding', route: DeskRoute.importWallets, arg: ImportStep.find),
   const DeskShot(id: '09b-import-found', title: 'Import: found', route: DeskRoute.importWallets, arg: ImportStep.found),
@@ -114,3 +117,9 @@ final List<DeskShot> onboardingShots = [
   ),
   const DeskShot(id: '09j-import-none', title: 'Import: none found', route: DeskRoute.importWallets, arg: ImportStep.none),
 ];
+
+/// A fresh install still to answer the first-start step: the gate held, as at launch.
+Future<void> _firstStart(ProviderContainer c) async {
+  NetGate.holdFirstStart();
+  c.invalidate(firstStartProvider);
+}

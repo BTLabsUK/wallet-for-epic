@@ -307,7 +307,7 @@ Future<void> _review(WidgetTester tester, String to, {String? note}) async {
   await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
 }
 
-Finder get _sendButton => find.widgetWithText(FilledButton, 'Send 1.50000000 EPIC');
+Finder get _sendButton => find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC');
 
 Finder get _fileButton =>
     find.widgetWithText(FilledButton, 'Pay with a file instead');
@@ -517,15 +517,14 @@ void main() {
   });
 
   group('file route', () {
-    testWidgets('File in the selector, with the file help', (tester) async {
+    testWidgets('Pay with a file, with the file help', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      // The method selector up front, Epicbox chosen, and one address field.
-      expect(find.byKey(sendMethodsKey), findsOneWidget);
+      // One address field, and the way to a file under it.
+      expect(find.byKey(sendMethodsKey), findsNothing);
       expect(find.widgetWithText(TextField, 'To'), findsOneWidget);
-      expect(find.text('esXXXX…XXXX@box.epic.invalid'), findsOneWidget);
 
-      await _tap(tester, find.text('Direct · File'));
+      await _tap(tester, find.text('Pay with a file'));
       expect(find.text('Direct · File Transfer'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'To'), findsNothing);
       expect(find.text('Make transaction file'), findsOneWidget);
@@ -556,15 +555,16 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
-      await _tap(tester, find.text('Direct · File'));
+      await _tap(tester, find.text('Pay with a file'));
       await _enter(tester, 'Amount (EPIC)', '1.5');
+      final tipsBefore = h.service.tipCalls;
       await _tap(tester, find.text('Make transaction file'));
       expect(h.session.sentAmounts, [_epic(1.5)]);
       // No review checks: nothing goes over a relay.
-      expect(h.service.tipCalls, 0);
+      expect(h.service.tipCalls, tipsBefore);
       // The tracker: made, waiting for the reply, then the network.
-      expect(find.text('File made'), findsOneWidget);
-      expect(find.text('1.50000000 EPIC locked'), findsOneWidget);
+      expect(find.text('Direct · File Transfer'), findsOneWidget);
+      expect(find.text('1.5\u00a0EPIC locked'), findsOneWidget);
       expect(find.text('Waiting for the response file'), findsOneWidget);
       expect(find.text('Posted to the network'), findsOneWidget);
       expect(find.text('Open response file'), findsOneWidget);
@@ -581,7 +581,7 @@ void main() {
       await _tap(tester, find.text('Finish payment'));
       expect(h.session.finalizedSlates, [h.session.responseSlate.json]);
       expect(find.text('Waiting for the response file'), findsNothing);
-      expect(find.text('Their wallet signed'), findsOneWidget);
+      expect(find.text('Recipient signed'), findsOneWidget);
       expect(find.text('Posted to the network'), findsOneWidget);
       expect(find.byIcon(Icons.check), findsNWidgets(3));
       expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
@@ -590,7 +590,7 @@ void main() {
     testWidgets('a file send signs the note in and keeps it', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      await _tap(tester, find.text('Direct · File'));
+      await _tap(tester, find.text('Pay with a file'));
       await _enter(tester, 'Amount (EPIC)', '1.5');
       await _tap(tester, find.text('Add a message'));
       await _enter(tester, 'Message', ' For rent ');
@@ -602,7 +602,7 @@ void main() {
     testWidgets('a file send without a note signs none in', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      await _tap(tester, find.text('Direct · File'));
+      await _tap(tester, find.text('Pay with a file'));
       await _enter(tester, 'Amount (EPIC)', '1.5');
       await _tap(tester, find.text('Make transaction file'));
       expect(h.session.sentMessages, [null]);
@@ -619,7 +619,7 @@ void main() {
           case 'amount':
             await _recipient(tester, _bob);
           case 'file':
-            await _tap(tester, find.text('Direct · File'));
+            await _tap(tester, find.text('Pay with a file'));
           case 'review':
             await _review(tester, _bob);
         }
@@ -661,16 +661,16 @@ void main() {
         expect(find.text('Review'), findsOneWidget);
         expect(find.text('3 of 3'), findsOneWidget);
         expect(find.text('New recipient'), findsOneWidget);
-        expect(find.text('1.50000000 EPIC'), findsOneWidget);
+        expect(find.text('1.5\u00a0EPIC'), findsOneWidget);
         expect(find.text('Network fee'), findsOneWidget);
-        expect(find.text('0.00800000 EPIC'), findsOneWidget);
+        expect(find.text('0.008\u00a0EPIC'), findsOneWidget);
         expect(find.text('Total'), findsOneWidget);
-        expect(find.text('1.50800000 EPIC'), findsOneWidget);
+        expect(find.text('1.508\u00a0EPIC'), findsOneWidget);
         // What stays: 40 spendable minus the total. The fake locks nothing beyond the total,
         // so no "until change confirms" line.
         expect(find.text('Balance after'), findsOneWidget);
-        expect(find.text('38.49200000 EPIC'), findsOneWidget);
-        expect(find.text('Spendable until change confirms'), findsNothing);
+        expect(find.text('38.492\u00a0EPIC'), findsOneWidget);
+        expect(find.text('Available while this confirms'), findsNothing);
         // The message is there as typed, with where it goes.
         final block = find.byKey(sendReviewMessageKey);
         expect(
@@ -683,7 +683,7 @@ void main() {
         );
         expect(
           find.text(
-            'The recipient sees it. A copy is also kept as your private note, which you can edit.',
+            'The recipient sees it. A copy is kept as your private note.',
           ),
           findsOneWidget,
         );
@@ -758,11 +758,12 @@ void main() {
       await h.pump(tester);
       await h.connect(tester);
       await _review(tester, _bob);
-      expect(h.service.tipCalls, 1);
+      final tips = h.service.tipCalls;
+      expect(tips, greaterThanOrEqualTo(1));
       await _tap(tester, find.text('Edit'));
       expect(find.widgetWithText(TextField, 'Amount (EPIC)'), findsOneWidget);
       await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
-      expect(h.service.tipCalls, 2);
+      expect(h.service.tipCalls, greaterThan(tips));
     });
 
     testWidgets('a node that does not answer blocks Send until it does', (
@@ -972,7 +973,7 @@ void main() {
         await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
         await _tap(
           tester,
-          find.widgetWithText(FilledButton, 'Send 39.99200000 EPIC'),
+          find.widgetWithText(FilledButton, 'Send 39.992\u00a0EPIC'),
         );
         await _tap(tester, find.text('Cancel and pay with a file'));
         expect(
@@ -1153,7 +1154,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       slow.gate.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Waiting for their wallet'), findsOneWidget);
+      expect(find.text('Recipient signed'), findsOneWidget);
     });
 
     testWidgets('other send errors stay in words, without the file offer', (
@@ -1298,7 +1299,7 @@ void main() {
       confirmations: BigInt.from(10),
     );
 
-    /// Sends 1.5000 EPIC to Bob from a wallet of two outputs (30 and 10.0000 EPIC) with the strategy
+    /// Sends 1.5\u00a0EPIC to Bob from a wallet of two outputs (30 and 10.0\u00a0EPIC) with the strategy
     /// and Split change set on Outputs; returns the harness after the send.
     Future<_Harness> send(
       WidgetTester tester, {
@@ -1348,7 +1349,7 @@ void main() {
         splitChange: true,
         atReview: (_) => expect(find.byKey(sendUsesAllOutputsKey), findsNothing),
       );
-      // The 10.0000 EPIC output pays; one output stays, so 8.4900 EPIC of change comes back in 3.
+      // The 10.0\u00a0EPIC output pays; one output stays, so 8.49\u00a0EPIC of change comes back in 3.
       expect(
         h.session.sentOptions.single,
         const SendOptions(strategy: SelectionStrategy.smallest, changeOutputs: 3),

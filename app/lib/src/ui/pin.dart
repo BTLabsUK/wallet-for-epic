@@ -9,11 +9,16 @@ import '../demo.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
+import '../reserved_slot.dart';
 import '../vault.dart';
+import 'app_dialog.dart';
 import 'common.dart';
 import 'demo_pin.dart';
+import 'theme/tokens.dart';
 
-/// A masked [pinLength]-digit field that calls [onCompleted] once all digits are in.
+/// A masked [pinLength]-digit field that calls [onCompleted] once all digits are in. With
+/// [passphrase] (a wallet whose PIN was replaced by a passphrase, Settings) a masked text
+/// field instead, that calls [onCompleted] when the user submits it.
 class PinField extends StatelessWidget {
   const PinField({
     super.key,
@@ -23,6 +28,8 @@ class PinField extends StatelessWidget {
     this.errorText,
     this.enabled = true,
     this.autofocus = true,
+    this.passphrase = false,
+    this.reserveError = false,
   });
 
   final TextEditingController controller;
@@ -31,9 +38,24 @@ class PinField extends StatelessWidget {
   final String? errorText;
   final bool enabled;
   final bool autofocus;
+  final bool passphrase;
+
+  /// Keeps the error line's room while there is no error, so an error moves nothing.
+  final bool reserveError;
 
   @override
   Widget build(BuildContext context) {
+    if (passphrase) {
+      return _PassphraseEntry(
+        controller: controller,
+        label: label,
+        errorText: errorText,
+        enabled: enabled,
+        autofocus: autofocus,
+        onCompleted: onCompleted,
+        reserveError: reserveError,
+      );
+    }
     return TextField(
       controller: controller,
       enabled: enabled,
@@ -54,8 +76,79 @@ class PinField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         errorText: errorText,
+        helperText: reserveError ? ' ' : null,
         counterText: '',
-        border: const OutlineInputBorder(),
+      ),
+    );
+  }
+}
+
+/// The passphrase field of [PinField]: masked, with the show/hide eye the app's password
+/// fields have, submitted by the keyboard's Done or the arrow.
+class _PassphraseEntry extends StatefulWidget {
+  const _PassphraseEntry({
+    required this.controller,
+    required this.label,
+    required this.onCompleted,
+    required this.errorText,
+    required this.enabled,
+    required this.autofocus,
+    required this.reserveError,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final ValueChanged<String> onCompleted;
+  final String? errorText;
+  final bool enabled;
+  final bool autofocus;
+  final bool reserveError;
+
+  @override
+  State<_PassphraseEntry> createState() => _PassphraseEntryState();
+}
+
+class _PassphraseEntryState extends State<_PassphraseEntry> {
+  bool _obscure = true;
+
+  void _submit() {
+    if (widget.controller.text.isNotEmpty) widget.onCompleted(widget.controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return TextField(
+      controller: widget.controller,
+      enabled: widget.enabled,
+      autofocus: widget.autofocus,
+      obscureText: _obscure,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      keyboardType: TextInputType.visiblePassword,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        errorText: widget.errorText,
+        helperText: widget.reserveError ? ' ' : null,
+        errorMaxLines: 3,
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: _obscure ? l.passwordShow : l.passwordHide,
+              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _obscure = !_obscure),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_forward),
+              tooltip: l.commonContinue,
+              onPressed: widget.enabled ? _submit : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -70,6 +163,7 @@ class PinSetupView extends ConsumerStatefulWidget {
     this.intro,
     this.askBiometrics = true,
     this.chooseTitle,
+    this.chooseLabel,
     this.actionsAtFoot = false,
   });
 
@@ -84,6 +178,9 @@ class PinSetupView extends ConsumerStatefulWidget {
 
   /// Replaces "Choose a 6-digit PIN".
   final String? chooseTitle;
+
+  /// Replaces the first field's label, "PIN" ("New PIN" on Change PIN).
+  final String? chooseLabel;
 
   /// Shown above the first PIN field.
   final Widget? intro;
@@ -144,13 +241,18 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l = context.l10n;
-    // The step's content, then its actions: at the foot of the screen when asked.
+    // The step's content, then its actions: at the foot of the screen when asked. The choose
+    // step holds the room of the confirm step's button ([PinStepFoot]), so the PIN field stays
+    // in one place between the two steps.
     final (List<Widget> content, List<Widget> actions) = switch (_step) {
-      _PinStep.choose => (_chooseStep(theme, l), const <Widget>[]),
-      _PinStep.confirm => (_confirmStep(theme, l), [_chooseDifferent(l)]),
+      _PinStep.choose => (_chooseStep(theme, l), [const SizedBox(height: 8), const PinStepFoot()]),
+      _PinStep.confirm => (
+        _confirmStep(theme, l),
+        [const SizedBox(height: 8), PinStepFoot(child: _chooseDifferent(l))],
+      ),
       _PinStep.biometrics => (_biometricsStep(theme, l), _biometricsActions(l)),
     };
-    if (!widget.actionsAtFoot || actions.isEmpty) {
+    if (!widget.actionsAtFoot) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...content, ...actions]);
     }
     return Column(
@@ -170,35 +272,28 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
 
   List<Widget> _chooseStep(ThemeData theme, AppLocalizations l) => [
           ?widget.intro,
-          Text(
-            widget.chooseTitle ?? l.pinChooseTitle(pinLength),
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
+          PinStepTitle(widget.chooseTitle ?? l.pinChooseTitle(pinLength)),
           const SizedBox(height: 16),
           PinField(
             key: const ValueKey('pin-choose'),
             controller: _pin,
-            label: l.pinLabel,
+            label: widget.chooseLabel ?? l.pinLabel,
             errorText: _mismatch ? l.pinMismatch : null,
+            reserveError: true,
             onCompleted: _chosenPin,
           ),
         ];
 
   List<Widget> _confirmStep(ThemeData theme, AppLocalizations l) => [
-          Text(
-            l.pinConfirmTitle,
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
+          PinStepTitle(l.pinConfirmTitle),
           const SizedBox(height: 16),
           PinField(
             key: const ValueKey('pin-confirm'),
             controller: _confirm,
             label: l.pinRepeatLabel,
+            reserveError: true,
             onCompleted: _confirmed,
           ),
-          const SizedBox(height: 8),
         ];
 
   Widget _chooseDifferent(AppLocalizations l) => TextButton(
@@ -244,6 +339,41 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
         ];
 }
 
+/// A PIN step's heading, with room for two lines whether it takes one or two: the steps'
+/// headings differ in length (and wrap differently per language), and the field under them
+/// stays in one place. The spare line falls above the heading, which stays by its field.
+class PinStepTitle extends StatelessWidget {
+  const PinStepTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleMedium ?? const TextStyle();
+    return ReservedSlot.lines(
+      style: style,
+      lines: 2,
+      alignment: AlignmentDirectional.bottomCenter,
+      child: Text(text, style: style, textAlign: TextAlign.center),
+    );
+  }
+}
+
+/// The room under a PIN step's field: the confirm step's "Choose a different PIN" holds it, and
+/// every other step keeps it free (or puts its progress or error in it), so changing step moves
+/// nothing.
+class PinStepFoot extends StatelessWidget {
+  const PinStepFoot({super.key, this.child});
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => ReservedSlot.like(
+        model: TextButton(onPressed: null, child: Text(context.l10n.pinChooseDifferent)),
+        child: child,
+      );
+}
+
 /// A sentence for a wait before LEPIC checks a PIN: seconds up to two minutes, then minutes.
 String _describeWait(
   Duration wait,
@@ -259,6 +389,63 @@ String describePinRejection(AppLocalizations l, PinRejected rejection) {
   final wait = rejection.nextWait;
   if (wait == Duration.zero) return l.pinWrong(rejection.attemptsLeft);
   return _describeWait(wait, l.pinWrongWaitSeconds, l.pinWrongWaitMinutes);
+}
+
+/// The line under the PIN field while a PIN is checked and the wallet opens (the unlock screen,
+/// the PIN prompt): a thin brand-gold line, not the stock in-progress bar, and only once the
+/// check takes long enough to notice, so a quick unlock shows nothing at all.
+class PinCheckBar extends StatefulWidget {
+  const PinCheckBar({super.key});
+
+  /// How long a check runs before the line shows.
+  static const Duration showAfter = Duration(milliseconds: 400);
+
+  @override
+  State<PinCheckBar> createState() => _PinCheckBarState();
+}
+
+class _PinCheckBarState extends State<PinCheckBar> {
+  bool _shown = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(PinCheckBar.showAfter, () {
+      if (mounted) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      height: 4,
+      child: Center(
+        child: AnimatedOpacity(
+          opacity: _shown ? 1 : 0,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: _shown
+              ? LinearProgressIndicator(
+                  minHeight: 2,
+                  color: t.accent,
+                  backgroundColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(1),
+                )
+              : const SizedBox(height: 2),
+        ),
+      ),
+    );
+  }
 }
 
 /// Counts down to [until], while LEPIC waits before it checks a PIN after repeated failures.
@@ -303,9 +490,19 @@ class _PinWaitNoteState extends State<PinWaitNote> {
 Future<DateTime?> pinCheckTime(WidgetRef ref) async {
   final config = ref.read(walletConfigProvider);
   if (config == null) return null;
-  final wait = await ref.read(vaultProvider).nextPinWait(config);
-  return wait == Duration.zero ? null : DateTime.now().add(wait);
+  // Only for the note: a count that cannot be read (a lost Keystore key) is reported by the
+  // attempt itself.
+  try {
+    final wait = await ref.read(vaultProvider).nextPinWait(config);
+    return wait == Duration.zero ? null : DateTime.now().add(wait);
+  } catch (_) {
+    return null;
+  }
 }
+
+/// Whether the open wallet's secret is a passphrase ([usesPassphraseProvider]), for the reason
+/// line of [askPin]: the xPassphraseReason string in place of xPinReason.
+bool usesPassphrase(WidgetRef ref) => ref.read(usesPassphraseProvider).value ?? false;
 
 /// Asks for the PIN of the open wallet (or, with [allowBiometrics], its biometric copy) and
 /// runs [action] with it. Returns what [action] returned, or null if the user cancelled. A
@@ -316,8 +513,8 @@ Future<T?> askPin<T extends Object>(
   bool allowBiometrics = true,
   required Future<T> Function(String pin) action,
 }) {
-  return showDialog<T>(
-    context: context,
+  return showAppDialog<T>(
+    context,
     builder: (_) => _PinPromptDialog<T>(
       reason: reason,
       allowBiometrics: allowBiometrics,
@@ -467,34 +664,34 @@ class _PinPromptDialogState<T extends Object>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final checkAt = _checkAt;
+    final passphrase = ref.watch(usesPassphraseProvider).value ?? false;
     // Closing the dialog would not stop a running action (LEPIC may wait up to an hour before
     // it checks the PIN), so it stays open until the action ends.
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
-        title: Text(l.pinPromptTitle),
-        content: Column(
+      child: AppDialog(
+        title: passphrase ? l.passphrasePromptTitle : l.pinPromptTitle,
+        icon: Icons.lock_outline,
+        description: widget.reason,
+        body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.reason != null) ...[
-              Text(widget.reason!),
-              const SizedBox(height: 16),
-            ],
             switch (_autoPin) {
               null => const SizedBox(height: 56),
               true => DemoPinFill(compact: true, onDone: _runDemoPin),
               false => PinField(
                 controller: _pin,
-                label: l.pinLabel,
+                label: passphrase ? l.passphraseLabel : l.pinLabel,
                 enabled: !_busy,
                 errorText: _error,
                 onCompleted: _run,
+                passphrase: passphrase,
               ),
             },
             if (_busy) ...[
               const SizedBox(height: 8),
-              const LinearProgressIndicator(),
+              const PinCheckBar(),
               if (checkAt != null) ...[
                 const SizedBox(height: 8),
                 PinWaitNote(until: checkAt),
@@ -513,10 +710,7 @@ class _PinPromptDialogState<T extends Object>
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context),
-            child: Text(l.commonCancel),
-          ),
+          DialogButton.secondary(label: l.commonCancel, onPressed: _busy ? null : () => Navigator.pop(context)),
         ],
       ),
     );

@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/desk_levels.dart' show DeskLevelFeatures;
 import '../desk_l10n.dart';
 import '../theme/icons.dart';
 import 'package:flutter/widgets.dart' show IconData;
@@ -32,7 +33,7 @@ enum DeskRoute {
   finalize(section: DeskSection.receive),
 
   /// Invoices: the To pay and Sent tabs ([InvoicesTab] or a slate id
-  /// to select), the request form (a [Contact] or an invoice address to start from) and the
+  /// to select), the request form (a paired contact or an address to start from) and the
   /// review of one invoice (its slate id).
   invoices(section: DeskSection.invoices),
   invoiceIssue(section: DeskSection.invoices),
@@ -40,9 +41,8 @@ enum DeskRoute {
   outputs(section: DeskSection.outputs),
   contacts(section: DeskSection.contacts),
 
-  /// Pairing (RFC 0002): the Pair page (a [Contact] to attach to) and Pending invites.
+  /// Pairing (RFC 0002): the Pair page (a [Contact] to attach to).
   pair(section: DeskSection.contacts),
-  pairPending(section: DeskSection.contacts),
   settingsNode(section: DeskSection.settings),
   settingsReceiving(section: DeskSection.settings),
 
@@ -56,16 +56,29 @@ enum DeskRoute {
   settingsAccount(section: DeskSection.settings),
 
   /// This wallet on other devices (`devices/`): the devices, their servers, the coins they
-  /// hold. Hidden while Linked devices is off.
+  /// hold. At every view, marked as an experiment.
   settingsDevices(section: DeskSection.settings),
   settingsWallets(section: DeskSection.settings),
   settingsPhrase(section: DeskSection.settings),
+
+  /// Security (`settings_security.dart`): the recovery phrase, auto-lock, the password and
+  /// Delete wallet, as on the phone. Recovery phrase is its page.
+  settingsSecurity(section: DeskSection.settings),
   settingsRescan(section: DeskSection.settings),
 
-  /// The expert features' switches and the network mode (`settings_advanced.dart`).
+  /// The view, the switches that show more, the experiments (`settings_advanced.dart`).
   settingsAdvanced(section: DeskSection.settings),
+
+  /// The old Change view page: it opens Advanced, where the view is chosen ([DeskNav.go]).
+  settingsLevel(section: DeskSection.settings),
   settingsAbout(section: DeskSection.settings),
-  settingsHelp(section: DeskSection.settings);
+  settingsHelp(section: DeskSection.settings),
+
+  /// This computer › Files & logs (`settings_files.dart`): wallet folder, app files, logs.
+  settingsFiles(section: DeskSection.settings),
+
+  /// Help › Donate (`settings_donate.dart`): the donation address and BT Labs' contact.
+  settingsDonate(section: DeskSection.settings);
 
   const DeskRoute({this.bare = false, this.section});
 
@@ -106,6 +119,18 @@ String deskNavLabel(AppLocalizations l, DeskSection s) => switch (s) {
   DeskSection.settings => l.deskShellNavSettings,
 };
 
+/// Whether the level hides [route]'s page: Shallow has no Node, Payments, Network & privacy,
+/// Wallets or Files & logs page; Invoices and the pairing places are Deep end's (with their
+/// switches, which the shell checks too). Recheck balance and Linked devices stay at every view.
+bool deskLevelHides(DeskLevelFeatures ui, DeskRoute route) => switch (route) {
+  DeskRoute.settingsNode => !ui.nodeSettings,
+  DeskRoute.settingsReceiving || DeskRoute.settingsPrivacy || DeskRoute.settingsFiles => ui.shallow,
+  DeskRoute.settingsWallets => !ui.addWallet,
+  DeskRoute.invoices || DeskRoute.invoiceIssue || DeskRoute.invoiceReview || DeskRoute.settingsInvoices => !ui.invoicesPage,
+  DeskRoute.pair => !ui.pairingPages,
+  _ => false,
+};
+
 /// The tabs of Invoices: Pay (invoices to pay) and Issue (invoices this wallet issued).
 enum InvoicesTab { pay, issue }
 
@@ -128,25 +153,48 @@ class DeskNav extends Notifier<DeskLocation> {
   final List<DeskLocation> _history = [];
   final List<DeskLocation> _forward = [];
 
+  /// The last in-app place outside Settings: where Settings' "← Wallet" and Esc go back to.
+  DeskLocation? _outside;
+
+  /// Moves to [value], remembering it when it is a wallet page outside Settings.
+  void _to(DeskLocation value) {
+    final r = value.route;
+    if (r.bare) {
+      _outside = null;
+    } else if (r.section != DeskSection.settings) {
+      _outside = value;
+    }
+    state = value;
+  }
+
+  /// Leaves Settings for the wallet page it was opened from (Overview when none).
+  void leaveSettings() => go(_outside?.route ?? DeskRoute.overview, _outside?.arg);
+
   /// Older places beyond this are forgotten.
   static const _keep = 50;
 
   @override
-  DeskLocation build() => DeskLocation(ref.read(deskStartProvider));
+  DeskLocation build() {
+    final start = DeskLocation(ref.read(deskStartProvider));
+    _outside = start.route.bare || start.route.section == DeskSection.settings ? null : start;
+    return start;
+  }
 
   void go(DeskRoute route, [Object? arg]) {
+    // Change view is a part of Advanced now.
+    if (route == DeskRoute.settingsLevel) route = DeskRoute.settingsAdvanced;
     if (route == state.route && arg == state.arg) return;
     _history.add(state);
     if (_history.length > _keep) _history.removeAt(0);
     _forward.clear();
-    state = DeskLocation(route, arg);
+    _to(DeskLocation(route, arg));
   }
 
   /// Replaces the place without history (after unlock, lock, finishing a flow).
   void reset(DeskRoute route, [Object? arg]) {
     _history.clear();
     _forward.clear();
-    state = DeskLocation(route, arg);
+    _to(DeskLocation(route, arg));
   }
 
   bool get canBack => _history.isNotEmpty;
@@ -158,18 +206,18 @@ class DeskNav extends Notifier<DeskLocation> {
     if (_history.isEmpty) {
       if (!state.route.bare && state.route != DeskRoute.overview) {
         _forward.add(state);
-        state = const DeskLocation(DeskRoute.overview);
+        _to(const DeskLocation(DeskRoute.overview));
       }
       return;
     }
     _forward.add(state);
-    state = _history.removeLast();
+    _to(_history.removeLast());
   }
 
   void forward() {
     if (_forward.isEmpty) return;
     _history.add(state);
-    state = _forward.removeLast();
+    _to(_forward.removeLast());
   }
 }
 

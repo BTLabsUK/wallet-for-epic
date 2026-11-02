@@ -90,6 +90,19 @@ Future<QrShowResult?> showReplyQr(
   ),
 );
 
+/// Opens a finished payment (Kill switch) as an animated QR for a device that is online:
+/// [json] is the finished payment's text. It ends with Done; the other device posts it.
+Future<QrShowResult?> showFinishedQr(
+  BuildContext context, {
+  required String json,
+  required BigInt amount,
+  String? slateId,
+}) => Navigator.of(context).push<QrShowResult>(
+  MaterialPageRoute<QrShowResult>(
+    builder: (_) => QrShowScreen.finished(json: json, amount: amount, slateId: slateId),
+  ),
+);
+
 /// Opens a payment request (I1) as a QR for the payer: [json] is the request's text, [finish]
 /// what the scan of their reply does with it (finish and post).
 Future<QrShowResult?> showRequestQr(
@@ -137,10 +150,13 @@ enum QrShowRole {
   request,
 
   /// The payer's answer to a request (I2), shown back to whoever asked.
-  paid;
+  paid,
 
-  /// The code answers one the other phone showed: the screen ends with Done.
-  bool get answers => this == reply || this == paid;
+  /// A payment finished under Kill switch, shown to a device that is online to post it.
+  finished;
+
+  /// The code answers one the other phone showed (or is shown last): the screen ends with Done.
+  bool get answers => this == reply || this == paid || this == finished;
 }
 
 /// What the QR card shows.
@@ -201,6 +217,7 @@ QrStatus qrShowStatus(
         QrShowRole.reply => l.qrStatusReplyHidden,
         QrShowRole.request => l.qrStatusRequestHidden,
         QrShowRole.paid => l.qrStatusPaidHidden,
+        QrShowRole.finished => l.qrStatusFinishedHidden,
       },
       tone: QrStatusTone.plain,
     ),
@@ -210,6 +227,7 @@ QrStatus qrShowStatus(
         QrShowRole.reply => l.qrStatusReplyShowing,
         QrShowRole.request => l.qrStatusRequestShowing,
         QrShowRole.paid => l.qrStatusPaidShowing,
+        QrShowRole.finished => l.qrStatusFinishedShowing,
       },
       tone: QrStatusTone.info,
     ),
@@ -328,6 +346,16 @@ class QrShowScreen extends ConsumerStatefulWidget {
     this.scanEnabled = true,
     this.finish,
   }) : role = QrShowRole.request;
+
+  /// A payment finished under Kill switch, for a device that is online to post.
+  const QrShowScreen.finished({
+    super.key,
+    required this.json,
+    required this.amount,
+    this.slateId,
+  }) : role = QrShowRole.finished,
+       scanEnabled = true,
+       finish = null;
 
   /// The payer's answer (I2) to a request.
   const QrShowScreen.paid({
@@ -596,10 +624,11 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
     final counting = _phase == QrShowPhase.countdown && !done;
 
     final content = <Widget>[
-      Text(
+      // The exact amount, in the data face as every amount but the balance headline.
+      AmountText(
         amount,
         textAlign: TextAlign.center,
-        style: theme.textTheme.titleMedium?.copyWith(fontFamily: t.headFamily),
+        style: theme.textTheme.titleMedium,
       ),
       const SizedBox(height: 2),
       Text(
@@ -608,6 +637,7 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
           QrShowRole.reply => l.qrShowSubReply(amount),
           QrShowRole.request => l.qrShowSubRequest(amount),
           QrShowRole.paid => l.qrShowSubPaid(amount),
+          QrShowRole.finished => l.qrShowSubFinished(amount),
         },
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
@@ -628,6 +658,9 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
               showing ? l.qrStateShowing : l.qrStateHidden,
             ),
             QrShowRole.reply || QrShowRole.paid => l.qrSemanticsReply(
+              showing ? l.qrStateShowing : l.qrStateHidden,
+            ),
+            QrShowRole.finished => l.qrSemanticsFinished(
               showing ? l.qrStateShowing : l.qrStateHidden,
             ),
           },
@@ -689,13 +722,9 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
               label: Text(l.qrShow),
               onPressed: ready ? _start : null,
             ),
-            QrShowPhase.countdown => OutlinedButton(
-              key: qrHideButtonKey,
-              style: _tallOutlined,
-              onPressed: () => _cover(QrShowPhase.hidden),
-              child: Text(l.qrHide),
-            ),
-            QrShowPhase.showing => Column(
+            // Fixed slots once the code was shown: the primary is the next step
+            // (Scan their reply / Done), the outlined secondary Hide or Show again.
+            QrShowPhase.countdown || QrShowPhase.showing => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -707,9 +736,9 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
                   onPressed: widget.scanEnabled ? _next : null,
                 ),
                 const SizedBox(height: 8),
-                TextButton(
+                OutlinedButton(
                   key: qrHideButtonKey,
-                  style: _tallText,
+                  style: _tallOutlined,
                   onPressed: () => _cover(QrShowPhase.hidden),
                   child: Text(l.qrHide),
                 ),
@@ -720,18 +749,19 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FilledButton.icon(
-                  key: qrShowButtonKey,
+                  key: qrNextButtonKey,
                   style: _tall,
+                  icon: Icon(reply ? Icons.check : Icons.qr_code_scanner),
+                  label: Text(nextLabel),
+                  onPressed: widget.scanEnabled ? _next : null,
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: qrShowButtonKey,
+                  style: _tallOutlined,
                   icon: const Icon(Icons.qr_code_2),
                   label: Text(l.qrShowAgain),
                   onPressed: ready ? _start : null,
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  key: qrNextButtonKey,
-                  style: _tallText,
-                  onPressed: widget.scanEnabled ? _next : null,
-                  child: Text(nextLabel),
                 ),
               ],
             ),
@@ -745,6 +775,7 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
           QrShowRole.payment => l.qrShowTitlePayment,
           QrShowRole.request => l.qrShowTitleRequest,
           QrShowRole.reply || QrShowRole.paid => l.qrShowTitleReply,
+          QrShowRole.finished => l.finishedQrTitle,
         }),
       ),
       body: SafeArea(
@@ -788,9 +819,6 @@ final ButtonStyle _tall = FilledButton.styleFrom(
   minimumSize: const Size.fromHeight(48),
 );
 final ButtonStyle _tallOutlined = OutlinedButton.styleFrom(
-  minimumSize: const Size.fromHeight(48),
-);
-final ButtonStyle _tallText = TextButton.styleFrom(
   minimumSize: const Size.fromHeight(48),
 );
 
@@ -1094,6 +1122,7 @@ class _Cover extends StatelessWidget {
           QrShowRole.reply => l.qrHiddenBodyReply,
           QrShowRole.request => l.qrHiddenBodyRequest,
           QrShowRole.paid => l.qrHiddenBodyPaid,
+          QrShowRole.finished => l.qrHiddenBodyFinished,
         };
       case QrShowPhase.countdown:
         return Center(

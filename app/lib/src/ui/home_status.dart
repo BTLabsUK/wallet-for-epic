@@ -6,29 +6,37 @@
 /// through [watchWalletStatus] and [phoneTorProvider]; nothing here debounces or decides a route.
 library;
 
+import 'settings_rows.dart' show NavChevron;
+import '../state_language.dart' show ShownState, torShownState;
+import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
-import '../network_gate.dart';
+import '../advanced.dart';
 import '../node_failover_phone.dart';
 import '../phone_tor.dart';
 import '../providers.dart';
 import '../tor_phone.dart';
 import '../tor_routes.dart';
+import '../levels/level_providers.dart';
+import 'levels/shell_status.dart' show shellEpicboxFace, shellNetworkFace, shellStatusesShown;
+import 'levels/status_sheets.dart' show showEpicboxSheet, showNetworkSheet;
 import 'network_status.dart' show nodeBehind, nodeTorWay;
-import 'net_block.dart' show watchNetBlock;
+import 'network_mode_phone.dart';
+import 'network_mode_text.dart';
 import 'receive_screen.dart' show ReceiveTab, receiveTabProvider;
 import 'server_picker.dart';
 import '../payment_prefs.dart' show PaymentPrefs;
-import '../phone_http.dart' show PhoneHttpPhase, phoneHttpProvider;
-import '../settings.dart' show appSettingsProvider;
+import '../settings.dart' show appSettingsProvider, networkModeProvider;
 import 'settings_screen.dart' show openPrivacySettings;
 import 'settings_sections.dart' show SettingsSection, openSettingsSection;
+import 'levels/status_parts.dart' show StatusServiceTile;
 import 'status.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
+import '../text_join.dart';
 
 /// The key of the Tor status icon, for tests.
 const Key torIconKey = ValueKey('status-tor');
@@ -43,7 +51,6 @@ const Key barTorIconKey = ValueKey('bar-status-tor');
 
 /// The Link icon in Send's and Receive's app bar, for tests.
 const Key barLinkIconKey = ValueKey('bar-link-icon');
-const Key barNetModeKey = ValueKey('bar-status-net-mode');
 
 /// Whether the Tor icon shows: while the switch is on (Starting…, On, Not connected).
 bool torIconShown(PhoneTorState s) => phoneTorState(s) != TorState.off;
@@ -53,41 +60,30 @@ bool torIconShown(PhoneTorState s) => phoneTorState(s) != TorState.off;
 bool directIconShown(PhoneTorState s) =>
     torShown(s) && torIconShown(s) && s.canSend;
 
-/// Tor's dot: green on, blue starting, red not connected.
-StatusDot torDot(TorState state) => switch (state) {
-  TorState.on => StatusDot.ok,
-  TorState.starting => StatusDot.busy,
-  TorState.failed => StatusDot.bad,
-  TorState.off => StatusDot.off,
-};
+/// Tor's dot, from its one state ([torShownState]): green connected, blue starting, red not
+/// connected, slashed off.
+StatusDot torDot(TorState state) => StatusDot.of(torShownState(state));
 
 /// Direct receive's dot and word: reachable (green) once the onion is published, publishing
 /// (blue) meanwhile, not reachable (red) when it could not be.
 ({StatusDot dot, String word}) directFace(AppLocalizations l, PhoneTorState s) {
-  if (s.phase == PhoneTorPhase.ready) {
-    return (dot: StatusDot.ok, word: l.netStatusReachable);
-  }
-  if (s.failure != null) {
-    return (dot: StatusDot.bad, word: l.netStatusNotReachable);
-  }
-  return (dot: StatusDot.busy, word: l.netStatusPublishing);
+  final shown = s.phase == PhoneTorPhase.ready
+      ? ShownState.reachable
+      : s.failure != null
+      ? ShownState.notReachable
+      : ShownState.publishing;
+  return (dot: StatusDot.of(shown), word: shown.word(l));
 }
 
-/// Link's dot and words for the status icons: off while neither Link method is
-/// on; with Link · Tor on, the onion's state ([directFace]); else the HTTP listener's.
-({StatusDot dot, String word, String detail}) linkFace(AppLocalizations l, WalletTokens t, PhoneTorState s, PaymentPrefs p, PhoneHttpPhase http, {required bool linkOn}) {
+/// Link's dot and words for the status icons: off while Link · Tor is off; else the
+/// onion's state ([directFace]). The phone receives nothing over Link · HTTP.
+({StatusDot dot, String word, String detail}) linkFace(AppLocalizations l, WalletTokens t, PhoneTorState s, PaymentPrefs p, {required bool linkOn}) {
   if (!linkOn) return (dot: StatusDot.off, word: l.netStatusOff, detail: l.netStatusTurnOnHint);
   if (directIconShown(s) || (p.linkTor && torIconShown(s))) {
     final d = directFace(l, s);
     return (dot: d.dot, word: d.word, detail: torStatusOf(l, t, s).text);
   }
-  if (p.linkTor && !p.linkHttp) return (dot: StatusDot.bad, word: l.torWordNotConnected, detail: l.torNeeds);
-  return switch (http) {
-    PhoneHttpPhase.listening => (dot: StatusDot.ok, word: l.netStatusOn, detail: l.netStatusOn),
-    PhoneHttpPhase.starting => (dot: StatusDot.busy, word: l.statusNodeConnecting, detail: l.statusNodeConnecting),
-    PhoneHttpPhase.off => (dot: StatusDot.off, word: l.netStatusOff, detail: l.netStatusOff),
-    _ => (dot: StatusDot.bad, word: l.netStatusNotConnected, detail: l.netStatusNotConnected),
-  };
+  return (dot: StatusDot.bad, word: l.torWordNotConnected, detail: l.torNeeds);
 }
 
 /// A service's dot and words once its route under the Tor switch is known: waiting for Tor
@@ -114,70 +110,8 @@ StatusDot torDot(TorState state) => switch (state) {
   );
 }
 
-/// The key of the Offline / Waiting for Tor word that replaces the Node and Epicbox icons, for
-/// tests.
-const Key netModeStatusKey = ValueKey('status-net-mode');
-
-/// What the network mode says in place of the node and Epicbox icons: "Offline" (neutral) or
-/// "Waiting for Tor" (the in-progress blue). The words, not a pulse; a tap opens Advanced.
-class NetModeStatus extends StatelessWidget {
-  const NetModeStatus(this.block, {super.key});
-
-  final NetBlock block;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final t = context.tokens;
-    final offline = block == NetBlock.offline;
-    final word = offline ? l.advModeOffline : l.torWayWaiting;
-    final detail = offline ? l.homeOfflineDetail : l.homeWaitingTorDetail;
-    final color = offline ? t.dim : t.info;
-    void open() => openSettingsSection(context, SettingsSection.advanced);
-    return Semantics(
-      container: true,
-      button: true,
-      label: word,
-      hint: [detail, l.netStatusOpenHint].join('\n'),
-      liveRegion: true,
-      excludeSemantics: true,
-      onTap: open,
-      child: Tooltip(
-        message: detail,
-        triggerMode: TooltipTriggerMode.longPress,
-        showDuration: const Duration(seconds: 6),
-        child: InkWell(
-          onTap: open,
-          borderRadius: BorderRadius.circular(t.radiusSmall),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: statusTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: statusInset),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    offline ? Icons.cloud_off_outlined : torIcon,
-                    size: statusGlyph,
-                    color: color,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    word,
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// The key of the mode mark in Wallet's status strip, for tests.
+const Key netModeStatusKey = networkModeMarkKey;
 
 /// One status for the icon rows ([StatusIcons]) and the connections sheet
 /// ([ConnectionsSheet]): the service's glyph, whether it is on, its dot, the service and its
@@ -190,21 +124,38 @@ typedef StatusEntry = ({
   StatusDot dot,
   String label,
   String detail,
+  String brief,
   String actionHint,
   bool pulse,
   VoidCallback onTap,
 });
 
-/// The statuses in their order, Node, Epicbox, Tor, Link, and the network mode that holds
-/// the network back ([block]: Offline, or Tor only without Tor), which stands in for the Node
-/// and Epicbox icons while it lasts. [bar] picks the header row's keys over Wallet's.
-({NetBlock block, List<StatusEntry> entries}) statusEntries(
+/// One line for a connections row out of a tooltip's [detail]: its first line, with [host]
+/// after a middle dot when that line does not name it. A sentence's end mark goes before the
+/// dot ("Up to date · node.example.org"). The rest of the detail (block, version, the
+/// server's port) stays in the tooltip and the service's own screen.
+String statusBrief(String detail, {String? host}) {
+  var first = detail.split('\n').first.trim();
+  if (host == null || host.isEmpty || first.contains(host)) return first;
+  if (first.endsWith('.') || first.endsWith('。')) first = first.substring(0, first.length - 1);
+  return metaLine([first, host]);
+}
+
+/// The statuses in their order, Node, Epicbox, Tor, Link. A service the network mode turns off
+/// (Epicbox and Link in Node only; all of them in Kill switch) stays in its place as Off
+/// ({mode}), faint with a slash, and a tap opens the Network section. Tor only waiting for Tor
+/// shows through the services' own busy dots. [bar] picks the header row's keys over Wallet's.
+({NetworkMode mode, List<StatusEntry> entries}) statusEntries(
   BuildContext context,
   WidgetRef ref, {
   required bool bar,
 }) {
   final l = context.l10n;
   final t = context.tokens;
+  // The quiet shell carries its own two icons in the app bar ([ShellStatusIcons]).
+  if (shellStatusesShown(ref.watch(levelFeaturesProvider))) {
+    return (mode: ref.watch(networkModeProvider), entries: const <StatusEntry>[]);
+  }
   final status = watchWalletStatus(ref);
   final config = ref.watch(walletConfigProvider);
   final choice = ref.watch(networkChoiceProvider).value;
@@ -237,15 +188,33 @@ typedef StatusEntry = ({
   );
   final torFace = torStatusOf(l, t, tor);
   final payments = ref.watch(appSettingsProvider).value?.payments ?? const PaymentPrefs();
-  // On by either Link switch, or while the onion is published anyway (a running Link · Tor).
-  final linkOn = payments.linkHttp || payments.linkTor || directIconShown(tor);
-  final link = linkFace(l, t, tor, payments, ref.watch(phoneHttpProvider).listener, linkOn: linkOn);
-  final block = watchNetBlock(context, ref);
+  // On by the Link · Tor switch, or while the onion is published anyway (a running Link · Tor).
+  final linkOn = payments.linkTor || directIconShown(tor);
+  final link = linkFace(l, t, tor, payments, linkOn: linkOn);
+  final mode = ref.watch(networkModeProvider);
   final torOn = torIconShown(tor);
+  final killSwitch = mode == NetworkMode.killSwitch;
+  final nodeOnly = mode == NetworkMode.nodeOnly;
+  // A service the mode turns off: faint, slashed, "Off (Node only)", opens the Network section.
+  StatusEntry off(Key key, IconData icon, String service) => (
+    key: key,
+    icon: icon,
+    enabled: false,
+    dot: StatusDot.off,
+    label: '$service, ${statusOffByModeWord(l, mode)}',
+    detail: l.statusOffByModeDetailNet,
+    brief: l.statusOffByModeDetailNet,
+    actionHint: l.netStatusOpenHint,
+    pulse: false,
+    onTap: () => openNetworkSection(context),
+  );
   return (
-    block: block,
+    mode: mode,
     entries: [
-      if (block == NetBlock.none) ...[
+      if (killSwitch) ...[
+        off(bar ? barNodeIconKey : nodeStatusKey, node.icon, l.netStatusNode),
+        off(bar ? barEpicboxIconKey : epicboxStatusKey, epicbox.icon, l.netStatusEpicbox),
+      ] else ...[
         (
           key: bar ? barNodeIconKey : nodeStatusKey,
           icon: node.icon,
@@ -253,11 +222,15 @@ typedef StatusEntry = ({
           dot: nodeTor.dot,
           label: nodeTor.label,
           detail: nodeTor.detail,
+          brief: statusBrief(nodeTor.detail, host: nodeUrl == null ? null : serverHost(nodeUrl)),
           actionHint: l.netStatusOpenHint,
           // Only a sync in progress pulses: a connecting or waiting service sits still.
           pulse: status.node.state == NodeState.syncing,
           onTap: () => showNodePicker(context),
         ),
+        if (nodeOnly)
+          off(bar ? barEpicboxIconKey : epicboxStatusKey, epicbox.icon, l.netStatusEpicbox)
+        else
         (
           key: bar ? barEpicboxIconKey : epicboxStatusKey,
           icon: epicbox.icon,
@@ -265,6 +238,7 @@ typedef StatusEntry = ({
           dot: epicboxTor.dot,
           label: epicboxTor.label,
           detail: status.epicbox == null ? l.netStatusTurnOnHint : epicboxTor.detail,
+          brief: statusBrief(status.epicbox == null ? l.netStatusTurnOnHint : epicboxTor.detail, host: config?.epicboxDomain),
           actionHint: status.epicbox == null ? l.netStatusTurnOnHint : l.netStatusOpenHint,
           pulse: false,
           onTap: status.epicbox == null
@@ -274,19 +248,27 @@ typedef StatusEntry = ({
       ],
       // Tor and Link are always there: off, faint without a dot, a tap opens the switch; on,
       // the dot says how the connection goes.
-      if (block != NetBlock.offline && torShown(tor))
+      if (killSwitch && torShown(tor))
+        off(bar ? barTorIconKey : torIconKey, torIcon, l.netStatusTor)
+      else if (torShown(tor))
         (
           key: bar ? barTorIconKey : torIconKey,
           icon: torIcon,
           enabled: torOn,
           dot: torDot(torState),
           label: torOn ? '${l.netStatusTor}, ${torWord(l, torState)}' : '${l.netStatusTor}, ${l.netStatusOff}',
-          detail: !torOn ? l.netStatusTurnOnHintPrivacy : torState == TorState.on ? l.netStatusOn : torFace.text,
+          detail: !torOn ? l.netStatusTurnOnHintNet : torState == TorState.on ? torWord(l, torState) : torFace.text,
+          brief: statusBrief(!torOn ? l.netStatusTurnOnHintNet : torState == TorState.on ? torWord(l, torState) : torFace.text),
           actionHint: l.netStatusTorOpenHint,
           pulse: torState == TorState.starting,
           onTap: () => openPrivacySettings(context),
         ),
-      if (block == NetBlock.none)
+      // No Tor in this build: Link has nothing to receive on the phone (Link · HTTP only sends),
+      // so it shows nothing rather than an icon that reads as off.
+      if (tor.phase != PhoneTorPhase.unavailable)
+      if (killSwitch || nodeOnly)
+        off(bar ? barLinkIconKey : directIconKey, EpicGlyphs.link, l.receiveTabDirect)
+      else
         (
           key: bar ? barLinkIconKey : directIconKey,
           icon: EpicGlyphs.link,
@@ -294,6 +276,7 @@ typedef StatusEntry = ({
           dot: link.dot,
           label: '${l.receiveTabDirect}, ${link.word}',
           detail: linkOn ? link.detail : l.netStatusTurnOnHint,
+          brief: statusBrief(linkOn ? link.detail : l.netStatusTurnOnHint),
           actionHint: linkOn ? l.netStatusDirectOpenHint : l.netStatusTurnOnHint,
           pulse: link.dot == StatusDot.busy,
           onTap: linkOn
@@ -307,11 +290,11 @@ typedef StatusEntry = ({
   );
 }
 
-/// The status icons side by side: Node, Epicbox, Tor, Link, in that order ([statusEntries]).
-/// While the network mode holds the network back (Offline, or Tor only without Tor) one word
-/// stands in for the Node and Epicbox icons. Under Wallet's figure and, with [bar], in Send's
-/// and Receive's balance header: the same icons, dots, labels, details and taps. A long press
-/// on any icon opens the connections sheet ([showConnectionsSheet]).
+/// The status icons side by side: Node, Epicbox, Tor, Link, in that order ([statusEntries]),
+/// after the network mode's mark when the mode is not Normal. Under Wallet's figure and, with [bar], in Send's
+/// and Receive's balance header: the same icons, dots, labels and details. A tap (or a long
+/// press) on any icon opens the connections sheet ([showConnectionsSheet]), the one status entry
+/// point at every View; its rows open the services.
 class StatusIcons extends ConsumerWidget {
   const StatusIcons({super.key, this.bar = false});
 
@@ -320,12 +303,13 @@ class StatusIcons extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:block, :entries) = statusEntries(context, ref, bar: bar);
+    final l = context.l10n;
+    final (:mode, :entries) = statusEntries(context, ref, bar: bar);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (block != NetBlock.none)
-          NetModeStatus(block, key: bar ? barNetModeKey : netModeStatusKey),
+        // The mark belongs to Home's strip; the compact header keeps its room for the figure.
+        if (mode != NetworkMode.standard && !bar) NetworkModeMark(key: netModeStatusKey),
         for (final e in entries)
           StatusIcon(
             key: e.key,
@@ -334,9 +318,9 @@ class StatusIcons extends ConsumerWidget {
             dot: e.dot,
             label: e.label,
             detail: e.detail,
-            actionHint: e.actionHint,
+            actionHint: l.lvShellOpensDetails,
             pulse: e.pulse,
-            onTap: e.onTap,
+            onTap: () => showConnectionsSheet(context),
             onLongPress: () => showConnectionsSheet(context),
           ),
       ],
@@ -347,18 +331,21 @@ class StatusIcons extends ConsumerWidget {
 /// The key of the connections sheet, for tests.
 const Key connectionsSheetKey = ValueKey('connections-sheet');
 
-/// Opens the connections sheet: one row per status ([statusEntries]) with its glyph, the
-/// service and its state word, the detail under them, and a tap that closes the sheet and
-/// opens the service as its icon does. The network mode, when one holds the network back, is
-/// the first row.
-Future<void> showConnectionsSheet(BuildContext context) => showModalBottomSheet<void>(
+/// Opens the connections sheet, the status entry point at every View: one row per status
+/// ([statusEntries]; at Shallow its Network and Epicbox) with its glyph, the service and its
+/// state word, one line under them, and a tap that closes the sheet and opens the service
+/// (its server list or settings; at Shallow its own sheet with Switch server). The network
+/// mode, when one holds the network back, is the first row.
+Future<void> showConnectionsSheet(BuildContext context) => showPhoneSheet<void>(
   context: context,
   showDragHandle: true,
   useSafeArea: true,
   builder: (_) => const ConnectionsSheet(),
 );
 
-/// The connections sheet's body.
+/// The connections sheet's body: a header, then one row per service, its glyph with the state
+/// mark on a tile, the service and its state word, one line under them, a chevron; a hairline
+/// between rows. A row that reports a problem is tinted.
 class ConnectionsSheet extends ConsumerWidget {
   const ConnectionsSheet({super.key});
 
@@ -367,30 +354,37 @@ class ConnectionsSheet extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
-    final (:block, :entries) = statusEntries(context, ref, bar: false);
-    final ring = theme.scaffoldBackgroundColor;
+    final (:mode, :entries) = statusEntries(context, ref, bar: false);
+    final shallow = shellStatusesShown(ref.watch(levelFeaturesProvider));
+    final ring = t.surface;
     Widget row({
+      required IconData icon,
       required Widget glyph,
+      required bool enabled,
       required String label,
       required String detail,
       required StatusDot dot,
       required VoidCallback onTap,
     }) {
       final problem = dot == StatusDot.bad;
+      void open() {
+        Navigator.of(context).pop();
+        onTap();
+      }
+
+      // The row's own tap for a screen reader: excludeSemantics drops the InkWell's.
       return Semantics(
         button: true,
         label: label,
         hint: detail,
         excludeSemantics: true,
+        onTap: open,
         child: InkWell(
-          onTap: () {
-            Navigator.of(context).pop();
-            onTap();
-          },
+          onTap: open,
           borderRadius: BorderRadius.circular(t.radiusSmall),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 56),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: problem
                 ? BoxDecoration(
                     color: t.riskSoft,
@@ -399,13 +393,14 @@ class ConnectionsSheet extends ConsumerWidget {
                 : null,
             child: Row(
               children: [
-                SizedBox(width: 28, child: Center(child: glyph)),
+                StatusServiceTile(icon: icon, enabled: enabled, size: 40, child: glyph),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(label, style: theme.textTheme.bodyLarge),
+                      const SizedBox(height: 2),
                       Text(
                         detail,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -415,13 +410,65 @@ class ConnectionsSheet extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 20, color: t.faint),
+                const SizedBox(width: 8),
+                const NavChevron(),
               ],
             ),
           ),
         ),
       );
     }
+    final rows = <Widget>[
+      if (mode != NetworkMode.standard)
+        row(
+          icon: networkModeGlyph(mode),
+          glyph: Icon(networkModeGlyph(mode), size: statusGlyph, color: t.dim),
+          enabled: false,
+          label: l.netMarkRowLabel(networkModeName(l, mode)),
+          detail: networkModeMarkLine(l, mode, waitingForTor: mode == NetworkMode.torOnly && ref.watch(phoneTorProvider.select(phoneTorState)) != TorState.on),
+          dot: StatusDot.off,
+          onTap: () => openNetworkSection(context),
+        ),
+      // Shallow: its two statuses, each opening its own sheet (status_sheets.dart).
+      if (shallow) ...[
+        () {
+          final face = shellNetworkFace(context, ref);
+          final url = ref.watch(walletConfigProvider)?.nodeUrl;
+          return row(
+            icon: EpicGlyphs.node,
+            glyph: StatusGlyph(icon: EpicGlyphs.node, enabled: face.dot != StatusDot.off, dot: face.dot, ring: ring),
+            enabled: face.dot != StatusDot.off,
+            label: l.lvShellStatusTip(l.settingsAboutNetwork, face.word),
+            detail: url == null || url.isEmpty ? face.word : serverHost(url),
+            dot: face.dot,
+            onTap: () => showNetworkSheet(context),
+          );
+        }(),
+        () {
+          final face = shellEpicboxFace(context, ref);
+          final config = ref.watch(walletConfigProvider);
+          return row(
+            icon: EpicGlyphs.epicbox,
+            glyph: StatusGlyph(icon: EpicGlyphs.epicbox, enabled: face.dot != StatusDot.off, dot: face.dot, ring: ring),
+            enabled: face.dot != StatusDot.off,
+            label: l.lvShellStatusTip(l.netStatusEpicbox, face.word),
+            detail: config == null ? face.word : relayLabel(config),
+            dot: face.dot,
+            onTap: () => showEpicboxSheet(context),
+          );
+        }(),
+      ] else
+        for (final e in entries)
+          row(
+            icon: e.icon,
+            glyph: StatusGlyph(icon: e.icon, enabled: e.enabled, dot: e.dot, ring: ring),
+            enabled: e.enabled,
+            label: e.label,
+            detail: e.brief,
+            dot: e.enabled ? e.dot : StatusDot.off,
+            onTap: e.onTap,
+          ),
+    ];
     return SingleChildScrollView(
       key: connectionsSheetKey,
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
@@ -436,26 +483,10 @@ class ConnectionsSheet extends ConsumerWidget {
               child: Text(l.connectionsSheetTitle, style: theme.textTheme.titleMedium),
             ),
           ),
-          if (block != NetBlock.none)
-            row(
-              glyph: Icon(
-                block == NetBlock.offline ? Icons.cloud_off_outlined : torIcon,
-                size: statusGlyph,
-                color: block == NetBlock.offline ? t.dim : t.info,
-              ),
-              label: block == NetBlock.offline ? l.advModeOffline : l.torWayWaiting,
-              detail: block == NetBlock.offline ? l.homeOfflineDetail : l.homeWaitingTorDetail,
-              dot: StatusDot.off,
-              onTap: () => openSettingsSection(context, SettingsSection.advanced),
-            ),
-          for (final e in entries)
-            row(
-              glyph: StatusGlyph(icon: e.icon, enabled: e.enabled, dot: e.dot, ring: ring),
-              label: e.label,
-              detail: e.detail,
-              dot: e.enabled ? e.dot : StatusDot.off,
-              onTap: e.onTap,
-            ),
+          for (final (n, r) in rows.indexed) ...[
+            if (n > 0) Divider(height: 1, thickness: 1, indent: 12, endIndent: 12, color: t.line),
+            r,
+          ],
         ],
       ),
     );

@@ -4,8 +4,10 @@
 /// is anything but "wrong"; "wrong" fails the unlock.
 library;
 
+import '../../demo_fixtures.dart';
 import '../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 import 'mock_hosts.dart';
+import '../../cancel_final.dart' show CancelResult;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -14,16 +16,19 @@ import 'dart:typed_data';
 
 import '../../advanced.dart' show NetworkMode;
 import '../../devices/device_model.dart' show DeviceBook, HoldState;
-import '../../devices/device_service.dart' show DeviceHost, linkServerOf;
+import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../network.dart' show EpicboxRelay;
-import '../../models.dart' show DeviceEnding, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
+import '../../models.dart' show epicboxKey, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, InvoiceEvent, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations, UnmatchedNotice;
+import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../pairing_fake.dart';
+import '../../trust/policy.dart' show PeerCompat;
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../seed_contacts.dart';
 import '../../slate_files.dart' show responseFileName, sendFileName;
-import '../../wallet_service.dart' show onionAddressFormat;
+import '../../finished_payment.dart' show readFinishedPayment;
+import '../../wallet_service.dart' show FakeWalletSession, WalletError, WalletErrorKind, onionAddressFormat;
 import 'api.dart';
 import 'backup_settings_desk.dart';
 import 'features.dart';
@@ -66,9 +71,9 @@ ServerIcon mockServerIcon(String hash) => ServerIcon(
 /// What the demo shows for the first servers of the node list: health, latency, height, version
 /// (the fourth does not answer).
 const _mockNodeLook = [
-  (ServiceHealth.ok, 18, 2914414, '4.1.1'),
-  (ServiceHealth.ok, 132, 2914414, '4.1.1'),
-  (ServiceHealth.slow, 940, 2914413, '4.1.1'),
+  (ServiceHealth.ok, 18, demoTip, '4.1.1'),
+  (ServiceHealth.ok, 132, demoTip, '4.1.1'),
+  (ServiceHealth.slow, 940, 3764974, '4.1.1'),
   (ServiceHealth.down, null, null, '4.1.0'),
 ];
 
@@ -140,24 +145,24 @@ class MockDeskWallet implements DeskWalletApi {
 
   late final List<Tx> _txs = [
     if (otherWalletRows) ...[
-      Tx(id: 107, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(35.4), fee: 0, created: _ago(hours: 20), confirmations: 14, height: 2917120, otherWallet: true, confirmedAt: _ago(hours: 20)),
-      Tx(id: 108, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(6.2), fee: 0, created: _ago(days: 2, hours: 3), confirmations: 410, height: 2916580, otherWallet: true, confirmedAt: _ago(days: 2, hours: 3)),
+      Tx(id: 107, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(35.4), fee: 0, created: _ago(hours: 20), confirmations: 14, height: 3767681, otherWallet: true, confirmedAt: _ago(hours: 20)),
+      Tx(id: 108, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(6.2), fee: 0, created: _ago(days: 2, hours: 3), confirmations: 410, height: 3767141, otherWallet: true, confirmedAt: _ago(days: 2, hours: 3)),
     ],
-    Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 2914410),
+    Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 3764971),
     Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: 'a1f9e8d7.tx'),
     Tx(id: 37, slateId: 'c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b', direction: TxDirection.sent, state: TxState.posted, method: TxMethod.epicbox, amount: _epic(3.2), fee: _epic(0.006), created: _ago(hours: 5), counterparty: _contacts[4].address, contactName: 'Merchant: Coffee'),
-    Tx(id: 36, slateId: 'd4e5f607-1829-43a4-b5c6-d7e8f90a1b2c', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(148.73215), fee: 0, created: _ago(days: 1, hours: 2), confirmations: 1440, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 2913020, kernel: '09a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3', hasProof: true, proofSender: 'esMockSender1KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200011c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011'),
-    Tx(id: 35, slateId: 'e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.http, amount: _epic(40), fee: _epic(0.008), created: _ago(days: 2, hours: 6), confirmations: 2810, counterparty: 'http://192.168.1.24:3415', contactName: 'Tom', height: 2911600, kernel: '08b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', hasProof: true, proofSender: 'esMockSender2KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200021c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', label: 'Rent, October', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 2)),
+    Tx(id: 36, slateId: 'd4e5f607-1829-43a4-b5c6-d7e8f90a1b2c', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(148.73215), fee: 0, created: _ago(days: 1, hours: 2), confirmations: 1440, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 3763581, kernel: '09a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3', outputCommits: const ['08c7e1a4b2d9f3e6a0c5b8d1f4e7a2c9b6d3f0e8a5c1b7d4f2e9a6c3b0d8f5e1a7'], hasProof: true, proofSender: 'esMockSender1KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200011c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011'),
+    Tx(id: 35, slateId: 'e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.http, amount: _epic(40), fee: _epic(0.008), created: _ago(days: 2, hours: 6), confirmations: 2810, counterparty: 'http://192.168.1.24:3415', contactName: 'Tom', height: 3762161, kernel: '08b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', hasProof: true, proofSender: 'esMockSender2KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200021c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', label: 'Rent, October', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 2)),
     Tx(id: 34, slateId: 'f6071829-3b4c-45d6-e7f8-091a2b3c4d5e', direction: TxDirection.sent, state: TxState.cancelled, method: TxMethod.epicbox, amount: _epic(5), fee: _epic(0.006), created: _ago(days: 3), counterparty: _contacts[2].address, contactName: 'Exchange deposit'),
-    Tx(id: 101, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(2), fee: 0, created: _ago(days: 4), confirmations: 620, height: 2913794, coinbase: true, confirmedAt: _ago(days: 4)),
-    Tx(id: 102, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(7.5), fee: 0, created: _ago(days: 4, hours: 6), confirmations: 900, height: 2913500, foundByScan: true, foundDuring: FoundDuring.restore, confirmedAt: _ago(days: 4, hours: 6)),
-    Tx(id: 33, slateId: '0718293a-4c5d-46e7-f809-1a2b3c4d5e6f', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.tor, amount: _epic(0.5), fee: 0, created: _ago(days: 5), confirmations: 5700, counterparty: 'http://${mockOnion('3fz7k2mq9xr4tbv6')}', height: 2908700, kernel: '07c3e5a7b9d1f3e5a7c9b1d3f5e7a9c1b3d5e7f9a1c3b5d7e9f1a3c5b7d9e1f3a5'),
-    Tx(id: 103, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(4.25), fee: 0, created: _ago(days: 6), confirmations: 8600, height: 2905800, foundByScan: true, foundDuring: FoundDuring.rescan, confirmedAt: _ago(days: 6), counterparty: _contacts[1].address, transport: 'epicbox', note: 'Weekly payout from the pool.', label: 'Pool payout, March', manualFields: {ManualField.label, ManualField.counterparty, ManualField.transport, ManualField.note}, manualEditedAt: _ago(days: 1)),
-    Tx(id: 104, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(1.1), fee: 0, created: _ago(days: 7), confirmations: 10000, height: 2904400, foundByScan: true, foundDuring: FoundDuring.rescan, datedByBlock: false),
-    Tx(id: 105, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(0.8), fee: 0, created: _ago(days: 8), confirmations: 11400, height: 2903000, foundByScan: true, confirmedAt: _ago(days: 8)),
-    Tx(id: 32, slateId: '18293a4b-5d6e-47f8-091a-2b3c4d5e6f70', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.file, amount: _epic(1000), fee: 0, created: _ago(days: 9), confirmations: 11500, counterparty: 'receive_1000.slate.json', height: 2902900, kernel: '06d4f6b8a0c2e4f6b8d0a2c4e6f8b0d2a4c6e8f0b2d4a6c8e0f2b4d6a8c0e2f4b6'),
-    Tx(id: 31, slateId: '293a4b5c-6e7f-4809-1a2b-3c4d5e6f7081', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(250), fee: _epic(0.012), created: _ago(days: 14), confirmations: 18700, counterparty: _contacts[2].address, contactName: 'Exchange deposit', height: 2895700, hasProof: true, proofSender: 'esMockSender3KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200031c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', kernel: '05e5a7c9b1d3f5a7e9c1b3d5f7a9e1c3b5d7f9a1e3c5b7d9f1a3e5c7b9d1f3a5e7', label: 'Exchange top-up', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 9)),
-    Tx(id: 30, slateId: '3a4b5c6d-7f80-491a-2b3c-4d5e6f708192', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(132.1), fee: 0, created: _ago(days: 21), confirmations: 28800, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 2885600, kernel: '04f6b8d0a2c4e6f8b0d2a4c6e8f0b2d4a6c8e0f2b4d6a8c0e2f4b6d8a0c2e4f6b8'),
+    Tx(id: 101, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(2), fee: 0, created: _ago(days: 4), confirmations: 620, height: 3764355, coinbase: true, confirmedAt: _ago(days: 4)),
+    Tx(id: 102, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(7.5), fee: 0, created: _ago(days: 4, hours: 6), confirmations: 900, height: 3764061, foundByScan: true, foundDuring: FoundDuring.restore, confirmedAt: _ago(days: 4, hours: 6)),
+    Tx(id: 33, slateId: '0718293a-4c5d-46e7-f809-1a2b3c4d5e6f', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.tor, amount: _epic(0.5), fee: 0, created: _ago(days: 5), confirmations: 5700, counterparty: 'http://${mockOnion('3fz7k2mq9xr4tbv6')}', height: 3759261, kernel: '07c3e5a7b9d1f3e5a7c9b1d3f5e7a9c1b3d5e7f9a1c3b5d7e9f1a3c5b7d9e1f3a5'),
+    Tx(id: 103, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(4.25), fee: 0, created: _ago(days: 6), confirmations: 8600, height: 3756361, foundByScan: true, foundDuring: FoundDuring.rescan, confirmedAt: _ago(days: 6), counterparty: _contacts[1].address, transport: 'epicbox', note: 'Weekly payout from the pool.', label: 'Pool payout, March', manualFields: {ManualField.label, ManualField.counterparty, ManualField.transport, ManualField.note}, manualEditedAt: _ago(days: 1)),
+    Tx(id: 104, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(1.1), fee: 0, created: _ago(days: 7), confirmations: 10000, height: 3754961, foundByScan: true, foundDuring: FoundDuring.rescan, datedByBlock: false),
+    Tx(id: 105, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(0.8), fee: 0, created: _ago(days: 8), confirmations: 11400, height: 3753561, foundByScan: true, confirmedAt: _ago(days: 8)),
+    Tx(id: 32, slateId: '18293a4b-5d6e-47f8-091a-2b3c4d5e6f70', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.file, amount: _epic(1000), fee: 0, created: _ago(days: 9), confirmations: 11500, counterparty: 'receive_1000.slate.json', height: 3753461, kernel: '06d4f6b8a0c2e4f6b8d0a2c4e6f8b0d2a4c6e8f0b2d4a6c8e0f2b4d6a8c0e2f4b6'),
+    Tx(id: 31, slateId: '293a4b5c-6e7f-4809-1a2b-3c4d5e6f7081', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(250), fee: _epic(0.012), created: _ago(days: 14), confirmations: 18700, counterparty: _contacts[2].address, contactName: 'Exchange deposit', height: 3746261, hasProof: true, proofSender: 'esMockSender3KeyForDemoProofOnly0123456789abcdefghijklmn', proofSignature: '304402200031c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', kernel: '05e5a7c9b1d3f5a7e9c1b3d5f7a9e1c3b5d7f9a1e3c5b7d9f1a3e5c7b9d1f3a5e7', label: 'Exchange top-up', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 9)),
+    Tx(id: 30, slateId: '3a4b5c6d-7f80-491a-2b3c-4d5e6f708192', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(132.1), fee: 0, created: _ago(days: 21), confirmations: 28800, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 3736161, kernel: '04f6b8d0a2c4e6f8b0d2a4c6e8f0b2d4a6c8e0f2b4d6a8c0e2f4b6d8a0c2e4f6b8'),
     Tx(id: -106, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(12.5), fee: 0, created: _ago(days: 22), fromBackup: true),
     for (var i = 0; i < 18; i++)
       Tx(
@@ -172,7 +177,7 @@ class MockDeskWallet implements DeskWalletApi {
         confirmations: 30000 + i * 5760,
         counterparty: i.isEven ? _contacts[1].address : _contacts[0].address,
         contactName: i.isEven ? 'Mining pool payouts' : 'Anna Kowalska',
-        height: 2880000 - i * 5760,
+        height: 3730561 - i * 5760,
       ),
   ];
 
@@ -190,7 +195,7 @@ class MockDeskWallet implements DeskWalletApi {
         icon: _operatorIcon(mockNodeOp(i)),
         listedAs: mockNodeOp(i),
       ),
-    NodeServer(url: 'http://192.168.1.24:3413', label: 'Home node', health: ServiceHealth.ok, latencyMs: 6, height: 2914414, version: '4.1.1', own: true),
+    NodeServer(url: 'http://192.168.1.24:3413', label: 'Home node', health: ServiceHealth.ok, latencyMs: 6, height: demoTip, version: demoNodeVersion, own: true),
   ];
 
   // As the status site lists them: the icons and operator names it serves.
@@ -379,10 +384,40 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   bool openedRemembered = false;
 
+  /// Copy-step events each unlock emits on [storeMigration] before it opens, as the first
+  /// unlock after the update does; empty: nothing to copy.
+  List<StoreMigrationProgress> migrationSteps = const [];
+
+  /// When set, an unlock that emits [migrationSteps] waits for it after the first one.
+  Completer<void>? migrationGate;
+
+  /// The session runs on the unencrypted records ([ServiceStatus.recordsPlain]).
+  bool recordsPlain = false;
+
+  /// The shared address book is closed to this wallet ([ServiceStatus.contactsClosed]).
+  bool contactsClosed = false;
+
+  /// When set, unlocks refuse with the store's wrong-key error.
+  bool wrongKey = false;
+
+  final StreamController<StoreMigrationProgress> _migration = StreamController<StoreMigrationProgress>.broadcast();
+
+  @override
+  Stream<StoreMigrationProgress> get storeMigration => _migration.stream;
+
+  Future<void> _copyStore() async {
+    if (wrongKey) throw const WalletError(kind: WalletErrorKind.wrongKey, message: 'the store key check does not match');
+    for (final (i, step) in migrationSteps.indexed) {
+      _migration.add(step);
+      if (i == 0) await migrationGate?.future;
+    }
+  }
+
   @override
   Future<bool> unlock(String password, {bool remember = false}) async {
     await _wait(2);
     final ok = password.isNotEmpty && password != 'wrong';
+    if (ok) await _copyStore();
     if (!ok && ++_fails >= 5) _remembered.remove(_selected);
     notRemembered = false;
     if (ok) {
@@ -398,6 +433,7 @@ class MockDeskWallet implements DeskWalletApi {
   Future<bool> unlockRemembered() async {
     if (!_remembered.contains(_selected)) return false;
     await _wait(2);
+    await _copyStore();
     openedRemembered = true;
     return true;
   }
@@ -443,7 +479,7 @@ class MockDeskWallet implements DeskWalletApi {
 
   static const _words = [
     'orbit', 'hazard', 'velvet', 'cabin', 'sudden', 'meadow', 'brick', 'gesture', 'lunar', 'invest', 'pledge', 'saddle',
-    'timber', 'crisp', 'wander', 'echo', 'faculty', 'notable', 'ripple', 'garlic', 'stamp', 'dwarf', 'enjoy', 'harbor',
+    'timber', 'crisp', 'wonder', 'echo', 'faculty', 'notable', 'ripple', 'garlic', 'stamp', 'dwarf', 'enjoy', 'harbor',
   ];
 
   @override
@@ -483,14 +519,16 @@ class MockDeskWallet implements DeskWalletApi {
   /// The start height the last restore asked for (null: the whole chain).
   BigInt? restoreStartHeight;
 
-  /// The new wallet is listed as the next free "Wallet N" (or [name]) and is the selected one.
-  /// Returns its id.
+  /// The new wallet is listed as "Wallet", else the lowest free "Wallet N" from 2 (or [name]),
+  /// and is the selected one. Returns its id.
   String _addWallet(String name) {
-    var n = 1;
+    var n = 2;
     while (_wallets.any((w) => w.name == 'Wallet $n')) {
       n++;
     }
-    final label = name.trim().isEmpty ? 'Wallet $n' : name.trim();
+    final label = name.trim().isNotEmpty
+        ? name.trim()
+        : (_wallets.any((w) => w.name == 'Wallet') ? 'Wallet $n' : 'Wallet');
     final id = 'new-${_wallets.length}-${DateTime.now().microsecondsSinceEpoch}';
     _wallets.add(WalletEntry(id: id, name: label, folder: '~/.epic_cash_desktop/wallets/$id', network: 'mainnet'));
     _current = id;
@@ -508,7 +546,7 @@ class MockDeskWallet implements DeskWalletApi {
     final held = _heldValue();
     final lunch = _lunchCounted ? _epic(25) : 0;
     return Balance(
-      spendable: _epic(1284.73215) + lunch + p.spendDelta - held,
+      spendable: _epic(1156.73215) + lunch + p.spendDelta - held,
       awaitingConfirmation: _epic(25) - lunch + p.confirmingDelta,
       locked: _epic(15.713) + p.lockDelta + held,
       awaitingFinalization: _epic(12.5),
@@ -543,7 +581,7 @@ class MockDeskWallet implements DeskWalletApi {
   DeviceBook? Function()? _deviceBook;
 
   @override
-  DeviceHost? deviceHost({required bool Function() online}) => _MockDeviceHost(pairing, online, walletOutputs, () => _epicbox);
+  DeviceHost? deviceHost({required bool Function() online}) => _MockDeviceHost(pairing, online, walletOutputs);
 
   /// The canned outputs as the core lists them, for linked devices.
   Future<List<WalletOutput>> walletOutputs() async => [
@@ -568,6 +606,12 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   void useDevices(DeviceBook? Function()? book) => _deviceBook = book;
+
+  @override
+  set noticeForwarder(void Function(InvoiceEvent e)? forward) {}
+
+  @override
+  Future<void> applyForwarded(ForwardedNotice notice) async {}
 
   Map<String, String> _heldBy() {
     final book = _deviceBook?.call();
@@ -621,23 +665,15 @@ class MockDeskWallet implements DeskWalletApi {
   List<Output> _cannedOutputs() {
     final cmt = mockCommitment;
     return [
-      Output(commitment: cmt(1), value: _epic(25), status: OutputStatus.confirming, height: 2914410, confirmations: _lunchConfirmations),
+      Output(commitment: cmt(1), value: _epic(25), status: OutputStatus.confirming, height: 3764971, confirmations: _lunchConfirmations),
       Output(commitment: cmt(2), value: _epic(12.5), status: OutputStatus.unconfirmed, awaitingFinalization: true),
-      Output(commitment: cmt(3), value: _epic(15.713), status: OutputStatus.locked, height: 2911600, confirmations: 2810),
-      Output(commitment: cmt(4), value: _epic(2), status: OutputStatus.immature, height: 2913794, confirmations: 620, lockHeight: 2915234),
-      Output(commitment: cmt(5), value: _epic(148.73215), status: OutputStatus.unspent, height: 2913020, confirmations: 1394),
-      Output(commitment: cmt(6), value: _epic(7.5), status: OutputStatus.unspent, height: 2913500, confirmations: 914),
-      Output(commitment: cmt(7), value: _epic(0.5), status: OutputStatus.unspent, height: 2908700, confirmations: 5714),
-      Output(commitment: cmt(8), value: _epic(1000), status: OutputStatus.unspent, height: 2902900, confirmations: 11514),
-      Output(commitment: cmt(9), value: _epic(40.008), status: OutputStatus.spent, height: 2900100, confirmations: 14314),
-      for (var i = 0; i < 16; i++)
-        Output(
-          commitment: cmt(10 + i),
-          value: _epic(8 + i * 3.5),
-          status: i % 5 == 4 ? OutputStatus.spent : OutputStatus.unspent,
-          height: 2880000 - i * 5760,
-          confirmations: 34414 + i * 5760,
-        ),
+      Output(commitment: cmt(3), value: _epic(15.713), status: OutputStatus.locked, height: 3762161, confirmations: 2810),
+      Output(commitment: cmt(4), value: _epic(2), status: OutputStatus.immature, height: 3764355, confirmations: 620, lockHeight: 3765795),
+      Output(commitment: cmt(5), value: _epic(148.73215), status: OutputStatus.unspent, height: 3763581, confirmations: 1394),
+      Output(commitment: cmt(6), value: _epic(7.5), status: OutputStatus.unspent, height: 3764061, confirmations: 914),
+      Output(commitment: cmt(7), value: _epic(0.5), status: OutputStatus.unspent, height: 3759261, confirmations: 5714),
+      Output(commitment: cmt(8), value: _epic(1000), status: OutputStatus.unspent, height: 3753461, confirmations: 11514),
+      Output(commitment: cmt(9), value: _epic(40.008), status: OutputStatus.spent, height: 3750661, confirmations: 14314),
     ];
   }
 
@@ -663,7 +699,7 @@ class MockDeskWallet implements DeskWalletApi {
     final exact = _fee(count, 1);
     if (sum == amount + exact) return SendEstimate(amount: amount, fee: exact, inputCount: count, locked: sum);
     final fee = _fee(count, 1 + n);
-    if (sum < amount + fee) throw const DeskError('Not enough funds');
+    if (sum < amount + fee) throw const DeskError('Not enough funds', notEnoughFunds: true);
     final change = sum - amount - fee;
     if (change > 0 && change < n) throw const DeskError('This send cannot be built from the coins available.', unbuildable: true);
     return SendEstimate(amount: amount, fee: fee, inputCount: count, change: change, locked: sum, changeOutputs: change == 0 ? 0 : n);
@@ -706,12 +742,35 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<void> resendTx(int id) => _wait();
 
+  @override
+  Future<String> finishedPayment(int id) async {
+    await _wait(0.2);
+    return FakeWalletSession.fakeFinishedText(id);
+  }
+
+  @override
+  Future<FinishedPayment> inspectFinished(String text) async {
+    await _wait(0.2);
+    try {
+      return readFinishedPayment(text).payment;
+    } on WalletError {
+      throw DeskError.l10n((l) => l.deskErrSomethingWrong);
+    }
+  }
+
+  @override
+  Future<void> postFinished(String text) async {
+    // As the adapter: Kill switch posts nothing.
+    if (NetGate.killSwitch) throw DeskError.l10n((l) => l.statusOffByMode(networkModeName(l, NetGate.mode)));
+    await inspectFinished(text);
+  }
+
   Future<SendEstimate> _selfEstimate(int outputs) async {
     await _wait(0.4);
     final all = _spendable;
     final sum = all.fold(0, (a, o) => a + o.value);
     final fee = _fee(all.length, outputs);
-    if (sum < fee + outputs) throw const DeskError('Not enough funds');
+    if (sum < fee + outputs) throw const DeskError('Not enough funds', notEnoughFunds: true);
     final part = (sum - fee) ~/ outputs;
     return SendEstimate(amount: part, fee: fee, inputCount: all.length, change: sum - fee - part, locked: sum, changeOutputs: outputs - 1);
   }
@@ -778,15 +837,18 @@ class MockDeskWallet implements DeskWalletApi {
     return ServiceStatus(
       node: node,
       nodeHealth: node.health,
-      nodeHeight: 2914414,
+      nodeHeight: demoTip,
       epicbox: box,
       epicboxHealth: _listening ? (epicboxBlocked ? ServiceHealth.down : box.health) : ServiceHealth.off,
       epicboxBlocked: _listening && epicboxBlocked,
       epicboxInstead: _listening && epicboxBlocked ? epicboxInstead : null,
       httpListener: _http ? ServiceHealth.ok : ServiceHealth.off,
-      tor: _settings.tor ? ServiceHealth.ok : ServiceHealth.off,
-      torCanSend: _settings.tor,
+      // As the adapter: Link · Tor runs tor for payments alone, outside Node only and Kill switch.
+      tor: _torRuns ? ServiceHealth.ok : ServiceHealth.off,
+      torCanSend: _torRuns,
       lastUpdate: _ago(minutes: 1),
+      recordsPlain: recordsPlain,
+      contactsClosed: contactsClosed,
     );
   }
 
@@ -802,8 +864,9 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<String> epicboxAddress() async => '$_epicboxKey@$_epicbox';
 
+  /// This computer's address, as the real wallet's: the public one is [httpReach]'s.
   @override
-  Future<String> httpAddress() async => !_http ? '' : 'http://${_settings.publicMode ? '203.0.113.24' : '127.0.0.1'}:${_settings.httpPort}';
+  Future<String> httpAddress() async => !_http ? '' : 'http://127.0.0.1:${_settings.httpPort}';
 
   /// A router that does not forward the port yet: the warning shows.
   @override
@@ -903,12 +966,16 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> cancelTx(int id) async {
+  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
-    if (i < 0) return;
+    if (i < 0) return CancelResult.cancelled;
     final t = _txs[i];
-    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message);
+    // A send both wallets signed (the node refused it): its coins are spent back, so it is final.
+    final mayFinish = !t.incoming && t.notPosted;
+    final spendsBack = mayFinish && spendBack;
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: mayFinish ? spendsBack : null);
+    return spendsBack ? CancelResult.spentBack : mayFinish ? CancelResult.stoppedWaiting : CancelResult.cancelled;
   }
 
   /// Replaces row [key] with the user's entries; null when no row has that key.
@@ -1024,7 +1091,7 @@ class MockDeskWallet implements DeskWalletApi {
     final known = _nodes.where((n) => n.url == url);
     if (known.isNotEmpty) return known.first;
     if (url.contains('bad')) return NodeServer(url: url, label: url, health: ServiceHealth.down);
-    return NodeServer(url: url, label: Uri.tryParse(url)?.host ?? url, health: ServiceHealth.ok, latencyMs: 48, height: 2914414, version: '3.6.0', own: true);
+    return NodeServer(url: url, label: Uri.tryParse(url)?.host ?? url, health: ServiceHealth.ok, latencyMs: 48, height: demoTip, version: demoNodeVersion, own: true);
   }
 
   @override
@@ -1061,8 +1128,8 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<void> setHttpListening(bool on) async {
     await _wait();
-    // As the adapter: Offline on a node that is not local refuses it.
-    if (on && NetGate.offline && !isLocalAddressUrl(_node)) throw DeskError.l10n((l) => l.deskShellOffline);
+    // As the adapter: Node only and Kill switch refuse it.
+    if (on && NetGate.restricted) throw DeskError.l10n((l) => l.statusOffByMode(networkModeName(l, NetGate.mode)));
     // As the adapter: the clearnet listener stays off while Tor is on.
     _http = on && !_settings.tor;
   }
@@ -1077,13 +1144,18 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<void> setEpicboxOverTor(bool on) async {}
 
+  bool get _torRuns => _settings.tor || (DeskFeatures.tor && _settings.payments.linkTor && !NetGate.restricted);
+
+  @override
+  Future<void> retryTorPay() async {}
+
   static const _scanLog = [
     'Starting UTXO scan',
-    'Checking 1000 outputs, up to index 1000 (highest index: 2914414)',
+    'Checking 1000 outputs, up to index 1000 (highest index: $demoTip)',
     'Identified 4 wallet outputs as belonging to this wallet',
-    'Checking 1000 outputs, up to index 2000 (highest index: 2914414)',
+    'Checking 1000 outputs, up to index 2000 (highest index: $demoTip)',
     'Identified 2 wallet outputs as belonging to this wallet',
-    'Checking 1000 outputs, up to index 3000 (highest index: 2914414)',
+    'Checking 1000 outputs, up to index 3000 (highest index: $demoTip)',
     'Scanning for outputs, 41% complete',
   ];
 
@@ -1255,24 +1327,37 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> cancelInvoicePayment(String slateId) async {
+  Future<CancelResult> cancelInvoicePayment(String slateId, {bool spendBack = true}) async {
     await _wait(1.5);
     proto.cancelPayment(slateId);
     proto._changed();
-  }
-
-  @override
-  Future<SelfSend> spendCancelledToSelf(String slateId) async {
-    await _wait(2);
-    final i = proto.spendToSelf(slateId);
-    proto._changed();
-    return SelfSend(txId: _nextId++, receivedTxId: _nextId++, amount: i.total - 700000, fee: 700000, inputCount: 1, outputCount: 1);
+    // The issuer holds the signed payment: the cancel spends its coins back, as LEPIC's does,
+    // unless the user chose to only stop waiting.
+    return spendBack ? CancelResult.spentBack : CancelResult.stoppedWaiting;
   }
 
   /// The prototype's pairing engine: the fake that plays both sides, seeded with the contacts'
   /// pairings. The Prototype panel and the tour drive its other side.
   @override
   late final FakePairing pairing = _seedPairing(FakePairing());
+
+  /// What [peerCompat] returns, by address key; the prototype's proven peers.
+  final Map<String, PeerCompat> peerCompats = {};
+
+  @override
+  Future<PeerCompat?> peerCompat(String address) async {
+    final key = epicboxKey(address);
+    for (final e in peerCompats.entries) {
+      if (epicboxKey(e.key) == key) return e.value;
+    }
+    return null;
+  }
+
+  /// Every [forgetPeers] call's age limit.
+  final List<Duration> forgetPeersCalls = [];
+
+  @override
+  Future<void> forgetPeers({required Duration olderThan}) async => forgetPeersCalls.add(olderThan);
 
   FakePairing _seedPairing(FakePairing p) {
     p.clock = () => proto.now;
@@ -1300,7 +1385,7 @@ class MockDeskWallet implements DeskWalletApi {
       relay: mockBoxAt(1),
       verifiedAt: DateTime(2026, 9, 2),
     );
-    p.seedPaired(id: mockTomPairing, name: 'Tom', contactId: 'c4', state: PairingState.paired, paymentsAddress: _tomAddr, seal: SealMode.degraded, checkSkipped: true);
+    p.seedPaired(id: mockTomPairing, name: 'Tom', contactId: 'c4', state: PairingState.paired, paymentsAddress: _tomAddr, seal: SealMode.degraded);
     p.seedPaired(id: mockMartaPairing, name: 'Marta', contactId: 'c9', state: PairingState.keysChanged, verifiedAt: DateTime(2026, 8, 30));
     return p;
   }
@@ -1322,6 +1407,15 @@ class MockDeskWallet implements DeskWalletApi {
   /// The id of [addSenderPostedDemo]'s payment.
   static const senderPostedDemoId = 140;
 
+  /// For the tour: only the [n] newest settled payments (no invoices, nothing in flight), a
+  /// wallet with a short history.
+  void keepNewest(int n) {
+    final keep = (_txs.where((t) => t.flow != TxFlow.invoice && t.state == TxState.confirmed).toList()..sort((a, b) => b.created.compareTo(a.created))).take(n).toList();
+    _txs
+      ..clear()
+      ..addAll(keep);
+  }
+
   /// For the tour: Anna's Epicbox payment, answered here, whose sender reports it posted
   ///. Only its own shots add it, so the other shots keep their rows.
   void addSenderPostedDemo() {
@@ -1332,8 +1426,22 @@ class MockDeskWallet implements DeskWalletApi {
     );
   }
 
+  /// For the tour: four more payments under way, newer than the mock's, so Overview shows
+  /// a card, three rows and a "more" line. Only its own shot adds them.
+  void addInflightMany() {
+    if (_txs.any((t) => t.id == 9151)) return;
+    _txs.insertAll(0, [
+      Tx(id: 9154, slateId: 'f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(0.1), fee: _epic(0.006), cancellable: true, created: _ago(minutes: 1), counterparty: _contacts[0].address, contactName: _contacts[0].name),
+      Tx(id: 9153, slateId: 'e2b3c4d5-e6f7-4081-93a4-b4c5d6e7f809', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(1), fee: _epic(0.006), cancellable: true, created: _ago(minutes: 4), counterparty: _contacts[1].address, contactName: _contacts[1].name),
+      Tx(id: 9152, slateId: 'd3c4d5e6-f708-4192-a4b5-c5d6e7f8091a', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(2.5), fee: 0, cancellable: true, created: _ago(minutes: 7), counterparty: _contacts[2].address, contactName: _contacts[2].name, senderPosted: true),
+      Tx(id: 9151, slateId: 'c4d5e6f7-0819-42a3-b5c6-d6e7f8091a2b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(3.25), fee: _epic(0.007), cancellable: true, created: _ago(minutes: 11), counterparty: 'c4d5e6f7.tx'),
+    ]);
+  }
+
   static const receiveHoldDemoId = 9141;
   static const receiveOfferedDemoId = 9142;
+  static const signedCancelDemoId = 9143;
+  static const cancelFinalDemoId = 9144;
 
   /// For the tour: Anna's Epicbox payment, answered here [ago] (5 minutes: inside the Cancel
   /// hold; 40: Cancel offered), waiting for its sender. Only its own shots add it.
@@ -1342,6 +1450,18 @@ class MockDeskWallet implements DeskWalletApi {
     _txs.insert(
       0,
       Tx(id: id, slateId: 'd2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(7.25), fee: 0, created: DateTime.now().subtract(ago), counterparty: _contacts[0].address, contactName: 'Anna Kowalska', cancellable: true, transport: 'epicbox'),
+    );
+  }
+
+  /// For the tour: a send to Anna both wallets signed that the node did not take ([id]
+  /// [signedCancelDemoId]: Cancel offered, which spends its coins back), or the same send
+  /// cancelled with its coins spent back ([cancelFinalDemoId]). Only its own shots add it.
+  void addSignedCancelDemo({required int id}) {
+    if (_txs.any((t) => t.id == id)) return;
+    final cancelled = id == cancelFinalDemoId;
+    _txs.insert(
+      0,
+      Tx(id: id, slateId: 'e3f4a5b6-c7d8-4e9f-8a1b-2c3d4e5f6a7b', direction: TxDirection.sent, state: cancelled ? TxState.cancelled : TxState.posted, method: TxMethod.epicbox, amount: _epic(12.5), fee: 800000, created: DateTime.now().subtract(const Duration(hours: 3)), counterparty: _contacts[0].address, contactName: 'Anna Kowalska', cancellable: !cancelled, notPosted: !cancelled, cancelFinal: cancelled ? true : null, transport: 'epicbox'),
     );
   }
 
@@ -1478,13 +1598,12 @@ class MockDeskWallet implements DeskWalletApi {
 
 /// The mock's linked-devices host: the prototype's pairing engine, no coins of its own.
 class _MockDeviceHost implements DeviceHost {
-  _MockDeviceHost(this.pairing, this._online, this._outputs, this._relay);
+  _MockDeviceHost(this.pairing, this._online, this._outputs);
 
   @override
   final FakePairing pairing;
   final bool Function() _online;
   final Future<List<WalletOutput>> Function() _outputs;
-  final String Function() _relay;
 
   @override
   bool get online => _online();
@@ -1493,16 +1612,19 @@ class _MockDeviceHost implements DeviceHost {
   Future<String> walletKey() async => _epicboxKey;
 
   @override
-  Future<String?> walletRelay() async => linkServerOf(_relay());
-
-  @override
   Future<void> cancelTransaction(int txId) async {}
 
   @override
   Future<String> signProof(List<int> message) async => fakeAddressSignature(_epicboxKey, message);
 
   @override
-  Future<bool> verifyProof(String key, List<int> message, String signature) async => signature == fakeAddressSignature(key, message);
+  Future<bool> verifyProof(List<int> message, String signature) async => signature == fakeAddressSignature(_epicboxKey, message);
+
+  @override
+  Stream<UnmatchedNotice> unmatchedNotices() => const Stream.empty();
+
+  @override
+  Future<bool> applyForwardedNotice(String sender, String notice) async => false;
 
   @override
   Future<List<WalletOutput>> outputs() => _outputs();
@@ -1512,6 +1634,9 @@ class _MockDeviceHost implements DeviceHost {
 
   @override
   Future<int?> tipHeight() async => null;
+
+  @override
+  Future<KernelLocation?> kernelOnChain(String excess, {int? minHeight}) => Future.error(UnsupportedError('no chain in the mock'));
 
   @override
   set heldOutputs(Set<String> commitments) {}

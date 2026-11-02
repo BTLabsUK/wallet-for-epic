@@ -79,10 +79,6 @@
   "@deskSetBackupWriteFailed": {
     "description": "Error in the Export dialogs when the file could not be saved, reason unknown."
   },
-  "deskSetBackupGroup": "Wallet data",
-  "@deskSetBackupGroup": {
-    "description": "Settings > This wallet: title of the Backup group of rows."
-  },
   "deskSetBackupExportTitle": "Export wallet data",
   "@deskSetBackupExportTitle": {
     "description": "Settings > Backup: row title, dialog title and the reminder button for exporting the history backup file."
@@ -111,17 +107,9 @@
   "@deskSetBackupImportButton": {
     "description": "Settings > Backup: button that opens the import dialog. Short."
   },
-  "deskSetBackupCsvTitle": "Payments as CSV",
-  "@deskSetBackupCsvTitle": {
-    "description": "Settings > Backup: row title for exporting payments as a spreadsheet file."
-  },
   "deskSetBackupCsvHint": "A plain table for spreadsheets. Not encrypted, not importable.",
   "@deskSetBackupCsvHint": {
     "description": "Settings > Backup: hint under the Payments as CSV row."
-  },
-  "deskSetBackupCsvButton": "Export CSV…",
-  "@deskSetBackupCsvButton": {
-    "description": "Settings > Backup: button that opens the CSV export dialog. Short."
   },
   "deskSetBackupSaveDialogTitle": "Save wallet data",
   "@deskSetBackupSaveDialogTitle": {
@@ -175,7 +163,7 @@
   "@deskSetBackupFileNote": {
     "description": "Export history dialog: note under the list."
   },
-  "deskSetBackupExportDesc": "A file with this wallet’s payment history, contacts, invoices and settings. It cannot restore the wallet on its own: restore from the recovery phrase first, then import this file.",
+  "deskSetBackupExportDesc": "A file with this wallet’s payment history, contacts, invoices and settings.",
   "@deskSetBackupExportDesc": {
     "description": "Export history dialog: description under the title."
   },
@@ -318,9 +306,9 @@
   "@deskSetBackupTo": {
     "description": "Export CSV dialog: label of the last custom date field."
   },
-  "deskSetBackupCsvInfo": "{count, plural, one{1 payment} other{{count} payments}} · columns: date, type, status, amount, fee, counterparty, note, slate id, kernel, block height. File {file}.",
+  "deskSetBackupCsvInfo": "{count, plural, one{1 payment} other{{count} payments}} · {file}",
   "@deskSetBackupCsvInfo": {
-    "description": "Export CSV dialog: summary line. {file} is the file name, shown in monospace. The columns named are in the file, whose headers stay English.",
+    "description": "Export CSV dialog: summary line. {file} is the file name, shown in monospace. The columns are described in Help.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -330,9 +318,9 @@
       }
     }
   },
-  "deskSetBackupCsvInfoNoCount": "– · columns: date, type, status, amount, fee, counterparty, note, slate id, kernel, block height. File {file}.",
+  "deskSetBackupCsvInfoNoCount": "{file}",
   "@deskSetBackupCsvInfoNoCount": {
-    "description": "Export CSV dialog: summary line while the date range is not valid, so there is no count. {file} is the file name.",
+    "description": "Export CSV dialog: summary line while the payments are not counted yet. {file} is the file name, shown in monospace.",
     "placeholders": {
       "file": {
         "type": "String"
@@ -343,7 +331,7 @@
   "@deskSetBackupNotEncrypted": {
     "description": "Export CSV dialog: title of the warning notice."
   },
-  "deskSetBackupNotEncryptedBody": "Anyone with the file reads amounts, dates, addresses and notes. It cannot be imported; Export wallet data is for that.",
+  "deskSetBackupNotEncryptedBody": "Anyone with the file can read amounts, dates, addresses and notes.",
   "@deskSetBackupNotEncryptedBody": {
     "description": "Export CSV dialog: text of the warning notice."
   },

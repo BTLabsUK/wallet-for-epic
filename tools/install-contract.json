@@ -1,0 +1,879 @@
+{
+  "about": "What an existing install of BT Wallet (Epic Cash Desktop / Epic Cash Mobile up to 26.10.24) depends on. tools/check-install-contract.sh (in tools/check.sh) fails when the code drops a probe's text or when the items change without a change record. How to change an item: docs/install-contract.md.",
+  "items": [
+    {
+      "id": "desktop.data_folder",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "what": "Desktop data folder: everything (wallets, node, settings, logs, contacts, the Windows secret store) lives in <home>/.epic_cash_desktop (%USERPROFILE% on Windows, $HOME elsewhere).",
+      "value": "<home>/.epic_cash_desktop",
+      "probes": [
+        {
+          "file": "app/lib/src/data_folder_io.dart",
+          "contains": "const String desktopDataFolderName = '.epic_cash_desktop';"
+        },
+        {
+          "file": "app/lib/src/data_folder_io.dart",
+          "contains": "final home = windows ? environment['USERPROFILE'] : environment['HOME'];"
+        }
+      ]
+    },
+    {
+      "id": "android.data_folder",
+      "platforms": [
+        "android"
+      ],
+      "what": "Phone data folder: the app's private application-support folder (/data/user/0/<package>/files), from path_provider.",
+      "value": "getApplicationSupportDirectory()",
+      "probes": [
+        {
+          "file": "app/lib/src/data_folder_io.dart",
+          "contains": "return getApplicationSupportDirectory();"
+        }
+      ]
+    },
+    {
+      "id": "all.first_wallet_folder",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The first wallet's folder (Wallet 1, listed as legacy-<chain>). 26.10.24 renamed it to `wallet` without a migration: the incident this contract exists for.",
+      "value": "<data>/wallets/<chain>  (mainnet: <data>/wallets/mainnet)",
+      "probes": [
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static String firstWalletDir(String root, Chain chain) => '$root${_sep}wallets$_sep${chain.name}';"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static String rootOf(String firstDir, Chain chain) => Directory(firstDir).parent.parent.path;"
+        }
+      ]
+    },
+    {
+      "id": "all.added_wallet_folder",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "An added wallet's folder (desktop wallets 2..n), id = 32 hex characters.",
+      "value": "<data>/wallets/<id>/<chain>",
+      "probes": [
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static String walletDirOf(String root, Chain chain, String id) => '${_walletsIn(root, chain)}$_sep$id$_sep${chain.name}';"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static String _walletsIn(String root, Chain chain) => '$root${_sep}wallets';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "r'[\\\\/]wallets[\\\\/][0-9a-f]{32}[\\\\/](mainnet|floonet|usernet)[\\\\/]?$',"
+        }
+      ]
+    },
+    {
+      "id": "all.wallet_db_folder",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "LEPIC's database inside a wallet folder: the app decides a wallet exists by this subfolder.",
+      "value": "<wallet folder>/lepic",
+      "probes": [
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "Directory('$dir${_sep}lepic').existsSync();"
+        }
+      ]
+    },
+    {
+      "id": "all.wallet_db_files",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "LEPIC's database files inside the lepic folder. 26.10.24-r2 and older keep the plain wallet.sqlite3 (+ -wal, -shm). From 26.10.25 the records are in the encrypted wallet.enc.sqlite3 with its key check wallet.enc.sqlite3.check; the first open copies the plain database into it, checks it and switches, then renames the plain one wallet.sqlite3.pre-encryption (+ -wal; -shm deleted), kept for one release. A plain wallet.sqlite3 an older build made after a rollback is set aside as wallet.sqlite3.after-rollback-<unix> and a restore scan runs.",
+      "value": "<wallet folder>/lepic/wallet.enc.sqlite3 + wallet.enc.sqlite3.check; wallet.sqlite3 → wallet.sqlite3.pre-encryption; wallet.sqlite3.after-rollback-<unix>",
+      "probes": [
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "const String lepicPlainStoreFile = 'wallet.sqlite3';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "const String lepicEncryptedStoreFile = 'wallet.enc.sqlite3';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "const String lepicStoreCheckFile = 'wallet.enc.sqlite3.check';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "const String lepicPreEncryptionFile = 'wallet.sqlite3.pre-encryption';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "const String lepicAfterRollbackPrefix = 'wallet.sqlite3.after-rollback-';"
+        }
+      ]
+    },
+    {
+      "id": "all.wallet_meta_file",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The app's own per-wallet file beside LEPIC's database (notes, contacts, imported history, the old core's records). From 26.10.25 sealed by the wallet into wfe_meta.sealed beside it on unlock; wfe_meta.json stays in place, never written again, read as the migration source (merged in, adding only, when an older build changed it) until the release after 26.10.25 retires it.",
+      "value": "<wallet folder>/wfe_meta.json, version 1 (kept, read only); <wallet folder>/wfe_meta.sealed",
+      "probes": [
+        {
+          "file": "app/lib/src/history/meta_store.dart",
+          "contains": "const String metaFileName = 'wfe_meta.json';"
+        },
+        {
+          "file": "app/lib/src/history/meta_store.dart",
+          "contains": "const int metaVersion = 1;"
+        },
+        {
+          "file": "app/lib/src/history/meta_store.dart",
+          "contains": "const String metaSealedFileName = 'wfe_meta.sealed';"
+        }
+      ]
+    },
+    {
+      "id": "all.wallet_registry",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The wallet list: file name, format version and the fields an older file holds; the first wallets' ids.",
+      "value": "<data>/wallets.json {version: 1, lastUsedId, wallets: [{id, label, chain, dataDir, createdAt, ...}]}; first wallet id legacy-<chain>",
+      "probes": [
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static const String fileName = 'wallets.json';"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static const int fileVersion = 1;"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "static const String legacyPrefix = 'legacy-';"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "'dataDir': dataDir,"
+        },
+        {
+          "file": "app/lib/src/wallet_registry.dart",
+          "contains": "'createdAt': createdAt.toUtc().toIso8601String(),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_platform_io.dart",
+          "contains": "final f = File('${(await appDataDirectory()).path}${Platform.pathSeparator}wallets.json');"
+        }
+      ]
+    },
+    {
+      "id": "desktop.builtin_node_folder",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "what": "The built-in node's folder, its per-chain subfolder and its toml (the chain data below is many GB: a rename means a full resync).",
+      "value": "<data>/node/main/epic-server.toml (+ chain_data)",
+      "probes": [
+        {
+          "file": "app/lib/src/builtin_node_provider.dart",
+          "contains": "return BuiltInNodeLocation(root: '${support.path}${sep}node', binary: binary);"
+        },
+        {
+          "file": "app/lib/src/builtin_node.dart",
+          "contains": "Chain.mainnet => 'main',"
+        },
+        {
+          "file": "app/lib/src/node/chain_data.dart",
+          "contains": "Chain.mainnet => 'main',"
+        },
+        {
+          "file": "app/lib/src/builtin_node.dart",
+          "contains": "const String _tomlName = 'epic-server.toml';"
+        }
+      ]
+    },
+    {
+      "id": "all.settings_toml",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The user's settings file in the data folder and its keys (a renamed key reads as the default: the user's servers and switches are lost).",
+      "value": "<data>/settings.toml: node.servers, epicbox.servers, online.status_site, online.update_check, online.price, local_node.api_port, local_node.p2p_port, network.mode",
+      "probes": [
+        {
+          "file": "app/lib/src/settings_file/settings_backend.dart",
+          "contains": "const String settingsFileName = 'settings.toml';"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('node.servers', TextListKind(checkNodeAddress)),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('epicbox.servers', TextListKind(checkEpicboxServer)),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('online.status_site', BoolKind()),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('online.update_check', BoolKind()),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('online.price', BoolKind()),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('local_node.api_port', _userPort, byDefault: notSet),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('local_node.p2p_port', _userPort, byDefault: notSet),"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('network.mode', TextKind(checkNetworkMode), byDefault: ''),"
+        }
+      ]
+    },
+    {
+      "id": "all.settings_import_26_10_23",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The one-time import of what 26.10.23 and older kept in the store into settings.toml, and its done-mark. Removing it loses the servers of every install that skipped 26.10.24/25.",
+      "value": "importLegacySettings + store key app.settingsImported",
+      "probes": [
+        {
+          "file": "app/lib/src/settings_file/legacy_import.dart",
+          "contains": "const String legacyImportedKey = 'app.settingsImported';"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_providers.dart",
+          "contains": "await importLegacySettings(store, c, walletIds: walletIds);"
+        }
+      ]
+    },
+    {
+      "id": "all.contacts_file",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The shared address book in the data folder. From 26.10.25 sealed into contacts.sealed under a random key that each wallet keeps sealed by itself in contacts.keys/<walletId>.key, with contacts.lock as the one-process lock; contacts.json stays in place, never written again, read as the migration source (merged in, adding only, when an older build changed it) until the release after 26.10.25 retires it.",
+      "value": "<data>/contacts.json (kept, read only); <data>/contacts.sealed, <data>/contacts.keys/<walletId>.key, <data>/contacts.lock",
+      "probes": [
+        {
+          "file": "app/lib/src/contact_store.dart",
+          "contains": "const String contactsFileName = 'contacts.json';"
+        },
+        {
+          "file": "app/lib/src/wallet_backend_io.dart",
+          "contains": "contactsDir: () async => (await appDataDirectory()).path,"
+        },
+        {
+          "file": "app/lib/src/contact_store.dart",
+          "contains": "const String contactsSealedFileName = 'contacts.sealed';"
+        },
+        {
+          "file": "app/lib/src/contact_store.dart",
+          "contains": "const String contactsKeysDirName = 'contacts.keys';"
+        },
+        {
+          "file": "app/lib/src/contact_store.dart",
+          "contains": "String _wrapPath(String walletId) => '$_keysDir${Platform.pathSeparator}$walletId.key';"
+        },
+        {
+          "file": "app/lib/src/contact_store.dart",
+          "contains": "const String contactsLockFileName = 'contacts.lock';"
+        }
+      ]
+    },
+    {
+      "id": "all.lan_nodes_file",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The plain-http agreements for tailnet (CGNAT) nodes: settings.toml's [node] plain_http. 26.10.25 and older kept them in <data>/lan_nodes.json, read once at start and moved in (store mark app.lanNodesMoved), never written. Removing the reader before every install ran the move makes their tailnet node stop working.",
+      "value": "settings.toml [node] plain_http; <data>/lan_nodes.json read once, + store key app.lanNodesMoved",
+      "probes": [
+        {
+          "file": "app/lib/src/data_folder_io.dart",
+          "contains": "final f = File('${(await appDataDirectory()).path}${Platform.pathSeparator}lan_nodes.json');"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_layout.dart",
+          "contains": "SettingsKey('node.plain_http', TextListKind(checkNodeAddress), byDefault: <String>[]),"
+        },
+        {
+          "file": "app/lib/src/settings_file/plain_http_nodes.dart",
+          "contains": "const String lanNodesMovedKey = 'app.lanNodesMoved';"
+        },
+        {
+          "file": "app/lib/src/settings_file/settings_providers.dart",
+          "contains": "await importLanNodesFile(store, c);"
+        }
+      ]
+    },
+    {
+      "id": "desktop.setup_done_mark",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "what": "The mark that first-run Setup finished (without it an installed wallet is sent through Setup again).",
+      "value": "SETUP-DONE",
+      "probes": [
+        {
+          "file": "app/lib/src/desktop/data/lepic_desk_wallet.dart",
+          "contains": "static const setupDoneFileName = 'SETUP-DONE';"
+        }
+      ]
+    },
+    {
+      "id": "all.log_file",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The log a user sends with a report.",
+      "value": "<data>/logs/wfe.log",
+      "probes": [
+        {
+          "file": "app/lib/src/app_log_io.dart",
+          "contains": "const String logFileName = 'wfe.log';"
+        },
+        {
+          "file": "app/lib/src/app_log_io.dart",
+          "contains": "Directory('${support.path}${Platform.pathSeparator}logs'),"
+        }
+      ]
+    },
+    {
+      "id": "all.history_backup_wfeh",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "History backups users keep (.wfeh): the extension and the payload version; every newer app opens every older file.",
+      "value": ".wfeh, WFEH container version 1, payload version 2 (1 still opens)",
+      "probes": [
+        {
+          "file": "app/lib/src/history/export.dart",
+          "contains": "const int historyPayloadVersion = 2;"
+        },
+        {
+          "file": "app/lib/src/desktop/data/history_files.dart",
+          "contains": "List<String> extensions = const ['wfeh'], int? maxBytes});"
+        },
+        {
+          "file": "app/lib/src/ui/settings_history.dart",
+          "contains": "'wfeh',"
+        }
+      ]
+    },
+    {
+      "id": "windows.secret_store_file",
+      "platforms": [
+        "windows"
+      ],
+      "what": "Windows secret store: one DPAPI-sealed file in the data folder (the wallet's sealed password, the PIN vault, every app.* and desk.* key).",
+      "value": "<data>/flutter_secure_storage.dat (DPAPI, current user)",
+      "probes": [
+        {
+          "file": "app/lib/src/windows_secret_store.dart",
+          "contains": "const String secretFileName = 'flutter_secure_storage.dat';"
+        },
+        {
+          "file": "app/lib/src/wallet_backend_io.dart",
+          "contains": "directory: () async => (await appDataDirectory()).path,"
+        },
+        {
+          "file": "app/lib/src/wallet_backend_io.dart",
+          "contains": "cipher: const DpapiCipher(),"
+        }
+      ]
+    },
+    {
+      "id": "linux.keyring_entry",
+      "platforms": [
+        "linux"
+      ],
+      "what": "Linux secret store: the libsecret entry flutter_secure_storage_linux names after the application id (label <APPLICATION_ID>/FlutterSecureStorage, account <APPLICATION_ID>.secureStorage). Another application id is an empty store.",
+      "value": "uk.btlabs.epiccash.desktop",
+      "probes": [
+        {
+          "file": "app/linux/CMakeLists.txt",
+          "contains": "set(APPLICATION_ID \"uk.btlabs.epiccash.desktop\")"
+        }
+      ]
+    },
+    {
+      "id": "all.secure_storage_plugin",
+      "platforms": [
+        "linux",
+        "android"
+      ],
+      "what": "flutter_secure_storage pinned to an exact version with its options: plugin majors have migrated or dropped the Android/Linux storage format, and resetOnError must stay off.",
+      "value": "flutter_secure_storage 11.2.0, AndroidOptions(resetOnError: false)",
+      "probes": [
+        {
+          "file": "app/pubspec.yaml",
+          "contains": "flutter_secure_storage: 11.2.0"
+        },
+        {
+          "file": "app/lib/src/secret_store.dart",
+          "contains": "aOptions: AndroidOptions(resetOnError: false),"
+        }
+      ]
+    },
+    {
+      "id": "all.wallet_store_keys",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The store keys of a wallet's sealed secrets: the pinned prefix per chain, the path prefix of a first wallet made before pinning (it contains the wallet folder's path: a folder rename orphans these too), and an added wallet's id prefix.",
+      "value": "lepic:<chain>:storePrefix -> lepic:<chain>:<dataDir>: | lepic:<chain>:id-<hex>:",
+      "probes": [
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "'lepic:${chain.name}:storePrefix';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "final pathPrefix = 'lepic:${chain.name}:${config.dataDir}:';"
+        },
+        {
+          "file": "app/lib/src/lepic_wallet_service.dart",
+          "contains": "return 'lepic:${chain.name}:id-$id:';"
+        }
+      ]
+    },
+    {
+      "id": "desktop.store_keys",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "what": "Desktop saved state in the store: settings, prefs, own nodes, favourites, the window, per-wallet records, remembered passwords.",
+      "value": "desk.settings, desk.prefs, desk.nodes, desk.favourites[.<id>], desk.window, desk.wallet.<chain>[.<id>], desk.http[.<id>], desk.remember.<id>",
+      "probes": [
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const settingsKey = 'desk.settings';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const prefsKey = 'desk.prefs';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const nodesKey = 'desk.nodes';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const favouritesKey = 'desk.favourites';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const windowKey = 'desk.window';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static String walletKey(String chain) => 'desk.wallet.$chain';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "walletId == null ? walletKey(chain) : 'desk.wallet.$chain.$walletId';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/desk_store.dart",
+          "contains": "static const httpKey = 'desk.http';"
+        },
+        {
+          "file": "app/lib/src/desktop/data/remember.dart",
+          "contains": "static String _keyName(String id) => 'desk.remember.$id';"
+        }
+      ]
+    },
+    {
+      "id": "all.app_store_keys",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "App preferences in the store (both apps), and the updater's anti-rollback state (losing it lets an older signed manifest through).",
+      "value": "app.theme, app.fiat, app.show_fiat, app.hide_balances, app.auto_lock, app.language, app.helpLanguage, app.advanced, app.advanced_prefs, app.payment_prefs, app.send_strategy, app.split_change, app.update_state",
+      "probes": [
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _themeKey = 'app.theme';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _currencyKey = 'app.fiat';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _showFiatKey = 'app.show_fiat';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _hideKey = 'app.hide_balances';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _autoLockKey = 'app.auto_lock';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _languageKey = 'app.language';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _helpLanguageKey = 'app.helpLanguage';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _advancedKey = 'app.advanced';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _advancedPrefsKey = 'app.advanced_prefs';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _paymentsKey = 'app.payment_prefs';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _strategyKey = 'app.send_strategy';"
+        },
+        {
+          "file": "app/lib/src/settings.dart",
+          "contains": "static const String _splitChangeKey = 'app.split_change';"
+        },
+        {
+          "file": "app/lib/src/updater.dart",
+          "contains": "const String updateStateKey = 'app.update_state';"
+        }
+      ]
+    },
+    {
+      "id": "android.application_id",
+      "platforms": [
+        "android"
+      ],
+      "what": "Android package name: another one installs as a separate app with an empty data folder and store.",
+      "value": "uk.btlabs.btwallet",
+      "probes": [
+        {
+          "file": "app/android/app/build.gradle.kts",
+          "contains": "applicationId = \"uk.btlabs.btwallet\""
+        }
+      ]
+    },
+    {
+      "id": "android.signing_certificate",
+      "platforms": [
+        "android"
+      ],
+      "what": "The release signing certificate (SHA-256): Android refuses an update signed with another key. The key itself is outside every repository.",
+      "value": "59e4c290f3922d8e7d3b189eb98e7002dc50754c52d612ea91e82386390ec0aa",
+      "probes": [
+        {
+          "file": "tools/releases/build.py",
+          "contains": "ANDROID_CERT_SHA256 = '59e4c290f3922d8e7d3b189eb98e7002dc50754c52d612ea91e82386390ec0aa'"
+        }
+      ]
+    },
+    {
+      "id": "windows.installer_identity",
+      "platforms": [
+        "windows"
+      ],
+      "what": "Inno Setup identity: AppId (a new GUID installs beside the old version), the per-user install folder, the exe name the uninstaller, the shortcuts and the updater find, and the single-instance mutexes Setup waits on.",
+      "value": "AppId {8810835E-6EE5-4989-AE20-C0D60E23800E}; %USERPROFILE%\\Apps\\EpicWallet\\btwallet.exe (epic_wallet.exe up to 26.10.24, taken out by Setup on update); shortcuts BT Wallet (Epic Cash Desktop up to 26.10.24); mutex Local\\uk.btlabs.epiccash.desktop.single (+ Local\\com.blacktyger.EpicWallet.single)",
+      "probes": [
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "AppId={{8810835E-6EE5-4989-AE20-C0D60E23800E}"
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "DefaultDirName={%USERPROFILE}\\Apps\\EpicWallet"
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "UninstallDisplayIcon={app}\\{#AppExe}"
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "#define AppExe \"btwallet.exe\""
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "#define OldAppExe \"epic_wallet.exe\""
+        },
+        {
+          "file": "app/windows/CMakeLists.txt",
+          "contains": "set(BINARY_NAME \"btwallet\")"
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "#define AppMutexName \"Local\\uk.btlabs.epiccash.desktop.single\""
+        },
+        {
+          "file": "app/windows/installer/epic_wallet.iss",
+          "contains": "#define OldAppMutexName \"Local\\com.blacktyger.EpicWallet.single\""
+        },
+        {
+          "file": "app/windows/runner/main.cpp",
+          "contains": "constexpr const wchar_t kSingleInstanceMutex[] = L\"Local\\\\uk.btlabs.epiccash.desktop.single\";"
+        }
+      ]
+    },
+    {
+      "id": "linux.binary_name",
+      "platforms": [
+        "linux"
+      ],
+      "what": "The Linux executable name (AppImage and tarball users start it by name; the desktop updater replaces it). 26.10.24 and older: epic_wallet.",
+      "value": "btwallet",
+      "probes": [
+        {
+          "file": "app/linux/CMakeLists.txt",
+          "contains": "set(BINARY_NAME \"btwallet\")"
+        },
+        {
+          "file": "scripts/linux/in-container.sh",
+          "contains": "exec \"$HERE/usr/bin/btwallet\" \"$@\""
+        },
+        {
+          "file": "scripts/linux/in-container.sh",
+          "contains": "Exec=btwallet %u"
+        }
+      ]
+    },
+    {
+      "id": "updates.manifest_urls",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "Where 26.10.24+ apps look for the signed update manifest (update-v2.json). Each installed version keeps reading its own list for good, so these must keep serving; a new source is added, never swapped.",
+      "value": "https://epiccash.btlabs.uk/api/v1/update.json, https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/update-v2.json, https://github.com/BTLabsUK/wallet-for-epic/releases/latest/download/update-v2.json",
+      "probes": [
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "\"https://epiccash.btlabs.uk/api/v1/update.json\","
+        },
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "\"https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/update-v2.json\","
+        },
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "\"https://github.com/BTLabsUK/wallet-for-epic/releases/latest/download/update-v2.json\","
+        }
+      ]
+    },
+    {
+      "id": "updates.download_allow_list",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The prefix a 26.10.24+ app accepts download URLs under (the manifest's file URLs must start with it).",
+      "value": "https://epiccash.btlabs.uk/releases/downloads/",
+      "probes": [
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "downloads = \"https://epiccash.btlabs.uk/releases/downloads/\""
+        }
+      ]
+    },
+    {
+      "id": "updates.legacy_manifests_26_10_23",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "Installs up to 26.10.23 read the old-format update.json at the old addresses compiled into them, and accept downloads only under the old download folder. The publish tool keeps writing it; dropping it strands every such install on its version.",
+      "value": "https://examples.btlabs.uk/epic-cash-wallets/update.json, update.json in the Pages repository (GitLab raw, GitHub Pages); downloads under https://examples.btlabs.uk/epic-cash-wallets/",
+      "probes": [
+        {
+          "file": "tools/publish-update-json.sh",
+          "contains": "dest=\"${UPDATE_DEST:-/srv/examples/epic-cash-wallets/update.json}\""
+        },
+        {
+          "file": "tools/publish-update-json.sh",
+          "contains": "url=\"${UPDATE_URL:-https://examples.btlabs.uk/epic-cash-wallets/update.json}\""
+        },
+        {
+          "file": "tools/publish-update-json.sh",
+          "contains": "cp \"$file\" \"$site/update.json\""
+        },
+        {
+          "file": "tools/publish-update-json.sh",
+          "contains": "cp \"$file2\" \"$site/update-v2.json\""
+        }
+      ]
+    },
+    {
+      "id": "updates.manifest_format_and_keys",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "The manifest's signed type and the BT Labs signing keys every installed app trusts (rank 1 signs, rank 2 retires it). A manifest typed otherwise or signed by another key is refused by every install.",
+      "value": "application/vnd.btlabs.wallet-for-epic.update+json; keyids 3eb30c1e66220525 (rank 1), f261b50cdc4dae34 (rank 2)",
+      "probes": [
+        {
+          "file": "app/lib/src/btlabs_public.dart",
+          "contains": "const walletUpdateType = 'application/vnd.btlabs.wallet-for-epic.update+json';"
+        },
+        {
+          "file": "app/lib/src/btlabs_keys.dart",
+          "contains": "\"keyid\": \"3eb30c1e66220525\","
+        },
+        {
+          "file": "app/lib/src/btlabs_keys.dart",
+          "contains": "\"public_key\": \"9ut79o6FipDX7zYEcWfDyAXoRNuEKnlvtEHpG4wRW08=\","
+        },
+        {
+          "file": "app/lib/src/btlabs_keys.dart",
+          "contains": "\"keyid\": \"f261b50cdc4dae34\","
+        },
+        {
+          "file": "app/lib/src/btlabs_keys.dart",
+          "contains": "\"public_key\": \"Cs7+MOuq5fpDA3kVBu6IWP4Ba81XuUngh5epKA3ER2o=\","
+        }
+      ]
+    }
+  ],
+  "not_frozen": [
+    {
+      "id": "macos.bundle_id",
+      "platforms": [
+        "macos"
+      ],
+      "value": "see app/macos/Runner/Configs/AppInfo.xcconfig",
+      "note": "Not frozen until the first signed Apple release (bundle ids are now uk.btlabs.btwallet.macos / uk.btlabs.btwallet.ios and the macOS app is BT Wallet.app, set 2026-11-02 before any App ID was registered; 26.10.24 shipped an ad-hoc Epic Cash Desktop.app, uk.btlabs.epiccash.desktop, which the next macOS release must prove it updates: tools/apple-release.md, Moving from Epic Cash Desktop.app). Freeze it then: bundle id, keychain service, data folder (<home>/.epic_cash_desktop, shared with the desktop item), Team ID."
+    },
+    {
+      "id": "ios.bundle_id",
+      "platforms": [
+        "ios"
+      ],
+      "value": "see app/ios/Runner.xcodeproj (PRODUCT_BUNDLE_IDENTIFIER)",
+      "note": "Not frozen until the first signed Apple release. Freeze it then: bundle id, keychain access group, App Store id."
+    },
+    {
+      "id": "ios.macos.keychain",
+      "platforms": [
+        "macos",
+        "ios"
+      ],
+      "value": "flutter_secure_storage, first_unlock_this_device, login keychain on macOS",
+      "note": "Not frozen until the first signed Apple release: the keychain entries follow the bundle id and Team ID."
+    }
+  ],
+  "changes": [
+    {
+      "date": "2026-10-30",
+      "items_sha256": "1ef862497a47e6c150f7a6731e70c91d58ab62f4056d6e3105a681654d1c6f5f",
+      "change": "First contract, from main 2221aa17, checked against 26.10.23 (v26.10.23), the last release before 26.10.24 renamed wallets/<chain> to wallet with no migration, and against b1c52350 (26.10.24-r2), which put the 26.10.23 names back.",
+      "migration": "None needed: every item is what 26.10.23 and 26.10.24-r2 already use. Store-to-settings.toml (26.10.23 kept servers in the store) is the import in all.settings_import_26_10_23. The 26.10.24 stray <data>/wallet folder is left alone and never read.",
+      "migration_test": "app/test/install_upgrade_test.dart",
+      "approved_by": "the owner, 2026-10-30 (install guard approved)"
+    },
+    {
+      "date": "2026-10-30",
+      "items_sha256": "86c97972dab3fe9306f68221fdd0dc0a9fe343857d026f348d2d3cf63356289d",
+      "change": "updates.manifest_urls: the third source, https://btlabs-epic.github.io/update-v2.json (GitHub Pages of the BTLabs-EPIC organisation, dead since GitHub flagged that account), becomes https://github.com/BTLabsUK/wallet-for-epic/releases/latest/download/update-v2.json, the GitHub Release mirror of the new BTLabsUK organisation. The other two sources are unchanged.",
+      "migration": "None needed: app-config.toml ships read-only with each build, so installed apps keep their own list (BT Labs' server first, then the GitLab copy) and update exactly as before; only builds from this commit read the new source. Its answer is checked with the same keys and anti-rollback serial as every source, and a 404 (no GitHub Release yet) counts as no information, like the dead address did.",
+      "migration_test": "app/test/settings_file/host_settings_test.dart",
+      "approved_by": "the owner, 2026-10-30 (this URL change, in the GitHub mirror job)"
+    },
+    {
+      "date": "2026-11-01",
+      "items_sha256": "29338477e6ca919131b5563c18741f4e4369fc40cd4df024ecb1f3cdab9c2017",
+      "change": "desktop.lan_nodes_file becomes all.lan_nodes_file: the plain-http agreements for tailnet (CGNAT, 100.64/10) nodes move from <data>/lan_nodes.json into settings.toml's [node] plain_http, next to the node list, so hosts live only in settings.toml (docs/settings-file.md). The phone wrote the same file in its app folder, so Android is listed too.",
+      "migration": "Once at start, after the data folder is settled and settings.toml is open (importLanNodesFile in openAppSettings): each node of the Node list that lan_nodes.json agreed for (matched by host:port, 80 when none) joins [node] plain_http through the settings writer (comments, unknown keys and order kept; tmp file and rename); agreements for nodes no longer in the list are dropped. The store mark app.lanNodesMoved is written only after the file holds them; a rerun after a crash adds nothing the file has. lan_nodes.json is left as it was and never written again, so a rollback to 26.10.25 still finds it; its reader can be taken out one release after this ships. Installs without the file keep the first-run rule: tailnet nodes already in the list count as agreed when first used.",
+      "migration_test": "app/test/install_upgrade_test.dart",
+      "approved_by": "the owner, 2026-11-01 (explicit yes to this install-contract change, lan-nodes-merge job)"
+    },
+    {
+      "date": "2026-11-01",
+      "items_sha256": "884f14f37cb73cf420d161241c13b3a2090b10ffa744636b0bba0ceb6d0cd366",
+      "change": "Wallet records encrypted at rest. New item all.wallet_db_files: LEPIC's database moves from the plain <wallet folder>/lepic/wallet.sqlite3 to the encrypted wallet.enc.sqlite3 (SQLite3 Multiple Ciphers, ChaCha20-Poly1305, key from the seed) with its key check wallet.enc.sqlite3.check; the plain database is renamed wallet.sqlite3.pre-encryption, so an older build never resumes from a stale database (output keys the new build already used). all.wallet_meta_file and all.contacts_file gain the sealed files beside them (wfe_meta.sealed; contacts.sealed, contacts.keys/<walletId>.key, contacts.lock); wfe_meta.json and contacts.json stay where they are.",
+      "migration": "At the first unlock, under LEPIC's directory lock: the plain database is opened read-only (its schema never migrated before the switch), copied with its WAL into wallet.enc.sqlite3.tmp under the store key, checked (quick_check, user_version, row count of every table), the key check written, then tmp renamed to wallet.enc.sqlite3 (the switch), the plain file renamed wallet.sqlite3.pre-encryption and kept one release. Before the switch nothing outside tmp changes and a crash restarts the copy from scratch; after it a plain file beside a matching record only finishes the rename. A copy that fails (disk full) keeps the session on the plain file and tries again at the next open. Then the app seals wfe_meta.json into wfe_meta.sealed and contacts.json into contacts.sealed (each tmp, flushed, read back and opened, renamed), recording the plain file's size and hash; the plain files are left as they were, so a rollback to 26.10.24-r2 keeps notes and the address book, and a plain file an older build changed since is merged back in (adding only). After a rollback the older build's new plain database is set aside as wallet.sqlite3.after-rollback-<unix> and a restore scan runs. The shared book is used by one app process at a time (contacts.lock); a second one waits, then leaves it closed.",
+      "migration_test": "app/test/store_encryption_upgrade_test.dart",
+      "approved_by": "the owner, 2026-11-01 (explicit yes to this install-contract record: database renamed, app files kept)"
+    },
+    {
+      "date": "2026-11-02",
+      "items_sha256": "61164ef22282090f719779cda6a8acd89e377e7b8f32ed253b9154d0c1d524b8",
+      "change": "android.application_id: uk.btlabs.epiccash.mobile becomes uk.btlabs.btwallet from 26.10.25, so BT Wallet is a new Android app (namespace and Kotlin package follow). The signing certificate stays the same.",
+      "migration": "None, by decision: another package is another app with its own empty data folder and store, so nothing moves. The new app installs beside the old one; the user restores the wallet there from the recovery phrase or a .wfeh backup and then removes the old app. Installs under the old id get no update: update-v2.json names uk.btlabs.btwallet, so the automatic check stays quiet and a check by hand says \"The update information is for another app.\"; nothing is downloaded or installed. Update trust (G4) installs the candidate beside the previous app and restores the test wallet there.",
+      "migration_test": "app/test/vault_updater_test.dart",
+      "approved_by": "the owner, 2026-11-02 (\"update android, next build (25) will be as new app ... you have my yes for it\")"
+    },
+    {
+      "date": "2026-11-02",
+      "items_sha256": "54a7db4216af602e6174d8b4a6cf5d060dbbb84ef833bd54336643463fffb4a7",
+      "change": "windows.installer_identity: the Windows exe becomes btwallet.exe (was epic_wallet.exe) and the installer, its shortcuts, the Apps & features entry and the version resource say BT Wallet (were Epic Cash Desktop). The AppId, the install folder %USERPROFILE%\\Apps\\EpicWallet, the mutexes, the secure-storage prefix and the data folder stay.",
+      "migration": "No data moves: the data folder, the secret store and settings do not depend on the exe name or ProductName. Setup installs over the same AppId and folder; 26.10.24's app starts it with /SILENT /NORESTART /UPDATEFROMAPP=1 and quits, Setup waits for the same mutex, copies every file with btwallet.exe last, then (ssPostInstall, after the files and the new BT Wallet shortcuts are in) repoints taskbar pins from epic_wallet.exe to btwallet.exe and deletes {app}\\epic_wallet.exe and the Epic Cash Desktop shortcuts, and opens btwallet.exe. A Setup stopped part way leaves the old exe and shortcuts, and when started by the app reopens whichever exe is there. The uninstall entry keeps its key; DisplayName and DisplayIcon are rewritten. A rollback by installing 26.10.24 again brings epic_wallet.exe back beside btwallet.exe in the same folder.",
+      "migration_test": "app/test/desktop/desk_update_test.dart",
+      "approved_by": "the owner, 2026-11-02 (\"i dont mind path but epic_wallet.exe is bad, we need btwallet.exe\")"
+    },
+    {
+      "date": "2026-11-02",
+      "items_sha256": "4d28cc53838b15df3ceada6b6357f0fd8ca6ef55dede23cbbb93a51feafd17fe",
+      "change": "linux.binary_name: the Linux executable epic_wallet becomes btwallet (BINARY_NAME in app/linux/CMakeLists.txt), with the AppImage's AppRun and its .desktop entry (Exec=btwallet %u); the probes now cover those two lines too. The application id uk.btlabs.epiccash.desktop, the data folder <home>/.epic_cash_desktop and the keyring entry (named after the application id) stay as they are.",
+      "migration": "None needed: nothing on disk is named after the executable. The data folder is fixed by name (data_folder_io.dart), the keyring label and account come from APPLICATION_ID, and the single-instance lock is the GApplication id. A 26.10.24 AppImage updating itself replaces the whole AppImage file at $APPIMAGE and starts that file again (AppImageApplier), so the inner name never comes into it; the new AppRun starts usr/bin/btwallet. Desktop integrators (appimaged, AppImageLauncher, Gear Lever) rewrite Exec to the AppImage path when they install the .desktop entry. Release proof: G4 Linux update-trust from the published 26.10.24 AppImage to a build of this commit.",
+      "migration_test": "tools/rellib/drivers/trust-linux.sh",
+      "approved_by": "the owner, 2026-11-02 (explicit yes to renaming the Linux binary to btwallet: \"yes, Linux too\")"
+    }
+  ]
+}

@@ -7,11 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
 import '../../data/api.dart' show DeskWalletApi;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
 import '../../../network_gate.dart' show NetBlock;
+import '../../../l10n.dart' show localInt;
+import '../../../start_month.dart' show startMonthRecent;
 import '../../widgets/kit.dart';
 import '../wallet/restore_scan_panel.dart' show RestoreScanProgress;
+import '../../data/settings_registry.dart' show settingsEntry;
+import '../../widgets/more_options.dart' show moreOptionsOpen;
+import 'search/settings_sections.dart' show SetGate, setGateReasons, setJoinReasons, setViewProvider;
+import 'setting_ids.dart';
 import 'settings_frame.dart';
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
 
@@ -42,6 +48,12 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
   bool _deleteUnconfirmed = false;
   _From? _fromChoice;
   DateTime? _fromDate;
+
+  /// The reveal key of the start rows the view or Advanced › Recheck from a height hides.
+  static const _revealKey = 'rescan-start';
+
+  /// The start rows are in use: shown by the view and the switch, or revealed here.
+  bool get _choice => advancedHas(ref, AdvancedFeature.recheckFromHeight) || moreOptionsOpen(ref, _revealKey);
 
   /// Dates map to heights only on mainnet.
   bool get _datesOk => (ref.read(deskProvider).account?.network ?? 'mainnet') == 'mainnet'; // l10n-ok: network id
@@ -99,12 +111,12 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
   /// The start the choice asks for; null for the recent blocks. A height that is not a number of
   /// 1 or more is refused under the field.
   ({BigInt? start, bool ok}) _startHeight(AppLocalizations l) {
-    if (!advancedHas(ref, AdvancedFeature.recheckFromHeight)) return (start: null, ok: true);
+    if (!_choice) return (start: null, ok: true);
     switch (_from) {
       case _From.date:
         final d = _fromDate;
         if (d == null) {
-          setState(() => _heightError = l.deskSetRescanPickDateFirst);
+          setState(() => _heightError = l.restorePickMonthFirst);
           return (start: null, ok: false);
         }
         return (start: mainnetHeightForDate(d), ok: true);
@@ -122,7 +134,7 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
 
   Future<void> _start() async {
     final l = context.l10n;
-    final delete = DeskFeatures.rescanRepair && advancedHas(ref, AdvancedFeature.recheckFromHeight) && _deleteUnconfirmed;
+    final delete = _choice && _deleteUnconfirmed;
     final from = _startHeight(l);
     if (!from.ok) return;
     setState(() {
@@ -192,7 +204,7 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
     final l = context.l10n;
     final log = Container(
       constraints: BoxConstraints(maxHeight: 220.u),
-      decoration: BoxDecoration(color: c.s2, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(Rad.sm)),
+      decoration: c.well,
       child: Semantics(
         label: l.deskSetRescanLog,
         // A scroll view of a column: lines are added at the top, which a lazy list under the
@@ -209,24 +221,29 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
     final percent = _percent;
     // Offline without a local node, or Tor only without Tor: nothing to recheck against.
     final block = ref.watch(deskNodeBlockProvider);
-    final reason = netBlockReason(l, block);
+    final reason = block == NetBlock.killSwitch ? l.recheckOffKill : netBlockReason(l, block);
     // The scan a restore owes runs: its progress here, and no second scan.
     final restore = ref.watch(deskProvider.select((s) => s.status?.restoreScan));
     final restoreRuns = !_running && restore?.state == RestoreScanState.running;
-    final choice = advancedHas(ref, AdvancedFeature.recheckFromHeight);
+    final shown = advancedHas(ref, AdvancedFeature.recheckFromHeight);
+    // Hidden here: what shows the rows, for the ⇕ control and each row's marker.
+    final gate = settingsEntry(SetId.recheckFrom)?.gate ?? SetGate.none;
+    final by = shown ? null : setJoinReasons(l, setGateReasons(l, gate, ref.watch(setViewProvider)));
     return SettingsFrame(
       route: DeskRoute.settingsRescan,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The page title says Recheck balance; the group needs no second heading.
           ESetGroup(
-            title: l.deskSetFrameRescan,
+            revealKey: _revealKey,
+            hidden: !_running && !shown ? _startRows(context, advancedBy: by) : const [],
             rows: [
               if (!_running)
                 ESetRow(
                   text: l.deskSetRescanText,
                   control: ERowControl(child: EButton.primary(label: _end != null || _failure != null ? l.deskSetRescanRecheckAgain : l.deskSetRescanRecheck, icon: EIcons.scan, size: EBtnSize.sm, onPressed: block == NetBlock.none && !restoreRuns ? _start : null)),
-                  below: reason != null || restoreRuns || choice
+                  below: reason != null || restoreRuns
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -236,86 +253,13 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
                               SizedBox(height: Sp.x2),
                               RestoreScanProgress(percent: restore!.percent),
                             ],
-                            if (choice) ...[
-                              SizedBox(height: Sp.x3),
-                              Semantics(header: true, child: Text(l.deskSetRescanStartHeading, style: ts.label)),
-                              SizedBox(height: Sp.x2),
-                              // One choice, as radio buttons are (EChoiceCard is a mutually exclusive group).
-                              for (final (from, title, hint) in [
-                                if (_datesOk) (_From.date, l.deskSetRescanFromDate, null),
-                                (_From.height, l.deskSetRescanFromHeight, null),
-                                (_From.wholeChain, l.deskSetRescanWholeChain, l.deskSetRescanWholeChainHint),
-                              ]) ...[
-                                EChoiceCard(
-                                  key: ValueKey('rescan-from-${from.name}'),
-                                  title: title,
-                                  description: hint,
-                                  selected: _from == from,
-                                  onTap: () => setState(() {
-                                    _from = from;
-                                    _heightError = null;
-                                  }),
-                                ),
-                                if (from == _From.date && _from == _From.date)
-                                  Padding(
-                                    padding: EdgeInsets.only(top: Sp.x2, left: Sp.x4),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        EStartDate(
-                                          date: _fromDate,
-                                          label: l.deskSetRescanPickDate,
-                                          onChanged: (d) => setState(() {
-                                            _fromDate = d;
-                                            _heightError = null;
-                                          }),
-                                        ),
-                                        if (_heightError != null) ...[SizedBox(height: Sp.x1), Text(_heightError!, style: ts.small.copyWith(color: c.risk))],
-                                      ],
-                                    ),
-                                  ),
-                                if (from == _From.height && _from == _From.height)
-                                  Padding(
-                                    padding: EdgeInsets.only(top: Sp.x2, left: Sp.x4),
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(maxWidth: 240.u),
-                                      child: EField(
-                                        label: l.deskOnbRestoreFromLabel,
-                                        error: _heightError,
-                                        child: EInput(
-                                          key: const ValueKey('rescan-height'),
-                                          controller: _height,
-                                          mono: true,
-                                          autofocus: true,
-                                          semanticLabel: l.deskOnbRestoreFromLabel,
-                                          keyboardType: TextInputType.number,
-                                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                          invalid: _heightError != null,
-                                          onChanged: (_) => setState(() => _heightError = null),
-                                          onSubmitted: (_) => _start(),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                SizedBox(height: Sp.x2),
-                              ],
-                              SizedBox(height: Sp.x2),
-                            ],
-                            if (DeskFeatures.rescanRepair && choice) ...[
-                            ECheckbox(value: _deleteUnconfirmed, onChanged: (v) => setState(() => _deleteUnconfirmed = v), label: l.deskSetRescanDeleteUnconfirmed),
-                            Padding(
-                              padding: EdgeInsets.only(left: Sp.x8),
-                              child: Text(
-                                l.deskSetRescanDeleteHint,
-                                style: ts.caption,
-                              ),
-                            ),
-                            ],
                           ],
                         )
                       : null,
-                )
-              else
+                ),
+              // Where to start, then its month or block, aligned with the other rows (item 6).
+              if (!_running && shown) ..._startRows(context),
+              if (_running)
                 ESetRow(
                   text: l.deskSetRescanScanning,
                   stacked: true,
@@ -335,8 +279,7 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
                               ),
                             ),
                           ),
-                          if (DeskFeatures.stopScan)
-                            ERowControl(child: EButton(label: l.deskSetLnodeStop, icon: EIcons.stop, size: EBtnSize.sm, busy: _stopping, onPressed: _stopping || !_live ? null : _stop)),
+                          ERowControl(child: EButton(label: l.deskSetLnodeStop, icon: EIcons.stop, size: EBtnSize.sm, busy: _stopping, onPressed: _stopping || !_live ? null : _stop)),
                         ],
                       ),
                       SizedBox(height: Sp.x3),
@@ -357,6 +300,101 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
         ],
       ),
     );
+  }
+
+  /// The rows of Advanced › Recheck from a height: Where to start, the month or block it
+  /// needs, and Delete unconfirmed, each a Settings row with its control in the control column.
+  List<Widget> _startRows(BuildContext context, {String? advancedBy}) {
+    final l = context.l10n;
+    final c = context.dc;
+    final ts = context.ts;
+    final month = _fromDate == null ? null : StartMonth.of(_fromDate!);
+    final error = _heightError == null ? null : Text(_heightError!, key: const ValueKey('rescan-start-error'), style: ts.small.copyWith(color: c.risk));
+    return [
+      ESetRow(
+        anchor: SetId.recheckFrom,
+        advancedBy: advancedBy,
+        title: l.deskSetRescanStartHeading,
+        text: _from == _From.wholeChain ? l.deskSetRescanWholeChainHint : null,
+        // Every choice whole (no truncated words): at least the wide control, wider when the
+        // language needs it, under the title when the row has no room (as Appearance › Theme).
+        wrap: true,
+        control: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: Ctl.rowWide),
+          child: IntrinsicWidth(
+          child: ESegmented<_From>(
+            key: const ValueKey('rescan-from'),
+            stretch: true,
+            segments: [
+              if (_datesOk) ESegment(_From.date, l.restoreStartByMonth),
+              ESegment(_From.height, l.restoreStartByHeight),
+              ESegment(_From.wholeChain, l.deskSetRescanByWholeChain),
+            ],
+            value: _from,
+            onChanged: (from) => setState(() {
+              _from = from;
+              _heightError = null;
+            }),
+          ),
+          ),
+        ),
+      ),
+      if (_from == _From.date)
+        ESetRow(
+          anchor: SetId.recheckMonth,
+          advancedBy: advancedBy,
+          title: l.deskSetRowRecheckMonth,
+          text: month == null ? null : l.restoreMonthStart(localInt(l, month.height)),
+          control: ERowControl(
+            child: EStartMonthField(
+              month: month,
+              invalid: _heightError != null,
+              semanticLabel: l.deskSetRowRecheckMonth,
+              onChanged: (m) => setState(() {
+                _fromDate = m.firstDay;
+                _heightError = null;
+              }),
+            ),
+          ),
+          below: error != null || (month != null && startMonthRecent(month, DateTime.now()))
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [?error, if (error == null) const EStartMonthRecent(key: EStartDate.recentKey)])
+              : null,
+        ),
+      if (_from == _From.height)
+        ESetRow(
+          anchor: SetId.recheckHeight,
+          advancedBy: advancedBy,
+          title: l.deskSetRowRecheckHeight,
+          control: ERowControl(
+            child: EInput(
+              key: const ValueKey('rescan-height'),
+              controller: _height,
+              mono: true,
+              autofocus: true,
+              size: EBtnSize.sm,
+              semanticLabel: l.deskSetRowRecheckHeight,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              invalid: _heightError != null,
+              onChanged: (_) => setState(() => _heightError = null),
+              onSubmitted: (_) => _start(),
+            ),
+          ),
+          below: error,
+        ),
+      ESetRow(
+        anchor: SetId.recheckDrop,
+        advancedBy: advancedBy,
+        title: l.deskSetRescanDeleteUnconfirmed,
+        hint: l.deskSetRescanDeleteHint,
+        control: ESwitch(
+          key: const ValueKey('rescan-delete-unconfirmed'),
+          value: _deleteUnconfirmed,
+          semanticLabel: l.deskSetRescanDeleteUnconfirmed,
+          onChanged: (v) => setState(() => _deleteUnconfirmed = v),
+        ),
+      ),
+    ];
   }
 
   /// The Delete unconfirmed outcome. The core counts outputs, not transactions (a send has

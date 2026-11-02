@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../demo_fixtures.dart';
+import '../../../levels/level_providers.dart' show walletLevelProvider;
+import '../../../levels/wallet_level.dart';
+import '../../data/desk_levels.dart' show deskLevelControlProvider;
 import '../../data/mock_hosts.dart';
+import 'dart:async' show unawaited;
 import 'dart:io' show File;
 
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerUpEvent;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../desk_l10n.dart';
 
 import '../../app/app_dialogs.dart';
 import '../../app/shots.dart';
@@ -26,13 +35,19 @@ import 'settings_phrase.dart';
 import 'settings_privacy.dart' show PrivacyDemo;
 import 'settings_http.dart' show InternetGuide, InternetGuideChoice;
 import 'settings_receiving.dart';
+import '../transfer/finalize_screen.dart' show FinalizeArgs;
+import '../transfer/finished_payment.dart' show showPostFinished;
+import '../transfer/send_screen.dart' show SendArgs;
+import '../../../wallet_service.dart' show FakeWalletSession;
 import '../../../help/help_content.dart' show HelpAnchor, HelpId;
 import 'help_pairing.dart' show HelpAt;
+import 'settings_about.dart' show AboutDemo;
 import 'settings_help.dart' show HelpDemo;
-import 'settings_account.dart' show AccountDemo;
+import 'settings_security.dart' show SecurityDemo;
 import 'settings_rescan.dart';
+import 'search/search_slot.dart' show settingsQueryProvider;
+import '../../widgets/more_options.dart' show moreOptionsRevealProvider;
 import '../wallet/tx_detail.dart' show txMoreDemoProvider;
-import '../transfer/send_code.dart' show showExperimentalOffDialog;
 import '../../../advanced.dart';
 import '../../../payment_prefs.dart';
 import '../../../settings_file/host_settings.dart' show appConfig;
@@ -64,19 +79,26 @@ Future<void> showLocalNode(ProviderContainer c, LocalNodeState state, FallbackCo
 
 /// An update to [phase] for the tour: the next version, from the download folder.
 void _update(ProviderContainer c, DeskUpdatePhase phase, {bool inApp = true}) {
-  const v = '26.10.19';
+  final v = demoUpdateVersion;
   c.read(deskUpdateProvider.notifier).showDemo(DeskUpdateState(
     phase,
     version: v,
     page: deskReleasesUrl,
     checkedAt: DateTime.now(),
-    file: inApp ? WalletDesktopFile(url: Uri.parse('${walletUpdateDownloads ?? ''}EpicCashDesktop-$v-x86_64.AppImage'), sha256: '0' * 64, size: 1) : null,
-    download: phase == DeskUpdatePhase.ready ? File('EpicCashDesktop-$v-x86_64.AppImage') : null,
+    file: inApp ? WalletDesktopFile(url: Uri.parse('${walletUpdateDownloads ?? ''}bt-wallet-$v-linux-x86_64.AppImage'), sha256: '0' * 64, size: 1) : null,
+    download: phase == DeskUpdatePhase.ready ? File('bt-wallet-$v-linux-x86_64.AppImage') : null,
   ));
 }
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
+/// Shows the screen at [level] (the tour's wallet stands on its own, so the pick is its own).
+/// The level's first build settles the store first: a pick before that is overwritten by it.
+Future<void> Function(ProviderContainer) _level(WalletLevel level) => (c) async {
+  await c.read(walletLevelProvider.future);
+  await c.read(deskLevelControlProvider).setLevel(level);
+};
+
 final List<DeskShot> settingsShots = [
   const DeskShot(id: '20-node', title: 'Settings › Node: the node card', route: DeskRoute.settingsNode),
   const DeskShot(id: '20b-node-behind', title: 'Node card, behind', route: DeskRoute.settingsNode, arg: NodeDemo.behind),
@@ -106,10 +128,10 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '22d-node-pick-failed', title: 'Node pick failed', route: DeskRoute.settingsNode, arg: NodeDemo.pickFailed),
   for (final (id, title, state, consent) in [
     ('21-local-starting', 'Local node, starting', mockLocalNode(LocalNodePhase.starting), FallbackConsent.accepted),
-    ('21-local-syncing', 'Local node, syncing headers with the fallback', mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: 3764975, eta: const Duration(hours: 3)), FallbackConsent.accepted),
+    ('21-local-syncing', 'Local node, syncing headers with the fallback', mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: demoTip, eta: const Duration(hours: 3)), FallbackConsent.accepted),
     ('21-local-syncing-download', 'Local node, chain state download', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.chainStateDownload, overall: 0.46, done: 1900000000, total: 4100000000, eta: const Duration(minutes: 40)), FallbackConsent.accepted),
-    ('21-local-syncing-kernels', 'Local node, checking kernels', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.chainStateKernels, overall: 0.7, done: 2100000, total: 3400000), FallbackConsent.accepted),
-    ('21-local-syncing-nofallback', 'Local node, syncing without the fallback', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.blocks, overall: 0.96, done: 3702100, total: 3764975, eta: const Duration(minutes: 12)), FallbackConsent.declined),
+    ('21-local-syncing-kernels', 'Local node, checking kernels', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.chainStateKernels, overall: 0.7, done: 2100000, total: demoTip), FallbackConsent.accepted),
+    ('21-local-syncing-nofallback', 'Local node, syncing without the fallback', mockLocalNode(LocalNodePhase.syncing, stage: SyncStage.blocks, overall: 0.96, done: 3702100, total: demoTip, eta: const Duration(minutes: 12)), FallbackConsent.declined),
     ('21-local-synced', 'Local node, synced', mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
     ('21-local-stalled', 'Local node, stalled', mockLocalNode(LocalNodePhase.error, stalled: true), FallbackConsent.accepted),
     ('21-local-failed-port', 'Local node, port in use', mockLocalNode(LocalNodePhase.error, failure: NodeFailure.portInUse), FallbackConsent.accepted),
@@ -121,6 +143,15 @@ final List<DeskShot> settingsShots = [
   ])
     DeskShot(id: id, title: title, route: DeskRoute.settingsNode, arg: NodeDemo.builtin, prepare: (c, _) => showLocalNode(c, state, consent)),
   DeskShot(id: '21-local-synced-2474', title: 'Local node, synced, 2474x1338', route: DeskRoute.settingsNode, arg: NodeDemo.builtin, width: 2474, height: 1338, prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted)),
+  // The Ports row's info popover with its "More in Help" link.
+  DeskShot(
+    id: '21-local-ports-hint',
+    title: 'Local node, the Ports info popover with its Help link',
+    route: DeskRoute.settingsNode,
+    arg: NodeDemo.builtin,
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.synced), FallbackConsent.accepted),
+    dialog: (c) => openInfoHint(c, title: (l) => l.deskOnbNodePortsWhy),
+  ),
   DeskShot(
     id: '21-local-peers',
     title: 'Local node, Peers tab',
@@ -133,7 +164,7 @@ final List<DeskShot> settingsShots = [
     title: 'Use the public node until synced?',
     route: DeskRoute.settingsNode,
     arg: NodeDemo.builtin,
-    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: 3764975), FallbackConsent.unasked),
+    prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.syncing, overall: 0.12, done: 1480200, total: demoTip), FallbackConsent.unasked),
     dialog: (ctx) => showFallbackAskDialog(ctx, host: Uri.parse(mockNodeAt(0)).host),
   ),
   DeskShot(
@@ -170,8 +201,6 @@ final List<DeskShot> settingsShots = [
   ),
   DeskShot(id: '22-node-local-dialog', title: 'Local node: the dialog from Settings', route: DeskRoute.settingsNode, dialog: (c) => showLocalNodeSetupDialog(c)),
   DeskShot(id: '22b-node-local-dialog-ports', title: 'Local node: the dialog with Advanced open (the ports)', route: DeskRoute.settingsNode, dialog: (c) => showLocalNodeSetupDialog(c, portsOpen: true)),
-  DeskShot(id: '22g-dlg-chain-offer', title: 'Existing blockchain data', route: DeskRoute.settingsNode, dialog: showChainOfferDialog),
-  DeskShot(id: '22h-dlg-chain-offer-in-use', title: 'Existing blockchain data, in use', route: DeskRoute.settingsNode, dialog: (c) => showChainOfferDialog(c, inUse: true)),
   DeskShot(
     id: '23-settings-receiving',
     title: 'Settings, transactions',
@@ -202,10 +231,11 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '23i-receiving-http-public', title: 'Receiving, HTTP from the internet', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.httpPublic, height: 1000),
   const DeskShot(id: '23n-transactions-direct-on', title: 'Transactions, Link · HTTP on', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.directOn, height: 1200),
   const DeskShot(id: '23o-transactions-send-options', title: 'Transactions, Send options on', route: DeskRoute.settingsReceiving, arg: ReceivingDemo.sendOptions, height: 1400),
-  const DeskShot(id: '23j-privacy', title: 'Privacy, Tor off', route: DeskRoute.settingsPrivacy),
-  const DeskShot(id: '23k-privacy-tor-starting', title: 'Privacy, Tor starting', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torStarting),
-  const DeskShot(id: '23l-privacy-tor-on', title: 'Privacy, Tor on', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torOn),
-  const DeskShot(id: '23m-privacy-tor-failed', title: 'Privacy, Tor not connected', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torFailed),
+  // Network & privacy: the mode, Tor and the servers on one page, tall enough for all three.
+  const DeskShot(id: '23j-privacy', title: 'Network & privacy, Normal, Tor off', route: DeskRoute.settingsPrivacy, height: 1000),
+  const DeskShot(id: '23k-privacy-tor-starting', title: 'Network & privacy, Tor starting', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torStarting, height: 1000),
+  const DeskShot(id: '23l-privacy-tor-on', title: 'Network & privacy, Tor on', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torOn, height: 1000),
+  const DeskShot(id: '23m-privacy-tor-failed', title: 'Network & privacy, Tor not connected', route: DeskRoute.settingsPrivacy, arg: PrivacyDemo.torFailed, height: 1000),
   DeskShot(
     id: '24-settings-appearance',
     title: 'Settings, appearance',
@@ -214,7 +244,9 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) => resetSettingsDemo(c),
   ),
   const DeskShot(id: '25-settings-account', title: 'Settings, this wallet', route: DeskRoute.settingsAccount),
-  DeskShot(id: '25b-dlg-change-password', title: 'Change password', route: DeskRoute.settingsAccount, dialog: showChangePasswordDialog),
+  const DeskShot(id: '25n-settings-security', title: 'Settings, security', route: DeskRoute.settingsSecurity),
+  DeskShot(id: '25b-dlg-change-password', title: 'Change password', route: DeskRoute.settingsSecurity, dialog: showChangePasswordDialog),
+  DeskShot(id: '25o-dlg-delete-wallet', title: 'Delete wallet', route: DeskRoute.settingsSecurity, dialog: showDeleteWalletDialog),
   DeskShot(
     id: '25c-settings-backup',
     title: 'Settings, this wallet: Backup, never exported',
@@ -222,7 +254,7 @@ final List<DeskShot> settingsShots = [
     height: 1100,
     prepare: (c, _) async => _backup(c, const HistoryBackupState(unbacked: 12, payments: 48, contacts: 6)),
   ),
-  const DeskShot(id: '25m-settings-account-auto-lock', title: 'Settings, this wallet: the auto-lock list, Never last', route: DeskRoute.settingsAccount, arg: AccountDemo.autoLockOpen, height: 1700),
+  const DeskShot(id: '25m-settings-security-auto-lock', title: 'Settings, security: the auto-lock list, Never last', route: DeskRoute.settingsSecurity, arg: SecurityDemo.autoLockOpen, height: 1000),
   const DeskShot(id: '25d-settings-backup-since', title: 'Settings, this wallet: Backup, payments since', route: DeskRoute.settingsAccount, height: 1100),
   const DeskShot(
     id: '25e-settings-backup-busy',
@@ -276,19 +308,34 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportCsvDialog(initial: CsvRange.custom)),
   ),
   const DeskShot(id: '26-settings-wallets', title: 'Settings, all wallets', route: DeskRoute.settingsWallets),
+  const DeskShot(id: '26-settings-wallets-narrow', title: 'Settings, all wallets at 1000x750', route: DeskRoute.settingsWallets, width: 1000, height: 750),
   const DeskShot(id: '27-settings-phrase', title: 'Recovery phrase', route: DeskRoute.settingsPhrase),
   const DeskShot(id: '27b-settings-phrase-shown', title: 'Recovery phrase, shown', route: DeskRoute.settingsPhrase, arg: PhraseDemo.shown),
   const DeskShot(id: '27c-settings-phrase-qr', title: 'Recovery phrase, QR code', route: DeskRoute.settingsPhrase, arg: PhraseDemo.qr),
   const DeskShot(id: '28-settings-rescan', title: 'Recheck balance', route: DeskRoute.settingsRescan),
   const DeskShot(id: '28b-settings-rescan-running', title: 'Recheck balance, running', route: DeskRoute.settingsRescan, arg: RescanDemo.running),
-  const DeskShot(id: '29-settings-about', title: 'About', route: DeskRoute.settingsAbout),
-  DeskShot(id: '29b-settings-about-update', title: 'About: an update to download and install, the download page', route: DeskRoute.settingsAbout, height: 960, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
+  // The check's answer is a demo: the tour asks no update server.
+  DeskShot(
+    id: '29-settings-about',
+    title: 'About, up to date',
+    route: DeskRoute.settingsAbout,
+    prepare: (c, _) async => c.read(deskUpdateProvider.notifier).showDemo(DeskUpdateState(DeskUpdatePhase.latest, checkedAt: DateTime.now().subtract(const Duration(minutes: 2)))),
+  ),
+  const DeskShot(id: '29g-settings-about-licences', title: 'About, Licences unfolded', route: DeskRoute.settingsAbout, arg: AboutDemo.licencesOpen, height: 1000),
+  const DeskShot(id: '26b-settings-files', title: 'Settings › Files & logs', route: DeskRoute.settingsFiles),
+  const DeskShot(id: '26c-settings-donate', title: 'Settings › Donate', route: DeskRoute.settingsDonate),
+  DeskShot(id: '29b-settings-about-update', title: 'About: an update to download and install', route: DeskRoute.settingsAbout, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
   DeskShot(
     id: '29c-settings-about-update-manual',
-    title: "About: an update this copy can't install, the download page",
+    title: "About: an update this copy can't install",
     route: DeskRoute.settingsAbout,
-    height: 960,
     prepare: (c, _) async => _update(c, DeskUpdatePhase.available, inApp: false),
+  ),
+  DeskShot(
+    id: '29f-settings-about-failed',
+    title: 'About: the update check failed',
+    route: DeskRoute.settingsAbout,
+    prepare: (c, _) async => c.read(deskUpdateProvider.notifier).showDemo(DeskUpdateState(DeskUpdatePhase.failed, reason: deskStrings.deskDataUpdStatus(503), checkedAt: DateTime.now())),
   ),
   DeskShot(id: '29d-slot-update', title: 'Sidebar: Update available', route: DeskRoute.overview, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
   DeskShot(
@@ -301,7 +348,7 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '30-settings-help', title: 'Help', route: DeskRoute.settingsHelp, height: 1000),
   const DeskShot(id: '30b-settings-help-search', title: 'Help, search', route: DeskRoute.settingsHelp, arg: 'file'),
   const DeskShot(id: '30d-settings-help-open', title: 'Help, a topic open', route: DeskRoute.settingsHelp, arg: HelpDemo.open),
-  const DeskShot(id: '30e-settings-help-bottom', title: 'Help, the end: Tor and Logs', route: DeskRoute.settingsHelp, arg: HelpDemo.bottom),
+  const DeskShot(id: '30e-settings-help-bottom', title: 'Help, the end: Support and Start again', route: DeskRoute.settingsHelp, arg: HelpDemo.bottom),
   const DeskShot(id: '30f-settings-help-cleanup', title: 'Help › Maintenance: clean up old wallet folders', route: DeskRoute.settingsHelp, arg: HelpAt('maintenance'), height: 1000),
   const DeskShot(id: '30g-settings-help-cancel', title: 'Help › Cancelling a payment, opened at Receiving', route: DeskRoute.settingsHelp, arg: HelpAt.topic(HelpId.cancel, anchor: HelpAnchor.receiving), height: 1000),
   DeskShot(
@@ -312,6 +359,19 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showEDialog<InternetGuideChoice>(c, builder: (_) => InternetGuide(port: appConfig.httpListenPort, isPublic: false)),
   ),
   DeskShot(id: '30c-dlg-report-problem', title: 'Report a problem', route: DeskRoute.settingsHelp, dialog: showReportProblemDialog),
+  // The dialog, then the Include full details info popover over it.
+  DeskShot(
+    id: '30c2-dlg-report-problem-full-details-info',
+    title: 'Report a problem, the Include full details info popover',
+    route: DeskRoute.settingsHelp,
+    dialog: (c) async {
+      unawaited(showReportProblemDialog(c));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!c.mounted) return;
+      // The dialog lives in the navigator's overlay, so the search starts at the root.
+      await openInfoHint(c, title: (l) => l.deskSetReportFullDetails, under: WidgetsBinding.instance.rootElement);
+    },
+  ),
   DeskShot(id: '33-dlg-remove-wallet', title: 'Remove wallet', route: DeskRoute.settingsWallets, dialog: (c) => showRemoveWalletDialog(c, demoOtherWallet)),
   DeskShot(
     id: '33b-dlg-remove-wallet-everything',
@@ -319,7 +379,7 @@ final List<DeskShot> settingsShots = [
     route: DeskRoute.settingsWallets,
     dialog: (c) => showRemoveWalletDialog(c, demoOtherWallet, mode: RemoveMode.everything),
   ),
-  DeskShot(id: '38-dlg-change-password', title: 'Change password', route: DeskRoute.settingsAccount, dialog: showChangePasswordDialog),
+  DeskShot(id: '38-dlg-change-password', title: 'Change password', route: DeskRoute.settingsSecurity, dialog: showChangePasswordDialog),
   DeskShot(id: '39-dlg-node-synced', title: 'Local node synced', route: DeskRoute.overview, dialog: showNodeSyncedDialog),
   DeskShot(id: '40-dlg-first-scan', title: 'Wallet first scan', route: DeskRoute.overview, dialog: (c) => showFirstScanDialog(c)),
   DeskShot(
@@ -352,18 +412,19 @@ final List<DeskShot> settingsShots = [
   // what off leaves: Contacts without Pair, a pairing link that says where to turn it on.
   const DeskShot(id: '43k-advanced-experimental', title: 'Settings › Advanced › Experimental, Pairing and Invoices on', route: DeskRoute.settingsAdvanced, height: 1450),
   const DeskShot(id: '43l-advanced-experimental-off', title: 'Settings › Advanced › Experimental, both off', route: DeskRoute.settingsAdvanced, height: 1450),
-  const DeskShot(id: '43m-contacts-pairing-off', title: 'Contacts with Pairing off: no Pair, no paired marks', route: DeskRoute.contacts),
-  DeskShot(id: '43n-pairing-link-off', title: 'A pairing link with Pairing off', route: DeskRoute.send, dialog: (context) async => showExperimentalOffDialog(context)),
-  // Advanced mode (Settings › Advanced) and what the network modes do to the screens.
+  // Advanced mode (Settings › Advanced; the network mode is on Network & privacy) and what the
+  // network modes do to the screens.
   const DeskShot(id: '43-advanced', title: 'Settings › Advanced, everything off', route: DeskRoute.settingsAdvanced),
-  DeskShot(id: '43b-advanced-tor-only', title: 'Settings, network mode Tor only', route: DeskRoute.settingsAdvanced, prepare: (c, _) => _networkMode(c, NetworkMode.torOnly)),
-  DeskShot(id: '43c-advanced-offline', title: 'Settings › Advanced, Offline', route: DeskRoute.settingsAdvanced, prepare: (c, _) => _networkMode(c, NetworkMode.offline)),
-  DeskShot(id: '43d-overview-offline', title: 'Overview, Offline', route: DeskRoute.overview, prepare: (c, _) => _networkMode(c, NetworkMode.offline)),
+  // Wallet levels: Advanced (its Depth group on top) at Shallow and Deeper.
+  DeskShot(id: '43-advanced-l1', title: 'Settings › Advanced, Shallow', route: DeskRoute.settingsAdvanced, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '43-advanced-l2', title: 'Settings › Advanced, Deeper', route: DeskRoute.settingsAdvanced, before: _level(WalletLevel.casual)),
+  const DeskShot(id: '43-advanced-narrow', title: 'Settings › Advanced at 1000x750', route: DeskRoute.settingsAdvanced, width: 1000, height: 750),
+  DeskShot(id: '43d-overview-offline', title: 'Overview, Offline', route: DeskRoute.overview, prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
   DeskShot(id: '43e-overview-waiting-tor', title: 'Overview, Tor only waiting for Tor', route: DeskRoute.overview, prepare: (c, _) => _networkMode(c, NetworkMode.torOnly)),
-  DeskShot(id: '43f-send-offline', title: 'Send, Offline', route: DeskRoute.send, prepare: (c, _) => _networkMode(c, NetworkMode.offline)),
-  DeskShot(id: '43g-receive-offline', title: 'Receive, Offline', route: DeskRoute.receive, prepare: (c, _) => _networkMode(c, NetworkMode.offline)),
-  DeskShot(id: '43h-privacy-tor-only', title: 'Privacy, the Tor switch locked by Tor only', route: DeskRoute.settingsPrivacy, prepare: (c, _) => _networkMode(c, NetworkMode.torOnly)),
-  DeskShot(id: '43i-privacy-offline', title: 'Privacy, the Tor switch disabled by Offline', route: DeskRoute.settingsPrivacy, prepare: (c, _) => _networkMode(c, NetworkMode.offline)),
+  DeskShot(id: '43f-send-offline', title: 'Send, Offline', route: DeskRoute.send, prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
+  DeskShot(id: '43g-receive-offline', title: 'Receive, Offline', route: DeskRoute.receive, prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
+  DeskShot(id: '43h-privacy-tor-only', title: 'Network & privacy, Tor only: the Tor switch locked on', route: DeskRoute.settingsPrivacy, height: 1000, prepare: (c, _) => _networkMode(c, NetworkMode.torOnly)),
+  DeskShot(id: '43i-privacy-offline', title: 'Network & privacy, Kill switch: the Tor switch off', route: DeskRoute.settingsPrivacy, height: 1000, prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
   DeskShot(
     id: '43j-tx-detail-more',
     title: 'Transaction detail, More opened with Technical details off',
@@ -377,7 +438,111 @@ final List<DeskShot> settingsShots = [
   const DeskShot(id: '43o-advanced-confirmations', title: 'Settings › Advanced › Balance, Confirmations at the default 6', route: DeskRoute.settingsAdvanced, height: 1450),
   DeskShot(id: '43p-advanced-confirmations-3', title: 'Settings › Advanced › Balance, Confirmations set to 3', route: DeskRoute.settingsAdvanced, height: 1450, prepare: (c, _) => _minConfirmations(c, 3)),
   DeskShot(id: '43q-overview-confirmations-3', title: 'Overview counting with 3 confirmations', route: DeskRoute.overview, prepare: (c, _) => _minConfirmations(c, 3)),
+  // Network modes: the section, a mode's info popover, the mark in the title bar, a blocked
+  // note, and the cold-payment screens.
+  const DeskShot(id: '44a-network-section', title: 'Settings › Network & privacy › Network, the four modes', route: DeskRoute.settingsPrivacy, height: 1000),
+  DeskShot(id: '44b2-network-normal-hint', title: 'Settings › Network & privacy, the Normal info popover', route: DeskRoute.settingsPrivacy, height: 1000, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.advModeStandard)),
+  DeskShot(id: '44b3-network-tor-only-hint', title: 'Settings › Network & privacy, the Tor only info popover', route: DeskRoute.settingsPrivacy, height: 1000, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.advModeTorOnly)),
+  DeskShot(id: '44b4-network-node-only-hint', title: 'Settings › Network & privacy, the Node only info popover', route: DeskRoute.settingsPrivacy, height: 1000, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.advModeNodeOnly)),
+  DeskShot(id: '44b-network-kill-switch-hint', title: 'Settings › Network & privacy, the Kill switch info popover', route: DeskRoute.settingsPrivacy, height: 1000, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.advModeKillSwitch)),
+  DeskShot(id: '44c-overview-node-only', title: 'Overview in Node only: the mark, Epicbox and Link off', route: DeskRoute.overview, prepare: (c, _) => _networkMode(c, NetworkMode.nodeOnly)),
+  DeskShot(id: '44d-overview-kill-switch', title: 'Overview in Kill switch: the mark, every service off, the balance last known', route: DeskRoute.overview, prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
+  DeskShot(
+    id: '44e-send-epicbox-node-only',
+    title: 'Send over Epicbox in Node only: the blocked note',
+    route: DeskRoute.send,
+    arg: const SendArgs(recipient: 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.example.org', amount: '1'),
+    prepare: (c, _) => _networkMode(c, NetworkMode.nodeOnly),
+  ),
+  DeskShot(
+    id: '44f-finished-not-posted',
+    title: 'Finalize under Kill switch: Finished, not posted',
+    route: DeskRoute.finalize,
+    arg: FinalizeArgs(finishedTx: _coldTx),
+    prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch),
+  ),
+  DeskShot(
+    id: '44g-post-finished-summary',
+    title: 'Receive › Transaction files › Post a finished payment, the summary',
+    route: DeskRoute.receive,
+    dialog: (ctx) => showPostFinished(ctx, text: FakeWalletSession.fakeFinishedText(5)),
+  ),
+  // The help popover (widgets/popover.dart) open on the Network group's info icon.
+  DeskShot(id: '43r-network-help', title: 'Settings › Network & privacy › Network, the help popover open', route: DeskRoute.settingsPrivacy, dialog: (ctx) => openInfoHint(ctx, title: (l) => l.deskSetAdvNetwork)),
+  // The Settings redesign (26.10.25): search, the hidden rows behind ⇕, the views' nav, the
+  // month picker, Donate without an answer.
+  DeskShot(id: '45a-settings-search-tor', title: 'Settings search: "tor"', route: DeskRoute.settingsAccount, prepare: (c, _) async => c.read(settingsQueryProvider.notifier).set('tor')),
+  DeskShot(id: '45b-settings-search-seed', title: 'Settings search: "seed"', route: DeskRoute.settingsAccount, prepare: (c, _) async => c.read(settingsQueryProvider.notifier).set('seed')),
+  DeskShot(
+    id: '45c-payments-sending-revealed',
+    title: 'Payments in the Deeper view, Sending with its hidden rows shown (⇕)',
+    route: DeskRoute.settingsReceiving,
+    before: _level(WalletLevel.casual),
+    prepare: (c, _) async => c.read(moreOptionsRevealProvider.notifier).open('pay-sending'),
+  ),
+  DeskShot(id: '45d-settings-shallow', title: 'Settings in the Shallow view: the nav', route: DeskRoute.settingsAccount, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(
+    id: '45e-rescan-month-open',
+    title: 'Recheck balance from a month: the month picker open',
+    route: DeskRoute.settingsRescan,
+    prepare: (c, _) async {
+      final s = c.read(deskProvider).settings;
+      await c.read(deskProvider.notifier).saveSettings(s.copyWith(advanced: s.advanced.withFeature(AdvancedFeature.recheckFromHeight, true)));
+    },
+    after: (_, ctx) async => _tap(ctx, EStartMonthField.fieldKey),
+  ),
 ];
+
+/// A tap at the middle of the widget with [key] under [context], as a pointer would make it.
+void _tap(BuildContext context, Key key) {
+  Element? found;
+  void visit(Element e) {
+    if (found != null) return;
+    if (e.widget.key == key) {
+      found = e;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  context.visitChildElements(visit);
+  final box = found?.renderObject as RenderBox?;
+  if (box == null || !box.hasSize) return;
+  final at = box.localToGlobal(box.size.center(Offset.zero));
+  GestureBinding.instance
+    ..handlePointerEvent(PointerDownEvent(position: at))
+    ..handlePointerEvent(PointerUpEvent(position: at));
+}
+
+/// Opens the popover of the [EInfoHint] titled [title] under [root] (the tour's dialog hook).
+Future<void> openInfoHint(BuildContext root, {required String Function(AppLocalizations) title, Element? under}) async {
+  final want = title(root.l10n);
+  EInfoHintState? found;
+  void visit(Element e) {
+    if (found != null) return;
+    // By the popover's title, or by its text for a hint without one (a plain row's).
+    if (e is StatefulElement && e.widget is EInfoHint && ((e.widget as EInfoHint).title == want || (e.widget as EInfoHint).text == want)) {
+      found = e.state as EInfoHintState;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+  (under ?? root as Element).visitChildren(visit);
+  await found?.open();
+}
+
+/// A send finalized under Kill switch, for the Finished, not posted shot.
+final Tx _coldTx = Tx(
+  id: 7,
+  slateId: 'a1f9e8d7c0b64f21',
+  direction: TxDirection.sent,
+  state: TxState.posted,
+  method: TxMethod.file,
+  amount: 12500000000,
+  fee: 8000000,
+  created: DateTime(2026, 10, 30, 7, 12),
+  notPosted: true,
+);
 
 /// Sets the open wallet's minimum confirmations for a shot (the mock starts at the default).
 Future<void> _minConfirmations(ProviderContainer c, int count) => c.read(deskMinConfirmationsSettingProvider.notifier).set(count);

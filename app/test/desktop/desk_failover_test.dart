@@ -52,9 +52,14 @@ class _Wallet extends MockDeskWallet {
     NodeServer(url: _d, label: 'd', health: ServiceHealth.ok),
   ];
 
+  /// Every node [checkNode] asked, in order.
+  final List<String> checked = [];
+
   @override
-  Future<NodeServer> checkNode(String url) async =>
-      NodeServer(url: url, label: url, health: dead.contains(url) ? ServiceHealth.down : ServiceHealth.ok);
+  Future<NodeServer> checkNode(String url) async {
+    checked.add(url);
+    return NodeServer(url: url, label: url, health: dead.contains(url) ? ServiceHealth.down : ServiceHealth.ok);
+  }
 
   @override
   Future<void> useNodeForSession(String url) async {
@@ -71,8 +76,10 @@ class _Wallet extends MockDeskWallet {
 }
 
 class _Harness {
-  _Harness(this._async, {String inUse = _a, Set<String> dead = const {_a}, AdvancedPrefs? prefs, bool tor = false})
-    : wallet = _Wallet(inUse: inUse, dead: dead) {
+  /// [answered]: the node in use answered once before it went down (the 30 s rule); without, it
+  /// never answered since the wallet opened and is left at once.
+  _Harness(this._async, {String inUse = _a, Set<String> dead = const {_a}, AdvancedPrefs? prefs, bool tor = false, bool answered = true})
+    : wallet = _Wallet(inUse: inUse, dead: answered ? const {} : dead) {
     // The failover walks the node list of the settings.
     hostSettings = hostSettings.withValues({
       'node.servers': const [_a, _b, _c, _d],
@@ -86,6 +93,10 @@ class _Harness {
     final s = container.read(deskProvider).settings;
     unawaited(n.saveSettings(s.copyWith(advanced: prefs ?? s.advanced, tor: tor)));
     elapse(Duration.zero);
+    if (answered && dead.isNotEmpty) {
+      wallet.dead.addAll(dead);
+      poll();
+    }
   }
 
   final FakeAsync _async;
@@ -119,6 +130,15 @@ void main() {
     expect(const DeskSettings().advanced.nodeFailover, isTrue);
   });
 
+  test('a node that never answered since the wallet opened: left as soon as it reads down', () {
+    fakeAsync((async) {
+      final h = _Harness(async, answered: false);
+      h.elapse(const Duration(seconds: 1));
+      expect(h.wallet.sessionNodes, [_c]);
+      h.dispose();
+    });
+  });
+
   test('moves after 30 s down, not before, to the next healthy node, for this session only', () {
     fakeAsync((async) {
       final h = _Harness(async);
@@ -149,6 +169,25 @@ void main() {
     });
   });
 
+  test('nothing working: tries again after 30 s, then 1, 2 and 5 minutes; the window coming back starts over', () {
+    fakeAsync((async) {
+      final h = _Harness(async, dead: {_a, _c, _d});
+      int tries() => h.wallet.checked.where((u) => u == _c).length;
+      h.elapse(const Duration(seconds: 31));
+      expect(tries(), 1);
+      for (final (wait, after) in [(30, 2), (60, 3), (120, 4), (300, 5), (300, 6)]) {
+        h.elapse(Duration(seconds: wait - 2));
+        expect(tries(), after - 1, reason: 'before the ${wait}s wait ends');
+        h.elapse(const Duration(seconds: 2));
+        expect(tries(), after, reason: 'after the ${wait}s wait');
+      }
+      h.container.read(deskFailoverWatchProvider.notifier).resumed();
+      h.elapse(const Duration(seconds: 31));
+      expect(tries(), 7);
+      h.dispose();
+    });
+  });
+
   test('a node that answers again in time: no move', () {
     fakeAsync((async) {
       final h = _Harness(async);
@@ -165,7 +204,7 @@ void main() {
     fakeAsync((async) {
       for (final h in [
         _Harness(async, prefs: AdvancedPrefs.none.withNodeFailover(false)),
-        _Harness(async, prefs: AdvancedPrefs.none.withMode(NetworkMode.offline)),
+        _Harness(async, prefs: AdvancedPrefs.none.withMode(NetworkMode.nodeOnly)),
         _Harness(async, inUse: _local, dead: {_local}),
       ]) {
         h.elapse(const Duration(minutes: 2));

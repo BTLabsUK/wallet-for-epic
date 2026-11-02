@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,13 +13,13 @@ import 'src/demo_web_platform.dart';
 import 'src/password_lists.dart';
 import 'src/phone_tor.dart';
 import 'src/relay_directory.dart' show statusSite;
-import 'src/network_gate.dart';
-import 'src/settings.dart' show AppSettingsNotifier;
 import 'src/network.dart' show devChainOf;
 import 'src/providers.dart' show NetworkChoiceNotifier;
+import 'src/btlabs_public_phone.dart' show refreshBtlabsPublicAtStart;
 import 'src/secret_store_api.dart' show SecretStore;
 import 'src/settings_file/settings_providers.dart';
 import 'src/wallet_service.dart' show Chain;
+import 'src/levels/first_start.dart';
 import 'src/net/tor_net.dart';
 import 'src/tor_build.dart';
 import 'src/tor_licence.dart';
@@ -49,6 +49,10 @@ Future<void> main() async {
     };
     await initWalletBackend();
     final store = createSecretStore();
+    // Before the settings open and before any request: a fresh install opens no connection
+    // until its first-start step (the level, Undercover) is answered (levels/first_start.dart).
+    // The web builds have no first-start step.
+    if (!kIsWeb) await holdUntilFirstStart(store);
     // Before anything reads an address: the settings file (docs/settings-file.md). A dev build
     // on a test network reads that network's own file; the web demo its server's.
     await _openSettings(store);
@@ -64,15 +68,15 @@ Future<void> main() async {
     }
     // iOS has no tor: nothing waits for one.
     phoneTorAtLaunch(savedOn: torSavedOn && defaultTargetPlatform != TargetPlatform.iOS);
-    // Before any request too: Offline sends nothing and Tor only nothing direct (network_gate.dart).
-    try {
-      NetGate.set(await AppSettingsNotifier.savedNetworkMode(store).timeout(const Duration(seconds: 5)));
-    } on Object catch (e) {
-      logWarn('net', 'network mode not read: ${e.runtimeType}');
-    }
+    // A wallet whose switch is on opens waiting for tor, so a missing tor bundle blocks.
+    wantTorAtOpen((config) => PhoneTor.wantedAtOpen(store, config));
     // The update check, price and status asked before tor connects wait for it, then go
     // through it.
     if (torBuilt) TorNet.hold = appConfig.torSendWait;
+    // BT Labs' signed btlabs.json, in the background after the network mode and Tor are set:
+    // the donation address from the kept copy at once, then from a fresh read if one verifies.
+    // Held for the first-start step: once it is answered.
+    afterFirstStart(() => unawaited(refreshBtlabsPublicAtStart(store)));
     // Before anything asks the status site: off (`status.enabled`), nothing is asked.
     statusSite.followSettings();
     registerFontLicences();

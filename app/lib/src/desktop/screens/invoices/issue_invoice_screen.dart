@@ -14,7 +14,7 @@ import '../../../models.dart' show PairingRecord, PairingState;
 import '../../../slate_files.dart' show sendFileName;
 import '../../data/history_files.dart';
 import '../../data/invoice_state.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/pairing_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -27,9 +27,6 @@ const String _fileItem = '\u0001file'; // l10n-ok
 /// The keys of the request form's file parts, for tests.
 const Key deskRequestSaveFileKey = ValueKey('desk-request-save-file');
 const Key deskRequestFileDoneKey = ValueKey('desk-request-file-done');
-
-/// Epic's supply cap, in nanoepic: no request asks for more.
-const int _supplyCap = 21000000 * nanoPerEpic;
 
 /// The paired contacts a request can go to: verified, and their card says they pay requests.
 List<PairingRecord> deskRequestPayers(Iterable<PairingRecord> all) => [
@@ -92,16 +89,21 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
 
   String? _amountError() {
     final l = context.l10n;
-    final int? p;
+    if (_amount.text.trim().isEmpty) return l.deskInvIssuerAmountMissing;
+    final int p;
     try {
       p = parseEpicIn(l, _amount.text);
+    } on AmountFormatException catch (e) {
+      // Epic's supply cap is the parser's: no request asks for more.
+      return switch (e.problem) {
+        AmountProblem.malformed => l.deskInvIssuerAmountMissing,
+        AmountProblem.decimals => l.deskInvIssuerAmountDecimals,
+        AmountProblem.tooLarge => l.deskInvIssuerAmountCap,
+      };
     } on LocalizedFormatException catch (e) {
       return e.text(l);
     }
-    if (_amount.text.trim().isEmpty || p == null) return l.deskInvIssuerAmountMissing;
-    if (p == epicTooLong) return l.deskInvIssuerAmountDecimals;
     if (p <= 0) return l.deskInvIssuerAmountZero;
-    if (p > _supplyCap) return l.deskInvIssuerAmountCap;
     return null;
   }
 
@@ -124,7 +126,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     try {
       await ref
           .read(deskInvoicesProvider.notifier)
-          .request(PaymentRequestDraft(pairingId: to, payerName: name, amount: parseEpicIn(l, _amount.text)!, message: _msg));
+          .request(PaymentRequestDraft(pairingId: to, payerName: name, amount: parseEpicIn(l, _amount.text), message: _msg));
       if (!mounted) return;
       showEToast(context, l.reqSent(name), tone: ETone.ok);
       ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, InvoicesTab.issue);
@@ -155,7 +157,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     final l = context.l10n;
     setState(() => _busy = true);
     try {
-      final made = await ref.read(deskInvoicesProvider.notifier).requestFile(parseEpicIn(l, _amount.text)!, _msg);
+      final made = await ref.read(deskInvoicesProvider.notifier).requestFile(parseEpicIn(l, _amount.text), _msg);
       if (!mounted) return;
       setState(() => _made = made);
       await _saveMade(made);
@@ -266,7 +268,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
               mono: true,
               invalid: amountErr != null,
               hint: '0.00',
-              trailing: Padding(padding: EdgeInsets.only(right: Sp.x3), child: Text('EPIC', style: ts.small.copyWith(color: c.dim))),
+              trailing: Padding(padding: EdgeInsets.only(right: Sp.x3), child: Text(epicUnit, style: ts.small.copyWith(color: c.dim))),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               semanticLabel: l.deskInvIssuerAmount,
               onChanged: (_) => setState(() => _failure = null),
@@ -277,7 +279,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
         EField(
           label: l.deskInvIssuerMessage,
           optional: true,
-          help: l.deskInvIssuerMessageCount(bytes, requestMessageMaxBytes),
+          help: l.deskSendMessageCount(bytes, requestMessageMaxBytes),
           error: bytes > requestMessageMaxBytes ? l.deskInvIssuerMessageLong : null,
           child: EInput(controller: _message, maxLines: 3, semanticLabel: l.deskInvIssuerMessage, onChanged: (_) => setState(() {})),
         ),

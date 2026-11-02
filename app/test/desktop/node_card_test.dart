@@ -85,12 +85,12 @@ void main() {
   testWidgets('the words match the rail: Synced, Behind, Synced (old), Not answering', (tester) async {
     await _pump(tester, _card(mockNodeInfo(_url)));
     expect(find.textContaining('Synced', findRichText: true), findsOneWidget);
-    expect(find.text('at tip'), findsOneWidget);
+    expect(find.text('synced'), findsNothing, reason: 'the status line says it once');
     expect(find.text('latest'), findsOneWidget);
     expect(find.text('99.7%'), findsOneWidget);
     expect(find.text('listed as official'), findsOneWidget);
-    expect(find.textContaining('Nodes agree on 3,764,975 · 5 of 6 nodes up · 4 of 4 Epicbox servers up · last block 40 s ago'), findsOneWidget);
-    expect(find.textContaining('status.lab.invalid, checked 14:02 · latency measured from this computer'), findsOneWidget);
+    expect(find.textContaining('Nodes agree on 3,764,975\u00A0· 5 of 6 nodes up\u00A0· 4 of 4 Epicbox servers up\u00A0· last block 40 s ago'), findsOneWidget);
+    expect(find.textContaining('status.lab.invalid, checked 14:02\u00A0· latency measured from this computer'), findsOneWidget);
 
     await _pump(tester, _card(mockNodeInfo(_url, behind: 12, state: NodeHealthState.degraded)));
     expect(find.textContaining('Behind', findRichText: true), findsOneWidget);
@@ -101,8 +101,10 @@ void main() {
 
     await _pump(tester, _card(mockNodeInfo(_url, state: NodeHealthState.down), downSince: DateTime(2026, 10, 22, 14, 2)));
     expect(find.textContaining('Not answering', findRichText: true), findsOneWidget);
-    expect(find.textContaining('since 14:02', findRichText: true), findsOneWidget);
-    expect(find.text('no answer'), findsOneWidget);
+    // The header and one line instead of a row of dashes.
+    expect(find.textContaining('since 14:02', findRichText: true), findsNWidgets(2));
+    expect(find.text('No answer since 14:02'), findsOneWidget);
+    expect(find.text('Height'), findsNothing);
   });
 
   testWidgets('limited info: exactly four facts and the tag; the source line names the last reach', (tester) async {
@@ -150,7 +152,7 @@ void main() {
         onSwitch: (t) => to = t,
       ),
     );
-    expect(find.text('Node not answering.'), findsOneWidget);
+    expect(find.text('Node not answering'), findsOneWidget);
     expect(find.text('Switch to node.lab.invalid, the healthiest other node?'), findsOneWidget);
     await tester.tap(find.text('Switch'));
     expect(to?.url, 'https://node.lab.invalid');
@@ -172,13 +174,14 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    expect(find.text('Node not answering.'), findsOneWidget);
-    // The mock's healthiest node with the lowest latency: the home node (6 ms) is My nodes and comes first.
-    expect(find.text('Switch to 192.168.1.24, the healthiest other node?'), findsOneWidget);
+    expect(find.text('Node not answering'), findsOneWidget);
+    // The healthy node of the Node list (settings.toml) with the lowest latency: the mock's
+    // home node is not in the test list, so it is not offered.
+    expect(find.text('Switch to node.epic.invalid, the healthiest other node?'), findsOneWidget);
     await tester.tap(find.text('Switch'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(seconds: 1));
-    expect(container.read(deskProvider).status?.node.url, 'http://192.168.1.24:3413');
+    expect(container.read(deskProvider).status?.node.url, 'https://node.epic.invalid:3413');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });

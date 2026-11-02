@@ -11,6 +11,9 @@
 /// replacing the one before, so the log never takes more than 2 MB, and the 256 KB a feedback
 /// report attaches always fits, even right after a rotation.
 ///
+/// LEPIC's log ring, which redacts at the source and is what a problem report attaches, is in
+/// its own folder beside it, `logs/ring/` ([logRingFolder], [readLogRing], [clearLogRing]).
+///
 /// `app_log.dart` picks this file off the web. It re-exports `log.dart`.
 library;
 
@@ -20,6 +23,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'data_folder_io.dart' show appDataDirectory;
+import 'last_session_io.dart';
 
 import 'log.dart';
 import 'redact.dart';
@@ -96,7 +100,7 @@ class FileLogSink extends LogSink {
   @override
   void record(LogLevel level, String target, String message) {
     if (!logPasses(level, target)) return;
-    final clean = redact(message);
+    final clean = redact(message, details: AppLog.detailed);
     _mirror(level, target, shortenLogMessage(clean).replaceAll('\n', '\n    '));
     final line = utf8.encode(
       formatLogLine(DateTime.now(), level, target, clean),
@@ -146,8 +150,10 @@ class FileLogSink extends LogSink {
       final older = _readLast(previous, maxBytes - bytes.length + 1);
       bytes = Uint8List.fromList([...older, ...bytes]);
     }
+    // What Detailed logging kept stays for the report to drop or keep ([cleanForReport]).
     return redact(
       utf8.decode(_lastBytes(bytes, maxBytes), allowMalformed: true),
+      details: true,
     );
   }
 
@@ -243,17 +249,91 @@ final class _Logcat {
   }
 }
 
-/// Starts the log file under `<application support>/logs`, with the lines logged so far. A
-/// failure keeps lines in memory, and is itself logged.
+/// LEPIC's log ring's folder inside `logs/`. It holds the ring's files and nothing else.
+const String logRingFolder = 'ring';
+
+/// The ring's files, oldest first (LEPIC's `lepic.0.log` is the newest).
+const List<String> logRingFiles = [
+  'lepic.3.log',
+  'lepic.2.log',
+  'lepic.1.log',
+  'lepic.0.log',
+];
+
+const String _buildName = String.fromEnvironment('FLUTTER_BUILD_NAME');
+
+/// Starts the log file under `<application support>/logs`, with the lines logged so far, and
+/// names `logs/ring/` for LEPIC's log ring ([AppLog.ringDir]). First it checks how the last
+/// session ended and keeps its log if it froze or crashed ([lastSession]). A failure keeps lines
+/// in memory, and is itself logged.
 Future<void> startLogging() async {
   try {
     final support = await appDataDirectory();
-    AppLog.use(
-      FileLogSink.open(
-        Directory('${support.path}${Platform.pathSeparator}logs'),
-      ),
+    final sep = Platform.pathSeparator;
+    AppLog.ringDir = '${support.path}${sep}logs$sep$logRingFolder';
+    // The install contract probes the folder line (all.log_file): keep it as written.
+    final sink = FileLogSink.open(
+      Directory('${support.path}${Platform.pathSeparator}logs'),
     );
+    final logs = sink.dir;
+    // Before this session writes a line: the last one's end is still the file's end.
+    final session = lastSession = LastSession(logs);
+    await session.begin(
+      log: () => sink.tail(lastSessionLogBytes),
+      ring: readLogRing,
+      version: _buildName.isEmpty ? 'dev' : _buildName,
+      watchLifecycle: Platform.isAndroid || Platform.isIOS,
+    );
+    AppLog.use(sink);
   } catch (error) {
     logWarn('log', 'no log file: $error');
+  }
+}
+
+File _ringFile(String dir, String name) =>
+    File('$dir${Platform.pathSeparator}$name');
+
+/// LEPIC's log ring as a report attaches it: its files that hold lines, oldest first, at most
+/// [logRingBytes] together, each from and to a whole line (LEPIC may be writing the newest).
+/// Null where there is no ring ([AppLog.ringDir], the web, tests) or it holds no line yet.
+Future<List<LogRingFile>?> readLogRing() async {
+  final dir = AppLog.ringDir;
+  if (dir == null) return null;
+  final out = <LogRingFile>[];
+  var left = logRingBytes;
+  for (final name in logRingFiles.reversed) {
+    if (left <= 0) break;
+    // One byte more than asked, so a cut inside a line is seen and dropped by _lastBytes.
+    final read = _readLast(_ringFile(dir, name), left + 1);
+    var bytes = _lastBytes(read, left);
+    final end = bytes.lastIndexOf(0x0a);
+    bytes = Uint8List.sublistView(bytes, 0, end + 1);
+    if (bytes.isNotEmpty) {
+      out.insert(0, (name: name, text: utf8.decode(bytes, allowMalformed: true)));
+    }
+    // A file that did not fit whole is the oldest that goes: no gap before the newest lines.
+    left = read.length > left ? 0 : left - bytes.length;
+  }
+  return out.isEmpty ? null : out;
+}
+
+/// Empties LEPIC's log ring with the log ("Clear logs"): the newest file, which LEPIC holds
+/// open and appends to, is emptied in place; the older ones are deleted. Nothing else in the
+/// folder is touched.
+void clearLogRing() {
+  final dir = AppLog.ringDir;
+  if (dir == null) return;
+  for (final name in logRingFiles) {
+    final file = _ringFile(dir, name);
+    try {
+      if (!file.existsSync()) continue;
+      if (name == logRingFiles.last) {
+        file.writeAsBytesSync(const [], flush: true);
+      } else {
+        file.deleteSync();
+      }
+    } on FileSystemException catch (_) {
+      // Held by another program (Windows); LEPIC's next rotation drops it.
+    }
   }
 }

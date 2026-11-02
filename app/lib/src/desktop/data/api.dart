@@ -7,8 +7,11 @@ library;
 import 'dart:typed_data';
 
 import '../../devices/device_model.dart' show DeviceBook;
-import '../../devices/device_service.dart' show DeviceHost;
+import '../../cancel_final.dart' show CancelResult;
+import '../../models.dart' show FinishedPayment, InvoiceEvent, StoreMigrationProgress;
+import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../pairing_api.dart';
+import '../../trust/policy.dart' show PeerCompat;
 
 import 'backup_settings_desk.dart' show DeskBackupSettings;
 import 'http_address.dart';
@@ -41,6 +44,10 @@ abstract interface class DeskWalletApi {
   /// Opens the selected wallet with the password remembered on this computer; false when
   /// none is kept, it expired, or it no longer opens the wallet (then it is forgotten).
   Future<bool> unlockRemembered();
+
+  /// The copy step of a first unlock after the update that encrypts the wallet's records:
+  /// events while [unlock] or [unlockRemembered] copies, none otherwise. Broadcast.
+  Stream<StoreMigrationProgress> get storeMigration;
 
   /// Whether a password is remembered on this computer for the wallet [id].
   Future<bool> isRemembered(String id);
@@ -125,7 +132,7 @@ abstract interface class DeskWalletApi {
   /// with [DeskError.sameWallet] set and makes nothing.
   Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight});
 
-  // Import (only when [DeskFeatures.importWizard]). Old folders are only read.
+  // Import. Old folders are only read.
   /// Looks where older Epic Wallets and the epic program kept wallets, and starts a new import
   /// run (see [cancelImport]). Wallets the app holds already have [OldWallet.sameAs] set.
   Future<List<OldWallet>> findOldWallets();
@@ -164,10 +171,9 @@ abstract interface class DeskWalletApi {
   Future<List<EpicboxServer>> epicboxes();
   Future<DeskSettings> settings();
   Future<String> epicboxAddress();
-  /// The address senders use for the running HTTP listener: `http://127.0.0.1:<port>` when
-  /// Local only, `http://<the router's public IP>:<port>` when From the internet ([httpReach];
-  /// the LAN address when the public IP cannot be found); empty while it is off. Only when
-  /// [DeskFeatures.httpDirect].
+  /// The running HTTP listener's local address, `http://127.0.0.1:<port>`, Local only and
+  /// From the internet alike (0.0.0.0 answers on this computer too); empty while it is off.
+  /// The public address is [httpReach]'s [HttpReach.publicAddress], never the LAN address.
   Future<String> httpAddress();
   /// From the internet with the listener on: the public IP, the LAN address and whether the
   /// internet reaches the port, asked over HTTPS and kept 2 minutes, or asked again on
@@ -235,6 +241,16 @@ abstract interface class DeskWalletApi {
   /// Throws a [DeskError] when the node refuses it again.
   Future<void> repostTx(int id);
 
+  /// The finished payment [id] (finalized, not posted: [Tx.notPosted] in Kill switch) as text
+  /// to post from a device that is online (a file's or a QR's contents).
+  Future<String> finishedPayment(int id);
+
+  /// Reads a finished payment's [text] without posting it. Throws a [DeskError] when it is not one.
+  Future<FinishedPayment> inspectFinished(String text);
+
+  /// Posts the finished payment [text] through the node in use; Kill switch refuses it.
+  Future<void> postFinished(String text);
+
   /// Sends the undelivered send [id] again over its method ([Tx.undelivered]): to the same
   /// Epicbox address, URL or onion. Throws a [DeskError] when it fails again.
   Future<void> resendTx(int id);
@@ -265,7 +281,10 @@ abstract interface class DeskWalletApi {
 
   /// Finalizes and posts the answer [text] pasted into Send, as [finalizeFile] does a file.
   Future<Tx> finalizeText(String text);
-  Future<void> cancelTx(int id);
+  /// Cancels a payment; one the other side could still finish also has its coins spent back
+  /// to this wallet (cancel_final.dart), which the result tells; with [spendBack] false (the
+  /// free "Stop waiting") only cancelled.
+  Future<CancelResult> cancelTx(int id, {bool spendBack = true});
   Future<String> exportProof(int id);
   /// Adds (empty id) or replaces [contact] and returns its id. Only stores: an address is never checked over the network.
   Future<String> saveContact(Contact contact);
@@ -279,7 +298,7 @@ abstract interface class DeskWalletApi {
   Future<void> useNodeForSession(String url);
 
   /// Turns the built-in node on (starts it and moves the wallet to it) or off (moves the wallet
-  /// back to the node used before, then stops it). Only when [DeskFeatures.builtInNode].
+  /// back to the node used before, then stops it).
   Future<void> useBuiltInNode(bool on);
 
   /// The built-in node's address changed (its ports were set and it restarted): the wallet
@@ -305,7 +324,6 @@ abstract interface class DeskWalletApi {
 
   /// Starts or stops the HTTP listener alone, on [DeskSettings.httpPort], reachable as
   /// [DeskSettings.publicMode] says. A start that fails shows in [ServiceStatus.httpProblem].
-  /// Only when [DeskFeatures.httpDirect].
   Future<void> setHttpListening(bool on);
 
   /// Turns Tor on or off for the open wallet now, saved per wallet ([DeskSettings.tor]); whether
@@ -317,13 +335,19 @@ abstract interface class DeskWalletApi {
   /// and Tor is on, the Epicbox connection goes through Tor and never directly, waiting while
   /// tor starts ([ServiceStatus.epicboxViaTor]). On until set. Applies at once.
   Future<void> setEpicboxOverTor(bool on);
+
+  /// Starts tor for payments again after it failed (Link · Tor's Retry). Tor for payments
+  /// itself follows [DeskSettings.payments]' Link · Tor, saved with [saveSettings]: it runs
+  /// while that switch is on outside Node only and Kill switch, for the onion listener and
+  /// sends to onions only; the Tor switch ([setTor]) still decides every other connection.
+  Future<void> retryTorPay();
   /// Refresh (Overview, Activity): brings the balance and history up to date with the node
   /// now and returns when that is done. Throws a [DeskError] when the node did not answer.
   Future<void> syncNow();
 
   /// Scans the chain again, with progress; the stream ends when the scan does, after the
   /// balance is brought up to date. [deleteUnconfirmed] also cancels unconfirmed
-  /// transactions and unlocks their coins (only when [DeskFeatures.rescanRepair]).
+  /// transactions and unlocks their coins.
   /// [startHeight]: from that block (0: the whole chain); null from a little before the last
   /// scan's end, or from block 0 while a restore's scan is owed ([ServiceStatus.restoreScan]).
   Stream<ScanStep> rescan({bool deleteUnconfirmed = false, BigInt? startHeight});
@@ -337,7 +361,7 @@ abstract interface class DeskWalletApi {
   Stream<void> changes();
   Future<List<String>> revealPhrase(String password);
   /// Re-encrypts the open wallet under [next] and forgets its remembered password. A wrong
-  /// [current] throws a [DeskError] with `wrongPassword`. Only when [DeskFeatures.changePassword].
+  /// [current] throws a [DeskError] with `wrongPassword`.
   Future<void> changePassword(String current, String next);
 
   // History backup and its reminder.
@@ -454,19 +478,23 @@ abstract interface class DeskWalletApi {
   Future<void> declineInvoice(String slateId);
 
   /// Cancels an invoice's payment once the node says it is neither in the pool nor on the
-  /// chain; throws a [DeskError] when it is, or when the node cannot be asked.
-  Future<void> cancelInvoicePayment(String slateId);
-
-  /// After [cancelInvoicePayment]: spends the coins that payment had locked to this wallet
-  /// itself, so the service's signed copy can never complete. Costs a fee; asks no
-  /// password, as a consolidate does. Throws a [DeskError] when it did not go out.
-  Future<SelfSend> spendCancelledToSelf(String slateId);
+  /// chain, and spends the coins it had locked back to this wallet, so the service's signed
+  /// copy can never complete (a network fee; cancel_final.dart). Throws a [DeskError] when the
+  /// network has it, or when the node cannot be asked. With [spendBack] false only cancelled.
+  Future<CancelResult> cancelInvoicePayment(String slateId, {bool spendBack = true});
 
   Future<void> setInvoiceExpiry(Duration expiry);
 
   /// Pairing (RFC 0002) of the open wallet: [PairingApi.supported] false while locked or on a
   /// core without it. The types are the core's (`models.dart`), shared with the phone.
   PairingApi get pairing;
+
+  /// What the wallet has learned about the software behind [address] (an Epicbox address), or
+  /// null when it knows nothing. Feeds the trust policy (`trust/policy.dart`).
+  Future<PeerCompat?> peerCompat(String address);
+
+  /// Drops what the wallet learned about Epicbox keys silent for [olderThan]; called on open.
+  Future<void> forgetPeers({required Duration olderThan});
 
   /// What linked devices (`devices/`) need from the open wallet: its pairing engine, outputs,
   /// history and the coins every send leaves out; null while locked. [online] says whether the
@@ -477,4 +505,12 @@ abstract interface class DeskWalletApi {
   /// merges the other devices' payments ([mergeDeviceHistory]) and the balance and the outputs
   /// show the coins they hold as locked. [DeskController.reloadWallet] reads them again.
   void useDevices(DeviceBook? Function()? book);
+
+  /// Where the wallet hands the notices that reached this device only, for the linked device
+  /// (a payer's `posted` or `cancelled` report, a contact's request to pay); null for none.
+  set noticeForwarder(void Function(InvoiceEvent e)? forward);
+
+  /// A notice the linked device passed on ([DeviceService.forwarded]): the lists are read
+  /// again, a request to pay is announced.
+  Future<void> applyForwarded(ForwardedNotice notice);
 }

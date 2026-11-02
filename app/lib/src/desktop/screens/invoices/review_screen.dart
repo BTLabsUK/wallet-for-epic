@@ -89,7 +89,8 @@ class _Review extends ConsumerWidget {
     );
     final spendable = balance?.spendable;
     final open = i.state == PayState.waiting && i.expiresAt.isAfter(book.now);
-    final short = open && spendable != null && spendable < i.total;
+    final gate = deskPayGate(spendable, amount: i.amount, fee: i.feeKnown ? i.fee : null);
+    final short = open && spendable != null && gate.notEnough;
     final same = open ? book.samePaidBefore(i) : null;
     final pairing = i.pairingId == null ? null : ref.watch(deskPairingByIdProvider(i.pairingId!));
     final message = cleanInvoiceText(i.message);
@@ -172,8 +173,9 @@ class _Review extends ConsumerWidget {
                     Flexible(
                       // Plain text, not EShortAddress: its LayoutBuilder has no intrinsic size, and
                       // the panel sits in an IntrinsicHeight row.
-                      child: Tooltip(
-                        message: i.senderAddress,
+                      child: ETip.value(
+                        i.senderAddress,
+                        mono: true,
                         child: Semantics(
                           label: i.senderAddress,
                           excludeSemantics: true,
@@ -198,7 +200,7 @@ class _Review extends ConsumerWidget {
                     TrustBadge(pairing),
                     if (pairing.contactId == null) const ClaimedNameBadge(),
                     Text(
-                      pairing.verifiedAt == null ? l.reqSealedSigned(i.label) : '${l.reqSealedSigned(i.label)} · ${l.contactWordsChecked(localDayMonth(l, pairing.verifiedAt!))}',
+                      pairing.verifiedAt == null ? l.reqSealedSigned(i.label) : metaLine([l.reqSealedSigned(i.label), l.contactWordsChecked(localDayMonth(l, pairing.verifiedAt!))]),
                       style: ts.small,
                     ),
                   ],
@@ -211,7 +213,7 @@ class _Review extends ConsumerWidget {
         if (cleanInvoiceText(i.reference) case final reference when reference.isNotEmpty)
           (l.reqReference, Text(reference, style: ts.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
         (l.deskInvPayerExpires, open ? InvCountdown(expiresAt: i.expiresAt, now: book.now, style: ts.body) : Text(invWhen(context, i.expiresAt))),
-        (l.deskInvPayerLockHeight, Text(l.deskInvPayerLockNone)),
+        if (advancedHas(ref, AdvancedFeature.technicalDetails)) (l.deskInvPayerLockHeight, Text(l.deskInvPayerLockNone)),
       ]),
     );
 
@@ -223,7 +225,7 @@ class _Review extends ConsumerWidget {
       ]),
     );
 
-    final blocked = short || nodeDown;
+    final blocked = !gate.ready || nodeDown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -266,7 +268,7 @@ class _Review extends ConsumerWidget {
           SizedBox(height: Sp.x1),
         ],
         LayoutBuilder(
-          builder: (context, box) => box.maxWidth < 760.u
+          builder: (context, box) => box.maxWidth < Lay.lg
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [amountPanel, SizedBox(height: Sp.x4), facts])
               // Side by side on one grid: both panels share their top and bottom edges.
               : IntrinsicHeight(
@@ -298,7 +300,7 @@ class _Review extends ConsumerWidget {
                     width: InvW.md,
                     size: EBtnSize.md,
                     kind: EBtnKind.primary,
-                    tooltip: blocked ? (nodeDown ? l.deskInvPayerNodeDownTitle : l.deskInvPayerShort) : null,
+                    tooltip: nodeDown ? l.deskInvPayerNodeDownTitle : (gate.notEnough ? l.deskInvPayerShort : null),
                     onPressed: blocked ? null : () => showApproveInvoice(context, i),
                   ),
                 ]
@@ -345,7 +347,8 @@ class RequestFileReview extends ConsumerWidget {
     );
     final spendable = balance?.spendable;
     final open = !f.alreadyPaid;
-    final short = open && spendable != null && spendable < f.total;
+    final gate = deskPayGate(spendable, amount: f.amount, fee: f.feeKnown ? f.fee : null);
+    final short = open && spendable != null && gate.notEnough;
     final message = cleanInvoiceText(f.message);
 
     final amountPanel = EPanel(
@@ -399,7 +402,7 @@ class RequestFileReview extends ConsumerWidget {
       ],
     );
 
-    final blocked = short || nodeDown;
+    final blocked = !gate.ready || nodeDown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -457,7 +460,7 @@ class RequestFileReview extends ConsumerWidget {
                 width: InvW.lg,
                 size: EBtnSize.md,
                 kind: EBtnKind.primary,
-                tooltip: blocked ? (nodeDown ? l.deskInvPayerNodeDownTitle : l.deskInvPayerShort) : null,
+                tooltip: nodeDown ? l.deskInvPayerNodeDownTitle : (gate.notEnough ? l.deskInvPayerShort : null),
                 onPressed: blocked
                     ? null
                     : () async {
@@ -482,7 +485,7 @@ class _FileTile extends StatelessWidget {
     return Container(
       width: 40.u,
       height: 40.u,
-      decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.line)),
+      decoration: c.well,
       child: Icon(EIcons.file, size: Ctl.icon, color: c.dim),
     );
   }

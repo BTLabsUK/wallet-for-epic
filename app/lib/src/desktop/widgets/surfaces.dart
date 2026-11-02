@@ -2,18 +2,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Consumer;
 
 export '../../ui/badge.dart';
 
+import '../../address_format.dart' show AddressPart, AddressTone, addressLines, addressParts, addressPartsSpan;
 import '../desk_l10n.dart';
+import '../../balanced_text.dart';
 import '../../log.dart' show logWarn;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../../ui/badge.dart';
+import '../../ui/notice_layout.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
 import 'selectable.dart';
+import 'status.dart' show EState, EStateDot;
 import 'motion.dart';
+import 'more_options.dart';
+import 'popover.dart';
+import 'tip.dart';
 
 /// A panel: s1 fill, hairline edge, 8 px radius. [title] (or a custom [head]) and [foot] get
 /// their own bands; the head band is [Ctl.header] tall and starts where the body starts, so
@@ -57,7 +66,8 @@ class EPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final pad = (padding ?? EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x5)).resolve(Directionality.of(context));
+    // One inset for every panel ([Sp.panel]), the same as an [ESetRow]'s inside one.
+    final pad = (padding ?? EdgeInsets.all(Sp.panel)).resolve(Directionality.of(context));
     // A scrolling pane is a column of its own: its text selects within it (selectable.dart), so a
     // drag never lands in the pane next to it.
     final body = scroll
@@ -78,12 +88,12 @@ class EPanel extends StatelessWidget {
           if (hasHead)
             Container(
               key: const ValueKey('epanel-head'),
-              // Starts where the body starts (Sp.x5 over an unpadded body); a custom head ends
+              // Starts where the body starts (Sp.panel over an unpadded body); a custom head ends
               // close to the edge for its icon button.
               padding: EdgeInsets.fromLTRB(
-                pad.left < Sp.x4 ? Sp.x5 : pad.left,
+                pad.left < Sp.x4 ? Sp.panel : pad.left,
                 head != null ? 0 : Sp.x2,
-                head != null ? Sp.x2 : (pad.right < Sp.x4 ? Sp.x5 : pad.right),
+                head != null ? Sp.x2 : (pad.right < Sp.x4 ? Sp.panel : pad.right),
                 head != null ? 0 : Sp.x2,
               ),
               constraints: BoxConstraints(minHeight: Ctl.header),
@@ -100,7 +110,7 @@ class EPanel extends StatelessWidget {
           body,
           if (foot != null)
             Container(
-              padding: EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x3),
+              padding: EdgeInsets.symmetric(horizontal: Sp.panel, vertical: Sp.x3),
               decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
               child: foot,
             ),
@@ -181,7 +191,9 @@ extension on ETone {
   };
 }
 
-/// A status dot: shape and colour, never colour alone (filled ok, ring warn, cross risk).
+/// A status dot by notice tone: the shared state mark ([EStateDot]), never colour alone.
+/// Prefer [EStateDot] with the state itself; a neutral or gold tone is a state not known yet
+/// (a blue ring), never a healthy dot.
 class EStatusDot extends StatelessWidget {
   const EStatusDot(this.tone, {super.key, this.size = 8});
 
@@ -189,23 +201,23 @@ class EStatusDot extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final (fg, _) = tone.colors(c);
-    final color = tone == ETone.neutral ? c.faint : fg;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: tone == ETone.ok || tone == ETone.risk ? color : Colors.transparent,
-        border: Border.all(color: color, width: 1.5),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EStateDot(
+    switch (tone) {
+      ETone.ok => EState.ok,
+      ETone.warn => EState.warn,
+      ETone.risk => EState.risk,
+      ETone.info || ETone.neutral || ETone.gold => EState.active,
+    },
+    size: size,
+  );
 }
 
-/// An inline message in the flow: tinted, with an icon, title, text and actions on the right.
+/// An inline message in the flow, the phone notice's anatomy ([NoticeLayout]): the tone's icon,
+/// a bold [title] (a few words), an optional regular, dim [text] (the sentence), and [actions].
+/// The actions sit beside the words while those fit on one line, else on their own row under
+/// them, at the end; a notice of one line is centred on its row with its icon and buttons.
+/// Warnings and risks are tinted; the calm tones (neutral, ok, info) sit on the panel with the
+/// tone on the icon. Gold is the brand's, never a notice's: it reads as [ETone.neutral].
 class ENotice extends StatelessWidget {
   const ENotice({
     super.key,
@@ -217,10 +229,14 @@ class ENotice extends StatelessWidget {
     this.actionsBelow = false,
     this.textColor,
     this.below,
+    this.textSpan,
   });
 
   final String title;
   final String? text;
+
+  /// [text] as a span, when part of it must not wrap (an address in a [WidgetSpan]).
+  final InlineSpan? textSpan;
 
   /// Full-width content under the text, inside the panel (a progress bar).
   final Widget? below;
@@ -231,14 +247,16 @@ class ENotice extends StatelessWidget {
   final IconData? icon;
   final List<Widget> actions;
 
-  /// Puts [actions] on their own wrapping row under the text (several or long buttons).
+  /// Puts [actions] on their own row under the text whatever its length (several buttons).
   final bool actionsBelow;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
+    final tone = this.tone == ETone.gold ? ETone.neutral : this.tone;
     final (fg, bg) = tone.colors(c);
+    final calm = tone == ETone.neutral || tone == ETone.ok || tone == ETone.info;
     final iconColor = tone == ETone.neutral ? c.dim : fg;
     final glyph = icon ??
         switch (tone) {
@@ -247,55 +265,57 @@ class ENotice extends StatelessWidget {
           ETone.risk => EIcons.error,
           _ => EIcons.info,
         };
+    final strong = ts.strong;
+    final line = MediaQuery.textScalerOf(context).scale(strong.fontSize ?? Fs.md) * (strong.height ?? 1.5);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
       decoration: BoxDecoration(
         // In progress (info) is not a warning: the neutral panel with a blue icon.
-        color: tone == ETone.neutral || tone == ETone.ok || tone == ETone.info ? c.s1 : (tone == ETone.gold ? c.accentFaint : bg),
+        color: calm ? c.s1 : bg,
         borderRadius: BorderRadius.circular(Rad.sm),
-        border: Border.all(
-          color: tone == ETone.neutral || tone == ETone.ok || tone == ETone.info ? c.lineStrong : fg.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: calm ? c.lineStrong : fg.withValues(alpha: 0.4)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(glyph, size: Ctl.icon, color: iconColor),
-          ),
-          SizedBox(width: Sp.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: ts.strong),
-                if (text != null) ...[
-                  const SizedBox(height: 2),
-                  Text(text!, style: textColor == null ? ts.small : ts.small.copyWith(color: textColor)),
-                ],
-                if (below != null) ...[
-                  SizedBox(height: Sp.x2),
-                  SizedBox(width: double.infinity, child: below),
-                ],
-                if (actionsBelow && actions.isNotEmpty) ...[
-                  SizedBox(height: Sp.x3),
-                  Wrap(spacing: Sp.x2, runSpacing: Sp.x2, children: actions),
-                ],
-              ],
-            ),
-          ),
-          if (!actionsBelow && actions.isNotEmpty) ...[
-            SizedBox(width: Sp.x3),
-            Wrap(spacing: Sp.x2, children: actions),
+      child: NoticeLayout(
+        icon: Icon(glyph, size: Ctl.icon, color: iconColor),
+        words: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: strong),
+            if (textSpan != null || text != null) ...[
+              const SizedBox(height: 2),
+              if (textSpan != null)
+                // The style reaches the span's widgets too (a WidgetSpan's Text).
+                DefaultTextStyle.merge(
+                  style: textColor == null ? ts.small : ts.small.copyWith(color: textColor),
+                  child: Text.rich(textSpan!),
+                )
+              else
+                Text(text!, style: textColor == null ? ts.small : ts.small.copyWith(color: textColor)),
+            ],
+            if (below != null) ...[
+              SizedBox(height: Sp.x2),
+              SizedBox(width: double.infinity, child: below),
+            ],
           ],
-        ],
+        ),
+        actions: actions.isEmpty
+            ? null
+            : Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: Sp.x2, runSpacing: Sp.x2, children: actions),
+        actionsBelow: actionsBelow,
+        iconGap: Sp.x3,
+        actionGap: Sp.x4,
+        runGap: Sp.x3,
+        firstLine: line,
       ),
     );
   }
 }
 
-/// Key/value facts in two columns.
+/// The least an [EFacts] value gets beside its label.
+double get factsMinValue => 200.u;
+
+/// Key/value facts in two columns, or label above value where the value would be squeezed.
 class EFacts extends StatelessWidget {
   const EFacts(this.rows, {super.key, this._labelWidth});
 
@@ -306,24 +326,155 @@ class EFacts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ts = context.ts;
+    // The label beside its value while the value keeps [factsMinValue]; else above it, so an
+    // address or a sentence gets the whole width. A render object, not a LayoutBuilder: facts
+    // sit in rows that measure their children's intrinsic heights.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (k, v) in rows)
           Padding(
             padding: EdgeInsets.symmetric(vertical: 5.u),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: _FactRow(
+              labelWidth: labelWidth,
+              gap: Sp.x6,
+              runGap: 2.u,
+              minValue: factsMinValue,
               children: [
-                SizedBox(width: labelWidth, child: Text(k, style: ts.bodyDim)),
-                SizedBox(width: Sp.x6),
-                Expanded(child: DefaultTextStyle.merge(style: ts.body, child: v)),
+                Text(k, style: ts.bodyDim),
+                DefaultTextStyle.merge(style: ts.body, child: v),
               ],
             ),
           ),
       ],
     );
   }
+}
+
+/// One [EFacts] row: the label at [labelWidth] beside the value while the value keeps
+/// [minValue], else the label above the value at the full width.
+class _FactRow extends MultiChildRenderObjectWidget {
+  const _FactRow({required this.labelWidth, required this.gap, required this.runGap, required this.minValue, required super.children});
+
+  final double labelWidth;
+  final double gap;
+  final double runGap;
+  final double minValue;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFactRow(labelWidth, gap, runGap, minValue);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFactRow r) => r
+    ..labelWidth = labelWidth
+    ..gap = gap
+    ..runGap = runGap
+    ..minValue = minValue;
+}
+
+class _FactRowData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderFactRow extends RenderBox with ContainerRenderObjectMixin<RenderBox, _FactRowData>, RenderBoxContainerDefaultsMixin<RenderBox, _FactRowData> {
+  _RenderFactRow(this._labelWidth, this._gap, this._runGap, this._minValue);
+
+  double _labelWidth;
+  set labelWidth(double v) {
+    if (v == _labelWidth) return;
+    _labelWidth = v;
+    markNeedsLayout();
+  }
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  double _runGap;
+  set runGap(double v) {
+    if (v == _runGap) return;
+    _runGap = v;
+    markNeedsLayout();
+  }
+
+  double _minValue;
+  set minValue(double v) {
+    if (v == _minValue) return;
+    _minValue = v;
+    markNeedsLayout();
+  }
+
+  RenderBox get _label => firstChild!;
+  RenderBox get _value => lastChild!;
+
+  bool _besideAt(double width) => !width.isFinite || width - _labelWidth - _gap >= _minValue;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _FactRowData) child.parentData = _FactRowData();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _labelWidth + _gap + _value.getMinIntrinsicWidth(height);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _labelWidth + _gap + _value.getMaxIntrinsicWidth(height);
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height(width, (b, w) => b.getMinIntrinsicHeight(w));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height(width, (b, w) => b.getMaxIntrinsicHeight(w));
+
+  double _height(double width, double Function(RenderBox, double) h) {
+    if (_besideAt(width)) {
+      final a = h(_label, _labelWidth), b = h(_value, width - _labelWidth - _gap);
+      return a > b ? a : b;
+    }
+    return h(_label, width) + _runGap + h(_value, width);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final width = constraints.maxWidth;
+    if (_besideAt(width)) {
+      final a = _label.getDryLayout(BoxConstraints.tightFor(width: _labelWidth)).height;
+      final b = _value.getDryLayout(BoxConstraints.tightFor(width: width - _labelWidth - _gap)).height;
+      return constraints.constrain(Size(width, a > b ? a : b));
+    }
+    final a = _label.getDryLayout(BoxConstraints(maxWidth: width)).height;
+    final b = _value.getDryLayout(BoxConstraints.tightFor(width: width)).height;
+    return constraints.constrain(Size(width, a + _runGap + b));
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final beside = _besideAt(width);
+    final ld = _label.parentData! as _FactRowData;
+    final vd = _value.parentData! as _FactRowData;
+    if (beside) {
+      _label.layout(BoxConstraints.tightFor(width: _labelWidth), parentUsesSize: true);
+      _value.layout(width.isFinite ? BoxConstraints.tightFor(width: width - _labelWidth - _gap) : const BoxConstraints(), parentUsesSize: true);
+      ld.offset = Offset.zero;
+      vd.offset = Offset(_labelWidth + _gap, 0);
+      final h = _label.size.height > _value.size.height ? _label.size.height : _value.size.height;
+      size = constraints.constrain(Size(width.isFinite ? width : _labelWidth + _gap + _value.size.width, h));
+    } else {
+      _label.layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
+      _value.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      ld.offset = Offset.zero;
+      vd.offset = Offset(0, _label.size.height + _runGap);
+      size = constraints.constrain(Size(width, _label.size.height + _runGap + _value.size.height));
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
 }
 
 /// Monospace data that may be copied: an id, a host, a commitment.
@@ -337,6 +488,38 @@ class EMonoText extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SelectableText(text, style: context.ts.mono(size: size, color: color));
+}
+
+/// Room left over a measured address for the way Windows draws it (a bold glyph a little wider).
+const double addressDrawSlack = 6;
+
+/// How small an [EAddress] gets, as a share of its size, before it gives way in the middle.
+const double _addressMinScale = 0.82;
+
+/// [a] in [st], its first and last six in the accent when [marked].
+TextSpan _marked(String a, TextStyle st, DeskColors c, bool marked) {
+  if (!marked) return TextSpan(text: a, style: st);
+  final h = st.copyWith(color: c.accentText, fontWeight: FontWeight.w600);
+  return TextSpan(
+    style: st,
+    children: [TextSpan(text: a.substring(0, 6), style: h), TextSpan(text: a.substring(6, a.length - 6)), TextSpan(text: a.substring(a.length - 6), style: h)],
+  );
+}
+
+/// [a]'s first [head] and last [tail] characters around "…", the first and last six marked.
+TextSpan _cut(String a, int head, int tail, TextStyle st, DeskColors c, bool marked) {
+  if (head + tail >= a.length) return _marked(a, st, c, marked);
+  final h = st.copyWith(color: c.accentText, fontWeight: FontWeight.w600);
+  final start = a.substring(0, head), end = a.substring(a.length - tail);
+  if (!marked || head < 6 || tail < 6) return TextSpan(text: '$start…$end', style: st);
+  return TextSpan(
+    style: st,
+    children: [
+      TextSpan(text: start.substring(0, 6), style: h),
+      TextSpan(text: '${start.substring(6)}…${end.substring(0, end.length - 6)}'),
+      TextSpan(text: end.substring(end.length - 6), style: h),
+    ],
+  );
 }
 
 /// An address to read and copy: the first and last six characters in the accent.
@@ -363,38 +546,101 @@ class EAddress extends StatelessWidget {
     final c = context.dc;
     final ts = context.ts;
     final base = ts.mono(size: large ? 14.5 : Fs.sm);
-    final hl = base.copyWith(color: c.accentText, fontWeight: FontWeight.w600);
-    // The highlight marks the address itself, not the server after "@", ".onion" or a URL.
-    final at = address.indexOf('@');
-    final onion = at < 0 && address.toLowerCase().endsWith('.onion');
-    final cut = at > 0 ? at : (onion ? address.length - 6 : address.length);
-    final a = address.substring(0, cut);
-    final rest = address.substring(cut);
-    final marked = a.length > 14 && !a.startsWith('http');
-    final keySpans = marked
-        ? [
-            TextSpan(text: a.substring(0, 6), style: hl),
-            TextSpan(text: a.substring(6, a.length - 6)),
-            TextSpan(text: a.substring(a.length - 6), style: hl),
-          ]
-        : [TextSpan(text: a)];
+    // address_format.dart's parts: a key's first and last six or a link's host:port in the
+    // accent, a link's scheme and path, `.onion` and an Epicbox server dim.
+    const mark = TextStyle(fontWeight: FontWeight.w600);
+    final markStyle = mark.copyWith(color: c.accentText);
+    final quietStyle = TextStyle(color: c.dim, fontWeight: FontWeight.w400);
+    TextSpan spanOf(TextStyle st, List<AddressPart> ps) => addressPartsSpan(ps, style: st, mark: markStyle, quiet: quietStyle);
+    final parts = addressParts(address);
+    final lines = addressLines(parts);
+    final first = lines.isEmpty ? const <AddressPart>[] : lines.first;
+    final rest = lines.skip(1).expand((l) => l).map((p) => p.text).join();
+    final firstText = first.map((p) => p.text).join();
+    // The part that gives way in the middle at the last: a key (its ends stay marked), else
+    // the first line's text.
+    final keyLen = first.takeWhile((p) => p.tone != AddressTone.quiet).fold(0, (n, p) => n + p.text.length);
+    final a = keyLen > 0 ? firstText.substring(0, keyLen) : firstText;
+    final keyTail = keyLen > 0 ? firstText.substring(keyLen) : '';
+    final marked = keyLen > 12;
     final restStyle = base.copyWith(color: c.dim);
-    // When the address needs two lines it breaks only before "@": the server stays whole on
-    // the last line, never a server cut in the middle of its name.
+    // Never more than two lines: the whole address on one when it fits, else the key (a link's
+    // host:port) on the first line and the server ("@epicbox.example.org", a link's path) whole
+    // on the second, shrunk rather than cut. An address too long for its line gets smaller,
+    // down to [_addressMinScale] of its size, then a key gives way in the middle, its first
+    // and last six still marked; the whole of it is then in the tooltip and on Copy, and the
+    // cut line cannot be selected (it would copy the "…").
     final text = LayoutBuilder(
       builder: (context, box) {
-        final whole = TextSpan(style: base, children: [...keySpans, TextSpan(text: rest, style: restStyle)]);
-        if (!rest.startsWith('@') || !box.maxWidth.isFinite) return SelectableText.rich(whole);
-        final tp = TextPainter(text: whole, textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
-        final fits = tp.width <= box.maxWidth;
-        tp.dispose();
-        if (fits) return SelectableText.rich(whole);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText.rich(TextSpan(style: base, children: keySpans)),
-            Text(rest, style: restStyle, softWrap: false, overflow: TextOverflow.fade),
-          ],
+        final dir = Directionality.of(context);
+        final scaler = MediaQuery.textScalerOf(context);
+        double widthOf(InlineSpan span) {
+          final tp = TextPainter(text: span, textDirection: dir, textScaler: scaler, maxLines: 1)..layout();
+          final w = tp.width;
+          tp.dispose();
+          return w;
+        }
+
+        final room = box.maxWidth - addressDrawSlack;
+        final whole = spanOf(base, parts);
+        if (!box.maxWidth.isFinite || widthOf(whole) <= room) return SelectableText.rich(whole, maxLines: 1);
+        final split = rest.isNotEmpty;
+        // An Epicbox server whole on one line, shrunk rather than cut; a link's path wraps
+        // (it may be long), selectable like the line above.
+        final Widget? second = !split
+            ? null
+            : rest.startsWith('@')
+            ? Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(rest, style: restStyle, maxLines: 1, softWrap: false)),
+              )
+            : SelectableText(rest, style: restStyle);
+        // The first line whole, smaller where needed.
+        final size = base.fontSize!;
+        for (var s = size; s >= size * _addressMinScale - 0.01; s -= 0.5) {
+          final st = base.copyWith(fontSize: s);
+          final span = spanOf(st, split ? first : parts);
+          if (widthOf(span) <= room) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [SelectableText.rich(span, maxLines: 1), ?second],
+            );
+          }
+        }
+        // Cut in the middle at the smallest size: the most characters that fit, half each side.
+        final st = base.copyWith(fontSize: size * _addressMinScale);
+        final tailSpan = keyTail.isEmpty ? null : TextSpan(text: keyTail, style: restStyle.copyWith(fontSize: st.fontSize));
+        InlineSpan cutTo(int n) {
+          final h = (n + 1) ~/ 2;
+          final cut = _cut(a, h, n - h, st, c, marked);
+          return tailSpan == null ? cut : TextSpan(children: [cut, tailSpan]);
+        }
+
+        var lo = 12, hi = a.length;
+        while (hi - lo > 1) {
+          final mid = (lo + hi) ~/ 2;
+          final span = cutTo(mid);
+          if (widthOf(span) <= room) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        return ETip.value(
+          address,
+          mono: true,
+          child: Semantics(
+            label: address,
+            excludeSemantics: true,
+            child: NoSelect(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [Text.rich(cutTo(lo), maxLines: 1, softWrap: false), ?second],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -521,7 +767,7 @@ class EEmpty extends StatelessWidget {
             SizedBox(height: Sp.x2),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 420.u),
-              child: Text(text!, style: ts.bodyDim, textAlign: TextAlign.center),
+              child: BalancedText(text!, style: ts.bodyDim),
             ),
           ],
           if (actions.isNotEmpty) ...[
@@ -534,52 +780,99 @@ class EEmpty extends StatelessWidget {
   }
 }
 
-/// A settings group: section head, then rows in one enclosure.
+/// A settings group: section head, then rows in one enclosure. Rows the view or an Advanced
+/// switch hides ([hidden]) stay out behind the one "more options" control in the heading
+/// ([EMoreOptions]); revealed, they follow [rows] in place, each with its marker.
 class ESetGroup extends StatelessWidget {
-  const ESetGroup({super.key, this.title, required this.rows, this.trailing, this.gap = true});
+  const ESetGroup({super.key, this.title, required this.rows, this.trailing, this.gap = true, this.hidden = const [], this.revealKey});
 
   final String? title;
   final List<Widget> rows;
   final Widget? trailing;
 
+  /// Rows the view or an Advanced switch hides here, each an [ESetRow] with [ESetRow.advancedBy]
+  /// set. The group shows the one "more options" control (EMoreOptions) for them; revealed, they
+  /// follow [rows] in place, marked. [revealKey] keys the reveal state (unique per page group).
+  final List<Widget> hidden;
+  final String? revealKey;
+
   /// The space below the group; off when the caller sets it (a tour target ends at the box).
   final bool gap;
 
+  /// The reveal key: [revealKey], else one made from the title.
+  String get _key => revealKey ?? 'g:${title ?? ''}';
+
   @override
   Widget build(BuildContext context) {
+    if (hidden.isEmpty) return _group(context, false);
+    return Consumer(builder: (context, ref, _) => _group(context, moreOptionsOpen(ref, _key)));
+  }
+
+  Widget _group(BuildContext context, bool open) {
     final c = context.dc;
+    final more = hidden.isEmpty
+        ? null
+        : EMoreOptions(
+            revealKey: _key,
+            count: hidden.length,
+            reasons: [for (final w in hidden) if (w is ESetRow && w.advancedBy != null) w.advancedBy!],
+          );
+    final end = more == null
+        ? trailing
+        : trailing == null
+        ? more
+        : Row(mainAxisSize: MainAxisSize.min, children: [trailing!, SizedBox(width: Sp.x1), more]);
+    final list = open ? [...rows, ...hidden] : rows;
     return Padding(
       padding: EdgeInsets.only(bottom: gap ? Sp.x8 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title != null) ESectionHead(title!, top: 0, trailing: trailing),
-          Container(
-            decoration: BoxDecoration(
-              color: c.s1,
-              border: Border.all(color: c.line),
-              borderRadius: BorderRadius.circular(Rad.sm),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-                  rows[i],
+          if (title != null) ESectionHead(title!, top: 0, trailing: end)
+          // No heading: the control sits at the box's top right.
+          else if (more != null) Align(alignment: AlignmentDirectional.centerEnd, child: end),
+          if (list.isNotEmpty)
+            Container(
+              decoration: BoxDecoration(
+                color: c.s1,
+                border: Border.all(color: c.line),
+                borderRadius: BorderRadius.circular(Rad.sm),
+              ),
+              // The marked rows' tint stays inside the rounded box.
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < list.length; i++) ...[
+                    if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+                    list[i],
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-/// A settings row: title and one line on the left, the control on the right; [stacked] puts
-/// the control under the text (wide controls such as a combobox).
+/// The least a Settings row's words get beside its control; with less, the control goes under
+/// them (rules: no row squeezed under this).
+double get setRowMinWords => 240.u;
+
+/// A settings row: title and one line on the left, the control on the right while the words
+/// keep [setRowMinWords], else the control under the words at its own width (a narrow window
+/// or a large interface scale); [stacked] always puts the control under the text (wide
+/// controls such as a combobox).
 class ESetRow extends StatelessWidget {
-  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.badge});
+  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.hintHelp, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.badge, this.anchor, this.advancedBy});
+
+  /// The row's id in the settings registry (`settings_registry.dart`): search jumps here.
+  final String? anchor;
+
+  /// Set on a row shown only because the user revealed hidden options: what normally shows it
+  /// ("Deep end view", "Advanced › Send options"). The row gets the quiet advanced marker.
+  final String? advancedBy;
 
   /// Null when the group's title already names the row: the text is then the row's head.
   final String? title;
@@ -588,18 +881,21 @@ class ESetRow extends StatelessWidget {
   /// the main view shows labels only.
   final String? text;
 
-  /// The row's explanation, behind an info icon after the title (hover or focus shows it; a
-  /// screen reader reads it with the title).
+  /// The row's explanation, behind an info icon after the title: a click, Enter or Space
+  /// opens it in a popover ([EInfoHint]); a screen reader reads it with the title.
   final String? hint;
 
-  /// With [hintTitle], the hint is a hover card with that title (and [hintIcon]).
+  /// Opens the Help topic that says more than [hint]: a "More in Help" link in the popover.
+  final VoidCallback? hintHelp;
+
+  /// With [hintTitle], the popover shows that title (and [hintIcon]) on its first line.
   final String? hintTitle;
   final IconData? hintIcon;
   final Widget? control;
   final bool stacked;
 
-  /// For a control sized to its words (it is no [ERowControl]): beside the words while both
-  /// fit on one line, under them when a narrow window, big text or long words leave no room.
+  /// For a control sized to its words (it is no [ERowControl]): beside the words while they
+  /// keep 160 u (not [setRowMinWords]).
   final bool wrap;
 
   /// Extra content under the row (status line, expanded options).
@@ -619,14 +915,18 @@ class ESetRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (title != null && hint == null) Text(title!, style: ts.strong),
-        if (title != null && hint != null)
+        if (title != null && hint == null && advancedBy == null) Text(title!, style: ts.strong),
+        if (title != null && (hint != null || advancedBy != null))
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(child: Text(title!, style: ts.strong)),
-              SizedBox(width: Sp.x1),
-              EInfoHint(hint!, title: hintTitle, icon: hintIcon),
+              if (hint != null) ...[
+                SizedBox(width: Sp.x1),
+                // 20 u to see, 44 px to hit (review 8).
+                EHitSlop(child: EInfoHint(hint!, title: hintTitle, icon: hintIcon, onHelp: hintHelp)),
+              ],
+              if (advancedBy != null) ...[SizedBox(width: Sp.x2), EReasonTag(advancedBy!)],
             ],
           ),
         if (this.text != null) ...[
@@ -657,57 +957,346 @@ class ESetRow extends StatelessWidget {
               Expanded(child: text),
             ],
           );
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (stacked || control == null) ...[
-            words,
-            if (control != null) ...[SizedBox(height: Sp.x3), control!],
-          ] else if (wrap)
-            _WrapRow(gap: Sp.x6, runGap: Sp.x3, minWords: 160.u, children: [words, control!])
-          else
-            Row(
-              children: [
-                Expanded(child: words),
-                SizedBox(width: Sp.x6),
-                control!,
-              ],
-            ),
-          if (below != null) ...[SizedBox(height: Sp.x3), below!],
-        ],
+    final ctl = control == null || anchor == null ? control : _AnchorControl(child: control!);
+    Widget row = _SlopHost(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: Sp.panel, vertical: Sp.x4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (stacked || ctl == null) ...[
+              words,
+              if (ctl != null) ...[SizedBox(height: Sp.x3), ctl],
+            ] else
+              // The control beside the words while they keep their room, else under them.
+              _WrapRow(gap: Sp.x6, runGap: Sp.x3, minWords: wrap ? 160.u : setRowMinWords, children: [words, ctl]),
+            if (below != null) ...[SizedBox(height: Sp.x3), below!],
+          ],
+        ),
+      ),
+    );
+    // Shown only because its hidden options are revealed: a faint tint and a 2 px mark at the
+    // left edge, neutral (gold is for the brand and the main action).
+    if (advancedBy != null) {
+      row = DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.hover,
+          border: BorderDirectional(start: BorderSide(color: c.faint, width: 2)),
+        ),
+        child: row,
+      );
+    }
+    return anchor == null ? row : SetAnchor(id: anchor!, child: row);
+  }
+}
+
+/// A small tag with a dashed edge: what normally shows a revealed row ("Deep end view").
+class EReasonTag extends StatelessWidget {
+  const EReasonTag(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return CustomPaint(
+      painter: _DashedEdge(c.faint, Rad.xs),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6.u, vertical: 1.u),
+        child: Text(text, style: context.ts.small.copyWith(color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }
 }
 
+class _DashedEdge extends CustomPainter {
+  const _DashedEdge(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(0.5), Radius.circular(radius)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 6) {
+        canvas.drawPath(m.extractPath(d, d + 3 < m.length ? d + 3 : m.length), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedEdge old) => old.color != color || old.radius != radius;
+}
+
+/// The rows on screen that carry an anchor ([ESetRow.anchor]), and the jump to one: once its
+/// page is built, the row scrolls into view, its control takes the focus and a thin gold
+/// outline fades out over a second (none with reduced motion), as a jump to a section does.
+abstract final class ESetAnchors {
+  static final Map<String, _SetRowAnchorState> _live = {};
+  static int _jump = 0;
+
+  /// Whether a row with [id] is on screen.
+  static bool shown(String id) => _live[id]?.mounted ?? false;
+
+  /// Shows row [id] (else [fallback], the row it sits under) once the page that holds it is
+  /// built; false when neither appears within a few frames.
+  static Future<bool> jump(String id, {String? fallback}) async {
+    final n = ++_jump;
+    for (var i = 0; i < 4; i++) {
+      await SchedulerBinding.instance.endOfFrame;
+      if (n != _jump) return false;
+      final s = _live[id] ?? (fallback == null ? null : _live[fallback]);
+      if (s != null && s.mounted) {
+        s.show();
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+/// The anchor of a Settings row that is no [ESetRow] (a custom block, a group's trailing
+/// button, a list): search jumps to [child] as to an anchored row, focusing its first stop.
+class SetAnchor extends StatefulWidget {
+  const SetAnchor({super.key, required this.id, required this.child});
+
+  /// The row's id in the settings registry ([SetId]).
+  final String id;
+  final Widget child;
+
+  @override
+  State<SetAnchor> createState() => _SetRowAnchorState();
+}
+
+class _SetRowAnchorState extends State<SetAnchor> with SingleTickerProviderStateMixin {
+  final _focus = FocusNode(debugLabel: 'row anchor', skipTraversal: true);
+  late final _cue = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000), value: 0);
+  late final _fade = CurvedAnimation(parent: _cue, curve: const Interval(0, 0.75, curve: Curves.easeInCubic));
+
+  @override
+  void initState() {
+    super.initState();
+    ESetAnchors._live[widget.id] = this;
+  }
+
+  @override
+  void didUpdateWidget(SetAnchor old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) {
+      if (ESetAnchors._live[old.id] == this) ESetAnchors._live.remove(old.id);
+      ESetAnchors._live[widget.id] = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (ESetAnchors._live[widget.id] == this) ESetAnchors._live.remove(widget.id);
+    _fade.dispose();
+    _cue.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void show() {
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    Scrollable.ensureVisible(context, duration: reduce ? Duration.zero : Dur.base, alignment: 0.3);
+    // The control first (the row's switch, select or button), else anything in the row.
+    bool usable(FocusNode n) => n.canRequestFocus && !n.skipTraversal && n.context != null;
+    final ctl = _AnchorControl.nodeIn(context);
+    final target = ctl?.descendants.where(usable).firstOrNull ?? _focus.descendants.where(usable).firstOrNull;
+    (target ?? _focus).requestFocus();
+    if (!reduce) _cue.reverse(from: 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    // A jump target only: no semantics node of its own, so a screen reader reads the row's
+    // words once, from the row (its focus node would gather them as a second label).
+    return Focus(
+      focusNode: _focus,
+      includeSemantics: false,
+      child: AnimatedBuilder(
+        animation: _fade,
+        builder: (_, child) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _fade.value == 0
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(Rad.sm),
+                  border: Border.all(color: c.accent.withValues(alpha: c.accent.a * 0.8 * _fade.value), width: 1.5),
+                ),
+          child: child,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Marks an anchored row's control, so a jump focuses it before the row's other stops.
+class _AnchorControl extends StatefulWidget {
+  const _AnchorControl({required this.child});
+
+  final Widget child;
+
+  /// The control's focus node in the anchored row around [context].
+  static FocusNode? nodeIn(BuildContext context) {
+    FocusNode? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is _AnchorControlState) {
+        found = (e.state as _AnchorControlState)._node;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  @override
+  State<_AnchorControl> createState() => _AnchorControlState();
+}
+
+class _AnchorControlState extends State<_AnchorControl> {
+  final _node = FocusNode(debugLabel: 'row control', skipTraversal: true, canRequestFocus: false);
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(focusNode: _node, includeSemantics: false, child: widget.child);
+}
+
+/// Gives [child] (a small icon button) a hit area of at least 44 px without changing its
+/// layout: a press up to 22 px from its centre, inside the settings row around it, lands on it.
+/// Only inside an [ESetRow]; elsewhere it is the child alone.
+class EHitSlop extends SingleChildRenderObjectWidget {
+  const EHitSlop({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSlop(Ctl.md);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) => (renderObject as _RenderSlop).target = Ctl.md;
+}
+
+class _RenderSlop extends RenderProxyBox {
+  _RenderSlop(this.target);
+
+  double target;
+  _RenderSlopHost? _host;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    RenderObject? p = parent;
+    while (p != null && p is! _RenderSlopHost) {
+      p = p.parent;
+    }
+    _host = p as _RenderSlopHost?;
+    _host?._slops.add(this);
+  }
+
+  @override
+  void detach() {
+    _host?._slops.remove(this);
+    _host = null;
+    super.detach();
+  }
+}
+
+class _SlopHost extends SingleChildRenderObjectWidget {
+  const _SlopHost({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSlopHost();
+}
+
+class _RenderSlopHost extends RenderProxyBox {
+  final List<_RenderSlop> _slops = [];
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final s in _slops) {
+      if (!s.attached || !s.hasSize) continue;
+      final m = s.getTransformTo(this);
+      final own = MatrixUtils.transformRect(m, Offset.zero & s.size);
+      if (own.contains(position)) break;
+      final wide = Rect.fromCenter(center: own.center, width: own.width < s.target ? s.target : own.width, height: own.height < s.target ? s.target : own.height);
+      if (wide.contains(position)) {
+        return result.addWithPaintTransform(
+          transform: m,
+          position: own.center,
+          hitTest: (r, p) => s.hitTest(r, position: p),
+        );
+      }
+    }
+    return super.hitTestChildren(result, position: position);
+  }
+}
+
 /// The info icon that carries an explanation: a tooltip on hover and on keyboard focus, and
 /// the text itself for a screen reader. Settings rows use it so the main view shows labels only.
-/// [ESetRow.wrap]'s layout: the control at its own width at the right with the words in the
+/// [words] with [control] beside them at the end while the words keep [minWords]
+/// ([setRowMinWords] by default), else the control under the words at its own width: a custom
+/// row that is not an [ESetRow]. [top] aligns both to the top instead of centring them.
+class EBesideOrUnder extends StatelessWidget {
+  const EBesideOrUnder({super.key, required this.words, required this.control, this.minWords, this.top = false});
+
+  final Widget words;
+  final Widget control;
+  final double? minWords;
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) =>
+      _WrapRow(gap: Sp.x6, runGap: Sp.x3, minWords: minWords ?? setRowMinWords, top: top, children: [words, control]);
+}
+
+/// [ESetRow]'s layout: the control at its own width at the right with the words in the
 /// rest, while that leaves the words [minWords]; otherwise the control under the words.
 class _WrapRow extends MultiChildRenderObjectWidget {
-  const _WrapRow({required this.gap, required this.runGap, required this.minWords, required super.children});
+  const _WrapRow({required this.gap, required this.runGap, required this.minWords, this.top = false, required super.children});
 
+  /// On one line, both at the top (a notice's actions) instead of centred (a row's control).
+  final bool top;
   final double gap;
   final double runGap;
   final double minWords;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderWrapRow(gap, runGap, minWords);
+  RenderObject createRenderObject(BuildContext context) => _RenderWrapRow(gap, runGap, minWords, top);
 
   @override
   void updateRenderObject(BuildContext context, _RenderWrapRow renderObject) => renderObject
     ..gap = gap
     ..runGap = runGap
-    ..minWords = minWords;
+    ..minWords = minWords
+    ..top = top;
 }
 
 class _WrapRowData extends ContainerBoxParentData<RenderBox> {}
 
 class _RenderWrapRow extends RenderBox
     with ContainerRenderObjectMixin<RenderBox, _WrapRowData>, RenderBoxContainerDefaultsMixin<RenderBox, _WrapRowData> {
-  _RenderWrapRow(this._gap, this._runGap, this._minWords);
+  _RenderWrapRow(this._gap, this._runGap, this._minWords, this._top);
+
+  bool _top;
+  set top(bool v) {
+    if (v == _top) return;
+    _top = v;
+    markNeedsLayout();
+  }
 
   double _gap;
   set gap(double v) {
@@ -785,8 +1374,8 @@ class _RenderWrapRow extends RenderBox
       // On one line, both centred on it, as the plain row does.
       _words.layout(BoxConstraints.tightFor(width: width - c.width - _gap), parentUsesSize: true);
       final h = _words.size.height > c.height ? _words.size.height : c.height;
-      wd.offset = Offset(0, (h - _words.size.height) / 2);
-      cd.offset = Offset(width - c.width, (h - c.height) / 2);
+      wd.offset = Offset(0, _top ? 0 : (h - _words.size.height) / 2);
+      cd.offset = Offset(width - c.width, _top ? 0 : (h - c.height) / 2);
       size = constraints.constrain(Size(width, h));
     } else {
       _words.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
@@ -803,44 +1392,108 @@ class _RenderWrapRow extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
 }
 
+/// The info (or help) icon that opens the row's explanation in a popover
+/// (`popover.dart`): a click, Enter or Space opens it at once beside the icon; a click outside,
+/// Esc or its ✕ closes it and the focus comes back here. The icon is a Tab stop with the
+/// desktop's focus ring and a button for screen readers, named by [title] (or [label]). With a
+/// [title] the popover shows [icon] and the title on its first line, as the phone's info sheet
+/// does; without one, the text alone.
 class EInfoHint extends StatefulWidget {
-  const EInfoHint(this.text, {super.key, this.title, this.icon});
+  const EInfoHint(this.text, {super.key, this.title, this.icon, this.label, this.glyph = EIcons.info, this.size, this.onHelp, this.onOpen});
 
   final String text;
 
-  /// With a title the tooltip is a hover card: [icon] and the title on one line, the text at
-  /// a reading width under it (the Tor network row). The phone's info sheet has the same shape.
+  /// Opens the Help topic that says more; the popover then ends in a "More in Help" link.
+  final VoidCallback? onHelp;
+
+  /// Opens a richer explanation in place of the popover (the network-modes dialog) and
+  /// completes when it closes; [text] stays what a screen reader hears.
+  final Future<void> Function()? onOpen;
+
+  /// The popover's first line (the row's name), with [icon] before it.
   final String? title;
   final IconData? icon;
 
+  /// What a screen reader calls the icon when there is no [title]; "More information" when
+  /// neither is given.
+  final String? label;
+
+  /// The icon itself: info, or help (the Send summary's "why").
+  final IconData glyph;
+
+  /// The icon's square: 20 u by default, inline with a row's title; [Ctl.inline] on a line of
+  /// its own.
+  final double? size;
+
   @override
-  State<EInfoHint> createState() => _EInfoHintState();
+  State<EInfoHint> createState() => EInfoHintState();
 }
 
-class _EInfoHintState extends State<EInfoHint> {
-  final _tip = GlobalKey<TooltipState>();
+class EInfoHintState extends State<EInfoHint> {
+  final _node = FocusNode(debugLabel: 'info hint');
+  bool _hover = false;
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// Opens the popover beside the icon (the screenshot tour calls it too). Returns when it
+  /// closes.
+  Future<void> open() async {
+    if (_open || !mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final root = Navigator.of(context, rootNavigator: true).context.findRenderObject();
+    final anchor = box.localToGlobal(Offset.zero, ancestor: root) & box.size;
+    final hadFocus = _node.hasFocus;
+    setState(() => _open = true);
+    if (widget.onOpen case final open?) {
+      await open();
+    } else {
+      await showEInfoPopover(context, anchor: anchor, text: widget.text, title: widget.title, icon: widget.icon, help: widget.onHelp);
+    }
+    if (!mounted) return;
+    setState(() => _open = false);
+    // Opened from the keyboard: the focus comes back to the icon (the route's scope gives it
+    // back, this makes sure). Opened by a click, it stays where it was.
+    if (hadFocus) _node.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final title = widget.title;
-    return Tooltip(
-      key: _tip,
-      message: title == null ? widget.text : null,
-      richMessage: title == null ? null : WidgetSpan(child: EInfoCard(title: title, text: widget.text, icon: widget.icon)),
-      child: Focus(
-        onFocusChange: (f) {
-          if (f) _tip.currentState?.ensureTooltipVisible();
-        },
-        child: Semantics(
-          label: widget.text,
-          excludeSemantics: true,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.help,
-            child: SizedBox(
-              width: 20.u,
-              height: 20.u,
-              child: Center(child: Icon(EIcons.info, size: Ctl.iconSm, color: c.dim)),
+    final size = widget.size ?? 20.u;
+    final lit = _hover || _open;
+    return Semantics(
+      button: true,
+      label: widget.title ?? widget.label ?? context.l10n.deskKitInfoLabel,
+      hint: widget.text,
+      expanded: _open,
+      excludeSemantics: true,
+      onTap: open,
+      child: FocusableActionDetector(
+        focusNode: _node,
+        mouseCursor: SystemMouseCursors.help,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        shortcuts: const {SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(), SingleActivator(LogicalKeyboardKey.space): ActivateIntent()},
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => open())},
+        child: Builder(
+          builder: (context) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            child: FocusRing(
+              focused: Focus.of(context).hasFocus,
+              radius: Rad.xs,
+              child: AnimatedContainer(
+                duration: Dur.fast,
+                width: size,
+                height: size,
+                decoration: BoxDecoration(color: lit ? c.hover : Colors.transparent, borderRadius: BorderRadius.circular(Rad.xs)),
+                child: Icon(widget.glyph, size: Ctl.iconSm, color: lit ? c.text : c.dim),
+              ),
             ),
           ),
         ),
@@ -849,45 +1502,9 @@ class _EInfoHintState extends State<EInfoHint> {
   }
 }
 
-/// The hover card of an [EInfoHint] with a title, and of the rail's Tor row: the icon and the
-/// title on one line, the explanation under it at a reading width.
-class EInfoCard extends StatelessWidget {
-  const EInfoCard({super.key, required this.title, required this.text, this.icon, this.footer});
 
-  final String title;
-  final String text;
-  final IconData? icon;
-
-  /// A last line in the accent (the rail's "Open Privacy settings").
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: 360.u),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[Icon(icon, size: Ctl.iconSm, color: c.accentText), SizedBox(width: Sp.x2)],
-              Flexible(child: Text(title, style: ts.small.copyWith(color: c.text, fontWeight: FontWeight.w600))),
-            ],
-          ),
-          SizedBox(height: Sp.x2),
-          Text(text, style: ts.small.copyWith(color: c.dim, height: 1.45)),
-          if (footer != null) ...[SizedBox(height: Sp.x2), footer!],
-        ],
-      ),
-    );
-  }
-}
-
-/// A 4 px progress bar; null [value] runs indeterminate.
+/// A 4 px progress bar that holds still: it fills to [value] and only moves when the number
+/// does. Null (no number yet) shows the empty track; the words beside it say the work runs.
 
 class EProgress extends StatelessWidget {
   const EProgress({super.key, this.value});
@@ -900,7 +1517,7 @@ class EProgress extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(2),
       child: LinearProgressIndicator(
-        value: value,
+        value: value ?? 0,
         minHeight: 4.u,
         backgroundColor: c.s3,
         // Progress is in progress: blue, never the brand gold.
@@ -967,7 +1584,7 @@ class _EDetailsState extends State<EDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          EInkWell(
             borderRadius: BorderRadius.circular(Rad.sm),
             onTap: () => setState(() => _open = !_open),
             child: Container(

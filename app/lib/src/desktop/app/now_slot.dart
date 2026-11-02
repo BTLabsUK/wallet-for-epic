@@ -4,7 +4,7 @@
 /// the slot shows progress and events (Offline mode, a scan, an update out or to restart, a
 /// payment on its way, new requests, the local node syncing, an update downloading), at most two
 /// lines, the most important first, a `+N` for the rest; each line opens its screen. Resting:
-/// Help · Report a problem. Health (a node that does not answer, Epicbox, Tor) stays in the title
+/// Help · Report a problem (the build is in the title bar's tooltip and About). Health (a node that does not answer, Epicbox, Tor) stays in the title
 /// bar's status.
 library;
 
@@ -13,13 +13,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../advanced.dart' show NetworkMode;
 import '../../node/local_node_state.dart' show LocalNodePhase;
 import '../data/desk_node.dart' show deskLocalNodeProvider, deskNodeInfoProvider, deskOwnerSecretProvider, deskOwnStatusProvider, NodeHead, nodeClassOf;
 import '../data/desk_update.dart' show DeskUpdatePhase, deskUpdateProvider;
 import '../data/desk_update_apply.dart' show deskUpdateApplierProvider;
 import '../data/invoice_state.dart' show deskInvoiceBadgeProvider;
-import '../data/node_view.dart' show localNodeView, digits, percent;
+import '../data/node_view.dart' show localNodeView, digits, syncPercent;
 import 'desk_failover.dart' show deskFailoverProvider;
 import '../../l10n.dart' show localInt;
 import '../../tor_build.dart' show inAppUpdates;
@@ -58,7 +57,7 @@ class NowItem {
   final double? progress;
   final VoidCallback? onTap;
 
-  String get words => [detail == null ? title : '$title · $detail', ?hint].join('\n');
+  String get words => [detail == null ? title : metaLine([title, detail]), ?hint].join('\n');
 }
 
 /// What goes on now, the most important first (the slot shows two).
@@ -77,10 +76,8 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   // A line whose screen is open now says what goes on, and takes no click.
   VoidCallback? to(DeskRoute r, [Object? arg]) => r == here ? null : () => go(r, arg);
 
-  // 1. Offline mode: nothing goes out or comes in.
-  if (s.settings.advanced.networkMode == NetworkMode.offline) {
-    items.add(NowItem(id: 'offline', icon: EIcons.offline, tone: ETone.neutral, title: l.deskSlotOffline, hint: here == DeskRoute.settingsAdvanced ? l.deskSlotOfflineDetail : '${l.deskSlotOfflineDetail}\n${l.deskSlotOpenAdvanced}', onTap: to(DeskRoute.settingsAdvanced)));
-  }
+  // 1. The network mode is the title bar's mark, not a line here; only Tor only waiting for
+  //    Tor is an event (the Tor row below says it).
   // 2. A scan: the one a restore owes, or a Recheck balance.
   final scan = status?.restoreScan;
   if (scan != null) {
@@ -90,7 +87,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
         icon: EIcons.scan,
         tone: ETone.info,
         title: l.deskSlotScanning,
-        detail: scan.percent == null ? null : '${localInt(l, scan.percent!)}%',
+        detail: scan.percent == null ? null : percentText(l, scan.percent!),
         progress: scan.percent == null ? -1 : scan.percent! / 100,
         hint: DeskRoute.settingsRescan == here ? null : l.deskSlotOpenRecheck, onTap: to(DeskRoute.settingsRescan),
       ),
@@ -145,18 +142,24 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
     final sent = moving.where((m) => m.direction == TxDirection.sent).length;
     final needed = t.confirmationsNeeded <= 0 ? 1 : t.confirmationsNeeded;
     final done = t.state == TxState.posted ? 0 : t.confirmations.clamp(0, needed);
+    // The node refused the payment: the slot says so instead of "on its way".
+    final refused = moving.length == 1 && t.state == TxState.posted && t.notPosted;
     final count = l.deskSlotOf(localInt(l, done), localInt(l, needed));
     items.add(
       NowItem(
         id: 'payment',
         icon: t.direction == TxDirection.sent ? EIcons.send : EIcons.receive,
-        tone: ETone.info,
-        title: moving.length > 1
+        tone: refused ? ETone.warn : ETone.info,
+        title: refused
+            ? l.deskSlotNotPosted
+            : moving.length > 1
             ? (sent == moving.length ? l.deskSlotPaymentsOut : l.deskSlotPaymentsMoving)
             : t.direction == TxDirection.sent
             ? l.deskSlotPaymentOut
             : l.deskSlotPaymentIn,
-        detail: t.state == TxState.posted ? l.deskSlotWaitingBlock : count,
+        detail: refused ? l.deskTxBroadcastAgain : (t.state == TxState.posted ? l.deskSlotWaitingBlock : count),
+        // Subject on line one, state on line two: nothing cut.
+        stacked: true,
         progress: done / needed,
         hint: DeskRoute.activity == here ? null : l.deskSlotOpenActivity, onTap: to(DeskRoute.activity, t.id),
       ),
@@ -165,7 +168,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   // 6. Requests to pay (Invoices on).
   final requests = ref.watch(deskInvoiceBadgeProvider);
   if (requests > 0) {
-    items.add(NowItem(id: 'requests', icon: EIcons.invoice, tone: ETone.warn, title: l.deskSlotRequests, detail: localInt(l, requests), hint: DeskRoute.invoices == here ? null : l.deskSlotOpenInvoices, onTap: to(DeskRoute.invoices)));
+    items.add(NowItem(id: 'requests', icon: EIcons.invoice, tone: ETone.warn, title: l.deskSlotRequests, detail: localInt(l, requests), stacked: true, hint: DeskRoute.invoices == here ? null : l.deskSlotOpenInvoices, onTap: to(DeskRoute.invoices)));
   }
   // 7. The local node starting or syncing.
   if (ref.watch(settingsPrefsProvider.select((p) => p.builtin))) {
@@ -178,8 +181,10 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
           icon: EIcons.node,
           tone: ETone.info,
           title: node.phase == LocalNodePhase.starting ? l.deskSlotNodeStarting : l.deskSlotNodeSyncing,
-          detail: node.phase == LocalNodePhase.starting ? null : v.marker,
-          progress: -1,
+          detail: node.phase == LocalNodePhase.starting ? null : metaLine([?v.marker, ?v.eta]),
+          stacked: true,
+          // The share its percent says, else a bar without a known end.
+          progress: node.phase == LocalNodePhase.syncing ? node.progress?.overall ?? -1 : -1,
           hint: DeskRoute.settingsNode == here ? null : l.deskRailOpenNode, onTap: to(DeskRoute.settingsNode),
         ),
       );
@@ -201,8 +206,9 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
             icon: EIcons.node,
             tone: ETone.info,
             title: l.deskOwnSlotSyncing,
-            detail: owner?.progress?.overall != null ? percent(owner!.progress!.overall!) : (behind != null && behind > 0 ? l.deskNodeMarkerBehind(digits(l, behind)) : null),
-            progress: -1,
+            detail: owner?.progress?.overall != null ? syncPercent(l, owner!.progress!.overall!) : (behind != null && behind > 0 ? l.deskNodeMarkerBehind(digits(l, behind)) : null),
+            stacked: true,
+            progress: owner?.progress?.overall ?? -1,
             hint: DeskRoute.settingsNode == here ? null : l.deskRailOpenNode, onTap: to(DeskRoute.settingsNode),
           ),
         );
@@ -220,9 +226,12 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
 
 /// The slot. [compact] is the 72 px rail: icons, the words in their tooltips.
 class NowSlot extends ConsumerStatefulWidget {
-  const NowSlot({super.key, required this.compact});
+  const NowSlot({super.key, required this.compact, this.resting = true});
 
   final bool compact;
+
+  /// Help · Report a problem when nothing runs; the Settings column has none (it is in Help).
+  final bool resting;
 
   @override
   ConsumerState<NowSlot> createState() => _NowSlotState();
@@ -291,6 +300,8 @@ class _NowSlotState extends ConsumerState<NowSlot> {
       order[k] = shown[n].id;
     }
     _order = order;
+    // The Settings column: the slot only while something runs (or a line still closes).
+    if (!widget.resting && order.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,
       label: l.deskSlotNow,
@@ -312,8 +323,10 @@ class _NowSlotState extends ConsumerState<NowSlot> {
                   child: _Line(item: _lines[id]!, compact: widget.compact, more: shown.isNotEmpty && id == shown.last.id ? more : const []),
                 ),
               ),
-            AnimatedContainer(duration: Motion.expand, height: shown.isEmpty ? 0 : Sp.x1),
-            _Resting(compact: widget.compact),
+            if (widget.resting) ...[
+              AnimatedContainer(duration: Motion.expand, height: shown.isEmpty ? 0 : Sp.x1),
+              _Resting(compact: widget.compact),
+            ],
           ],
         ),
       ),
@@ -329,6 +342,84 @@ Color _toneColor(DeskColors c, ETone t) => switch (t) {
   ETone.gold => c.accentText,
   ETone.neutral => c.faint,
 };
+
+/// Sweeps a bar without a known end plays before it holds still: about 12 s.
+@visibleForTesting
+const int slotBarSweeps = 5;
+
+/// One sweep: slow and steady, so the one moving bar in the window stays calm.
+const Duration _sweep = Duration(milliseconds: 2400);
+
+/// A 2 px bar without a known end: it sweeps [slotBarSweeps] times, then holds the empty track
+/// each sweep starts from. A sync can last hours, and a bar that never stops redraws the window
+/// all that time. A new state (its key) sweeps again. Reduced motion: the still track only.
+class _SweepBar extends StatefulWidget {
+  const _SweepBar({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  State<_SweepBar> createState() => _SweepBarState();
+}
+
+class _SweepBarState extends State<_SweepBar> {
+  Timer? _stop;
+  bool _held = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = Timer(_sweep * slotBarSweeps, () {
+      if (mounted) setState(() => _held = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _stop?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _held || MediaQuery.disableAnimationsOf(context)
+      ? LinearProgressIndicator(value: 0, minHeight: 2, backgroundColor: context.dc.s3, color: widget.color)
+      : _SlowSweep(period: _sweep, color: widget.color);
+}
+
+/// A third of the bar gliding left to right at an even pace, one pass per [period]: calmer
+/// than Flutter's bar without a known end, which runs two quick strokes every 1.8 s.
+class _SlowSweep extends StatefulWidget {
+  const _SlowSweep({required this.period, required this.color});
+
+  final Duration period;
+  final Color color;
+
+  @override
+  State<_SlowSweep> createState() => _SlowSweepState();
+}
+
+class _SlowSweepState extends State<_SlowSweep> with SingleTickerProviderStateMixin {
+  late final AnimationController _run = AnimationController(vsync: this, duration: widget.period)..repeat();
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.dc.s3,
+    child: AnimatedBuilder(
+      animation: _run,
+      // -2 .. 2 moves the third from just off the left edge to just off the right one.
+      builder: (context, _) => Align(
+        alignment: Alignment(-2 + 4 * _run.value, 0),
+        child: FractionallySizedBox(widthFactor: 1 / 3, heightFactor: 1, child: ColoredBox(color: widget.color)),
+      ),
+    ),
+  );
+}
 
 /// A line: icon, title · detail, a 2 px bar under it when it has progress.
 class _Line extends StatelessWidget {
@@ -351,7 +442,7 @@ class _Line extends StatelessWidget {
             child: SizedBox(
               height: 2,
               child: i.progress! < 0
-                  ? LinearProgressIndicator(minHeight: 2, backgroundColor: c.s3, color: i.tone == ETone.gold ? c.accent : c.info)
+                  ? _SweepBar(key: ValueKey('${i.id}/${i.title}'), color: i.tone == ETone.gold ? c.accent : c.info)
                   : TweenAnimationBuilder<double>(
                       tween: Tween(end: i.progress!.clamp(0.0, 1.0)),
                       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Dur.base,
@@ -386,7 +477,8 @@ class _Line extends StatelessWidget {
     } else {
       final under = i.stacked && i.detail != null;
       content = Container(
-        height: under ? 40.u : (bar == null ? Ctl.inline : 36.u),
+        // Stacked with a bar: the title, the detail under it, then the bar (5.u gap, 2 px).
+        height: under ? (bar == null ? 40.u : 46.u) : (bar == null ? Ctl.inline : 36.u),
         padding: EdgeInsets.symmetric(horizontal: Sp.x2),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -401,7 +493,7 @@ class _Line extends StatelessWidget {
                   child: Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: ts.small.copyWith(color: c.text, height: 20 / Fs.sm)),
                 ),
                 if (i.detail != null && !under) ...[
-                  Text(' · ', style: ts.small.copyWith(color: c.lineField)), // l10n-ok: separator
+                  Text(metaSeparator, style: ts.small.copyWith(color: c.lineField)), // l10n-ok: separator
                   // A number or an action word fits whole; a longer detail gives up at half the line.
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
@@ -439,10 +531,10 @@ class _Line extends StatelessWidget {
           ? content
           : Material(
               type: MaterialType.transparency,
-              child: InkWell(onTap: i.onTap, borderRadius: BorderRadius.circular(Rad.sm), hoverColor: c.hover, child: content),
+              child: EInkWell(onTap: i.onTap, borderRadius: BorderRadius.circular(Rad.sm), hoverColor: c.hover, child: content),
             ),
     );
-    return Tooltip(message: tip, waitDuration: const Duration(milliseconds: 400), child: line);
+    return ETip(tip, child: line);
   }
 }
 
@@ -466,12 +558,12 @@ class _Resting extends ConsumerWidget {
         child: EIconButton(key: const ValueKey('now-help'), icon: EIcons.help, label: l.deskSlotHelp, size: EBtnSize.inline, onPressed: help),
       );
     }
-    return SizedBox(
+    final links = SizedBox(
       height: 24.u,
       child: Row(
         children: [
           _TextLink(key: const ValueKey('now-help'), label: l.deskSlotHelp, onTap: help),
-          Text(' · ', style: context.ts.caption.copyWith(color: c.lineField)), // l10n-ok: separator
+          Text(metaSeparator, style: context.ts.caption.copyWith(color: c.lineField)), // l10n-ok: separator
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
@@ -488,6 +580,7 @@ class _Resting extends ConsumerWidget {
         ],
       ),
     );
+    return links;
   }
 }
 

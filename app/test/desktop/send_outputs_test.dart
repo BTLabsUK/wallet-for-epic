@@ -75,7 +75,7 @@ void main() {
   testWidgets('the summary says what stays spendable and what is locked', (tester) async {
     await pump(tester, const SendArgs(recipient: anna, amount: '25'));
     expect(find.text('Balance after'), findsOneWidget);
-    expect(find.text('Spendable until change confirms'), findsOneWidget);
+    expect(find.text('Available while this confirms'), findsOneWidget);
     expect(find.textContaining('locked,'), findsOneWidget);
     expect(wallet.asked.first?.strategy, SelectionStrategy.smallest);
   });
@@ -116,20 +116,25 @@ void main() {
     await pump(tester, const SendArgs(recipient: anna, amount: '25', step: SendStep.review));
     expect(find.text('Check and send'), findsOneWidget);
     expect(find.text('Locks'), findsOneWidget);
-    expect(find.textContaining('until the change confirms (6 blocks)'), findsOneWidget);
+    expect(find.textContaining('until this payment confirms (6\u00A0blocks)'), findsOneWidget);
   });
 
   testWidgets('Review right after a new strategy sends with that strategy, not the last plan', (tester) async {
     await pump(tester, const SendArgs(recipient: anna, amount: '25', advancedOpen: true));
     expect(wallet.asked.last?.strategy, SelectionStrategy.smallest);
-    // The new strategy's estimate has not come back when Review is pressed.
+    // The new strategy's estimate has not come back when Review is pressed: Review is off
+    // until it has (next-fixes 12), so the review can only show the new plan.
     wallet.hold = Completer<void>();
     await tester.tap(find.descendant(of: find.byType(ERadioRow), matching: find.text('All')));
     await tester.pump();
-    await tester.tap(find.widgetWithText(EButton, 'Review'));
+    expect(tester.widget<EButton>(find.widgetWithText(EButton, 'Review')).onPressed, isNull);
+    await tester.tap(find.widgetWithText(EButton, 'Review'), warnIfMissed: false);
     await tester.pump();
+    expect(find.text('Check and send'), findsNothing);
     wallet.hold!.complete();
     wallet.hold = null;
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(EButton, 'Review'));
     await tester.pumpAndSettle();
     expect(find.text('Check and send'), findsOneWidget);
     await enterReviewPassword(tester);

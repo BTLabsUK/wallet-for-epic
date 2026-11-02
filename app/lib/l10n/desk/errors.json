@@ -222,7 +222,7 @@
       }
     }
   },
-  "deskErrTestNet": "This is a test wallet and can’t be imported.",
+  "deskErrTestNet": "This is a test wallet and cannot be imported.",
   "@deskErrTestNet": {
     "description": "Shown in the import wizard for an older wallet on the test network."
   },
@@ -272,7 +272,7 @@
   "@deskErrListNotSaved": {
     "description": "An error message the user reads in the import wizard when the new wallet could not be listed."
   },
-  "deskErrProofSeedRead": "Seed read",
+  "deskErrProofSeedRead": "Recovery phrase read",
   "@deskErrProofSeedRead": {
     "description": "A line of the import wizard's result: the old wallet's seed was read."
   },
@@ -338,18 +338,6 @@
     "description": "A line of the import wizard's result: the old app's node was added to the node list. {name} is the node's label.",
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "deskErrProofEpicbox": "The older app used the Epicbox server {old}; this app uses {current}",
-  "@deskErrProofEpicbox": {
-    "description": "A line of the import wizard's result: the old app used another Epicbox server than this app. Both are host names.",
-    "placeholders": {
-      "old": {
-        "type": "String"
-      },
-      "current": {
         "type": "String"
       }
     }
@@ -519,10 +507,6 @@
   "@deskErrPasswordNotChanged": {
     "description": "An error message the user reads when changing the password failed."
   },
-  "deskErrNothingToSpend": "Nothing to spend",
-  "@deskErrNothingToSpend": {
-    "description": "An error message the user reads when there are no coins to spend."
-  },
   "deskTorLineOff": "Off",
   "@deskTorLineOff": {
     "description": "Tor line of the status card and Settings › Receiving when Tor is off. Short."
@@ -605,7 +589,7 @@
   "@deskErrHistDamagedText": {
     "description": "Why a history backup was refused: the file is damaged."
   },
-  "deskErrHistNotOursText": "The file was not made by Epic Cash Desktop or Epic Cash Mobile.",
+  "deskErrHistNotOursText": "The file was not made by BT Wallet.",
   "@deskErrHistNotOursText": {
     "description": "Why a history backup was refused: it is not a backup file of this app."
   },
@@ -700,8 +684,8 @@
   "@deskErrInputsSpentElsewhere": {
     "description": "Error when posting a send fails because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows."
   },
-  "deskErrMacKeychain": "macOS did not let the app read its saved data in the keychain. Quit Epic Cash Desktop and open it again; when macOS asks, enter your Mac login password and choose Always Allow.",
+  "deskErrMacKeychain": "macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter your Mac login password and choose Always Allow.",
   "@deskErrMacKeychain": {
-    "description": "Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, Epic Cash Desktop and the button name 'Always Allow' (as macOS shows it in each language) are names."
+    "description": "Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, BT Wallet and the button name 'Always Allow' (as macOS shows it in each language) are names."
   }
 }

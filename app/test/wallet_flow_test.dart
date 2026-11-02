@@ -4,7 +4,8 @@ import 'dart:async';
 import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/settings.dart' show autoLockHoldProvider;
 import 'package:epic_wallet/src/ui/restore_card.dart';
-import 'package:epic_wallet/src/ui/restore_screen.dart' show restoreRetryKey, restoreStopKey;
+import 'package:epic_wallet/src/ui/restore_screen.dart' show restoreRetryKey, restoreScanKey, restoreStopKey;
+import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
 import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/demo.dart';
@@ -18,6 +19,7 @@ import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayP
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/common.dart';
+import 'package:epic_wallet/src/ui/app_dialog.dart' show DialogButton;
 import 'package:epic_wallet/src/ui/home_parts.dart';
 import 'package:epic_wallet/src/ui/network_menu.dart' show networkMenuEpicboxKey, networkMenuNetworkKey;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
@@ -100,6 +102,7 @@ class _Device {
   final store = MemorySecretStore();
   final MemoryBiometricStore bio;
   final files = FakeSlateFiles();
+  FakeQrScanner scanner = FakeQrScanner(supported: false);
 
   /// Calls of the shared-file clean-up a delete runs.
   int cleanups = 0;
@@ -139,6 +142,7 @@ Future<void> _pumpApp(
         slateFilesProvider.overrideWithValue(device.files),
         sharedFilesCleanupProvider.overrideWithValue(() async => device.cleanups++),
         priceSourceProvider.overrideWithValue(const _NoPrice()),
+        qrScannerProvider.overrideWithValue(device.scanner),
       ],
       child: const WalletApp(),
     ),
@@ -154,10 +158,11 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
       200,
       scrollable: find
           .descendant(
-            // The balance tiles are a ListView too, but they run sideways.
+            // The balance tiles are a ListView too, but they run sideways; Home's list is a
+            // CustomScrollView (room for the lattice under a short list).
             of: find
                 .byWidgetPredicate(
-                  (w) => w is ListView && w.scrollDirection == Axis.vertical,
+                  (w) => w is ScrollView && w.scrollDirection == Axis.vertical,
                 )
                 .last,
             matching: find.byType(Scrollable),
@@ -278,7 +283,7 @@ void main() {
 
         await _enterNow(tester, 'PIN', _pin);
         await _enterNow(tester, 'Repeat PIN', _pin);
-        expect(find.text('Unlock with fingerprint or face?'), findsOneWidget);
+        expect(find.text('Unlock with biometrics?'), findsOneWidget);
         await tester.tap(find.text('Use biometrics'));
         await tester.pump();
         await tester.pump();
@@ -288,14 +293,15 @@ void main() {
         service.createGate!.complete();
         await tester.pumpAndSettle();
         expect(find.byKey(balanceFigureKey), findsOneWidget);
-        expect(find.text('Back up your recovery phrase.'), findsOneWidget);
+        expect(find.text('Phrase not backed up'), findsOneWidget);
 
         expect(service.createdConfig?.chain, Chain.mainnet);
         expect(service.createdConfig?.dataDir, _mainnetDir);
         expect(service.createdMnemonic, isNull);
         expect(service.createdPin, _pin);
         // Only the sealed text is stored; the biometric copy is the PIN.
-        expect(device.store.values, {
+        // The phrase reminder's time aside (home_screen.dart).
+        expect({...device.store.values}..remove('app.level')..remove('wallet.mainnet.backupNoticeAt'), {
           'wallet.mainnet.pinSealed': fakeSealedPassword(_pin),
           'wallet.mainnet.pinBiometrics': '1',
         });
@@ -333,7 +339,7 @@ void main() {
         // Removing it is the user's step.
         await _tapText(tester, 'Forgot PIN?');
         await _tapText(tester, 'I have my recovery phrase');
-        await _tap(tester, find.widgetWithText(FilledButton, 'Delete wallet'));
+        await _tap(tester, find.widgetWithText(DialogButton, 'Delete wallet'));
         expect(service.deletedWallets, [_mainnetDir]);
         expect(find.text('Welcome'), findsOneWidget);
         await _tapText(tester, 'Create a new wallet');
@@ -359,7 +365,8 @@ void main() {
 
         expect(find.text('Welcome'), findsNothing);
         expect(find.textContaining('Nothing was deleted'), findsOneWidget);
-        expect(device.store.values, before);
+        // Existing installs are stamped level 3 (today's app) at the first start.
+        expect({...device.store.values}..remove('app.level'), before);
         expect(service.deletedWallets, isEmpty);
       },
     );
@@ -391,11 +398,30 @@ void main() {
       await _tapText(tester, 'Not now');
       expect(find.byKey(balanceFigureKey), findsOneWidget);
       // The old wallet's backed-up flag does not carry over to the new one.
-      expect(find.text('Back up your recovery phrase.'), findsOneWidget);
+      expect(find.text('Phrase not backed up'), findsOneWidget);
       for (final e in old.entries) {
         expect(device.store.values[e.key], e.value);
       }
       expect(device.bio.values['wallet.mainnet.password'], 'old password');
+    });
+
+    testWidgets('Scan QR fills the phrase from its QR code; a code of something else is refused unseen', (tester) async {
+      final service = FakeWalletService();
+      final device = _Device()
+        ..scanner = (FakeQrScanner()..codes.addAll(['esNotAPhrase123@box.epic.invalid', service.phrase.toUpperCase()]));
+      await _pumpApp(tester, service, device);
+      await _tapText(tester, 'Restore from phrase');
+      await tester.tap(find.byKey(restoreScanKey));
+      await tester.pumpAndSettle();
+      expect(find.text('This QR code holds no recovery phrase.'), findsOneWidget);
+      expect(find.textContaining('esNotAPhrase'), findsNothing);
+      await tester.tap(find.byKey(restoreScanKey));
+      await tester.pumpAndSettle();
+      expect(find.text('This QR code holds no recovery phrase.'), findsNothing);
+      final field = tester.widget<TextField>(find.widgetWithText(TextField, 'Recovery phrase'));
+      expect(field.controller!.text, service.phrase);
+      await _tapText(tester, 'Continue');
+      expect(find.widgetWithText(TextField, 'PIN'), findsOneWidget);
     });
 
     testWidgets('restore creates the wallet from the phrase under the PIN', (
@@ -406,11 +432,11 @@ void main() {
       await _pumpApp(tester, service, device);
       await _tapText(tester, 'Restore from phrase');
 
-      // The error names the first word that is not a phrase word.
+      // The error names every word that is not a phrase word, with its place.
       await _enter(tester, 'Recovery phrase', 'not a valid phrase');
       await _tapText(tester, 'Continue');
       expect(
-        find.text('Word 1, “not”, is not in the word list.'),
+        find.text('Not in the word list: not (1), a (2).'),
         findsOneWidget,
       );
 
@@ -420,7 +446,7 @@ void main() {
         '  ${service.phrase.toUpperCase()} ',
       );
       // The start choice is offered to everyone behind a small link.
-      await _tapText(tester, 'Start from a date or height');
+      await _tapText(tester, 'Start from a month or height');
       await _tapText(tester, 'Block height');
       await _enter(tester, 'Start height (optional)', '1000');
       await _tapText(tester, 'Continue');
@@ -433,7 +459,7 @@ void main() {
       expect(service.createdPin, _pin);
       expect(service.session.scanCalls, 1);
       expect(find.byKey(balanceFigureKey), findsOneWidget);
-      expect(find.text('Back up your recovery phrase.'), findsNothing);
+      expect(find.text('Phrase not backed up'), findsNothing);
       expect(
         device.store.values['wallet.mainnet.pinSealed'],
         fakeSealedPassword(_pin),
@@ -480,10 +506,9 @@ void main() {
       findsWidgets,
     );
     // The sheet warns; the confirm says the address will change.
-    expect(find.text('Changing the server changes your Epicbox address. Share the new one.'), findsOneWidget);
+    expect(find.text('Switching gives you a new Epicbox address.'), findsOneWidget);
     await _tap(tester, row);
-    expect(find.text('Changing the server changes your Epicbox address. Share the new one.'), findsOneWidget);
-    expect(find.text('Your Epicbox address will change. Share the new one.'), findsOneWidget);
+    expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
     await _tap(tester, find.byKey(serverListCancelKey));
     expect(find.byKey(serverListSwitchKey), findsNothing);
 
@@ -646,8 +671,8 @@ void main() {
       final device = _Device(sealedMainnet: true);
       await _pumpApp(tester, service, device);
       await _tapText(tester, 'Forgot PIN?');
-      final delete = find.widgetWithText(FilledButton, 'Delete wallet');
-      expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+      final delete = find.widgetWithText(DialogButton, 'Delete wallet');
+      expect(tester.widget<DialogButton>(delete).onPressed, isNull);
       await _tapText(tester, 'Keep wallet');
       expect(service.deletedWallets, isEmpty);
 
@@ -672,19 +697,19 @@ void main() {
       await _pumpApp(tester, service, _Device(sealedMainnet: true));
       await _unlockToHome(tester);
 
-      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '12.5000');
+      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '12.5');
       final handle = tester.ensureSemantics();
       await tester.pump();
       // Offline shows once it lasts (walletStatusProvider).
       await tester.pump(statusSettle);
-      expect(find.bySemanticsLabel(RegExp('^Node, Offline')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Node, Not answering')), findsOneWidget);
       handle.dispose();
       // Total 16, spendable 12.5: the rest is in the tiles under the figure; the row scrolls.
       for (final (kind, label, value) in [
         // One precision across the tiles.
-        (BalanceKind.confirming, 'Confirming', '1.0000'),
-        (BalanceKind.locked, 'Locked in sends', '2.0000'),
-        (BalanceKind.total, 'Total', '16.0000'),
+        (BalanceKind.confirming, 'Confirming', '1.0'),
+        (BalanceKind.locked, 'Locked in sends', '2.0'),
+        (BalanceKind.total, 'Total', '16.0'),
       ]) {
         // The row builds the tiles near the edge only: drag until this one is there.
         for (var i = 0; i < 10; i++) {
@@ -715,9 +740,9 @@ void main() {
         findsNothing,
       );
 
-      await _reveal(tester, find.text('+5.0000 EPIC'));
+      await _reveal(tester, find.text('+5.0\u00a0EPIC'));
       expect(find.text('Incoming payment'), findsOneWidget);
-      expect(find.text('-1.0000 EPIC'), findsOneWidget);
+      expect(find.text('\u22121.0\u00a0EPIC'), findsOneWidget);
       expect(find.textContaining('Waiting for recipient'), findsOneWidget);
       expect(find.textContaining('Received'), findsOneWidget);
       // No actions on rows: cancel lives in the details.
@@ -735,11 +760,11 @@ void main() {
 
       await _tap(tester, find.byKey(const ValueKey('tx-s:b')));
       // No address was recorded, so this is a send by transaction file.
-      expect(find.textContaining('their transaction file'), findsOneWidget);
+      expect(find.textContaining('response file'), findsOneWidget);
       // The label tile above the rows pushes the fee below a short screen's first page.
       await _reveal(tester, find.text('Fee'));
       expect(find.text('Fee'), findsOneWidget);
-      expect(find.text('0.00800000 EPIC'), findsOneWidget);
+      expect(find.text('0.008\u00a0EPIC'), findsOneWidget);
       final cancel = find.widgetWithText(DangerButton, 'Cancel payment');
       await _tap(tester, cancel.first);
       await _tapText(tester, 'Keep');
@@ -793,7 +818,7 @@ void main() {
         await _tapText(tester, 'Done');
 
         expect(find.text('Recovery phrase backed up'), findsOneWidget);
-        expect(find.text('Back up your recovery phrase.'), findsNothing);
+        expect(find.text('Phrase not backed up'), findsNothing);
         expect(device.store.values['wallet.mainnet.backedUp'], '1');
       },
     );
@@ -849,6 +874,25 @@ void main() {
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
+      });
+
+      testWidgets('at 360 px: Copy above the words, Done pinned under them, only the words scroll', (tester) async {
+        final phrase = await openPhrase(tester);
+        // A small phone, 360 × 640 (openPhrase pumps at 3×).
+        tester.view.physicalSize = const Size(1080, 1920);
+        await tester.pumpAndSettle();
+        final first = find.text('1. ${phrase.split(' ').first}');
+        final copy = find.widgetWithText(TextButton, 'Copy');
+        final done = find.text('Done');
+        expect(tester.getRect(copy).bottom, lessThan(tester.getRect(first).top));
+        expect(tester.getRect(done).bottom, lessThanOrEqualTo(640));
+        final word = tester.getTopLeft(first);
+        final at = (tester.getTopLeft(copy), tester.getTopLeft(done));
+        await tester.drag(first, const Offset(0, -200));
+        await tester.pump();
+        expect(tester.getTopLeft(first).dy, lessThan(word.dy), reason: 'the words scrolled');
+        expect((tester.getTopLeft(copy), tester.getTopLeft(done)), at, reason: 'Copy and Done stay');
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('Copy warns first; Cancel copies nothing', (tester) async {
@@ -977,7 +1021,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(device.bio.values['wallet.mainnet.pin'], _pin);
       expect(device.store.values['wallet.mainnet.pinBiometrics'], '1');
-      expect(find.text('Biometric unlock turned on'), findsOneWidget);
+      expect(find.textContaining('next app start'), findsNothing, reason: 'no notice: it works now');
     });
 
     testWidgets('a full rescan from settings streams progress', (tester) async {
@@ -1063,7 +1107,7 @@ void main() {
       await tester.pump(statusSettle);
       expect(find.bySemanticsLabel(RegExp('^Epicbox, Connected')), findsOneWidget);
       // Balances the node did not check count as the node being offline, and say why.
-      expect(find.bySemanticsLabel(RegExp('^Node, Offline')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Node, Not answering')), findsOneWidget);
       expect(
         tester.getSemantics(find.byKey(nodeStatusKey).first).hint,
         startsWith('Not validated with node. Balances may be out of date.'),
@@ -1074,18 +1118,18 @@ void main() {
         ListenerEvent(
           kind: ListenerEventKind.received,
           slateId: 's',
-          message: 'Received 3.0000 EPIC from zz…',
+          message: 'Received 3.0\u00a0EPIC from zz…',
           amount: _epic(3),
         ),
       );
       await tester.pumpAndSettle();
       // A notice in words, not the listener's raw message.
       expect(
-        find.text('3.0000 EPIC on the way. It completes when the sender finishes.'),
+        find.text('3.0\u00a0EPIC on the way.'),
         findsOneWidget,
       );
-      expect(find.text('Received 3.0000 EPIC from zz…'), findsNothing);
-      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '0.0000');
+      expect(find.text('Received 3.0\u00a0EPIC from zz…'), findsNothing);
+      expect(tester.widget<Text>(find.byKey(balanceFigureKey)).data, '0.0');
 
       await _clearNotices(tester);
       await _tap(tester, find.byTooltip('Lock wallet'));
@@ -1113,7 +1157,7 @@ void main() {
           .deliver(const SlateFile(name: 'shared.tx', json: incoming));
       await _unlockToHome(tester);
       await tester.pumpAndSettle();
-      expect(find.text('Someone is sending you 2.00000000 EPIC.'), findsOneWidget);
+      expect(find.text('Someone is sending you 2.0\u00a0EPIC.'), findsOneWidget);
     });
   });
 
@@ -1187,6 +1231,42 @@ void main() {
       await _clearNotices(tester);
       await _tapText(tester, 'Not now');
       expect(find.textContaining('A wallet data file brings back payment history'), findsNothing);
+    });
+
+    testWidgets('the first unlock after the update shows the copy of the records, then Home', (tester) async {
+      final gate = Completer<void>();
+      final service = _existing(session: _fundedSession())
+        ..migrationSteps = const [StoreMigrationProgress(done: 4200, total: 10000), StoreMigrationProgress(done: 10000, total: 10000, finished: true)]
+        ..migrationGate = gate
+        ..storeOutcome = StoreOpenOutcome.migratedNow;
+      // LEPIC counts pages: a bar, no number.
+      await _pumpApp(tester, service, _Device(sealedMainnet: true));
+      expect(find.text('Unlock wallet'), findsOneWidget);
+      await _enterNow(tester, 'PIN', _pin);
+      expect(find.text('Encrypting wallet records…'), findsOneWidget);
+      expect(tester.widget<LinearProgressIndicator>(find.descendant(of: find.byKey(const ValueKey('store-copy')), matching: find.byType(LinearProgressIndicator))).value, 0.42);
+      gate.complete();
+      await _pumpFrames(tester);
+      expect(find.byKey(balanceFigureKey), findsOneWidget);
+      // Migrated: no notice at all.
+      expect(find.textContaining('unencrypted'), findsNothing);
+    });
+
+    testWidgets('a copy that fell back to the plain records says so once after unlock', (tester) async {
+      final service = _existing(session: _fundedSession())..storeOutcome = StoreOpenOutcome.plainFallback;
+      await _pumpApp(tester, service, _Device(sealedMainnet: true));
+      await _unlockToHome(tester);
+      expect(find.byKey(balanceFigureKey), findsOneWidget);
+      expect(find.text('Wallet records stay unencrypted for now. The app tries again next time.'), findsOneWidget);
+    });
+
+    testWidgets('records that do not open with the key say so on the unlock screen, which stays', (tester) async {
+      final service = _existing(session: _fundedSession())..wrongKey = true;
+      await _pumpApp(tester, service, _Device(sealedMainnet: true));
+      await _unlockToHome(tester);
+      expect(find.text("This wallet's records could not be opened with this phrase. Nothing was changed."), findsOneWidget);
+      expect(find.byKey(balanceFigureKey), findsNothing);
+      expect(find.text('Unlock wallet'), findsOneWidget);
     });
 
     testWidgets('the restore scan keeps the screen on and the auto-lock away, and Stop and Try again go on', (tester) async {

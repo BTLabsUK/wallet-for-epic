@@ -4,12 +4,23 @@
 // future. If not, the values below would default to using the project name when this becomes a
 // 'flutter create' template.
 
-// The application's name: the .app, its executable and the menu bar. Linux and Windows keep the
-// binary name epic_wallet.
-PRODUCT_NAME = Epic Cash Desktop
+// The application's name: the .app and the menu bar.
+PRODUCT_NAME = BT Wallet
+
+// The executable inside the bundle (Info.plist's CFBundleExecutable); tools/build-apple.sh and
+// tools/apple-sign.sh name it.
+EXECUTABLE_NAME = btwallet
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = uk.btlabs.epiccash.desktop
+PRODUCT_BUNDLE_IDENTIFIER = uk.btlabs.btwallet.macos
+
+// Apple silicon only: the built-in node has no Intel build (tools/build-apple.sh also sets
+// FLUTTER_MACOS_ARM64_ONLY for release builds).
+EXCLUDED_ARCHS = x86_64
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 BT Labs. All rights reserved.
+
+// The signing team, set locally on the release Mac (app/Signing.xcconfig, git-ignored; copy
+// app/Signing.xcconfig.example). Without it the app is signed to run locally only.
+#include? "../../../Signing.xcconfig"

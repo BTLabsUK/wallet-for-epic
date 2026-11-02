@@ -75,6 +75,9 @@ class _Wallet implements lepic.EpicWallet {
   }
 
   @override
+  Future<bool> checkPassword({required String password}) async => password == _password;
+
+  @override
   Future<String> epicboxAddress() async => _payments;
   @override
   Future<List<lepic.ContactView>> contacts() async => const [];
@@ -87,7 +90,7 @@ class _Wallet implements lepic.EpicWallet {
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
     List<String>? only,
-  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: []);
+  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
 
   @override
   Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
@@ -139,9 +142,7 @@ void main() {
     secrets: secrets,
     filesDir: () async => support,
     nodePoll: const Duration(hours: 1),
-    invoicesEvery: const Duration(hours: 1),
     paymentsEvery: const Duration(hours: 1),
-    invoiceFocus: false,
   );
 
   setUp(() async {

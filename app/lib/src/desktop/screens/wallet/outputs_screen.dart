@@ -2,15 +2,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
-import '../../../l10n.dart' show localInt;
+import '../../../l10n.dart' show localDayMonth, localInt;
 import '../../widgets/kit.dart';
 import 'activity_screen.dart' show ListPager;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../../../devices/device_providers.dart' show holdOf;
 import '../../data/devices_state.dart' show deskDeviceBookProvider;
 import '../settings/settings_devices.dart' show deskReleaseHeld;
+import '../../../models.dart' show defaultMinimumConfirmations;
+import '../../../smart_outputs.dart' show OutputPart;
 import 'outputs_dialogs.dart';
 import 'tx_display.dart' show iconOf, shortDayMonth;
 
@@ -41,33 +43,51 @@ String shortCommitment(String s) => s.length <= 13 ? s : '${s.substring(0, 6)}�
 
 String _group(AppLocalizations l, int n) => localInt(l, n);
 
-/// How many outputs of each part of the balance: spendable; confirming and awaiting
-/// finalization; immature and mining; locked; and in Total (the outputs its value adds up:
-/// not the ones awaiting finalization, which are in no figure but Confirming).
+/// [w]'s [OutputPart]: the one mapping the tiles, the filter tabs' counts and the table share.
+OutputPart? outputPart(OutputWord w) => switch (w) {
+  OutputWord.spendable => OutputPart.spendable,
+  OutputWord.confirming || OutputWord.finalizing => OutputPart.confirming,
+  OutputWord.immature || OutputWord.mining => OutputPart.immature,
+  OutputWord.locked => OutputPart.locked,
+  OutputWord.unpaidInvoice || OutputWord.spent => null,
+};
+
+/// Whether the table lists an output of [w] under [filter]: All lists every output with an
+/// [OutputPart] (what Total counts), and the spent ones with [showSpent]; each other
+/// filter lists its part. An unpaid invoice's output is in none.
+bool outputListed(OutputsFilter filter, OutputWord w, {bool showSpent = false}) => switch (filter) {
+  OutputsFilter.all => outputPart(w) != null || (showSpent && w == OutputWord.spent),
+  OutputsFilter.spendable => outputPart(w) == OutputPart.spendable,
+  OutputsFilter.confirming => outputPart(w) == OutputPart.confirming,
+  OutputsFilter.locked => outputPart(w) == OutputPart.locked,
+};
+
+/// How many outputs of each [OutputPart], and in Total: every output with a part, so Total =
+/// All = the sum of the tiles.
 typedef OutputCounts = ({int spendable, int confirming, int immature, int locked, int total});
+
+/// The Outputs page's Total value: the sum of its tiles' values (Confirming's takes awaiting
+/// finalization), so it adds up as its count does. Only this page: elsewhere the balance's own
+/// [Balance.total] stays the headline.
+int outputsTotalValue(Balance b) => b.spendable + b.awaitingConfirmation + b.awaitingFinalization + b.immature + b.locked;
 
 OutputCounts outputCounts(List<Output> all) {
   var s = 0, c = 0, i = 0, l = 0, t = 0;
   for (final o in all) {
-    switch (o.word) {
-      case OutputWord.spendable:
+    final part = outputPart(o.word);
+    switch (part) {
+      case OutputPart.spendable:
         s++;
-        t++;
-      case OutputWord.confirming:
+      case OutputPart.confirming:
         c++;
-        t++;
-      case OutputWord.finalizing:
-        c++;
-      case OutputWord.immature || OutputWord.mining:
+      case OutputPart.immature:
         i++;
-        t++;
-      case OutputWord.locked:
+      case OutputPart.locked:
         l++;
-        t++;
-      // An unpaid invoice's output is in no part of the balance.
-      case OutputWord.unpaidInvoice || OutputWord.spent:
+      case null:
         break;
     }
+    if (part != null) t++;
   }
   return (spendable: s, confirming: c, immature: i, locked: l, total: t);
 }
@@ -157,17 +177,8 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     if (mounted) setState(() => _estimatedFor = null);
   }
 
-  bool _matches(Output o, String q) {
-    final w = o.word;
-    if (w == OutputWord.spent && !_showSpent) return false;
-    final kept = switch (_filter) {
-      OutputsFilter.all => true,
-      OutputsFilter.spendable => w == OutputWord.spendable,
-      OutputsFilter.confirming => w == OutputWord.confirming || w == OutputWord.finalizing,
-      OutputsFilter.locked => w == OutputWord.locked,
-    };
-    return kept && (q.isEmpty || o.commitment.contains(q));
-  }
+  bool _matches(Output o, String q) =>
+      outputListed(_filter, o.word, showSpent: _showSpent) && (q.isEmpty || o.commitment.contains(q));
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +219,8 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (balance != null) ...[_Tiles(balance: balance, counts: all == null ? null : counts), SizedBox(height: Sp.x4)],
+          _Tiles(balance: balance, counts: all == null ? null : counts),
+          SizedBox(height: Sp.x4),
           ..._list(value, counts),
           // The management part, after the table: what outputs are, Split and Consolidate,
           // a line to where the defaults for sends are.
@@ -267,7 +279,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
       onPressed: () => _open(() => showConsolidateDialog(context, spendableCount: counts.spendable)),
     );
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 860.u
+      builder: (context, box) => box.maxWidth >= Lay.xl
           ? IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,7 +295,6 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
   }
 
   List<Widget> _list(AsyncValue<List<Output>> value, OutputCounts counts) {
-    final c = context.dc;
     final l = context.l10n;
     final all = value.value;
     if (all == null) {
@@ -322,36 +333,32 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     final slice = shown.skip(page * _pageSize).take(_pageSize).toList();
     final txs = {for (final t in ref.watch(deskProvider).txs ?? const <Tx>[]) t.id: t};
     final tip = ref.watch(deskProvider.select((s) => s.status?.nodeHeight)) ?? 0;
-    final filters = Wrap(
-      spacing: Sp.x4,
-      runSpacing: Sp.x3,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        ESegmented<OutputsFilter>(
-          segments: [
-            ESegment(OutputsFilter.all, l.deskOutFilterAll, count: all.where((o) => _showSpent || o.word != OutputWord.spent).length),
-            ESegment(OutputsFilter.spendable, l.deskOutFilterSpendable, count: counts.spendable),
-            ESegment(OutputsFilter.confirming, l.deskOutFilterConfirming, count: all.where((o) => o.word == OutputWord.confirming || o.word == OutputWord.finalizing).length),
-            ESegment(OutputsFilter.locked, l.deskOutFilterLocked, count: counts.locked),
-          ],
-          value: _filter,
-          onChanged: (v) => setState(() {
-            _filter = v;
-            _page = 0;
-          }),
-        ),
-        SizedBox(
-          width: 240.u,
-          child: EInput(
-            controller: _query,
-            hint: l.deskOutSearchHint,
-            leading: EIcons.search,
-            semanticLabel: l.deskOutSearchLabel,
-            onChanged: (_) => setState(() => _page = 0),
-            trailing: _query.text.isEmpty ? null : EIconButton(icon: EIcons.close, label: l.deskOutClearSearch, size: EBtnSize.inline, onPressed: () => setState(_query.clear)),
-          ),
-        ),
-        ECheckbox(
+    // One line of Ctl.sm controls on one centre line: the status tabs and Show spent on the
+    // left, the commitment search at the right end. Short of room (a narrow window) the
+    // search goes under the tabs, at its own width; the tabs shrink before they clip.
+    // Each tab counts the rows it lists, so a tab and its tile agree (#69).
+    int listed(OutputsFilter f) => all.where((o) => outputListed(f, o.word, showSpent: _showSpent)).length;
+    final tabs = ESegmented<OutputsFilter>(
+      shrink: true,
+      segments: [
+        for (final (f, label) in [
+          (OutputsFilter.all, l.deskOutFilterAll),
+          (OutputsFilter.spendable, l.deskOutFilterSpendable),
+          (OutputsFilter.confirming, l.deskOutFilterConfirming),
+          (OutputsFilter.locked, l.deskOutFilterLocked),
+        ])
+          ESegment(f, label, count: listed(f)),
+      ],
+      value: _filter,
+      onChanged: (v) => setState(() {
+        _filter = v;
+        _page = 0;
+      }),
+    );
+    final showSpent = SizedBox(
+      height: Ctl.sm,
+      child: Center(
+        child: ECheckbox(
           value: _showSpent,
           label: l.deskOutShowSpent,
           onChanged: (v) => setState(() {
@@ -359,7 +366,27 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
             _page = 0;
           }),
         ),
+      ),
+    );
+    final search = ESearch(
+      controller: _query,
+      width: double.nan,
+      hint: l.deskOutSearchHint,
+      label: l.deskOutSearchLabel,
+      clearLabel: l.deskOutClearSearch,
+      onChanged: (_) => setState(() => _page = 0),
+    );
+    final picks = Row(
+      children: [
+        Flexible(child: tabs),
+        SizedBox(width: Sp.x5),
+        showSpent,
       ],
+    );
+    final filters = LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= Lay.xl
+          ? Row(children: [Expanded(child: picks), SizedBox(width: Sp.x5), search])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [picks, SizedBox(height: Sp.x3), search]),
     );
     return [
       filters,
@@ -386,12 +413,9 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
           Semantics(
             label: l.deskOutTitle,
             container: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _OutputHead(),
-                for (final (i, o) in slice.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: c.line),
+            child: _OutputTable(
+              rows: [
+                for (final o in slice)
                   _OutputRow(
                     output: o,
                     tip: tip,
@@ -399,7 +423,6 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
                     onTx: o.txId == null ? null : () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, o.txId),
                     onRelease: o.heldBy == null ? null : () => _releaseHeld(o),
                   ),
-                ],
               ],
             ),
           ),
@@ -437,69 +460,89 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
   }
 }
 
-/// The balance by part, each with its number of outputs; Total on the right.
+/// The balance by part, each with its number of outputs; Total on the right. Every tile is
+/// always there (a zero one dimmed), so the row never changes with the balance; until the
+/// balance and the outputs are read, each count and value is a [Skeleton] of the loaded text.
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.balance, required this.counts});
 
-  final Balance balance;
+  final Balance? balance;
   final OutputCounts? counts;
+
+  /// What a loading tile lays out under its bars: a count and a value of a usual width.
+  static const int _placeholderCount = 88;
+  static const int _placeholderNano = 1000 * 100000000;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    // Label, then "N outputs", then the value, as the phone's tiles. [hint] puts an
-    // explanation behind an info icon after the label (the Locked tile while outputs are locked).
-    Widget tile(String label, Widget? mark, int nano, int? n, {bool total = false, String? hint}) => Semantics(
-      container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ?mark,
-              if (mark != null) SizedBox(width: Sp.x2),
-              Text(label, style: ts.small),
-              if (hint != null) ...[SizedBox(width: Sp.x1), EInfoHint(hint)],
-            ],
-          ),
-          SizedBox(height: Sp.x1),
-          SizedBox(
-            height: 24.u,
-            child: n == null
-                ? Padding(
-                    padding: EdgeInsets.symmetric(vertical: 5.u),
-                    child: Container(
-                      key: const ValueKey('outputs-count-loading'),
-                      width: 56.u,
-                      decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(Rad.xs)),
-                    ),
-                  )
-                : Text(l.deskOutCount(n), style: ts.body.copyWith(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: n == 0 ? c.dim : c.text)),
-          ),
-          SizedBox(height: 2.u),
-          EMoney(nano, size: Fs.sm, unit: total, weight: total ? FontWeight.w600 : null, color: nano == 0 ? c.faint : c.dim),
-        ],
-      ),
-    );
-    final icon = Ctl.iconSm;
     final b = balance;
     final n = counts;
+    final loading = b == null || n == null;
+    // Label, then "N outputs", then the value, as the phone's tiles. [hint] puts an
+    // explanation behind an info icon after the label (the Locked tile while outputs are locked).
+    Widget tile(String label, Widget? mark, int? nano, int? count, {bool total = false, String? hint}) {
+      final shownCount = loading ? _placeholderCount : count!;
+      final shownNano = loading ? _placeholderNano : nano!;
+      return Semantics(
+        container: true,
+        child: ConstrainedBox(
+          // A tile's width does not follow its figures, so the next tile stays put as they load.
+          constraints: BoxConstraints(minWidth: 128.u),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ?mark,
+                  if (mark != null) SizedBox(width: Sp.x2),
+                  Text(label, style: ts.small),
+                  if (hint != null && !loading) ...[SizedBox(width: Sp.x1), EInfoHint(hint)],
+                ],
+              ),
+              SizedBox(height: Sp.x1),
+              Skeleton(
+                key: loading ? const ValueKey('outputs-count-loading') : null,
+                loading: loading,
+                color: c.s3,
+                radius: Rad.xs,
+                inset: EdgeInsets.symmetric(vertical: 5.u),
+                child: SizedBox(
+                  height: 24.u,
+                  child: Text(l.deskOutCount(shownCount), style: ts.body.copyWith(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: shownCount == 0 ? c.dim : c.text)),
+                ),
+              ),
+              SizedBox(height: 2.u),
+              Skeleton(
+                loading: loading,
+                color: c.s3,
+                radius: Rad.xs,
+                inset: EdgeInsets.symmetric(vertical: 3.u),
+                child: EMoney(shownNano, size: Fs.sm, unit: total, weight: total ? FontWeight.w600 : null, color: shownNano == 0 ? c.faint : c.dim),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final icon = Ctl.iconSm;
     return EPanel(
       child: Wrap(
         spacing: 40.u,
         runSpacing: 24.u,
         children: [
-          tile(l.deskOutTileSpendable, Icon(EIcons.okCircle, size: icon, color: c.ok), b.spendable, n?.spendable),
+          tile(l.deskOutTileSpendable, Icon(EIcons.okCircle, size: icon, color: c.ok), b?.spendable, n?.spendable),
           // Its count takes the outputs awaiting finalization too, so its value does,
           // as the phone's: they are in no other figure and not in Total.
-          tile(l.deskOutTileConfirming, ERing(confirmations: 1, needed: b.minConfirmations, size: icon), b.awaitingConfirmation + b.awaitingFinalization, n?.confirming),
-          if (b.immature > 0) tile(l.deskOutTileImmature, Icon(EIcons.sand, size: icon, color: c.info), b.immature, n?.immature),
-          tile(l.deskOutTileLocked, Icon(EIcons.lock, size: icon, color: c.dim), b.locked, n?.locked, hint: b.locked > 0 ? l.deskOutLockedNote : null),
-          tile(l.deskOutTileTotal, null, b.total, n?.total, total: true),
+          tile(l.deskOutTileConfirming, ERing(confirmations: 1, needed: b?.minConfirmations ?? defaultMinimumConfirmations, size: icon), b == null ? null : b.awaitingConfirmation + b.awaitingFinalization, n?.confirming),
+          tile(l.deskOutTileImmature, Icon(EIcons.sand, size: icon, color: c.info), b?.immature, n?.immature),
+          tile(l.deskOutTileLocked, Icon(EIcons.lock, size: icon, color: c.dim), b?.locked, n?.locked, hint: (b?.locked ?? 0) > 0 ? l.deskOutLockedNote : null),
+          tile(l.deskOutTileTotal, null, b == null ? null : outputsTotalValue(b), n?.total, total: true),
         ],
       ),
     );
@@ -589,37 +632,87 @@ class _DefaultsMoved extends ConsumerWidget {
   }
 }
 
-/// Column widths of the wide list.
-const double _wide = 900;
+/// The outputs as a table: every column as wide as its content on the page (the widest
+/// value, the longest status), a gap apart, the commitment in the rest; numbers right-aligned,
+/// the words left. One grid holds the head and the rows, so nothing sits a few pixels off.
+/// Under [Lay.md] of width the rows stack their cells instead, without a head.
+class _OutputTable extends StatelessWidget {
+  const _OutputTable({required this.rows});
 
-class _OutputHead extends StatelessWidget {
-  const _OutputHead();
+  final List<_OutputRow> rows;
+
+  /// The panel's inset: the first column starts where the summary tiles do.
+  static double get inset => Sp.x6;
+
+  /// Half the gap between columns (each cell pads both sides).
+  static double get pad => Sp.x3;
+
+  /// The row's height for one line of a status and its note.
+  static double get rowHeight => 52.u;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final style = context.ts.caption.copyWith(fontWeight: FontWeight.w600);
     final l = context.l10n;
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth >= _wide.u;
-        if (box.maxWidth < 600.u) return const SizedBox.shrink();
-        Widget col(double w, String t, {bool right = false}) => SizedBox(
-          width: w,
-          child: Text(t, style: style, textAlign: right ? TextAlign.right : TextAlign.left),
-        );
-        return Container(
-          height: 36.u,
-          padding: EdgeInsets.symmetric(horizontal: Sp.x5),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-          child: Row(
+        final width = box.maxWidth - 2 * inset;
+        if (width < Lay.md) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              col(150.u, l.deskOutColValue, right: true),
-              SizedBox(width: Sp.x5),
-              col(200.u, l.deskOutColStatus),
-              if (wide) ...[col(104.u, l.deskOutColConfirmations, right: true), SizedBox(width: Sp.x5), col(88.u, l.deskOutColHeight)],
-              col(140.u, l.deskOutColTransaction),
-              Expanded(child: Text(l.deskOutColCommitment, style: style)),
+              for (final (i, r) in rows.indexed) ...[
+                if (i > 0) Divider(height: 1, color: c.line),
+                r,
+              ],
+            ],
+          );
+        }
+        // Confirmations and Height have their own columns in a panel Lay.xl wide; below, the
+        // status shows the confirmations.
+        final wide = box.maxWidth >= Lay.xl;
+        final head = context.ts.caption.copyWith(fontWeight: FontWeight.w600);
+        Widget th(String t, {bool right = false}) => Container(
+          height: 36.u,
+          alignment: right ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Text(t, style: head, maxLines: 1, overflow: TextOverflow.ellipsis),
+        );
+        Widget td(Widget w, {bool right = false, bool dim = false}) => Container(
+          constraints: BoxConstraints(minHeight: rowHeight),
+          alignment: right ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+          padding: EdgeInsets.symmetric(horizontal: pad, vertical: Sp.x2),
+          child: dim ? Opacity(opacity: 0.6, child: w) : w,
+        );
+        final cap = MinColumnWidth(const IntrinsicColumnWidth(), FixedColumnWidth(240.u + 2 * pad));
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset - pad),
+          child: Table(
+            columnWidths: {
+              0: const IntrinsicColumnWidth(),
+              1: cap,
+              if (wide) ...{2: const IntrinsicColumnWidth(), 3: const IntrinsicColumnWidth()},
+              (wide ? 4 : 2): cap,
+              (wide ? 5 : 3): const FlexColumnWidth(),
+            },
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            border: TableBorder(horizontalInside: BorderSide(color: c.line)),
+            children: [
+              TableRow(
+                children: [
+                  th(l.deskOutColValue, right: true),
+                  th(l.deskOutColStatus),
+                  if (wide) ...[th(l.deskOutColConfirmations, right: true), th(l.deskOutColHeight, right: true)],
+                  th(l.deskOutColTransaction),
+                  th(l.deskOutColCommitment),
+                ],
+              ),
+              for (final r in rows)
+                TableRow(
+                  children: [
+                    for (final (i, cell) in r.cells(context, wide: wide).indexed) td(cell, right: i == 0 || (wide && (i == 2 || i == 3)), dim: r.output.word == OutputWord.spent),
+                  ],
+                ),
             ],
           ),
         );
@@ -644,11 +737,11 @@ class _OutputRow extends StatelessWidget {
     return switch (o.word) {
       OutputWord.spendable => (l.deskOutStatusSpendable, null, c.ok),
       OutputWord.confirming => (l.deskOutStatusConfirming, l.deskOutConfirmations(o.confirmations, _group(l, o.confirmations)), c.info),
-      OutputWord.finalizing => (l.deskOutStatusAwaiting, l.deskOutNoteWaitingSender, c.dim),
+      OutputWord.finalizing => (l.deskOutStatusAwaiting, tx != null && !tx!.incoming ? l.deskOutNoteWaitingRecipient : l.deskOutNoteWaitingSender, c.dim),
       OutputWord.unpaidInvoice => (l.deskOutStatusUnpaid, l.deskOutNoteNotInBalance, c.dim),
       OutputWord.immature => (l.deskOutStatusImmature, o.lockHeight != null && o.lockHeight! > tip ? l.deskOutNoteBlocksToGo(o.lockHeight! - tip, _group(l, o.lockHeight! - tip)) : null, c.info),
       OutputWord.mining => (l.deskOutStatusMining, null, c.info),
-      OutputWord.locked => (l.deskOutStatusLocked, o.heldBy != null ? l.devicesHeldBy(o.heldBy!) : (o.txId == null ? null : l.deskOutNoteBySend(o.txId!)), c.dim),
+      OutputWord.locked => (l.deskOutStatusLocked, o.heldBy != null ? l.devicesHeldBy(o.heldBy!) : (o.txId == null ? null : tx == null ? l.deskOutNoteBySend(o.txId!) : l.deskOutNoteByPendingSend(localDayMonth(l, tx!.created))), c.dim),
       OutputWord.spent => (l.deskOutStatusSpent, null, c.faint),
     };
   }
@@ -658,8 +751,7 @@ class _OutputRow extends StatelessWidget {
     return t.incoming ? l.deskOutTxReceived(date) : l.deskOutTxSent(date);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  _Cells _build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
@@ -678,6 +770,7 @@ class _OutputRow extends StatelessWidget {
     Widget status({String? extra}) {
       final detail = note ?? extra;
       return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(width: 18.u, height: 18.u, child: Center(child: mark)),
           SizedBox(width: Sp.x2),
@@ -701,88 +794,88 @@ class _OutputRow extends StatelessWidget {
         ],
       );
     }
-    final commitment = Row(
-      children: [
-        Flexible(child: EShortAddress(o.commitment, style: ts.mono(size: Fs.xs, color: spent ? c.faint : c.dim))),
-        ECopyButton(text: o.commitment, label: l.deskOutCopyCommitment(shortCommitment(o.commitment))),
-      ],
-    );
-    final value = Align(
-      alignment: Alignment.centerRight,
-      child: EMoney(o.value, unit: false, color: spent ? c.faint : c.text),
-    );
-    final t = tx;
-    final txCell = onRelease != null
-        ? Align(alignment: Alignment.centerLeft, child: ELink(key: ValueKey('out-release-${o.commitment}'), label: l.devicesRelease, onPressed: onRelease))
-        : t == null
-        ? Text('–', style: ts.small.copyWith(color: c.faint)) // l10n-ok: no payment known
-        : Align(
-            alignment: Alignment.centerLeft,
-            child: Row(
+    final address = EShortAddress(o.commitment, style: ts.mono(size: Fs.xs, color: spent ? c.faint : c.dim));
+    // The copy button keeps its own room; a cell too narrow for it (long words in the other
+    // columns) shows the address alone rather than overflow.
+    final commitment = LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 48.u
+          ? address
+          : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // The direction, as in Activity: green in, red out.
-                Icon(iconOf(t), size: Ctl.iconSm, color: t.incoming ? c.txReceived : c.txSent),
+                Flexible(child: address),
                 SizedBox(width: Sp.x1),
-                Flexible(child: ELink(label: _txText(l, t), onPressed: onTx)),
+                ECopyButton(text: o.commitment, label: l.deskOutCopyCommitment(shortCommitment(o.commitment))),
               ],
             ),
+    );
+    final value = EMoney(o.value, unit: false, color: spent ? c.faint : c.text);
+    final t = tx;
+    final txCell = onRelease != null
+        ? ELink(key: ValueKey('out-release-${o.commitment}'), label: l.devicesRelease, onPressed: onRelease)
+        : t == null
+        ? Text('–', style: ts.small.copyWith(color: c.faint)) // l10n-ok: no payment known
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The direction, as in Activity: green in, red out.
+              Icon(iconOf(t), size: Ctl.iconSm, color: t.incoming ? c.txReceived : c.txSent),
+              SizedBox(width: Sp.x1),
+              Flexible(child: ELink(label: _txText(l, t), onPressed: onTx)),
+            ],
           );
     final conf = o.word == OutputWord.spendable ? l.deskOutConfirmations(o.confirmations, _group(l, o.confirmations)) : null;
+    final number = ts.mono(size: Fs.xs, color: c.dim);
+    return _Cells(
+      value: value,
+      status: status,
+      conf: conf,
+      confirmations: Text(_group(l, o.confirmations), style: number),
+      height: Text((o.height ?? 0) == 0 ? '–' : _group(l, o.height!), style: number.copyWith(color: c.faint)),
+      tx: txCell,
+      commitment: commitment,
+    );
+  }
+
+  /// The row's cells in the table's column order: value, status, (confirmations, height
+  /// when [wide]), transaction, commitment.
+  List<Widget> cells(BuildContext context, {required bool wide}) {
+    final x = _build(context);
+    return [x.value, x.status(extra: wide ? null : x.conf), if (wide) ...[x.confirmations, x.height], x.tx, x.commitment];
+  }
+
+  /// Under [Lay.md]: the status and value on one line, the commitment and transaction under.
+  @override
+  Widget build(BuildContext context) {
+    final x = _build(context);
     return Opacity(
-      opacity: spent ? 0.6 : 1,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: 48.u),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x2),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              if (box.maxWidth >= 560.u) {
-                final wide = box.maxWidth >= _wide.u - 2 * Sp.x5;
-                return Row(
-                  children: [
-                    SizedBox(width: 150.u, child: value),
-                    SizedBox(width: Sp.x5),
-                    SizedBox(width: 200.u, child: status(extra: wide ? null : conf)),
-                    if (wide) ...[
-                      SizedBox(
-                        width: 104.u,
-                        child: Text(_group(l, o.confirmations), textAlign: TextAlign.right, style: ts.mono(size: Fs.xs, color: c.dim)),
-                      ),
-                      SizedBox(width: Sp.x5),
-                      SizedBox(
-                        width: 88.u,
-                        child: Text((o.height ?? 0) == 0 ? '–' : _group(l, o.height!), style: ts.mono(size: Fs.xs, color: c.faint)),
-                      ),
-                    ],
-                    SizedBox(width: 140.u, child: txCell),
-                    Expanded(child: commitment),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: status(extra: conf)),
-                      SizedBox(width: Sp.x3),
-                      value,
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(child: commitment),
-                      SizedBox(width: Sp.x3),
-                      txCell,
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
+      opacity: output.word == OutputWord.spent ? 0.6 : 1,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: _OutputTable.inset, vertical: Sp.x3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [Expanded(child: x.status(extra: x.conf)), SizedBox(width: Sp.x3), x.value]),
+            SizedBox(height: Sp.x1),
+            Row(children: [Expanded(child: x.commitment), SizedBox(width: Sp.x3), x.tx]),
+          ],
         ),
       ),
     );
   }
+}
+
+/// One output's cells, built once for either layout.
+class _Cells {
+  const _Cells({required this.value, required this.status, required this.conf, required this.confirmations, required this.height, required this.tx, required this.commitment});
+
+  final Widget value;
+  final Widget Function({String? extra}) status;
+
+  /// "N confirmations" for a spendable output, the status's note where there is no column.
+  final String? conf;
+  final Widget confirmations;
+  final Widget height;
+  final Widget tx;
+  final Widget commitment;
 }

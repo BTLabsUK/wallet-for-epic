@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'selectable.dart';
 
 import '../theme/tokens.dart';
+import 'tip.dart';
 
 /// [primarySoft] is the primary of a row of peers (a detail header's Send): the accent as a soft
 /// tint with gold ink and a gold hairline, where a filled block would shout.
@@ -13,11 +14,34 @@ enum EBtnSize {
   /// 28 px: inside a line of text, a row or a notice.
   inline,
 
-  /// 36 px: a row's control, toolbars, dialog secondaries.
+  /// 36 px: a row's control, toolbars.
   sm,
 
-  /// 44 px: the page's main action.
+  /// 44 px: the page's main action, and every button of a dialog's footer.
   md,
+}
+
+/// Around a dialog's footer ([EDialog] puts it there): every [EButton] in it is [EBtnSize.md]
+/// tall, so the labels share one baseline, and takes one of the footer's three faces:
+/// outlined secondary, filled primary, outlined risk. A ghost or soft button becomes the
+/// outlined secondary; [kind], when set, overrides the button's own (a second primary is
+/// shown as a secondary: one filled button per dialog). Call sites cannot drift from it.
+class EDialogActions extends InheritedWidget {
+  const EDialogActions({super.key, required super.child, this.kind});
+
+  final EBtnKind? kind;
+
+  static EDialogActions? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<EDialogActions>();
+
+  /// The face [kind] takes in a footer.
+  static EBtnKind face(EBtnKind kind) => switch (kind) {
+    EBtnKind.primary => EBtnKind.primary,
+    EBtnKind.danger => EBtnKind.danger,
+    EBtnKind.secondary || EBtnKind.ghost || EBtnKind.primarySoft => EBtnKind.secondary,
+  };
+
+  @override
+  bool updateShouldNotify(EDialogActions oldWidget) => kind != oldWidget.kind;
 }
 
 /// The one button. Kind sets the colour, size the height; see [Ctl] for the rule.
@@ -50,6 +74,17 @@ class EButton extends StatefulWidget {
     this.hit44 = false,
     this.autofocus = false,
   }) : kind = EBtnKind.primary;
+
+  /// The side padding of a button of [size].
+  static double padFor(EBtnSize size) => switch (size) {
+    EBtnSize.inline => Sp.x2,
+    EBtnSize.sm => Sp.x3,
+    EBtnSize.md => Sp.x5,
+  };
+
+  /// How far the label sits inside the box of a button of [size] (padding and its 1 px edge):
+  /// a row of bare buttons moves out by it, so the last label lines up with the content's edge.
+  static double labelInset(EBtnSize size) => padFor(size) + 1;
 
   const EButton.ghost({
     super.key,
@@ -101,35 +136,44 @@ class _EButtonState extends State<EButton> {
     final c = context.dc;
     final enabled = widget.onPressed != null && !widget.busy;
     final disabled = widget.onPressed == null;
-    final (height, padH, fs, iconSize) = switch (widget.size) {
-      EBtnSize.inline => (Ctl.inline, Sp.x2, Fs.sm, Ctl.iconSm),
-      EBtnSize.sm => (Ctl.sm, Sp.x3, Fs.sm, 18.u),
-      EBtnSize.md => (Ctl.md, Sp.x5, Fs.md, 18.u),
+    final footer = EDialogActions.maybeOf(context);
+    final kind = footer == null ? widget.kind : EDialogActions.face(footer.kind ?? widget.kind);
+    final size = footer == null ? widget.size : EBtnSize.md;
+    final padH = EButton.padFor(size);
+    final (height, fs, iconSize) = switch (size) {
+      EBtnSize.inline => (Ctl.inline, Fs.sm, Ctl.iconSm),
+      EBtnSize.sm => (Ctl.sm, Fs.sm, 18.u),
+      EBtnSize.md => (Ctl.md, Fs.md, 18.u),
     };
     Color bg, fg, border;
-    switch (widget.kind) {
+    switch (kind) {
       case EBtnKind.primary:
-        bg = disabled ? c.s3 : (_down ? c.accentDeep : (_hover ? Color.lerp(c.accent, c.text, 0.12)! : c.accent));
-        fg = disabled ? c.faint : c.accentInk;
-        // Disabled keeps a 40 % gold edge: still the main action, so the hierarchy holds.
-        border = disabled ? c.accent.withValues(alpha: 0.4) : Colors.transparent;
+        bg = _down ? c.accentDeep : (_hover ? Color.lerp(c.accent, c.text, 0.12)! : c.accent);
+        fg = c.accentInk;
+        border = Colors.transparent;
       case EBtnKind.primarySoft:
-        bg = disabled ? Colors.transparent : (_down ? c.press : (_hover ? Color.lerp(c.accentSoft, c.accent, 0.12)! : c.accentSoft));
-        fg = disabled ? c.faint : c.accentText;
-        border = disabled ? c.line : c.accent.withValues(alpha: 0.35);
+        bg = _down ? c.press : (_hover ? Color.lerp(c.accentSoft, c.accent, 0.12)! : c.accentSoft);
+        fg = c.accentText;
+        border = c.accent.withValues(alpha: 0.35);
       case EBtnKind.secondary:
-        bg = disabled ? Colors.transparent : (_down ? c.press : (_hover ? c.s3 : c.s2));
-        fg = disabled ? c.faint : c.text;
-        border = disabled ? c.line : (_hover ? c.dim : c.lineField);
+        bg = _down ? c.press : (_hover ? c.s3 : c.s2);
+        fg = c.text;
+        border = _hover ? c.dim : c.lineField;
       case EBtnKind.ghost:
-        bg = _down ? c.press : (_hover && !disabled ? c.hover : Colors.transparent);
-        fg = disabled ? c.faint : (widget.size == EBtnSize.inline ? c.accentText : (_hover ? c.text : c.dim));
+        bg = _down ? c.press : (_hover ? c.hover : Colors.transparent);
+        fg = size == EBtnSize.inline ? c.accentText : (_hover ? c.text : c.dim);
         border = Colors.transparent;
       case EBtnKind.danger:
-        bg = _hover && !disabled ? c.riskSoft : Colors.transparent;
-        // Disabled stays red at 40 %: a destructive action that waits (typing "delete").
-        fg = disabled ? c.risk.withValues(alpha: 0.55) : c.risk;
-        border = disabled ? c.risk.withValues(alpha: 0.4) : c.risk;
+        bg = _hover ? c.riskSoft : Colors.transparent;
+        fg = c.risk;
+        border = c.risk;
+    }
+    // One disabled recipe for every kind: a flat fill, faint ink, no edge, so a
+    // disabled primary never reads as an enabled outlined secondary. A ghost stays bare.
+    if (disabled) {
+      bg = kind == EBtnKind.ghost ? Colors.transparent : c.press;
+      fg = c.faint;
+      border = Colors.transparent;
     }
     final lead = widget.busy
         ? SizedBox.square(
@@ -150,7 +194,7 @@ class _EButtonState extends State<EButton> {
         mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (lead != null) ...[lead, SizedBox(width: widget.size == EBtnSize.inline ? Sp.x1 : Sp.x2)],
+          if (lead != null) ...[lead, SizedBox(width: size == EBtnSize.inline ? Sp.x1 : Sp.x2)],
           Flexible(
             child: Text(
               widget.label,
@@ -196,7 +240,7 @@ class _EButtonState extends State<EButton> {
         ),
       ),
     );
-    if (widget.tooltip != null) body = Tooltip(message: widget.tooltip!, child: body);
+    if (widget.tooltip != null) body = ETip(widget.tooltip, child: body);
     return ExcludeFocusTraversal(excluding: !widget.tabStop, child: body);
   }
 }
@@ -263,8 +307,8 @@ class _EIconButtonState extends State<EIconButton> {
         : (widget.color ?? (_hover ? c.text : c.dim));
     return ExcludeFocusTraversal(
       excluding: !widget.tabStop,
-      child: Tooltip(
-      message: widget.label,
+      child: ETip(
+      widget.label,
       child: Semantics(
         button: true,
         label: widget.label,
@@ -387,4 +431,63 @@ class FocusRing extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// The desktop's [InkWell]: the hand cursor while it is enabled, the arrow when it has no
+/// handler. Flutter's own [InkWell] shows the arrow on every desktop platform (its default
+/// cursor is only a hand on the web), so a tappable row, card or expander built on a plain
+/// InkWell reads as dead. Use this for every tap target that is not a kit button; a test
+/// (test/desktop/hand_cursor_test.dart) fails on a plain InkWell in the desktop UI.
+class EInkWell extends StatelessWidget {
+  const EInkWell({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.onSecondaryTap,
+    this.onHover,
+    this.borderRadius,
+    this.customBorder,
+    this.focusColor,
+    this.hoverColor,
+    this.overlayColor,
+    this.canRequestFocus = true,
+    this.autofocus = false,
+    this.focusNode,
+    this.excludeFromSemantics = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onSecondaryTap;
+  final ValueChanged<bool>? onHover;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
+  final Color? focusColor;
+  final Color? hoverColor;
+  final WidgetStateProperty<Color?>? overlayColor;
+  final bool canRequestFocus;
+  final bool autofocus;
+  final FocusNode? focusNode;
+  final bool excludeFromSemantics;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    onLongPress: onLongPress,
+    onSecondaryTap: onSecondaryTap,
+    onHover: onHover,
+    borderRadius: borderRadius,
+    customBorder: customBorder,
+    focusColor: focusColor,
+    hoverColor: hoverColor,
+    overlayColor: overlayColor,
+    canRequestFocus: canRequestFocus,
+    autofocus: autofocus,
+    focusNode: focusNode,
+    excludeFromSemantics: excludeFromSemantics,
+    mouseCursor: WidgetStateMouseCursor.clickable,
+    child: child,
+  );
 }

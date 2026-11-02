@@ -4,6 +4,7 @@
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:lepic/lepic.dart' as lepic;
 
 /// Fails any native call, so a test proves the adapter refused before reaching LEPIC.
@@ -147,6 +148,83 @@ class _SendingWallet extends _NoNativeWallet {
 }
 
 void main() {
+  group('peer compat mapping', () {
+    test('keeps the stored facts as dates and bits, and leaves what LEPIC derives to the policy', () {
+      final c = lepicPeerCompat(
+        const lepic.PeerCompat(
+          lastMarkedAtMs: 1767225600000,
+          lastUnmarkedAtMs: 1767312000000,
+          claimed: 3,
+          works: 1,
+          featuresAtMs: 1767225600000,
+          lepic: false,
+          notices: false,
+          fresh: false,
+        ),
+      )!;
+      expect(c.lastMarkedAt, DateTime.utc(2026, 1, 1));
+      expect(c.lastUnmarkedAt, DateTime.utc(2026, 1, 2));
+      expect(c.featuresAt, DateTime.utc(2026, 1, 1));
+      expect(c.claimed, 3);
+      expect(c.works, 1);
+      expect(c.claims(featureMarker), isTrue);
+      expect(c.claims(featurePairRequests), isTrue);
+      expect(c.worked(featurePairRequests), isFalse);
+      expect(answeredByOtherApp(c), isTrue);
+    });
+
+    test('a key nothing is known about is no row at all', () {
+      expect(lepicPeerCompat(const lepic.PeerCompat(claimed: 0, works: 0, lepic: false, notices: false, fresh: false)), isNull);
+    });
+  });
+
+  group('26.10.25 binding', () {
+    test('the pairing v3 kinds say which, and an attach refusal is about the contact', () {
+      lepic.WalletError e(lepic.WalletErrorKind k, int code) => lepic.WalletError(kind: k, code: code, message: 'm');
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.otherAddress, 81))), PairingFailure.otherWallet);
+      expect(lepicPairingFailure(lepic.WalletErrorKind.otherAddress, '', true), PairingFailure.otherAddress);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.addressProofMissing, 82))), PairingFailure.addressProofMissing);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.peerNotProven, 83))), PairingFailure.peerNotProven);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingInProgress, 84))), PairingFailure.inProgress);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingCrossed, 85))), PairingFailure.crossed);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.inviteDismissed, 86))), PairingFailure.inviteDismissed);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingEnded, 87))), PairingFailure.ended);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingWaiting, 88))), PairingFailure.waiting);
+      expect(mapLepicError(e(lepic.WalletErrorKind.foreignProofAddress, 89)).kind, WalletErrorKind.invalidArgument);
+      expect(mapLepicError(e(lepic.WalletErrorKind.wrongKey, 90)).kind, WalletErrorKind.wrongKey);
+    });
+
+    test('the derived pairing status and the end reasons', () {
+      expect([for (final s in lepic.PairingStatus.values) lepicPairingStatus(s)], [
+        PairingState.waiting,
+        PairingState.paired,
+        PairingState.verified,
+        PairingState.keysChanged,
+        PairingState.ended,
+      ]);
+      expect([for (final r in lepic.PairingEndReason.values) lepicPairingEndReason(r)], PairingEndReason.values);
+    });
+
+    test("the store copy's progress: pages while copying, full while checking, then finished", () {
+      expect(lepicStoreMigrationProgress(const lepic.StoreMigrationProgress(stage: lepic.StoreMigrationStage.copying, done: 3, total: 10)),
+          const StoreMigrationProgress(done: 3, total: 10));
+      expect(lepicStoreMigrationProgress(const lepic.StoreMigrationProgress(stage: lepic.StoreMigrationStage.checking, done: 9, total: 10)),
+          const StoreMigrationProgress(done: 10, total: 10));
+      expect(lepicStoreMigrationProgress(const lepic.StoreMigrationProgress(stage: lepic.StoreMigrationStage.finished, done: 10, total: 10)),
+          const StoreMigrationProgress(done: 10, total: 10, finished: true));
+    });
+
+    test('how the records were found at the unlock', () {
+      expect(lepicStoreOpen(const lepic.StoreAtRest(state: lepic.StoreAtRestState.encrypted, reason: '', rollbackSetAside: false)), StoreOpenOutcome.encrypted);
+      expect(lepicStoreOpen(const lepic.StoreAtRest(state: lepic.StoreAtRestState.migratedNow, reason: '', rollbackSetAside: true)), StoreOpenOutcome.migratedNow);
+      expect(lepicStoreOpen(const lepic.StoreAtRest(state: lepic.StoreAtRestState.fellBackToPlain, reason: 'disk full', rollbackSetAside: false)), StoreOpenOutcome.plainFallback);
+    });
+
+    test('the build claims no host feature bits', () async {
+      expect(appHostFeatures, 0);
+    });
+  });
+
   group('error mapping', () {
     lepic.WalletError error(lepic.WalletErrorKind kind) =>
         lepic.WalletError(kind: kind, code: 0, message: 'm');
@@ -232,12 +310,18 @@ void main() {
         mapLepicError(error(lepic.WalletErrorKind.restoreScanRequired)).kind,
         WalletErrorKind.restoreScanRequired,
       );
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.unsupported)).kind,
+        WalletErrorKind.unsupported,
+      );
+      expect(
+        mapLepicError(error(lepic.WalletErrorKind.cancelled)).kind,
+        WalletErrorKind.cancelled,
+      );
       for (final kind in [
         lepic.WalletErrorKind.changedDuringCancel,
         lepic.WalletErrorKind.locked,
         lepic.WalletErrorKind.notPosted,
-        lepic.WalletErrorKind.cancelled,
-        lepic.WalletErrorKind.unsupported,
         lepic.WalletErrorKind.panic,
       ]) {
         expect(mapLepicError(error(kind)).kind, WalletErrorKind.other);

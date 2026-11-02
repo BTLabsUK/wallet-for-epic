@@ -14,6 +14,9 @@ import 'package:crypto/crypto.dart';
 import 'desktop/data/mock_hosts.dart' show fakeWalletOnion;
 import 'history/wallet_history.dart';
 import 'models.dart';
+import 'trust/policy.dart';
+import 'finished_payment.dart' show readFinishedPayment;
+import 'network_gate.dart' show NetGate;
 import 'pairing_api.dart';
 import 'pairing_fake.dart';
 import 'settings_file/host_settings.dart' show hostSettings, hostSettingsLoaded;
@@ -22,6 +25,11 @@ export 'models.dart';
 export 'pairing_api.dart';
 
 /// Free functions of the native API plus the two ways to obtain an open wallet.
+/// Whether the wallet core takes [WalletConfig.offline] (Kill switch sessions that refuse their
+/// node and relay at once, LEPIC's ADR 0031): entering or leaving Kill switch opens the session
+/// again. Tests of the app's own gate alone may turn it off.
+bool walletOfflineSessions = true;
+
 abstract interface class WalletService {
   bool validateMnemonic({required String phrase});
 
@@ -63,6 +71,10 @@ abstract interface class WalletService {
   /// True for an onion v3 address: 56 characters, with or without `.onion`, an `http://`
   /// prefix, a port or a path, whose version and checksum hold.
   bool validateOnionAddress({required String address});
+
+  /// What the wallet has learned about the software behind [address] (an Epicbox address), or
+  /// null when it knows nothing. Feeds the trust policy (lib/src/trust/policy.dart).
+  Future<PeerCompat?> peerCompat(String address);
 
   Future<bool> walletExists({required WalletConfig config});
 
@@ -115,6 +127,11 @@ abstract interface class WalletService {
   /// Wrong PINs counted by the core since the last right one.
   Future<int> pinFailures({required WalletConfig config});
 
+  /// The copy step of a first open after the update that encrypts the wallet's records:
+  /// events arrive while an open ([open], [openWithPin]) copies the plain database into the
+  /// encrypted store, and none otherwise. Broadcast; listen before the open starts.
+  Stream<StoreMigrationProgress> get storeMigrationProgress;
+
   /// Deletes the wallet files in `config.dataDir`. Every session on it must be disposed first.
   /// Only the recovery phrase can bring the wallet back.
   Future<void> deleteWallet({required WalletConfig config});
@@ -153,12 +170,6 @@ Duration pinDelay(int failures) {
   return wait > maxPinDelay ? maxPinDelay : wait;
 }
 
-/// The error of a PIN call the old core does not have.
-WalletError pinUnsupported(String call) => WalletError(
-  kind: WalletErrorKind.other,
-  message: '$call needs the LEPIC core',
-);
-
 /// An open wallet. Mirrors the methods of the native `EpicWallet`.
 ///
 /// Call [dispose] when done. The core allows one chain per process, so every session must be
@@ -166,7 +177,19 @@ WalletError pinUnsupported(String call) => WalletError(
 abstract interface class WalletSession {
   void dispose();
 
+  /// How this session's open found the wallet's records: encrypted, encrypted by this open, or
+  /// left plain for now because the copy did not go through ([StoreOpenOutcome]).
+  StoreOpenOutcome get storeOpen;
+
+  /// False while the shared address book is closed to this wallet (it has no key to it yet):
+  /// [contacts] is then not the book's contents, and saving a contact is refused.
+  bool get contactsAvailable;
+
   Future<String> mnemonic({required String password});
+
+  /// Whether [password] opens this wallet, for an action that asks for it again. The attempt
+  /// counts as an unlock's does; the recovery phrase is not read.
+  Future<bool> checkPassword({required String password});
 
   /// Re-encrypts the wallet under [newPassword]; then only it opens the wallet. A wrong
   /// [currentPassword] throws [WalletErrorKind.wrongPassword], counted and delayed like a wrong
@@ -180,6 +203,14 @@ abstract interface class WalletSession {
   /// The recovery phrase of a wallet from [WalletService.createWithPin], for the backup screen.
   /// The PIN attempt counts as in [WalletService.openWithPin].
   Future<String> mnemonicWithPin({
+    required String pin,
+    required String sealedPassword,
+  });
+
+  /// Checks [pin] against [sealedPassword] of a wallet from [WalletService.createWithPin],
+  /// before an action that asks for it again. The attempt counts as in
+  /// [WalletService.openWithPin]; nothing else changes.
+  Future<void> checkPin({
     required String pin,
     required String sealedPassword,
   });
@@ -198,9 +229,26 @@ abstract interface class WalletSession {
 
   Future<void> cancelTransaction({required int txId});
 
+  /// Drops what the wallet learned about Epicbox keys it has not heard from for [olderThan]
+  /// (the rows behind [WalletService.peerCompat]). Called on every open.
+  Future<void> forgetPeers({required Duration olderThan});
+
   /// Posts a finalized send that never reached the chain again ([TxEntry.repostable]). Its
   /// inputs stay locked until it confirms.
   Future<void> repostTransaction({required String key});
+
+  /// The finished payment [txId] (a send finalized here and not posted, [toPostElsewhere]) as
+  /// text to post from a device that is online: a file's or a QR's contents.
+  /// `invalidArgument` for a transaction that is not one.
+  Future<String> finishedPaymentText({required int txId});
+
+  /// Reads a finished payment's [text] (from [finishedPaymentText], of any wallet) without
+  /// posting it. `invalidSlate` when it is not one.
+  Future<FinishedPayment> inspectFinished(String text);
+
+  /// Posts the finished payment [text] through the node in use: Node only lets it, Kill switch
+  /// refuses it (`NetBlocked`).
+  Future<void> postFinished(String text);
 
   /// Delivers the slate of the Epicbox send [key] again, to the address it was sent to
   /// ([TxEntry.undelivered]). `invalidArgument` for a send that is not an Epicbox send waiting
@@ -304,20 +352,29 @@ abstract interface class WalletSession {
 
   Future<void> stopHttpListener();
 
-  /// The running HTTP listener, or null.
-  Future<HttpListenerInfo?> httpListenerStatus();
-
   /// This wallet's onion, `<56 characters>.onion`, known before tor runs.
   Future<String> onionAddress();
 
-  /// Signs [message] with the wallet's Epicbox address key (DER hex). LEPIC signs a tagged hash
-  /// that no relay challenge or push text can ever equal. Every device holding this wallet makes
-  /// the same signature, which is how linked devices prove they hold one wallet.
-  Future<String> signWithAddressKey(List<int> message);
+  /// Signs a device-link [transcript] with the wallet's device-link key (LEPIC's
+  /// `device_link_sign`, under its own tag, a key of the phrase made for nothing else) and
+  /// returns the 64-byte signature in hex. Every device holding this wallet's phrase makes a
+  /// signature the other takes, which is how linked devices prove they hold one wallet.
+  Future<String> signDeviceLink(List<int> transcript);
 
-  /// Whether [signature] is [signWithAddressKey] of [message] by the wallet whose payments key
-  /// (its Epicbox address without the server) is [key]. False for anything malformed.
-  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature});
+  /// Whether [signature] is [signDeviceLink] of [transcript] by a wallet of this wallet's
+  /// phrase. False for anything malformed.
+  Future<bool> verifyDeviceLink({required List<int> transcript, required String signature});
+
+  /// Notices over Epicbox for a slate this wallet holds nothing of (a payer's posted or
+  /// cancelled, an invoice declined or withdrawn): another device on this phrase may hold it,
+  /// so they go to the linked device as they are. Nothing verified them: never shown or acted
+  /// on here.
+  Stream<UnmatchedNotice> unmatchedNotices();
+
+  /// Applies a notice the linked device passed on ([unmatchedNotices] there) under the rules of
+  /// one received here: only from its slate's counterparty, once. Raises the same events.
+  /// Whether it was taken; one for a slate this wallet does not hold either is dropped.
+  Future<bool> applyForwardedNotice({required String sender, required String notice});
 
   /// Starts the wallet's own tor from [torBinary] (the bundled Tor Expert Bundle) and streams
   /// what it does until [stopTor], lock or [dispose]; [libDir] goes on the library path
@@ -341,6 +398,12 @@ abstract interface class WalletSession {
 
   /// Whether Epicbox over Tor is on ([setEpicboxOverTor]).
   Future<bool> epicboxOverTor();
+
+  /// Node requests and HTTP sends through the wallet's tor while it runs ([on], as the wallet
+  /// opens) or directly ([on] false): Tor for payments only, where tor runs for the onion
+  /// (receiving there, sends to onions) and the rest keeps the user's network choice. Sends
+  /// to onions always go through tor.
+  Future<void> setNodeAndHttpOverTor(bool on);
 
   /// The TLS hosts reached at an onion through tor, replacing LEPIC's built-in list from the
   /// next connection. Throws `invalidArgument`, changing nothing, for an invalid entry.
@@ -501,6 +564,13 @@ abstract interface class WalletSession {
   Set<String> get heldOutputs;
   set heldOutputs(Set<String> commitments);
 
+  /// Where the node's chain holds the kernel with excess [excessHex] (66 hex characters),
+  /// looked up from [minHeight] (the core keeps it between one and the tip) to the tip; null
+  /// when the chain does not hold it. Read only: for the payments a linked device makes with
+  /// this wallet's coins (`devices/`). Throws when the node cannot be asked (offline, Kill
+  /// switch, a core without the call): the answer is unknown, not "absent".
+  Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight});
+
   // Outputs. A split and a consolidate are normal network transactions to the wallet
   // itself, never through its Epicbox address; each spends every output with
   // [minimumConfirmations], so the whole balance is locked until it confirms.
@@ -529,14 +599,16 @@ abstract interface class WalletSession {
   /// Merges every output with [minimumConfirmations] (up to 500) into one.
   Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations});
 
-  /// Spends exactly the outputs [commitments] names (`WalletOutput.commitment`) into one output
-  /// of this wallet, as a consolidate does, locking nothing else. It makes a cancelled payment
-  /// final: the other wallet may hold a signed copy that spends them until they are spent here.
-  /// [WalletErrorKind.invalidArgument] for an empty list or an output that is unknown, not
-  /// spendable or named twice; [WalletErrorKind.notEnoughFunds] when the fee takes it all.
+  /// Spends exactly the outputs [commitments] names (`WalletOutput.commitment`) into [outputs]
+  /// outputs of this wallet (1 to 10, the amount less the fee in nearly equal parts), locking
+  /// nothing else. It makes a cancelled payment final: the other wallet may hold a signed copy
+  /// that spends them until they are spent here. [WalletErrorKind.invalidArgument] for an empty
+  /// list, an output that is unknown, not spendable or named twice, or a count outside 1–10;
+  /// [WalletErrorKind.notEnoughFunds] when the fee takes it all.
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
+    int outputs = 1,
   });
 
   // Invoices over epicbox. Since RFC 0002 an invoice comes only from a paired contact the user
@@ -568,9 +640,10 @@ abstract interface class WalletSession {
   /// Pairing (RFC 0002): [PairingApi.supported] says whether this core pairs.
   PairingApi get pairing;
 
-  /// Collects what waits in the paired contacts' mailboxes: invoices from contacts the user
-  /// allows are parked, notices applied, everything else dropped unread. Runs on demand only.
-  Future<InvoiceDrainReport> drainInvoices();
+  /// Collects what waits in the paired contacts' mailboxes (an open collect) and expires
+  /// what ran out: invoices from contacts the user allows are parked, notices applied,
+  /// everything else dropped unread.
+  Future<InvoiceCollectReport> collectInvoices();
 
   /// Parked invoices not yet answered or expired, oldest first.
   Future<List<PendingInvoice>> pendingInvoices();
@@ -596,7 +669,7 @@ abstract interface class WalletSession {
   /// The invoice behind the transaction with [slateId], once paid, or null.
   Future<PaidInvoice?> paidInvoice({required String slateId});
 
-  /// Invoices parked, receipts and withdrawals applied, expiries, as drains and answers find
+  /// Invoices parked, receipts and withdrawals applied, expiries, as collects and answers find
   /// them. Informational: no event pays or cancels anything.
   Stream<InvoiceEvent> invoiceEvents();
 
@@ -622,8 +695,27 @@ abstract interface class WalletSession {
   /// withdrawn and raises one [IssuerEventKind.bounced] event, however often it comes back.
   Future<PaymentsDrainReport> drainPayments();
 
-  /// What happened to issued invoices, as drains, the listener and sweeps find it.
+  /// What happened to issued invoices, as collects, drains, the listener and sweeps find it.
   Stream<IssuerEvent> issuerEvents();
+}
+
+/// A session that can read this wallet's address on a relay other than its own: after the
+/// user moved the wallet to another relay, payments sent to the old address wait there
+/// (`levels/relay_switch.dart`). Optional, so the fakes, the demo and the remote session need
+/// nothing: [DrainEpicboxAt.drainEpicboxAt] answers null for a session without it.
+abstract interface class EpicboxDrainAt {
+  /// Reads the messages stored for this wallet's address on [domain]:[port] once, answering
+  /// each through that relay (signs payments to it, finalizes and posts its own sends' answers),
+  /// as [WalletSession.drainPayments] does on the relay in use. Null when the core cannot.
+  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port});
+}
+
+extension DrainEpicboxAt on WalletSession {
+  /// [EpicboxDrainAt.drainEpicboxAt], or null (unsupported) for a session without it.
+  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port}) async {
+    final self = this;
+    return self is EpicboxDrainAt ? self.drainEpicboxAt(domain: domain, port: port) : null;
+  }
 }
 
 /// The error of an invoice call on a core without them.
@@ -719,6 +811,12 @@ class FakeWalletService implements WalletService {
 
   /// When set, [inspectSlate] waits for it, so tests see the file screen while it reads.
   Completer<void>? inspectGate;
+
+  /// What [peerCompat] returns, by address.
+  final Map<String, PeerCompat> peerCompats = {};
+
+  @override
+  Future<PeerCompat?> peerCompat(String address) async => peerCompats[address];
 
   @override
   Future<SlateInfo> inspectSlate({required String json}) async {
@@ -960,6 +1058,7 @@ class FakeWalletService implements WalletService {
         message: 'wrong password',
       );
     }
+    await _openStore();
     openWallets.add(config.dataDir);
     session.openedConfig = config;
     return session..owner = this;
@@ -1031,6 +1130,7 @@ class FakeWalletService implements WalletService {
       );
     }
     _checkPin(pin, sealedPassword);
+    await _openStore();
     if (damageOnNextOpen) {
       // The core sets the damaged database aside; the next open rebuilds it with the flag set.
       damageOnNextOpen = false;
@@ -1046,6 +1146,38 @@ class FakeWalletService implements WalletService {
   /// before it rebuilds one.
   bool damageOnNextOpen = false;
 
+  /// How the next opens find the records ([WalletSession.storeOpen]).
+  StoreOpenOutcome storeOutcome = StoreOpenOutcome.encrypted;
+
+  /// Copy-step events each open emits on [storeMigrationProgress] before it returns, as a
+  /// first open after the update does. Empty: an open with nothing to copy.
+  List<StoreMigrationProgress> migrationSteps = const [];
+
+  /// When set, an open that emits [migrationSteps] waits for it after the first one, so a test
+  /// sees the copy step on screen.
+  Completer<void>? migrationGate;
+
+  /// When set, opens refuse with [WalletErrorKind.wrongKey], as the core does when the key
+  /// check beside the encrypted store does not match. Nothing changes.
+  bool wrongKey = false;
+
+  final StreamController<StoreMigrationProgress> _migration = StreamController<StoreMigrationProgress>.broadcast();
+
+  @override
+  Stream<StoreMigrationProgress> get storeMigrationProgress => _migration.stream;
+
+  /// The store step of every open: the key check, then the copy events.
+  Future<void> _openStore() async {
+    if (wrongKey) {
+      throw const WalletError(kind: WalletErrorKind.wrongKey, message: 'the store key check does not match');
+    }
+    for (final (i, step) in migrationSteps.indexed) {
+      _migration.add(step);
+      if (i == 0) await migrationGate?.future;
+    }
+    session.storeOpenValue = storeOutcome;
+  }
+
   @override
   Future<int> pinFailures({required WalletConfig config}) async =>
       pinFailureCount;
@@ -1054,10 +1186,10 @@ class FakeWalletService implements WalletService {
 /// The sealed text [FakeWalletService] hands out for [pin]. Not encryption.
 String fakeSealedPassword(String pin) => 'fake-sealed|$pin';
 
-/// The fakes' stand-in for an address key signature of [message] by the wallet with payments key
-/// [key]: deterministic, and another key never makes it.
+/// The fakes' stand-in for the device-link signature of [message] by the wallet with payments key
+/// [key], 64 bytes in hex as LEPIC's: deterministic, and another key never makes it.
 String fakeAddressSignature(String key, List<int> message) =>
-    '${sha256.convert([...utf8.encode('fake-address-signature/$key/'), ...message])}';
+    '${sha512.convert([...utf8.encode('fake-address-signature/$key/'), ...message])}';
 
 /// Scripted open wallet for tests. Mutate the public fields to shape each scenario.
 class FakeWalletSession implements WalletSession {
@@ -1108,6 +1240,12 @@ class FakeWalletSession implements WalletSession {
   String phrase = FakeWalletService._defaultPhrase;
   final List<int> cancelledTxIds = [];
 
+  /// Every [forgetPeers] call's age limit.
+  final List<Duration> forgetPeersCalls = [];
+
+  @override
+  Future<void> forgetPeers({required Duration olderThan}) async => forgetPeersCalls.add(olderThan);
+
   /// Thrown by [cancelTransaction] after it records the id, while set: LEPIC refusing a payment
   /// the network has (`invalidArgument`), or a node it cannot reach.
   WalletError? cancelError;
@@ -1135,8 +1273,24 @@ class FakeWalletSession implements WalletSession {
     owner?.openWallets.remove(openedConfig?.dataDir);
   }
 
+  /// What [storeOpen] answers; [FakeWalletService] sets it at each open.
+  StoreOpenOutcome storeOpenValue = StoreOpenOutcome.encrypted;
+
+  @override
+  StoreOpenOutcome get storeOpen => storeOpenValue;
+
+  /// What [contactsAvailable] answers: false shows the address book closed.
+  bool contactsAvailableValue = true;
+
+  @override
+  bool get contactsAvailable => contactsAvailableValue;
+
   @override
   Future<String> mnemonic({required String password}) async => phrase;
+
+  /// Any password, as [mnemonic] takes any.
+  @override
+  Future<bool> checkPassword({required String password}) async => true;
 
   /// The [changePassword] calls, in order.
   final List<({String current, String next})> passwordChanges = [];
@@ -1179,6 +1333,12 @@ class FakeWalletSession implements WalletSession {
     _owner._checkPin(pin, sealedPassword);
     return phrase;
   }
+
+  @override
+  Future<void> checkPin({
+    required String pin,
+    required String sealedPassword,
+  }) async => _owner._checkPin(pin, sealedPassword);
 
   @override
   Future<String> changePin({
@@ -1264,6 +1424,39 @@ class FakeWalletSession implements WalletSession {
 
   /// Keys passed to [repostTransaction].
   final List<String> repostedKeys = [];
+
+  /// Texts passed to [postFinished].
+  final List<String> postedFinished = [];
+
+  /// A finished payment's text as LEPIC writes it (a final slate), for [txId].
+  static String fakeFinishedText(int txId) => jsonEncode({
+    'id': 'fake-finished-$txId',
+    'amount': '1000000000',
+    'fee': '8000000',
+    'tx': {
+      'offset': '00',
+      'body': {
+        'inputs': <Object>[],
+        'outputs': <Object>[],
+        'kernels': [
+          {'features': 'Plain', 'fee': '8000000', 'lock_height': '0', 'excess': '08ab', 'excess_sig': 'cd01'},
+        ],
+      },
+    },
+  });
+
+  @override
+  Future<String> finishedPaymentText({required int txId}) async => fakeFinishedText(txId);
+
+  @override
+  Future<FinishedPayment> inspectFinished(String text) async => readFinishedPayment(text).payment;
+
+  @override
+  Future<void> postFinished(String text) async {
+    NetGate.checkNode('post finished');
+    readFinishedPayment(text);
+    postedFinished.add(text);
+  }
 
   /// When set, [repostTransaction] throws it.
   WalletError? repostError;
@@ -1561,9 +1754,6 @@ class FakeWalletSession implements WalletSession {
   final List<({HttpExposure exposure, int port})> httpListenerStarts = [];
   int httpListenerStops = 0;
 
-  /// What [httpListenerStatus] answers; [startHttpListener] sets it, [stopHttpListener] clears it.
-  HttpListenerInfo? httpListenerInfo;
-
   /// LEPIC's URL rule: `http(s)://host[:port][/path]`, no `.onion`, and plain `http` only to
   /// this computer unless [allowPlainHttp].
   void _checkHttpUrl(String url, bool allowPlainHttp) {
@@ -1663,21 +1853,16 @@ class FakeWalletSession implements WalletSession {
     required int port,
   }) {
     httpListenerStarts.add((exposure: exposure, port: port));
-    httpListenerInfo = HttpListenerInfo(port: port, exposure: exposure);
     return httpListenerEvents.stream;
   }
 
   @override
   Future<void> stopHttpListener() async {
     httpListenerStops++;
-    httpListenerInfo = null;
     httpListenerEvents.add(
       const HttpListenerEvent(kind: HttpListenerEventKind.stopped),
     );
   }
-
-  @override
-  Future<HttpListenerInfo?> httpListenerStatus() async => httpListenerInfo;
 
   /// What [onionAddress] answers.
   String onion = fakeWalletOnion;
@@ -1697,14 +1882,32 @@ class FakeWalletSession implements WalletSession {
   /// Holds [sendTor] until completed, as a send that takes a while over Tor.
   Completer<void>? torSendGate;
 
-  /// A deterministic stand-in for the address key's signature: a hash of the payments key of
-  /// [address] and the message, so only a session with the same address makes it.
+  /// A deterministic stand-in for the device-link signature: a hash of the payments key of
+  /// [address] and the transcript, so only a session with the same address makes it.
   @override
-  Future<String> signWithAddressKey(List<int> message) async => fakeAddressSignature(epicboxKey(address), message);
+  Future<String> signDeviceLink(List<int> transcript) async => fakeAddressSignature(epicboxKey(address), transcript);
 
   @override
-  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async =>
-      signature == fakeAddressSignature(key, message);
+  Future<bool> verifyDeviceLink({required List<int> transcript, required String signature}) async =>
+      signature == fakeAddressSignature(epicboxKey(address), transcript);
+
+  /// What [unmatchedNotices] streams; a test adds to it as LEPIC's event would.
+  final StreamController<UnmatchedNotice> unmatchedController = StreamController<UnmatchedNotice>.broadcast();
+
+  /// The notices [applyForwardedNotice] was given, in order.
+  final List<({String sender, String notice})> forwardedNotices = [];
+
+  /// What [applyForwardedNotice] answers.
+  bool forwardedNoticeTaken = true;
+
+  @override
+  Stream<UnmatchedNotice> unmatchedNotices() => unmatchedController.stream;
+
+  @override
+  Future<bool> applyForwardedNotice({required String sender, required String notice}) async {
+    forwardedNotices.add((sender: sender, notice: notice));
+    return forwardedNoticeTaken;
+  }
 
   @override
   Future<String> onionAddress() async => onion;
@@ -1745,6 +1948,15 @@ class FakeWalletSession implements WalletSession {
 
   @override
   Future<bool> epicboxOverTor() async => epicboxOverTorValue ?? true;
+
+  /// The last [setNodeAndHttpOverTor], or null before any.
+  bool? nodeAndHttpOverTorValue;
+
+  @override
+  Future<void> setNodeAndHttpOverTor(bool on) async {
+    nodeAndHttpOverTorValue = on;
+    routeLog.add('nodeAndHttpOverTor:$on');
+  }
 
   /// The last [setOnionRoutes], or null before any.
   List<TorOnionRoute>? onionRoutes;
@@ -2081,12 +2293,16 @@ class FakeWalletSession implements WalletSession {
   }
 
   @override
-  Future<List<Contact>> contacts() async =>
-      [...contactsValue]
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  Future<List<Contact>> contacts() async => !contactsAvailableValue
+      ? <Contact>[]
+      : ([...contactsValue]
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())));
 
   @override
   Future<Contact> saveContact({required Contact contact}) async {
+    if (!contactsAvailableValue) {
+      throw const WalletError(kind: WalletErrorKind.io, message: 'the address book is closed');
+    }
     // As the wallet's book: a name is required, an address not (a contact a pairing pays).
     if (contact.name.trim().isEmpty) {
       throw const WalletError(
@@ -2330,6 +2546,23 @@ class FakeWalletSession implements WalletSession {
   @override
   Set<String> heldOutputs = const {};
 
+  /// The kernels the fake chain holds: excess → where ([kernelOnChain]).
+  Map<String, KernelLocation> kernelsOnChain = {};
+
+  /// False: [kernelOnChain] fails as a node that cannot be asked does.
+  bool kernelLookupWorks = true;
+
+  /// Every [kernelOnChain] call: the excess and the lowest height asked from.
+  final List<(String, int?)> kernelLookups = [];
+
+  @override
+  Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight}) async {
+    kernelLookups.add((excessHex, minHeight));
+    if (!kernelLookupWorks) throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'node not reached');
+    final k = kernelsOnChain[excessHex];
+    return k == null || (minHeight != null && k.height < minHeight) ? null : k;
+  }
+
   /// What [heldOutputs] takes from the spendable balance: the held coins among [outputsValue].
   BigInt get _heldSpendable => outputsValue
       .where((o) => o.category == OutputCategory.spendable && heldOutputs.contains(o.commitment))
@@ -2519,25 +2752,34 @@ class FakeWalletSession implements WalletSession {
   /// The commitments of every [spendOutputsToSelf] call.
   final List<List<String>> spentToSelf = [];
 
+  /// The output count of every [spendOutputsToSelf] call.
+  final List<int> spentToSelfOutputs = [];
+
+  /// When set, [spendOutputsToSelf] throws it after recording the call.
+  WalletError? spendToSelfError;
+
   @override
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
+    int outputs = 1,
   }) async {
-    if (commitments.isEmpty || commitments.toSet().length != commitments.length) {
+    if (commitments.isEmpty || commitments.toSet().length != commitments.length || outputs < 1 || outputs > 10) {
       throw const WalletError(
         kind: WalletErrorKind.invalidArgument,
         message: 'name each output once',
       );
     }
     spentToSelf.add([...commitments]);
+    spentToSelfOutputs.add(outputs);
+    if (spendToSelfError case final error?) throw error;
     return _postSelf(_selfSend(1), 1);
   }
 
   // Invoices. The fake plays the wallet's half: an invoice parks only from a sender the
   // wallet allows (a verified paired contact with Allow invoices on, [FakePairing]), and issued invoices' states live in [invoiceHistory], as the LEPIC session
   // keeps them. Tests and the tour drive it with [relayInvoice], [relayNotice], [clock] and
-  // [replyError]; [drainInvoices] picks up what was relayed.
+  // [replyError]; [collectInvoices] picks up what was relayed.
 
   /// When false, every invoice call throws [invoicesUnsupported], as on a core without them.
   bool invoicesSupported = true;
@@ -2549,8 +2791,12 @@ class FakeWalletSession implements WalletSession {
   DateTime Function() clock = DateTime.now;
 
 
-  /// Waiting at the relay until the next [drainInvoices].
+  /// Waiting at the relay until the next [collectInvoices].
   final List<_Relayed> _relay = [];
+
+  /// Messages [collectInvoices] dropped unread: invoices from anyone but an allowed paired
+  /// contact, notices from anyone but the invoice's contact.
+  int droppedInvoiceMessages = 0;
 
   /// Parked invoices by slate id, in arrival order.
   final Map<String, PendingInvoice> pendingInvoicesValue = {};
@@ -2573,7 +2819,7 @@ class FakeWalletSession implements WalletSession {
   final StreamController<InvoiceEvent> invoiceEventsController =
       StreamController<InvoiceEvent>.broadcast();
 
-  /// An invoice from [from] waiting at the relay. Parked by the next drain only if [from]'s
+  /// An invoice from [from] waiting at the relay. Parked by the next collect only if [from]'s
   /// key is a verified paired contact's with Allow invoices on and [expiresIn] is at most [maxInvoiceExpiry]; dropped
   /// otherwise.
   void relayInvoice({
@@ -2595,7 +2841,7 @@ class FakeWalletSession implements WalletSession {
   );
 
   /// A notice from [from] waiting at the relay: [InvoiceEventKind.posted] (with
-  /// [kernelExcess]) or [InvoiceEventKind.withdrawn]. Applied by the next drain only when
+  /// [kernelExcess]) or [InvoiceEventKind.withdrawn]. Applied by the next collect only when
   /// [from] is the service of that invoice; dropped otherwise.
   void relayNotice({
     required String from,
@@ -2740,8 +2986,8 @@ class FakeWalletSession implements WalletSession {
   }
 
   @override
-  Future<InvoiceDrainReport> drainInvoices() async {
-    _requireInvoices('drainInvoices');
+  Future<InvoiceCollectReport> collectInvoices() async {
+    _requireInvoices('collectInvoices');
     var parked = 0, dropped = 0, notices = 0;
     final batch = [..._relay];
     _relay.clear();
@@ -2806,11 +3052,8 @@ class FakeWalletSession implements WalletSession {
       notices++;
     }
     _sweepExpired();
-    return InvoiceDrainReport(
-      parked: parked,
-      dropped: dropped,
-      notices: notices,
-    );
+    droppedInvoiceMessages += dropped;
+    return InvoiceCollectReport(parked: parked, notices: notices);
   }
 
   @override

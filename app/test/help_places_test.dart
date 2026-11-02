@@ -37,13 +37,16 @@ void main() {
     'Settings': {l.settingsTitle, l.deskShellNavSettings},
     'Security': {l.settingsSectionSecurity},
     'Back up recovery phrase': {l.settingsBackupPhrase},
-    'Privacy & network': {l.settingsSectionPrivacyNetwork},
-    'Tor network': {l.torNetworkLabel},
-    'Wallet': {l.settingsSectionWallet},
+    'Network & privacy': {l.settingsSectionNetworkPrivacy},
+    'Tor only': {l.advModeTorOnly},
+    'Wallet': {l.settingsSectionWallet, l.deskSetSecWallet},
+    'Wallets': {l.deskSetSecWallets},
+    'Payments': {l.deskSetSecPayments},
+    'Files & logs': {l.deskSetSecFiles},
+    'Confirmations': {l.deskSetAdvConfirmations},
     'Transactions': {l.settingsSectionTransactions, l.deskSetFrameTransactions},
     'Export wallet data': {l.settingsExportHistory, l.deskSetBackupExportTitle},
     'Recheck balance': {l.settingsRescan, l.deskSetFrameRescan},
-    'Invoice address and trusted services': {l.settingsInvoices},
     'Node': {l.deskSetFrameNode, l.serverNodeTitle},
     'Epicbox': {l.serverEpicboxTitle},
     'Privacy': {l.deskSetFramePrivacy},
@@ -65,7 +68,7 @@ void main() {
     'Finalize a response file': {l.deskRecvFinalizeTitle},
     'Contacts': {l.settingsContacts, l.deskShellNavContacts},
     'Invoices': {l.invoicesTitle, l.deskInvNav, l.deskInvSetTitle},
-    'Linked devices': {l.expLinkedDevices},
+    'Linked devices': {l.expLinkedDevices, l.deskSetSecDevices},
     'To pay': {l.invoicesToPaySection},
     'Pay': {l.deskInvTabPay},
     'Issue': {l.deskInvTabIssue},
@@ -78,8 +81,9 @@ void main() {
     test('phone: Settings places open the page that holds them', () {
       expect(helpPlaceDestination('Settings › Security'), HelpPhonePlace.security);
       expect(helpPlaceDestination('Settings › Security › Back up recovery phrase'), HelpPhonePlace.security);
-      expect(helpPlaceDestination('Settings › Privacy & network › Tor network'), HelpPhonePlace.privacyNetwork);
+      expect(helpPlaceDestination('Settings › Network & privacy › Tor only'), HelpPhonePlace.privacyNetwork);
       expect(helpPlaceDestination('Settings › This wallet › Recheck balance'), HelpPhonePlace.wallet);
+      expect(helpPlaceDestination('Settings › This wallet › Linked devices'), HelpPhonePlace.linkedDevices);
       expect(helpPlaceDestination('Settings › Appearance'), HelpPhonePlace.display);
       expect(helpPlaceDestination('Settings › About'), HelpPhonePlace.about);
       expect(helpPlaceDestination('Settings'), HelpPhonePlace.settings);
@@ -92,7 +96,8 @@ void main() {
         'Settings › Recovery phrase',
         'Settings › Node',
         'Settings › Security › Nothing',
-        'Settings › Privacy & network › Tor › More',
+        'Settings › Network & privacy › Tor › More',
+        'Settings › Privacy & network',
         'Receive › Transaction files › Sign a transaction file',
         'Restore from a recovery phrase',
         'Empfangen',
@@ -103,14 +108,24 @@ void main() {
     });
 
     test('desktop: each place has its page, and a jump where it names a section', () {
-      expect(deskHelpPlace('Settings › Recovery phrase')!.route, DeskRoute.settingsPhrase);
-      expect(deskHelpPlace('Settings › Recheck balance')!.route, DeskRoute.settingsRescan);
-      expect(deskHelpPlace('Settings › Privacy › Tor')!.route, DeskRoute.settingsPrivacy);
-      expect(deskHelpPlace('Settings › Privacy › Tor')!.jump, SettingsJump.tor);
-      expect(deskHelpPlace('Settings › Transactions › Epicbox')!.jump, SettingsJump.epicbox);
+      expect(deskHelpPlace('Settings › Security › Recovery phrase')!.route, DeskRoute.settingsPhrase);
+      expect(deskHelpPlace('Settings › Security')!.route, DeskRoute.settingsSecurity);
+      expect(deskHelpPlace('Settings › Wallet › Recheck balance')!.route, DeskRoute.settingsRescan);
+      expect(deskHelpPlace('Settings › Wallets')!.route, DeskRoute.settingsWallets);
+      expect(deskHelpPlace('Settings › Payments')!.route, DeskRoute.settingsReceiving);
+      expect(deskHelpPlace('Settings › Files & logs › App files')!.route, DeskRoute.settingsFiles);
+      expect(deskHelpPlace('Settings › Linked devices')!.route, DeskRoute.settingsDevices);
+      expect(deskHelpPlace('Settings › Network & privacy › Tor only')!.route, DeskRoute.settingsPrivacy);
+      expect(deskHelpPlace('Settings › Network & privacy › Tor only')!.jump, SettingsJump.network);
+      expect(deskHelpPlace('Settings › Network & privacy')!.jump, SettingsJump.network);
+      expect(deskHelpPlace('Settings › Privacy › Tor'), isNull, reason: 'one page now');
+      expect(deskHelpPlace('Settings › Payments › Epicbox')!.jump, SettingsJump.epicbox);
+      // The places of the Settings before 26.10.25 are gone: Help names the new ones.
+      for (final old in ['Settings › Transactions', 'Settings › This wallet', 'Settings › All wallets', 'Settings › Recheck balance', 'Settings › This wallet › App files', 'Settings › Advanced › Confirmations']) {
+        expect(deskHelpPlace(old), isNull, reason: old);
+      }
       expect(deskHelpPlace('Receive › Transaction files › Finalize a response file')!.route, DeskRoute.finalize);
       expect(deskHelpPlace('Invoices › Issue')!.arg, InvoicesTab.issue);
-      expect(deskHelpPlace('Settings › Security'), isNull);
       expect(deskHelpPlace('Settings › Security › Back up recovery phrase'), isNull);
     });
 

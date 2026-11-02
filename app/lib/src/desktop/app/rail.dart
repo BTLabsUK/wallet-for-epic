@@ -5,7 +5,8 @@
 /// changes height.
 library;
 
-import '../../advanced.dart' show NetworkMode;
+import '../../state_language.dart' show torShownState;
+import '../../advanced.dart' show NetworkMode, NetworkModeRestricted;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,13 +16,17 @@ import '../desk_l10n.dart';
 import '../data/desk_node.dart';
 import '../data/net_mode_view.dart';
 import 'desk_failover.dart';
+import 'status_popover.dart' show graceRailItems;
+import '../../connection_grace.dart' show connectionGraceProvider;
 import '../data/node_view.dart';
 import '../data/tor_view.dart' as tor_view;
 import '../data/tor_view.dart' hide isLocalNodeUrl;
+import '../data/node_switch.dart' show deskNodeSwitchProvider, nodeSwitchView;
+import '../../ui/network_mode_text.dart' show statusOffByModeWord;
 import '../screens/settings/prefs.dart';
 import '../screens/settings/settings_http.dart' show httpRun;
+import '../widgets/http_reach.dart' show deskLastHttpReachProvider;
 import '../widgets/kit.dart';
-import '../../settings_file/host_settings.dart' show appConfig;
 
 /// One row's content, whatever the service.
 class RailItem {
@@ -36,6 +41,7 @@ class RailItem {
     this.note,
     required this.open,
     required this.jump,
+    this.byMode = false,
   });
 
   final IconData icon;
@@ -57,43 +63,55 @@ class RailItem {
   final String open;
   final SettingsJump jump;
 
-  /// The row in Offline mode: neutral, one word, nothing is being checked.
-  RailItem offline(AppLocalizations l) => RailItem(
+  /// The mode turned this service off: a click opens the Network section ([opens]).
+  final bool byMode;
+
+  /// The row of a service the network mode turns off: neutral, "Off (Node only)", nothing is
+  /// being checked; a click opens the Network section, not the service's switch.
+  RailItem offByMode(AppLocalizations l, NetworkMode mode) => RailItem(
     icon: icon,
     name: name,
-    word: l.deskRailOffline,
+    word: statusOffByModeWord(l, mode),
     state: EState.off,
-    second: l.deskRailOffline,
-    lines: [l.deskNetOfflineReason],
-    open: open,
+    second: statusOffByModeWord(l, mode),
+    lines: [l.statusOffByModeDetailNet],
+    open: l.deskRailOpenNetworkPrivacy,
     jump: jump,
+    byMode: true,
   );
+
+  /// Where a click goes: the service's own switch, or the Network section when the mode turned
+  /// the service off (its own switch would not help).
+  SettingsJump get opens => byMode ? SettingsJump.network : jump;
 }
 
 /// The Epicbox, HTTP and Tor rows of a status (null: nothing known yet).
-List<RailItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSettings settings) {
+List<RailItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSettings settings, {bool reachClosed = false}) {
   final eb = st?.epicboxHealth ?? ServiceHealth.checking;
   final ebHost = st?.epicbox.domain;
-  final tor = netTorState(settings, st);
+  var tor = netTorState(settings, st);
   final ebWay = torWay(TorRoute.epicbox, tor);
   final ebWaits = eb != ServiceHealth.off && (ebWay == TorWay.wait || ebWay == TorWay.blocked);
   final blocked = st != null && st.epicboxBlocked && eb == ServiceHealth.down && !ebWaits;
+  // One word per state (state_language.dart): a connection is Connected, never On (#29).
   final ebWord = switch (eb) {
-    _ when ebWaits => l.deskRailWaitingTor,
+    // Tor failed: Epicbox is not connected (as its Receive line), Tor's own row says why.
+    _ when ebWaits && ebWay == TorWay.blocked => ShownState.notConnected.word(l),
+    _ when ebWaits => ShownState.waitingTor.word(l),
     _ when blocked => l.deskEpicboxBlockedWord,
-    ServiceHealth.ok => l.deskRailOn,
-    ServiceHealth.checking => l.deskRailConnecting,
-    ServiceHealth.slow => l.deskRailSlow,
-    ServiceHealth.down => l.deskRailNotAnswering,
-    ServiceHealth.off => l.deskRailOff,
+    ServiceHealth.ok => ShownState.connected.word(l),
+    ServiceHealth.checking => ShownState.connecting.word(l),
+    ServiceHealth.slow => ShownState.slow.word(l),
+    ServiceHealth.down => ShownState.notAnswering.word(l),
+    ServiceHealth.off => ShownState.off.word(l),
   };
   final items = [
     RailItem(
       icon: EIcons.epicbox,
       name: 'Epicbox', // l10n-ok: product name
-      word: st == null ? l.deskRailChecking : ebWord,
+      word: st == null ? ShownState.checking.word(l) : ebWord,
       state: st == null
-          ? EState.off
+          ? EState.of(ShownState.checking)
           : ebWaits
           ? (ebWay == TorWay.blocked ? EState.risk : EState.active)
           : stateOf(eb),
@@ -107,7 +125,7 @@ List<RailItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSet
         if (eb != ServiceHealth.off && ebHost != null) ebHost,
         if (eb != ServiceHealth.off && ebWay == TorWay.overTor) l.deskRailOverTor,
         if (ebWaits) l.deskRailWaitsForTor,
-        if (blocked) l.deskEpicboxBlockedText(ebHost ?? '') else if (eb == ServiceHealth.down && !ebWaits) l.deskRailPaymentsWait,
+        if (blocked) l.deskEpicboxBlockedShort(ebHost ?? '') else if (eb == ServiceHealth.down && !ebWaits) l.deskRailPaymentsWait,
       ],
       open: l.deskRailOpenEpicbox,
       jump: SettingsJump.epicbox,
@@ -116,70 +134,69 @@ List<RailItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSet
   // Settings › Transactions › Direct; a listener that is on, starting or failed keeps its row.
   // Always listed: off, its row and the bar's glyph say so and open the switch.
   final run = httpRun(st);
-  if (DeskFeatures.httpDirect) {
-    final public = settings.publicMode;
-    items.add(
-      RailItem(
-        icon: EIcons.http,
-        name: l.methodDirectHttp,
-        word: switch (run) {
-          HttpRun.on => l.deskRailOn,
-          HttpRun.busy => l.deskRailStarting,
-          HttpRun.failed => l.deskRailNotReceiving,
-          HttpRun.off => l.deskRailOff,
-        },
-        state: switch (run) {
-          HttpRun.on => EState.ok,
-          HttpRun.busy => EState.active,
-          HttpRun.failed => EState.risk,
-          HttpRun.off => EState.off,
-        },
-        second: switch (run) {
-          HttpRun.on => public ? l.deskRailOnInternet : l.deskRailOnLocal,
-          HttpRun.busy => l.deskRailStarting,
-          HttpRun.failed => st?.httpProblem == HttpProblem.portInUse || st?.httpProblem == HttpProblem.portUnavailable ? l.deskRailPortInUse : l.deskRailStopped,
-          HttpRun.off => '–',
-        },
-        lines: [
-          if (run != HttpRun.off) public ? l.deskRailPortInternet('${settings.httpPort}') : l.deskRailPortLocal('${settings.httpPort}'),
-          if (run == HttpRun.failed && st?.httpProblem != null) httpProblemText(l, st!.httpProblem!, st.httpProblemPort ?? settings.httpPort),
-        ],
-        open: l.deskRailOpenHttp,
-        jump: SettingsJump.http,
-      ),
-    );
-  }
+  final public = settings.publicMode;
+  items.add(
+    RailItem(
+      icon: EIcons.http,
+      name: l.methodDirectHttp,
+      word: switch (run) {
+        HttpRun.on => ShownState.receiving.word(l),
+        HttpRun.busy => ShownState.starting.word(l),
+        HttpRun.failed => ShownState.notReceiving.word(l),
+        HttpRun.off => ShownState.off.word(l),
+      },
+      state: switch (run) {
+        // Listening, but the internet does not reach the port: not a green On.
+        HttpRun.on => reachClosed ? EState.warn : EState.ok,
+        HttpRun.busy => EState.active,
+        HttpRun.failed => EState.risk,
+        HttpRun.off => EState.off,
+      },
+      second: switch (run) {
+        HttpRun.on => public ? l.deskRailReceivingInternet : l.deskRailReceivingLocal,
+        HttpRun.busy => l.deskRailStarting,
+        HttpRun.failed => st?.httpProblem == HttpProblem.portInUse || st?.httpProblem == HttpProblem.portUnavailable ? l.deskRailPortInUse : l.deskRailStopped,
+        HttpRun.off => '–',
+      },
+      lines: [
+        if (run != HttpRun.off) public ? l.deskRailPortInternet('${settings.httpPort}') : l.deskRailPortLocal('${settings.httpPort}'),
+        if (run == HttpRun.failed && st?.httpProblem != null) httpProblemText(l, st!.httpProblem!, st.httpProblemPort ?? settings.httpPort),
+      ],
+      open: l.deskRailOpenHttp,
+      jump: SettingsJump.http,
+    ),
+  );
   if (DeskFeatures.tor) {
-    // The one Tor switch, always shown: Off, Starting…, On, Not connected. A click opens
-    // Settings › Privacy, where the switch is.
+    // The one Tor switch, always shown: Off, Starting, Connected, Not connected. A click opens
+    // Settings › Privacy, where the switch is. With it off, Link · Tor may run tor for
+    // payments alone (item 2): the row then shows that tor, "For payments".
     final included = st?.torIncluded ?? true;
+    final forPay = included && tor == TorState.off && torPayWantedIn(settings);
+    if (forPay) tor = torProcessState(settings, st);
     final word = included ? torWord(l, tor) : l.deskRailTorNotInBuild;
     items.add(
       RailItem(
         icon: EIcons.tor,
         name: 'Tor', // l10n-ok: product name
         word: word,
-        state: !included
-            ? EState.off
-            : switch (tor) {
-                TorState.off => EState.off,
-                TorState.starting => EState.active,
-                TorState.on => EState.ok,
-                TorState.failed => EState.risk,
-              },
-        second: tor == TorState.starting ? l.deskRailStartingDots : word,
-        marker: tor == TorState.starting ? '${st?.torProgress ?? 0}%' : null,
+        // Tor's word and dot from its one state (torShownState), as everywhere.
+        state: !included ? EState.off : EState.of(torShownState(tor)),
+        second: tor == TorState.starting ? l.deskRailStartingDots : (forPay ? l.deskRailTorForPayments : word),
+        marker: tor == TorState.starting ? percentText(l, st?.torProgress ?? 0) : null,
         note: included ? torNetworkHint(l) : null,
         lines: [
           if (tor == TorState.failed && st?.torProblem != null) st!.torProblem!,
           if (tor == TorState.on && st?.tor == ServiceHealth.slow) l.deskRailTorSlow(st?.torProblem ?? l.deskRailTorNoAddress),
         ],
-        open: l.deskRailOpenPrivacy,
-        jump: SettingsJump.tor,
+        open: l.deskRailOpenNetworkPrivacy,
+        jump: SettingsJump.network,
       ),
     );
   }
-  return settings.advanced.networkMode == NetworkMode.offline ? [for (final i in items) i.offline(l)] : items;
+  // Node only keeps the node and the Tor that carries it; Epicbox and Link are off. Kill
+  // switch turns every service off.
+  final mode = settings.advanced.networkMode;
+  return mode.restricted ? [for (final i in items) mode == NetworkMode.nodeOnly && i.icon == EIcons.tor ? i : i.offByMode(l, mode)] : items;
 }
 
 /// The Node row from a [NodeView].
@@ -195,8 +212,10 @@ RailItem nodeRailItem(AppLocalizations l, NodeView v) => RailItem(
   jump: SettingsJump.node,
 );
 
-/// How often the rail asks about a remote node again.
-Duration get railNodeRefresh => appConfig.nodeRefresh;
+/// How often the rail asks about a remote node again: the network's tip (the "behind" check),
+/// the version and the latency. The node's own height and whether it answers come with every
+/// wallet status; the info is also asked again when the node changes or answers again.
+const Duration railNodeRefresh = Duration(minutes: 5);
 
 /// The rail: Node, Epicbox, HTTP, Tor, a divider between every two. [horizontal] lays the
 /// compact rows side by side (the phone's top bar).
@@ -272,6 +291,11 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    // The node answers the wallet again: what it says of itself is asked again too.
+    ref.listen(deskProvider.select((s) => s.status?.nodeHealth), (was, now) {
+      final u = _url;
+      if (u != null && was != null && was != ServiceHealth.ok && now == ServiceHealth.ok) ref.invalidate(deskNodeInfoProvider(u));
+    });
     final status = ref.watch(deskProvider.select((s) => s.status));
     final settings = ref.watch(deskProvider.select((s) => s.settings));
     final prefs = ref.watch(settingsPrefsProvider);
@@ -284,16 +308,17 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
       node = localNodeView(context.l10n, ref.watch(deskLocalNodeProvider).value, fallbackUrl: status?.node.url);
     } else if (status == null) {
       _url = null;
-      node = NodeView(word: l.deskRailChecking, state: EState.off, host: '–');
+      node = NodeView.of(l, ShownState.checking, host: '–');
     } else {
       final url = (prefs.typedNode ?? status.node).url;
       _url = url;
       final health = _settledHealth(status.nodeHealth);
       final torState = netTorState(settings, status);
+      final info = ref.watch(deskNodeInfoProvider(url)).value;
       final v = remoteNodeView(
         context.l10n,
         url,
-        ref.watch(deskNodeInfoProvider(url)).value,
+        info?.withNodeHeight(status.nodeHeight),
         health: health,
         downSince: health == ServiceHealth.down ? _downSince : null,
         torOn: torState != TorState.off,
@@ -306,10 +331,12 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
           ? v
           : NodeView(word: v.word, state: v.state, host: v.host, marker: v.marker, lines: [...instead, ...v.lines, ...tor]);
     }
-    var nodeItem = nodeRailItem(l, node);
+    // A node switch the user started says what happens at once, before the wallet has moved.
+    final moving = ref.watch(deskNodeSwitchProvider);
+    var nodeItem = nodeRailItem(l, moving == null ? node : nodeSwitchView(l, moving));
     final netMode = settings.advanced.networkMode;
-    if (netMode == NetworkMode.offline) {
-      nodeItem = nodeItem.offline(l);
+    if (netMode == NetworkMode.killSwitch) {
+      nodeItem = nodeItem.offByMode(l, netMode);
     } else if (netMode == NetworkMode.torOnly && netTorState(settings, status) != TorState.on && !(prefs.builtin || _localNode(prefs, status))) {
       // Tor only, Tor not up yet: the node waits for it and goes nowhere else.
       nodeItem = RailItem(
@@ -323,9 +350,12 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
         jump: nodeItem.jump,
       );
     }
-    final items = [nodeItem, ...receivingRailItems(l, status, settings)];
+    final reach = settings.publicMode && httpRun(status) == HttpRun.on ? ref.watch(deskLastHttpReachProvider) : null;
+    // Right after the start and a return to the front, servers that do not answer yet read
+    // Connecting (item 11, connection_grace.dart).
+    final items = graceRailItems(l, [nodeItem, ...receivingRailItems(l, status, settings, reachClosed: reach?.reachable == false)], grace: ref.watch(connectionGraceProvider));
     if (widget.builder != null) return widget.builder!(context, items);
-    Widget row(RailItem i) => RailRow(item: i, compact: widget.compact, onTap: () => p.jumpTo(i.jump));
+    Widget row(RailItem i) => RailRow(item: i, compact: widget.compact, onTap: () => p.jumpTo(i.opens));
     if (widget.horizontal) {
       return Row(mainAxisSize: MainAxisSize.min, children: [for (final i in items) SizedBox(width: Ctl.md, child: row(i))]);
     }
@@ -384,7 +414,7 @@ class _RailRowState extends State<RailRow> {
           children: [
             EStateDot(i.state),
             SizedBox(width: Sp.x2),
-            Text('${i.name} · ${i.word}', style: ts.small.copyWith(color: c.text, fontWeight: FontWeight.w600)),
+            Text(metaLine([i.name, i.word]), style: ts.small.copyWith(color: c.text, fontWeight: FontWeight.w600)),
           ],
         ),
         SizedBox(height: Sp.x1),
@@ -392,14 +422,6 @@ class _RailRowState extends State<RailRow> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 1),
             child: Text(l, style: ts.mono(size: Fs.xs, color: c.dim)),
-          ),
-        if (i.note != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 360.u),
-            child: Padding(
-              padding: EdgeInsets.only(top: Sp.x1),
-              child: Text(i.note!, style: ts.small.copyWith(color: c.dim, height: 1.45)),
-            ),
           ),
         SizedBox(height: Sp.x2),
         Text(i.open, style: ts.caption.copyWith(color: c.accentText)),
@@ -437,17 +459,15 @@ class _RailRowState extends State<RailRow> {
         ],
       );
     }
-    return Tooltip(
-      richMessage: WidgetSpan(child: card),
-      preferBelow: false,
-      verticalOffset: 18.u,
+    return ETip.card(
+      card,
       child: Semantics(
         button: true,
         label: '${i.open}: ${i.word}',
         // One line each: '. ' would add full stops in Thai and Chinese.
         hint: [...i.lines, ?i.note].join('\n'),
         excludeSemantics: true,
-        child: InkWell(
+        child: EInkWell(
           onTap: widget.onTap,
           onHover: (v) => setState(() => _hover = v),
           borderRadius: BorderRadius.circular(Rad.sm),

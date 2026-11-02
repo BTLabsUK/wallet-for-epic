@@ -11,9 +11,11 @@ import 'buttons.dart';
 import 'data.dart';
 import 'motion.dart';
 import 'surfaces.dart';
+import 'tip.dart';
 
 /// The two forms of [EQrReveal]: [covered] keeps the 184 u box laid out under a blur (the
-/// Epicbox hero); [compact] is a QR button in the address box and an expand under it.
+/// Epicbox hero; with [EQrReveal.fixed] always shown); [compact] is a QR button in the address
+/// box and an expand under it.
 enum QrRevealForm { covered, compact }
 
 /// A QR code shown only on demand: hidden whenever it is built, never remembered,
@@ -31,6 +33,7 @@ class EQrReveal extends StatefulWidget {
     this.caption,
     this.method,
     this.initiallyShown = false,
+    this.fixed = false,
   });
 
   final String address;
@@ -54,6 +57,10 @@ class EQrReveal extends StatefulWidget {
 
   /// The tour's revealed state; the app never sets it.
   final bool initiallyShown;
+
+  /// Covered form: the code always shows, with no blur and no Show or Hide (Receive's Epicbox
+  /// address, item 17).
+  final bool fixed;
 
   @override
   State<EQrReveal> createState() => _EQrRevealState();
@@ -125,6 +132,24 @@ class _EQrRevealState extends State<EQrReveal> with SingleTickerProviderStateMix
     final c = context.dc;
     final ts = context.ts;
     final size = 184.u;
+    if (widget.fixed) {
+      return SizedBox(
+        width: size,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _code(size),
+            SizedBox(height: Sp.x2),
+            SizedBox(
+              height: 18.u,
+              child: Center(
+                child: Text(context.l10n.deskKitQrOf(widget.title), style: ts.caption, maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return SizedBox(
       width: size,
       child: Column(
@@ -195,10 +220,7 @@ class _EQrRevealState extends State<EQrReveal> with SingleTickerProviderStateMix
                               onTap: () => _set(true),
                               child: ExcludeFocus(
                                 excluding: _shown,
-                                child: Tooltip(
-                                  message: context.l10n.deskKitQrShow,
-                                  child: EButton(label: context.l10n.deskKitQrShow, icon: EIcons.qr, size: EBtnSize.sm, onPressed: () => _set(true)),
-                                ),
+                                child: EButton(label: context.l10n.deskKitQrShow, icon: EIcons.qr, size: EBtnSize.sm, onPressed: () => _set(true)),
                               ),
                             ),
                           ),
@@ -221,10 +243,7 @@ class _EQrRevealState extends State<EQrReveal> with SingleTickerProviderStateMix
                       label: context.l10n.deskKitQrHideCode,
                       excludeSemantics: true,
                       onTap: () => _set(false),
-                      child: Tooltip(
-                        message: context.l10n.deskKitQrHide,
-                        child: EButton.ghost(label: context.l10n.deskKitQrHide, icon: Icons.expand_less, size: EBtnSize.inline, onPressed: () => _set(false)),
-                      ),
+                      child: EButton.ghost(label: context.l10n.deskKitQrHide, icon: Icons.expand_less, size: EBtnSize.inline, onPressed: () => _set(false)),
                     )
                   : Text(context.l10n.deskKitQrOf(widget.title), style: ts.caption, maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
             ),
@@ -285,8 +304,8 @@ class _QrToggleState extends State<_QrToggle> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final fg = widget.shown ? c.accentText : (_hover ? c.text : c.dim);
-    return Tooltip(
-      message: widget.shown ? context.l10n.deskKitQrHide : context.l10n.deskKitQrShow,
+    return ETip(
+      widget.shown ? context.l10n.deskKitQrHide : context.l10n.deskKitQrShow,
       child: Semantics(
         button: true,
         toggled: widget.shown,

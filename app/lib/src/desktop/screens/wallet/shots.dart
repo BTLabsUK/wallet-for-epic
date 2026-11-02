@@ -6,9 +6,13 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../advanced.dart' show AdvancedFeature;
 import '../../../contact_store.dart' show ContactFields;
 import '../../../contacts_file.dart' show encodeContactsFile;
 import '../../app/shots.dart';
+import '../../../levels/level_providers.dart' show walletLevelProvider;
+import '../../../levels/wallet_level.dart';
+import '../../data/desk_levels.dart' show deskLevelControlProvider;
 import '../../data/history_files.dart';
 import '../../data/mock_wallet.dart';
 import '../../widgets/kit.dart';
@@ -23,10 +27,58 @@ import 'tx_detail.dart';
 import 'tx_details_dialog.dart';
 import 'tx_label.dart';
 
+/// Shows the screen at [level] (the tour's wallet stands on its own, so the pick is its own).
+/// Sets the wallet level for a shot. The stored choice is read first: a store before the
+/// notifier's first read lands would be overwritten by that read (Deep end).
+Future<void> Function(ProviderContainer) _level(WalletLevel level) => (c) async {
+  await c.read(walletLevelProvider.future);
+  await c.read(deskLevelControlProvider).setLevel(level);
+};
+
+/// The Outputs page is on the rail at Deep end with Advanced › Outputs on.
+Future<void> _outputsOn(ProviderContainer c) async {
+  await _level(WalletLevel.everything)(c);
+  final s = c.read(deskProvider).settings;
+  await c.read(deskProvider.notifier).saveSettings(s.copyWith(advanced: s.advanced.withFeature(AdvancedFeature.outputs, true)));
+}
+
+/// [_outputsOn] for the shots of other screens that open the Outputs page (the held-coin shot).
+const Future<void> Function(ProviderContainer) outputsOnForShots = _outputsOn;
+
+/// Clicks the title bar's button with [key] (a status icon, then a button inside its
+/// popover), as the pointer would: the popover opens under the icon.
+Future<void> _click(Key key) async {
+  dynamic found;
+  void visit(Element e) {
+    if (found != null) return;
+    if (e.widget.key == key) {
+      found = e.widget;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+  WidgetsBinding.instance.rootElement!.visitChildren(visit);
+  (found?.onPressed as VoidCallback?)?.call();
+  await Future<void>.delayed(const Duration(milliseconds: 250));
+}
+
+/// Opens the status popover of [jump] (`node`, `epicbox`, `http`, `tor`).
+Future<void> Function(ProviderContainer, BuildContext) _status(String jump) => (c, _) => _click(ValueKey('bar-status-$jump'));
+
+/// Clicks a button inside the open popover (a shot's [DeskShot.after]).
+Future<void> Function(ProviderContainer, BuildContext) _inPopover(String key) => (c, _) => _click(ValueKey(key));
+
+
 Tx _tx(BuildContext context, int id) {
   final container = ProviderScope.containerOf(context);
   return container.read(deskProvider).txs!.firstWhere((t) => t.id == id);
 }
+
+/// Keeps the mock's [n] newest payments, and shows them.
+Future<void> Function(ProviderContainer) _newest(int n) => (c) async {
+  mockBehind(c.read(deskApiProvider))?.keepNewest(n);
+  await c.read(deskProvider.notifier).refresh();
+};
 
 /// Adds the mock's payment whose sender reports it posted, and shows it.
 Future<void> _senderPosted(ProviderContainer c, BuildContext _) async {
@@ -46,6 +98,17 @@ Future<void> _receiveOffered(ProviderContainer c, BuildContext _) async {
   await c.read(deskProvider.notifier).refresh();
 }
 
+/// A send both wallets signed that the node did not take, or the same send cancelled final.
+Future<void> _signedCancel(ProviderContainer c, BuildContext _) async {
+  mockBehind(c.read(deskApiProvider))?.addSignedCancelDemo(id: MockDeskWallet.signedCancelDemoId);
+  await c.read(deskProvider.notifier).refresh();
+}
+
+Future<void> _cancelFinal(ProviderContainer c, BuildContext _) async {
+  mockBehind(c.read(deskApiProvider))?.addSignedCancelDemo(id: MockDeskWallet.cancelFinalDemoId);
+  await c.read(deskProvider.notifier).refresh();
+}
+
 /// Anna's or the pool's contact deleted: their payments show Add to contacts.
 Future<void> _forgetAnna(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c1');
 Future<void> _forgetPool(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c2');
@@ -53,9 +116,40 @@ Future<void> _forgetPool(ProviderContainer c, BuildContext _) => c.read(deskProv
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
 final List<DeskShot> walletShots = [
+  // Wallet levels: Overview, Activity and the payment detail at Shallow and Deeper.
+  DeskShot(id: '10-overview-l1', title: 'Overview, Shallow', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '10-overview-l2', title: 'Overview, Deeper', route: DeskRoute.overview, before: _level(WalletLevel.casual)),
+  DeskShot(id: '11-activity-l1', title: 'Activity, Shallow', route: DeskRoute.activity, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '12-tx-detail-l1', title: 'Payment detail, Shallow', route: DeskRoute.activity, arg: 38, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '12-tx-detail-l2', title: 'Payment detail, Deeper', route: DeskRoute.activity, arg: 38, before: _level(WalletLevel.casual)),
+  // The title bar's status popovers: Shallow (Network and Epicbox with Switch server, the
+  // node's list open) and Deep end (Node, Epicbox, Link · HTTP, Tor).
+  DeskShot(id: '10s-status-node-l1', title: 'Network status popover, Shallow', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: _status('node')),
+  DeskShot(id: '10s-status-node-l1-switch', title: 'Network status popover, Shallow, Switch server open', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: _status('node'), after: _inPopover('status-switch-node')),
+  DeskShot(id: '10s-status-epicbox-l1', title: 'Epicbox status popover, Shallow', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: _status('epicbox')),
+  DeskShot(id: '10s-status-epicbox-l1-switch', title: 'Epicbox status popover, Shallow, Switch server open', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: _status('epicbox'), after: _inPopover('status-switch-epicbox')),
+  DeskShot(id: '10s-status-node', title: 'Node status popover', route: DeskRoute.overview, prepare: _status('node')),
+  DeskShot(id: '10s-status-epicbox', title: 'Epicbox status popover', route: DeskRoute.overview, prepare: _status('epicbox')),
+  DeskShot(id: '10s-status-http', title: 'Link · HTTP status popover', route: DeskRoute.overview, prepare: _status('http')),
+  DeskShot(id: '10s-status-tor', title: 'Tor status popover', route: DeskRoute.overview, prepare: _status('tor')),
   const DeskShot(id: '10-overview', title: 'Overview', route: DeskRoute.overview),
+  const DeskShot(id: '10-overview-800', title: 'Overview at 800x700, the smallest window', route: DeskRoute.overview, width: 800, height: 700),
   DeskShot(id: '10-overview-narrow', title: 'Overview at 1000x700', route: DeskRoute.overview, width: 1000, height: 700),
   const DeskShot(id: '10b-overview-empty', title: 'Overview, new wallet', route: DeskRoute.overview, arg: OverviewDemo.empty),
+  // A short history: the BT Labs lattice under Recent activity, at 75 % and 40 %.
+  DeskShot(id: '10b-overview-one', title: 'Overview, one payment', route: DeskRoute.overview, before: _newest(1)),
+  DeskShot(id: '10b-overview-three', title: 'Overview, three payments', route: DeskRoute.overview, before: _newest(3)),
+  DeskShot(
+    id: '10b-overview-inflight-many',
+    title: 'Overview, five payments under way',
+    width: 1280,
+    height: 1100,
+    route: DeskRoute.overview,
+    before: (c) async {
+      mockBehind(c.read(deskApiProvider))?.addInflightMany();
+      await c.read(deskProvider.notifier).refresh();
+    },
+  ),
   const DeskShot(id: '10c-overview-node-down', title: 'Overview, node down', route: DeskRoute.overview, arg: OverviewDemo.nodeDown),
   const DeskShot(id: '10d-overview-loading', title: 'Overview, loading', route: DeskRoute.overview, arg: OverviewDemo.loading),
   const DeskShot(id: '10e-overview-starting', title: 'Overview, just unlocked', route: DeskRoute.overview, arg: OverviewDemo.starting),
@@ -72,6 +166,7 @@ final List<DeskShot> walletShots = [
     },
   ),
   const DeskShot(id: '11-activity', title: 'Activity', route: DeskRoute.activity),
+  const DeskShot(id: '11-activity-narrow', title: 'Activity at 1000x750, one column', route: DeskRoute.activity, width: 1000, height: 750),
   const DeskShot(id: '11b-activity-empty', title: 'Activity, empty', route: DeskRoute.activity, arg: ActivityArgs(empty: true)),
   const DeskShot(id: '11d-activity-waiting', title: 'Activity, waiting for the node', route: DeskRoute.activity, arg: ActivityArgs(waitingNode: true)),
   const DeskShot(
@@ -147,6 +242,30 @@ final List<DeskShot> walletShots = [
     prepare: _receiveOffered,
     dialog: (c) => showCancelTxDialog(c, _tx(c, MockDeskWallet.receiveOfferedDemoId)),
   ),
+  // a send both wallets signed; Cancel also spends its coins back, for a fee.
+  DeskShot(
+    id: '12o-tx-detail-signed-cancel',
+    title: 'Transaction detail, a send both signed that the node refused: Cancel spends the coins back',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.signedCancelDemoId,
+    prepare: _signedCancel,
+    height: 1150,
+  ),
+  DeskShot(
+    id: '35f-dlg-cancel-signed',
+    title: 'Cancel a send both signed: the spend back and its fee',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.signedCancelDemoId,
+    prepare: _signedCancel,
+    dialog: (c) => showCancelTxDialog(c, _tx(c, MockDeskWallet.signedCancelDemoId)),
+  ),
+  DeskShot(
+    id: '12p-tx-detail-cancel-final',
+    title: 'Transaction detail, a cancelled send whose coins went back: final',
+    route: DeskRoute.activity,
+    arg: MockDeskWallet.cancelFinalDemoId,
+    prepare: _cancelFinal,
+  ),
   DeskShot(id: '35d-dlg-tx-details-add', title: 'Add details to a restored payment', route: DeskRoute.activity, arg: 102, dialog: (c) => showTxDetailsDialog(c, _tx(c, 102))),
   DeskShot(id: '35e-dlg-tx-details-edit', title: 'Edit details of a restored payment', route: DeskRoute.activity, arg: 103, dialog: (c) => showTxDetailsDialog(c, _tx(c, 103))),
   const DeskShot(id: '12-tx-detail', title: 'Transaction detail, a confirmed receive from a saved contact (name shown)', route: DeskRoute.activity, arg: 36),
@@ -154,7 +273,6 @@ final List<DeskShot> walletShots = [
   // Tall, so the Cancel row with its quiet line and Help link is in the picture.
   const DeskShot(id: '12n-tx-detail-send-cancel', title: 'Transaction detail, a waiting send: Cancel with its quiet line', route: DeskRoute.activity, arg: 38, height: 1150),
   DeskShot(id: '12c-tx-detail-narrow', title: 'Transaction detail, narrow', route: DeskRoute.activity, arg: 39, width: 900, height: 760),
-  DeskShot(id: '35-dlg-tx-proof', title: 'Payment proof', route: DeskRoute.activity, arg: 36, dialog: (c) => showTxProofDialog(c, _tx(c, 36))),
   DeskShot(id: '35b-dlg-cancel-tx', title: 'Cancel a send', route: DeskRoute.activity, arg: 38, dialog: (c) => showCancelTxDialog(c, _tx(c, 38))),
   DeskShot(
     id: '35c-dlg-cancel-incoming',
@@ -163,34 +281,35 @@ final List<DeskShot> walletShots = [
     arg: 36,
     dialog: (c) => showCancelTxDialog(c, Tx(id: 36, slateId: '', direction: TxDirection.received, state: TxState.posted, method: TxMethod.epicbox, amount: 250000000, fee: 0, created: DateTime(2026, 10, 20), counterparty: 'esAlice@epicbox.example', cancellable: true)),
   ),
-  DeskShot(id: '19a-outputs', title: 'Outputs', route: DeskRoute.outputs, arg: _outputsSix, height: 1000),
+  DeskShot(id: '19a-outputs', title: 'Outputs', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, height: 1000),
   DeskShot(
     id: '19b-outputs-filter',
     title: 'Outputs, spendable only',
-    route: DeskRoute.outputs,
+    route: DeskRoute.outputs, before: _outputsOn,
     arg: OutputsArgs(outputs: _six, balance: _sixBalance, filter: OutputsFilter.spendable),
     height: 1000,
   ),
-  DeskShot(id: '19c-outputs-spent', title: 'Outputs, spent shown', route: DeskRoute.outputs, arg: OutputsArgs(outputs: _six, balance: _sixBalance, showSpent: true), height: 1000),
-  DeskShot(id: '19d-outputs-locked', title: 'Outputs, after a split', route: DeskRoute.outputs, arg: OutputsArgs(outputs: _afterSplit, balance: _afterSplitBalance), height: 1000),
-  DeskShot(id: '19e-outputs-one', title: 'Outputs, one output', route: DeskRoute.outputs, arg: OutputsArgs(outputs: [_out(1, 100, OutputStatus.unspent, 2913020, 1394, 30)], balance: _bal(100)), height: 1000),
-  DeskShot(id: '19f-outputs-empty', title: 'Outputs, none yet', route: DeskRoute.outputs, arg: OutputsArgs(outputs: const [], balance: _bal(0))),
-  const DeskShot(id: '19g-outputs-loading', title: 'Outputs, loading', route: DeskRoute.outputs, arg: OutputsArgs(waiting: true)),
-  DeskShot(id: '19h-outputs-narrow', title: 'Outputs at 980 wide', route: DeskRoute.outputs, arg: _outputsSix, width: 980, height: 1000),
-  DeskShot(id: '19i-dlg-split', title: 'Split outputs', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showSplitDialog(c)),
-  DeskShot(id: '19j-dlg-split-posting', title: 'Split, posting', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.posting))),
-  DeskShot(id: '19k-dlg-split-done', title: 'Split, done', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.done))),
-  DeskShot(id: '19l-dlg-split-not-posted', title: 'Split, not posted', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.notPosted))),
-  DeskShot(id: '19m-dlg-consolidate', title: 'Consolidate outputs', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showConsolidateDialog(c, spendableCount: 4)),
+  DeskShot(id: '19c-outputs-spent', title: 'Outputs, spent shown', route: DeskRoute.outputs, before: _outputsOn, arg: OutputsArgs(outputs: _six, balance: _sixBalance, showSpent: true), height: 1000),
+  DeskShot(id: '19d-outputs-locked', title: 'Outputs, after a split', route: DeskRoute.outputs, before: _outputsOn, arg: OutputsArgs(outputs: _afterSplit, balance: _afterSplitBalance), height: 1000),
+  DeskShot(id: '19e-outputs-one', title: 'Outputs, one output', route: DeskRoute.outputs, before: _outputsOn, arg: OutputsArgs(outputs: [_out(1, 100, OutputStatus.unspent, 3763581, 1394, 30)], balance: _bal(100)), height: 1000),
+  DeskShot(id: '19f-outputs-empty', title: 'Outputs, none yet', route: DeskRoute.outputs, before: _outputsOn, arg: OutputsArgs(outputs: const [], balance: _bal(0))),
+  const DeskShot(id: '19g-outputs-loading', title: 'Outputs, loading', route: DeskRoute.outputs, before: _outputsOn, arg: OutputsArgs(waiting: true)),
+  DeskShot(id: '19h-outputs-narrow', title: 'Outputs at 980 wide', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, width: 980, height: 1000),
+  DeskShot(id: '19i-dlg-split', title: 'Split outputs', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c)),
+  DeskShot(id: '19j-dlg-split-posting', title: 'Split, posting', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.posting))),
+  DeskShot(id: '19k-dlg-split-done', title: 'Split, done', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.done))),
+  DeskShot(id: '19l-dlg-split-not-posted', title: 'Split, not posted', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, demo: const SelfSendDemo(SelfSendPhase.notPosted))),
+  DeskShot(id: '19m-dlg-consolidate', title: 'Consolidate outputs', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showConsolidateDialog(c, spendableCount: 4)),
   DeskShot(
     id: '19n-dlg-consolidate-done',
     title: 'Consolidate, done',
-    route: DeskRoute.outputs,
+    route: DeskRoute.outputs, before: _outputsOn,
     arg: _outputsSix,
     dialog: (c) => showConsolidateDialog(c, spendableCount: 4, demo: const SelfSendDemo(SelfSendPhase.done)),
   ),
-  DeskShot(id: '19o-dlg-consolidate-one', title: 'Consolidate, one output', route: DeskRoute.outputs, arg: _outputsSix, dialog: (c) => showConsolidateDialog(c, spendableCount: 1)),
+  DeskShot(id: '19o-dlg-consolidate-one', title: 'Consolidate, one output', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showConsolidateDialog(c, spendableCount: 1)),
   const DeskShot(id: '21-contacts', title: 'Contacts', route: DeskRoute.contacts),
+  const DeskShot(id: '21-contacts-narrow', title: 'Contacts at 1000x750, one column', route: DeskRoute.contacts, width: 1000, height: 750),
   const DeskShot(id: '21b-contacts-empty', title: 'Contacts, empty', route: DeskRoute.contacts, arg: ContactsArgs(empty: true)),
   const DeskShot(id: '21d-contacts-empty-add', title: 'Contacts, empty, adding the first', route: DeskRoute.contacts, arg: ContactsArgs(empty: true, adding: true)),
   const DeskShot(
@@ -243,13 +362,13 @@ Balance _bal(double spendable, {double confirming = 0, double locked = 0, double
 
 /// Six outputs (and a spent one): four spendable, one confirming, one awaiting finalization.
 final List<Output> _six = [
-  _out(1, 25, OutputStatus.confirming, 2914410, 2, 36),
+  _out(1, 25, OutputStatus.confirming, 3764971, 2, 36),
   _out(2, 12.5, OutputStatus.unconfirmed, 0, 0, 38, finalizing: true),
-  _out(5, 148.73215, OutputStatus.unspent, 2913020, 1394, 30),
-  _out(6, 7.5, OutputStatus.unspent, 2913500, 914, 31),
-  _out(7, 0.5, OutputStatus.unspent, 2908700, 5714, 33),
-  _out(8, 1000, OutputStatus.unspent, 2902900, 11514, 34),
-  _out(9, 40.008, OutputStatus.spent, 2900100, 14314, 35),
+  _out(5, 148.73215, OutputStatus.unspent, 3763581, 1394, 30),
+  _out(6, 7.5, OutputStatus.unspent, 3764061, 914, 31),
+  _out(7, 0.5, OutputStatus.unspent, 3759261, 5714, 33),
+  _out(8, 1000, OutputStatus.unspent, 3753461, 11514, 34),
+  _out(9, 40.008, OutputStatus.spent, 3750661, 14314, 35),
 ];
 final Balance _sixBalance = _bal(1156.73215, confirming: 25, finalizing: 12.5);
 final OutputsArgs _outputsSix = OutputsArgs(outputs: _six, balance: _sixBalance);

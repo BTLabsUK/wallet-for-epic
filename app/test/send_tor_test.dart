@@ -303,21 +303,9 @@ void main() {
         '$_onion:3415',
       ]) {
         await _enter(tester, 'To', form);
-        // The field's × wraps the address to a third line: the card may sit below the fold.
-        await tester.scrollUntilVisible(
-          find.byType(RecipientCard),
-          100,
-          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
-        );
-        expect(
-          find.descendant(
-            of: find.byType(RecipientCard),
-            matching: find.text('Over Tor'),
-          ),
-          findsOneWidget,
-          reason: form,
-        );
-        expect(find.text('New recipient'), findsOneWidget, reason: form);
+        // The method line under the field names the way and, with Tor off, that it starts.
+        expect(find.text('Link · Tor'), findsOneWidget, reason: form);
+        expect(find.text('Tor starts when you send.'), findsOneWidget, reason: form);
         expect(
           find.textContaining('.onion', findRichText: true),
           findsWidgets,
@@ -363,14 +351,13 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       await _enter(tester, 'To', _onion);
-      expect(find.text('Link · Tor needs Tor.'), findsOneWidget);
-      await _tap(tester, find.byKey(sendTurnOnTorKey));
+      expect(find.text('Tor starts when you send.'), findsOneWidget);
+      expect(find.byKey(sendTurnOnTorKey), findsNothing);
+      await h.toReview(tester);
+      // Tor starts as the review opens; the send waits for it.
       expect(h.session.torStarts, hasLength(1));
-      expect(h.tor.phase, PhoneTorPhase.starting);
-      expect(h.tor.receiving, isTrue);
       await h.emit(tester, TorEventKind.starting, progress: 60);
       await h.emit(tester, TorEventKind.ready);
-      await h.toReview(tester);
       expect(find.text('Over Tor'), findsOneWidget);
       expect(find.text('Ready to send over Tor'), findsOneWidget);
       // No epicbox check on a Tor payment.
@@ -378,7 +365,7 @@ void main() {
       expect(find.textContaining('minute'), findsNothing);
 
       h.session.torSendGate = Completer<void>();
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       expect(h.session.torSends, hasLength(1));
       expect(h.session.torSends.single.onion, _onion);
       expect(
@@ -401,12 +388,12 @@ void main() {
       await _settle(tester);
       // Their wallet signed and the payment is out: it is confirming already.
       expect(_steps(tester, TimelineState.done), [
-        'Sent',
-        'Their wallet signed',
+        'Payment started',
+        'Recipient signed',
         'Posted to the network',
       ]);
       expect(_steps(tester, TimelineState.current).single, contains('onfirm'));
-      expect(find.text('1.00000000 EPIC'), findsOneWidget);
+      expect(find.text('1.0\u00a0EPIC'), findsOneWidget);
       expect(find.textContaining('wfe7q3…abcdid.onion'), findsOneWidget);
       // Tor stays up for the session; nothing was stopped.
       expect(h.session.torStops, 0);
@@ -423,7 +410,7 @@ void main() {
       await h.emit(tester, TorEventKind.ready);
       await h.toReview(tester);
       expect(find.text('Ready to send over Tor'), findsOneWidget);
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       expect(h.session.torStarts, hasLength(1));
       expect(h.session.torSends, hasLength(1));
     });
@@ -440,7 +427,7 @@ void main() {
         message: 'not reached',
       );
       await h.toReview(tester);
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       await _reveal(tester, find.textContaining('Their wallet was not reached over Tor.'));
       expect(
         find.textContaining('Their wallet was not reached over Tor.'),
@@ -449,7 +436,7 @@ void main() {
       expect(find.textContaining('stays locked until you cancel it'), findsOne);
       expect(find.byKey(sendTryAgainKey), findsOneWidget);
       expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
-      expect(find.text('Send 1.00000000 EPIC'), findsNothing);
+      expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);
       expect(find.byTooltip('Back'), findsNothing);
       // The coins are on hold, as after a refused epicbox send.
       expect(h.session.transactionsValue, hasLength(1));
@@ -476,7 +463,7 @@ void main() {
         message: 'closed',
       );
       await h.toReview(tester);
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       expect(find.byKey(sendTryAgainKey), findsOneWidget);
       await _tap(tester, find.byKey(sendCancelPaymentKey));
       expect(h.session.cancelledTxIds, [101]);
@@ -500,7 +487,7 @@ void main() {
       expect(
         tester
             .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Send 1.00000000 EPIC'),
+              find.widgetWithText(FilledButton, 'Send 1.0\u00a0EPIC'),
             )
             .onPressed,
         isNull,

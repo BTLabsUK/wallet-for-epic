@@ -22,6 +22,7 @@ import '../../log.dart';
 import '../data/desk_store.dart';
 import '../desk_l10n.dart';
 import '../widgets/kit.dart';
+import '../data/desk_levels.dart' show deskLevelUiProvider;
 import '../data/pairing_state.dart' show deskInvoicesShownProvider;
 
 /// One step: the page it opens, the [TourTarget] ids it lights (their union when several are on
@@ -107,7 +108,7 @@ List<TourStep> tourStepsFor({required bool invoices}) => [
     targets: ['advanced-top'],
     sub: DeskRoute.settingsAdvanced,
     titleOf: (l) => l.deskTourAdvancedTitle,
-    textOf: (l) => DeskFeatures.tor ? l.deskTourAdvancedText : l.deskNoTorTourAdvancedText,
+    textOf: (l) => l.tourAdvancedShowsText,
   ),
   TourStep(
     route: DeskRoute.settingsHelp,
@@ -123,8 +124,14 @@ final List<TourStep> deskTourSteps = tourStepsFor(invoices: deskInvoicesRoute !=
 
 /// The steps for the open wallet: with Invoices only when the page is in the app and the
 /// wallet takes invoices (the sidebar hides the page otherwise).
-List<TourStep> deskTourStepsFor({required bool supportsInvoices}) =>
-    supportsInvoices ? deskTourSteps : tourStepsFor(invoices: false);
+/// At Shallow ([shallow]) it skips the stops whose targets the level hides: the tiles, Send's
+/// methods, the Node page and Advanced.
+List<TourStep> deskTourStepsFor({required bool supportsInvoices, bool shallow = false}) {
+  final steps = supportsInvoices ? deskTourSteps : tourStepsFor(invoices: false);
+  if (!shallow) return steps;
+  const hidden = {DeskRoute.overview, DeskRoute.send, DeskRoute.settingsNode, DeskRoute.settingsAdvanced};
+  return [for (final s in steps) if (!hidden.contains(s.route) && s.route.section != DeskSection.invoices) s];
+}
 
 /// Tests: the steps the shell's overlay shows instead of [deskTourSteps].
 @visibleForTesting
@@ -264,7 +271,12 @@ class DeskTourOverlay extends ConsumerStatefulWidget {
 class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   /// Fixed for this run of the tour: the wallet does not change while it is open.
   late final List<TourStep> _steps =
-      widget.stepList ?? debugTourSteps ?? deskTourStepsFor(supportsInvoices: ref.read(deskInvoicesShownProvider));
+      widget.stepList ??
+      debugTourSteps ??
+      deskTourStepsFor(
+        supportsInvoices: ref.read(deskInvoicesShownProvider) && ref.read(deskLevelUiProvider).invoicesPage,
+        shallow: ref.read(deskLevelUiProvider).shallow,
+      );
   late int _i = widget.startAt.clamp(0, _steps.length - 1);
   final _next = FocusNode(debugLabel: 'tour next');
   final _self = GlobalKey();
@@ -399,7 +411,8 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
         final gap = Sp.x3;
         final cardW = math.min(440.u, size.width - 2 * gap);
         // The content area: right of the sidebar (the rail under 1000 px, nothing under 600).
-        final left = size.width >= Bp.desktop ? Ctl.sidebar : (size.width >= Bp.phone ? Ctl.rail : 0.0);
+        // In Settings its column stands where the sidebar is (settings_frame.dart).
+        final left = size.width >= Bp.desktop ? (step.route.section == DeskSection.settings ? Ctl.settingsNav : Ctl.sidebar) : (size.width >= Bp.phone ? Ctl.rail : 0.0);
         final cardX = (left + (size.width - left - cardW) / 2).clamp(gap, math.max(gap, size.width - cardW - gap)).roundToDouble();
         final edge = 28.u;
         // Enter is Next (Done on the last step) unless a focused button takes it.
@@ -452,12 +465,7 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
                       label: l.deskTourSemantics,
                       child: Container(
                         padding: EdgeInsets.fromLTRB(Sp.x5, Sp.x4, Sp.x5, Sp.x3),
-                        decoration: BoxDecoration(
-                          color: c.s4,
-                          border: Border.all(color: c.lineStrong),
-                          borderRadius: BorderRadius.circular(Rad.lg),
-                          boxShadow: [BoxShadow(color: c.scrim, blurRadius: 24.u, offset: Offset(0, 8.u))],
-                        ),
+                        decoration: c.popover.copyWith(borderRadius: BorderRadius.circular(Rad.lg)),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -56,7 +56,7 @@
   "deskErrAlreadyInApp": "已在应用中，名称为 {name}",
   "deskErrWrongOldPassword": "旧密码错误",
   "deskErrListNotSaved": "钱包列表未保存",
-  "deskErrProofSeedRead": "已读取种子",
+  "deskErrProofSeedRead": "已读取助记词",
   "deskErrProofWalletCreated": "已创建钱包",
   "deskErrProofContacts": "{count, plural, other{已添加 {count} 个联系人}}",
   "deskErrProofContactsMerged": "{count, plural, other{已将 {count} 个联系人与现有联系人合并}}",
@@ -66,7 +66,6 @@
   "deskErrProofContactsUnreadable": "部分旧联系人无法读取：旧通讯录已损坏",
   "deskErrProofContactsFailed": "联系人未全部保存：无法写入通讯录",
   "deskErrProofNode": "已将节点 {name} 添加到节点列表",
-  "deskErrProofEpicbox": "旧应用使用的 Epicbox 服务器是 {old}；本应用使用 {current}",
   "deskErrProofFolderUnchanged": "旧文件夹未改动",
   "deskErrProofFolderChanged": "旧文件夹已被其他程序改动",
   "deskErrProofHistory": "{count, plural, other{交易记录：{count} 笔交易}}",
@@ -102,7 +101,6 @@
   "deskErrPortUnavailable": "端口 {port} 不可用",
   "deskErrStoppedWithError": "因错误而停止",
   "deskErrPasswordNotChanged": "密码未更改。当前密码仍可打开钱包。",
-  "deskErrNothingToSpend": "没有可花费的资金",
   "deskTorLineOff": "关闭",
   "deskTorLineReady": "就绪",
   "deskTorLineSendsWork": "{problem}。发送不受影响。",
@@ -121,7 +119,7 @@
   "deskErrHistOtherWalletText": "该文件是从一个助记词不同的钱包导出的。",
   "deskErrHistNewerText": "该文件由更新版本的应用生成。请先更新应用，然后再导入。",
   "deskErrHistDamagedText": "该文件不完整或已被改动。",
-  "deskErrHistNotOursText": "该文件不是由 Epic Cash Desktop 或 Epic Cash Mobile 生成的。",
+  "deskErrHistNotOursText": "该文件不是由 BT Wallet 生成的。",
   "deskDataHttpEnter": "请输入接收方的地址",
   "deskDataHttpScheme": "以 https:// 或 http:// 开头",
   "deskDataHttpOnion": "onion 地址需要 Tor",
@@ -141,5 +139,5 @@
   "deskErrNotDeliveredRelay": "未送达：{relay} 没有响应。这笔付款保留在“活动”中；在那里取消即可解锁资金。",
   "deskErrRelayNoAnswer": "{relay} 没有响应。",
   "deskErrInputsSpentElsewhere": "节点显示这些币已被花掉，而本钱包没有花它们。很可能是另一个使用你助记词的钱包花掉的。",
-  "deskErrMacKeychain": "macOS 不允许应用读取其保存在钥匙串中的数据。请退出 Epic Cash Desktop 并重新打开；当 macOS 询问时，输入你的 Mac 登录密码并选择“始终允许”。"
+  "deskErrMacKeychain": "macOS 不允许应用读取其保存在钥匙串中的数据。请退出 BT Wallet 并重新打开；当 macOS 询问时，输入你的 Mac 登录密码并选择“始终允许”。"
 }

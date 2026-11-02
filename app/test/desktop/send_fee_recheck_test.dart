@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // the review's fee is the fee the send pays. The core chooses the inputs again when
 // it sends, so an output that finished confirming after the estimate changed the fee booked
-// (0.0110 booked against 0.0120 reviewed). Send estimates once more and, when the fee moved,
+// (0.011 booked against 0.012 reviewed). Send estimates once more and, when the fee moved,
 // shows the new one and waits for the user instead of sending.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(wallet.sent, isEmpty);
     expect(find.text('The fee changed'), findsOneWidget);
-    expect(find.textContaining('now pays ${formatEpic(reviewed - 100000)} EPIC instead of ${formatEpic(reviewed)} EPIC'), findsOneWidget);
+    expect(find.textContaining('now pays ${formatEpic(reviewed - 100000, decimals: 8)}\u00a0EPIC instead of ${formatEpic(reviewed, decimals: 8)}\u00a0EPIC'), findsOneWidget);
     // The user has seen the new fee: Send now sends it.
     await tester.tap(send);
     await tester.pumpAndSettle();

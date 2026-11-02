@@ -14,7 +14,7 @@ const bool smartOutputsDefault = true;
 class SmartOutputsRule {
   const SmartOutputsRule({
     this.minOutputsLeft = 3,
-    this.minChange = nanoEpic,
+    this.minChange = standardMinChange,
     this.outputStep = nanoEpic ~/ 2,
     this.maxOutputs = 4,
     this.targetOutputs = 4,
@@ -41,6 +41,9 @@ class SmartOutputsRule {
   final int minPerOutput;
 
   static const SmartOutputsRule standard = SmartOutputsRule();
+
+  /// [minChange] of [standard] (1 EPIC).
+  static const int standardMinChange = nanoEpic;
 }
 
 /// 1 EPIC in nanoepic.
@@ -241,6 +244,25 @@ OutputLabel outputWord(WalletOutput output) {
         null => output.isCoinbase ? OutputLabel.mining : OutputLabel.confirming,
       };
   }
+}
+
+/// The part of the balance an output is in, on both platforms' Outputs pages: the one tile
+/// that counts it and the one filter that lists it (besides All), so a tile and its filter
+/// never disagree. Confirming takes the outputs awaiting finalization too; spent outputs and
+/// an unpaid invoice's are in no part. All and Total count every output with a part, so All =
+/// Total = the sum of the tiles.
+enum OutputPart { spendable, confirming, immature, locked }
+
+/// [output]'s [OutputPart] (the phone's outputs), or null when it is in none.
+OutputPart? walletOutputPart(WalletOutput output) {
+  if (output.category == OutputCategory.unpaidInvoice) return null;
+  return switch (outputWord(output)) {
+    OutputLabel.spendable => OutputPart.spendable,
+    OutputLabel.confirming || OutputLabel.finalizing => OutputPart.confirming,
+    OutputLabel.immature || OutputLabel.mining => OutputPart.immature,
+    OutputLabel.locked => OutputPart.locked,
+    OutputLabel.spent => null,
+  };
 }
 
 /// The phone's send of [amount] as Outputs set it: [strategy], and with [splitChange]

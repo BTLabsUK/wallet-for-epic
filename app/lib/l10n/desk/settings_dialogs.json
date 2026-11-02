@@ -35,7 +35,7 @@
   "@deskSetDlgChainUseIt": {
     "description": "Existing blockchain data dialog: question line."
   },
-  "deskSetDlgChainOlderWallet": "An older Epic Wallet that uses this folder may need to sync again after this. Coins are not affected.",
+  "deskSetDlgChainOlderWallet": "An older Epic Wallet that uses this folder syncs again afterwards.",
   "@deskSetDlgChainOlderWallet": {
     "description": "Existing blockchain data dialog: small note under the question."
   },
@@ -58,6 +58,10 @@
   "deskSetDlgPwDesc": "The new password unlocks this wallet from now on; Remember on this computer is turned off.",
   "@deskSetDlgPwDesc": {
     "description": "Change password dialog: description under the title."
+  },
+  "deskSetDlgPwDescPlain": "From now on the new password unlocks this wallet, and this computer no longer remembers it.",
+  "@deskSetDlgPwDescPlain": {
+    "description": "Description of the Change password dialog: the new password takes over, and the wallet is no longer remembered on this computer (the Remember switch turns off). Plain words, no switch name."
   },
   "deskSetDlgPwCurrent": "Current password",
   "@deskSetDlgPwCurrent": {
@@ -136,9 +140,13 @@
       }
     }
   },
-  "deskSetDlgRemoveUnlockHint": "To delete its files as well, unlock this wallet and use Delete wallet under Settings › This wallet.",
+  "deskSetDlgRemoveUnlockHint": "To delete its files as well, unlock this wallet and use Delete wallet under Settings › This wallet.",
   "@deskSetDlgRemoveUnlockHint": {
     "description": "Remove wallet dialog: shown for a locked wallet. \"Settings › This wallet\" is a menu path."
+  },
+  "deskSetDlgRemoveUnlockHintSecurity": "To delete its files as well, unlock this wallet and use Delete wallet under Settings › Wallet.",
+  "@deskSetDlgRemoveUnlockHintSecurity": {
+    "description": "Remove wallet dialog: shown for a locked wallet. \"Settings › Security\" is a menu path (the Security page, where Delete wallet is)."
   },
   "deskSetDlgRemoveUnlock": "Unlock this wallet",
   "@deskSetDlgRemoveUnlock": {

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../widgets/kit.dart';
 import 'settings_frame.dart';
 import '../../../phrase_clipboard.dart';
@@ -17,7 +17,7 @@ const _hideAfter = 60;
 
 const _demoWords = [
   'orbit', 'hazard', 'velvet', 'cabin', 'sudden', 'meadow', 'brick', 'gesture', 'lunar', 'invest', 'pledge', 'saddle',
-  'timber', 'crisp', 'wander', 'echo', 'faculty', 'notable', 'ripple', 'garlic', 'stamp', 'dwarf', 'enjoy', 'harbor',
+  'timber', 'crisp', 'wonder', 'echo', 'faculty', 'notable', 'ripple', 'garlic', 'stamp', 'dwarf', 'enjoy', 'harbor',
 ];
 
 
@@ -62,16 +62,17 @@ class _SettingsPhraseScreenState extends ConsumerState<SettingsPhraseScreen> {
   bool _busy = false;
   String? _error;
   int _left = _hideAfter;
-  bool _qr = false;
+  /// The open QR dialog's context: hiding the words closes it too.
+  BuildContext? _qrDialog;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     if (widget.arg == PhraseDemo.shown || widget.arg == PhraseDemo.qr) {
-      _qr = widget.arg == PhraseDemo.qr;
       _words = _demoWords;
       _left = 48;
+      if (widget.arg == PhraseDemo.qr) WidgetsBinding.instance.addPostFrameCallback((_) => _openQr());
     }
   }
 
@@ -91,11 +92,18 @@ class _SettingsPhraseScreenState extends ConsumerState<SettingsPhraseScreen> {
     });
   }
 
+  void _openQr() {
+    final words = _words;
+    if (!mounted || words == null) return;
+    showPhraseQrDialog(context, words.join(' '), onOpen: (dialog) => _qrDialog = dialog).whenComplete(() => _qrDialog = null);
+  }
+
   void _hide() {
     _timer?.cancel();
+    final dialog = _qrDialog;
+    if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
     setState(() {
       _words = null;
-      _qr = false;
       _password.clear();
       _left = _hideAfter;
     });
@@ -137,15 +145,18 @@ class _SettingsPhraseScreenState extends ConsumerState<SettingsPhraseScreen> {
     final words = _words;
     final c = context.dc;
     final l = context.l10n;
-    return SettingsFrame(
-      route: DeskRoute.settingsPhrase,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ESectionHead(l.deskSetFramePhrase, top: 0),
-          Text(l.deskSetPhraseIntro, style: context.ts.bodyDim),
-          SizedBox(height: Sp.x5),
-          if (words == null)
+    final head = [
+      ESectionHead(l.deskSetFramePhrase, top: 0),
+      Text(l.deskSetPhraseIntro, style: context.ts.bodyDim),
+      SizedBox(height: Sp.x5),
+    ];
+    if (words == null) {
+      return SettingsFrame(
+        route: DeskRoute.settingsPhrase,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...head,
             EPanel(
               title: l.deskSetPhrasePanel,
               child: Column(
@@ -165,46 +176,31 @@ class _SettingsPhraseScreenState extends ConsumerState<SettingsPhraseScreen> {
                   ),
                 ],
               ),
-            )
-          else ...[
-            Semantics(label: l.deskSetPhraseWordsLabel(words.length), child: ESeedGrid(words: words)),
-            SizedBox(height: Sp.x4),
-            Wrap(
-              spacing: Sp.x2,
-              runSpacing: Sp.x2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                EButton(label: l.commonCopy, icon: EIcons.copy, size: EBtnSize.sm, kind: EBtnKind.ghost, onPressed: _copy),
-                Semantics(
-                  expanded: _qr,
-                  child: EButton(
-                    label: _qr ? l.deskSetPhraseHideQr : l.deskSetPhraseShowQr,
-                    icon: _qr ? EIcons.eyeOff : EIcons.qr,
-                    size: EBtnSize.sm,
-                    kind: EBtnKind.ghost,
-                    onPressed: () => setState(() => _qr = !_qr),
-                  ),
-                ),
-                EButton(label: l.deskSetPhraseHideWords, icon: EIcons.eyeOff, size: EBtnSize.sm, onPressed: _hide),
-                Text(l.deskSetPhraseHidesIn(_left), style: context.ts.small.copyWith(color: c.faint)),
-              ],
-            ),
-            if (_qr) ...[
-              SizedBox(height: Sp.x4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(label: l.deskSetPhraseQrLabel, image: true, child: EQr(words.join(' '), size: 216.u)),
-              ),
-            ],
-            SizedBox(height: Sp.x5),
-            ENotice(
-              title: l.deskSetPhraseBackUp,
-              text: l.deskSetPhraseBackUpText,
-              tone: ETone.warn,
-              icon: EIcons.shield,
             ),
           ],
+        ),
+      );
+    }
+    // The words scroll on their own: the actions above them and the warning under them stay in view.
+    return SettingsFrame(
+      route: DeskRoute.settingsPhrase,
+      fill: true,
+      child: EPhraseLayout(
+        header: head,
+        actions: [
+          Text(l.deskSetPhraseHidesIn(_left), style: context.ts.small.copyWith(color: c.faint)),
+          EButton(label: l.commonCopy, icon: EIcons.copy, size: EBtnSize.sm, kind: EBtnKind.ghost, onPressed: _copy),
+          // A centred dialog, never under the scrolling words (item 18).
+          EButton(label: l.deskSetPhraseShowQr, icon: EIcons.qr, size: EBtnSize.sm, kind: EBtnKind.ghost, onPressed: _openQr),
+          EButton(label: l.deskSetPhraseHideWords, icon: EIcons.eyeOff, size: EBtnSize.sm, onPressed: _hide),
         ],
+        grid: Semantics(label: l.deskSetPhraseWordsLabel(words.length), child: ESeedGrid(words: words)),
+        footer: ENotice(
+          title: l.deskSetPhraseBackUp,
+          text: l.deskSetPhraseBackUpText,
+          tone: ETone.warn,
+          icon: EIcons.shield,
+        ),
       ),
     );
   }

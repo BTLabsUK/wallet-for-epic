@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:epic_wallet/src/invite_links.dart' show InviteKind, clearInviteHandlers, registerInviteHandler;
 import 'package:epic_wallet/src/demo.dart' show demoModeProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -22,7 +23,6 @@ import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
-import 'package:epic_wallet/src/ui/method_art.dart';
 import 'package:epic_wallet/src/ui/payment_code_ui.dart';
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/ui/qr_scan_screen.dart';
@@ -30,8 +30,6 @@ import 'package:epic_wallet/src/ui/scan_result_sheet.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
-import 'package:epic_wallet/src/ui/settings_screen.dart' show SettingsSection;
-import 'package:epic_wallet/src/ui/settings_sections.dart' show SettingsSectionScreen;
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -236,7 +234,7 @@ class _Harness {
   /// Home's scan button, with [text] as what the camera reads.
   Future<void> scan(WidgetTester tester, String text) async {
     scanner.codes.add(text);
-    await _tap(tester, find.byTooltip('Scan a QR code to send'));
+    await _tap(tester, find.byTooltip('Scan QR code'));
   }
 }
 
@@ -257,11 +255,6 @@ ShellTab _tab(WidgetTester tester) =>
     ShellTab.values[tester
         .widget<NavigationBar>(find.byType(NavigationBar))
         .selectedIndex];
-
-TransferMethod _method(WidgetTester tester) => tester
-    .widget<SegmentedButton<TransferMethod>>(find.byKey(sendMethodsKey))
-    .selected
-    .single;
 
 Finder _inBanner(String text) => find.descendant(
   of: find.byKey(sendRequestBannerKey),
@@ -311,7 +304,7 @@ void main() {
       expect(_inPayee('Anna'), findsOneWidget);
       expect(_inPayee('Lunch with Anna'), findsOneWidget);
       expect(
-        _inPayee('Name given by the payee (not verified)'),
+        _inPayee('Name from the recipient (not verified)'),
         findsOneWidget,
       );
       expect(h.session.epicboxSends, isEmpty);
@@ -470,16 +463,10 @@ void main() {
       );
       await h.pump(tester);
       await h.scan(tester, 'epic:$_e?amount=1&message=Hi&label=%20ANNA%20');
+      // The contact's own name above the amount; the code's name line hidden, its note kept.
+      expect(find.text('To anna'), findsOneWidget);
       await _back(tester);
-      // The contact's own name on the card; the code's name line hidden, its note kept.
-      expect(
-        find.descendant(
-          of: find.byType(RecipientCard),
-          matching: find.text('anna'),
-        ),
-        findsOneWidget,
-      );
-      expect(_inPayee('Name given by the payee (not verified)'), findsNothing);
+      expect(_inPayee('Name from the recipient (not verified)'), findsNothing);
       expect(_inPayee('Hi'), findsOneWidget);
       expect(_field(tester, sendRecipientFieldKey), _e);
     });
@@ -495,13 +482,8 @@ void main() {
       await h.scan(tester, _lunch);
       await _back(tester);
       expect(_field(tester, sendRecipientFieldKey), _e);
-      expect(
-        find.descendant(
-          of: find.byType(RecipientCard),
-          matching: find.text('New recipient'),
-        ),
-        findsOneWidget,
-      );
+      // Not a saved contact at this address: it can be saved.
+      expect(find.text('Save as contact'), findsOneWidget);
       expect(_inPayee('Anna'), findsOneWidget);
     });
 
@@ -514,14 +496,9 @@ void main() {
       );
       await h.pump(tester);
       await h.scan(tester, _lunch);
+      // The saved name above the amount; the code's name stays with the payee's words.
+      expect(find.text('To Bob'), findsOneWidget);
       await _back(tester);
-      expect(
-        find.descendant(
-          of: find.byType(RecipientCard),
-          matching: find.text('Bob'),
-        ),
-        findsOneWidget,
-      );
       expect(_inPayee('Anna'), findsOneWidget);
     });
   });
@@ -551,7 +528,8 @@ void main() {
       await h.pump(tester);
       await h.scan(tester, _d);
       expect(_field(tester, sendRecipientFieldKey), _d);
-      expect(_method(tester), TransferMethod.direct);
+      // The method line names the way the address picks.
+      expect(find.text('Link · HTTP'), findsOneWidget);
     });
 
     testWidgets('a QR Payment part opens the payment reader with it', (
@@ -561,7 +539,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       h.scanner.codes.add(part);
-      await tester.tap(find.byTooltip('Scan a QR code to send'));
+      await tester.tap(find.byTooltip('Scan QR code'));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -594,7 +572,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       h.scanner.codes.addAll(['hello there', _e]);
-      await _tap(tester, find.byTooltip('Scan a QR code to send'));
+      await _tap(tester, find.byTooltip('Scan QR code'));
       expect(find.byKey(scanResultSheetKey), findsOneWidget);
       await _tap(tester, find.byKey(scanResultPrimaryKey));
       expect(h.scanner.codes, isEmpty);
@@ -639,18 +617,6 @@ void main() {
         find.text('Pairing is not available in this version.'),
         findsOneWidget,
       );
-    });
-
-    testWidgets('a pairing link with Pairing off says it is experimental; Open Advanced goes there', (tester) async {
-      final h = _Harness(pairing: false);
-      await h.pump(tester);
-      await h.scan(tester, h.session.pairing.inviteLinkFrom(name: 'Anna'));
-      expect(find.text('Pairing is experimental'), findsOneWidget);
-      expect(find.text('Turn it on in Settings › Advanced.'), findsOneWidget);
-      expect(find.text('Pair with Anna?'), findsNothing);
-      await _tap(tester, find.text('Open Advanced'));
-      expect(find.text('Pairing is experimental'), findsNothing);
-      expect(find.byWidgetPredicate((w) => w is SettingsSectionScreen && w.section == SettingsSection.advanced), findsOneWidget);
     });
 
     testWidgets('a pairing invite opens the incoming invite', (tester) async {
@@ -790,7 +756,7 @@ void main() {
       expect(_field(tester, sendAmountFieldKey), '1.5');
     });
 
-    testWidgets('under another screen, a pairing link says Pairing link, not Payment link', (tester) async {
+    testWidgets('under another screen, a pairing invite goes to the pairing handler, not Payment link', (tester) async {
       final h = _Harness();
       await h.pump(tester);
       unawaited(
@@ -799,9 +765,25 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final opened = <String>[];
+      registerInviteHandler(InviteKind.pair, (_, link) async => opened.add(link.invite));
+      addTearDown(clearInviteHandlers);
       h.container.read(incomingLinkProvider.notifier).deliver('epiccash://pair/1/AAAA');
       await tester.pumpAndSettle();
-      expect(find.text('Pairing link received'), findsOneWidget);
+      expect(opened, ['epiccash://pair/1/AAAA']);
+      expect(find.text('Payment link received'), findsNothing);
+      expect(h.container.read(incomingLinkProvider), isNull);
+    });
+
+    testWidgets('a pairing invite with no pairing handler: a short notice', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      // Pairing registers its handler with Home; none for this case.
+      clearInviteHandlers();
+      h.container.read(incomingLinkProvider.notifier).deliver('epiccash://pair/1/AAAA');
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Pairing is off or not available in this wallet.'), findsOneWidget);
       expect(find.text('Payment link received'), findsNothing);
     });
 
@@ -841,8 +823,8 @@ void main() {
     final h = _Harness();
     await h.pump(tester);
     await h.scan(tester, 'epic:$onion?amount=1');
-    // Tor is on: the way to an onion is open.
-    await _tap(tester, find.byKey(sendTurnOnTorKey));
+    // Tor starts with the send: nothing to turn on first.
+    expect(find.byKey(sendTurnOnTorKey), findsNothing);
     h.session.torStatusValue = TorStatus(
       kind: TorStatusKind.ready,
       onion: h.session.onion,
@@ -877,6 +859,8 @@ void main() {
     await _continue(tester);
     expect(find.text('Host'), findsOneWidget);
     expect(find.text('1.2.3.4:3415'), findsOneWidget);
+    // The reach check's slow-answer timer runs out.
+    await tester.pump(const Duration(seconds: 2));
   });
 
   test('scheme and host alone are already the host', () {
@@ -913,7 +897,12 @@ void main() {
       );
       expect(_origin('From a QR code'), findsOneWidget);
       final host = find.text('1.2.3.4:3415');
-      await tester.ensureVisible(host);
+      // The list is lazy: the host row is built once scrolled to.
+      await tester.dragUntilVisible(
+        host,
+        find.byType(Scrollable).first,
+        const Offset(0, -200),
+      );
       await tester.pumpAndSettle();
       expect(host.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);

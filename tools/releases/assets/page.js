@@ -1,37 +1,41 @@
-// Epic Cash releases page: the theme toggle, copy buttons for checksums and commands, and the
-// platform the browser reports (its card first; Other platforms puts every card back). All of
-// it is a nicety: without this file every download is still a link and every fold a <details>.
-// Nothing is fetched, nothing is tracked. The changelog and restore pages share the toggle.
+// BT Wallet releases page: the Look picker, copy buttons for checksums and commands, and the
+// platform the browser reports: the hero's big button downloads its primary file, its row in the
+// list is marked. All of it is a nicety: without this file every download is still a link, every
+// fold a <details>, and the hero's button leads to the platform list.
+// Nothing is fetched, nothing is tracked. The changelog shares the picker.
 (function () {
   'use strict';
   var root = document.documentElement;
-  var KEY = 'epic-cash-theme';
+  var KEY = 'btw-look'; // the landing page's key (epiccash.btlabs.uk/look/pick.js)
 
-  // ---- theme -------------------------------------------------------------------------
-  function theme() { return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
-  function setTheme(t) {
-    if (t === 'light') root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
-    try { localStorage.setItem(KEY, t); } catch (e) { /* private window: lasts the page view */ }
-    var tc = document.querySelector('meta[name=theme-color]');
-    if (tc) tc.setAttribute('content', t === 'light' ? '#f7f7f8' : '#08080a');
-    var b = document.getElementById('theme');
-    if (b) b.setAttribute('aria-label', t === 'light' ? 'Switch to the dark look' : 'Switch to the light look');
-    syncDiagrams();
-  }
-  function syncDiagrams() { // the restore page's dark/light SVGs
-    var dark = theme() === 'dark';
-    var links = document.querySelectorAll('figure.diagram a[data-light]');
-    for (var i = 0; i < links.length; i++) {
-      var a = links[i], src = a.getAttribute(dark ? 'data-dark' : 'data-light');
-      a.href = src;
-      var img = a.querySelector('img');
-      if (img && img.getAttribute('src') !== src) img.src = src;
-    }
-  }
-  var tb = document.getElementById('theme');
-  if (tb) {
-    tb.addEventListener('click', function () { setTheme(theme() === 'light' ? 'dark' : 'light'); });
-    setTheme(theme());
+  // ---- the Look picker ---------------------------------------------------------------
+  // The landing page's three quiet text buttons at the end of the footer. Here they switch the
+  // look in place (the page is one document in three looks) and save it for the landing page too.
+  var LOOKS = [['a', 'Night', '#08080a'], ['b', 'Grid', '#0a0b0d'], ['c', 'Day', '#fbf6ec']];
+  var foot = document.querySelector('footer');
+  if (foot) {
+    var nav = document.createElement('nav');
+    nav.className = 'look-pick';
+    nav.setAttribute('aria-label', 'Page look');
+    var label = document.createElement('span');
+    label.textContent = 'Look';
+    nav.appendChild(label);
+    var lookBtns = LOOKS.map(function (l) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = l[1];
+      b.setAttribute('aria-pressed', String(root.getAttribute('data-look') === l[0]));
+      b.addEventListener('click', function () {
+        root.setAttribute('data-look', l[0]);
+        try { localStorage.setItem(KEY, l[0]); } catch (e) { /* private window: lasts the page view */ }
+        var tc = document.querySelector('meta[name=theme-color]');
+        if (tc) tc.setAttribute('content', l[2]);
+        lookBtns.forEach(function (o, i) { o.setAttribute('aria-pressed', String(LOOKS[i][0] === l[0])); });
+      });
+      nav.appendChild(b);
+      return b;
+    });
+    foot.appendChild(nav);
   }
 
   // ---- copy buttons ------------------------------------------------------------------
@@ -84,45 +88,48 @@
     return ''; // Chrome OS, unknown: the neutral layout
   }
 
-  var mine = document.getElementById('mine'), mineText = document.getElementById('mine-text');
-  var other = document.getElementById('other');
-  var cards = document.querySelectorAll('.card[data-plat]');
+  var $ = function (id) { return document.getElementById(id); };
+  var key = platform();
+  // a link to #dl-<key> or #before-<key> names the platform the visitor wants
+  var m = /^#(?:dl|before)-([a-z]+)$/.exec(location.hash || '');
+  if (m && $('dl-' + m[1])) key = m[1];
+  var row = key && $('dl-' + key);
+  var btn = row && row.querySelector('.r-get .btn.primary');
+  if (!btn) return;
 
-  function pick(key) {
-    var card = key && document.getElementById('dl-' + key);
-    if (!card) { neutral(); return; }
-    for (var i = 0; i < cards.length; i++) cards[i].classList.toggle('is-mine', cards[i] === card);
-    var before = document.querySelectorAll('details[data-before]');
-    for (var j = 0; j < before.length; j++) before[j].open = before[j].getAttribute('data-before') === key;
-    root.setAttribute('data-plat', key);
-    var name = card.querySelector('h3').firstChild.textContent.trim();
-    var app = card.querySelector('.app').textContent;
-    if (mineText) {
-      mineText.textContent = '';
-      var b = document.createElement('b');
-      b.textContent = app + ' for ' + name;
-      mineText.appendChild(document.createTextNode('This browser reports ' + name + ': '));
-      mineText.appendChild(b);
-      mineText.appendChild(document.createTextNode(' is first.'));
-    }
-    if (other) other.textContent = 'Other platforms';
-    if (mine) mine.hidden = false;
-  }
-  function neutral() {
-    root.removeAttribute('data-plat');
-    for (var i = 0; i < cards.length; i++) cards[i].classList.remove('is-mine');
-    var before = document.querySelectorAll('details[data-before]');
-    for (var j = 0; j < before.length; j++) before[j].open = false;
-    if (mineText) mineText.textContent = 'Every platform, in one list.';
-    if (other && detected) other.textContent = 'Back to ' + detectedName;
-  }
+  var name = row.querySelector('h3').firstChild.textContent.trim();
+  var preview = row.hasAttribute('data-preview');
+  row.classList.add('is-mine');
+  var tag = document.createElement('span');
+  tag.className = 'mine-tag';
+  tag.textContent = 'This device';
+  row.querySelector('h3').appendChild(tag);
+  var chip = document.querySelector('.also a[data-pick="' + key + '"]');
+  if (chip) chip.setAttribute('aria-current', 'true');
 
-  var detected = platform(), detectedName = '';
-  if (detected && document.getElementById('dl-' + detected)) {
-    detectedName = document.getElementById('dl-' + detected).querySelector('h3').firstChild.textContent.trim();
-    pick(detected);
-    if (other) other.addEventListener('click', function () {
-      if (root.hasAttribute('data-plat')) neutral(); else pick(detected);
-    });
+  var dl = $('hero-dl');
+  dl.href = btn.getAttribute('href');
+  dl.setAttribute('download', '');
+  $('hero-dl-text').textContent = 'Download for ' + name;
+  $('hero-dl-sub').textContent = btn.getAttribute('data-label') + ' · ' + btn.getAttribute('data-size').replace(' ', ' ') + (preview ? ' · Preview' : '');
+  var ico = row.querySelector('.ico svg');
+  if (ico) { $('hero-dl-ico').textContent = ''; $('hero-dl-ico').appendChild(ico.cloneNode(true)); }
+  $('hero-req').textContent = row.querySelector('.req').textContent + ' · ';
+
+  var alt = $('hero-alt');
+  alt.hidden = false;
+  var before = $('before-' + key);
+  if (before) {
+    $('hero-before').href = '#before-' + key;
+    $('hero-before').addEventListener('click', function () { before.open = true; });
+  } else {
+    $('hero-before').hidden = true;
   }
+  var notor = row.querySelector('.r-get .alt');
+  if (notor) {
+    $('hero-notor').href = notor.getAttribute('href');
+    $('hero-notor').hidden = false;
+  }
+  // a Before you install link (#before-<key>) opens its fold
+  if (m && location.hash.indexOf('#before-') === 0 && before) before.open = true;
 })();

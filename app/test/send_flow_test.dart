@@ -9,6 +9,7 @@ import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/demo_screens.dart' show testCoinsKey;
+import 'package:epic_wallet/src/ui/motion_switches.dart';
 import 'package:epic_wallet/src/ui/handshake.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
@@ -182,7 +183,7 @@ Future<void> _send(WidgetTester tester) async {
   await _tap(tester, _continue);
   await _enter(tester, 'Amount (EPIC)', '1');
   await _tap(tester, _continue);
-  await _tap(tester, find.text('Send 1.00000000 EPIC'));
+  await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
 }
 
 /// The labels of the tracker's steps in [state].
@@ -256,7 +257,7 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
-      expect(find.text('Payment method'), findsOneWidget);
+      expect(find.text('Send'), findsOneWidget);
       expect(find.text('1 of 3'), findsOneWidget);
       expect(find.byTooltip('Back'), findsNothing);
 
@@ -267,7 +268,7 @@ void main() {
       await _tap(tester, find.byTooltip('Back'));
       expect(find.text('1 of 3'), findsOneWidget);
       // The address stays.
-      expect(find.text('New recipient'), findsOneWidget);
+      expect(find.text(_bob), findsOneWidget);
 
       await _tap(tester, _continue);
       await _enter(tester, 'Amount (EPIC)', '1');
@@ -277,18 +278,19 @@ void main() {
       await _tap(tester, find.byTooltip('Back'));
       expect(find.text('2 of 3'), findsOneWidget);
       await _tap(tester, _continue);
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
 
       // The tracker: no step count, no way back to a form that could send twice.
       expect(find.text('3 of 3'), findsNothing);
       expect(find.byTooltip('Back'), findsNothing);
-      expect(_steps(tester, TimelineState.done), ['Sent']);
+      expect(_steps(tester, TimelineState.done), ['Payment started']);
       expect(_steps(tester, TimelineState.current), [
-        'Waiting for their wallet',
+        'Recipient signed',
       ]);
       expect(_steps(tester, TimelineState.todo), [
         'Posted to the network',
-        'Confirmed',
+        'Confirming',
+        'Completed',
       ]);
       await _tap(tester, find.text('Done'));
       expect(h.done, 1);
@@ -315,7 +317,7 @@ void main() {
       await _enter(tester, 'Amount (EPIC)', '1');
       await _tap(tester, _continue);
       expect(info, findsOneWidget);
-      await _tap(tester, find.text('Send 1.00000000 EPIC'));
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       expect(info, findsOneWidget);
     });
   });
@@ -327,14 +329,14 @@ void main() {
       await _send(tester);
       await h.payment(tester, TxStatus.awaitingRecipient);
       expect(_steps(tester, TimelineState.current), [
-        'Waiting for their wallet',
+        'Recipient signed',
       ]);
 
       // Their wallet signed; ours finished it and handed it to the network.
       await h.payment(tester, TxStatus.awaitingConfirmation);
       expect(_steps(tester, TimelineState.done), [
-        'Sent',
-        'Their wallet signed',
+        'Payment started',
+        'Recipient signed',
         'Posted to the network',
       ]);
       expect(
@@ -346,10 +348,11 @@ void main() {
 
       await h.payment(tester, TxStatus.confirmed, height: BigInt.one);
       expect(_steps(tester, TimelineState.done), [
-        'Sent',
-        'Their wallet signed',
+        'Payment started',
+        'Recipient signed',
         'Posted to the network',
         'Confirmed',
+        'Completed',
       ]);
       expect(_steps(tester, TimelineState.current), isEmpty);
     });
@@ -364,13 +367,13 @@ void main() {
         await tester.pump(const Duration(minutes: 1));
         await h.payment(tester, TxStatus.awaitingRecipient);
         expect(_steps(tester, TimelineState.current), [
-          'Waiting for their wallet',
+          'Recipient signed',
         ]);
       }
       expect(
         find.text(
           'Their wallet signs it when it opens. '
-          '1.0080 EPIC stays locked until then.',
+          '1.008\u00a0EPIC stays locked until then.',
         ),
         findsOneWidget,
       );
@@ -393,7 +396,7 @@ void main() {
       await h.pump(tester);
       await _send(tester);
       final live = find.ancestor(
-        of: find.text('Waiting for their wallet'),
+        of: find.text('Recipient signed'),
         matching: find.byWidgetPredicate(
           (w) => w is Semantics && (w.properties.liveRegion ?? false),
         ),
@@ -409,13 +412,13 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       await _send(tester);
-      expect(find.bySemanticsLabel('Sent, done'), findsOneWidget);
+      expect(find.bySemanticsLabel('Payment started, done'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Waiting for their wallet, now'),
+        find.bySemanticsLabel(RegExp(r'^Recipient signed, now')),
         findsOneWidget,
       );
       expect(find.bySemanticsLabel('Posted to the network, later'), findsOne);
-      expect(find.bySemanticsLabel('Confirmed, later'), findsOneWidget);
+      expect(find.bySemanticsLabel('Confirming, later'), findsOneWidget);
       handle.dispose();
     });
 
@@ -451,7 +454,7 @@ void main() {
       await _tap(tester, _continue);
       await _enter(tester, 'Amount (EPIC)', '1');
       await _tap(tester, _continue);
-      await tester.tap(find.text('Send 1.00000000 EPIC'));
+      await tester.tap(find.text('Send 1.0\u00a0EPIC'));
       await tester.pumpAndSettle();
       await answerPin(tester, settle: false);
       for (var i = 0; i < 10; i++) {
@@ -477,7 +480,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       final recipient = editable(tester, sendRecipientFieldKey);
-      await _tap(tester, find.text('Direct · File'));
+      await _tap(tester, find.text('Pay with a file'));
       expect(find.byKey(sendRecipientFieldKey), findsNothing);
       final fileAmount = editable(tester, sendFileAmountFieldKey);
       expect(identical(fileAmount, recipient), isFalse);
@@ -536,7 +539,7 @@ void main() {
       expect(find.text('No coins to send yet.'), findsNothing);
       await _enter(tester, 'To', _bob);
       await _tap(tester, _continue);
-      expect(find.text('+10.0000 EPIC coming in'), findsOneWidget);
+      expect(find.text('+10.0\u00a0EPIC coming in'), findsOneWidget);
     });
   });
 }

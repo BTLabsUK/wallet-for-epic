@@ -20,12 +20,13 @@ import '../settings.dart';
 import '../tor_build.dart';
 import 'common.dart';
 import 'feedback_screen.dart';
+import 'devices/linked_devices_screen.dart' show LinkedDevicesScreen;
 import 'devices/sync_help_phone.dart';
 import 'handshake.dart';
+import 'help/network_modes_diagram.dart';
 import 'help_language_switch.dart';
 import 'info_hint.dart';
 import 'contacts_screen.dart';
-import 'donate_note.dart';
 import 'history_screen.dart';
 import 'invoices_screen.dart';
 import 'outputs_screen.dart';
@@ -86,11 +87,29 @@ List<HelpSection> _sectionsFor(List<HelpTopic> topics, String lang) {
 List<String> helpQueryWords(String query) =>
     query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
 
-/// Whether [topic] matches every word of [words] in its title, short line or body.
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// Scripts written without spaces between words (Chinese, Japanese, Thai): any place counts.
+final _unspaced = RegExp(r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]', unicode: true);
+
+/// Where [word] starts a word in [low] (lowercased text), from [from]; -1 when nowhere. A
+/// search for "tor" finds Tor and .torrent, not restore. Used by the phone and desktop Help.
+int helpWordStart(String low, String word, [int from = 0]) {
+  var i = low.indexOf(word, from);
+  if (word.isNotEmpty && _unspaced.hasMatch(word[0])) return i;
+  while (i >= 0) {
+    if (i == 0 || !_letterOrDigit.hasMatch(low[i - 1])) return i;
+    i = low.indexOf(word, i + 1);
+  }
+  return -1;
+}
+
+/// Whether [topic] matches every word of [words] at a word start in its title, short line or
+/// body.
 bool helpMatches(HelpTopic topic, List<String> words) {
   if (words.isEmpty) return true;
   final hay = '${topic.title}\n${topic.short}\n${topic.bodyText}'.toLowerCase();
-  return words.every(hay.contains);
+  return words.every((w) => helpWordStart(hay, w) >= 0);
 }
 
 /// Opens Help: the index, or [topic]'s page straight away ([HelpId]), scrolled to [anchor]
@@ -210,7 +229,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                 PhoneTourTarget(
                   id: 'tour-help-search',
                   child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                   child: TextField(
                     key: helpSearchKey,
                     controller: _query,
@@ -228,14 +247,13 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                               icon: const Icon(Icons.close),
                               onPressed: () => setState(_query.clear),
                             ),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
                 ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                     children: [
                       if (english)
                         Padding(
@@ -255,12 +273,12 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                         for (final s in sections) ...[
                           _SectionHead(section: s),
                           for (final x in topics.where((x) => x.section == s.id)) row(x),
-                          const SizedBox(height: 16),
+                          // Room between the topic groups (item 4: Help was crowded).
+                          const SizedBox(height: 24),
                         ],
                       if (!searching) const _ShowTipsAgain(),
                       if (!searching) const _ShowTourAgain(),
                       const _StillStuck(),
-                      if (!searching) const DonateNote(),
                     ],
                   ),
                 ),
@@ -299,7 +317,7 @@ class _FeedbackRow extends ConsumerWidget {
           hint: l.settingsSendFeedbackHint,
           icon: Icons.feedback_outlined,
         ),
-        trailing: Icon(Icons.chevron_right, color: t.dim),
+        trailing: const NavChevron(),
         onTap: () => openFeedback(context),
       ),
     );
@@ -358,14 +376,14 @@ class _SectionHead extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
       child: Semantics(
         header: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(section.title, style: text.titleMedium),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(section.lede, style: text.bodySmall?.copyWith(color: t.dim)),
           ],
         ),
@@ -394,8 +412,8 @@ class _TopicRow extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(t.radiusSmall),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -419,7 +437,7 @@ class _TopicRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: t.dim, size: 20),
+              const NavChevron(size: 20),
             ],
           ),
         ),
@@ -434,10 +452,10 @@ TextSpan markedSpan(String text, List<String> words, TextStyle style, WalletToke
   final low = text.toLowerCase();
   final hits = <(int, int)>[];
   for (final w in words) {
-    var i = low.indexOf(w);
+    var i = helpWordStart(low, w);
     while (i >= 0) {
       hits.add((i, i + w.length));
-      i = low.indexOf(w, i + w.length);
+      i = helpWordStart(low, w, i + w.length);
     }
   }
   hits.sort((a, b) => a.$1.compareTo(b.$1));
@@ -467,7 +485,7 @@ class _StillStuck extends ConsumerWidget {
     final l = context.l10n;
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -559,6 +577,11 @@ class _HelpTopicScreenState extends State<HelpTopicScreen> {
           Divider(height: 1, color: t.line),
           const SizedBox(height: 16),
           if (topic.devices) ...[const PhoneSyncDiagram(), const SizedBox(height: 20)],
+          // Network modes: the picture of what each mode lets out, at the wallet's own mode.
+          if (topic.id == HelpId.modes) ...[
+            Consumer(builder: (context, ref, _) => NetworkModesDiagram(initial: ref.watch(networkModeProvider))),
+            const SizedBox(height: 24),
+          ],
           // The topic's text is selectable with a long press, and copies from the handle menu.
           SelectionArea(
             child: Column(
@@ -709,12 +732,12 @@ class _PlaceLink extends StatelessWidget {
 }
 
 /// Where a place in Help goes on the phone.
-enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, settings, security, privacyNetwork, wallet, transactions, display, about }
+enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, settings, security, privacyNetwork, wallet, linkedDevices, transactions, display, about }
 
 /// The rows of each Settings page that Help names: `Settings › This wallet › Recheck balance`.
 const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   'Security': (HelpPhonePlace.security, {'Back up recovery phrase'}),
-  'Privacy & network': (HelpPhonePlace.privacyNetwork, {'Tor network', 'Node', 'Epicbox'}),
+  'Network & privacy': (HelpPhonePlace.privacyNetwork, {'Tor only', 'Node', 'Epicbox'}),
   'This wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices', 'Linked devices'}),
   'Transactions': (HelpPhonePlace.transactions, {'Send defaults'}),
   'Appearance': (HelpPhonePlace.display, <String>{}),
@@ -741,6 +764,8 @@ HelpPhonePlace? helpPlaceDestination(String place) {
     final page = _settingsPlaces[parts[1]];
     if (page == null || parts.length > 3) return null;
     if (parts.length == 3 && !page.$2.contains(parts[2])) return null;
+    // Linked devices is a hub row of its own on the phone (item 10), not a row of This wallet.
+    if (parts.length == 3 && parts[2] == 'Linked devices') return HelpPhonePlace.linkedDevices;
     return page.$1;
   }
   final screen = _screenPlaces[root];
@@ -790,6 +815,8 @@ void openHelpPlace(BuildContext context, String place) {
       openSettingsSection(context, SettingsSection.privacyNetwork);
     case HelpPhonePlace.wallet:
       openSettingsSection(context, SettingsSection.wallet);
+    case HelpPhonePlace.linkedDevices:
+      navigator.push<void>(MaterialPageRoute<void>(builder: (_) => const LinkedDevicesScreen()));
     case HelpPhonePlace.transactions:
       openSettingsSection(context, SettingsSection.transactions);
     case HelpPhonePlace.display:

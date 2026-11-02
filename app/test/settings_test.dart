@@ -10,6 +10,7 @@ import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
+import 'package:epic_wallet/src/ui/pairing/pair_screen.dart' show pairNameFieldKey, pairNameSaveKey;
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
@@ -22,6 +23,8 @@ import 'package:epic_wallet/src/ui/language_flag.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/first_run_screen.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart';
+import 'package:epic_wallet/src/ui/month_picker.dart';
+import 'package:epic_wallet/src/start_month.dart' show StartMonth;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
     show
@@ -36,6 +39,8 @@ import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'package:epic_wallet/src/history/backup_summary.dart';
 import 'package:epic_wallet/src/ui/settings_pin.dart';
 import 'package:epic_wallet/src/ui/licences_screen.dart';
+import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey, networkSectionKey;
+import 'package:epic_wallet/src/address_format.dart' show shownUrl;
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/tor_ui.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -43,9 +48,11 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/experimental.dart';
+import 'support/settings_modes.dart' show useNetworkModeFile;
 
 const _mainnetDir = '/fake/wallets/mainnet';
 const _pin = '123456';
@@ -149,6 +156,9 @@ class _Harness {
     if (sealed) {
       store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
     }
+    // Home's recovery phrase reminder (a notice, due once a day) was shown today: it is not
+    // what these tests look at, and an open dock would move the rows they measure.
+    store.values['wallet.mainnet.backupNoticeAt'] = '${now.millisecondsSinceEpoch}';
     service = FakeWalletService(
       existingWallets: walletExists ? {_mainnetDir} : {},
       session: session,
@@ -387,18 +397,21 @@ void main() {
       await h.pump(tester);
       await _tapText(tester, 'Restore from phrase');
       await _enter(tester, 'Recovery phrase', h.service.phrase);
-      await _tapText(tester, 'Start from a date or height');
-      await _tapText(tester, 'Pick the date you created the wallet');
-      // The picker opens on today (the real clock); pick the 1st of this month.
-      await tester.tap(find.text('1'));
-      await tester.tap(find.text('OK'));
+      await _tapText(tester, 'Start from a month or height');
+      await _tapText(tester, 'Pick the month you created the wallet');
+      // Year and month, no day: the picker opens on 2019 (never today); two years on, July.
+      expect(find.text('2019'), findsOneWidget);
+      await tester.tap(find.byKey(StartMonthPicker.laterKey));
+      await tester.pump();
+      await tester.tap(find.byKey(StartMonthPicker.laterKey));
+      await tester.pump();
+      await tester.tap(find.byKey(StartMonthPicker.monthKey(const StartMonth(2021, 7))));
       await tester.pumpAndSettle();
-      final today = DateTime.now();
-      final dayStart = DateTime(today.year, today.month);
-      expect(
-        find.text('From ${localDay(englishStrings, dayStart)}'),
-        findsOneWidget,
-      );
+      final dayStart = DateTime(2021, 7);
+      expect(find.text('July 2021'), findsOneWidget);
+      expect(find.text('Scanning starts from block ${localInt(englishStrings, mainnetHeightForDate(dayStart))}.'), findsOneWidget);
+      // An old month: no warning that coins may be missed.
+      expect(find.byKey(StartMonthChoice.recentKey), findsNothing);
       await _tapText(tester, 'Continue');
       await _enter(tester, 'PIN', _pin);
       await _enter(tester, 'Repeat PIN', _pin);
@@ -510,12 +523,15 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester);
       final order = [
+        // The desktop's order; Security keeps its place first.
         settingsGroupKey(SettingsSection.security),
-        settingsGroupKey(SettingsSection.privacyNetwork),
-        settingsGroupKey(SettingsSection.wallet),
         settingsGroupKey(SettingsSection.transactions),
+        settingsGroupKey(SettingsSection.privacyNetwork),
         settingsGroupKey(SettingsSection.display),
+        settingsGroupKey(SettingsSection.wallet),
+        settingsLinkedDevicesKey,
         settingsHelpKey,
+        settingsDonateKey,
         settingsGroupKey(SettingsSection.about),
       ];
       var last = -1.0;
@@ -527,8 +543,7 @@ void main() {
       }
       for (final section in SettingsSection.values) {
         // The hub has eight rows now: the last may be below the fold.
-        await tester.ensureVisible(find.byKey(settingsGroupKey(section)));
-        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(settingsGroupKey(section)));
         await tester.tap(find.byKey(settingsGroupKey(section)));
         await tester.pumpAndSettle();
         expect(find.byKey(settingsSectionKey(section)), findsOneWidget);
@@ -563,8 +578,8 @@ void main() {
       expect((tiles.last.title as Text).data, 'Delete wallet');
     });
 
-    testWidgets('Privacy & network opens at once with the Tor switch under '
-        'the Privacy header', (tester) async {
+    testWidgets('Privacy & network opens at once with the Connection mode '
+        'rows under the Network header', (tester) async {
       final h = _Harness(tor: true);
       await h.pump(tester);
       await h.unlock(tester);
@@ -583,13 +598,15 @@ void main() {
         find.byKey(settingsSectionKey(SettingsSection.privacyNetwork)),
         findsOneWidget,
       );
-      expect(find.byKey(settingsPrivacyKey), findsOneWidget);
-      expect(find.byKey(torReceivingSwitchKey), findsOneWidget);
+      expect(find.byKey(networkSectionKey), findsOneWidget);
+      // Tor only is the one whole-wallet Tor control; there is no Tor switch.
+      expect(find.byKey(networkModeRowKey(NetworkMode.torOnly)), findsOneWidget);
+      expect(find.byKey(torReceivingSwitchKey), findsNothing);
       expect(
-        tester.getTopLeft(find.byKey(torReceivingSwitchKey)).dy,
-        greaterThan(tester.getTopLeft(find.byKey(settingsPrivacyKey)).dy),
+        tester.getTopLeft(find.byKey(networkModeRowKey(NetworkMode.torOnly))).dy,
+        greaterThan(tester.getTopLeft(find.byKey(networkSectionKey)).dy),
       );
-    }, skip: !torBuilt);
+    });
   });
 
   group('updates on opening', () {
@@ -882,10 +899,16 @@ void main() {
       await h.openSettings(tester, SettingsSection.security);
       await _tapText(tester, 'Change PIN');
 
+      final field = find.byType(TextField);
+      final at = tester.getRect(field);
       await _enter(tester, 'Current PIN', '000000');
       expect(find.textContaining('Wrong PIN'), findsOneWidget);
+      expect(tester.getRect(field), at, reason: 'the error line was held');
       await _enter(tester, 'Current PIN', _pin);
-      await _enter(tester, 'PIN', '654321');
+      // The new PIN's field is named so, and takes the current one's place (#64).
+      expect(tester.getRect(find.widgetWithText(TextField, 'New PIN')), at);
+      await _enter(tester, 'New PIN', '654321');
+      expect(tester.getRect(find.widgetWithText(TextField, 'Repeat PIN')), at);
       await _enter(tester, 'Repeat PIN', '654321');
 
       // Back on settings, docked under the app bar, and gone after a while.
@@ -926,15 +949,16 @@ void main() {
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Delete wallet');
 
-      FilledButton deleteButton() =>
-          tester.widget(find.widgetWithText(FilledButton, 'Delete wallet'));
+      // The destructive confirm is the outlined risk style (one dialog anatomy).
+      DangerButton deleteButton() =>
+          tester.widget(find.widgetWithText(DangerButton, 'Delete wallet'));
       expect(deleteButton().onPressed, isNull);
       await tester.tap(find.text('I have written down my recovery phrase'));
       await tester.pump();
       expect(deleteButton().onPressed, isNull);
-      await _enter(tester, 'Type "delete" to confirm', 'delet');
+      await _enter(tester, 'Type “delete” to confirm', 'delet');
       expect(deleteButton().onPressed, isNull);
-      await _enter(tester, 'Type "delete" to confirm', 'delete');
+      await _enter(tester, 'Type “delete” to confirm', 'delete');
       expect(deleteButton().onPressed, isNotNull);
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
@@ -945,7 +969,7 @@ void main() {
 
       await _tapText(tester, 'Delete wallet');
       await tester.tap(find.text('I have written down my recovery phrase'));
-      await _enter(tester, 'Type "delete" to confirm', 'delete');
+      await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
       await _enter(tester, 'PIN', _pin);
@@ -995,7 +1019,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Export CSV'));
       await tester.pumpAndSettle();
       await _tapText(tester, 'Share');
-      expect(h.files.shared.single.name, 'epic-wallet-data-20260930.csv');
+      expect(h.files.shared.single.name, 'epic-payments-20260930.csv');
       expect(h.files.saved, hasLength(1));
 
       h.files.picks.add(h.files.saved.first.bytes);
@@ -1078,7 +1102,7 @@ void main() {
       await _tapText(tester, 'Recheck balance');
       // No start choice: the from-height stays behind the Advanced switch.
       expect(find.text('From a block height'), findsNothing);
-      expect(find.text('From a date'), findsNothing);
+      expect(find.text('From a month'), findsNothing);
       expect(find.text('The whole chain'), findsNothing);
       // Block 0: only a scan from there finishes a restore.
       await _tapText(tester, 'Recheck');
@@ -1086,16 +1110,17 @@ void main() {
       expect(h.session.scanCalls, 1);
     });
 
-    testWidgets('Offline: Recheck balance waits, with the reason', (
+    testWidgets('Kill switch: Recheck balance waits, with the reason', (
       tester,
     ) async {
       final h = _Harness();
-      h.store.values['app.advanced_prefs'] = 'outputs|offline';
+      h.store.values['app.advanced_prefs'] = 'outputs|standard';
+      useNetworkModeFile(NetworkMode.killSwitch);
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
       await _reveal(tester, find.text('Recheck balance'));
-      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
+      expect(find.text('Recheck balance needs the node. Off in Kill switch.'), findsOneWidget);
       await _tapText(tester, 'Recheck balance');
       expect(find.byType(AlertDialog), findsNothing);
       expect(h.session.scanCalls, 0);
@@ -1186,7 +1211,7 @@ void main() {
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Delete wallet');
       await tester.tap(find.text('I have written down my recovery phrase'));
-      await _enter(tester, 'Type "delete" to confirm', 'delete');
+      await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
       await _enter(tester, 'PIN', _pin);
@@ -1254,7 +1279,7 @@ void main() {
           await tester.ensureVisible(havePhrase);
           await tester.pumpAndSettle();
           await tester.tap(havePhrase);
-          await _enter(tester, 'Type "delete" to confirm', 'delete');
+          await _enter(tester, 'Type “delete” to confirm', 'delete');
           await tester.tap(find.text('Delete wallet').last);
           await tester.pumpAndSettle();
         }
@@ -1310,7 +1335,7 @@ void main() {
       await tester.tap(delete);
       await frames();
       await tester.tap(find.text('I have written down my recovery phrase'));
-      await tester.enterText(find.widgetWithText(TextField, 'Type "delete" to confirm'), 'delete');
+      await tester.enterText(find.widgetWithText(TextField, 'Type “delete” to confirm'), 'delete');
       await frames();
       await tester.tap(find.text('Delete wallet').last);
       await frames();
@@ -1356,7 +1381,7 @@ void main() {
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Delete wallet');
       await tester.tap(find.text('I have written down my recovery phrase'));
-      await _enter(tester, 'Type "delete" to confirm', 'delete');
+      await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
       await _enter(tester, 'PIN', _pin);
@@ -1480,16 +1505,24 @@ void main() {
       await h.openSettings(tester, SettingsSection.wallet);
       await _reveal(tester, find.text('Who may ask you to pay'));
       expect(find.text('Who may ask you to pay'), findsOneWidget);
-      expect(find.text('Invoice address and trusted services'), findsNothing);
     });
 
     testWidgets('no pairings: the empty state offers Pair with a shop or exchange', (tester) async {
       await openInvoices(tester);
       expect(find.text(l.invSetEmpty), findsOneWidget);
       await tester.tap(find.byKey(invoiceSettingsPairKey));
-      await tester.pumpAndSettle();
+      // No name kept yet: the Pair screen asks once for the name others see; its code waits
+      // (a spinner) until then, so nothing settles before the answer.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.text(l.pairTitle), findsWidgets);
-      expect(find.text(l.pairInPerson), findsOneWidget);
+      expect(find.byKey(pairNameFieldKey), findsOneWidget);
+      await tester.enterText(find.byKey(pairNameFieldKey), 'Alex');
+      await tester.tap(find.byKey(pairNameSaveKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(pairNameFieldKey), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'the code shows once the name is given');
     });
 
     testWidgets('a verified contact is switched on and off; off declines its requests', (tester) async {
@@ -1498,7 +1531,7 @@ void main() {
       expect(find.text('Northwind'), findsOneWidget);
       expect(find.text(l.invSetAllowed), findsOneWidget);
       h.session.relayInvoice(from: shop, slateId: 'i1', amount: BigInt.from(100));
-      await h.session.drainInvoices();
+      await h.session.collectInvoices();
       await tester.tap(find.byKey(invoiceSettingsSwitchKey(r.id)));
       await tester.pumpAndSettle();
       expect(notice('${l.invSetSwitchedOff('Northwind')} ${l.invSetDeclinedCount(1)}'), findsOneWidget);
@@ -1578,7 +1611,8 @@ void main() {
       expect(find.text('Licences'), findsOneWidget);
       await _reveal(tester, find.text('Source code'));
       expect(find.text('Source code'), findsOneWidget);
-      expect(find.text('Epic Cash'), findsWidgets, reason: 'the other links stay');
+      // The site link reads as its address.
+      expect(find.text(shownUrl(epicCashUrl!)), findsOneWidget, reason: 'the other links stay');
       await _reveal(tester, find.text(hostSettings.supportEmail!));
       expect(find.text('Contact'), findsOneWidget);
       // An email address, not a link: the notice says so.
@@ -1627,13 +1661,14 @@ void main() {
       await tester.tap(find.byKey(settingsLicencesKey));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(LicencesScreen), findsOneWidget);
-      expect(find.text('Epic Cash Mobile by BT Labs: Apache 2.0.'), findsOneWidget);
+      // Folded in About (item 5): the tap opens it in place.
+      expect(find.byType(LicencesFold), findsOneWidget);
+      expect(find.text('BT Wallet by BT Labs: Apache-2.0.'), findsOneWidget);
       expect(find.textContaining('wallet-for-epic'), findsNothing);
       expect(find.textContaining('GitHub'), findsNothing);
     });
 
-    testWidgets('Licences opens the licence page with the bundled tor in it', (
+    testWidgets('Licences is folded in About and opens in place with the bundled tor in it', (
       tester,
     ) async {
       registerTorLicence();
@@ -1643,16 +1678,24 @@ void main() {
       await h.openSettings(tester, SettingsSection.about);
       await _reveal(tester, find.byKey(settingsLicencesKey));
       expect(find.text('Licences'), findsOneWidget);
+      // Folded: the heading and one line, nothing of the list yet (item 5).
       final row = tester.widget<ListTile>(find.byKey(settingsLicencesKey));
-      expect(row.subtitle, isNull, reason: 'label only');
+      expect((row.subtitle! as Text).data, lookupAppLocalizations(const Locale('en')).licencesLead);
+      expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache-2.0'), findsNothing);
+      expect(find.byKey(licencesFullKey), findsNothing);
+      bool? expanded() => tester
+          .widget<Semantics>(find.ancestor(of: find.byKey(settingsLicencesKey), matching: find.byType(Semantics)).first)
+          .properties
+          .expanded;
+      expect(expanded(), isFalse);
       await tester.tap(find.byKey(settingsLicencesKey));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      // The short screen: one line per component, the tor source note, the full texts behind
-      // one button.
-      expect(find.byType(LicencesScreen), findsOneWidget);
+      // Open: one line per component, the tor source note, the full texts behind one button.
+      expect(find.byType(LicencesFold), findsOneWidget);
+      expect(expanded(), isTrue);
       expect(find.textContaining('Tor: GNU General Public License, version 3.'), findsOneWidget);
-      expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache 2.0'), findsOneWidget);
+      expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache-2.0'), findsOneWidget);
       // The source note is an asset, read in real time.
       for (var i = 0; i < 50 && find.textContaining('tor 0.4.9.14, unmodified', skipOffstage: false).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -1663,19 +1706,23 @@ void main() {
       await tester.tap(find.byKey(licencesFullKey));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(LicensePage), findsOneWidget);
-      expect(find.text('Epic Cash Mobile'), findsWidgets);
+      // The app's own page of full texts, not Flutter's stock LicensePage.
+      expect(find.byType(LicenceTextsScreen), findsOneWidget);
       // British, like the row and the rest of the app.
-      expect(find.text('Licences'), findsOneWidget);
       expect(find.text('Licenses'), findsNothing);
       // The registry reads the licences on real async.
-      for (var i = 0; i < 50 && find.text('tor').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 50 && find.text('Tor').evaluate().isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
       }
-      expect(find.text('tor'), findsOneWidget);
+      expect(find.text('Tor'), findsOneWidget);
+      // Tor's licence as written (polish #10): one preformatted block, not centred paragraphs.
+      await tester.tap(find.text('Tor'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('This file contains the license for Tor'), findsOneWidget);
     }, skip: !torBuilt);
   });
 
@@ -1718,6 +1765,9 @@ void main() {
               expect(row, findsOneWidget);
             }
             final before = [for (final row in rows) tester.getCenter(row)];
+            // A finger on the list led to the notice (a press, let go without a tap).
+            final press = await tester.startGesture(before.first);
+            await press.cancel();
             h.container
                 .read(noticeProvider.notifier)
                 .show('Notifications off', level: NoticeLevel.info);
@@ -1790,11 +1840,12 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // In the page's order: _reveal only scrolls down.
       await noSubtitles(SettingsSection.wallet, [
+        'Contacts',
         'Export wallet data',
         'Export CSV',
         'Import wallet data',
-        'Contacts',
         'Recheck balance',
         'Delete wallet',
       ]);
@@ -1834,8 +1885,8 @@ void main() {
         find.descendant(of: find.byKey(serverListFootKey), matching: find.text('Switch')),
       );
       await tester.pumpAndSettle();
-      // The confirm says the address will change.
-      expect(find.text('Your Epicbox address will change. Share the new one.'), findsOneWidget);
+      // The confirm says the address changes (the sheet's own warning says it too).
+      expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
       expect(find.byKey(serverListSwitchKey), findsOneWidget);
       expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
@@ -1925,7 +1976,16 @@ void main() {
               if (section == SettingsSection.advanced) {
                 // No Connection servers row: they are the first of the Epicbox list.
                 expect(pages[section], isNot(contains('key:adv-connection-servers')), reason: '$size');
-                for (final row in ['adv-pairing', 'adv-invoices', 'adv-linkedDevices', 'adv-mode-standard', 'adv-mode-offline']) {
+                expect(pages[section], contains('key:adv-invoices'), reason: 'adv-invoices at $size');
+                // Linked devices has no switch any more (item 10).
+                expect(pages[section], isNot(contains('key:adv-linkedDevices')), reason: '$size');
+                // The network mode and failover moved to Network & privacy.
+                for (final row in ['adv-mode-standard', 'adv-nodeFailover']) {
+                  expect(pages[section], isNot(contains('key:$row')), reason: '$row at $size');
+                }
+              }
+              if (section == SettingsSection.privacyNetwork) {
+                for (final row in ['adv-mode-standard', 'adv-mode-nodeOnly', 'adv-mode-killSwitch', 'adv-nodeFailover']) {
                   expect(pages[section], contains('key:$row'), reason: '$row at $size');
                 }
               }
@@ -1952,7 +2012,7 @@ void main() {
         expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
         await _tapText(tester, 'Restore from phrase');
         expect(find.text('Where to start scanning'), findsNothing);
-        expect(find.text('Pick the date you created the wallet'), findsNothing);
+        expect(find.text('Pick the month you created the wallet'), findsNothing);
         expect(find.text('Block height'), findsNothing);
         expect(find.byKey(restoreStartLinkKey), findsOneWidget);
         await _enter(tester, 'Recovery phrase', h.service.phrase);
@@ -1974,12 +2034,12 @@ void main() {
       expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
       await _tapText(tester, 'Restore from phrase');
       expect(find.byKey(restoreStartLinkKey), findsOneWidget);
-      expect(find.text('Start from a date or height'), findsOneWidget);
+      expect(find.text('Start from a month or height'), findsOneWidget);
       expect(find.text('Where to start scanning'), findsNothing);
-      await _tapText(tester, 'Start from a date or height');
+      await _tapText(tester, 'Start from a month or height');
       expect(find.byKey(restoreStartLinkKey), findsNothing);
       expect(find.text('Where to start scanning'), findsOneWidget);
-      expect(find.text('Pick the date you created the wallet'), findsOneWidget);
+      expect(find.text('Pick the month you created the wallet'), findsOneWidget);
       await _tapText(tester, 'Block height');
       expect(
         find.widgetWithText(TextField, 'Start height (optional)'),
@@ -1993,7 +2053,7 @@ void main() {
 class _NoInstaller implements UpdatePlatform {
   @override
   Future<InstalledApp> installedApp() async =>
-      const InstalledApp(packageName: 'uk.btlabs.epiccash.mobile', versionCode: 1, versionName: '1.0.0', abis: ['arm64-v8a']);
+      const InstalledApp(packageName: 'uk.btlabs.btwallet', versionCode: 1, versionName: '1.0.0', abis: ['arm64-v8a']);
 
   @override
   Future<String> install(File apk) => throw UnimplementedError();

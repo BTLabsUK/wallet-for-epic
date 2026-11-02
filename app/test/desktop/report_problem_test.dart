@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:io';
 
+import 'package:epic_wallet/src/desktop/app/last_session_offer.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/report_problem.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/feedback.dart';
+import 'package:epic_wallet/src/last_session.dart';
 import 'package:epic_wallet/src/log.dart';
 import 'package:epic_wallet/src/support_clean.dart';
 import 'package:epic_wallet/src/ui/feedback_screen.dart';
@@ -20,6 +22,10 @@ const _address = 'esWn9r2zQj5eKkVh3sT4YpX7cBdF8gHmNaLuRvS6tE1iPo2wZxC9';
 class _Harness {
   final outlet = FakeFeedbackOutlet();
   MemoryLogSink log = MemoryLogSink();
+
+  /// LEPIC's log ring; null is none, as in a test run, and the log's tail goes instead.
+  List<LogRingFile>? ring;
+  LastSessionSource? lastSession;
   late ProviderContainer container;
 
   Future<void> pump(WidgetTester tester, {Widget? home, double height = 900}) async {
@@ -29,6 +35,8 @@ class _Harness {
     container = ProviderContainer(overrides: [
       feedbackOutletProvider.overrideWithValue(outlet),
       feedbackLogProvider.overrideWithValue(log),
+      feedbackRingProvider.overrideWithValue(() async => ring),
+      lastSessionProvider.overrideWithValue(lastSession),
       feedbackUrlProvider.overrideWithValue(Uri.parse('https://support.example.com/v1/report')),
       feedbackPlatformProvider.overrideWithValue('linux test'),
       feedbackCleanContextProvider.overrideWithValue(const CleanContext()),
@@ -69,11 +77,63 @@ Future<void> settle(WidgetTester tester) async {
 /// The text the preview shows, all of it (the list builds only the rows on screen).
 String previewText(WidgetTester tester) => tester.widget<ReportPreview>(find.byType(ReportPreview)).text!;
 
+class _KeptSession implements LastSessionSource {
+  _KeptSession(this.kept);
+
+  final LastSessionLog kept;
+  int offers = 0;
+
+  @override
+  bool get due => offers == 0;
+
+  @override
+  void offered() => offers++;
+
+  @override
+  Future<LastSessionLog?> read() async => kept;
+
+  @override
+  void clean() {}
+}
+
 void main() {
+  testWidgets('a crashed last session: the toast once, its Send opens the report with that log', (tester) async {
+    final kept = _KeptSession(const LastSessionLog(end: LastSessionEnd.closed, cause: 'not closed', version: '26.10.26', log: 'INFO dart.send: to $_address\n'));
+    final h = _Harness()
+      ..lastSession = kept
+      ..log = (MemoryLogSink()..write(LogLevel.info, 'app', 'this session only'));
+    await h.pump(
+      tester,
+      home: Consumer(builder: (c, ref, _) => TextButton(onPressed: () => offerDeskLastSessionReport(c, ref), child: const Text('offer'))),
+    );
+    await tester.tap(find.text('offer'));
+    await tester.pumpAndSettle();
+    expect(find.text('The app closed unexpectedly last time. Send the log?'), findsOneWidget);
+    expect(kept.offers, 1);
+    // Asked again (the next unlock): nothing more.
+    await tester.tap(find.text('offer'));
+    await tester.pumpAndSettle();
+    expect(kept.offers, 1);
+    await tester.tap(find.descendant(of: find.byType(SnackBar), matching: find.text('Send')));
+    await settle(tester);
+    expect(find.byType(ReportProblemDialog), findsOneWidget);
+    expect(find.text('The app closed unexpectedly.'), findsOneWidget);
+    expect(find.textContaining('With the log of the last session.'), findsOneWidget);
+    await send(tester);
+    final report = h.outlet.posted.single.report;
+    expect(report.description, 'The app closed unexpectedly.');
+    expect(report.app['last session'], 'not closed');
+    final log = report.files.single;
+    expect(log.name, 'app/last-session/wfe.log');
+    expect(log.text, contains('dart.send: to '));
+    expect(log.text, isNot(contains(_address)));
+    expect(log.text, isNot(contains('this session only')));
+  });
+
   testWidgets('Help opens Report a problem', (tester) async {
     final h = _Harness();
     await h.pump(tester, home: const SettingsHelpScreen());
-    final button = find.widgetWithText(EButton, 'Report a problem');
+    final button = find.widgetWithText(EButton, 'Report…');
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();
@@ -126,14 +186,78 @@ void main() {
     }
 
     // Without logs, the preview says so.
-    await tester.tap(find.text('Attach logs (recommended)'));
+    await tester.tap(find.text('Attach logs'));
     await settle(tester);
     expect(previewText(tester), contains('Logs: none attached'));
-    await tester.tap(find.text('Attach logs (recommended)'));
+    await tester.tap(find.text('Attach logs'));
     await settle(tester);
 
     await send(tester);
     expect(h.outlet.posted.single.report.text.trimRight(), preview.trimRight());
+  });
+
+  testWidgets('Include full details is off by default; ticked, the report keeps the addresses', (tester) async {
+    final h = _Harness();
+    h.log.record(LogLevel.warn, 'dart.send', 'to $_address@box.epic.invalid via 203.0.113.7:3413');
+    await h.pump(tester);
+    expect(find.text('Include full details'), findsOneWidget);
+    // No small print under the tick: what it changes sits behind the info icon beside it.
+    expect(find.byKey(const ValueKey('report-full-details-info')), findsOneWidget);
+    expect(find.textContaining('Seeds, keys and passwords never'), findsNothing);
+    await tester.tap(find.text('What is sent'));
+    await settle(tester);
+    expect(previewText(tester), isNot(contains(_address)));
+    expect(find.textContaining('· Full details'), findsNothing);
+
+    await tester.tap(find.text('Include full details'));
+    await settle(tester);
+    expect(find.textContaining('Seeds, keys and passwords never'), findsNothing, reason: 'ticked adds no text either');
+    expect(find.textContaining('· Full details'), findsOneWidget);
+    final preview = previewText(tester);
+    expect(preview, contains('log details: full'));
+    expect(preview, contains('to $_address@box.epic.invalid'));
+    expect(preview, isNot(contains('203.0.113.7')));
+
+    // Attach logs off takes the tick with it.
+    await tester.tap(find.text('Attach logs'));
+    await settle(tester);
+    expect(find.text('Include full details'), findsNothing);
+    expect(find.byKey(const ValueKey('report-full-details-info')), findsNothing);
+  });
+
+  testWidgets('sends the log ring as it is, oldest file first', (tester) async {
+    const older = '2026-10-01T08:00:00.000Z INFO dart: unlock tag=unlock\n';
+    const newer = '2026-10-01T08:05:00.000Z WARN lepic_wallet::send: slate posted relay=box.epic.invalid\n';
+    final h = _Harness()..ring = [(name: 'lepic.1.log', text: older), (name: 'lepic.0.log', text: newer)];
+    h.log.record(LogLevel.warn, 'dart.send', 'to $_address@box.epic.invalid');
+    await h.pump(tester);
+    await tester.tap(find.text('What is sent'));
+    await settle(tester);
+    expect(find.text('Report text\u00A0· lepic.0.log (all, 1 KB)\u00A0· lepic.1.log (all, 1 KB)'), findsOneWidget);
+    var preview = previewText(tester);
+    expect(preview, contains('== app/lepic.1.log ==\n$older\n== app/lepic.0.log ==\n$newer'));
+    expect(preview, isNot(contains('app/wfe.log')));
+
+    await describe(tester, 'Sync stuck');
+    await send(tester);
+    final files = h.outlet.posted.single.report.files;
+    expect([for (final f in files) f.name], ['app/lepic.1.log', 'app/lepic.0.log']);
+    expect([for (final f in files) f.text], [older, newer]);
+  });
+
+  testWidgets('Include full details sends the log rather than the ring', (tester) async {
+    final h = _Harness()..ring = [(name: 'lepic.0.log', text: '2026-10-01T08:00:00.000Z INFO dart: unlock tag=unlock\n')];
+    h.log.record(LogLevel.warn, 'dart.send', 'to $_address@box.epic.invalid');
+    await h.pump(tester);
+    await tester.tap(find.text('What is sent'));
+    await tester.tap(find.text('Include full details'));
+    await settle(tester);
+    expect(find.textContaining('lepic.0.log'), findsNothing);
+    final preview = previewText(tester);
+    expect(preview, contains('== app/wfe.log =='));
+    expect(preview, contains('log details: full'));
+    expect(preview, contains('to $_address@box.epic.invalid'));
+    expect(preview, isNot(contains('lepic.0.log')));
   });
 
   testWidgets('What is sent names each log file and how much of it goes', (tester) async {
@@ -142,7 +266,7 @@ void main() {
     await h.pump(tester);
     await tester.tap(find.text('What is sent'));
     await settle(tester);
-    expect(find.text('Report text · wfe.log (all, 100 KB) · wfe.log.1 (last 156 KB of 1.0 MB)'), findsOneWidget);
+    expect(find.text('Report text\u00A0· wfe.log (all, 100 KB)\u00A0· wfe.log.1 (last 156 KB of 1.0 MB)'), findsOneWidget);
     expect(previewText(tester), contains('log level: normal'));
   });
 

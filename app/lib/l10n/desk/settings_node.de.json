@@ -1,12 +1,6 @@
 {
   "deskSetNodePortNote": "Prüfen Sie Adresse und Port (meist {port}).",
   "deskSetNodeListNote": "Status von {site}; Latenz von diesem Computer aus gemessen.",
-  "deskSetNodeStartTitle": "Lokalen Node starten?",
-  "deskSetNodeStartDesc": "Ein eigenes Programm synchronisiert die Epic-Blockchain auf diesem Computer.",
-  "deskSetNodeStartLine1": "Lädt die ganze Blockchain herunter: mehrere GB Speicher und Datenvolumen.",
-  "deskSetNodeStartLine2": "Die erste Synchronisierung dauert Stunden. Bis dahin zeigt der Node „Synchronisierung“.",
-  "deskSetNodeStartLine3": "Die Firewall fragt vielleicht, ob das Node-Programm zugelassen werden soll.",
-  "deskSetNodeStartButton": "Lokalen Node starten",
   "deskSetNodeRowNotSetUp": "Nicht eingerichtet",
   "deskSetNodeRowStopped": "Gestoppt",
   "deskSetNodeRowStarting": "Startet",
@@ -21,5 +15,12 @@
   "deskSetNodeServerHint": "Der Node, über den die Wallet die Blockchain liest und sendet.",
   "deskSetNodeChecking": "Node wird geprüft…",
   "deskSetNodeBackground": "Im Hintergrund synchronisieren",
-  "deskSetNodeBackgroundHint": "Synchronisiert weiter, während die App geschlossen ist."
+  "deskSetNodeBackgroundHint": "Synchronisiert weiter, während die App geschlossen ist.",
+  "deskNodeSwitchConnecting": "Verbindung zu {host}…",
+  "deskNodeSwitchStarting": "Lokaler Node startet…",
+  "deskNodeSwitchStopping": "Lokaler Node wird gestoppt…",
+  "deskNodeSwitchStoppingWord": "Stoppt",
+  "deskSetNodeConnection": "Verbindung",
+  "deskSetNodeFailover": "Node automatisch wechseln",
+  "deskSetNodeStatus": "Status"
 }

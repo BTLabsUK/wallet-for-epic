@@ -34,6 +34,23 @@ void main() {
       expect(redact(broken), broken);
     });
 
+    test('drops what was learned about another wallet\'s key, in every mode', () {
+      // A compat row: the key, its dates and bits never leave the device (privacy rule).
+      const row = 'peer_compat $_address last_marked_at=2026-10-02T10:00:00Z claimed=0x3 works=1';
+      for (final details in [false, true]) {
+        final out = redact(row, details: details);
+        expect(out, 'peer_compat [redacted]', reason: 'details $details');
+      }
+      // The fields on their own, as a structured log line would write them.
+      expect(
+        redact('trust: last_unmarked_at: 2026-10-02T10:00:00Z, features_at=2026-09-01, claimed: 3, works=1 ok', details: true),
+        'trust: last_unmarked_at: [redacted], features_at=[redacted], claimed: [redacted], works=[redacted] ok',
+      );
+      // The words in prose stay.
+      const prose = 'the wallet works and the claimed amount is right';
+      expect(redact(prose), prose);
+    });
+
     test('keeps ordinary sentences', () {
       const text =
           'the payment to alice could not reach the node, please try again later';
@@ -64,7 +81,7 @@ void main() {
     test('keeps only the start and relay of an epicbox address', () {
       expect(
         redact('sent to $_address.'),
-        'sent to esWn9r…@epicbox.epiccash.com.',
+        'sent to esWn9r…ZxC9@epicbox.epiccash.com.',
       );
     });
 
@@ -123,7 +140,7 @@ void main() {
         expect(early.entries, isEmpty);
         final text = await later.tail(1 << 20);
         expect(text, contains('INFO  dart.unlock: PIN [redacted] entered'));
-        expect(text, contains('ERROR dart.send: Bad state: to esWn9r…@'));
+        expect(text, contains('ERROR dart.send: Bad state: to esWn9r…ZxC9@'));
         expect(text, isNot(contains('123456')));
       },
     );

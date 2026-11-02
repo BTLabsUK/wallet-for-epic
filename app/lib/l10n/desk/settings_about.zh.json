@@ -1,11 +1,10 @@
 {
   "deskSetAboutLicencesLead": "此钱包中的开源软件，各自遵循其许可证。",
-  "deskSetAboutLicenceApp": "Epic Cash Desktop，BT Labs 出品：Apache-2.0。",
+  "deskSetAboutLicenceApp": "BT Wallet，BT Labs 出品：Apache-2.0。",
   "deskSetAboutBrowserNotOpened": "未能打开浏览器",
   "deskSetAboutOpen": "打开",
-  "deskSetAboutVersion": "版本  {version}",
-  "deskSetAboutNode": "节点  {version}",
-  "deskSetAboutCommunity": "社区",
+  "deskSetAboutVersion": "版本 {version}",
+  "deskSetAboutNode": "节点 {version}",
   "deskSetAboutLicences": "许可证",
   "deskSetAboutSource": "源代码",
   "deskSetAboutView": "查看",
@@ -14,7 +13,7 @@
   "deskSetAboutAvailable": "有可用更新：{version}",
   "deskSetAboutCouldNotCheck": "无法检查",
   "deskSetAboutUpdates": "更新",
-  "deskSetAboutCheckNow": "立即检查",
+  "deskSetAboutCheckNow": "检查",
   "deskSetAboutAgoNow": "刚刚",
   "deskSetAboutAgoMin": "{count} 分钟前",
   "deskSetAboutAgoHours": "{count} 小时前",
@@ -22,5 +21,7 @@
   "deskSetAboutCopyLink": "复制链接",
   "deskSetAboutCopied": "已复制",
   "deskSetAboutNotCopied": "未复制",
-  "deskSetAboutDownloadPage": "下载页面"
+  "deskSetAboutDownloadPage": "下载页面",
+  "deskSetAboutVersionLabel": "版本",
+  "deskSetAboutNodeLabel": "节点"
 }

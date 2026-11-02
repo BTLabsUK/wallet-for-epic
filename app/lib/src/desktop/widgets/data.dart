@@ -6,18 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desk_l10n.dart';
+import '../../ui/pairing/pairing_parts.dart' show PairAvatar;
 import '../../ui/theme/brand.dart' show MarkedQr;
+import '../../amount.dart' show AmountSurface, epicFor, epicUnit, exactDecimals;
 import '../../initials.dart';
+import '../../text_join.dart' show noBreakSpace, withUnit;
 import '../../providers.dart' show defaultMinimumConfirmations;
-import '../data/models.dart';
 import '../data/state.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
 import 'selectable.dart';
-import 'surfaces.dart';
+import 'tip.dart';
 
-/// Initials on a hairline square: wallets and contacts.
+/// A contact's or wallet's initials in the phone's avatar tile ([PairAvatar]: the gold corner
+/// brackets, the grid, gold initials), the one standard on both apps.
 class EAvatar extends StatelessWidget {
   const EAvatar(this.name, {super.key, this._size});
 
@@ -32,24 +35,7 @@ class EAvatar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Rad.sm),
-          border: Border.all(color: c.lineStrong),
-        ),
-        child: Text(
-          initials(name),
-          style: context.ts.h3.copyWith(fontSize: size * 0.4 / deskScale, color: c.accentText, letterSpacing: 0),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(child: PairAvatar(name: name, size: size));
 }
 
 /// Confirmation ring: an arc for the count out of [needed], a check when done, a dashed
@@ -117,41 +103,85 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.value != value || old.arc != arc;
 }
 
-/// An amount in EPIC: mono, tabular, blurred while amounts are hidden.
+/// An amount in EPIC: mono, tabular, the unit after a no-break space, dots while amounts are
+/// hidden. The desktop's one amount widget (the phone's is `AmountText`): [surface] picks the
+/// precision ([AmountSurface.row], four decimals, unless the place is a commit surface).
 class EMoney extends ConsumerWidget {
-  const EMoney(this.nano, {super.key, this.size = Fs.md, this.color, this.sign = false, this.unit = true, this.weight, this.decimals});
+  const EMoney(this.nano, {super.key, this.size = Fs.md, this.color, this.sign = false, this.unit = true, this.weight, this.decimals, this.surface, this.alignDecimals = false});
 
   final int nano;
   final double size;
   final Color? color;
 
-  /// Prefix "+" for incoming amounts.
+  /// Prefix "+" for incoming amounts (an outgoing one, negative, always has its minus).
   final bool sign;
   final bool unit;
   final FontWeight? weight;
 
-  /// Decimals shown: 4 (the display rule) unless exact, 8 (`exactDecimals`).
+  /// Kept for callers: 8 (`exactDecimals`) means [AmountSurface.exact]. Prefer [surface].
   final int? decimals;
+
+  /// Where the amount is shown, so how many decimals it has; [AmountSurface.row] by default.
+  final AmountSurface? surface;
+
+  /// Holds the room of the decimals the amount does not have, as unseen digits, so a column of
+  /// right-aligned amounts lines up digit by digit (the monospaced figures are tabular). No
+  /// zero is shown: the amount still reads as it is. For an amount without its [unit].
+  final bool alignDecimals;
+
+  /// The surface [surface] or [decimals] asks for.
+  static AmountSurface surfaceOf(AmountSurface? surface, int? decimals) =>
+      surface ?? (decimals != null && decimals >= exactDecimals ? AmountSurface.exact : AmountSurface.row);
+
+  /// The figure as EMoney shows it, without the unit: for a caller that measures it.
+  static String figure(AppLocalizations l, int nano, {AmountSurface surface = AmountSurface.row, bool sign = false}) =>
+      epicFor(l, BigInt.from(nano), surface: surface, unit: false, signed: sign);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
     final c = context.dc;
-    final text = '${sign && nano > 0 ? '+' : ''}${formatEpicL(context.l10n, nano, decimals: decimals ?? 4)}';
+    final kind = surfaceOf(surface, decimals);
+    final text = figure(context.l10n, nano, surface: kind, sign: sign);
     final style = context.ts.mono(size: size, color: color, weight: weight ?? FontWeight.w500);
+    final pad = alignDecimals && !hidden ? _decimalsPad(context.l10n, text, kind.decimals) : '';
     final row = Text.rich(
       TextSpan(
         children: [
           TextSpan(text: hidden ? '••••••' : text),
-          if (unit) TextSpan(text: ' EPIC', style: style.copyWith(color: c.dim, fontSize: size * 0.82)),
+          if (unit) TextSpan(text: '$noBreakSpace$epicUnit', style: style.copyWith(color: c.dim, fontSize: size * 0.82)),
         ],
       ),
       style: style,
       maxLines: 1,
       softWrap: false,
     );
-    return Semantics(label: hidden ? context.l10n.deskKitHiddenAmount : '$text EPIC', excludeSemantics: true, child: row);
+    return Semantics(
+      label: hidden ? context.l10n.deskKitHiddenAmount : withUnit(text, epicUnit),
+      excludeSemantics: true,
+      child: pad.isEmpty
+          ? row
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                row,
+                // Unseen, and never struck through with a cancelled amount.
+                Text(pad, style: style.copyWith(color: const Color(0x00000000), decoration: TextDecoration.none), maxLines: 1, softWrap: false),
+              ],
+            ),
+    );
   }
+}
+
+/// The unseen digits [EMoney.alignDecimals] adds to [text] for [decimals] places: a separator
+/// and zeros when it has no fraction, else the zeros its fraction lacks.
+String _decimalsPad(AppLocalizations l, String text, int decimals) {
+  // The locale's decimal separator, from a figure that has one.
+  final separator = EMoney.figure(l, 15000000)[1];
+  final at = text.lastIndexOf(separator);
+  if (at < 0) return '$separator${'0' * decimals}';
+  final missing = decimals - (text.length - at - 1);
+  return missing > 0 ? '0' * missing : '';
 }
 
 /// A QR code with the Epic mark, on white, with the accent glow.
@@ -352,10 +382,16 @@ class ESelect<T> extends StatefulWidget {
     this.size = EBtnSize.md,
     this.openInitially = false,
     this.keepBelow = 0,
+    this.keepClear,
   });
 
   /// Room the open list leaves free under it, so the form's main button stays in view.
   final double keepBelow;
+
+  /// A widget the open list stays clear of (the form's primary button): its top less 8 u is
+  /// the list's bottom, whatever sits between, unless that leaves fewer than four
+  /// rows; then the list covers it.
+  final GlobalKey? keepClear;
 
   /// `md` (44, a form's field) or `sm` ([Ctl.sm], a Settings row's dropdown).
   final EBtnSize size;
@@ -384,9 +420,23 @@ class _ESelectState<T> extends State<ESelect<T>> {
   void _measure() {
     final anchor = context.findRenderObject() as RenderBox?;
     if (anchor == null || !anchor.attached || !anchor.hasSize) return;
-    final below = MediaQuery.sizeOf(context).height - anchor.localToGlobal(Offset(0, anchor.size.height)).dy - widget.keepBelow - 8.u;
+    final bottom = anchor.localToGlobal(Offset(0, anchor.size.height)).dy;
+    var below = MediaQuery.sizeOf(context).height - bottom - widget.keepBelow - 8.u;
+    final clear = widget.keepClear?.currentContext?.findRenderObject() as RenderBox?;
+    if (clear != null && clear.attached && clear.hasSize) {
+      // Clear of the primary while four rows fit; below that the list covers it (opaque, with
+      // the popover's shadow for an edge) rather than show two and a half options.
+      final room = MediaQuery.sizeOf(context).height - bottom - 8.u;
+      below = math.max(clear.localToGlobal(Offset.zero).dy - bottom - 8.u, math.min(_fourRows, room));
+    }
     final h = below.clamp(120.u, 420.u);
     if (h != _maxHeight) setState(() => _maxHeight = h);
+  }
+
+  /// The list's height at four options (fewer when there are fewer), with its padding and footer.
+  double get _fourRows {
+    final rows = widget.items.take(4).fold<double>(0, (sum, i) => sum + (i.subtitle == null ? 40.u : 52.u));
+    return rows + 2 * Sp.x2 + (widget.footer == null ? 0 : Sp.x3 + Ctl.md);
   }
 
   @override
@@ -398,9 +448,6 @@ class _ESelectState<T> extends State<ESelect<T>> {
       });
     }
   }
-
-  static Widget _withTooltip(String? message, Widget child) =>
-      message == null ? child : Tooltip(message: message, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -424,15 +471,10 @@ class _ESelectState<T> extends State<ESelect<T>> {
           onOpen: _measure,
           // A click outside only closes the list: it does not also press what is under it.
           consumeOutsideTap: true,
+          // The app's menu look comes from the theme's menuTheme; the list is the field's width.
           style: MenuStyle(
-            backgroundColor: WidgetStatePropertyAll(c.s4),
-            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            padding: WidgetStatePropertyAll(EdgeInsets.all(Sp.x2)),
             minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
             maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, maxHeight)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
-            ),
           ),
           menuChildren: [
             for (final item in items)
@@ -459,9 +501,9 @@ class _ESelectState<T> extends State<ESelect<T>> {
                           if (item.action != null) item.action!,
                         ],
                       ),
-                child: _withTooltip(
+                child: ETip(
                   item.tooltip,
-                  SizedBox(
+                  child: SizedBox(
                     width: width,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,7 +512,7 @@ class _ESelectState<T> extends State<ESelect<T>> {
                         Text(item.title, style: mono ? ts.mono(size: Fs.sm) : ts.body, overflow: TextOverflow.ellipsis),
                         if (item.subtitle != null)
                           item.subtitleIsPath
-                              ? EMiddleEllipsis(item.subtitle!, style: ts.caption, tooltip: item.tooltip == null, width: width)
+                              ? EMiddleEllipsis(item.subtitle!, style: ts.mono(size: Fs.xs, color: c.faint), tooltip: item.tooltip == null, width: width)
                               : Text(item.subtitle!, style: ts.caption, overflow: TextOverflow.ellipsis),
                       ],
                     ),
@@ -492,7 +534,7 @@ class _ESelectState<T> extends State<ESelect<T>> {
                 button: true,
                 label: semanticLabel,
                 value: current?.title,
-                child: InkWell(
+                child: EInkWell(
                   onTap: () {
                     if (controller.isOpen) return controller.close();
                     Focus.of(context).requestFocus();
@@ -532,49 +574,103 @@ class _ESelectState<T> extends State<ESelect<T>> {
   }
 }
 
-/// A vertical list of sub-pages (settings) with the current one raised.
-class ESubnav extends StatelessWidget {
-  const ESubnav({super.key, required this.items, required this.current, required this.onTap, this.wrap});
+/// One group of [ESubnav]: an optional heading (small caps) over its entries.
+class ESubnavGroup {
+  const ESubnavGroup({this.heading, required this.items, this.trailing});
 
-  /// Null entries draw a separator.
-  final List<(Object, String, IconData)?> items;
+  /// The group's name ("App", the wallet's name); null for none.
+  final String? heading;
+
+  /// (id, label, icon) per entry.
+  final List<(Object, String, IconData)> items;
+
+  /// After the heading, at its end (a "more options" control).
+  final Widget? trailing;
+}
+
+/// A vertical list of sub-pages (settings) in groups, each under its heading, with the current
+/// one raised. Every entry is its icon and name only.
+class ESubnav extends StatelessWidget {
+  const ESubnav({super.key, required this.groups, required this.current, required this.onTap, this.wrap, this.matches, this.noMatchLabel});
+
+  final List<ESubnavGroup> groups;
   final Object current;
   final ValueChanged<Object> onTap;
 
   /// Wraps each entry (the tour marks them as targets).
   final Widget Function(Object id, Widget entry)? wrap;
 
+  /// While a search runs: the entries with results. The others are dimmed and say
+  /// [noMatchLabel] to a screen reader. Null: no search, nothing dimmed.
+  final Set<Object>? matches;
+  final String? noMatchLabel;
+
   @override
   Widget build(BuildContext context) {
-    final c = context.dc;
     // One group: Tab does not interleave the sub-pages with the page's controls.
     return FocusTraversalGroup(
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in items)
-          if (item == null)
-            Padding(padding: EdgeInsets.symmetric(vertical: Sp.x2, horizontal: Sp.x3), child: Divider(height: 1, color: c.line))
-          else
-            (wrap ?? (_, w) => w)(
-              item.$1,
-              ENavItem(
-                icon: item.$3,
-                label: item.$2,
-                selected: item.$1 == current,
-                onTap: () => onTap(item.$1),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, g) in groups.indexed) ...[
+            if (g.heading != null) ESubnavHeading(g.heading!, top: i == 0 ? 0 : Sp.x5, trailing: g.trailing) else if (i > 0) SizedBox(height: Sp.x4),
+            for (final item in g.items)
+              (wrap ?? (_, w) => w)(
+                item.$1,
+                ENavItem(
+                  icon: item.$3,
+                  label: item.$2,
+                  selected: item.$1 == current,
+                  dimmed: matches != null && !matches!.contains(item.$1),
+                  value: matches != null && !matches!.contains(item.$1) ? noMatchLabel : null,
+                  onTap: () => onTap(item.$1),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A group heading in a navigation list: small caps in the dim colour, a header to a screen
+/// reader.
+class ESubnavHeading extends StatelessWidget {
+  const ESubnavHeading(this.text, {super.key, this.top, this.trailing});
+
+  final String text;
+  final double? top;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(Sp.x3, top ?? Sp.x5, Sp.x2, Sp.x1),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                text.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.ts.caption.copyWith(color: c.dim, fontWeight: FontWeight.w600, letterSpacing: Fs.xs * 0.08),
               ),
             ),
-      ],
-    ),
+          ),
+          ?trailing,
+        ],
+      ),
     );
   }
 }
 
 /// A 40 px navigation entry: icon, label, optional count badge. Used by the sidebar and
-/// sub-navigation.
+/// sub-navigation. Never a second line: a state belongs on its page.
 class ENavItem extends StatefulWidget {
-  const ENavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count, this.compact = false});
+  const ENavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count, this.compact = false, this.dimmed = false, this.value});
 
   final IconData icon;
   final String label;
@@ -584,6 +680,10 @@ class ENavItem extends StatefulWidget {
 
   /// Icon only (the narrow rail), the label in a tooltip.
   final bool compact;
+
+  /// Quieter text and icon (a search found nothing here); [value] says why to a screen reader.
+  final bool dimmed;
+  final String? value;
 
   @override
   State<ENavItem> createState() => _ENavItemState();
@@ -632,7 +732,7 @@ class _ENavItemState extends State<ENavItem> {
                 widget.label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: sel || _hover ? c.text : c.dim),
+                style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: widget.dimmed && !sel ? c.faint : (sel || _hover ? c.text : c.dim)),
               ),
             ),
             if (count > 0)
@@ -648,11 +748,14 @@ class _ENavItemState extends State<ENavItem> {
         ],
       ),
     );
-    if (widget.compact) item = Tooltip(message: widget.label, child: item);
+    if (widget.compact) item = ETip(widget.label, child: item);
     return Semantics(
       button: true,
       selected: sel,
-      label: count > 0 ? context.l10n.deskKitNeedAction(widget.label, count) : widget.label,
+      label: count > 0
+          ? context.l10n.deskKitNeedAction(widget.label, count)
+          : widget.label,
+      value: widget.value,
       excludeSemantics: true,
       onTap: widget.onTap,
       child: FocusableActionDetector(
@@ -669,41 +772,6 @@ class _ENavItemState extends State<ENavItem> {
     );
   }
 }
-
-/// A key cap: "Ctrl+L".
-class EKbd extends StatelessWidget {
-  const EKbd(this.keys, {super.key});
-
-  final String keys;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 6.u, vertical: 2),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(Rad.xs), border: Border.all(color: c.lineStrong)),
-      child: Text(keys, style: context.ts.mono(size: 11, color: c.dim, weight: FontWeight.w500)),
-    );
-  }
-}
-
-/// Words for a health state, used by status rows, comboboxes and the status card.
-String healthWord(AppLocalizations l, ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => l.deskKitHealthOn,
-  ServiceHealth.slow => l.deskKitHealthSlow,
-  ServiceHealth.down => l.deskKitHealthOffline,
-  ServiceHealth.off => l.deskKitHealthOff,
-  ServiceHealth.checking => l.deskKitHealthChecking,
-};
-
-/// Tone for a health state: ok filled, slow ring, down cross, off neutral.
-ETone healthTone(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => ETone.ok,
-  ServiceHealth.slow => ETone.warn,
-  ServiceHealth.down => ETone.risk,
-  ServiceHealth.off => ETone.neutral,
-  ServiceHealth.checking => ETone.info,
-};
 
 /// A path on one line: when it does not fit, the middle gives way (its end matters more).
 class EMiddleEllipsis extends StatelessWidget {
@@ -752,6 +820,6 @@ class EMiddleEllipsis extends StatelessWidget {
       }
     }
     final line = Text(shown, maxLines: 1, softWrap: false, style: style, semanticsLabel: text);
-    return tooltip ? Tooltip(message: text, waitDuration: const Duration(milliseconds: 600), child: line) : line;
+    return tooltip ? ETip.value(text, child: line) : line;
   }
 }

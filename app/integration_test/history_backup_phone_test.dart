@@ -3,7 +3,7 @@
 // real LEPIC core, the floonet node and relay, the floonet faucet and a second LEPIC wallet in
 // this process. Nothing is mocked but the system file dialogs (the file stays in memory).
 //
-//   adb -s emulator-5556 uninstall uk.btlabs.epiccash.mobile   # a fresh app, no state
+//   adb -s emulator-5556 uninstall uk.btlabs.btwallet   # a fresh app, no state
 //   flutter test -d emulator-5556 integration_test/history_backup_phone_test.dart \
 //     [--dart-define-from-file=<v1.json>]
 //
@@ -282,12 +282,12 @@ Future<void> restoreWallet(WidgetTester tester, String phrase, {String? startHei
   // A tap during the page transition is lost: tap until the phrase field shows.
   for (var i = 0; i < 6 && fieldF('Recovery phrase').evaluate().isEmpty; i++) {
     await settle(tester, ms: 1000);
-    if (hasText('Restore from a phrase')) await tapText(tester, 'Restore from a phrase');
+    if (hasText('Restore from phrase')) await tapText(tester, 'Restore from phrase');
     await settle(tester, ms: 1500);
   }
   await typeInto(tester, fieldF('Recovery phrase'), phrase);
   if (startHeight != null) {
-    await tapText(tester, 'Start from a date or height');
+    await tapText(tester, 'Start from a month or height');
     if (hasText('Block height')) await tapText(tester, 'Block height');
     await typeInto(tester, fieldF('Start height (optional)'), startHeight);
   }
@@ -311,7 +311,7 @@ Future<void> deleteWalletUi(WidgetTester tester) async {
   await tapText(tester, 'Delete wallet');
   await tapText(tester, 'I have written down my recovery phrase');
   await typeInto(tester, find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'delete');
-  await tapF(tester, find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Delete wallet')));
+  await tapF(tester, find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(OutlinedButton, 'Delete wallet')));
   await typeInto(tester, fieldF('PIN'), _pin);
   await waitText(tester, 'Create a new wallet', timeout: const Duration(minutes: 2));
 }
@@ -344,15 +344,15 @@ Future<ImportSeen> answerImport(WidgetTester tester, String prefix, {bool useBac
   while (DateTime.now().isBefore(end)) {
     await settle(tester, ms: 400);
     await passImportWarning(tester);
-    if (hasText('Use the settings from this backup?')) {
+    if (hasText('Use the settings from this file?')) {
       settingsAsked = true;
       await shot(tester, '$prefix-settings-question');
       note('$prefix settings question: ${textMatching(RegExp('differ'))}');
-      await tapText(tester, useBackupSettings ? "Use the backup's" : 'Keep mine');
+      await tapText(tester, useBackupSettings ? 'Use the file’s' : 'Keep mine');
       continue;
     }
     if (hasText('Wallet data imported')) {
-      summary = textMatching(RegExp(r'^(Imported:|The backup held nothing new)'));
+      summary = textMatching(RegExp(r'^(Imported:|The file held nothing new)'));
       await shot(tester, '$prefix-summary');
       await tapF(tester, find.descendant(of: find.byType(AlertDialog), matching: find.text('OK')));
       continue;
@@ -363,8 +363,8 @@ Future<ImportSeen> answerImport(WidgetTester tester, String prefix, {bool useBac
       await tapText(tester, 'Use them here');
       continue;
     }
-    if (hasText('Could not import the history backup')) {
-      error = textMatching('Could not import the history backup');
+    if (hasText('Could not import the wallet data')) {
+      error = textMatching('Could not import the wallet data');
       break;
     }
     // Done once nothing asks any more and the summary was seen.
@@ -398,13 +398,13 @@ Future<HistoryPayload> decodeFile(WidgetTester tester, String phrase, Uint8List 
     final preset = networkPresets.firstWhere((p) => p.chain == chain);
     final w = await lepic.EpicWallet.create(
       runtime: lepic.LepicRuntime(logLevel: lepic.LogLevel.warn),
-      config: lepic.WalletConfig(
+      config: lepic.WalletConfig(torWanted: false, hostFeatures: 0, 
         dataDir: dir.path,
         chain: chain == Chain.mainnet ? lepic.Chain.mainnet : lepic.Chain.floonet,
         nodeUrl: 'http://127.0.0.1:9',
         epicboxDomain: preset.epicboxDomain,
         epicboxPort: preset.epicboxPort,
-        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
+        onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig), offline: false,
       ),
       store: lepic.lepicSecretStore(_MemoryLepicStore()),
       mnemonic: phrase,
@@ -470,7 +470,7 @@ Future<T?> waitFor<T>(
 }
 
 Future<BigInt> spendable(WidgetTester tester, WalletSession s) async =>
-    (await tester.runAsync(() => s.summary(refresh: true, minimumConfirmations: BigInt.from(3))))!.spendable;
+    (await tester.runAsync(() => s.summary(refresh: true, minimumConfirmations: liveMinConfirmations)))!.spendable;
 
 Future<List<TxEntry>> txs(WidgetTester tester, WalletSession s, {bool refresh = false}) async =>
     (await tester.runAsync(() => s.transactions(refresh: refresh)))!;
@@ -573,12 +573,12 @@ void main() {
     record('faucet paid B', await claimFaucet(tester, bAddress, 'B'));
     record('faucet paid A (2)', await claimFaucet(tester, aAddress, 'A2'));
     final funded = await waitFor(tester, 'A spendable 20 EPIC', () async {
-      final v = (await a.summary(refresh: true, minimumConfirmations: BigInt.from(3))).spendable;
+      final v = (await a.summary(refresh: true, minimumConfirmations: liveMinConfirmations)).spendable;
       return v >= _ep(20) ? v : null;
     }, timeout: const Duration(minutes: 30), everyMs: 15000);
     record('A has 20 EPIC spendable after 3 confirmations', funded != null, '$funded');
     final bFunded = await waitFor(tester, 'B spendable', () async {
-      final v = (await b.summary(refresh: true, minimumConfirmations: BigInt.from(3))).spendable;
+      final v = (await b.summary(refresh: true, minimumConfirmations: liveMinConfirmations)).spendable;
       return v >= _ep(10) ? v : null;
     }, timeout: const Duration(minutes: 10), everyMs: 15000);
     record('B has 10 EPIC spendable', bFunded != null, '$bFunded');
@@ -599,7 +599,7 @@ void main() {
     record('3 contacts saved, Carol starred', ben.id.isNotEmpty && carol.id.isNotEmpty && dave.id.isNotEmpty);
 
     // Pairing: B invites, A answers (as "Phone A", invoices allowed, attached to Ben Shop).
-    final invite = (await tester.runAsync(() => b.pairing.makeInvite(name: 'Shop B', expiry: const Duration(hours: 2))))!;
+    final invite = (await tester.runAsync(() => b.pairing.standingCode(name: 'Shop B')))!;
     final preview = (await tester.runAsync(() => a.pairing.openInvite(invite.inviteLink!)))!;
     final answer = (await tester.runAsync(() => a.pairing.acceptInvite(token: preview.token, name: 'Phone A', allowInvoices: true, contactId: ben.id)))!;
     final paired = await waitFor(tester, 'pairing answered', () async {
@@ -617,7 +617,7 @@ void main() {
     await tester.runAsync(() => b.pairing.setAllowInvoices(invite.id, true));
 
     // A pays B 1 EPIC over Epicbox, with a message.
-    final sent = (await tester.runAsync(() => a.sendEpicbox(amount: _epic, minimumConfirmations: BigInt.from(3), address: bAddress, message: 'phone test: to B')))!;
+    final sent = (await tester.runAsync(() => a.sendEpicbox(amount: _epic, minimumConfirmations: liveMinConfirmations, address: bAddress, message: 'phone test: to B')))!;
     final sentDone = await waitFor(tester, 'the send to B finalized', () async {
       final t = (await a.transactions(refresh: true)).where((t) => t.slateId == sent.slateId).firstOrNull;
       return t != null && t.status != TxStatus.awaitingRecipient ? t : null;
@@ -627,7 +627,7 @@ void main() {
     // B asks A for 0.5 EPIC through the pairing; A pays it (an invoice paid).
     final asked = (await tester.runAsync(() => b.pairing.requestPayment(id: invite.id, amount: _ep(0.5), message: 'Phone test order')))!;
     final waiting = await waitFor(tester, 'B\'s invoice parked at A', () async {
-      await a.drainInvoices();
+      await a.collectInvoices();
       return (await a.pendingInvoices()).where((i) => i.slateId == asked.slateId).firstOrNull;
     }, timeout: const Duration(minutes: 4), everyMs: 4000);
     record('B\'s request waits at A', waiting != null);
@@ -635,7 +635,7 @@ void main() {
     record('A paid B\'s invoice', paidInv != null, '${paidInv?.status.name}');
     final bPaid = await waitFor(tester, 'B finalized the invoice', () async {
       await b.pairing.collect(trigger: PairingCollectTrigger.pull);
-      await b.drainInvoices();
+      await b.collectInvoices();
       await b.drainPayments();
       final i = await b.issuedInvoice(slateId: asked.slateId);
       return i?.state == IssuedInvoiceState.paid ? i : null;
@@ -748,7 +748,7 @@ void main() {
     var paidNotice = false;
     for (var i = 0; i < 10 && !paidNotice; i++) {
       await settle(tester, ms: 1000);
-      paidNotice = hasText('A request you sent was paid');
+      paidNotice = hasText('An invoice you sent was paid');
     }
     record('no "request was paid" notice for a request the backup brought back', !paidNotice);
     a = sessionOf(c);
@@ -799,7 +799,7 @@ void main() {
     await push(tester, const InvoicesScreen(segment: InvoicesSegment.sent));
     await settle(tester, ms: 1500);
     await shot(tester, 'a-06-invoices-sent');
-    record('…nor in Invoices', !hasText('A request you sent was paid'));
+    record('…nor in Invoices', !hasText('An invoice you sent was paid'));
     final sentList = texts().join(' | ');
     record('Invoices › Sent lists the withdrawn request and the paid request by file',
         hasText('Withdrawn') && hasText(RegExp(r'^0[.,]2 EPIC')) && hasText(RegExp(r'^0[.,]3 EPIC')), sentList.substring(0, sentList.length.clamp(0, 400)));

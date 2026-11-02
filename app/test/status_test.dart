@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:epic_wallet/src/providers.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -98,6 +99,23 @@ void main() {
       expect(s.epicbox, EpicboxState.connecting);
     });
 
+    test('a node that does not answer is offline while a refresh retries it (26.10.26)', () {
+      // A filtered network: the tip request fails and the refresh keeps retrying the node. As
+      // "syncing 0 %" node failover never moved; offline lets it.
+      final failed = AsyncError<NodeTip>(StateError('timed out'), StackTrace.empty);
+      final s = walletStatus(tip: failed, syncing: true, percent: 0, listener: _connecting);
+      expect(s.node.state, NodeState.offline);
+      final again = walletStatus(
+        // The 15 s tip check asking again keeps the error until an answer comes.
+        // ignore: invalid_use_of_internal_member
+        tip: const AsyncLoading<NodeTip>().copyWithPrevious(failed),
+        syncing: true,
+        percent: 0,
+        listener: _connecting,
+      );
+      expect(again.node.state, NodeState.offline, reason: 'asking again, with no answer yet');
+    });
+
     test('balances the node did not check are offline, not validated', () {
       final s = walletStatus(
         tip: AsyncData(_tip),
@@ -137,5 +155,25 @@ void main() {
       expect(s.node.state, NodeState.connecting);
       expect(s.epicbox, isNull);
     });
+  });
+
+  testWidgets('a pulse breathes five times, then holds at full opacity', (tester) async {
+    Widget pulse(bool active) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Pulse(active: active, child: const SizedBox.square(dimension: 10)),
+    );
+    double opacity() => tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value;
+    await tester.pumpWidget(pulse(true));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(opacity(), lessThan(1));
+    await tester.pump(const Duration(milliseconds: 1600) * pulseBreaths);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacity(), 1);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // A new busy stretch breathes again.
+    await tester.pumpWidget(pulse(false));
+    await tester.pumpWidget(pulse(true));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(opacity(), lessThan(1));
   });
 }

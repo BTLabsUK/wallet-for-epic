@@ -6,9 +6,11 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-import 'net/lan_node_relay.dart' show lanNodesFile;
+import 'log.dart' show logInfo;
+import 'settings_file/plain_http_nodes.dart' show readLanNodesFile;
+import 'owner_only_windows.dart';
 
-/// The folder Epic Cash Desktop keeps in the user's home folder on every desktop system, as
+/// The folder BT Wallet keeps in the user's home folder on every desktop system, as
 /// the old GUI wallet keeps `.epic-gui`.
 const String desktopDataFolderName = '.epic_cash_desktop';
 
@@ -44,7 +46,12 @@ Future<Directory> appCacheDirectory({Map<String, String>? environment}) async {
 /// Creates the desktop data folder at start, so it exists before anything reads it, and keeps
 /// it to its owner ([ownerOnly]). The phone: nothing, its folder is the app's own.
 Future<void> settleDataFolder({Map<String, String>? environment}) async {
-  lanNodesFile = () async => File('${(await appDataDirectory()).path}${Platform.pathSeparator}lan_nodes.json');
+  // 26.10.25 and older kept the plain-http agreements here: read to move them into
+  // settings.toml once (`plain_http_nodes.dart`), never written. Remove one release later.
+  readLanNodesFile = () async {
+    final f = File('${(await appDataDirectory()).path}${Platform.pathSeparator}lan_nodes.json');
+    return await f.exists() ? f.readAsString() : null;
+  };
   if (!_isDesktop && dataFolderOverride == null) return;
   try {
     final dir = await appDataDirectory(environment: environment);
@@ -58,8 +65,15 @@ Future<void> settleDataFolder({Map<String, String>? environment}) async {
 /// On Linux and macOS, sets [path] to 0700, so the wallets, logs, remembered passwords, contacts
 /// and cache below it are out of other accounts' reach whatever mode the umask gave each file.
 /// Run on every start, so a folder an older version created with the umask's mode is closed
-/// too. Windows: the profile folder's ACL already keeps it to the user.
+/// too. Windows: an access list of the user and `SYSTEM` only, in place of the profile's, which
+/// also lets `Administrators` in (`owner_only_windows.dart`).
 Future<void> ownerOnly(String path) async {
+  if (Platform.isWindows) {
+    final env = Platform.environment;
+    final result = await restrictFolderToOwner(path, profile: env['USERPROFILE'], systemRoot: env['SystemRoot'] ?? r'C:\Windows');
+    if (result == OwnerOnlyResult.restricted || result == OwnerOnlyResult.partial) logInfo('data', 'data folder access list: ${result.name}');
+    return;
+  }
   if (!(Platform.isLinux || Platform.isMacOS)) return;
   try {
     await Process.run('chmod', ['700', path]);

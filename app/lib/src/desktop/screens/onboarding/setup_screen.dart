@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../network.dart' show EpicboxRelay;
 import '../../../settings_file/host_settings.dart' show hostSettings;
+import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/desk_node.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../settings/local_node_dialogs.dart' show showReuseChainDataDialog, fallbackAskedThisSession;
@@ -82,7 +83,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   late String _relay = _startRelay;
   bool _epicboxOn = true;
   SetupFirstRun? get _first => widget.arg is SetupFirstRun ? widget.arg! as SetupFirstRun : _demo?.first;
-  late final List<SetupStep> _steps = [if (DeskFeatures.languages && _first == null) SetupStep.prefs, SetupStep.node, SetupStep.epicbox, SetupStep.review];
+  late final List<SetupStep> _steps = [if (_first == null) SetupStep.prefs, SetupStep.node, SetupStep.epicbox, SetupStep.review];
 
   SetupDemo? get _demo => widget.arg is SetupDemo ? widget.arg! as SetupDemo : null;
   SetupStep get _startStep => _demo?.step ?? (widget.arg is SetupStep ? widget.arg! as SetupStep : _steps.first);
@@ -116,6 +117,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   List<EpicboxServer>? _boxes;
   bool _busy = false;
   bool _checking = false;
+
+  /// A first run at Shallow: no wizard; its defaults are saved ([_saveDefaults]) and Unlock follows.
+  late bool _auto = _first != null && _demo == null && !ref.read(deskLevelUiProvider).setupWizard;
 
   /// Why the last Save failed on a first run: the Review step then offers to skip it.
   String? _saveFailed;
@@ -159,6 +163,28 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       if (!mounted) return;
       setState(() => _boxes = b);
     });
+    if (_auto) WidgetsBinding.instance.addPostFrameCallback((_) => _saveDefaults());
+  }
+
+  /// Shallow's first run: what Review would save with nothing changed. The node stays automatic
+  /// (none is picked), Epicbox is the one every wallet uses and listens once Unlock opens the
+  /// wallet; the mark is cleared like Save does. A failure shows the wizard instead, where the
+  /// user sees the reason and can skip.
+  Future<void> _saveDefaults() async {
+    final first = _first;
+    if (first == null || !mounted) return;
+    try {
+      ref.read(settingsPrefsProvider.notifier).set(ref.read(settingsPrefsProvider).copyWith(epicboxOnStart: true, builtin: false));
+    } on Object catch (e) {
+      logWarn('desk', 'setup defaults not saved: ${e.runtimeType}');
+      if (mounted) setState(() => _auto = false);
+      return;
+    }
+    if (first.added.id case final id?) {
+      if (!await _clearMark(id)) return;
+    }
+    if (!mounted) return;
+    ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, first.added);
   }
 
 
@@ -318,8 +344,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_auto) return const EHeroScreen(child: ESpinner());
     final nav = ref.read(deskNavProvider.notifier);
-    final ts = context.ts;
     final l = context.l10n;
     final railIndex = _step == SetupStep.local ? _steps.indexOf(SetupStep.node) : _steps.indexOf(_step);
     final rail = railOf([if (_steps.contains(SetupStep.prefs)) l.deskSetupStepPrefs, l.deskSetupStepNode, l.deskSetupStepEpicbox, l.deskSetupStepReview], railIndex);
@@ -333,7 +359,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         l.deskSetupLocalLead,
         LocalNodeStep(demo: _demo?.local ?? LocalNodeDemo.none, onChanged: (c) => setState(() => _localChoice = c)),
       ),
-      SetupStep.epicbox => (l.deskSetupEpicboxTitle, again, _epicbox(context)),
+      SetupStep.epicbox => (l.deskSetupEpicboxTitle, again ?? l.deskSetupEpicboxText, _epicbox(context)),
       SetupStep.review => (l.deskSetupReviewTitle, again ?? l.deskSetupReviewLead, _review(context)),
     };
     final first = _step == _steps.first;
@@ -350,11 +376,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 alignment: Alignment.centerLeft,
                 child: EButton.ghost(label: l.deskSetupBackToWallet, icon: EIcons.arrowLeft, tabStop: false, onPressed: nav.back),
               )
-            : (_first != null ? Text(l.deskSetupSkipKeeps, style: ts.caption) : null),
+            : null,
+        back: first ? null : backButton(() => _to(_back)),
         actions: [
           // A first run can be left from the start: the defaults stay, Settings changes them.
+          // What Skip keeps is the button's tooltip and accessible description.
           if (_first != null) EButton.ghost(key: const ValueKey('setup-skip'), label: l.deskSetupSkip, tabStop: false, onPressed: _busy || _checking ? null : _skip),
-          if (!first) backButton(() => _to(_back)),
           EButton.primary(label: last ? l.deskSetupSave : l.commonContinue, busy: _busy || _checking, onPressed: _canContinue ? _continue : null),
         ],
         child: body,
@@ -401,6 +428,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       listNote: nodeListNoteText(l),
       chooseOnly: true,
       keepBelow: Ctl.md + Sp.x8,
+      // The field sits Sp.x4 in from the choice cards (below); the open list reaches their edges.
+      panelOverhang: Sp.x4,
       openInitially: _demo?.listOpen ?? false,
       onChoose: (v) async => setState(() {
         _picked = true;
@@ -420,25 +449,23 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ),
         ExpandFade(
           open: !_local,
-          child: Padding(padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x3, 0, Sp.x1), child: picker),
+          child: Padding(padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x3, Sp.x4, Sp.x1), child: picker),
         ),
         // Every node checked and none answered (no network): say so, not an empty pick.
         if (!_local && _nodeUrl == null && nodes != null && nodes.isNotEmpty && nodes.every((n) => n.health == ServiceHealth.down))
           Padding(
             key: const ValueKey('setup-no-node-answers'),
-            padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x2, 0, 0),
+            padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, 0),
             child: Text(l.deskOnbNodeNoAnswer, style: context.ts.small.copyWith(color: context.dc.risk, fontWeight: FontWeight.w600)),
           ),
-        if (DeskFeatures.builtInNode) ...[
-          SizedBox(height: Sp.x3),
-          EChoiceCard(
-            title: l.deskSetupLocalTitle,
-            description: l.deskSetupLocalNodeText,
-            icon: EIcons.monitor,
-            selected: _local,
-            onTap: () => setState(() => _local = true),
-          ),
-        ],
+        SizedBox(height: Sp.x3),
+        EChoiceCard(
+          title: l.deskSetupLocalTitle,
+          description: l.deskSetupLocalNodeText,
+          icon: EIcons.monitor,
+          selected: _local,
+          onTap: () => setState(() => _local = true),
+        ),
       ],
     );
   }
@@ -479,8 +506,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.deskSetupEpicboxText, style: ts.body),
-        SizedBox(height: Sp.x2),
         Text(l.deskSetupEpicboxPrivacy, style: ts.bodyDim),
         SizedBox(height: Sp.x6),
         ESwitch(
@@ -558,15 +583,17 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final domain = _epicboxOn ? _relay : '';
     final local = _local ? _localChoice : null;
     final bundled = local == null ? _local : local.how == LocalNodeHow.bundled;
-    final fallback = nodeHost(defaultFallbackNodeUrl);
+    final fallback = hostPort(defaultFallbackNodeUrl);
     final folder = ref.watch(deskLocalNodeProvider).value?.dataFolder ?? mockDataFolder;
     final l = context.l10n;
     final nodeRows = <(String, Widget)>[
       if (local == null && !_local) ...[
         (l.deskSetupType, Text(l.deskSetupRemoteNode, style: ts.body)),
-        (l.deskSetupAddress, Text(_nodeUrl ?? '–', style: ts.mono())),
+        // host:port, as everywhere the node is shown; the full URL only in its field.
+        (l.deskSetupAddress, Text(_nodeUrl == null ? '–' : hostPort(_nodeUrl!), style: ts.mono())),
       ] else if (!bundled) ...[
-        (l.deskSetupType, Text(l.deskSetupExistingNode(hostOf(local!.existingUrl)), style: ts.body)),
+        (l.deskSetupType, Text(l.deskSetupExistingNodeType, style: ts.body)),
+        (l.deskSetupAddress, Text(hostPort(local!.existingUrl), style: ts.mono())),
       ] else ...[
         (l.deskSetupType, Text(l.deskSetupBundledNode, style: ts.body)),
         (l.deskSetupWhileSyncing, Text(local?.useFallback ?? hasFallbackNode ? fallback : l.deskSetupWait, style: ts.mono())),

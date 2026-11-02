@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The window's own title bar (the system's is hidden, desk_window.dart), 40 u tall above every
 /// screen. Its left part is as wide as the sidebar and holds the brand, which opens the app
-/// menu (Lock, Switch wallet, Keyboard shortcuts, About, Quit). Then the wallet switcher, the
-/// node · Epicbox · Tor status (a click opens the three rows), Lock and the window controls:
+/// menu (Lock, Switch wallet, Keyboard shortcuts, About, Quit). Then the wallet switcher (the
+/// name alone at Shallow with one wallet), the level's status icons (each a click opens its
+/// popover), Lock and the window controls:
 /// Windows' three on the right, round ones on Linux, the traffic lights' room on the left on
 /// macOS. Unlock and the first-run screens keep only the brand and the controls.
 ///
@@ -21,9 +22,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart' show ResizeEdge;
 
 import '../../app_info.dart';
-import '../../app_version.dart' show coreVersion;
 import '../data/desk_update.dart' show deskAppVersion;
-import '../../ui/theme/brand.dart' show EpicMark, BrandWordmark;
+import '../../ui/theme/brand.dart' show BrandLockup, BrandVariant, BrandWordmark, EpicMark;
+import '../../advanced.dart' show NetworkMode;
+import '../../ui/network_mode_text.dart';
+import '../data/desk_levels.dart';
+import '../data/net_mode_view.dart' show deskNetTor;
+import '../data/tor_view.dart' show TorState;
 import '../desk_l10n.dart';
 import '../screens/onboarding/onboarding_parts.dart' show networkName;
 import '../screens/onboarding/unlock_screen.dart' show UnlockPick;
@@ -34,9 +39,10 @@ import 'desk_app.dart' show deskNavigatorKey;
 import 'desk_window.dart';
 import 'rail.dart';
 import 'shell.dart' show deskKeys, lockWallet, deskLockingProvider;
+import 'status_popover.dart';
 
 /// The bar's height before the interface scale.
-const double deskBarHeight = 40;
+const double deskBarHeight = 48;
 
 /// Dialogs open on the app's navigator: the bar dims under their scrim.
 class DeskModalWatch extends NavigatorObserver {
@@ -76,8 +82,12 @@ class DeskWindowFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final window = ref.watch(deskWindowProvider);
     final width = MediaQuery.sizeOf(context).width;
-    // The phone layout (the web build in a narrow tab) has its own top bar.
-    if (!window.frameless && width < Bp.phone) return child;
+    // The phone layout (the web build in a narrow tab) has its own top bar; the web demo's
+    // stripe still goes on top.
+    if (!window.frameless && width < Bp.phone) {
+      if (!kIsWeb) return child;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const DeskDemoStripe(), Expanded(child: child)]);
+    }
     return ValueListenableBuilder(
       valueListenable: window.state,
       builder: (context, w, _) {
@@ -87,6 +97,8 @@ class DeskWindowFrame extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const DeskTitleBar(),
+            // The web demo on sample data says so on every screen.
+            if (kIsWeb) const DeskDemoStripe(),
             Expanded(
               child: Stack(
                 children: [
@@ -133,6 +145,41 @@ class DeskWindowFrame extends ConsumerWidget {
         // Above the navigator there is no Material: the bar's text takes the app's style here.
         return Overlay.wrap(child: Material(color: c.bg, child: body));
       },
+    );
+  }
+}
+
+/// The web demo's mark: a thin full-width stripe under the title bar, "Demo · sample
+/// data", in the in-progress blue, never the brand's gold, as the phone's demo stripe. Only the
+/// web build (`main_desktop_web.dart`, canned data) shows it.
+class DeskDemoStripe extends StatelessWidget {
+  const DeskDemoStripe({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Container(
+      key: const ValueKey('desk-demo-stripe'),
+      constraints: BoxConstraints(minHeight: 26.u),
+      padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x1),
+      decoration: BoxDecoration(
+        color: c.infoSoft,
+        border: Border(bottom: BorderSide(color: c.info.withValues(alpha: 0.4))),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.science_outlined, size: Ctl.iconSm, color: c.info),
+          SizedBox(width: Sp.x2),
+          Flexible(
+            child: Text(
+              context.l10n.deskDemoStripe,
+              textAlign: TextAlign.center,
+              style: context.ts.small.copyWith(color: c.text, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -222,7 +269,8 @@ class DeskTitleBar extends ConsumerWidget {
       builder: (context, w, _) {
         final dim = !w.focused;
         final controls = window.frameless ? _WindowControls(window: window, state: w, style: style) : null;
-        final sideWidth = compact ? Ctl.rail : Ctl.sidebar;
+        // In Settings the brand stands over its column, wider than the sidebar.
+        final sideWidth = compact ? Ctl.rail : (route.section == DeskSection.settings ? Ctl.settingsNav : Ctl.sidebar);
         final bar = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -238,13 +286,18 @@ class DeskTitleBar extends ConsumerWidget {
                 ),
               ),
             ),
+            // The wallet's name takes all the room the bar has left (beside a Spacer it got
+            // half, and lost its name in a narrow window).
             if (wallet) ...[
               SizedBox(width: Sp.x4),
-              Flexible(child: Align(alignment: AlignmentDirectional.centerStart, child: _Held(child: _WalletChip(dim: dim)))),
-            ],
-            const Spacer(),
+              Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _Held(child: _WalletChip(dim: dim)))),
+            ] else
+              const Spacer(),
             if (wallet) ...[
-              _Held(child: _StatusCluster(dim: dim)),
+              // A bar narrower than Lay.lg shows the mode by its glyph alone (its name in the
+              // tooltip and the screen-reader label), so the wallet's name keeps its room.
+              _Held(child: _ModeMark(dim: dim, glyphOnly: width < Lay.lg)),
+              _Held(child: _StatusIcons(dim: dim)),
               SizedBox(width: Sp.x1),
               _Held(child: _LockButton(dim: dim)),
               if (controls != null && style != DeskWindowStyle.mac)
@@ -362,7 +415,11 @@ class _Held extends ConsumerWidget {
 
 /// Hover and pressed backgrounds for the bar's own buttons (brand, wallet chip, status).
 class _BarButton extends StatefulWidget {
-  const _BarButton({super.key, required this.label, required this.onPressed, required this.child, this.open = false, this.tooltip, this.padding, this.height = 30});
+  const _BarButton({super.key, required this.label, required this.onPressed, required this.child, this.open = false, this.tooltip, this.padding, this.height = 30, this.hit44 = false});
+
+  /// The click and tap area is at least 44 × 44 u around the drawn button (the status icons,
+  /// review finding 8); what is drawn keeps [height].
+  final bool hit44;
 
   final String label;
   final String? tooltip;
@@ -398,12 +455,8 @@ class _BarButtonState extends State<_BarButton> {
         onShowHoverHighlight: (v) => setState(() => _hover = v),
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
         child: Builder(
-          builder: (context) => GestureDetector(
-            onTap: widget.onPressed,
-            onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-            onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-            onTapCancel: enabled ? () => setState(() => _down = false) : null,
-            child: FocusRing(
+          builder: (context) {
+            Widget face = FocusRing(
               focused: Focus.of(context).hasFocus,
               child: AnimatedContainer(
                 duration: Dur.fast,
@@ -421,27 +474,35 @@ class _BarButtonState extends State<_BarButton> {
                 ),
                 child: widget.child,
               ),
-            ),
-          ),
+            );
+            if (widget.hit44) {
+              face = ConstrainedBox(
+                constraints: BoxConstraints(minWidth: Ctl.md, minHeight: Ctl.md),
+                child: Center(widthFactor: 1, heightFactor: 1, child: face),
+              );
+            }
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onPressed,
+              onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+              onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+              onTapCancel: enabled ? () => setState(() => _down = false) : null,
+              child: face,
+            );
+          },
         ),
       ),
     );
-    if (widget.tooltip != null && !widget.open) button = Tooltip(message: widget.tooltip, child: button);
+    if (widget.tooltip != null && !widget.open) button = ETip(widget.tooltip, child: button);
     return Center(widthFactor: 1, child: button);
   }
 }
 
-/// The menu look of the app (popupMenuTheme: s4, lineStrong, radius 8).
-MenuStyle _menuStyle(DeskColors c, {double? minWidth}) => MenuStyle(
-  backgroundColor: WidgetStatePropertyAll(c.s4),
-  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+/// The title bar's menus: the app's menu look (the theme's menuTheme: s4, lineStrong, the soft
+/// shadow), a little tighter and at least [minWidth] wide.
+MenuStyle _menuStyle({double? minWidth}) => MenuStyle(
   padding: WidgetStatePropertyAll(EdgeInsets.all(6.u)),
   minimumSize: WidgetStatePropertyAll(Size(minWidth ?? 240.u, 0)),
-  elevation: const WidgetStatePropertyAll(12),
-  shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.55)),
-  shape: WidgetStatePropertyAll(
-    RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
-  ),
 );
 
 /// One menu row: icon (or a leading widget), label, and the shortcut on the right.
@@ -536,11 +597,10 @@ class _BarMenuState extends State<_BarMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.dc;
     return MenuAnchor(
       controller: _menu,
       consumeOutsideTap: true,
-      style: _menuStyle(c, minWidth: widget.minWidth),
+      style: _menuStyle(minWidth: widget.minWidth),
       alignmentOffset: Offset(0, 4.u),
       onOpen: () => setState(() => _open = true),
       onClose: () {
@@ -559,7 +619,8 @@ class _BarMenuState extends State<_BarMenu> {
 
 void _toggle(MenuController m) => m.isOpen ? m.close() : m.open();
 
-/// Mark, "Epic Cash", "DESKTOP"; in an open wallet it opens the app menu.
+/// The mark, then the BT Wallet wordmark, as [BrandLockup] sets them; in an open wallet it
+/// opens the app menu (hover and pressed fills say so); its tooltip names the build.
 class _Brand extends ConsumerWidget {
   const _Brand({required this.menu, required this.compact, required this.dim});
 
@@ -570,71 +631,33 @@ class _Brand extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.dc;
-    final mark = AnimatedOpacity(
+    Widget mark(double size) => AnimatedOpacity(
       opacity: dim ? 0.7 : 1,
       duration: Dur.base,
-      child: EpicMark(size: 20.u, color: dim ? c.accentDeep : null),
+      child: EpicMark(size: size, color: dim ? c.accentDeep : null),
     );
-    final chevron = Icon(EIcons.chevronDown, size: 16.u, color: c.faint);
-    // Mark, then "Epic Cash DESKTOP" over the room the build label takes (it is its own
-    // button, laid over that room). Scaled down rather than cut in a narrow window.
-    Widget lockup({required bool withChevron}) => FittedBox(
+    // The kit's row lockup proportions. Scaled down rather than cut in a narrow window.
+    final lockup = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          mark,
-          SizedBox(width: 9.u),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    BrandWordmark.brand,
-                    maxLines: 1,
-                    style: context.ts.h3.copyWith(fontSize: Fs.md, height: 1.15, letterSpacing: -0.2 * deskScale, color: dim ? c.dim : c.text),
-                  ),
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(start: 6.u, top: 2.u),
-                    child: Text(
-                      BrandVariantWord.desktop,
-                      maxLines: 1,
-                      style: TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w500, letterSpacing: 9 * 0.14 * deskScale, color: c.faint),
-                    ),
-                  ),
-                  if (withChevron) Padding(padding: EdgeInsetsDirectional.only(start: 2.u), child: chevron),
-                ],
-              ),
-              SizedBox(height: 2.u),
-              // The build label's room; the label itself is laid over it.
-              _BuildLabel(dim: dim, ghost: true),
-            ],
+          mark(30.u),
+          SizedBox(width: 30.u * BrandLockup.kitGapRatio),
+          AnimatedOpacity(
+            opacity: dim ? 0.7 : 1,
+            duration: Dur.base,
+            child: BrandWordmark(variant: BrandVariant.desktop, size: 30.u * BrandLockup.kitTextRatio, label: appName),
           ),
         ],
       ),
     );
-    final Widget brand;
-    if (!menu) {
-      brand = Semantics(label: appName, excludeSemantics: true, child: lockup(withChevron: false));
-    } else if (compact) {
-      // The rail: the mark alone, the build in its tooltip; Copy build info is in the menu.
-      brand = _appMenu(context, ref, Row(mainAxisSize: MainAxisSize.min, children: [mark, chevron]), tooltip: '$appName ${deskBuildLabel()}');
-      return brand;
-    } else {
-      brand = _appMenu(context, ref, lockup(withChevron: true));
-    }
-    return Stack(
-      alignment: AlignmentDirectional.centerStart,
-      children: [
-        brand,
-        PositionedDirectional(start: 29.u - Sp.x1, bottom: 0, top: 0, child: Align(alignment: AlignmentDirectional.bottomStart, child: Padding(padding: EdgeInsets.only(bottom: 3.u), child: _BuildLabel(dim: dim)))),
-      ],
-    );
+    if (!menu) return Semantics(label: appName, excludeSemantics: true, child: Padding(padding: EdgeInsetsDirectional.only(start: Sp.x3), child: lockup));
+    // The rail: the mark alone, the build in its tooltip; Copy build info is in the menu.
+    if (compact) return _appMenu(context, ref, Center(widthFactor: 1, child: mark(22.u)), tooltip: '$appName ${deskBuildLabel()}');
+    // The build in the tooltip (the sidebar has no version line).
+    return _appMenu(context, ref, lockup, tooltip: '$appName ${deskBuildLabel()}');
   }
 
   Widget _appMenu(BuildContext context, WidgetRef ref, Widget child, {String? tooltip}) {
@@ -642,7 +665,7 @@ class _Brand extends ConsumerWidget {
     final l = context.l10n;
     final locking = ref.watch(deskLockingProvider);
     final wallets = ref.watch(deskProvider.select((s) => s.wallets));
-    final canSwitch = DeskFeatures.multiWallet && (wallets ?? const []).length > 1;
+    final canSwitch = (wallets ?? const []).length > 1;
     return _BarMenu(
       f10: true,
       children: (context, m) => [
@@ -661,7 +684,8 @@ class _Brand extends ConsumerWidget {
         tooltip: tooltip,
         open: open,
         height: 36,
-        padding: EdgeInsetsDirectional.only(start: compact ? 4.u : 0, end: 4.u),
+        // The mark lines up with the sidebar's icons below it.
+        padding: compact ? EdgeInsets.symmetric(horizontal: Sp.x2) : EdgeInsetsDirectional.only(start: Sp.x3, end: Sp.x4),
         onPressed: () => _toggle(m),
         child: child,
       ),
@@ -672,11 +696,11 @@ class _Brand extends ConsumerWidget {
 /// The running build in a few characters: `26.10.16 · r2 · 810de1e`; the version alone in a
 /// build without a commit (development).
 String deskBuildLabel() =>
-    [deskAppVersion, if (appBuildTag.isNotEmpty) appBuildTag, if (appBuildId.isNotEmpty) appBuildId.substring(0, appBuildId.length.clamp(0, 7))].join(' · ');
+    metaLine([deskAppVersion, if (appBuildTag.isNotEmpty) appBuildTag, if (appBuildId.isNotEmpty) appBuildId.substring(0, appBuildId.length.clamp(0, 7))]);
 
 /// What Copy build info puts on the clipboard: the build, the core and the system.
 String deskBuildInfo() =>
-    '$appName $deskAppVersion${appBuildTag.isEmpty ? '' : ' $appBuildTag'}${appBuildId.isEmpty ? '' : ' ($appBuildId)'} · core $coreVersion · ${deskSystemName()}';
+    '$appName ${versionLine(deskAppVersion)}${appBuildTag.isEmpty ? '' : ' $appBuildTag'} · ${deskSystemName()}';
 
 /// The system in a few words: "Windows 11", "Ubuntu 25.10", "macOS 15.1".
 String deskSystemName() {
@@ -708,96 +732,6 @@ Future<void> copyBuildInfo() async {
   if (shown != null && shown.mounted) showEToast(shown, shown.l10n.deskBarBuildCopied, text: info, tone: ETone.ok);
 }
 
-/// The build under the lockup, small, mono, faint; a click copies the build info. [ghost] only
-/// takes its room (inside the brand button, under the real one).
-class _BuildLabel extends StatefulWidget {
-  const _BuildLabel({required this.dim, this.ghost = false});
-
-  final bool dim;
-  final bool ghost;
-
-  @override
-  State<_BuildLabel> createState() => _BuildLabelState();
-}
-
-class _BuildLabelState extends State<_BuildLabel> {
-  bool _hover = false;
-  bool _copied = false;
-  Timer? _flash;
-
-  @override
-  void dispose() {
-    _flash?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _copy() async {
-    await copyBuildInfo();
-    if (!mounted) return;
-    setState(() => _copied = true);
-    _flash?.cancel();
-    _flash = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
-    final l = context.l10n;
-    final parts = deskBuildLabel().split(' · ');
-    final color = _copied ? c.ok : (_hover ? c.dim : c.faint);
-    final style = ts.mono(size: 10, color: color).copyWith(height: 1.2, letterSpacing: 10 * 0.06 * deskScale, fontFeatures: const [FontFeature.tabularFigures(), FontFeature.slashedZero()]);
-    final text = Text.rich(
-      TextSpan(
-        children: [
-          for (final (i, p) in parts.indexed) ...[
-            if (i > 0) TextSpan(text: ' · ', style: style.copyWith(color: c.lineField, letterSpacing: 0)), // l10n-ok: separator
-            TextSpan(text: p),
-          ],
-        ],
-      ),
-      maxLines: 1,
-      softWrap: false,
-      style: style,
-    );
-    final chip = AnimatedContainer(
-      duration: Dur.fast,
-      height: 16.u,
-      alignment: Alignment.centerLeft,
-      padding: EdgeInsets.symmetric(horizontal: Sp.x1),
-      decoration: BoxDecoration(color: _hover && !widget.ghost ? c.hover : Colors.transparent, borderRadius: BorderRadius.circular(Rad.xs)),
-      child: text,
-    );
-    if (widget.ghost) return ExcludeSemantics(child: Opacity(opacity: 0, child: Transform.translate(offset: Offset(-Sp.x1, 0), child: chip)));
-    final tip = appBuildId.isEmpty
-        ? l.deskBarBuildTipDev(deskAppVersion)
-        : appBuildTag.isEmpty
-        ? l.deskBarBuildTip(deskAppVersion, appBuildId)
-        : l.deskBarBuildTipRebuild(deskAppVersion, appBuildTag.replaceFirst('r', ''), appBuildId);
-    return Tooltip(
-      message: tip,
-      child: Semantics(
-        button: true,
-        label: tip,
-        excludeSemantics: true,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(key: const ValueKey('bar-build'), onTap: () => unawaited(_copy()), child: chip),
-        ),
-      ),
-    );
-  }
-}
-
-/// The platform word of the lockup, as [BrandWordmark] spells it.
-abstract final class BrandVariantWord {
-  static const desktop = 'DESKTOP'; // l10n-ok: part of the product name
-}
-
 /// A place in the app; an open dialog is closed first (the bar is above it).
 void _go(WidgetRef ref, DeskRoute route) {
   deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
@@ -821,6 +755,36 @@ class _WalletChip extends ConsumerWidget {
     final locking = ref.watch(deskLockingProvider);
     final name = account?.id != null || (label ?? '').isEmpty ? (account?.name ?? '') : label!;
     final current = wallets.where((w) => w.current).firstOrNull?.id ?? account?.id;
+    final ui = ref.watch(deskLevelUiProvider);
+    Widget chip({required bool chevron}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EAvatar(name, size: 21.u),
+        SizedBox(width: Sp.x2),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 240.u),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ts.body.copyWith(fontWeight: FontWeight.w500, height: 1, color: dim ? c.dim : c.text),
+            ),
+          ),
+        ),
+        if (chevron) ...[SizedBox(width: Sp.x2), Icon(EIcons.chevronDown, size: 16.u, color: c.faint)],
+      ],
+    );
+    // Shallow with one wallet: the name alone, no menu (the switcher shows once a second
+    // wallet exists).
+    if (!ui.walletSwitcher) {
+      return Semantics(
+        key: const ValueKey('bar-wallet-name'),
+        label: name,
+        excludeSemantics: true,
+        child: Padding(padding: EdgeInsetsDirectional.only(start: 5.u, end: Sp.x2), child: chip(chevron: false)),
+      );
+    }
     return _BarMenu(
       minWidth: 260.u,
       children: (context, m) => [
@@ -842,7 +806,7 @@ class _WalletChip extends ConsumerWidget {
             onPressed: w.id == current ? () {} : locking ? null : () => lockWallet(ref, then: UnlockPick(w.id, switched: true)),
           ),
         _menuDivider(c),
-        if (DeskFeatures.multiWallet) _menuItem(context, icon: EIcons.plus, label: l.deskBarAddWallet, onPressed: () => _go(ref, DeskRoute.settingsWallets)),
+        if (ui.addWallet) _menuItem(context, icon: EIcons.plus, label: l.deskBarAddWallet, onPressed: () => _go(ref, DeskRoute.settingsWallets)),
         _menuItem(context, icon: EIcons.settings, label: l.deskBarWalletSettings, onPressed: () => _go(ref, DeskRoute.settingsAccount)),
       ],
       builder: (context, m, open) => _BarButton(
@@ -852,141 +816,146 @@ class _WalletChip extends ConsumerWidget {
         open: open,
         padding: EdgeInsetsDirectional.only(start: 5.u, end: Sp.x2),
         onPressed: () => _toggle(m),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EAvatar(name, size: 21.u),
-            SizedBox(width: Sp.x2),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 240.u),
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ts.body.copyWith(fontWeight: FontWeight.w500, height: 1, color: dim ? c.dim : c.text),
-                ),
-              ),
-            ),
-            SizedBox(width: Sp.x2),
-            Icon(EIcons.chevronDown, size: 16.u, color: c.faint),
-          ],
-        ),
+        child: chip(chevron: true),
       ),
     );
   }
 }
 
-/// Node · Epicbox · Tor, each a glyph with a state dot; a click lists the rows of the sidebar's
-/// status, each opening its settings.
-class _StatusCluster extends ConsumerWidget {
-  const _StatusCluster({required this.dim});
+/// The network mode's mark, left of the status cluster and shown only off Normal: a small
+/// neutral pill (the mode's glyph and name, no state dot: a mode is a choice, not a service)
+/// and a hairline after it. A click opens a popover with the glyph, the name, one line and a
+/// Change button that opens Settings › Advanced › Network.
+class _ModeMark extends ConsumerWidget {
+  const _ModeMark({required this.dim, this.glyphOnly = false});
+
+  final bool dim;
+  final bool glyphOnly;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(deskProvider.select((s) => s.settings.advanced.networkMode));
+    if (mode == NetworkMode.standard) return const SizedBox.shrink();
+    final l = context.l10n;
+    final c = context.dc;
+    final ts = context.ts;
+    final name = networkModeName(l, mode);
+    final waiting = mode == NetworkMode.torOnly && deskNetTor(ref.watch(deskProvider)) != TorState.on;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _BarMenu(
+          minWidth: 280.u,
+          children: (context, m) => [
+            Padding(
+              padding: EdgeInsets.all(Sp.x3),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 260.u),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(networkModeGlyph(mode), size: 18.u, color: c.dim),
+                        SizedBox(width: Sp.x2),
+                        Flexible(child: Text(name, style: ts.strong)),
+                      ],
+                    ),
+                    SizedBox(height: Sp.x2),
+                    Text(networkModeMarkLine(l, mode, waitingForTor: waiting), style: ts.small.copyWith(color: c.dim)),
+                    SizedBox(height: Sp.x3),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: EButton(
+                        key: const ValueKey('bar-mode-change'),
+                        label: l.netMarkChange,
+                        onPressed: () {
+                          m.close();
+                          deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+                          ProviderScope.containerOf(context, listen: false).read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.network);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          builder: (context, m, open) => _BarButton(
+            key: const ValueKey('bar-net-mode'),
+            label: l.netMarkSemanticsDesk(name),
+            tooltip: glyphOnly ? metaLine([name, networkModeMarkLine(l, mode, waitingForTor: waiting)]) : networkModeMarkLine(l, mode, waitingForTor: waiting),
+            open: open,
+            padding: EdgeInsets.symmetric(horizontal: 4.u),
+            onPressed: () => _toggle(m),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: glyphOnly ? Sp.x1 + 2.u : Sp.x2),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.s2, border: Border.all(color: c.lineStrong), borderRadius: BorderRadius.circular(12.u)),
+              height: 24.u,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(networkModeGlyph(mode), size: 14.u, color: dim ? c.faint : c.dim),
+                  if (!glyphOnly) ...[
+                    SizedBox(width: Sp.x1),
+                    Text(name, maxLines: 1, style: ts.caption.copyWith(color: dim ? c.faint : c.dim)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        Container(width: 1, height: 16.u, margin: EdgeInsets.symmetric(horizontal: Sp.x2), color: c.line),
+      ],
+    );
+  }
+}
+
+/// The level's status icons (Shallow: Network and Epicbox; deeper: Node, Epicbox, HTTP, Tor),
+/// each a glyph with a state dot, a "Name · State" tooltip, and a popover of its own under it
+/// (status_popover.dart). Enter or Space opens it, Esc closes it.
+class _StatusIcons extends ConsumerWidget {
+  const _StatusIcons({required this.dim});
 
   final bool dim;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final p = ref.read(settingsPrefsProvider.notifier);
+    final level = ref.watch(deskLevelProvider);
     return ServiceRows(
       builder: (context, items) {
-        final ts = context.ts;
-        // Every service, enabled or not: a faint glyph without a dot is off; its
-        // row in the list opens the switch.
-        final shown = items;
-        final summary = '${l.deskBarStatus}: ${[for (final i in items) '${i.name} ${i.word}'].join(', ')}';
-        return _BarMenu(
-          minWidth: 300.u,
-          children: (context, m) => [
-            for (final i in items)
-              _StatusRow(
-                item: i,
-                onTap: () {
-                  m.close();
-                  deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-                  p.jumpTo(i.jump);
-                },
-              ),
-          ],
-          builder: (context, m, open) => _BarButton(
-            key: const ValueKey('bar-status'),
-            label: summary,
-            tooltip: [for (final i in shown) i.state == EState.off ? '${i.name}: ${i.word} · ${l.deskBarTurnOnHint}' : '${i.name}: ${i.word}'].join('\n'),
-            open: open,
-            padding: EdgeInsets.symmetric(horizontal: 6.u),
-            onPressed: () => _toggle(m),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final i in shown) EStatusGlyph(icon: i.icon, state: i.state, label: i.state == EState.off ? '${i.name}: ${i.word} · ${l.deskBarTurnOnHint}' : '${i.name}: ${i.word}', dim: dim),
-                if (shown.isEmpty) Text('–', style: ts.caption), // l10n-ok: placeholder
-              ],
-            ),
+        final shown = deskStatusShown(ref, items);
+        return Semantics(
+          container: true,
+          label: l.deskBarStatus,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final i in shown)
+                _BarMenu(
+                  minWidth: 280.u,
+                  children: (context, m) => [DeskStatusPopover(item: i, close: m.close)],
+                  builder: (context, m, open) {
+                    final tip = deskStatusTip(l, level, i);
+                    return _BarButton(
+                      key: ValueKey('bar-status-${i.jump.name}'),
+                      label: tip,
+                      tooltip: tip,
+                      open: open,
+                      padding: EdgeInsets.symmetric(horizontal: 3.u),
+                      hit44: true,
+                      onPressed: () => _toggle(m),
+                      child: EStatusGlyph(icon: i.icon, state: i.state, label: tip, dim: dim),
+                    );
+                  },
+                ),
+            ],
           ),
         );
       },
-    );
-  }
-}
-
-/// A row of the status list: glyph, the service over its host or state, the state word.
-class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.item, required this.onTap});
-
-  final RailItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
-    final i = item;
-    final mono = i.icon == EIcons.node || i.icon == EIcons.epicbox;
-    return MenuItemButton(
-      key: ValueKey('status-row-${i.jump.name}'),
-      onPressed: onTap,
-      style: ButtonStyle(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        minimumSize: WidgetStatePropertyAll(Size(288.u, 52.u)),
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10.u, vertical: Sp.x2)),
-        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.u))),
-        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.hover : null,
-        ),
-      ),
-      leadingIcon: SizedBox(width: 24.u, child: Icon(i.icon, size: 19.u, color: c.dim)),
-      trailingIcon: Padding(
-        padding: EdgeInsetsDirectional.only(start: Sp.x4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EStateDot(i.state),
-            SizedBox(width: Sp.x2),
-            Text(i.word, style: ts.small.copyWith(color: c.dim)),
-          ],
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(start: Sp.x1),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 170.u),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(i.name, style: ts.strong.copyWith(height: 1.3)),
-              if (i.second != i.word && i.second != '–')
-              Text(
-                i.second,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: mono && i.second != '–' ? ts.mono(size: Fs.xs, color: c.dim) : ts.caption.copyWith(color: c.dim),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1153,8 +1122,8 @@ class _WinButtonState extends State<_WinButton> {
         ? (_down ? _WinButton.closePress : _hover ? _WinButton.closeHover : Colors.transparent)
         : (_down ? c.press : _hover ? c.hover : Colors.transparent);
     final fg = red ? (_down ? Colors.white70 : Colors.white) : (widget.dim ? c.faint : c.text);
-    return Tooltip(
-      message: widget.label,
+    return ETip(
+      widget.label,
       child: Semantics(
         button: true,
         label: widget.label,
@@ -1218,8 +1187,8 @@ class _RoundButtonState extends State<_RoundButton> {
   Widget build(BuildContext context) {
     final c = context.dc;
     return Center(
-      child: Tooltip(
-        message: widget.label,
+      child: ETip(
+        widget.label,
         child: Semantics(
           button: true,
           label: widget.label,
@@ -1347,6 +1316,9 @@ class _ShortcutsDialog extends StatelessWidget {
     final rows = [
       (l.deskBarLock, deskKeys('L')),
       (l.deskBarQuit, deskKeys('Q')),
+      // From any page; / only inside Settings, out of a text field (on Help, Help's search).
+      (l.deskBarKeySearch, deskKeys('K')),
+      (l.deskBarKeySearchHere, '/'), // l10n-ok: the key
       (l.deskBarKeyBack, '$alt←'),
       (l.deskBarKeyForward, '$alt→'),
       (l.deskBarKeyClose, 'Esc'), // l10n-ok: key name
@@ -1380,7 +1352,7 @@ class _ShortcutsDialog extends StatelessWidget {
             ),
         ],
       ),
-      actions: [EButton(label: l.commonClose, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop())],
+      actions: [EButton(label: l.commonClose, onPressed: () => Navigator.of(context).pop())],
     );
   }
 }

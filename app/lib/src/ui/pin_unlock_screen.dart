@@ -8,10 +8,12 @@ import '../app_log.dart';
 import '../demo.dart';
 import '../errors.dart';
 import '../l10n.dart';
+import '../pin_wrap.dart' show PinKeyLost;
 import '../providers.dart';
 import '../restore_scan.dart' show historyImportOfferProvider;
 import '../vault.dart';
 import '../wallet_service.dart';
+import 'app_dialog.dart';
 import 'centered_body.dart';
 import 'common.dart';
 import 'demo_pin.dart';
@@ -47,6 +49,14 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
 
   /// When LEPIC checks the PIN being tried, while it waits after repeated failures.
   DateTime? _checkAt;
+
+  /// The copy step of a first unlock after the update, while it runs; null otherwise.
+  StoreMigrationProgress? _copy;
+
+  /// The user's choice between the PIN and the passphrase field, over the stored mode. Only a
+  /// wallet that ever had a passphrase is offered it: if the app stopped between the new
+  /// sealed text and the recorded mode, the field would otherwise not fit the secret.
+  bool? _passphraseChosen;
 
   /// Web demo only: true while the demo PIN is filled in for the visitor, false for the PIN
   /// field, null until [_prepare] has looked. Outside the demo always false.
@@ -99,9 +109,14 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     final autoPrompt = ref.read(lockReasonProvider.notifier).takeAutoPrompt();
     final vault = ref.read(vaultProvider);
     // The count survives a restart; say what the next try costs before it is made.
-    final failures = await ref
-        .read(walletServiceProvider)
-        .pinFailures(config: config);
+    final int failures;
+    try {
+      failures = await ref.read(walletServiceProvider).pinFailures(config: config);
+    } on PinKeyLost catch (error) {
+      // The PIN cannot open this wallet any more: said before a PIN is typed, with Forgot PIN.
+      if (mounted) setState(() => _error = describeError(context.l10n, error));
+      return;
+    }
     final biometrics = await vault.biometricsEnabled(config.chain);
     // A demo wallet made with the demo PIN gets it filled in, unless a try already failed; in a
     // build without PINs it opens with a tap instead.
@@ -181,6 +196,11 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     });
     final checkAt = await pinCheckTime(ref);
     if (mounted) setState(() => _checkAt = checkAt);
+    // LEPIC's open copies the records into the encrypted store on the first unlock after the
+    // update; the line shows while it does. It restarts cleanly, so nothing asks to wait.
+    final copying = ref.read(walletServiceProvider).storeMigrationProgress.listen((p) {
+      if (mounted) setState(() => _copy = p.finished ? null : p);
+    });
     try {
       var rebuilt = false;
       WalletSession? session;
@@ -201,6 +221,9 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
         return;
       }
       await ref.read(sessionProvider.notifier).open(session);
+      if (session.storeOpen == StoreOpenOutcome.plainFallback) {
+        ref.read(noticeProvider.notifier).show(l.storeRecordsPlain, level: NoticeLevel.info, persistent: true);
+      }
       if (rebuilt) {
         ref
             .read(noticeProvider.notifier)
@@ -221,10 +244,12 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       _pin.clear();
       if (mounted) setState(() => _error = describeError(l, error));
     } finally {
+      unawaited(copying.cancel());
       if (mounted) {
         setState(() {
           _busy = false;
           _checkAt = null;
+          _copy = null;
         });
       }
     }
@@ -236,10 +261,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final l = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _ResetDialog(),
-    );
+    final confirmed = await showAppDialog<bool>(context, builder: (_) => const _ResetDialog());
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -260,11 +282,21 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     }
   }
 
+  void _switchMode(bool passphrase) {
+    _pin.clear();
+    setState(() {
+      _passphraseChosen = passphrase;
+      _pinError = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final config = ref.watch(walletConfigProvider);
     final checkAt = _checkAt;
+    final passphrase = _passphraseChosen ?? (ref.watch(usesPassphraseProvider).value ?? false);
+    final canSwitch = ref.watch(passphraseEverUsedProvider).value ?? false;
     return SlotScaffold(
       centered: true,
       glow: heroGlow,
@@ -306,20 +338,29 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
               null => const SizedBox(height: 56),
               true => DemoPinFill(onDone: _unlockWithDemoPin),
               false => PinField(
+                // The field changes with the mode, so its state (the eye, focus) starts over.
+                key: ValueKey(passphrase ? 'unlock-passphrase' : 'unlock-pin'),
                 controller: _pin,
-                label: l.pinLabel,
+                label: passphrase ? l.passphraseLabel : l.pinLabel,
                 enabled: !_busy,
                 errorText: _pinError,
                 onCompleted: _unlockWithPin,
+                passphrase: passphrase,
+                // The error line's room is kept, so a wrong PIN moves nothing below.
+                reserveError: true,
               ),
             },
-          const SizedBox(height: 16),
-          if (_busy) const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          // One slot for the check's bar or the error: Forgot PIN stays where it is whether a
+          // check runs, failed or has not started.
+          if (_busy && _copy != null)
+            StoreCopyLine(progress: _copy!)
+          else
+            PinStepFoot(child: _busy ? const PinCheckBar() : (_error == null ? null : ErrorText(_error!))),
           if (_busy && checkAt != null) ...[
             const SizedBox(height: 8),
             PinWaitNote(until: checkAt),
           ],
-          if (_error != null) ErrorText(_error!),
           if (_autoPin != false && _error != null)
             BusyButton(
               label: l.launchTryAgain,
@@ -343,8 +384,20 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
             const SizedBox(height: 24),
             TextButton(
               onPressed: _busy ? null : _forgotPin,
-              child: Text(l.pinForgot),
+              child: Text(passphrase ? l.passphraseForgot : l.pinForgot),
             ),
+            // Quiet, under Forgot: the way out when the stored mode and the secret disagree.
+            if (canSwitch && _autoPin == false)
+              TextButton(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: _busy ? null : () => _switchMode(!passphrase),
+                child: Text(
+                  passphrase ? l.passphraseUsePinInstead : l.passphraseUsePassphraseInstead,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
           ],
         ],
       ),
@@ -365,33 +418,54 @@ class _ResetDialogState extends State<_ResetDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final error = Theme.of(context).colorScheme.error;
-    return AlertDialog(
-      title: Text(l.pinResetTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.pinResetBody),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _understood,
-            onChanged: (value) => setState(() => _understood = value ?? false),
-            title: Text(l.pinResetConfirm),
-          ),
-        ],
+    return AppDialog(
+      title: l.pinResetTitle,
+      icon: Icons.delete_forever_outlined,
+      tone: DialogTone.risk,
+      description: l.pinResetBody,
+      body: DialogCheckRow(
+        value: _understood,
+        onChanged: (value) => setState(() => _understood = value),
+        label: l.pinResetConfirm,
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l.pinResetKeep),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: error),
-          onPressed: _understood ? () => Navigator.pop(context, true) : null,
-          child: Text(l.pinResetDelete),
-        ),
+        DialogButton.secondary(label: l.pinResetKeep, onPressed: () => Navigator.pop(context, false)),
+        DialogButton.risk(label: l.pinResetDelete, onPressed: _understood ? () => Navigator.pop(context, true) : null),
       ],
+    );
+  }
+}
+
+/// The copy step of a first unlock after the update: "Encrypting wallet records…" and a bar.
+class StoreCopyLine extends StatelessWidget {
+  const StoreCopyLine({super.key, required this.progress});
+
+  final StoreMigrationProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final fraction = progress.fraction;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        key: const ValueKey('store-copy'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Flexible(child: Text(l.storeEncrypting, textAlign: TextAlign.center)),
+            ],
+          ),
+          if (fraction != null) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: fraction),
+          ],
+        ],
+      ),
     );
   }
 }

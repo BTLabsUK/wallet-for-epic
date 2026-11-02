@@ -23,6 +23,7 @@ class LocalNodeState {
     required this.at,
     this.progress,
     this.eta,
+    this.etaTotal,
     this.stageRate,
     this.height,
     this.networkHeight,
@@ -38,6 +39,7 @@ class LocalNodeState {
     this.failure,
     this.reason,
     this.stalled = false,
+    this.stopping = false,
     this.restartNeeded = false,
     this.userToml = false,
     this.chainDataOrigin = ChainDataOrigin.own,
@@ -50,6 +52,10 @@ class LocalNodeState {
 
   /// Time left in the current stage at the recent rate.
   final Duration? eta;
+
+  /// A rough time left for the whole sync (this stage measured, the later ones by fixed
+  /// allowances, smoothed); null while calculating. Show it through `roundSyncEta`.
+  final Duration? etaTotal;
 
   /// The recent rate in the stage's own units per second: bytes/s while the chain state
   /// downloads ("download rate"), headers/s, blocks/s, items/s.
@@ -94,6 +100,10 @@ class LocalNodeState {
   /// The node stopped making progress and the watchdog's one restart did not help.
   final bool stalled;
 
+  /// Asked to stop, not exited yet ([phase] is already [LocalNodePhase.stopped]): the node is
+  /// closing its files. It still holds its ports and chain data until then.
+  final bool stopping;
+
   /// Node settings changed that apply after a restart.
   final bool restartNeeded;
 
@@ -119,6 +129,7 @@ class LocalNodeState {
       other.phase == phase &&
       other.progress == progress &&
       other.eta == eta &&
+      other.etaTotal == etaTotal &&
       other.stageRate == stageRate &&
       other.height == height &&
       other.networkHeight == networkHeight &&
@@ -136,6 +147,7 @@ class LocalNodeState {
       other.failure == failure &&
       other.reason == reason &&
       other.stalled == stalled &&
+      other.stopping == stopping &&
       other.restartNeeded == restartNeeded &&
       other.userToml == userToml &&
       other.chainDataOrigin == chainDataOrigin &&
@@ -146,6 +158,7 @@ class LocalNodeState {
     phase,
     progress,
     eta,
+    etaTotal,
     stageRate,
     height,
     networkHeight,
@@ -163,6 +176,7 @@ class LocalNodeState {
     failure,
     reason,
     stalled,
+    stopping,
     restartNeeded,
     userToml,
     chainDataOrigin,
@@ -197,6 +211,7 @@ LocalNodeState deriveLocalNodeState(
   int? directoryTip,
   int? peersHeight,
   Duration? eta,
+  Duration? etaTotal,
   double? stageRate,
   int? chainDataBytes,
   int? chainDataBytesAtStart,
@@ -221,7 +236,7 @@ LocalNodeState deriveLocalNodeState(
       s.readyForTxs == true ||
       (s.readyForTxs == null && status?.syncStatus == 'no_sync');
   final phase = switch (s.kind) {
-    NodeStatusKind.off || NodeStatusKind.stopped => LocalNodePhase.stopped,
+    NodeStatusKind.off || NodeStatusKind.stopping || NodeStatusKind.stopped => LocalNodePhase.stopped,
     NodeStatusKind.starting => LocalNodePhase.starting,
     NodeStatusKind.syncing => LocalNodePhase.syncing,
     // A node without peers says no_sync (and ready) at whatever height it had: not synced.
@@ -245,6 +260,7 @@ LocalNodeState deriveLocalNodeState(
             networkHeight: networkTipOf(peersHeight: peersHeight, directoryTip: directoryTip),
           ),
     eta: phase == LocalNodePhase.syncing ? eta : null,
+    etaTotal: phase == LocalNodePhase.syncing ? etaTotal : null,
     stageRate: phase == LocalNodePhase.syncing ? stageRate : null,
     height: height,
     networkHeight: networkHeight,
@@ -262,6 +278,7 @@ LocalNodeState deriveLocalNodeState(
     failure: s.failure,
     reason: s.reason,
     stalled: s.kind == NodeStatusKind.stalled,
+    stopping: s.kind == NodeStatusKind.stopping,
     restartNeeded: restartNeeded,
     userToml: userToml,
     chainDataOrigin: chainDataOrigin,

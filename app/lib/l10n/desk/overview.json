@@ -11,17 +11,13 @@
   "@deskOvNodeAddrTitle": {
     "description": "Title of a notice on Overview: the saved node address was corrected."
   },
-  "deskOvNodeAddrText": "Now using {node} instead of {old}.",
+  "deskOvNodeAddrText": "Saved as {node}.",
   "@deskOvNodeAddrText": {
     "description": "Text of the notice about the corrected node address. The addresses stay as written.",
     "placeholders": {
       "node": {
         "type": "String",
         "example": "node.example.org"
-      },
-      "old": {
-        "type": "String",
-        "example": "node.example.org:<port>"
       }
     }
   },
@@ -61,7 +57,7 @@
       }
     }
   },
-  "deskOvCantReachNodeText": "Check that it is running and reachable. Balances may be out of date and sending is paused.",
+  "deskOvCantReachNodeText": "Balances may be out of date. Check the node, or choose another in Node settings.",
   "@deskOvCantReachNodeText": {
     "description": "Text of the notice that the node does not answer."
   },
@@ -149,7 +145,7 @@
       }
     }
   },
-  "deskOvSyncText": "Downloading blocks. Sending resumes when the node is synced.",
+  "deskOvSyncText": "Downloading blocks.",
   "@deskOvSyncText": {
     "description": "Text of the node-syncing notice."
   },
@@ -205,7 +201,7 @@
   "@deskOvEmptyHint": {
     "description": "Text under the balance of an empty wallet."
   },
-  "deskOvFiatNote": "  whole balance, CoinGecko",
+  "deskOvFiatNote": "  whole balance",
   "@deskOvFiatNote": {
     "description": "Small grey text after the dollar value of the whole balance on Overview. Starts with two spaces."
   },
@@ -217,7 +213,7 @@
   "@deskOvBreakConfirming": {
     "description": "Label of a balance cell on Overview: money still waiting for confirmations. Narrow cell."
   },
-  "deskOvBreakImmature": "Immature",
+  "deskOvBreakImmature": "Mining rewards",
   "@deskOvBreakImmature": {
     "description": "Label of a balance cell on Overview: mining rewards not yet spendable. Narrow cell."
   },
@@ -276,6 +272,20 @@
         "example": "12"
       }
     }
+  },
+  "deskOvInflightMore": "{count, plural, one{{count} more payment under way} other{{count} more payments under way}}",
+  "@deskOvInflightMore": {
+    "description": "Last line under Overview's payments under way when there are more than the card and three rows: how many are not shown. Dim text, a View link beside it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "deskOvInflightView": "View",
+  "@deskOvInflightView": {
+    "description": "Link beside the line about more payments under way on Overview: opens Activity on its Pending filter."
   },
   "deskOvPendingFiles": "{count, plural, one{{count} file payment to finalize} other{{count} file payments to finalize}}",
   "@deskOvPendingFiles": {

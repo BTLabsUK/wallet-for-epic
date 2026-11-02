@@ -196,6 +196,7 @@ class ServerListPanel extends ConsumerStatefulWidget {
     required this.onTest,
     this.fieldSub,
     this.tone = ETone.ok,
+    this.state,
     this.chooseOnly = false,
     this.local,
     this.listNote,
@@ -207,10 +208,16 @@ class ServerListPanel extends ConsumerStatefulWidget {
     this.demo,
     this.selection,
     this.keepBelow = 0,
+    this.panelOverhang = 0,
   });
 
   /// Room the open list leaves free under it, so the page's main button stays in view.
   final double keepBelow;
+
+  /// How far the open list reaches past the field on each side: a field inset in a column of
+  /// cards (setup's node step) passes the inset, so the list lands flush with the cards' edges
+  /// and none shows beside it.
+  final double panelOverhang;
 
   final ServerKind kind;
 
@@ -229,6 +236,10 @@ class ServerListPanel extends ConsumerStatefulWidget {
   final String fieldText;
   final String? fieldSub;
   final ETone tone;
+
+  /// The state of the server in use, drawn as the field's dot over [tone]: the same state the
+  /// page's status line shows, so the two never disagree (#76).
+  final EState? state;
 
   /// What the wallet knows of each server, in any order; the list's order is the store's.
   final List<PanelServer> servers;
@@ -740,13 +751,17 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
       child: Builder(
         builder: (context) {
           final focused = _button.hasFocus;
+          // A host (or a chosen set of them) is data, in mono; a word ("Local node", "Pick a
+          // node", "Checking…") is in the interface face.
+          final isHost = typedServerValue(widget.kind, widget.fieldText.trim().split(RegExp(r'[\s,]+')).first) != null;
+          final valueStyle = isHost ? ts.mono(size: 13.u, color: c.text) : ts.body.copyWith(color: c.text);
           return Semantics(
             button: true,
             label: '${widget.label}: ${widget.fieldText}${widget.fieldSub != null ? ', ${widget.fieldSub}' : ''}',
             hint: l.deskSetComboOpens,
             expanded: open,
             excludeSemantics: true,
-            child: InkWell(
+            child: EInkWell(
               onTap: open ? collapse : this.open,
               // The detector above holds the focus: one Tab stop.
               canRequestFocus: false,
@@ -762,32 +777,52 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
                 ),
                 child: Row(
                   children: [
-                    EStatusDot(widget.tone, size: 8.u),
+                    if (widget.state case final st?) EStateDot(st, size: 8.u) else EStatusDot(widget.tone, size: 8.u),
                     SizedBox(width: Sp.x3),
-                    Flexible(
-                      flex: 2,
-                      child: Text(widget.fieldText, maxLines: _sel == null ? 1 : 3, overflow: TextOverflow.ellipsis, softWrap: _sel != null, style: ts.mono(size: 13.u, color: c.text)),
+                    // The value takes the room up to the chevron, which stays at the end whatever the
+                    // value is (a bare host, a host and its operator, a word while it switches).
+                    Expanded(
+                      child: widget.busy || widget.fieldSub == null
+                          ? Row(
+                              children: [
+                                Flexible(
+                                  flex: 2,
+                                  child: Text(widget.fieldText, maxLines: _sel == null ? 1 : 3, overflow: TextOverflow.ellipsis, softWrap: _sel != null, style: valueStyle),
+                                ),
+                                if (widget.busy) ...[
+                                  SizedBox(width: Sp.x2),
+                                  Flexible(
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        _slow ? l.deskSetComboNoAnswer : (widget.busyLabel ?? l.deskSetFrameChecking),
+                                        style: ts.small.copyWith(color: _slow ? c.warn : c.dim),
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          // The host first, whole while it fits; the operator only in the room left.
+                          : LayoutBuilder(
+                              builder: (context, box) {
+                                final tp = TextPainter(text: TextSpan(text: widget.fieldText, style: valueStyle), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+                                final hostW = tp.width;
+                                tp.dispose();
+                                final host = Text(widget.fieldText, maxLines: _sel == null ? 1 : 3, overflow: TextOverflow.ellipsis, softWrap: _sel != null, style: valueStyle);
+                                if (hostW + Sp.x2 + 48.u > box.maxWidth) return Align(alignment: AlignmentDirectional.centerStart, child: host);
+                                return Row(
+                                  children: [
+                                    host,
+                                    SizedBox(width: Sp.x2),
+                                    Flexible(child: Text(widget.fieldSub!, style: ts.caption.copyWith(color: c.dim), overflow: TextOverflow.ellipsis, maxLines: 1)),
+                                  ],
+                                );
+                              },
+                            ),
                     ),
-                    if (widget.busy) ...[
-                      SizedBox(width: Sp.x2),
-                      Flexible(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _slow ? l.deskSetComboNoAnswer : (widget.busyLabel ?? l.deskSetFrameChecking),
-                            style: ts.small.copyWith(color: _slow ? c.warn : c.dim),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ),
-                    ] else if (widget.fieldSub != null) ...[
-                      SizedBox(width: Sp.x2),
-                      Flexible(
-                        child: Text(widget.fieldSub!, style: ts.caption.copyWith(color: c.dim), overflow: TextOverflow.ellipsis, maxLines: 1),
-                      ),
-                    ],
-                    const Spacer(),
                     SizedBox(width: Sp.x2),
                     Icon(EIcons.chevronDown, size: 16.u, color: c.dim),
                   ],
@@ -839,7 +874,9 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
     final shown = _shown(all);
     final typedValue = filtering ? _typedValue() : null;
     final listed = typedValue != null && all.any((s) => _same(s.value, typedValue));
-    final addable = filtering && (shown.isEmpty || (typedValue != null && !listed));
+    // Only a text that parses as host or host:port can be added: with an error shown,
+    // the list keeps the error line and the match count alone.
+    final addable = filtering && typedValue != null && !listed;
     final local = widget.local;
     final showLocal = local != null && (!filtering || serverMatches(_typed, host: l.deskSetNodeLocalNode, operator: local.stateText));
     final selected = sel != null ? '' : widget.value;
@@ -852,7 +889,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
         _LocalRow(local: local, selected: widget.value == local.value, onTap: () => _pickLocal(local)),
       if (addable)
         _AddRow(
-          host: typedValue == null ? _typed : panelHost(widget.kind, typedValue),
+          host: panelHost(widget.kind, typedValue),
           note: _node ? l.slAddTestsNode : l.slAddTestsRelay,
           busy: _adding != null,
           onTap: _add,
@@ -948,7 +985,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
           ],
           if (relayWarning) ...[
             SizedBox(height: Sp.x2),
-            _WarnStrip(l.slRelayWarning),
+            Text(l.slRelayWarning, key: const ValueKey('server-list-relay-note'), style: ts.caption.copyWith(color: c.dim)),
           ],
           if (sel != null) ...[
             SizedBox(height: Sp.x2),
@@ -1000,27 +1037,31 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
     // chosen set of hosts can wrap), so the list's foot (Reset, Undo) stays in the window.
     final box = context.findRenderObject() as RenderBox?;
     final anchor = (_link.leaderSize?.height ?? Ctl.sm) + Sp.x1;
-    final below = box == null || !box.hasSize ? 480.u : MediaQuery.sizeOf(context).height - box.localToGlobal(Offset.zero).dy - anchor - Sp.x4 - widget.keepBelow;
+    final below = box == null || !_laidOut(box) ? 480.u : MediaQuery.sizeOf(context).height - box.localToGlobal(Offset.zero).dy - anchor - Sp.x4 - widget.keepBelow;
     final maxHeight = below.clamp(widget.keepBelow > 0 ? 160.u : 260.u, 520.u);
 
+    final reach = widget.panelOverhang;
+    final width = _width + 2 * reach;
     return CompositedTransformFollower(
       link: _link,
       targetAnchor: Alignment.bottomLeft,
-      offset: Offset(0, Sp.x1),
+      offset: Offset(-reach, Sp.x1),
       child: Align(
         alignment: Alignment.topLeft,
         child: TapRegion(
           groupId: _group,
           child: CallbackShortcuts(
             bindings: {const SingleActivator(LogicalKeyboardKey.escape): collapse},
-            child: Material(
+            // The popover look: s4, the lineStrong hairline dialogs use, the one soft shadow.
+            child: DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(Rad.sm), boxShadow: c.popShadow),
+              child: Material(
               color: c.s4,
-              elevation: 8,
-              shadowColor: c.scrim,
+              elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: _width, maxWidth: _width, maxHeight: maxHeight),
+                constraints: BoxConstraints(minWidth: width, maxWidth: width, maxHeight: maxHeight),
                 child: Semantics(
                   label: widget.label,
                   explicitChildNodes: true,
@@ -1053,6 +1094,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
               ),
             ),
           ),
+            ),
         ),
       ),
     );
@@ -1081,35 +1123,8 @@ class _ErrorLine extends StatelessWidget {
   }
 }
 
-/// The address-change warning of the Epicbox list.
-class _WarnStrip extends StatelessWidget {
-  const _WarnStrip(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
-      decoration: BoxDecoration(
-        color: c.warnSoft,
-        borderRadius: BorderRadius.circular(Rad.sm),
-        border: Border(left: BorderSide(color: c.warn, width: 2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(EIcons.alert, size: Ctl.iconSm, color: c.warn)),
-          SizedBox(width: Sp.x2),
-          Expanded(child: Text(text, style: context.ts.small.copyWith(color: c.text))),
-        ],
-      ),
-    );
-  }
-}
-
-ServerTileColors _tileColors(DeskColors c) => ServerTileColors(
+/// A server tile in the desktop's colours, shared with the status popovers.
+ServerTileColors deskTileColors(DeskColors c) => ServerTileColors(
   surface: c.s2,
   line: c.line,
   initials: c.dim,
@@ -1118,6 +1133,7 @@ ServerTileColors _tileColors(DeskColors c) => ServerTileColors(
   warn: c.warn,
   risk: c.risk,
   unknown: c.faint,
+  info: c.info,
   ring: c.s4,
 );
 
@@ -1171,9 +1187,10 @@ class _Row extends StatelessWidget {
       if (inUse) (l.deskSlInUse, c.text, true),
       if (kind == ServerKind.node && !down && s.behind != null)
         s.behind! <= 0 ? (l.deskKitAtTip, c.ok, false) : (l.deskKitBehind(s.behind!, digitsText(l, s.behind!)), c.warn, false),
-      if (s.state == NodeHealthState.degraded && (s.behind ?? 0) <= 0 && !s.versionOld) (l.deskSetFrameHealthSlow, c.warn, false),
-      if (down) (kind == ServerKind.node && s.local ? l.serverLocalNotReachable : l.deskSetFrameNotResponding, c.risk, false),
-      if (s.state == null) (s.checking ? l.deskSetFrameChecking : l.deskSlHealthUnknown, c.dim, false),
+      // One word per state (state_language.dart), as the tile's dot.
+      if (s.state == NodeHealthState.degraded && (s.behind ?? 0) <= 0 && !s.versionOld) (ShownState.slow.word(l), c.warn, false),
+      if (down) (kind == ServerKind.node && s.local ? l.serverLocalNotReachable : ShownState.notAnswering.word(l), c.risk, false),
+      if (s.state == null) ((s.checking ? ShownState.checking : ShownState.unchecked).word(l), c.dim, false),
       if (s.operator != null && s.operator!.isNotEmpty) (s.operator!, dim, false),
       if (s.latencyMs != null) (l.deskSlLatency(digitsText(l, s.latencyMs!)), dim, false),
       if (kind == ServerKind.node && !down && s.version != null) (s.version!, s.versionOld ? c.warn : dim, false),
@@ -1188,7 +1205,7 @@ class _Row extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.delete): onRemove,
           const SingleActivator(LogicalKeyboardKey.backspace): onRemove,
         },
-        child: InkWell(
+        child: EInkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(Rad.sm),
           focusColor: c.s3,
@@ -1208,7 +1225,7 @@ class _Row extends StatelessWidget {
                   host: s.host,
                   icon: icon,
                   state: s.state,
-                  colors: _tileColors(c),
+                  colors: deskTileColors(c),
                   dimmed: down,
                   fontFamily: ts.mono().fontFamily,
                 ),
@@ -1224,9 +1241,9 @@ class _Row extends StatelessWidget {
                           Row(
                             children: [
                               Flexible(
-                                child: Tooltip(
-                                  message: s.value,
-                                  waitDuration: const Duration(milliseconds: 600),
+                                child: ETip.value(
+                                  s.value,
+                                  mono: true,
                                   child: Text(s.host, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: ts.mono(size: Fs.sm, color: down ? c.faint : c.text)),
                                 ),
                               ),
@@ -1238,7 +1255,7 @@ class _Row extends StatelessWidget {
                             TextSpan(
                               children: [
                                 for (var i = 0; i < facts.length; i++) ...[
-                                  if (i > 0) TextSpan(text: ' · ', style: TextStyle(color: c.faint)),
+                                  if (i > 0) TextSpan(text: metaSeparator, style: TextStyle(color: c.faint)),
                                   TextSpan(
                                     text: facts[i].$1,
                                     style: TextStyle(color: facts[i].$2, fontWeight: facts[i].$3 ? FontWeight.w600 : null),
@@ -1311,7 +1328,7 @@ class _LocalRow extends StatelessWidget {
       button: true,
       selected: selected,
       label: l.deskKitLocalNodeUse(local.stateText),
-      child: InkWell(
+      child: EInkWell(
         key: const ValueKey('server-row-local'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(Rad.sm),
@@ -1342,7 +1359,7 @@ class _LocalRow extends StatelessWidget {
                     children: [
                       Text(l.deskSetNodeLocalNode, style: ts.body.copyWith(color: c.text, height: 1.3)),
                       Text(
-                        [l.deskSetNodeGroupComputer, local.stateText].join(' · '),
+                        metaLine([l.deskSetNodeGroupComputer, local.stateText]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ts.caption.copyWith(color: c.dim),
@@ -1380,7 +1397,7 @@ class _AddRow extends StatelessWidget {
       child: Semantics(
         button: true,
         label: l.slAddRow(host),
-        child: InkWell(
+        child: EInkWell(
           key: const ValueKey('server-list-add'),
           onTap: busy ? null : onTap,
           borderRadius: BorderRadius.circular(Rad.sm),
@@ -1421,4 +1438,13 @@ class _AddRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether [r] and every box above it has a size: [RenderBox.localToGlobal] needs them all, and
+/// an ancestor that first lays out in this frame (a transform that just appeared) has none yet.
+bool _laidOut(RenderObject r) {
+  for (RenderObject? p = r; p != null; p = p.parent) {
+    if (p is RenderBox && !p.hasSize) return false;
+  }
+  return true;
 }

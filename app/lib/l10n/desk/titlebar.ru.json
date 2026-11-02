@@ -23,11 +23,11 @@
   "deskBarKeyClose": "Закрыть меню или окно",
   "deskBarKeySubmit": "Выполнить основное действие формы",
   "deskBarKeyList": "Этот список",
+  "deskBarKeySearch": "Поиск по настройкам",
+  "deskBarKeySearchHere": "Поиск, когда открыты Настройки",
   "deskBarCopyBuild": "Скопировать сведения о сборке",
   "deskBarBuildCopied": "Сведения о сборке скопированы",
-  "deskBarBuildTip": "Версия {version}, коммит {commit}. Щелчок копирует сведения о сборке.",
-  "deskBarBuildTipRebuild": "Версия {version}, пересборка {rebuild}, коммит {commit}. Щелчок копирует сведения о сборке.",
-  "deskBarBuildTipDev": "Версия {version}. Сборка для разработки. Щелчок копирует сведения о сборке.",
   "deskBarKeyMenu": "Открыть меню приложения",
-  "deskBarTurnOnHint": "Выключено. Включите в «Настройки › Транзакции»."
+  "deskBarTurnOnHint": "Выключено. Включите в «Настройки › Транзакции».",
+  "deskDemoStripe": "Демо · пример данных"
 }

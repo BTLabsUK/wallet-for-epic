@@ -29,6 +29,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/settings_modes.dart';
 import 'support/test_settings.dart';
 
 const _a = 'https://a.example';
@@ -84,7 +85,8 @@ void main() {
           failoverHold(on: on, mode: mode, tor: tor, nodeUrl: url, busy: busy);
       expect(hold(), isNull);
       expect(hold(on: false), FailoverHold.off);
-      expect(hold(mode: NetworkMode.offline), FailoverHold.offline);
+      expect(hold(mode: NetworkMode.nodeOnly), FailoverHold.offline);
+      expect(hold(mode: NetworkMode.killSwitch), FailoverHold.offline);
       expect(hold(url: _local), FailoverHold.localNode);
       expect(hold(url: 'http://localhost:3413'), FailoverHold.localNode);
       expect(hold(mode: NetworkMode.torOnly, tor: TorState.starting), FailoverHold.waitingForTor);
@@ -104,7 +106,7 @@ void main() {
       final off = const AdvancedPrefs().withFeature(AdvancedFeature.outputs, true).withNodeFailover(false);
       expect(AdvancedPrefs.decode(off.encode()), off);
       expect(AdvancedPrefs.fromJson(off.toJson()), off);
-      expect(off.withMode(NetworkMode.offline).nodeFailover, isFalse);
+      expect(off.withMode(NetworkMode.nodeOnly).nodeFailover, isFalse);
       expect(off == off.withNodeFailover(true), isFalse);
     });
 
@@ -141,6 +143,17 @@ void main() {
       });
     });
 
+    test('a node that never answered since the wallet opened: moves as soon as it reads offline', () {
+      fakeAsync((async) {
+        final h = _Harness(async, answered: false);
+        // Offline shows after the settle time; the move follows without the 30 s wait.
+        h.elapse(const Duration(seconds: 1));
+        expect(h.session.serverSwitches.map((c) => c.nodeUrl), [_c]);
+        expect(h.failover, const NodeFailover(chosen: _a, inUse: _c));
+        h.dispose();
+      });
+    });
+
     test('a healthy node that does not answer is passed over', () {
       fakeAsync((async) {
         final h = _Harness(async, deadNodes: {_a, _c});
@@ -158,6 +171,43 @@ void main() {
         h.elapse(const Duration(minutes: 3));
         expect(h.session.serverSwitches, isEmpty);
         expect(h.failover, isNull);
+        h.dispose();
+      });
+    });
+
+    test('nothing working: tries again after 30 s, then 1, 2 and 5 minutes', () {
+      fakeAsync((async) {
+        final h = _Harness(async, deadNodes: {_a, _c, _d});
+        int tries() => h.session.nodeTipsFor.where((c) => c.nodeUrl == _c).length;
+        h.nodeDown();
+        h.elapse(const Duration(seconds: 31));
+        expect(tries(), 1);
+        for (final (wait, after) in [(30, 2), (60, 3), (120, 4), (300, 5), (300, 6)]) {
+          h.elapse(Duration(seconds: wait - 2));
+          expect(tries(), after - 1, reason: 'before the ${wait}s wait ends');
+          h.elapse(const Duration(seconds: 2));
+          expect(tries(), after, reason: 'after the ${wait}s wait');
+        }
+        h.dispose();
+      });
+    });
+
+    test('off screen: nothing is asked; back on screen it tries after 30 s', () {
+      fakeAsync((async) {
+        final h = _Harness(async, deadNodes: {_a, _c, _d});
+        int tries() => h.session.nodeTipsFor.where((c) => c.nodeUrl == _c).length;
+        h.nodeDown();
+        h.elapse(const Duration(seconds: 31));
+        expect(tries(), 1);
+        final watch = h.container.read(nodeFailoverWatchProvider.notifier);
+        watch.paused();
+        h.elapse(const Duration(minutes: 10));
+        expect(tries(), 1);
+        watch.resumed();
+        h.elapse(const Duration(seconds: 29));
+        expect(tries(), 1);
+        h.elapse(const Duration(seconds: 2));
+        expect(tries(), 2);
         h.dispose();
       });
     });
@@ -186,7 +236,7 @@ void main() {
 
     test('Offline: never', () {
       fakeAsync((async) {
-        final h = _Harness(async, prefs: AdvancedPrefs.none.withMode(NetworkMode.offline));
+        final h = _Harness(async, prefs: AdvancedPrefs.none.withMode(NetworkMode.nodeOnly));
         h.nodeDown();
         h.elapse(const Duration(minutes: 2));
         expect(h.session.serverSwitches, isEmpty);
@@ -304,12 +354,15 @@ class _Directory implements dir.RelayDirectory, dir.NodeDirectory {
 /// An open mainnet wallet on [inUse] (the saved choice a), the list a, b, c, d, the monitor
 /// saying b is down and c, d healthy, and the failover watcher alive.
 class _Harness {
-  _Harness(this._async, {Set<String> deadNodes = const {_a}, String inUse = _a, AdvancedPrefs? prefs, bool tor = false}) {
+  _Harness(this._async, {Set<String> deadNodes = const {_a}, String inUse = _a, AdvancedPrefs? prefs, bool tor = false, bool answered = true}) {
     // The node in use and the Node list: the settings file's.
     hostSettings = testSettings().withValues({
       'node.servers': [_a, _b, _c, _d],
     });
-    if (prefs != null) store.values['app.advanced_prefs'] = prefs.encode();
+    if (prefs != null) {
+      store.values['app.advanced_prefs'] = prefs.encode();
+      useNetworkModeFile(prefs.networkMode);
+    }
     final service = _Service(deadNodes);
     session = service.session;
     container = ProviderContainer(
@@ -322,6 +375,8 @@ class _Harness {
         if (tor) phoneTorProvider.overrideWith(_Tor.new),
       ],
     );
+    // A node that never answers from here: offline from the start.
+    if (!answered) container.read(_raw.notifier).set(NodeState.offline);
     final config = this.config(inUse);
     session.openedConfig = config;
     container.read(walletConfigProvider.notifier).select(config);

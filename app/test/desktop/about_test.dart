@@ -2,6 +2,8 @@
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/dist_build.dart' show distStore;
 import 'package:epic_wallet/src/tor_build.dart';
+import 'package:epic_wallet/src/tor_licence.dart' show registerTorLicence;
+import 'package:epic_wallet/src/desktop/screens/settings/licence_texts_dialog.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart';
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_about.dart';
@@ -12,7 +14,7 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/btlabs_public.dart' show ManifestState;
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
-import 'package:epic_wallet/src/updater.dart' show updateManifestSources, updateKeyringProvider, updateStateKey;
+import 'package:epic_wallet/src/updater.dart' show updateManifestSources, updateKeyringProvider, updateStateKey, updateStateUnreadableKey;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +31,7 @@ void main() {
   final now = DateTime(2026, 10, 22, 12);
 
   // Signed manifests (test key A; the test keyring stands in for the bundled one).
-  const page = 'https://hub.example.invalid/BTLabs-EPIC/epic-wallet/releases/tag/v26.10.1';
+  const page = 'https://hub.example.invalid/BTLabsUK/epic-wallet/releases/tag/v26.10.1';
   late String newer, same, phoneOnly, offAccounts, unsignedNewer, forgedNewer, olderLatest, testBuild;
   // A version newer than any this app will carry, so the tests hold whatever the app's version is.
   const next = '99.1.0';
@@ -39,7 +41,7 @@ void main() {
     phoneOnly = await signedUpdate(testUpdatePayload(versionName: '0.2.0'));
     // The verifier's schema only takes pages on the project's GitHub accounts, so a page
     // elsewhere is a manifest that does not verify, not one that opens a fallback.
-    offAccounts = await signedUpdate(testUpdatePayload(desktop: {'version': next, 'page': 'https://hub.example.invalid.evil.example/BTLabs-EPIC/'}));
+    offAccounts = await signedUpdate(testUpdatePayload(desktop: {'version': next, 'page': 'https://hub.example.invalid.evil.example/BTLabsUK/'}));
     unsignedNewer = '{"versionName": "9.0.0", "desktop": {"version": "$next", "page": "$page"}}';
     forgedNewer = await signedUpdate(testUpdatePayload(desktop: {'version': next, 'page': page}), keys: [await testUpdateStrangerKey()]);
     // Older than [newer] (a replay): it says this version is the latest, which must not win.
@@ -76,7 +78,9 @@ void main() {
     expect(projectRepoUrl, isNotNull);
     expect(find.text('Source code'), findsOneWidget);
     expect(find.textContaining('code is on GitHub'), findsNothing);
-    expect(find.textContaining('Apache-2.0'), findsWidgets, reason: 'the licence line stays');
+    // Licences are folded (item 5): the heading and its one line.
+    expect(find.byKey(const ValueKey('about-licences-fold')), findsOneWidget);
+    expect(find.textContaining('Apache-2.0'), findsNothing);
   });
 
   // Run also with --dart-define=WFE_DIST=msstore (https://docs.btlabs.uk/developers/build/variants/).
@@ -88,7 +92,7 @@ void main() {
     } else {
       expect(find.text('Updates come from $distStore.'), findsOneWidget);
       expect(find.byKey(const ValueKey('about-update-act')), findsNothing);
-      expect(find.text('Check now'), findsNothing);
+      expect(find.text('Check'), findsNothing);
     }
   });
 
@@ -122,20 +126,28 @@ void main() {
     expect(find.text('$deskAppVersion is the latest'), findsOneWidget);
   }, skip: !inAppUpdates);
 
-  testWidgets('Community opens Telegram and epiccash.com in the browser', (tester) async {
+  testWidgets('the links open epiccash.com and the source code in the browser; no Telegram row', (tester) async {
     final (_, opened) = await pump(tester, (_) async => (404, ''));
-    await tester.tap(find.widgetWithText(EButton, 'Open').first);
-    await tester.tap(find.widgetWithText(EButton, 'Open').at(1));
+    // The phone's rows: each link row has its own Open.
+    Finder openOf(String title) => find.descendant(of: find.widgetWithText(ESetRow, title), matching: find.widgetWithText(EButton, 'Open'));
+    for (final row in [shownUrl(hostSettings.linkWebsite!), 'Source code']) {
+      await tester.ensureVisible(openOf(row));
+      await tester.pumpAndSettle();
+      await tester.tap(openOf(row));
+    }
     await tester.pumpAndSettle();
-    expect(opened, [hostSettings.linkCommunity, hostSettings.linkWebsite]);
-    expect(find.text('Telegram'), findsOneWidget);
+    expect(opened, [hostSettings.linkWebsite, projectRepoUrl]);
+    expect(find.text('Telegram'), findsNothing);
   });
 
-  testWidgets('Licences: one line per component, the tor source note, and View opens the full texts', (tester) async {
+  testWidgets('Licences: folded, then one line per component, the tor source note, and View opens the full texts', (tester) async {
     await pump(tester, (_) async => (404, ''));
     expect(find.text('Licences'), findsOneWidget);
+    expect(find.byKey(const ValueKey('about-licences')), findsNothing, reason: 'folded by default');
+    await tester.tap(find.byKey(const ValueKey('about-licences-fold')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Tor: GNU General Public License, version 3.'), findsOneWidget);
-    expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache 2.0'), findsOneWidget);
+    expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache-2.0'), findsOneWidget);
     expect(find.textContaining('Flutter and its Dart packages'), findsOneWidget);
     // The note is an asset, read after the first frame.
     for (var i = 0; i < 10; i++) {
@@ -146,6 +158,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('tor 0.4.9.14, unmodified'), findsOneWidget, reason: 'the GPL notice with the source');
     expect(find.text('Credits'), findsNothing);
+    registerTorLicence();
     await tester.ensureVisible(find.widgetWithText(EButton, 'View'));
     await tester.tap(find.widgetWithText(EButton, 'View'));
     // The licences are read from assets, in real time.
@@ -153,7 +166,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     }
-    expect(find.byType(LicensePage), findsOneWidget);
+    // The app's own dialog (polish #10), not Flutter's stock LicensePage.
+    expect(find.byType(LicenceTextsDialog), findsOneWidget);
+    expect(find.byType(LicensePage), findsNothing);
+    for (var i = 0; i < 50 && find.text('Tor').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('Tor'));
+    await tester.tap(find.text('Tor'));
+    await tester.pump();
+    // Tor's licence as written: one block, its first line where the file has it.
+    expect(find.textContaining('This file contains the license for Tor'), findsOneWidget);
   }, skip: !torBuilt);
 
   testWidgets('no manifest published: no update and no error; Check now asks again', (tester) async {
@@ -165,7 +189,7 @@ void main() {
     });
     expect(find.text('$deskAppVersion is the latest'), findsOneWidget);
     expect(find.text('Could not check'), findsNothing);
-    await tester.tap(find.widgetWithText(EButton, 'Check now'));
+    await tester.tap(find.widgetWithText(EButton, 'Check'));
     await tester.pumpAndSettle();
     expect(calls, 2);
   }, skip: !inAppUpdates);
@@ -185,7 +209,7 @@ void main() {
       updateKeyringProvider.overrideWithValue(testUpdateKeyring),
       deskOpenUrlProvider.overrideWithValue((_) async => true),
     ]);
-    await tester.tap(find.widgetWithText(EButton, 'Check now'));
+    await tester.tap(find.widgetWithText(EButton, 'Check'));
     await tester.pumpAndSettle();
     expect(find.text('$deskAppVersion is the latest'), findsOneWidget);
   }, skip: !inAppUpdates);
@@ -218,7 +242,7 @@ void main() {
     expect(find.text('Update available: $next'), findsOneWidget);
     for (final reply in [(200, olderLatest), (200, forgedNewer), (deskManifestTooLarge, ''), (404, '')]) {
       body = reply;
-      await tester.tap(find.widgetWithText(EButton, 'Check now'));
+      await tester.tap(find.widgetWithText(EButton, 'Check'));
       await tester.pumpAndSettle();
       expect(find.text('Update available: $next'), findsOneWidget, reason: 'after ${reply.$1}');
     }
@@ -233,14 +257,14 @@ void main() {
   });
 
   test('download pages: https on the project account only', () {
-    expect(isDeskUpdatePage('https://hub.example.invalid/BTLabs-EPIC/epic-wallet/releases'), isTrue);
-    expect(isDeskUpdatePage('https://HUB.example.invalid/BTLabs-EPIC/x'), isTrue);
-    expect(isDeskUpdatePage('http://hub.example.invalid/BTLabs-EPIC/x'), isFalse);
+    expect(isDeskUpdatePage('https://hub.example.invalid/BTLabsUK/epic-wallet/releases'), isTrue);
+    expect(isDeskUpdatePage('https://HUB.example.invalid/BTLabsUK/x'), isTrue);
+    expect(isDeskUpdatePage('http://hub.example.invalid/BTLabsUK/x'), isFalse);
     expect(isDeskUpdatePage('https://hub.example.invalid/someone/x'), isFalse);
     // The developer's own account is no download place any more.
     expect(isDeskUpdatePage('https://hub.example.invalid/blacktyger/wallet-for-epic/releases/latest'), isFalse);
-    expect(isDeskUpdatePage('https://hub.example.invalid/BTLabs-EPIC.evil/x'), isFalse);
-    expect(isDeskUpdatePage('https://user@hub.example.invalid/BTLabs-EPIC/x'), isFalse);
+    expect(isDeskUpdatePage('https://hub.example.invalid/BTLabsUK.evil/x'), isFalse);
+    expect(isDeskUpdatePage('https://user@hub.example.invalid/BTLabsUK/x'), isFalse);
     expect(isDeskUpdatePage('https://example.com/get'), isFalse);
   });
 
@@ -290,5 +314,6 @@ void main() {
     await secrets.write(updateStateKey, '{broken');
     expect((await run(newer)).version, next);
     expect(ManifestState.fromJson(await DeskStore(secrets).readJson(updateStateKey))?.serial, 1790000000);
+    expect(await secrets.read(updateStateUnreadableKey), '{broken');
   }, skip: inAppUpdates ? null : 'no in-app updates in this build');
 }

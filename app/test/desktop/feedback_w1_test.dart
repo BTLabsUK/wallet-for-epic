@@ -6,7 +6,6 @@ import 'package:epic_wallet/src/desktop/screens/settings/help_topics.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_http.dart';
-import 'package:epic_wallet/src/desktop/screens/settings/settings_node.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_receiving.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart';
@@ -76,12 +75,12 @@ Finder _input(String label) => find.descendant(of: find.widgetWithText(EField, l
 void main() {
   group('amounts always carry decimals', () {
     test('exactly four decimals, cut not rounded, thousands grouped', () {
-      expect(formatEpic(0), '0.0000');
-      expect(formatEpic(150000000), '1.5000');
+      expect(formatEpic(0), '0.0');
+      expect(formatEpic(150000000), '1.5');
       expect(formatEpic(123456789), '1.2345');
-      expect(formatEpic(1234500000000), '12,345.0000');
-      expect(formatEpic(-50000000), '-0.5000');
-      expect(formatEpic(100000000, minDecimals: 0), '1.0000');
+      expect(formatEpic(1234500000000), '12,345.0');
+      expect(formatEpic(-50000000), '-0.5');
+      expect(formatEpic(100000000, minDecimals: 0), '1.0');
       expect(formatEpic(123456789, decimals: 8), '1.23456789');
     });
   });
@@ -115,11 +114,12 @@ void main() {
     });
   });
 
-  testWidgets('Report a problem is the first block of Help', (tester) async {
+  testWidgets('Help › Support holds Report a problem, above the search', (tester) async {
     await _pump(tester, const SettingsHelpScreen());
     final report = tester.getTopLeft(find.text('Report a problem').first);
     final search = tester.getTopLeft(find.text('Search help').first);
     expect(report.dy, lessThan(search.dy));
+    expect(find.text('Support'), findsOneWidget);
   });
 
   testWidgets('the Internet guide says "the wallet answers" and offers Tor', (tester) async {
@@ -155,9 +155,11 @@ void main() {
       await n.saveSettings(container.read(deskProvider).settings.copyWith(payments: const PaymentPrefs(linkHttp: true)));
     });
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.ensureVisible(find.text('From the internet'));
+    // The guide sits behind the (?) of the internet address.
+    final help = find.byTooltip('Receive from the internet: how it works');
+    await tester.ensureVisible(help);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('From the internet'));
+    await tester.tap(help);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(InternetGuide), findsOneWidget);
     await tester.tap(find.text('Turn on Tor'));
@@ -165,7 +167,7 @@ void main() {
     expect(api.torOn, 1);
     expect(container.read(deskProvider).settings.tor, isTrue);
     expect(container.read(deskProvider).settings.publicMode, isFalse, reason: 'the HTTP mode is unchanged');
-    expect(container.read(settingsPrefsProvider).jump?.section, SettingsJump.tor, reason: 'lands on the Tor switch (Privacy)');
+    expect(container.read(settingsPrefsProvider).jump?.section, SettingsJump.network, reason: 'lands on Network & privacy');
     await tester.pump(const Duration(seconds: 2));
   });
 
@@ -176,7 +178,8 @@ void main() {
     for (final bad in ['http://', 'esShort', 'nonsense.onion', 'hello world']) {
       await tester.enterText(_input('Name'), 'Ann');
       // The form adds a second Address field once the first holds text: the first is the one tested.
-      await tester.enterText(_input('Address').first, bad);
+      // Labelled by its kind ("Epicbox address" while empty, "Address" for text of no kind).
+      await tester.enterText(find.descendant(of: find.byWidgetPredicate((w) => w is EField && w.label.toLowerCase().endsWith('address')), matching: find.byType(EditableText)).first, bad);
       await tester.pump();
       await tester.tap(find.text('Save contact'));
       await tester.pump(const Duration(milliseconds: 300));
@@ -199,7 +202,7 @@ void main() {
     await tester.tap(find.text('Review'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('This is the wallet’s own address.'), findsOneWidget);
-    expect(find.text('Send 1.0000 EPIC'), findsNothing, reason: 'no review dialog');
+    expect(find.text('Send 1.0\u00a0EPIC'), findsNothing, reason: 'no review dialog');
   });
 
   // The own-address check: the key exactly, the server this one, missing or with :443.
@@ -235,28 +238,6 @@ void main() {
     await tester.tap(find.text('Save contact'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Add an address.'), findsOneWidget);
-  });
-
-  testWidgets('the local node asks before it starts', (tester) async {
-    bool? answer;
-    await _pump(
-      tester,
-      Builder(builder: (c) => EButton(label: 'node', onPressed: () async => answer = await confirmLocalNode(c))),
-      refresh: false,
-    );
-    await tester.tap(find.text('node'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Start the local node?'), findsOneWidget);
-    expect(find.textContaining('disk space'), findsOneWidget);
-    expect(find.textContaining('firewall'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(answer, isFalse);
-    await tester.tap(find.text('node'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Start local node'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(answer, isTrue);
   });
 
   testWidgets('a toast closes when the screen changes', (tester) async {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'phone_sheet.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -9,6 +10,7 @@ import '../app_log.dart';
 import '../errors.dart';
 import '../feedback.dart';
 import '../l10n.dart';
+import '../last_session.dart';
 import '../network.dart';
 import '../providers.dart';
 import '../settings.dart';
@@ -18,7 +20,9 @@ import '../support_report.dart';
 import 'common.dart';
 import 'contacts_screen.dart' show LiveFieldError;
 import 'net_block.dart';
+import 'network_mode_text.dart' show blockMode, networkModeName;
 import 'settings_screen.dart' show appVersionProvider;
+import 'inline_button.dart';
 
 /// `android 14 (…)`: the OS and its version, as Dart reports them. Tests pin it.
 // A browser has no dart:io Platform: every member throws there, and the preview build runs
@@ -94,7 +98,11 @@ String describeSyncState(WidgetRef ref) {
 
 /// "Send feedback": a message, an optional email, and the diagnostic log unless turned off.
 class FeedbackScreen extends ConsumerStatefulWidget {
-  const FeedbackScreen({super.key});
+  const FeedbackScreen({super.key, this.lastSession});
+
+  /// The last session that froze or crashed (the notice's Send): its kept log goes instead of
+  /// this session's, and the message starts with what happened.
+  final LastSessionLog? lastSession;
 
   @override
   ConsumerState<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -104,12 +112,27 @@ enum _Destination { device, share }
 
 class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   final _message = TextEditingController();
+  bool _prefilled = false;
   final _email = TextEditingController();
   bool _attachLogs = true;
   bool _busy = false;
   String? _messageError;
   String? _emailError;
   String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Opened from the last-session notice: the description starts with what happened.
+    if (_prefilled) return;
+    _prefilled = true;
+    final l = context.l10n;
+    _message.text = switch (widget.lastSession?.end) {
+      null => '',
+      LastSessionEnd.froze => l.deskLastSessionReportFroze,
+      LastSessionEnd.closed => l.deskLastSessionReportClosed,
+    };
+  }
 
   @override
   void dispose() {
@@ -146,10 +169,17 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   /// The report as it would leave now.
   Future<SupportReport> _report() async {
     final details = await _details();
+    // LEPIC's log ring, redacted at the source; the log's tail where there is none (the web).
+    List<LogRingFile>? ring;
     String? log;
-    if (_attachLogs) {
+    final last = widget.lastSession;
+    if (_attachLogs && last != null) {
+      ring = last.ring;
+      if (ring == null) log = last.log ?? '';
+    } else if (_attachLogs) {
       try {
-        log = await ref.read(feedbackLogProvider).tail(feedbackLogBytes);
+        ring = await ref.read(feedbackRingProvider)();
+        if (ring == null) log = await ref.read(feedbackLogProvider).tail(feedbackLogBytes);
       } catch (error) {
         log = 'The log could not be read: $error\n';
       }
@@ -158,9 +188,11 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       message: _message.text,
       email: _email.text,
       details: details,
+      ring: ring,
       log: log,
       at: ref.read(clockProvider)(),
       context: ref.read(feedbackCleanContextProvider),
+      lastSession: widget.lastSession,
     );
   }
 
@@ -248,7 +280,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     var destination = _Destination.device;
     // The choice comes first, so the button only spins while the file is handed over.
     if (outlet.canShare) {
-      final chosen = await showModalBottomSheet<_Destination>(
+      final chosen = await showPhoneSheet<_Destination>(
         context: context,
         showDragHandle: true,
         builder: (context) {
@@ -358,7 +390,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               error: _messageError == null
                   ? null
                   : LiveFieldError(_messageError!),
-              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
@@ -372,28 +403,36 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
             decoration: InputDecoration(
               labelText: l.feedbackEmailLabel,
               error: _emailError == null ? null : LiveFieldError(_emailError!),
-              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l.feedbackAttachLogs),
-            subtitle: Text(l.feedbackAttachLogsHint),
+            subtitle: Text(
+              widget.lastSession == null
+                  ? l.feedbackAttachLogsHint
+                  : '${l.feedbackAttachLogsHint} ${l.deskLastSessionAttached}',
+            ),
             value: _attachLogs,
             onChanged: (on) => setState(() => _attachLogs = on),
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: InlineTextButton(
               icon: const Icon(Icons.visibility_outlined),
-              label: Text(l.feedbackPreviewButton),
               onPressed: _busy ? null : _preview,
+              child: Text(l.feedbackPreviewButton),
             ),
           ),
           const SizedBox(height: 8),
           if (_error != null) ErrorText(_error!),
-          if (url != null) NetBlockNote(block) else Text(l.feedbackFileExplanation, style: theme.textTheme.bodyMedium),
+          if (url != null)
+            NetBlockNote(
+              block,
+              line: blockMode(block) != null ? l.reportOffMode(networkModeName(l, blockMode(block)!)) : null,
+            )
+          else Text(l.feedbackFileExplanation, style: theme.textTheme.bodyMedium),
         ],
       ),
     );
@@ -449,7 +488,11 @@ class _FeedbackPreviewScreenState extends State<FeedbackPreviewScreen> {
 const Key feedbackPreviewListKey = ValueKey('feedback-preview-list');
 
 
-/// Opens [FeedbackScreen].
-Future<void> openFeedback(BuildContext context) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const FeedbackScreen()));
+/// Opens [FeedbackScreen]; with [lastSession], for the kept log of a session that froze or
+/// crashed.
+Future<void> openFeedback(BuildContext context, {LastSessionLog? lastSession}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FeedbackScreen(lastSession: lastSession),
+      ),
+    );

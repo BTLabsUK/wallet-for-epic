@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'phone_sheet.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,16 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../amount.dart';
 import '../l10n.dart';
-import '../network_gate.dart';
 import '../providers.dart';
 import '../settings.dart';
 import '../wallet_service.dart';
+import 'tip.dart';
 import 'common.dart';
-import 'home_status.dart' show StatusIcons;
-import 'net_block.dart' show watchNetBlock;
+import 'home_status.dart' show StatusIcons, statusEntries;
+import '../levels/level_features.dart' show BalancePresentation;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
 import 'status.dart';
 import 'theme/protocol.dart';
-import 'theme/brand.dart' show BrandVariant, BrandWordmark;
 import 'theme/tokens.dart';
 
 /// The key of Wallet's balance area: the figure, the fiat row and the pending line, for tests.
@@ -32,9 +33,6 @@ const Key fiatValueKey = ValueKey('balance-fiat');
 
 /// The key of the "Available to spend" caption above the figure, for tests.
 const Key balanceCaptionKey = ValueKey('balance-caption');
-
-/// The key of the pending line under the fiat row, for tests.
-const Key pendingLineKey = ValueKey('pending-line');
 
 /// The key of the balance header under Send's and Receive's app bar, for tests.
 const Key balanceHeaderKey = ValueKey('balance-header');
@@ -100,56 +98,11 @@ bool paymentLanded(WalletSummary? before, WalletSummary? after) {
       incoming(after) < incoming(before);
 }
 
-/// The two kinds of balance the pending line names: coins a send holds until it completes,
-/// and coins on their way in (in a block and confirming, mining rewards maturing).
-enum PendingKind { onHold, comingIn }
-
-/// One item of the pending line: what it is, its glyph and its words. [kind] is null for the
-/// calm line ("All confirmed", "Nothing here yet").
-typedef PendingItem = ({PendingKind? kind, IconData icon, String text});
-
 /// The money on its way in: in a block and confirming, and mining rewards. Outputs not on
 /// chain yet ([WalletSummary.awaitingFinalization]) are left out: anyone can offer a payment
 /// and never finish it, so it is not money until it is in a block. The ? lists them apart.
 BigInt comingIn(WalletSummary summary) =>
     summary.awaitingConfirmation + summary.immature;
-
-/// The pending line's items for [summary], at most two: what a send holds ("10 on hold") and
-/// what is on its way in ("+7.49 coming in"). With neither, "All confirmed", or "Nothing here
-/// yet" when the wallet has had no payments ([empty]). The ? beside the balance still splits
-/// each one up.
-List<PendingItem> pendingItems(
-  AppLocalizations l,
-  WalletSummary summary, {
-  required bool hidden,
-  required bool empty,
-}) {
-  String amount(BigInt v) =>
-      hidden ? hiddenAmount : localDigits(l, displayEpic(v));
-  final incoming = comingIn(summary);
-  final items = <PendingItem>[
-    if (summary.locked > BigInt.zero)
-      (
-        kind: PendingKind.onHold,
-        icon: Icons.lock_outline,
-        text: l.balanceLineOnHold(amount(summary.locked)),
-      ),
-    if (incoming > BigInt.zero)
-      (
-        kind: PendingKind.comingIn,
-        icon: Icons.south_west,
-        text: l.balanceLineComingIn(amount(incoming)),
-      ),
-  ];
-  if (items.isNotEmpty) return items;
-  return [
-    (
-      kind: null,
-      icon: Icons.check,
-      text: empty ? l.balanceLineNothingYet : l.balanceLineAllConfirmed,
-    ),
-  ];
-}
 
 /// One token of the balance header's detail line: a small glyph and an amount, and what a
 /// screen reader says for it.
@@ -218,8 +171,8 @@ class WalletBalance extends ConsumerWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final data = ref.watch(homeProvider).value;
     final summary = data?.summary;
-    // Offline keeps the last known balance and marks it so on the caption.
-    final offline = watchNetBlock(context, ref) == NetBlock.offline;
+    // Kill switch keeps the last known balance and marks it so on the caption.
+    final lastKnown = ref.watch(balanceLastKnownProvider);
     final display = amountDisplay(ref);
     final hidden = display.hidden;
     final fiat = summary == null
@@ -238,10 +191,14 @@ class WalletBalance extends ConsumerWidget {
       statusTarget,
       _lineHeight(fiatStyle, scaler, context),
     );
+    final features = ref.watch(levelFeaturesProvider);
+    // Level 1: no caption, no icons (they are in the bar), no eye (Hide amounts is in
+    // Settings › Appearance); the fiat value and one quiet line stand for the tiles.
+    final quiet = features.balanceTiles == BalancePresentation.quietLine;
     // The tooltip opens above the eye, over the figure's own row, not over the tiles below.
-    final eye = Tooltip(
-      message: hidden ? l.homeShowBalances : l.homeHideBalances,
-      preferBelow: false,
+    final eye = Tip(
+      hidden ? l.homeShowBalances : l.homeHideBalances,
+      above: true,
       child: IconButton(
         iconSize: statusGlyph,
         color: t.dim,
@@ -271,15 +228,16 @@ class WalletBalance extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // The caption says what the figure is, as the desktop's Overview does.
+            if (!quiet)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: statusInset),
               child: SizedBox(
                 height: _lineHeight(captionStyle, scaler, context),
                 child: Text(
-                  offline
+                  lastKnown
                       ? l.settingsStateJoin(
                           l.homeAvailableToSpend,
-                          l.advModeOffline,
+                          l.lastKnownCaption.toLowerCase(),
                         )
                       : l.homeAvailableToSpend,
                   key: balanceCaptionKey,
@@ -305,14 +263,28 @@ class WalletBalance extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 2),
+            if (quiet)
+              _QuietLines(summary: summary, fiat: fiat, fiatStyle: fiatStyle, captionStyle: captionStyle)
+            else
             // The statuses show before the first balance too: they say why it is not here.
             // The fiat value takes what the icons leave and shrinks rather than wraps, so an
             // icon coming or going (Tor on, the onion published) moves nothing else.
             SizedBox(
               height: rowHeight,
-              child: Row(
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
                 children: [
-                  const StatusIcons(key: walletStatusesKey),
+                  // The mode mark and four icons are 350 dp wide with a long mode name: on a
+                  // 360 dp phone the strip shrinks a little rather than wrap or overflow. It
+                  // keeps its natural width otherwise.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - (summary != null ? statusTarget : 0))),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: const StatusIcons(key: walletStatusesKey),
+                    ),
+                  ),
                   Expanded(
                     child: fiat == null
                         ? const SizedBox.shrink()
@@ -334,8 +306,9 @@ class WalletBalance extends ConsumerWidget {
                             ),
                           ),
                   ),
-                  if (summary != null) eye,
+                  if (summary != null && features.hideBalancesInHero) eye,
                 ],
+                ),
               ),
             ),
           ],
@@ -344,6 +317,67 @@ class WalletBalance extends ConsumerWidget {
     );
   }
 }
+
+/// Level 1's lines under the figure: the fiat value, then one quiet line of what is coming
+/// in and what a send holds ("+12.5000 arriving · 25.0000 on hold"), each a fixed height so
+/// nothing moves when amounts change.
+class _QuietLines extends ConsumerWidget {
+  const _QuietLines({required this.summary, required this.fiat, required this.fiatStyle, required this.captionStyle});
+
+  final WalletSummary? summary;
+  final String? fiat;
+  final TextStyle fiatStyle;
+  final TextStyle captionStyle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final scaler = MediaQuery.textScalerOf(context);
+    final summary = this.summary;
+    final hidden = amountDisplay(ref).hidden;
+    String amount(BigInt v) => hidden ? hiddenAmount : localDigits(l, displayEpic(v));
+    final parts = summary == null
+        ? const <String>[]
+        : [
+            if (comingIn(summary) > BigInt.zero) l.lvShellQuietArriving(amount(comingIn(summary))),
+            if (summary.locked > BigInt.zero) l.lvShellQuietOnHold(amount(summary.locked)),
+          ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: statusInset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: _lineHeight(fiatStyle, scaler, context),
+            child: fiat == null
+                ? null
+                : FittedBox(
+                    key: fiatValueKey,
+                    fit: BoxFit.scaleDown,
+                    child: Text(fiat!, maxLines: 1, style: fiatStyle),
+                  ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: _lineHeight(captionStyle, scaler, context),
+            child: parts.isEmpty
+                ? null
+                : FittedBox(
+                    key: quietLineKey,
+                    fit: BoxFit.scaleDown,
+                    child: Text(parts.reduce(l.settingsStateJoin), maxLines: 1, style: captionStyle),
+                  ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// The key of level 1's quiet line under the figure, for tests.
+const Key quietLineKey = ValueKey('balance-quiet-line');
 
 /// The height of one line of [style] at [scaler].
 double _lineHeight(TextStyle style, TextScaler scaler, BuildContext context) {
@@ -394,7 +428,7 @@ class _Figure extends StatelessWidget {
     final t = context.tokens;
     final theme = Theme.of(context);
     final direction = Directionality.of(context);
-    final text = hidden ? hiddenAmount : localDigits(l, displayEpic(spendable));
+    final text = hidden ? hiddenAmount : localDigits(l, surfaceEpic(spendable, AmountSurface.hero));
     TextStyle figure(double size) =>
         (theme.textTheme.displaySmall ?? const TextStyle()).copyWith(
           fontFamily: t.headFamily,
@@ -422,18 +456,20 @@ class _Figure extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final unitWidth =
-              8 + _textWidth('EPIC', unitStyle, unitScaler, direction);
-          bool fits(double size, {bool unit = true}) =>
+              8 + _textWidth(epicUnit, unitStyle, unitScaler, direction);
+          // [both] counts the unit's width twice: once beside the figure, once as the
+          // empty box that balances it on the other side.
+          bool fits(double size, {bool unit = true, bool both = false}) =>
               _textWidth(text, figure(size), TextScaler.noScaling, direction) +
-                  (unit ? unitWidth : 0) <=
+                  (unit ? unitWidth : 0) * (both ? 2 : 1) <=
               constraints.maxWidth;
           // The widths grow with the size, so a binary search over whole sizes finds it.
-          double best({required bool unit}) {
-            if (fits(figureSize, unit: unit)) return figureSize;
+          double best({required bool unit, bool both = false}) {
+            if (fits(figureSize, unit: unit, both: both)) return figureSize;
             var low = figureMinSize, high = figureSize;
             while (high - low > 1) {
               final mid = ((low + high) / 2).floorToDouble();
-              if (fits(mid, unit: unit)) {
+              if (fits(mid, unit: unit, both: both)) {
                 low = mid;
               } else {
                 high = mid;
@@ -448,8 +484,13 @@ class _Figure extends StatelessWidget {
           final atMin = _textWidth(text, figure(figureMinSize), TextScaler.noScaling, direction) + unitWidth;
           final showUnit = fits(figureMinSize) || figureMinSize * constraints.maxWidth / atMin >= figureFloorSize;
           if (!showUnit) size = best(unit: false);
-          // The figure and its unit are centred as one; the figure's Flexible is loose, so
-          // the row's free space falls on both sides.
+          // The figure is centred on the screen, its unit beside it: an empty box of the
+          // unit's width on the other side keeps the figure off-centre by nothing. A long
+          // figure takes a smaller size to stay centred; only when even the least size is too
+          // wide for both does the row centre the two as one.
+          final balancedSize = best(unit: true, both: true);
+          final balanced = showUnit && fits(balancedSize, both: true);
+          if (balanced) size = balancedSize;
           return BalanceTap(
             summary: summary,
             hidden: hidden,
@@ -457,6 +498,7 @@ class _Figure extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (balanced) SizedBox(width: unitWidth),
               // Only an extreme width needs less than the least size: then it scales down
               // rather than wraps or clips.
               Flexible(
@@ -477,7 +519,7 @@ class _Figure extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 8, top: 7),
                   child: Text(
-                    'EPIC',
+                    epicUnit,
                     key: balanceUnitKey,
                     maxLines: 1,
                     textScaler: unitScaler,
@@ -493,79 +535,28 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// The pending line under Wallet's figure: [items] (at most two) on one centred line of fixed
-/// height, each a small glyph and its words in the body face at 13, dim; the calm item ("All
-/// confirmed") fainter. It never scrolls: when the items are wider than the line, as at large
-/// text on a small phone, they shrink to fit. Screen readers hear them once, in order.
-class PendingLine extends StatelessWidget {
-  const PendingLine({super.key, required this.items});
-
-  final List<PendingItem> items;
-
-  /// Glyph (at the text scale, like its words), the gap after it, and the space between two
-  /// items.
-  static const double _glyph = 13, _gap = 5, _between = 16;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final scaler = MediaQuery.textScalerOf(context);
-    final style = TextStyle(
-      fontSize: 13,
-      color: t.dim,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final calm = style.copyWith(color: t.faint);
-    final height = math.max(20.0, _lineHeight(style, scaler, context) + 4);
-    return Semantics(
-      container: true,
-      label: items.map((i) => i.text).join('\n'),
-      excludeSemantics: true,
-      child: SizedBox(
-        key: pendingLineKey,
-        height: height,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (n, i) in items.indexed) ...[
-                  if (n > 0) const SizedBox(width: _between),
-                  Icon(
-                    i.icon,
-                    size: scaler.scale(_glyph),
-                    color: i.kind == null ? t.faint : t.dim,
-                  ),
-                  const SizedBox(width: _gap),
-                  Text(
-                    i.text,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: i.kind == null ? calm : style,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The balance header at the top of Send and Receive, under the app bar, [statusTarget]
-/// high: at its start the spendable figure at a fixed [titleFigureSize] with a small gold
-/// EPIC, and under it the detail line ([pendingTokens]); at its end the status icons
-/// ([StatusIcons]), the same row as under Wallet's figure. The figure never shrinks and
-/// nothing wraps: the detail line collapses into a count ("3 pending") when it does not fit,
-/// and a tap anywhere on the figure opens the balance sheet with every amount in full.
-class BalanceHeader extends StatelessWidget {
+/// high: at its start the spendable figure at [titleFigureSize] with a small gold EPIC, and
+/// under it the detail line (the [pendingTokens], or their count when they do not fit); at its
+/// end the status icons ([StatusIcons]), the same row as under Wallet's figure. A balance is
+/// never clipped: on a narrow row the detail line goes under the icons first, then
+/// the figure takes the whole width and the icons a second row, and only then the figure
+/// shrinks, to [titleFigureFloor] at the least. A tap anywhere on the figure opens the
+/// balance sheet with every amount in full.
+class BalanceHeader extends ConsumerWidget {
   const BalanceHeader({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final l = context.l10n;
+    final summary = ref.watch(homeProvider).value?.summary;
+    final hidden = amountDisplay(ref).hidden;
+    // The icons are [statusTarget] wide each: their row's width without laying it out.
+    final iconsWidth = statusEntries(context, ref, bar: true).entries.length * statusTarget;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final icons = StatusIcons(key: barStatusesKey, bar: true);
     return Container(
       key: balanceHeaderKey,
       decoration: BoxDecoration(
@@ -576,12 +567,107 @@ class BalanceHeader extends StatelessWidget {
         child: Padding(
           // The figure starts at the text gutter; the last icon's target reaches the edge.
           padding: const EdgeInsetsDirectional.only(start: 16),
-          child: Row(
-            children: [
-              const Expanded(child: _FigureTitle()),
-              const SizedBox(width: 4),
-              StatusIcons(key: barStatusesKey, bar: true),
-            ],
+          child: LayoutBuilder(
+            builder: (context, box) {
+              if (summary == null) {
+                return Row(children: [const Spacer(), icons]);
+              }
+              final tokens = pendingTokens(l, summary, hidden: hidden);
+              final text = hidden ? hiddenAmount : localDigits(l, surfaceEpic(summary.spendable, AmountSurface.hero));
+              final full = box.maxWidth;
+              final beside = full - 4 - iconsWidth;
+              double figureWidth(double size, {bool unit = true}) =>
+                  _spanWidth(_figureSpan(text, t, size, unit: unit), scaler, direction);
+              final detailWidth = _tokensWidth(context, tokens, scaler, direction);
+              final figureBeside = figureWidth(titleFigureSize) <= beside;
+              final detailBeside = tokens.isEmpty || detailWidth <= beside;
+              final label = [
+                _spendableLabel(l, summary.spendable, hidden),
+                for (final item in tokens) item.label,
+              ].join('\n');
+              Widget figure(double size, {bool unit = true}) => BalanceTap(
+                summary: summary,
+                hidden: hidden,
+                label: label,
+                child: _FigureText(text: text, size: size, unit: unit),
+              );
+              Widget detail() => ExcludeSemantics(
+                child: BalanceTap(
+                  summary: summary,
+                  hidden: hidden,
+                  child: _DetailLine(tokens: tokens),
+                ),
+              );
+              if (figureBeside && detailBeside) {
+                // The figure over its detail line, the icons beside them.
+                return Row(
+                  children: [
+                    Expanded(
+                      child: BalanceTap(
+                        summary: summary,
+                        hidden: hidden,
+                        label: label,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _FigureText(text: text, size: titleFigureSize),
+                            if (tokens.isNotEmpty) _DetailLine(tokens: tokens),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    icons,
+                  ],
+                );
+              }
+              if (figureBeside) {
+                // (1) The detail line on its own, under the icons.
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [Expanded(child: figure(titleFigureSize)), const SizedBox(width: 4), icons]),
+                    detail(),
+                  ],
+                );
+              }
+              // (2) The figure takes the whole width, the icons a second row; (3) only then it
+              // shrinks, never under the floor: past that the unit goes (the semantics still
+              // say EPIC), as Wallet's figure does, and only an extreme width scales it down.
+              // On its own row the figure keeps the end gutter too, so its unit never runs to
+              // the edge.
+              final room = full - _headerEndGutter;
+              var size = titleFigureSize;
+              while (size > titleFigureFloor && figureWidth(size) > room) {
+                size -= 1;
+              }
+              final unit = figureWidth(size) <= room;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: _headerEndGutter),
+                    child: figure(size, unit: unit),
+                  ),
+                  // The detail line beside the icons where it fits, else under them.
+                  if (tokens.isEmpty || detailBeside)
+                    Row(
+                      children: [
+                        Expanded(child: tokens.isEmpty ? const SizedBox.shrink() : detail()),
+                        const SizedBox(width: 4),
+                        icons,
+                      ],
+                    )
+                  else ...[
+                    Row(children: [const Spacer(), icons]),
+                    detail(),
+                  ],
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -589,134 +675,149 @@ class BalanceHeader extends StatelessWidget {
   }
 }
 
-/// The spendable figure ([displayEpic]) in the balance header: [titleFigureSize] in the
-/// heading face with tabular figures and a small gold EPIC after it, never any smaller.
-/// Under it, while anything is locked, coming in or not on chain, the detail line at
-/// [titleDetailSize]: the [pendingTokens] as glyph and amount, or, when they would not fit
-/// the width, the count of them ([AppLocalizations.pendingCount]) with a chevron. A tap
-/// opens the balance sheet; a screen reader hears the exact amount and every detail.
-class _FigureTitle extends ConsumerWidget {
-  const _FigureTitle();
+/// The least size the header's figure shrinks to.
+const double titleFigureFloor = 14;
+
+/// The text gutter at the header's end, kept by a figure on its own row (the start one is
+/// the header's padding).
+const double _headerEndGutter = 16;
+
+/// The header's figure as one span: the amount at [size] in the heading face with tabular
+/// figures, then a small gold EPIC.
+TextSpan _figureSpan(String text, WalletTokens t, double size, {bool unit = true}) => TextSpan(
+  style: TextStyle(
+    fontFamily: t.headFamily,
+    fontWeight: FontWeight.w600,
+    fontSize: size,
+    height: 1.2,
+    color: t.text,
+    letterSpacing: -0.01 * size,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  ),
+  children: [
+    TextSpan(text: text),
+    TextSpan(
+      text: '\u2002$epicUnit',
+      style: TextStyle(
+        fontSize: 11,
+        letterSpacing: 0.12 * 11,
+        color: t.accentText,
+      ),
+    ),
+  ],
+);
+
+/// The width of [span] at [scaler], on one line.
+double _spanWidth(InlineSpan span, TextScaler scaler, TextDirection direction) {
+  final painter = TextPainter(
+    text: span,
+    textDirection: direction,
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// The detail line's style.
+TextStyle _detailStyle(WalletTokens t) => TextStyle(
+  fontSize: titleDetailSize,
+  height: 1.2,
+  color: t.dim,
+  fontWeight: FontWeight.w400,
+  letterSpacing: 0,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
+
+/// The glyph before each detail amount, the gap after it, and the dot between two tokens.
+const double _detailGlyph = 12, _detailGap = 3;
+
+/// The width of [tokens] laid out on one line, as [_DetailLine] draws them.
+double _tokensWidth(BuildContext context, List<PendingToken> tokens, TextScaler scaler, TextDirection direction) {
+  final style = _detailStyle(context.tokens);
+  var width = 0.0;
+  for (final (n, item) in tokens.indexed) {
+    if (n > 0) width += _textWidth(metaSeparator, style, scaler, direction);
+    width += scaler.scale(_detailGlyph) + _detailGap + _textWidth(item.amount, style, scaler, direction);
+  }
+  return width;
+}
+
+/// The spendable figure ([displayEpic]) in the balance header at [size], never wrapped.
+class _FigureText extends StatelessWidget {
+  const _FigureText({required this.text, required this.size, this.unit = true});
+
+  final String text;
+  final double size;
+  final bool unit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(homeProvider).value;
-    final summary = data?.summary;
-    if (summary == null) return const SizedBox.shrink();
-    final l = context.l10n;
-    final t = context.tokens;
-    final hidden = amountDisplay(ref).hidden;
-    final tokens = pendingTokens(l, summary, hidden: hidden);
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final figureStyle = TextStyle(
-      fontFamily: t.headFamily,
-      fontWeight: FontWeight.w600,
-      fontSize: titleFigureSize,
-      height: 1.2,
-      color: t.text,
-      letterSpacing: -0.01 * titleFigureSize,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final figure = Text.rich(
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text.rich(
+      _figureSpan(text, context.tokens, size, unit: unit),
       key: titleFigureKey,
-      TextSpan(
-        children: [
-          TextSpan(
-            text: hidden
-                ? hiddenAmount
-                : localDigits(l, displayEpic(summary.spendable)),
-          ),
-          const WidgetSpan(child: SizedBox(width: 6)),
-          TextSpan(
-            text: 'EPIC',
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 0.12 * 11,
-              color: t.accentText,
-            ),
-          ),
-        ],
-      ),
       maxLines: 1,
       softWrap: false,
-      overflow: TextOverflow.clip,
-      style: figureStyle,
-    );
-    final detailStyle = TextStyle(
-      fontSize: titleDetailSize,
-      height: 1.2,
-      color: t.dim,
-      fontWeight: FontWeight.w400,
-      letterSpacing: 0,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    // The glyph before each amount, the gap after it, and the dot between two tokens.
-    const glyph = 12.0, gap = 3.0, dot = ' · ';
+    ),
+  );
+}
+
+/// The header's detail line: the [tokens] as glyph and amount, or, when they would not fit
+/// the width, the count of them ([AppLocalizations.pendingCount]) with a chevron.
+class _DetailLine extends StatelessWidget {
+  const _DetailLine({required this.tokens});
+
+  final List<PendingToken> tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final detailStyle = _detailStyle(t);
     Widget token(PendingToken item) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(item.icon, size: scaler.scale(glyph), color: t.dim),
-        const SizedBox(width: gap),
+        Icon(item.icon, size: scaler.scale(_detailGlyph), color: t.dim),
+        const SizedBox(width: _detailGap),
         Text(item.amount, maxLines: 1, softWrap: false, style: detailStyle),
       ],
     );
-    return BalanceTap(
-      summary: summary,
-      hidden: hidden,
-      label: [
-        _spendableLabel(l, summary.spendable, hidden),
-        for (final item in tokens) item.label,
-      ].join('\n'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          figure,
-          if (tokens.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                var width = 0.0;
-                for (final (n, item) in tokens.indexed) {
-                  if (n > 0) {
-                    width += _textWidth(dot, detailStyle, scaler, direction);
-                  }
-                  width += scaler.scale(glyph) +
-                      gap +
-                      _textWidth(item.amount, detailStyle, scaler, direction);
-                }
-                final fits = width <= constraints.maxWidth;
-                return Row(
-                  key: titlePendingKey,
-                  mainAxisSize: MainAxisSize.min,
-                  children: fits
-                      ? [
-                          for (final (n, item) in tokens.indexed) ...[
-                            if (n > 0) Text(dot, style: detailStyle),
-                            token(item),
-                          ],
-                        ]
-                      : [
-                          Flexible(
-                            child: Text(
-                              l.pendingCount(tokens.length),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: detailStyle,
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            size: scaler.scale(14),
-                            color: t.dim,
-                          ),
-                        ],
-                );
-              },
-            ),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fits = _tokensWidth(context, tokens, scaler, direction) <= constraints.maxWidth;
+        return Row(
+          key: titlePendingKey,
+          mainAxisSize: MainAxisSize.min,
+          children: fits
+              ? [
+                  for (final (n, item) in tokens.indexed) ...[
+                    if (n > 0) Text(metaSeparator, style: detailStyle),
+                    token(item),
+                  ],
+                ]
+              : [
+                  Flexible(
+                    child: Text(
+                      l.pendingCount(tokens.length),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: detailStyle,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    size: scaler.scale(14),
+                    color: t.dim,
+                  ),
+                ],
+        );
+      },
     );
   }
 }
@@ -772,7 +873,7 @@ Future<void> showBalanceSheet(
   BuildContext context, {
   required WalletSummary summary,
   required bool hidden,
-}) => showModalBottomSheet<void>(
+}) => showPhoneSheet<void>(
   context: context,
   showDragHandle: true,
   useSafeArea: true,
@@ -976,6 +1077,7 @@ class _BalanceHelpState extends State<BalanceHelp> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return IconButton(
+      tooltip: l.balanceHelpLabel,
       icon: Icon(
         Icons.help_outline,
         size: 20,
@@ -991,34 +1093,14 @@ class _BalanceHelpState extends State<BalanceHelp> {
   }
 }
 
-/// Wallet's app bar title: the mark's name, or in the web demo its Test coins pill ([trailing]),
-/// which takes the name's place; the mark before the title still names the app. It names no
-/// network: a test network says so in the node status's tooltip.
+/// Wallet's app bar title: nothing but, in the web demo, its Test coins pill ([trailing]); the
+/// mark before it is the logo and names the app to a screen reader. It names no network: a test
+/// network says so in the node status's tooltip.
 class ShellTitle extends StatelessWidget {
   const ShellTitle({super.key, this.trailing});
 
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    final trailing = this.trailing;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child:
-              trailing ??
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: BrandWordmark(
-                  variant: BrandVariant.mobile,
-                  size: 17,
-                  label: context.l10n.shellTitle,
-                ),
-              ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => trailing ?? const SizedBox.shrink();
 }

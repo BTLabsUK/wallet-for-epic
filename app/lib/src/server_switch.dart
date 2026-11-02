@@ -2,10 +2,8 @@
 /// Switching the node or the epicbox relay of the open wallet without locking it.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'l10n.dart';
 import 'log.dart';
 import 'network.dart';
 import 'providers.dart';
@@ -43,11 +41,13 @@ Future<bool> switchServersLive(
     epicboxDomain: relay.host,
     epicboxPort: relay.port,
     walletId: opened.walletId,
+    offline: opened.offline,
   );
   final relayChanged =
       next.epicboxDomain != opened.epicboxDomain ||
       next.epicboxPort != opened.epicboxPort;
-  await session.setServers(config: next);
+  // A scan running goes on after the switch, which cancels it.
+  await container.read(scanProvider.notifier).duringSwitch(() => session.setServers(config: next));
   // Both servers move to the top of their lists: the first entry is the one in use.
   await notifier.save(choice.preset, nodeUrl, relay: relay);
   logInfo(
@@ -71,37 +71,6 @@ Future<bool> switchServersLive(
   return true;
 }
 
-/// Asks before the relay changes from [from] to [to], saying the epicbox address changes to
-/// the new domain. True to go on; always true when the relay stays.
-Future<bool> confirmRelaySwitch(
-  BuildContext context, {
-  required EpicboxRelay from,
-  required EpicboxRelay to,
-}) async {
-  if (from == to) return true;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      final l = context.l10n;
-      return AlertDialog(
-        title: Text(l.serverSwitchRelayTitle),
-        content: Text(l.serverSwitchRelayBody(to.label)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.serverSwitchRelayConfirm),
-          ),
-        ],
-      );
-    },
-  );
-  return confirmed == true;
-}
-
 /// Moves the open wallet onto [nodeUrl] for this session only (node failover,
 /// `node_failover_phone.dart`): nothing is saved and the lists stay as they are, so the next
 /// start opens on the chosen node. The relay stays. False when no wallet is open or it was
@@ -117,8 +86,9 @@ Future<bool> switchNodeForSession(Ref ref, String nodeUrl) async {
     epicboxDomain: opened.epicboxDomain,
     epicboxPort: opened.epicboxPort,
     walletId: opened.walletId,
+    offline: opened.offline,
   );
-  await session.setServers(config: next);
+  await ref.read(scanProvider.notifier).duringSwitch(() => session.setServers(config: next));
   if (!ref.mounted || ref.read(sessionProvider) != session) return false;
   logInfo('network', 'node failover: ${Uri.tryParse(nodeUrl)?.host ?? '?'} for this session');
   ref.read(walletConfigProvider.notifier).select(next);

@@ -3,6 +3,7 @@
 /// the other network, a transaction file's text, a pairing link. Shaped like [InfoSheet].
 library;
 
+import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +32,7 @@ Future<bool> showScanResultSheet(
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final l = context.l10n;
-  final result = await showModalBottomSheet<_SheetResult>(
+  final result = await showPhoneSheet<_SheetResult>(
     context: context,
     showDragHandle: true,
     builder: (_) => ScanResultSheet(
@@ -139,10 +140,7 @@ class ScanResultSheet extends StatelessWidget {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: t.field,
-                    borderRadius: BorderRadius.circular(t.radiusSmall),
-                  ),
+                  decoration: t.well,
                   child: Text(
                     shown,
                     maxLines: 3,
@@ -191,4 +189,17 @@ class ScanResultSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A scanned or pasted recovery phrase: one line that it is one and stays private, and OK.
+/// The words are never shown, copied or kept.
+Future<void> showRecoveryPhraseFound(BuildContext context, {required bool pasted}) async {
+  final l = context.l10n;
+  await showScanResultSheet(
+    context,
+    icon: Icons.key_outlined,
+    title: l.restorePhraseLabel,
+    text: pasted ? l.scanPhraseFoundPasted : l.scanPhraseFoundQr,
+    primary: l.commonOk,
+  );
 }

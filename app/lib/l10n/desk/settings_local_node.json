@@ -184,11 +184,11 @@
   "@deskSetLnodeNoProgress": {
     "description": "Local node panel: notice title when the sync stalled."
   },
-  "deskSetLnodeNoProgressText": "Restart, or check the node log.",
+  "deskSetLnodeNoProgressText": "Start the node again, or check the node log.",
   "@deskSetLnodeNoProgressText": {
-    "description": "Local node panel: notice text when the sync stalled."
+    "description": "Stalled local node notice: one verb with the header's Start button."
   },
-  "deskSetLnodePortInUse": "Port {port} is used by another program.",
+  "deskSetLnodePortInUse": "Port {port} is in use by another program.",
   "@deskSetLnodePortInUse": {
     "description": "Local node panel: notice title when the node cannot open its port.",
     "placeholders": {
@@ -413,7 +413,7 @@
       }
     }
   },
-  "deskSetLndAskNote": "Asked once. The node and the choice can be changed under Settings › Node › While syncing.",
+  "deskSetLndAskNote": "Asked once. The node and the choice can be changed under Settings › Node › While syncing.",
   "@deskSetLndAskNote": {
     "description": "Fallback question dialog: small note. \"Settings › Node › While syncing\" is a menu path."
   },
@@ -480,7 +480,7 @@
       }
     }
   },
-  "deskSetLndTypeToConfirm": "Type {word} to confirm.",
+  "deskSetLndTypeToConfirm": "Type “{word}” to confirm",
   "@deskSetLndTypeToConfirm": {
     "description": "Delete chain data dialog: asks to type a word, which is shown in monospace in place of {word}. The word itself is always the English \"delete\" and is not translated.",
     "placeholders": {
@@ -533,10 +533,6 @@
   "deskSetLndLooking": "Looking…",
   "@deskSetLndLooking": {
     "description": "Reuse chain data dialog: shown while folders are searched."
-  },
-  "deskSetLndUseIt": "Use it",
-  "@deskSetLndUseIt": {
-    "description": "Reuse chain data dialog: choice title for using a found folder."
   },
   "deskSetLndLastWritten": "last written {date}",
   "@deskSetLndLastWritten": {

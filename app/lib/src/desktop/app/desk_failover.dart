@@ -32,7 +32,7 @@ import '../screens/settings/prefs.dart' show settingsPrefsProvider;
 export '../../node_failover.dart' show NodeFailover;
 
 /// How often a move held back (Tor starting, nothing working) is tried again while the node
-/// stays down.
+/// stays down; with nothing working, longer each time ([failoverRetryAfter]).
 Duration get deskFailoverRetry => appConfig.nodeFailoverAfter;
 
 /// How often the chosen own node is asked while a public node stands in for it, or while it
@@ -70,9 +70,14 @@ class DeskFailoverWatch extends Notifier<void> {
   bool _moving = false;
   int _good = 0;
 
+  /// Tries in a row that found no other node answering.
+  int _failed = 0;
+
   @override
   void build() {
     ref.watch(deskProvider.select((s) => s.account?.id));
+    _failed = 0;
+    _answered = false;
     ref.onDispose(() {
       _timer?.cancel();
       _timer = null;
@@ -83,21 +88,37 @@ class DeskFailoverWatch extends Notifier<void> {
 
   bool get _down => ref.read(deskProvider).status?.nodeHealth == ServiceHealth.down;
 
+  /// The node answered since this wallet opened. One that never did (a name this network
+  /// filters) is left as soon as it reads down: no silence to wait out.
+  bool _answered = false;
+
   void _follow(ServiceHealth? health) {
     if (health != ServiceHealth.down) {
+      if (health == ServiceHealth.ok) _answered = true;
+      _failed = 0;
       _timer?.cancel();
       _timer = null;
       return;
     }
-    _timer ??= Timer(nodeFailoverAfter, _fire);
+    _timer ??= Timer(_answered ? nodeFailoverAfter : Duration.zero, _fire);
   }
 
   void _fire() {
     _timer = null;
     if (!ref.mounted) return;
     unawaited(_tryMove().then((again) {
-      if (again && ref.mounted && _down) _timer ??= Timer(deskFailoverRetry, _fire);
+      if (again && ref.mounted && _down) _timer ??= Timer(failoverRetryAfter(_failed, deskFailoverRetry), _fire);
     }));
+  }
+
+  /// The window came back (`shell.dart`): a retry that waits longer than the first comes at
+  /// the first wait again. The first move keeps its time.
+  void resumed() {
+    if (_failed == 0) return;
+    _failed = 0;
+    if (!ref.mounted || _moving) return;
+    _timer?.cancel();
+    _timer = _down ? Timer(deskFailoverRetry, _fire) : null;
   }
 
   /// The chosen node when it is the user's own (not the built-in node), else null.
@@ -179,13 +200,23 @@ class DeskFailoverWatch extends Notifier<void> {
             nodeUrl: current,
           );
     if (hold != null) {
+      // Nothing is asked while held: the next try comes at the first wait.
+      if (!syncing) _failed = 0;
       if (hold != FailoverHold.off) logInfo('desk', 'node failover held: ${hold.name}');
       return hold == FailoverHold.waitingForTor;
     }
     _moving = true;
     try {
       final chosen = ref.read(deskFailoverProvider)?.chosen ?? current;
-      final nodes = st.nodes ?? const <NodeServer>[];
+      // Off the Node page the list keeps its last read, so the health that orders the
+      // candidates is read again here, as each reload did before.
+      var nodes = st.nodes ?? const <NodeServer>[];
+      try {
+        nodes = await ref.read(deskApiProvider).nodes();
+      } on Object {
+        // Locked meanwhile, or no answer: the last read orders them.
+      }
+      if (!ref.mounted) return false;
       final entries = ref.read(deskServerListProvider(ServerKind.node))?.entries ?? [for (final n in nodes) n.url];
       final candidates = failoverCandidates(
         entries: entries,
@@ -222,6 +253,7 @@ class DeskFailoverWatch extends Notifier<void> {
         return false;
       }
       logInfo('desk', 'node failover: no other node answers; staying');
+      if (!syncing) _failed++;
       return true;
     } finally {
       _moving = false;

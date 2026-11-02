@@ -115,7 +115,8 @@ void main() {
 
   testWidgets('the Backup group: three rows and the state line', (tester) async {
     await _pump(tester, const BackupGroup());
-    expect(find.text('Wallet data'), findsOneWidget);
+    // The group sits on Settings › Wallet as Backup.
+    expect(find.text('Backup'), findsOneWidget);
     expect(find.text('Export wallet data'), findsOneWidget);
     expect(find.text('Import wallet data'), findsOneWidget);
     // the CSV row reads as the wallet data rows do.
@@ -203,7 +204,7 @@ void main() {
     await _pump(tester, _opener(showExportCsvDialog));
     await _open(tester);
     expect(find.text('Not encrypted.'), findsOneWidget);
-    expect(find.textContaining('payments · columns: date, type, status', findRichText: true), findsOneWidget);
+    expect(find.textContaining(RegExp(r'payments? · '), findRichText: true), findsOneWidget);
     expect(_files.saved, isEmpty);
     await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();

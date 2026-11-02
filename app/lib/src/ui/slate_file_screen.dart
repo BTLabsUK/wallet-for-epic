@@ -20,6 +20,7 @@ import '../tor_build.dart';
 import '../updater.dart' show updateProvider;
 import '../wallet_service.dart';
 import 'common.dart';
+import 'finished_not_posted.dart' show FinishedNotPosted, isPostElsewhere;
 import 'invoice_request_screen.dart' show requestFilesOn;
 import 'invoice_review_screen.dart' show RequestFileReviewScreen, requestFileRefusal;
 import 'pairing/pairing_parts.dart';
@@ -27,7 +28,6 @@ import 'qr_scan_screen.dart';
 import 'qr_show_screen.dart';
 import 'scan_screen.dart' show offersQrPayment;
 import 'theme/brand.dart' show GlyphTile;
-import 'theme/protocol.dart' show EdgeCard;
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
 import 'pairing/experimental_off.dart';
@@ -131,15 +131,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   /// contact that seals ("This arrived unsealed"). False when a sealed file did not open.
   Future<bool> _open() async {
     final sealed = isSealedText(_file.json);
-    // A sealed file needs Pairing; off (Settings › Advanced) it says so and opens nothing. The
-    // settings are read first: the screen can open before they are loaded.
-    final settings = await ref.read(appSettingsProvider.future);
-    if (!mounted) return false;
     final api = ref.read(pairingApiProvider);
-    if (sealed && !settings.advanced.pairingOn) {
-      if (mounted) unawaited(showExperimentalOffSheet(context, ref));
-      return false;
-    }
     if (!api.supported) return true;
     try {
       final opened = await api.openSlate(_file.json);
@@ -406,6 +398,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
                     : PaymentPrefs.defaults))
             .directFile;
     final List<Widget> body;
+    Widget? foot;
     if (_posted case final posted? when posted.repostable) {
       body = [
         NotPostedNotice(tx: posted),
@@ -526,14 +519,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       body = [];
     } else if (_answerUnknown) {
       body = [
-        EdgeCard(
-          key: requestAnswerUnknownKey,
-          edge: context.tokens.risk,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Semantics(liveRegion: true, child: Text(l.reqAnswerUnknown)),
-          ),
-        ),
+        InlineNotice(key: requestAnswerUnknownKey, level: NoticeLevel.error, text: l.reqAnswerUnknown, liveRegion: true),
         const SizedBox(height: 16),
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -596,14 +582,15 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           const SizedBox(height: 4),
           SelectableText(message, style: theme.textTheme.bodyLarge),
         ],
-        const SizedBox(height: 24),
-        if (_error == null)
-          BusyButton(
-            label: receiving ? l.slateAcceptPayment : l.slateFinishPayment,
-            busy: _busy,
-            onPressed: receiving ? _sign : _finalize,
-          ),
       ];
+      // The primary at the foot, as on every other step.
+      if (_error == null) {
+        foot = BusyButton(
+          label: receiving ? l.slateAcceptPayment : l.slateFinishPayment,
+          busy: _busy,
+          onPressed: receiving ? _sign : _finalize,
+        );
+      }
     }
     final error = _error;
     return SlotScaffold(
@@ -611,6 +598,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
         title: Text(widget.scanned ? MethodIcons.fullName(l, MethodKind.directQr) : l.slateFileTitle),
       ),
       body: ScreenBody(
+        bottom: foot,
         children: [
           ...body,
           if (error != null && !_answerUnknown) ...[
@@ -721,6 +709,7 @@ class SlateFileButtons extends ConsumerWidget {
     required this.json,
     this.copyable = false,
     this.primary = true,
+    this.onHandedOver,
   });
 
   final String name;
@@ -729,6 +718,9 @@ class SlateFileButtons extends ConsumerWidget {
 
   /// Whether "Save to device" is the filled button. False when another button above it is.
   final bool primary;
+
+  /// Called once the file was saved or shared, so the screen can move its primary on.
+  final VoidCallback? onHandedOver;
 
   Future<void> _out(
     BuildContext context,
@@ -745,6 +737,7 @@ class SlateFileButtons extends ConsumerWidget {
           .read(autoLockHoldProvider.notifier)
           .during(() => action(files));
       if (ok && done != null) notice.show(done, level: NoticeLevel.success);
+      if (ok) onHandedOver?.call();
     } catch (error) {
       logWarn('files', 'handing over a transaction file failed: $error');
       notice.show(failed, level: NoticeLevel.error);
@@ -805,7 +798,7 @@ class SlateFileButtons extends ConsumerWidget {
             ),
             icon: const Icon(Icons.copy),
             label: Text(l.slateCopyReply),
-            onPressed: () => copyText(context, json, l.slateCopied),
+            onPressed: () => copySecretText(context, json, l.slateCopied),
           ),
         ],
       ],
@@ -825,6 +818,8 @@ class NotPostedNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Finalized under Kill switch: not a refusal, a payment for a device that is online.
+    if (isPostElsewhere(tx)) return FinishedNotPosted(tx: tx);
     final l = context.l10n;
     final theme = Theme.of(context);
     return Column(

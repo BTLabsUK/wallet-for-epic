@@ -48,11 +48,22 @@ Future<ProviderContainer> _pump(WidgetTester tester, ReceiveArgs args, {double w
   return container;
 }
 
-const _images = ['rx-qr-image-epicbox', 'rx-qr-image-http', 'rx-qr-image-tor'];
+/// Internet on: the QR code is the internet address's (this computer's 127.0.0.1 has none).
+Future<void> _internet(WidgetTester tester, ProviderContainer container) async {
+  final n = container.read(deskProvider.notifier);
+  await tester.runAsync(() => n.saveSettings(container.read(deskProvider).settings.copyWith(publicMode: true)));
+  for (var i = 0; i < 4; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+  }
+}
+
+// The Epicbox code shows from the start (item 17); the others open on demand.
+const _images = ['rx-qr-image-http', 'rx-qr-image-tor'];
 
 void main() {
   for (final width in [1200.0, 1340.0, 1440.0, 1600.0]) {
-    testWidgets('no QR code on open in any state at $width px, nothing overflows', (tester) async {
+    testWidgets('only the Epicbox QR code on open in any state at $width px, nothing overflows', (tester) async {
       for (final a in _args) {
         await _pump(tester, a, width: width);
         for (final k in _images) {
@@ -63,26 +74,17 @@ void main() {
     });
   }
 
-  testWidgets('Show QR reveals the Epicbox code without moving anything; Hide QR covers it', (tester) async {
+  testWidgets('the Epicbox code shows on open: no blur, no Show QR or Hide QR', (tester) async {
     await _pump(tester, const ReceiveArgs());
-    final panel = find.byKey(const ValueKey('rx-panel-epicbox'));
-    final before = tester.getRect(panel);
-    final show = find.byKey(const ValueKey('rx-qr-epicbox'));
-    final boxBefore = tester.getRect(show);
-    await tester.tap(find.text('Show QR'));
-    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsOneWidget);
-    expect(tester.getRect(panel), before);
-    expect(tester.getRect(show).center, boxBefore.center);
-    await tester.tap(find.text('Hide QR'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsNothing);
+    expect(find.byKey(const ValueKey('rx-qr-epicbox')), findsNothing);
+    expect(find.text('Show QR'), findsNothing);
+    expect(find.text('Hide QR'), findsNothing);
     expect(find.text('QR code of the Epicbox address'), findsOneWidget);
-    expect(tester.getRect(panel), before);
   });
 
   testWidgets('the HTTP reveal opens and closes in the same number of frames', (tester) async {
-    await _pump(tester, const ReceiveArgs(http: RxHttp.on));
+    await _internet(tester, await _pump(tester, const ReceiveArgs(http: RxHttp.on)));
     final panel = find.byKey(const ValueKey('rx-panel-http'));
     Future<int> frames() async {
       var n = 0;
@@ -110,24 +112,29 @@ void main() {
   });
 
   testWidgets('with reduced motion the reveal swaps in one frame', (tester) async {
-    await _pump(tester, const ReceiveArgs(http: RxHttp.on), reduce: true);
+    await _internet(tester, await _pump(tester, const ReceiveArgs(http: RxHttp.on), reduce: true));
     await tester.tap(find.byKey(const ValueKey('rx-qr-http')));
     await tester.pump();
     expect(find.byKey(const ValueKey('rx-qr-image-http')), findsOneWidget);
   });
 
-  testWidgets('the HTTP panel comes with the Link · HTTP switch (Settings), grown, with no switch of its own', (tester) async {
+  testWidgets('the HTTP panel stays with Link · HTTP off, one line with its switch; on, grown with the address switches instead', (tester) async {
     final container = await _pump(tester, const ReceiveArgs());
     final panel = find.byKey(const ValueKey('rx-panel-http'));
-    expect(panel, findsNothing, reason: 'Link · HTTP off: no card');
-    await tester.runAsync(() => container.read(deskProvider.notifier).setHttp(true));
+    final own = find.byKey(const ValueKey('rx-switch-http'));
+    expect(panel, findsOneWidget, reason: 'Link · HTTP off: the card stays, so it is turned on here');
+    expect(own, findsOneWidget);
+    expect(container.read(deskProvider).settings.payments.linkHttp, isFalse);
+    await tester.tap(own);
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pumpAndSettle();
     }
+    expect(container.read(deskProvider).settings.payments.linkHttp, isTrue);
     expect(panel, findsOneWidget);
-    expect(find.byKey(const ValueKey('rx-switch-http')), findsNothing);
-    expect(find.byKey(const ValueKey('rx-qr-http')), findsOneWidget);
+    expect(own, findsNothing, reason: "on, the switches are the addresses'");
+    expect(find.byKey(const ValueKey('http-local-switch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rx-qr-http')), findsNothing, reason: 'no QR code for 127.0.0.1');
   });
 
   testWidgets('two columns from 1340 px start level; one column below', (tester) async {
@@ -157,9 +164,22 @@ void main() {
   testWidgets('the header says each method in words for screen readers', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, const ReceiveArgs(http: RxHttp.on));
-    expect(find.bySemanticsLabel(RegExp(r'^Epicbox on, Link · HTTP on')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Epicbox connected, Link · HTTP receiving')), findsOneWidget);
     handle.dispose();
   });
+
+  testWidgets('Tor not connected: the banner is the one message', (tester) async {
+    await _pump(tester, const ReceiveArgs(http: RxHttp.on, tor: RxTor.failed));
+    expect(find.byKey(const ValueKey('rx-tor-notice')), findsOneWidget);
+    // The banner offers Retry; the Tor line keeps only its state, with no second Retry.
+    expect(find.descendant(of: find.byKey(const ValueKey('rx-panel-tor')), matching: find.text('Retry')), findsNothing);
+    final line = tester.widget<EStateLine>(find.byKey(const ValueKey('rx-state-tor')).first);
+    expect(line.line.detail, isNull);
+    expect(line.line.state, EState.risk);
+    // The chip keeps its words in the neutral look, never a second red signal.
+    final chip = tester.widget<EBadge>(find.byKey(const ValueKey('tor-chip')));
+    expect(chip.tone, BadgeTone.neutral);
+  }, skip: !torBuilt);
 
   testWidgets('no banned words on the page', (tester) async {
     for (final a in _args) {

@@ -1,11 +1,10 @@
 {
   "deskSetAboutLicencesLead": "ซอฟต์แวร์โอเพนซอร์สในกระเป๋าเงินนี้ แต่ละรายการมีสัญญาอนุญาตของตัวเอง",
-  "deskSetAboutLicenceApp": "Epic Cash Desktop โดย BT Labs: Apache-2.0",
+  "deskSetAboutLicenceApp": "BT Wallet โดย BT Labs: Apache-2.0",
   "deskSetAboutBrowserNotOpened": "เปิดเบราว์เซอร์ไม่ได้",
   "deskSetAboutOpen": "เปิด",
-  "deskSetAboutVersion": "เวอร์ชัน  {version}",
-  "deskSetAboutNode": "โหนด  {version}",
-  "deskSetAboutCommunity": "ชุมชน",
+  "deskSetAboutVersion": "เวอร์ชัน {version}",
+  "deskSetAboutNode": "โหนด {version}",
   "deskSetAboutLicences": "สัญญาอนุญาต",
   "deskSetAboutSource": "ซอร์สโค้ด",
   "deskSetAboutView": "ดู",
@@ -14,7 +13,7 @@
   "deskSetAboutAvailable": "มีอัปเดต: {version}",
   "deskSetAboutCouldNotCheck": "ตรวจไม่ได้",
   "deskSetAboutUpdates": "อัปเดต",
-  "deskSetAboutCheckNow": "ตรวจตอนนี้",
+  "deskSetAboutCheckNow": "ตรวจสอบ",
   "deskSetAboutAgoNow": "เมื่อสักครู่",
   "deskSetAboutAgoMin": "{count} นาทีที่แล้ว",
   "deskSetAboutAgoHours": "{count} ชั่วโมงที่แล้ว",
@@ -22,5 +21,7 @@
   "deskSetAboutCopyLink": "คัดลอกลิงก์",
   "deskSetAboutCopied": "คัดลอกแล้ว",
   "deskSetAboutNotCopied": "ไม่ได้คัดลอก",
-  "deskSetAboutDownloadPage": "หน้าดาวน์โหลด"
+  "deskSetAboutDownloadPage": "หน้าดาวน์โหลด",
+  "deskSetAboutVersionLabel": "เวอร์ชัน",
+  "deskSetAboutNodeLabel": "โหนด"
 }

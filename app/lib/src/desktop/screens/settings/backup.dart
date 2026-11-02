@@ -17,11 +17,12 @@ import '../../../log.dart';
 import 'prefs.dart';
 import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/history_files.dart';
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../history/backup_summary.dart';
 import '../../data/backup_settings_desk.dart';
 import '../../data/pairing_state.dart' show deskPairingCall;
 import '../../widgets/kit.dart';
+import 'setting_ids.dart';
 import '../devices/link_offer.dart';
 import 'history_conflicts.dart';
 
@@ -81,6 +82,13 @@ String deskHistoryFileName(String network, DateTime day, String extension, {Stri
   return 'epic-wallet-data-${label.isEmpty ? '' : '$label-'}$tag${DateFormat('yyyyMMdd').format(day)}.$extension';
 }
 
+/// `epic-payments-<wallet>-<yyyymmdd>.csv`: the name offered for a new payments export.
+String deskPaymentsFileName(String network, DateTime day, {String wallet = ''}) {
+  final label = deskWalletFileLabel(wallet);
+  final tag = network.isEmpty || network == 'mainnet' ? '' : '$network-';
+  return 'epic-payments-${label.isEmpty ? '' : '$label-'}$tag${DateFormat('yyyyMMdd').format(day)}.csv';
+}
+
 /// The open wallet's name as the app shows it (the title bar's rule).
 String _openWalletName(WidgetRef ref) {
   final account = ref.read(deskProvider).account;
@@ -133,9 +141,10 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
     final state = ref.watch(historyBackupProvider).value;
     final busy = _busy;
     return ESetGroup(
-      title: l.deskSetBackupGroup,
+      title: l.deskSetAcctBackup,
       rows: [
         ESetRow(
+          anchor: SetId.exportData,
           title: l.deskSetBackupExportTitle,
           hint: l.deskSetBackupExportHint,
           below: Padding(
@@ -153,6 +162,7 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
           ),
         ),
         ESetRow(
+          anchor: SetId.importData,
           title: l.deskSetBackupImportTitle,
           hint: l.deskSetBackupImportHint,
           control: ERowControl(
@@ -165,6 +175,7 @@ class _BackupGroupState extends ConsumerState<BackupGroup> {
           ),
         ),
         ESetRow(
+          anchor: SetId.exportCsv,
           title: l.deskSetBackupCsvDialogTitle,
           hint: l.deskSetBackupCsvHint,
           control: ERowControl(
@@ -235,30 +246,13 @@ class _Done extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.dc;
-    final ts = context.ts;
+    // The app's one notice (ENotice): done is the calm panel with the green tick.
     return Semantics(
       liveRegion: true,
-      child: Container(
-        padding: EdgeInsets.all(Sp.x3),
-        decoration: BoxDecoration(color: c.okSoft, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.ok.withValues(alpha: 0.35))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.check_circle_outline, size: Ctl.icon, color: c.ok),
-            SizedBox(width: Sp.x3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: ts.strong),
-                  SizedBox(height: 2.u),
-                  DefaultTextStyle.merge(style: ts.small, child: child),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: ENotice(
+        tone: ETone.ok,
+        title: title,
+        below: DefaultTextStyle.merge(style: context.ts.small, child: child),
       ),
     );
   }
@@ -372,15 +366,14 @@ class _ExportHistoryDialogState extends ConsumerState<ExportHistoryDialog> {
           : list,
       actions: saved != null
           ? [
-              EButton(label: l.deskSetBackupOpenFolder, icon: EIcons.folder, size: EBtnSize.sm, onPressed: () => _openFolder(ref, saved)),
-              EButton.primary(label: l.commonDone, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop()),
+              EButton(label: l.deskSetBackupOpenFolder, icon: EIcons.folder, onPressed: () => _openFolder(ref, saved)),
+              EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop()),
             ]
           : [
-              EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: _saving ? null : () => Navigator.of(context).pop()),
+              EButton(label: l.commonCancel, onPressed: _saving ? null : () => Navigator.of(context).pop()),
               EButton.primary(
                 label: _saving ? l.deskSetBackupSaving : (_failed != null ? l.deskSetBackupTryAgain : l.deskSetBackupSaveAs),
                 icon: EIcons.download,
-                size: EBtnSize.sm,
                 busy: _saving,
                 onPressed: _saving ? null : _save,
               ),
@@ -445,8 +438,8 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
                   description: l.deskSetBackupServersBody,
                   icon: EIcons.settings,
                   actions: [
-                    EButton(label: l.deskSetBackupServersKeep, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, false)),
-                    EButton.primary(label: l.deskSetBackupServersUse, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, true)),
+                    EButton(label: l.deskSetBackupServersKeep, onPressed: () => Navigator.pop(ctx, false)),
+                    EButton.primary(label: l.deskSetBackupServersUse, onPressed: () => Navigator.pop(ctx, true)),
                   ],
                 ),
               ) ==
@@ -463,8 +456,8 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
                   description: l.backupSettingsBody(plan.conflicts.length),
                   icon: EIcons.settings,
                   actions: [
-                    EButton(label: l.backupSettingsKeepMine, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, false)),
-                    EButton.primary(label: l.backupSettingsUseBackup, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, true)),
+                    EButton(label: l.backupSettingsKeepMine, onPressed: () => Navigator.pop(ctx, false)),
+                    EButton.primary(label: l.backupSettingsUseBackup, onPressed: () => Navigator.pop(ctx, true)),
                   ],
                 ),
               ) ==
@@ -487,8 +480,8 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
             description: l.restoreUseContactsBody(result.pairingsOtherDevice),
             icon: EIcons.trusted,
             actions: [
-              EButton(label: l.pairNotNow, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, false)),
-              EButton.primary(label: l.restoreUseHere, size: EBtnSize.sm, onPressed: () => Navigator.pop(ctx, true)),
+              EButton(label: l.pairNotNow, onPressed: () => Navigator.pop(ctx, false)),
+              EButton.primary(label: l.restoreUseHere, onPressed: () => Navigator.pop(ctx, true)),
             ],
           ),
         );
@@ -548,7 +541,7 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
                 if (r.replaced > 0) ...[SizedBox(height: Sp.x3), Text(l.deskHistImportedReplaced(r.replaced), style: ts.small)],
               ],
             );
-      actions = [EButton.primary(label: l.commonDone, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop())];
+      actions = [EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop())];
     } else {
       body = reading != null
           ? Padding(
@@ -575,8 +568,8 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
               ],
             );
       actions = [
-        EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: reading != null ? null : () => Navigator.of(context).pop()),
-        EButton.primary(label: l.deskSetBackupChooseFile, icon: EIcons.folder, size: EBtnSize.sm, onPressed: reading != null ? null : _choose),
+        EButton(label: l.commonCancel, onPressed: reading != null ? null : () => Navigator.of(context).pop()),
+        EButton.primary(label: l.deskSetBackupChooseFile, icon: EIcons.folder, onPressed: reading != null ? null : _choose),
       ];
     }
     return EDialog(
@@ -644,7 +637,7 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
 
   ({DateTime? from, DateTime? to})? get _days => csvDays(_range, now: DateTime.now(), from: _from.text, to: _to.text);
 
-  String get _name => deskHistoryFileName(ref.read(historyBackupProvider).value?.network ?? 'mainnet', DateTime.now(), 'csv', wallet: _openWalletName(ref));
+  String get _name => deskPaymentsFileName(ref.read(historyBackupProvider).value?.network ?? 'mainnet', DateTime.now(), wallet: _openWalletName(ref));
 
   int _count(List<Tx> txs, ({DateTime? from, DateTime? to}) days) {
     final from = days.from, to = days.to;
@@ -693,8 +686,8 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
           ],
         ),
         actions: [
-          EButton(label: l.deskSetBackupOpenFolder, icon: EIcons.folder, size: EBtnSize.sm, onPressed: () => _openFolder(ref, saved.path)),
-          EButton.primary(label: l.commonDone, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop()),
+          EButton(label: l.deskSetBackupOpenFolder, icon: EIcons.folder, onPressed: () => _openFolder(ref, saved.path)),
+          EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop()),
         ],
       );
     }
@@ -761,11 +754,10 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
         ],
       ),
       actions: [
-        EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: _saving ? null : () => Navigator.of(context).pop()),
+        EButton(label: l.commonCancel, onPressed: _saving ? null : () => Navigator.of(context).pop()),
         EButton.primary(
           label: _saving ? l.deskSetBackupSaving : (_failed != null ? l.deskSetBackupTryAgain : l.deskSetBackupSaveAs),
           icon: EIcons.table,
-          size: EBtnSize.sm,
           busy: _saving,
           onPressed: _saving || count == null ? null : () => _save(count),
         ),
@@ -807,7 +799,7 @@ class HistoryImportOfferDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        EButton.ghost(label: l.deskSetBackupNotNow, onPressed: () => Navigator.pop(context, false)),
+        EButton(label: l.deskSetBackupNotNow, onPressed: () => Navigator.pop(context, false)),
         EButton.primary(label: l.deskOvRestoredImportButton, icon: EIcons.upload, onPressed: () => Navigator.pop(context, true)),
       ],
     );

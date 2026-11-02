@@ -13,6 +13,7 @@ import '../../l10n.dart';
 import '../../pairing_providers.dart';
 import '../../payment_prefs.dart';
 import '../../settings.dart';
+import '../../trust/trust_providers.dart' show mailboxRouteOffered;
 import '../../wallet_service.dart';
 import '../badge.dart';
 import '../method_names.dart';
@@ -55,7 +56,12 @@ class SendPairingLine extends ConsumerWidget {
     required this.viaMailbox,
     required this.onViaMailbox,
     required this.onAddress,
+    this.showVia = true,
   });
+
+  /// "Send via" with the contact's other addresses; off where Send's own Change menu picks
+  /// them.
+  final bool showVia;
 
   /// The recipient as typed or picked.
   final String address;
@@ -77,14 +83,17 @@ class SendPairingLine extends ConsumerWidget {
     final pairing = sendPairingFor(ref, address);
     final kinds = contact.kinds;
     final current = parseRecipient(address).kind;
-    final prefs = ref.watch(appSettingsProvider).value?.payments ?? PaymentPrefs.defaults;
-    final mailbox = pairing != null && epicbox && pairing.seals && ref.watch(pairNetProvider) == PairNet.online;
+    // The phone sends to an http(s) address whatever its stored Link · HTTP switch says.
+    final prefs = (ref.watch(appSettingsProvider).value?.payments ?? PaymentPrefs.defaults).copyWith(linkHttp: true);
+    // Hidden while the contact's key answers as another wallet app (trust policy): the plain
+    // route is used then.
+    final mailbox = pairing != null && epicbox && pairing.seals && ref.watch(pairNetProvider) == PairNet.online && mailboxRouteOffered(ref, contact, pairing);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (kinds.length > 1) ...[
+          if (showVia && kinds.length > 1) ...[
             Text(l.sendVia, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: t.dim)),
             const SizedBox(height: 4),
             SegmentedButton<RecipientKind>(

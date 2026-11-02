@@ -40,7 +40,7 @@ String _unknownReadiness(AppLocalizations l, String? version) {
     if (n.epicboxHealthy != null && n.epicboxTotal != null) l.deskKitEpicboxUp(n.epicboxHealthy!, n.epicboxTotal!),
     if (n.tipAgeSeconds != null) l.deskKitLastBlock(ageText(l, Duration(seconds: n.tipAgeSeconds!))),
   ];
-  return (parts.isEmpty ? '–' : parts.join(' · '), forked);
+  return (parts.isEmpty ? '–' : metaLine(parts), forked);
 }
 
 String limitedNetworkLine(AppLocalizations l) => l.deskKitLimitedNetwork(statusSiteHost);
@@ -116,7 +116,7 @@ class NodeCard extends StatelessWidget {
         NodeFact(
           l.deskKitFactHeight,
           i?.height == null || down ? '–' : digitsText(l, i!.height!),
-          down ? l.deskKitNodeNoAnswer : (behind == null ? null : (behind <= 0 ? l.deskKitAtTip : l.deskKitBehind(behind, digitsText(l, behind)))),
+          down ? l.deskKitNodeNoAnswer : (behind == null || behind <= 0 ? null : l.deskKitBehind(behind, digitsText(l, behind))),
           tone: down ? EState.risk : (behind == null ? null : (behind <= 0 ? EState.ok : EState.warn)),
         ),
         NodeFact(
@@ -126,7 +126,7 @@ class NodeCard extends StatelessWidget {
           tone: old ? EState.warn : null,
         ),
         NodeFact(l.deskKitFactLatency, latency == null ? '–' : '${digitsText(l, latency)} ms', where),
-        NodeFact(l.deskKitFactUptime, i?.uptime24h == null ? '–' : '${(i!.uptime24h! * 100).toStringAsFixed(1)}%', l.deskKitUptimeWindow),
+        NodeFact(l.deskKitFactUptime, i?.uptime24h == null ? '–' : percentText(l, i!.uptime24h! * 100, decimals: 1), l.deskKitUptimeWindow),
         NodeFact(l.deskKitFactPeers, i?.peers == null ? '–' : '${i!.peers}', down && i?.at != null ? l.deskKitAtTime(hhmm(i!.at)) : null),
         NodeFact(l.deskKitFactOperator, i?.operator == null ? '–' : i!.operator!, i?.listing == 'official' ? l.deskKitListedOfficial : null),
       ]);
@@ -135,10 +135,10 @@ class NodeCard extends StatelessWidget {
     final (netLine, forked) = directory && i.network != null ? networkLine(l, i.network!) : (limited ? limitedNetworkLine(l) : '–', false);
     final String? sourceLine;
     if (directory) {
-      sourceLine = [
+      sourceLine = metaLine([
         l.deskKitSourceChecked(hhmm(i.at), statusSiteHost),
         if (where != null && !i.latencyFromMonitor) l.deskKitLatencyMeasured(where),
-      ].join(' · ');
+      ]);
     } else if (limited) {
       sourceLine = i.directoryReachedAt == null ? null : l.deskKitSiteLastReached(hhmm(i.directoryReachedAt!));
     } else {
@@ -162,10 +162,9 @@ class NodeCard extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(text: v.word, style: ts.body.copyWith(fontWeight: FontWeight.w600, color: stateColor(c, v.state))),
-                      TextSpan(text: ' · ', style: ts.body.copyWith(color: c.faint)),
-                      TextSpan(text: host, style: ts.mono(size: Fs.sm, color: c.dim)),
+                      // The host is the selector's, right above.
                       if (detail != null) ...[
-                        TextSpan(text: ' · ', style: ts.body.copyWith(color: c.faint)),
+                        TextSpan(text: metaSeparator, style: ts.body.copyWith(color: c.faint)),
                         TextSpan(text: detail, style: ts.small.copyWith(color: c.dim)),
                       ],
                     ],
@@ -181,16 +180,32 @@ class NodeCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: Sp.x4),
-          Wrap(
-            spacing: 14.u,
-            runSpacing: 20.u,
-            children: [for (final f in facts) ConstrainedBox(constraints: BoxConstraints(minWidth: 150.u), child: f)],
-          ),
+          if (down && !limited)
+            // No answer: one line instead of a row of dashes.
+            Text(downSince == null ? l.deskKitNodeNoAnswer : l.deskKitNoAnswerSince(hhmm(downSince!)), style: ts.small.copyWith(color: c.dim))
+          else
+            LayoutBuilder(
+              builder: (context, box) {
+                // Columns that leave no lone cell: all four facts in one row where they fit
+                // (>= 1100 px), else rows of three (or two) of at least 150 u each.
+                final fit = ((box.maxWidth + 14.u) / (150.u + 14.u)).floor().clamp(1, 6);
+                var cols = facts.length <= fit ? facts.length : (fit >= 3 ? 3 : fit);
+                if (facts.length % cols == 1 && cols > 2) cols--;
+                final w = (box.maxWidth - 14.u * (cols - 1)) / cols;
+                final grid = Wrap(
+                  spacing: 14.u,
+                  runSpacing: 20.u,
+                  children: [for (final f in facts) SizedBox(width: w, child: f)],
+                );
+                // The figures of a node that is not answering are the last ones heard: dimmed.
+                return down ? Opacity(opacity: 0.55, child: grid) : grid;
+              },
+            ),
           if (down && switchTo != null) ...[
             SizedBox(height: Sp.x4),
             ENotice(
               tone: ETone.risk,
-              title: l.deskKitNodeDownTitle,
+              title: l.deskKitNodeDownHead,
               text: l.deskKitNodeDownText(switchTo!.host),
               actions: [
                 EButton(label: l.deskKitSwitch, size: EBtnSize.inline, onPressed: onSwitch == null ? null : () => onSwitch!(switchTo!)),

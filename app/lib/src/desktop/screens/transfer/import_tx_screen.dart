@@ -77,7 +77,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   void initState() {
     super.initState();
     final a = widget.arg;
-    if (a is ImportArgs && a.done) _response = 'invoice_0042.response.slate';
+    if (a is ImportArgs && a.done) _response = 'f0e1d2c3.response';
     if (a is ImportArgs) _error = a.error;
     final text = a is ImportArgs ? a.text : null;
     if (text != null) {
@@ -140,12 +140,12 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
       if (!mounted) return;
       setState(() {
         _tx = r.tx;
-        _response = mock ? 'invoice_0042.response.slate' : r.response;
+        _response = mock ? 'f0e1d2c3.response' : r.response;
       });
     } on DeskError catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.message == 'File not readable' ? ImportError.unreadable : (e.message == 'Not a transaction file' ? ImportError.wrongType : ImportError.failed); // l10n-ok: DeskError.message is the English key
+          _error = e.unreadable ? ImportError.unreadable : (e.wrongType ? ImportError.wrongType : ImportError.failed);
           _detail = e;
         });
       }
@@ -207,7 +207,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
           if (offlineNode) ...[
             ENotice(
               key: const ValueKey('file-offline-node'),
-              title: l.advHomeOffline,
+              title: l.advModeNodeOnly,
               text: l.netOfflineNodeHint,
               tone: ETone.info,
               icon: EIcons.info,
@@ -233,7 +233,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
                 ],
               ),
               actions: [
-                EButton.primary(label: paid ? l.deskImpOpenAnother : l.deskImpAnother, icon: EIcons.fileDown, onPressed: _again),
+                EButton.primary(label: paid ? l.deskImpOpenAnother : l.deskImpAnother, icon: EIcons.fileUp, onPressed: _again),
                 EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _tx?.id)),
               ],
             )

@@ -53,13 +53,13 @@ void main() {
     final b = await registry.add(chain: Chain.floonet);
     expect(a.id, matches(RegExp(r'^[0-9a-f]{32}$')));
     expect(a.id, isNot(b.id));
-    expect(a.label, 'Wallet 1');
+    expect(a.label, 'Wallet');
     expect(b.label, 'Wallet 2');
     expect(Directory(a.dataDir).existsSync(), isTrue);
     expect(a.dataDir, '${tmp.path}${sep}wallets$sep${a.id}${sep}floonet');
     await registry.forget(a.id);
     final c = await registry.add(chain: Chain.mainnet);
-    expect(c.label, 'Wallet 1', reason: 'the lowest free number');
+    expect(c.label, 'Wallet', reason: 'the plain name once none has it');
   });
 
   test('the folders every release but 26.10.24 wrote; the one 26.10.24 made is ignored', () async {
@@ -90,28 +90,41 @@ void main() {
     expect(Directory('$root${sep}wallet').existsSync(), isTrue, reason: 'left where it is');
   });
 
-  test('the phrase fingerprint is kept, found and survives a reload; a malformed one is ignored', () async {
+  test('an old phrase fingerprint is read, and dropped only once the wallet fingerprint is kept', () async {
     final fp = 'ab' * 32;
     final a = await registry.add(chain: Chain.mainnet);
     final b = await registry.add(chain: Chain.mainnet);
-    expect(a.phraseFingerprint, isNull, reason: 'none until the app writes one');
-    expect(registry.byPhraseFingerprint(fp), isNull);
-    await registry.setPhraseFingerprint(a.id, fp);
-    expect(registry.byPhraseFingerprint(fp)!.id, a.id);
-    expect(registry.list().firstWhere((e) => e.id == b.id).phraseFingerprint, isNull);
-    await expectLater(registry.setPhraseFingerprint(b.id, 'AB' * 32), throwsA(isA<WalletRegistryException>()));
-    await expectLater(registry.setPhraseFingerprint('0' * 32, fp), throwsA(isA<WalletNotListedException>()));
+    expect(a.phraseFingerprint, isNull, reason: 'never written by this build');
+    // As a list an earlier build wrote: the phrase hash on both entries, a wallet fingerprint
+    // only on a.
+    final file = File('${tmp.path}$sep${WalletRegistry.fileName}');
+    Future<void> rewrite(void Function(Map<String, dynamic> a, Map<String, dynamic> b) edit) async {
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final ws = (json['wallets'] as List).cast<Map<String, dynamic>>();
+      edit(ws.firstWhere((w) => w['id'] == a.id), ws.firstWhere((w) => w['id'] == b.id));
+      file.writeAsStringSync(jsonEncode(json));
+    }
+
+    await rewrite((wa, wb) {
+      wa['phraseFingerprint'] = fp;
+      wa['walletFingerprint'] = '0123abcd';
+      wb['phraseFingerprint'] = 'cd' * 32;
+    });
     final again = WalletRegistry(tmp.path);
     await again.load();
-    expect(again.byPhraseFingerprint(fp)!.id, a.id);
-    // A fingerprint the file holds in a shape this code never writes is left out, not matched.
-    final file = File('${tmp.path}$sep${WalletRegistry.fileName}');
-    final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-    (json['wallets'] as List).cast<Map<String, dynamic>>().firstWhere((w) => w['id'] == a.id)['phraseFingerprint'] = 'short';
-    file.writeAsStringSync(jsonEncode(json));
+    expect(again.byPhraseFingerprint(fp)!.id, a.id, reason: 'still matched until dropped');
+    await again.dropPhraseFingerprint(a.id);
+    await again.dropPhraseFingerprint(b.id);
+    expect(again.byId(a.id)!.phraseFingerprint, isNull);
+    expect(again.byId(a.id)!.walletFingerprint, '0123abcd');
+    expect(again.byId(b.id)!.phraseFingerprint, 'cd' * 32, reason: 'no wallet fingerprint yet: kept for restore');
+    expect(file.readAsStringSync(), isNot(contains(fp)), reason: 'gone from the file');
+    await expectLater(again.dropPhraseFingerprint('0' * 32), throwsA(isA<WalletNotListedException>()));
+    // A fingerprint the file holds in a shape no build wrote is left out, not matched.
+    await rewrite((wa, wb) => wb['phraseFingerprint'] = 'short');
     final third = WalletRegistry(tmp.path);
     await third.load();
-    expect(third.list().firstWhere((e) => e.id == a.id).phraseFingerprint, isNull);
+    expect(third.byId(b.id)!.phraseFingerprint, isNull);
   });
 
   test('the list survives a reload', () async {
@@ -201,7 +214,7 @@ void main() {
       expect(await registry.adoptLegacy(Chain.mainnet), isNull);
       final e = (await registry.adoptLegacy(Chain.floonet))!;
       expect(e.id, 'legacy-floonet');
-      expect(e.label, 'Wallet 1');
+      expect(e.label, 'Wallet');
       expect(e.dataDir, old.path);
       expect(await registry.adoptLegacy(Chain.floonet), isNull);
       expect(await registry.rescan(), isEmpty);
@@ -477,7 +490,7 @@ void main() {
       // A directory where the temp file goes makes the write fail.
       Directory('${tmp.path}${sep}wallets.json.tmp').createSync();
       await expectLater(registry.rename(a.id, 'Other'), throwsA(anything));
-      expect(registry.byId(a.id)!.label, 'Wallet 1');
+      expect(registry.byId(a.id)!.label, 'Wallet');
       await expectLater(registry.markOpened(a.id), throwsA(anything));
       expect(registry.lastUsedId, isNull);
       await expectLater(registry.forget(a.id), throwsA(anything));

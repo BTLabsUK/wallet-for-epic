@@ -15,6 +15,7 @@ import 'package:epic_wallet/src/history/meta_store.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/settings_file/settings_providers.dart' show openAppSettings;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -92,6 +93,7 @@ void main() {
 
   setUpAll(() async {
     await initLepic();
+    await openAppSettings(store: MemorySecretStore());
   });
   tearDownAll(() async {
     for (final d in _dirs) {
@@ -180,21 +182,17 @@ void main() {
       mnemonic: _phrase,
       password: _password,
     );
-    await w.saveContact(
-      contact: Contact(id: '', name: 'Bob', address: 'bob@relay'),
-    );
-    final meta = File('${config.dataDir}/$metaFileName');
+    // The archive is sealed at rest: a note writes wfe_meta.sealed, never wfe_meta.json.
+    await w.setTxNote(key: 's:gone', note: 'kept by the wallet');
+    final meta = File('${config.dataDir}/$metaSealedFileName');
     expect(meta.existsSync(), isTrue);
     w.dispose();
     await _lepic.deleteWallet(config: config);
     expect(meta.existsSync(), isFalse);
-    // A late call on the closed session never brings it back.
-    await expectLater(
-      w.saveContact(
-        contact: Contact(id: '', name: 'Late', address: 'late@relay'),
-      ),
-      throwsA(isA<WalletError>()),
-    );
+    expect(File('${config.dataDir}/$metaFileName').existsSync(), isFalse);
+    // A late call on the closed session never brings it back: it fails (sealing needs the
+    // disposed wallet) and writes nothing.
+    await expectLater(w.setTxNote(key: 's:late', note: 'late'), throwsA(anything));
     expect(meta.existsSync(), isFalse);
   });
 

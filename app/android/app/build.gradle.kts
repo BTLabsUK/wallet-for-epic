@@ -58,9 +58,12 @@ if (dist !in setOf("web", "play", "fdroid")) {
 }
 val distUpdates = dist == "web"
 // F-Droid builds the release APK unsigned and signs it itself: WFE_ANDROID_UNSIGNED=1 (the recipe
-// sets it) leaves the fdroid release unsigned and skips the release key check. Every other build
-// is still signed with the release key or stops.
-val unsignedRelease = dist == "fdroid" && System.getenv("WFE_ANDROID_UNSIGNED") == "1"
+// sets it) leaves the fdroid release unsigned and skips the release key check. -PwfeUnsigned=true
+// (or ORG_GRADLE_PROJECT_wfeUnsigned=true, which tool/build_android_release.sh sets for the release
+// signer, docs/RELEASING.md "Signer") leaves any release unsigned, for the signer to sign. Every
+// other build is still signed with the release key or stops.
+val unsignedRelease = (dist == "fdroid" && System.getenv("WFE_ANDROID_UNSIGNED") == "1") ||
+    findProperty("wfeUnsigned") == "true"
 // Every build reads QR codes with the free scanner (camera + flutter_zxing): Google ML Kit
 // (mobile_scanner) must never come back through pubspec.yaml.
 if (rootProject.findProject(":mobile_scanner") != null) { // dist-prep: names only
@@ -71,7 +74,7 @@ if (rootProject.findProject(":mobile_scanner") != null) { // dist-prep: names on
 }
 
 android {
-    namespace = "uk.btlabs.epiccash.mobile"
+    namespace = "uk.btlabs.btwallet"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -81,10 +84,12 @@ android {
     }
 
     defaultConfig {
-        // Epic Cash Mobile; the namespace and the Kotlin package are the same. Its own app beside
-        // the builds before it, which carried the developer's old ids: installing it never
-        // replaces them, and its data starts empty (app/README.md, "App ids and data folders").
-        applicationId = "uk.btlabs.epiccash.mobile"
+        // BT Wallet from 26.10.25; the namespace and the Kotlin package are the same. Its own app
+        // beside the builds before it (uk.btlabs.epiccash.mobile up to 26.10.24, the developer's
+        // com.blacktyger.epicwallet before that; the change authorised by the owner on 2026-11-02):
+        // installing it never replaces them, and its data starts empty (app/README.md, "App ids
+        // and data folders"; docs/install-contract.md).
+        applicationId = "uk.btlabs.btwallet"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

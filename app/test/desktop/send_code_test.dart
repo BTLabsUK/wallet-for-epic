@@ -15,7 +15,6 @@ import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import 'package:flutter_test/flutter_test.dart';
 
 // No saved contact has these.
@@ -52,7 +51,7 @@ class _PastedWallet extends MockDeskWallet {
   @override
   Future<ReceivedFile> receiveText(String text) {
     texts.add(text);
-    if (notSlate) throw DeskError.l10n((l) => l.deskErrNotTxFile2);
+    if (notSlate) throw DeskError.l10n((l) => l.deskErrNotTxFile2, wrongType: true);
     return super.receiveText(text);
   }
 }
@@ -75,7 +74,6 @@ void main() {
     container = ProviderContainer(overrides: [
       deskApiProvider.overrideWithValue(wallet),
       deskPairsProvider.overrideWithValue(false),
-      deskPairingOnProvider.overrideWithValue(true),
     ]);
   }
 
@@ -115,18 +113,6 @@ void main() {
   Finder inDialog(Finder f) => find.descendant(of: find.byType(Dialog), matching: f);
   Finder banner() => find.byKey(const ValueKey('send-code-banner'));
 
-  testWidgets('a pairing link with Pairing off says it is experimental; Open Advanced goes there', (tester) async {
-    await show(tester, link: 'epiccash://pair/1/AbCdEfGh123');
-    expect(inDialog(find.text('Pairing is experimental')), findsOneWidget);
-    expect(inDialog(find.text('Turn it on in Settings › Advanced.')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('experimental-off-open')));
-    await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
-    expect(container.read(deskNavProvider).route, DeskRoute.settingsAdvanced);
-    // To the switches, not the top of Advanced.
-    expect(container.read(settingsPrefsProvider).jump?.section, SettingsJump.experimental);
-  });
-
   /// The Paste button next to To (To must be empty), with [code] on the clipboard.
   Future<void> paste(WidgetTester tester, String code) async {
     clip = code;
@@ -143,6 +129,8 @@ void main() {
   Finder selectable(String s) => find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? w.textSpan?.toPlainText()) == s);
 
   Future<void> review(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Review'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
     expect(find.text('Check and send'), findsOneWidget);
@@ -158,7 +146,7 @@ void main() {
     expect(find.text('Invoice'), findsOneWidget);
     expect(find.text('Check the amount, then continue.'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-note'))).data, 'Lunch with Anna');
-    expect(find.text('Note from the payee (not verified)'), findsOneWidget);
+    expect(find.text('Message from the recipient (not verified)'), findsOneWidget);
     expect(find.text('Requested by the code'), findsOneWidget);
     expect(find.text('From the code. They see it too.'), findsOneWidget);
     expect(wallet.sends, 0);
@@ -166,7 +154,7 @@ void main() {
     // The fields stay editable; the marker says what the code asked for.
     await tester.enterText(field('Amount'), '2');
     await tester.pump();
-    expect(find.text('The code asked for 1.5000 EPIC.'), findsOneWidget);
+    expect(find.text('The code asked for 1.5\u00a0EPIC.'), findsOneWidget);
     await tester.enterText(field('Amount'), '1.5');
     await tester.pumpAndSettle();
 
@@ -174,10 +162,10 @@ void main() {
     expect(wallet.sends, 0);
     expect(inDialog(find.byKey(const ValueKey('send-review-origin'))), findsOneWidget);
     expect(inDialog(find.text('Pasted')), findsOneWidget);
-    expect(inDialog(selectable(_e)), findsOneWidget, reason: 'the whole address, not shortened');
+    expect(inDialog(find.byWidgetPredicate((w) => w is EAddress && w.address == _e)), findsOneWidget, reason: 'the whole address, not shortened');
     expect(inDialog(find.byKey(const ValueKey('send-code-claims'))), findsOneWidget);
 
-    final send = find.widgetWithText(EButton, 'Send 1.5000 EPIC');
+    final send = find.widgetWithText(EButton, 'Send 1.5\u00a0EPIC');
     expect(tester.widget<EButton>(send).onPressed, isNull, reason: 'the password comes first');
     await tester.enterText(find.descendant(of: find.widgetWithText(EField, 'Password'), matching: find.byType(TextField)), 'secret-pass');
     await tester.pump();
@@ -194,7 +182,8 @@ void main() {
     // Pasted over the first one, To still holding its address.
     await tester.enterText(field('To'), 'epic:$_annaAddress?label=Bob');
     await tester.pumpAndSettle();
-    expect(text(tester, 'To'), _annaAddress);
+    // Anna's address is a saved contact's: To shows her chip.
+    expect(find.descendant(of: find.byKey(const ValueKey('send-picked')), matching: find.text(_anna)), findsOneWidget);
     expect(text(tester, 'Amount'), isEmpty);
     expect(text(tester, 'Message'), isEmpty);
     expect(find.text('Bob'), findsOneWidget);
@@ -242,6 +231,15 @@ void main() {
     expect(banner(), findsNothing);
   });
 
+  testWidgets('a pasted recovery phrase never stays in To nor shows: To empties, the note says why', (tester) async {
+    await show(tester);
+    await paste(tester, 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art');
+    expect(text(tester, 'To'), '');
+    expect(find.text('That is a recovery phrase, so it was not pasted. Keep it private.'), findsOneWidget);
+    expect(find.textContaining('abandon'), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   testWidgets("a code's name equal to a contact's selects no contact; the contact's address shows the contact's name", (tester) async {
     await show(tester);
     await paste(tester, 'epic:$_e?label=Anna%20Kowalska');
@@ -268,7 +266,7 @@ void main() {
     final cases = {
       'epic:$_floonet?amount=1': 'This address is for a different Epic network. This wallet cannot pay it.',
       'epic:notanaddress?amount=1': 'The address in this code is not valid.',
-      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'A QR Payment code. Scan it with Epic Cash Mobile.',
+      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'A QR Payment code. Scan it with BT Wallet on a phone.',
       'epiccash://pair/1/AbCdEfGh123': 'Pairing is not available in this version.',
       // a code refused as a whole says so at once.
       'epic:$_annaAddress?amount=1&amount=2': 'This is not an Epic address or payment code.',
@@ -444,8 +442,11 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await review(tester);
-      expect(inDialog(selectable('pay.example.com:3415')), findsOneWidget);
-      expect(inDialog(selectable(direct)), findsOneWidget);
+      expect(inDialog(find.byKey(const ValueKey('send-review-host'))), findsOneWidget);
+      expect(inDialog(find.byKey(const ValueKey('send-review-contacted'))), findsOneWidget);
+      // The link in full: its host:port marked on the first line, the long path wrapping below.
+      expect(inDialog(selectable('https://pay.example.com:3415')), findsOneWidget);
+      expect(inDialog(selectable(direct.substring('https://pay.example.com:3415'.length))), findsOneWidget);
       expect(inDialog(find.byKey(const ValueKey('send-code-note'))), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

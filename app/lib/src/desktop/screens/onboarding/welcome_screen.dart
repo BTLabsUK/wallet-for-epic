@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../desk_l10n.dart';
 import '../../../app_info.dart';
+import '../../../data_folder_io.dart' show desktopDataFolderName;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../levels/first_start.dart' show firstStartProvider;
+import '../../../levels/wallet_level.dart';
+import '../../../tor_build.dart' show torBuilt;
 import '../../../ui/theme/brand.dart' show BrandVariant, BrandWordmark;
+import '../../data/desk_levels.dart';
 import '../../widgets/kit.dart';
+import 'depth_dial.dart';
 import 'import_warning.dart';
 import 'onboarding_parts.dart';
 
-const _defaultFolder = '~/.config/Epic Cash Desktop'; // l10n-ok: a path
+/// Where the app keeps its data (`appDataDirectory`), as the home-relative path the screens show.
+const _defaultFolder = '~/$desktopDataFolderName'; // l10n-ok: a path
 
 /// Why the mock folder picker refuses a folder.
 enum _FolderIssue { notEmpty, walletFolder }
@@ -22,7 +29,9 @@ const _folders = {
 };
 
 /// First run, and "add a wallet" later: create, add an existing one, or restore. [arg] `'add'`
-/// is the later visit (wallets exist), `'advanced'` starts with Advanced open.
+/// is the later visit (wallets exist), `'advanced'` starts with Advanced open, `'tor-only'` with
+/// Tor only on (the screenshot tour's first start). A fresh install
+/// starts in the basic view ([firstStartLevel]); Settings › Advanced › View changes it.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key, this.arg});
 
@@ -35,6 +44,26 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   bool _tip = false;
   _FolderIssue? _folderError;
+  late bool _undercover = widget.arg == 'tor-only';
+  bool _busy = false;
+
+  /// The first-start step is still to answer: the gate is held, nothing connects.
+  bool get _held => ref.read(firstStartProvider);
+
+  /// A door was pressed: on a fresh install, answer the first-start step (the basic view, Tor
+  /// only) and only then [go]. Nothing connects before this on a fresh install.
+  Future<void> _enter(VoidCallback go) async {
+    if (_busy) return;
+    if (_held) {
+      setState(() => _busy = true);
+      try {
+        await ref.read(deskLevelControlProvider).completeFirstStart(firstStartLevel, undercover: _undercover);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    }
+    if (mounted) go();
+  }
 
   Future<void> _pickFolder() async {
     final picked = await showEDialog<String>(context, builder: (_) => const _FolderDialog());
@@ -51,10 +80,48 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final ts = context.ts;
     final l = context.l10n;
     final hasWallets = widget.arg == 'add' || nav.canBack;
+    final held = ref.watch(firstStartProvider);
+    // Watched even while held, so the stored level is loaded before a door stores one over it.
+    ref.watch(deskLevelProvider);
+    void toCreate() => nav.go(DeskRoute.create);
+    // The warning comes first: cancelling it answers nothing.
+    void toImport() => importAfterWarning(context, ref, () {
+      void go() => nav.go(DeskRoute.importWallets);
+      hasWallets ? go() : _enter(go);
+    });
+    void toRestore() => nav.go(DeskRoute.restore);
+    final create = EChoiceCard(
+      key: const ValueKey('door-create'),
+      title: l.deskOnbWelcomeCreate,
+      description: l.deskOnbWelcomeCreateSub,
+      icon: EIcons.plus,
+      selected: false,
+      onTap: hasWallets ? toCreate : () => _enter(toCreate),
+    );
+    final import = EChoiceCard(
+      key: const ValueKey('door-import'),
+      title: l.deskOnbWelcomeImport,
+      description: l.deskOnbWelcomeImportSub,
+      icon: EIcons.folderOpen,
+      selected: false,
+      onTap: toImport,
+    );
+    // The other apps' line belongs to Restore (their wallets come back by phrase): its card's
+    // line, like the others', so the cards keep one rhythm.
+    final restore = EChoiceCard(
+      key: const ValueKey('door-restore'),
+      title: l.deskOnbWelcomeRestore,
+      description: l.deskOnbWelcomeRestoreSub,
+      icon: EIcons.key,
+      selected: false,
+      onTap: hasWallets ? toRestore : () => _enter(toRestore),
+    );
+    // Tor only from the first connection: a fresh install, Tor builds.
+    final offered = torBuilt && held && !hasWallets;
     return EHeroScreen(
       footer: const AuthFoot(),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 480.u),
+        constraints: BoxConstraints(maxWidth: hasWallets ? 480.u : 1180.u),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,34 +143,34 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               Text(l.deskOnbWelcomeTagline, style: ts.bodyDim, textAlign: TextAlign.center),
             ],
             SizedBox(height: Sp.x8),
-            EChoiceCard(
-              title: l.deskOnbWelcomeCreate,
-              description: l.deskOnbWelcomeCreateSub,
-              icon: EIcons.plus,
-              selected: false,
-              onTap: () => nav.go(DeskRoute.create),
-            ),
-            if (DeskFeatures.importWizard) ...[
+            if (hasWallets) ...[
+              create,
               SizedBox(height: Sp.x3),
-              EChoiceCard(
-                title: l.deskOnbWelcomeImport,
-                description: l.deskOnbWelcomeImportSub,
-                icon: EIcons.folderOpen,
-                selected: false,
-                onTap: () => importAfterWarning(context, ref, () => nav.go(DeskRoute.importWallets)),
+              import,
+              SizedBox(height: Sp.x3),
+              restore,
+            ] else ...[
+              LayoutBuilder(
+                builder: (context, box) => box.maxWidth >= Lay.lg
+                    ? IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [Expanded(child: create), SizedBox(width: Sp.x4), Expanded(child: import), SizedBox(width: Sp.x4), Expanded(child: restore)],
+                        ),
+                      )
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [create, SizedBox(height: Sp.x4), import, SizedBox(height: Sp.x4), restore]),
               ),
+              // Niche, so under the doors and quiet (the owner).
+              if (offered) ...[
+                SizedBox(height: Sp.x6),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 480.u),
+                    child: DeskUndercoverRow(value: _undercover, onChanged: _busy ? null : (v) => setState(() => _undercover = v)),
+                  ),
+                ),
+              ],
             ],
-            SizedBox(height: Sp.x3),
-            // The other apps' line belongs to Restore (their wallets come back by phrase), inside
-            // its card, so the cards keep one rhythm.
-            EChoiceCard(
-              title: l.deskOnbWelcomeRestore,
-              description: l.deskOnbWelcomeRestoreSub,
-              icon: EIcons.key,
-              selected: false,
-              tag: DeskFeatures.importWizard ? Text(l.deskOnbWelcomeOtherApps, style: ts.small.copyWith(color: context.dc.faint)) : null,
-              onTap: () => nav.go(DeskRoute.restore),
-            ),
             if (flow.testNet) ...[
               SizedBox(height: Sp.x4),
               NetNote(flow.network, l.deskOnbWelcomeTestNote, center: true),
@@ -245,6 +312,7 @@ class _FolderDialogState extends State<_FolderDialog> {
   @override
   Widget build(BuildContext context) => EDialog(
     title: context.l10n.deskOnbWelcomeChooseFolder,
+    icon: EIcons.folderOpen,
     body: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

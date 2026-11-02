@@ -17,7 +17,7 @@ enum AdvancedFeature {
   outputs,
 
   /// Technical rows on transactions and outputs: kernel, slate id, commitments, block height,
-  /// the fee breakdown, payment proofs.
+  /// the fee breakdown.
   technicalDetails,
 
   /// Send › strategy (Smallest / All) and Split change for one send.
@@ -32,7 +32,7 @@ enum AdvancedFeature {
   /// The built-in node (desktop): the "This computer" node option, Start node on Overview.
   builtInNode,
 
-  /// Logs and diagnostics: the log folder, Clear logs, the node debug screen.
+  /// Logs and diagnostics: the log folder, Clear logs.
   logs,
 
   /// Transaction files (phone only): the File switch under Settings › Transactions. The
@@ -49,8 +49,8 @@ enum AdvancedFeature {
   invoices,
 
   /// Experimental: linked devices (`devices/`): this wallet on two or more devices that tell
-  /// each other about their payments. On by default (opt-out): a stored value without it reads
-  /// as on, a user who turned it off stays off. Linking itself needs the QR and the check on
+  /// each other about their payments. On for everyone at every level since 26.10.25 (item 10):
+  /// its switch is gone and a stored "off" is read and ignored. Linking itself needs the QR and the check on
   /// both devices, and nothing connects while no device is linked or being linked. Runs the
   /// pairing engine for the devices' private pairings even while [pairing] is off; nothing of
   /// it shows in Contacts or Pairing.
@@ -61,20 +61,43 @@ enum AdvancedFeature {
 /// leaves them and the count of features on does not include them.
 const experimentalFeatures = {AdvancedFeature.pairing, AdvancedFeature.invoices, AdvancedFeature.linkedDevices};
 
-/// How the wallet reaches the network. One choice; the Privacy page's Tor switch is the user's
-/// in [standard], locked on in [torOnly] and off in [offline].
+/// Features a stored value may still name that no switch shows any more: pairing and linked
+/// devices are on for everyone, so their old switch values are read and ignored, never
+/// migrated or reused.
+const retiredFeatures = {AdvancedFeature.pairing, AdvancedFeature.linkedDevices};
+
+/// How the wallet reaches the network (Settings › Network & privacy). One choice, kept in the
+/// settings file's `[network] mode` (`network_mode_file.dart`); the Privacy page's Tor switch is
+/// the user's in [standard] and [nodeOnly], locked on in [torOnly] and off in [killSwitch].
 enum NetworkMode {
-  /// Connects directly. Tor can be turned on in Privacy for this session.
+  /// Normal: connects directly. Tor can be turned on in Privacy.
   standard,
 
   /// Every connection goes through Tor. Without Tor the wallet stays offline and says so; it
   /// never connects directly.
   torOnly,
 
-  /// No network at all: the balance stays as last seen, nothing is sent or received; the
-  /// transaction file method still works for cold use.
-  offline,
+  /// Only the node in use (the first of the node list): no Epicbox, no Link, no status site,
+  /// price, update checks or any other request of the app's own. QR Payment and File Transfer
+  /// work through the node. The node goes over Tor while the Tor switch is on. Stored by
+  /// builds before 26.10.25 as `offline`.
+  nodeOnly,
+
+  /// Kill switch: no connection at all, the node included; Tor and the built-in node never
+  /// start. The balance and history stay as last known; File and QR payments are made, signed
+  /// and finalized without a node and posted elsewhere.
+  killSwitch,
 }
+
+/// The mode stored as [name] (the enum's name, or the settings file's snake case), with the
+/// old `offline` read as [NetworkMode.nodeOnly]; null when unknown.
+NetworkMode? networkModeNamed(String? name) => switch (name) {
+  'standard' || 'normal' => NetworkMode.standard,
+  'torOnly' || 'tor_only' => NetworkMode.torOnly,
+  'nodeOnly' || 'node_only' || 'offline' => NetworkMode.nodeOnly,
+  'killSwitch' || 'kill_switch' => NetworkMode.killSwitch,
+  _ => null,
+};
 
 /// What the Advanced page holds, as stored.
 class AdvancedPrefs {
@@ -100,16 +123,19 @@ class AdvancedPrefs {
   /// Every feature on (tests and the screenshot tour), standard network.
   static final AdvancedPrefs all = AdvancedPrefs(features: AdvancedFeature.values.toSet());
 
-  bool has(AdvancedFeature f) => features.contains(f);
+  /// Linked devices is always on ([linkedDevicesOn]), whatever the stored set says.
+  bool has(AdvancedFeature f) => f == AdvancedFeature.linkedDevices || features.contains(f);
 
-  /// Pairing is on (Settings › Advanced › Experimental). Invoices on implies it.
-  bool get pairingOn => has(AdvancedFeature.pairing) || has(AdvancedFeature.invoices);
+  /// Pairing is on for everyone: its Experimental switch is gone, and a stored value is
+  /// ignored.
+  bool get pairingOn => true;
 
-  /// Invoices are on; never without [pairingOn].
+  /// Invoices are on (Settings › Advanced › Experimental; off by default).
   bool get invoicesOn => has(AdvancedFeature.invoices);
 
-  /// Linked devices are on (Settings › Advanced › Experimental), independent of [pairingOn].
-  bool get linkedDevicesOn => has(AdvancedFeature.linkedDevices);
+  /// Linked devices are on for everyone, at every level (item 10): no switch any more, a stored
+  /// "off" from an older build is ignored. Independent of [pairingOn].
+  bool get linkedDevicesOn => true;
 
   /// The pairing engine runs: for contacts ([pairingOn]) or for linked devices.
   bool get pairingEngineOn => pairingOn || linkedDevicesOn;
@@ -122,8 +148,6 @@ class AdvancedPrefs {
   /// turns Invoices off.
   AdvancedPrefs withExperimental(AdvancedFeature f, bool on) {
     var next = withFeature(f, on);
-    if (f == AdvancedFeature.invoices && on) next = next.withFeature(AdvancedFeature.pairing, true);
-    if (f == AdvancedFeature.pairing && !on) next = next.withFeature(AdvancedFeature.invoices, false);
     return next;
   }
 
@@ -136,16 +160,11 @@ class AdvancedPrefs {
 
   /// Whether anything is on beyond the simple app: the hub's state line and the About row
   /// read it. Node failover is on by default, so only its being off counts.
-  /// Linked devices is on by default, so only its being off counts.
   bool get any =>
-      features.any((f) => f != AdvancedFeature.linkedDevices) || !linkedDevicesOn || networkMode != NetworkMode.standard || !nodeFailover;
+      features.any((f) => f != AdvancedFeature.linkedDevices) || networkMode != NetworkMode.standard || !nodeFailover;
 
   /// Tor is wanted at launch ([NetworkMode.torOnly]).
   bool get startsWithTor => networkMode == NetworkMode.torOnly;
-
-  /// Direct connections are refused ([NetworkMode.torOnly]) or there is no network at all.
-  bool get refusesDirect =>
-      networkMode == NetworkMode.torOnly || networkMode == NetworkMode.offline;
 
   AdvancedPrefs withFeature(AdvancedFeature f, bool on) => AdvancedPrefs(
     features: on ? {...features, f} : features.where((x) => x != f).toSet(),
@@ -159,12 +178,13 @@ class AdvancedPrefs {
   AdvancedPrefs withNodeFailover(bool on) =>
       AdvancedPrefs(features: features, networkMode: networkMode, nodeFailover: on);
 
-  /// `outputs,sendOptions|torOnly`, with `|noFailover` when node failover is off and
-  /// `|noLinkedDevices` when Linked devices is off (on by default, so never listed): one string
-  /// for a key-value store.
-  String encode() =>
-      '${(features.where((f) => f != AdvancedFeature.linkedDevices).map((f) => f.name).toList()..sort()).join(',')}|${networkMode.name}'
-      '${nodeFailover ? '' : '|noFailover'}${linkedDevicesOn ? '' : '|noLinkedDevices'}';
+  /// `outputs,sendOptions|torOnly`, with `|noFailover` when node failover is off (Linked
+  /// devices is always on, so never listed; an older build's `|noLinkedDevices` is ignored): one string
+  /// for a key-value store. Without [mode] the mode is written as Normal: the store keeps no
+  /// mode since 26.10.25 (settings.toml does, `network_mode_file.dart`).
+  String encode({bool mode = true}) =>
+      '${(features.where((f) => f != AdvancedFeature.linkedDevices).map((f) => f.name).toList()..sort()).join(',')}|${(mode ? networkMode : NetworkMode.standard).name}'
+      '${nodeFailover ? '' : '|noFailover'}';
 
   /// Unknown names are dropped, so a build without a feature still opens its settings.
   static AdvancedPrefs decode(String? raw) {
@@ -175,20 +195,18 @@ class AdvancedPrefs {
         for (final f in AdvancedFeature.values)
           if (f.name == n) f,
     };
-    final mode = parts.length > 1
-        ? NetworkMode.values.where((m) => m.name == parts[1]).firstOrNull ??
-              NetworkMode.standard
-        : NetworkMode.standard;
+    final mode = parts.length > 1 ? networkModeNamed(parts[1]) ?? NetworkMode.standard : NetworkMode.standard;
     return AdvancedPrefs(
-      features: {...features, if (!parts.skip(2).contains('noLinkedDevices')) AdvancedFeature.linkedDevices},
+      features: {...features, AdvancedFeature.linkedDevices},
       networkMode: mode,
       nodeFailover: !parts.skip(2).contains('noFailover'),
     );
   }
 
-  Map<String, Object?> toJson() => {
+  /// Without [mode] no `networkMode` (the desktop's store: settings.toml keeps the mode).
+  Map<String, Object?> toJson({bool mode = true}) => {
     'features': (features.where((f) => f != AdvancedFeature.linkedDevices).map((f) => f.name).toList()..sort()),
-    'networkMode': networkMode.name,
+    if (mode) 'networkMode': networkMode.name,
     'nodeFailover': nodeFailover,
     'linkedDevices': linkedDevicesOn,
   };
@@ -203,12 +221,10 @@ class AdvancedPrefs {
           for (final n in list)
             for (final f in AdvancedFeature.values)
               if (f.name == n && f != AdvancedFeature.linkedDevices) f,
-        // On unless the user turned it off.
-        if (j['linkedDevices'] != false) AdvancedFeature.linkedDevices,
+        // Always on: a stored `false` from an older build is ignored.
+        AdvancedFeature.linkedDevices,
       },
-      networkMode:
-          NetworkMode.values.where((m) => m.name == mode).firstOrNull ??
-          NetworkMode.standard,
+      networkMode: networkModeNamed(mode is String ? mode : null) ?? NetworkMode.standard,
       nodeFailover: j['nodeFailover'] != false,
     );
   }
@@ -224,4 +240,10 @@ class AdvancedPrefs {
   @override
   int get hashCode =>
       Object.hash(networkMode, nodeFailover, Object.hashAllUnordered(features));
+}
+
+extension NetworkModeRestricted on NetworkMode {
+  /// Nothing but the node in use ([NetworkMode.nodeOnly]) or nothing at all
+  /// ([NetworkMode.killSwitch]) reaches the network.
+  bool get restricted => this == NetworkMode.nodeOnly || this == NetworkMode.killSwitch;
 }

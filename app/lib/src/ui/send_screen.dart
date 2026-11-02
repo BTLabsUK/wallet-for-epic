@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../help/help_content.dart' show HelpAnchor;
+import 'app_dialog.dart';
 import 'cancel_note.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,10 +25,17 @@ import '../payment_prefs.dart';
 import '../phone_tor.dart';
 import '../price.dart';
 import '../providers.dart';
+import '../connection_state.dart' show walletStatusProvider;
+import 'status.dart' show EpicboxState;
 import '../scan/incoming_link.dart' show linkBusyProvider;
 import '../scan/scan_checks.dart';
 import '../scan/scan_router.dart';
 import '../scan/scan_text.dart' show directHostBesideOf;
+import '../send_amount_gate.dart';
+import '../send_reach.dart';
+import '../send_route.dart';
+import 'network_mode_phone.dart' show chooseNetworkMode;
+import 'send_route_text.dart';
 import '../send_preflight.dart';
 import '../settings.dart';
 import '../smart_outputs.dart' show planSessionSend;
@@ -36,9 +44,14 @@ import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../utf8_limit.dart';
 import '../wallet_service.dart';
+import '../wallet/stored_send.dart';
 import '../devices/device_providers.dart' show heldValueByDevice;
 import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices;
+import 'devices/device_parts.dart' show phoneDevicesEpicboxOffProvider;
 import 'centered_body.dart';
+import '../address_field.dart';
+import '../address_format.dart' show addressSpan;
+import 'address_view.dart';
 import 'common.dart';
 import 'contacts_screen.dart';
 import 'demo_screens.dart' show TestCoinsButton;
@@ -46,7 +59,10 @@ import 'file_exchange_help.dart';
 import 'handshake.dart';
 import 'home_parts.dart' show outputsShown;
 import 'help_screen.dart';
-import 'method_names.dart';
+import 'tip.dart';
+import '../levels/level_features.dart' show TimelineStyle;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
+import 'levels/payment_steps.dart';
 import 'method_strip.dart';
 import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pairing/pairing_parts.dart';
@@ -54,7 +70,7 @@ import 'pairing/send_pairing.dart';
 import 'status_icons.dart';
 import 'net_block.dart';
 import 'payment_gate.dart';
-import 'pin.dart' show askPin;
+import 'pin.dart' show askPin, usesPassphrase;
 import 'qr_scan_screen.dart';
 import 'payment_code_ui.dart';
 import 'qr_show_screen.dart';
@@ -64,101 +80,29 @@ import 'shell_header.dart' show comingIn;
 import 'send_tracker.dart';
 import 'slate_file_screen.dart';
 import 'theme/brand.dart';
-import 'theme/protocol.dart' show EdgeCard, TimelineState, TimelineStep;
+import 'theme/protocol.dart' show TimelineStep;
 import 'theme/advanced.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
 import 'tour/tour_target.dart';
 import '../settings_file/host_settings.dart' show appConfig, hostSettings;
+import 'settings_rows.dart' show RadioRow;
+import 'inline_button.dart';
 
 export '../utf8_limit.dart';
 
 // Sending, in three steps: the recipient, the amount, a review with quiet checks; then a
-// tracker that follows the payment as both wallets finish it. A method selector on top picks
-// Epicbox, HTTP, Tor or File, and follows the kind of address given. A payment file is also
-// the fallback when their relay does not answer.
-
-/// The most EPIC that will ever exist, 21 million. Anything above is a typo.
-final BigInt maxSendAtomic = BigInt.from(21000000) * atomicPerEpic;
-
-/// Cleans a typed or pasted amount for parsing: removes spaces (also no-break and thin ones)
-/// and apostrophes, a trailing unit such as "EPIC" or "USD", and thousands separators, and turns
-/// a decimal comma into a dot.
-///
-/// Separators: when both `.` and `,` occur, the last one is the decimal separator
-/// ("1,234.56", "1.234,56"). When only one kind occurs, more than one of it means thousands
-/// ("1,234,567"). Thousands separators must group by exactly three after the first group, or
-/// the amount is refused with a question ("1,234,5", "12,34.5"). A single one is the decimal
-/// separator ("1,5", "0.25"). A single [groupSeparator], the one the app shows amounts with in
-/// the reader's language (`,` in English, `.` in German), followed by exactly three digits
-/// ("1,234") could be either, so it is refused with a question.
-///
-/// Throws a [LocalizedFormatException] for a negative or ambiguous amount.
-String normalizeAmountText(
-  String text, {
-  required String unit,
-  String groupSeparator = ',',
-}) {
-  var clean = text.replaceAll(RegExp(r"[\s\u00A0\u2009\u202F']"), '');
-  final lower = clean.toLowerCase();
-  if (lower.endsWith(unit.toLowerCase())) {
-    clean = clean.substring(0, clean.length - unit.length);
-  }
-  if (clean.startsWith('-') || clean.startsWith('\u2212')) {
-    throw LocalizedFormatException((l) => l.sendAmountNegative, text);
-  }
-  final dot = clean.lastIndexOf('.');
-  final comma = clean.lastIndexOf(',');
-  if (dot >= 0 && comma >= 0) {
-    final decimal = dot > comma ? '.' : ',';
-    final thousands = decimal == '.' ? ',' : '.';
-    final at = clean.lastIndexOf(decimal);
-    final whole = clean.substring(0, at);
-    // One decimal separator, and the whole part grouped properly: "1,234.5", not "12,34.5"
-    // or "1.2.3,4".
-    if (whole.contains(decimal) || !_isGrouped(whole, thousands)) {
-      throw _unclearAmount(text);
-    }
-    clean = '${whole.replaceAll(thousands, '')}.${clean.substring(at + 1)}';
-  } else if (comma >= 0 || dot >= 0) {
-    final sep = comma >= 0 ? ',' : '.';
-    if (sep.allMatches(clean).length > 1) {
-      // Several of one kind can only be thousands separators, so they must group by three:
-      // "1,234,567", not "1,234,5".
-      if (!_isGrouped(clean, sep)) throw _unclearAmount(text);
-      clean = clean.replaceAll(sep, '');
-    } else {
-      final whole = clean.substring(0, clean.indexOf(sep));
-      final fraction = clean.substring(clean.indexOf(sep) + 1);
-      // "1,234" is 1.234 with a decimal comma but 1234 with a thousands comma, as the app
-      // shows amounts in English ("1.234" in German). Guessing wrong sends 1000 times too much
-      // or too little, so ask.
-      if (sep == groupSeparator &&
-          fraction.length == 3 &&
-          RegExp(r'^[1-9]\d{0,2}$').hasMatch(whole)) {
-        throw LocalizedFormatException(
-          (l) => l.sendAmountAmbiguous(
-            '$whole$fraction',
-            localDecimal(l, '$whole.$fraction'),
-          ),
-          text,
-        );
-      }
-      clean = clean.replaceAll(sep, '.');
-    }
-  }
-  return clean;
-}
-
-LocalizedFormatException _unclearAmount(String text) =>
-    LocalizedFormatException((l) => l.sendAmountUnclear, text);
-
-/// Whether [digits] is 1 to 3 digits, then groups of exactly three after each [sep].
-bool _isGrouped(String digits, String sep) =>
-    RegExp('^\\d{1,3}(${RegExp.escape(sep)}\\d{3})*\$').hasMatch(digits);
+// tracker that follows the payment as both wallets finish it. There is no method picker: the
+// method follows the recipient field (an Epicbox address, an http(s) or onion address, or a
+// contact's address), and one line under the field names it with the host as contacted
+// (send_route.dart). Pay in person (QR) and Pay with a file are their own route, also the
+// fallback when their relay does not answer.
 
 /// The key of the row under the amount with "Use USD" and "Max", for tests.
 const Key amountSuffixKey = ValueKey('send-amount-suffix');
+
+/// The key of the Epicbox-not-connected card on the method step, for tests.
+const Key sendEpicboxDownKey = ValueKey('send-epicbox-down');
 
 /// Each step's fields have their own key, so a step never takes over another's text field:
 /// on the web, Flutter keeps one DOM element per field and cannot turn the address's
@@ -166,6 +110,9 @@ const Key amountSuffixKey = ValueKey('send-amount-suffix');
 const Key sendRecipientFieldKey = ValueKey('send-recipient-field');
 const Key sendAmountFieldKey = ValueKey('send-amount-field');
 const Key sendFileAmountFieldKey = ValueKey('send-file-amount-field');
+
+/// "Not enough spendable EPIC…" under the amount, said on the keystroke.
+const Key sendNotEnoughKey = ValueKey('send-not-enough');
 
 /// The × in the filled To field, for tests.
 const Key sendRecipientClearKey = ValueKey('send-recipient-clear');
@@ -200,6 +147,9 @@ const Key sendQueuedHeadlineKey = ValueKey('send-queued-headline');
 /// address, for tests.
 const Key sendMethodsKey = ValueKey('send-methods');
 
+/// Level 1's quiet link between QR Payment and sending to an address.
+const Key sendQuietQrKey = ValueKey('send-quiet-qr');
+
 /// The off-note's Turn on button, under a Link method switched off.
 const Key sendTurnOnMethodKey = ValueKey('send-turn-on-method');
 
@@ -225,9 +175,11 @@ TransferMethod methodForRecipient(RecipientKind kind) => switch (kind) {
   RecipientKind.http || RecipientKind.tor => TransferMethod.direct,
 };
 
-/// The connection a payment to [to] takes, for the Tor switch ([torWay]).
+/// The connection a payment to [to] takes, for the Tor switch ([torWay]). Plain `http://` to
+/// another device is a route of its own: it never goes through a Tor exit.
 TorRoute sendRoute(Recipient to) => switch (to.kind) {
   RecipientKind.epicbox => TorRoute.epicbox,
+  RecipientKind.http when plainHttpToOtherDevice(to.address) => TorRoute.plainHttpDirect,
   RecipientKind.http => TorRoute.httpDirect,
   RecipientKind.tor => TorRoute.onionDirect,
 };
@@ -236,6 +188,10 @@ TorRoute sendRoute(Recipient to) => switch (to.kind) {
 const Key sendTorNoticeKey = ValueKey('send-tor-notice');
 const Key sendTurnOnTorKey = ValueKey('send-turn-on-tor');
 const Key sendTurnOffTorKey = ValueKey('send-turn-off-tor');
+
+/// The caption under Turn Tor off: it is the switch for every connection.
+const Key sendTurnOffTorCaptionKey = ValueKey('send-turn-off-tor-caption');
+const Key sendPlainHttpOffInfoKey = ValueKey('send-plain-http-off-info');
 
 /// The tag beside To that says whether the payment goes over Tor, for tests.
 const Key sendTorTagKey = ValueKey('send-tor-tag');
@@ -279,14 +235,25 @@ enum SendStage {
 /// The Send tab's content. The recipient comes from [sendRecipientProvider] (a scanned QR code,
 /// Send again), at the start and whenever a new one is handed over.
 class SendView extends ConsumerStatefulWidget {
-  const SendView({super.key, required this.onDone});
+  const SendView({super.key, required this.onDone, this.back});
 
   /// The payment is finished or handed to the network: the shell goes back to Wallet and
   /// starts a fresh form.
   final VoidCallback onDone;
 
+  /// Where the shell asks the form to take the Android back.
+  final SendBack? back;
+
   @override
   ConsumerState<SendView> createState() => _SendViewState();
+}
+
+/// The Android back on the Send tab: [stepBack] takes the step back the header's arrow takes
+/// and says whether the form used it; otherwise the shell goes to Wallet.
+class SendBack {
+  bool Function()? _handler;
+
+  bool stepBack() => _handler?.call() ?? false;
 }
 
 /// What the tracker follows.
@@ -331,7 +298,7 @@ BigInt _pending(WalletSummary s) =>
     s.awaitingConfirmation + s.awaitingFinalization + s.immature + s.locked;
 
 class _SendViewState extends ConsumerState<SendView> {
-  final _recipient = TextEditingController();
+  final _recipient = AddressFieldController();
   final _amount = TextEditingController();
   final _note = TextEditingController();
   final _response = TextEditingController();
@@ -358,6 +325,9 @@ class _SendViewState extends ConsumerState<SendView> {
 
   /// The amount came from Max, so Continue asks for the maximum again rather than a fee.
   bool _maxUsed = false;
+
+  /// The payment file was saved or shared: Open response file is the primary now.
+  bool _fileHandedOver = false;
 
   /// The options a send goes out with: those reviewed, or LEPIC's send-all after Max.
   SendOptions? get _sendOptions => _maxUsed ? null : _options;
@@ -414,10 +384,18 @@ class _SendViewState extends ConsumerState<SendView> {
   bool get _overHttp =>
       parseRecipient(_recipient.text).kind == RecipientKind.http;
 
-  /// The method the selector shows for the address way. File and QR are their own route
+  /// The method the address way sends by, from the To field: Link for an http(s) or onion
+  /// address, else Epicbox (also for a pairing's mailbox). File and QR are their own route
   /// ([SendStage.fileAmount] and after), so this is never [TransferMethod.file] or
   /// [TransferMethod.qr].
-  TransferMethod _method = TransferMethod.epicbox;
+  TransferMethod get _method => _pairingTo == null && _read.isLink ? TransferMethod.direct : TransferMethod.epicbox;
+
+  /// [text] read as Send's recipient ([readRecipient]).
+  RecipientInput _readOf(String text) =>
+      readRecipient(text, defaultRelay: hostSettings.epicboxUse, listenPort: appConfig.httpListenPort);
+
+  /// The To field read as a recipient.
+  RecipientInput get _read => _readOf(_recipient.text);
 
   /// The file route is the QR way: the payment is shown as an animated code to the phone next
   /// to this one, and the reply is scanned.
@@ -426,15 +404,23 @@ class _SendViewState extends ConsumerState<SendView> {
   /// The To text at the last change, to tell a paste (8 or more characters at once).
   String _lastTo = '';
 
-  /// The method the address moved the selector to, and whether its tag still shows.
-  TransferMethod? _switchedTo;
-  bool _tagOn = false;
-  Timer? _tagTimer;
+  /// The field was left, pasted into or submitted: its errors show and a Link address is
+  /// asked once whether a wallet answers. Typing clears it.
+  bool _touched = false;
 
-  /// The user agreed to send over plain HTTP to another device, for this recipient.
-  bool _plainHttpOk = false;
+  /// The contact picked (Contacts, a name match, Recent): To shows its chip and holds the
+  /// address in use, one of [Contact.addresses]; Change picks another.
+  Contact? _contact;
 
-  /// Send's consent or PIN dialog is open.
+  /// The reach check's answers, per clean address; asked once each, again on Try again.
+  final Map<String, ReachResult> _reach = {};
+
+  /// Addresses being asked now, and those with no answer after [_reachSlowAfter].
+  final Set<String> _reachAsking = {};
+  final Set<String> _reachSlow = {};
+  static const Duration _reachSlowAfter = Duration(milliseconds: 1500);
+
+  /// Send's PIN dialog is open.
   bool _asking = false;
 
   /// A recipient handed over while the tracker or a file screen shows, for the next form.
@@ -512,6 +498,7 @@ class _SendViewState extends ConsumerState<SendView> {
   @override
   void initState() {
     super.initState();
+    widget.back?._handler = _stepBack;
     _recipientFocus.addListener(_recipientFocusChanged);
     final handoff = ref.read(sendRecipientProvider);
     if (handoff != null && handoff.pairingId != null) {
@@ -527,7 +514,6 @@ class _SendViewState extends ConsumerState<SendView> {
       );
       _recipient.text = to.address;
       _lastTo = to.address;
-      if (recipientShaped(to)) _method = methodForRecipient(to.kind);
       if (request != null) {
         // The amount is written in the user's number format, which needs the locale.
         final origin = handoff.origin ?? CodeOrigin.qr;
@@ -554,8 +540,7 @@ class _SendViewState extends ConsumerState<SendView> {
             if (start == null || _startApplied || !mounted) return;
             if (_stage != SendStage.recipient ||
                 _recipient.text.isNotEmpty ||
-                _pairingTo != null ||
-                _method != TransferMethod.epicbox) {
+                _pairingTo != null) {
               return;
             }
             setState(() => _startOn(start));
@@ -575,47 +560,40 @@ class _SendViewState extends ConsumerState<SendView> {
     setState(() {
       _stage = SendStage.recipient;
       _viaQr = false;
-      _method = TransferMethod.epicbox;
       _error = null;
       _startOn(payments.startMethod);
     });
   }
 
-  /// Whether the method the idle form shows is still on in [payments].
+  /// Whether the route the idle form shows is still on in [payments]. The recipient step has
+  /// no method of its own: an address in To keeps its method, with the note that it is off.
   bool _formOffered(PaymentPrefs payments) {
     if (_stage == SendStage.fileAmount) {
       return payments.offers(_viaQr ? MethodKind.directQr : MethodKind.directFile);
     }
-    if (_stage != SendStage.recipient) return true;
-    if (_pairingTo != null || recipientShaped(parseRecipient(_recipient.text))) return true;
-    return switch (_method) {
-      TransferMethod.epicbox => payments.epicbox,
-      // Link is always listed: with its switches off it stays, with the note and Turn on.
-      _ => true,
-    };
+    return true;
   }
 
   /// Opens the form on [start], the method Settings › Transactions chose (null: not loaded).
+  /// Epicbox and Link start on the recipient step, whose field picks the method.
   void _startOn(MethodKind? start) {
     if (start == null) return;
     _startApplied = true;
     switch (start) {
-      case MethodKind.linkHttp || MethodKind.linkTor:
-        _method = TransferMethod.direct;
       case MethodKind.directFile:
         _stage = SendStage.fileAmount;
       case MethodKind.directQr:
         _stage = SendStage.fileAmount;
         _viaQr = true;
-      case MethodKind.epicbox:
+      case MethodKind.epicbox || MethodKind.linkHttp || MethodKind.linkTor:
         break;
     }
   }
 
   @override
   void dispose() {
+    if (widget.back?._handler == _stepBack) widget.back?._handler = null;
     _debounce?.cancel();
-    _tagTimer?.cancel();
     _checks?.close();
     _recipient.dispose();
     _amount.dispose();
@@ -643,38 +621,58 @@ class _SendViewState extends ConsumerState<SendView> {
     // A pairing recipient has no address to check: its card says whether it can be paid.
     if (_pairingTo != null) return null;
     if (text.trim().isEmpty) return required ? l.sendAddressMissing : null;
-    final to = parseRecipient(text);
-    // A whole address of another kind has moved the method already; text that does not fit
-    // the method chosen by hand gets that method's own sentence.
-    if (_method == TransferMethod.direct && to.kind == RecipientKind.epicbox) {
-      return torBuilt ? l.sendDirectAddressShape : l.sendDirectAddressShapeNoTor;
+    final read = _readOf(text);
+    switch (read.kind) {
+      case RecipientInputKind.empty:
+        return required ? l.sendAddressMissing : null;
+      // A transaction text: its own notice offers to open it, never an error.
+      case RecipientInputKind.slate:
+        return null;
+      // Words: a contact's name while one matches.
+      case RecipientInputKind.text:
+        return _nameMatches(text, watch: false).isNotEmpty ? null : l.sendProblemNotAddress;
+      case RecipientInputKind.invalid:
+        return sendProblemText(l, read.problem ?? RecipientProblem.incomplete);
+      case RecipientInputKind.https || RecipientInputKind.http:
+        return httpAddressComplete(read.address) ? null : l.sendProblemIncomplete;
+      case RecipientInputKind.onion:
+        if (!torBuilt) return l.sendTorNotInVersion;
+        if (ref.read(phoneTorProvider).phase == PhoneTorPhase.unavailable) return l.sendTorUnavailable;
+        // An onion with a typo: the check's own sentence says so.
+        return ref.read(walletServiceProvider).validateOnionAddress(address: read.address) ? null : l.sendOnionIncomplete;
+      case RecipientInputKind.epicbox:
+        if (_isOwnAddress(read)) return l.sendProblemOwn;
+        return ref.read(walletServiceProvider).validateEpicboxAddress(address: read.address)
+            ? null
+            : (read.key ?? '').length < 52
+            ? l.sendAddressIncomplete
+            : l.sendAddressNotEpic;
     }
-    if (to.kind == RecipientKind.http) {
-      return httpAddressComplete(to.address)
-          ? null
-          : l.contactsUrlIncomplete(sendHttpShape);
-    }
-    if (to.kind == RecipientKind.tor && !torBuilt) return l.sendTorNotInVersion;
-    if (to.kind == RecipientKind.tor &&
-        ref.read(phoneTorProvider).phase == PhoneTorPhase.unavailable) {
-      return l.sendTorUnavailable;
-    }
-    final problem = checkRecipient(l, ref.read(walletServiceProvider), text);
-    if (problem == null) return null;
-    // An onion with a typo: the check's own sentence says so.
-    if (to.kind == RecipientKind.tor) return problem;
-    final at = to.address.indexOf('@');
-    final key = at < 0 ? to.address : to.address.substring(0, at);
-    final looksLikeKey = RegExp(r'^[1-9A-HJ-NP-Za-km-z]+$').hasMatch(key);
-    return looksLikeKey && (key.length < 52 || at < 0)
-        ? l.sendAddressIncomplete
-        : l.sendAddressNotEpic;
   }
 
+  /// [to] is this wallet's own Epicbox address: the key the same (case counts) and the relay
+  /// this wallet's.
+  bool _isOwnAddress(RecipientInput to) {
+    final own = ref.read(addressProvider).value;
+    if (own == null || own.isEmpty || to.kind != RecipientInputKind.epicbox) return false;
+    final mine = _readOf(own);
+    return mine.key == to.key && mine.host == to.host;
+  }
+
+  /// The field was left: errors show now. The field keeps what was given; the method line shows
+  /// the address as it will be contacted.
   void _recipientFocusChanged() {
     if (_recipientFocus.hasFocus || _stage != SendStage.recipient) return;
-    setState(() => _recipientError = _recipientProblem(_recipient.text));
+    if (_contact != null || _recipient.text.trim().isEmpty) return;
+    setState(() {
+      _settleRecipient();
+      _recipientError = _recipientProblem(_recipient.text);
+    });
   }
+
+  /// To is settled: the reach check may ask. The text stays as given (the parser reads its
+  /// clean form). Call inside setState.
+  void _settleRecipient() => _touched = true;
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -683,21 +681,29 @@ class _SendViewState extends ConsumerState<SendView> {
     _openText(text, CodeOrigin.paste);
   }
 
-  /// A scanned or pasted text: a payment code fills the form, an address the To field, and
-  /// anything the router knows elsewhere goes there. Plain text that is none of these (a name,
-  /// half an address) lands in the To field as before, where its own check speaks.
-  /// [typedOver] is the To text before the code was typed or pasted into the field: a code
-  /// that opens a sheet puts it back, so the field never keeps the code behind the sheet.
-  void _openText(String text, CodeOrigin origin, {String? typedOver}) {
+  /// A scanned or pasted text: a payment code fills the form, an address the To field (as
+  /// given), and anything the router knows elsewhere goes
+  /// there. A transaction text lands in the field with its "Open it" notice unless [open] (that
+  /// button). Plain text that is none of these (a name, half an address) lands in the To field,
+  /// where its own check speaks. [typedOver] is the To text before the code was typed or pasted
+  /// into the field: a code that opens a sheet puts it back, so the field never keeps the code
+  /// behind the sheet.
+  void _openText(String text, CodeOrigin origin, {String? typedOver, bool open = false}) {
     final l = context.l10n;
     final code = classifyFor(ref.read(walletServiceProvider), text);
+    final read = _readOf(text);
     switch (code) {
       case PaymentRequest() when requestCarriesMore(code):
         _applyRequest(code, origin);
       case PaymentRequest(:final recipient) || ScannedAddress(:final recipient):
         // A code with a second address fills the one whose method is on.
         final to = code is PaymentRequest ? _requestRecipient(code) : recipient;
-        _setRecipient(to.address, origin: origin);
+        _setRecipient(to.address, origin: origin, given: code is ScannedAddress ? text : null);
+      case SlateText() when !open && origin == CodeOrigin.paste:
+        _setRecipient(text);
+      // An address in text around it, or written another way: Send's own reader takes it.
+      case UnknownCode() when read.isAddress && origin != CodeOrigin.link:
+        _setRecipient(read.address, origin: origin == CodeOrigin.paste ? null : origin, given: text);
       case UnknownCode(reason: UnknownReason.notEpic)
           when origin == CodeOrigin.paste && !looksLikeCode(text):
         _setRecipient(text);
@@ -738,26 +744,21 @@ class _SendViewState extends ConsumerState<SendView> {
     setState(() => _recipientError = problem);
   }
 
-  /// Whether the wallet can pay [to] as it is: the checksum, chain and host hold.
-  bool _complete(Recipient to) {
-    final service = ref.read(walletServiceProvider);
-    return switch (to.kind) {
-      RecipientKind.epicbox => service.validateEpicboxAddress(
-        address: to.address,
-      ),
-      RecipientKind.tor => service.validateOnionAddress(address: to.address),
-      RecipientKind.http => httpAddressComplete(to.address),
-    };
-  }
+  /// The connection a payment to [to] takes, for the Tor switch: Epicbox's, an onion's, an
+  /// https address's; null for plain http, which never goes over Tor (the mode holds it or it
+  /// goes direct, [sendHoldFor]) and for anything that is no address.
+  TorRoute? _routeOf(RecipientInput to) => switch (to.kind) {
+    RecipientInputKind.epicbox => TorRoute.epicbox,
+    RecipientInputKind.onion => TorRoute.onionDirect,
+    RecipientInputKind.https => TorRoute.httpDirect,
+    _ => null,
+  };
 
-  /// The connection the To text takes, for the Tor switch: Epicbox's whatever is typed, and
-  /// on Direct the address's own once it has a shape; null before that.
-  TorRoute? get _toRoute {
-    if (_method == TransferMethod.epicbox) return TorRoute.epicbox;
-    final to = parseRecipient(_recipient.text);
-    if (to.kind == RecipientKind.epicbox || !recipientShaped(to)) return null;
-    return sendRoute(to);
-  }
+  /// The connection the To text takes; Epicbox for a pairing's mailbox.
+  TorRoute? get _toRoute => _pairingTo != null ? TorRoute.epicbox : _routeOf(_read);
+
+  /// An onion with Tor off still goes: Send starts Tor for it ([PhoneTor.whileSending]).
+  static bool _goes(TorWay way) => torGoes(way) || way == TorWay.needsTor;
 
   /// The Tor switch's state, watched: for build only.
   TorState get _torState => phoneTorState(ref.watch(phoneTorProvider));
@@ -786,55 +787,20 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
-  /// The method follows the address: a whole address of another kind, or
-  /// any address that was pasted, scanned or picked ([forced], or one change adding 8 or more
-  /// characters), moves it to that kind, with a tag for 3 s. Text still being typed never
-  /// does, nothing switches back when the text becomes incomplete, and the field keeps its
-  /// text. Call inside setState.
-  void _followAddress(String text, {bool forced = false}) {
-    final added = text.length - _lastTo.length;
-    _lastTo = text;
-    final to = parseRecipient(text);
-    if (!recipientShaped(to)) return;
-    final method = methodForRecipient(to.kind);
-    if (method == _method) return;
-    if (!(forced || added >= 8 || _complete(to))) return;
-    _method = method;
-    _switchedTo = method;
-    _tagOn = true;
-    _tagTimer?.cancel();
-    _tagTimer = Timer(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      setState(() => _tagOn = false);
-      // Once faded out it leaves the label, or the outline's notch keeps its width.
-      _tagTimer = Timer(_switchTagFade, () {
-        if (mounted && !_tagOn) setState(() => _switchedTo = null);
-      });
-    });
-  }
+  /// The way a connection problem leaves: Pay in person (a QR Payment, where this phone
+  /// offers it) and Pay with a file, each while its method is on.
+  bool get _qrOffered =>
+      _watchedPayments.directQr &&
+      offersQrPayment(ref) &&
+      ref.watch(levelFeaturesProvider.select((f) => f.sendMethods)).contains(MethodKind.directQr);
 
-  /// The selector: an address method keeps the To text; File opens the file route.
-  void _chooseMethod(TransferMethod method) {
-    if (_busy || _estimating) return;
-    if (method == TransferMethod.file || method == TransferMethod.qr) {
-      _toFileRoute(qr: method == TransferMethod.qr);
-      return;
-    }
-    _tagTimer?.cancel();
-    setState(() {
-      _method = method;
-      _viaQr = false;
-      _tagOn = false;
-      _stage = SendStage.recipient;
-      _error = null;
-      _recipientError = _recipient.text.trim().isEmpty
-          ? null
-          : _recipientProblem(_recipient.text);
-    });
-  }
+  bool get _fileOffered =>
+      (_watchedPayments.directFile &&
+          ref.watch(levelFeaturesProvider.select((f) => f.sendMethods)).contains(MethodKind.directFile)) ||
+      hasPendingFileSend(ref.watch(homeProvider.select((h) => h.value?.transactions)));
 
   Future<void> _scan() async {
-    final text = await ref.read(qrScannerProvider).scan(context);
+    final text = await ref.read(qrScannerProvider).scanCode(context);
     if (text != null && mounted) _openText(text, CodeOrigin.qr);
   }
 
@@ -924,13 +890,45 @@ class _SendViewState extends ConsumerState<SendView> {
     return watch ? ref.watch(contactPairingProvider(contact.id)) : ref.read(contactPairingProvider(contact.id));
   }
 
-  /// [contact] as the recipient: its address whose method is on, or its pairing.
-  void _useContact(Contact contact) {
+  /// What holds a send to [to] now: the network mode ([sendHoldFor]). Read in a build.
+  SendHold? _holdOf(RecipientInput to) => sendHoldFor(
+    to,
+    mode: AdvancedOptions.of(context).networkMode,
+    torOn: ref.watch(phoneTorProvider.select((s) => s.receiving)),
+  );
+
+  /// [to] cannot be paid now: the mode holds it, or its method is off in Settings ›
+  /// Transactions. For a contact's addresses.
+  bool _heldNow(RecipientInput to, {bool watch = true}) {
+    final mode = AdvancedOptions.of(context).networkMode;
+    final torOn = watch ? ref.watch(phoneTorProvider.select((s) => s.receiving)) : ref.read(phoneTorProvider).receiving;
+    if (sendHoldFor(to, mode: mode, torOn: torOn) != null) return true;
+    final kind = sendMethodKind(to);
+    return kind != null && !(watch ? _watchedPayments : _payments.copyWith(linkHttp: true)).offers(kind);
+  }
+
+  /// The index in [contact]'s addresses Send uses first ([bestAddressIndex]).
+  int _bestIndex(Contact contact, {bool watch = true}) =>
+      bestAddressIndex(contact.addresses, read: _readOf, held: (to) => _heldNow(to, watch: watch));
+
+  /// [contact] as the recipient: its chip in To and its first address that can be paid now,
+  /// or its pairing. [address], one of its addresses, is used instead when given (Recent).
+  void _useContact(Contact contact, {String? address}) {
     if (_pairingOnly(contact) case final pairing?) {
       _setPairing(pairing.id);
       return;
     }
-    _setRecipient(contactSendAddress(contact, _payments.offers));
+    final i = _bestIndex(contact, watch: false);
+    final use = address ?? (i < 0 ? contact.address : contact.addresses[i]);
+    _setRecipient(_readOf(use).isAddress ? _readOf(use).address : use, contact: contact);
+  }
+
+  /// Change on the method line: another of the contact's addresses. Only the method line
+  /// follows.
+  void _pickAddress(String address) {
+    final contact = _contact;
+    if (contact == null) return;
+    _setRecipient(_readOf(address).isAddress ? _readOf(address).address : address, contact: contact);
   }
 
   /// The recipient is the pairing [id], a contact with no address: its card takes the To
@@ -944,18 +942,15 @@ class _SendViewState extends ConsumerState<SendView> {
       return;
     }
     _closeChecks();
-    _tagTimer?.cancel();
     setState(() {
       _recipient.clear();
       _lastTo = '';
       _leaveRequest();
       _pairingTo = id;
+      _contact = null;
+      _touched = false;
       _viaMailbox = false;
-      _plainHttpOk = false;
-      _method = TransferMethod.epicbox;
       _viaQr = false;
-      _switchedTo = null;
-      _tagOn = false;
       // Not held (above): the amount, the review or the file route go back to the recipient.
       _stage = SendStage.recipient;
       _recipientError = null;
@@ -963,34 +958,33 @@ class _SendViewState extends ConsumerState<SendView> {
     });
   }
 
-  /// × on the filled To field or on the pairing card. Leaving Send keeps the draft (people
-  /// switch tabs to check the balance), so a filled recipient always has this way out: the
-  /// recipient goes with everything that followed from it (the method it moved, a code's
-  /// untouched amount and note, the warnings), back to step 1's empty start. Amount and note
-  /// typed by hand stay.
+  /// × on the filled To field, the contact chip or the pairing card. Leaving Send keeps the
+  /// draft (people switch tabs to check the balance), so a filled recipient always has this
+  /// way out: the recipient goes with everything that followed from it (a code's untouched
+  /// amount and note, the warnings), back to step 1's empty start. Amount and note typed by
+  /// hand stay.
   void _clearRecipient() {
     _closeChecks();
-    _tagTimer?.cancel();
     setState(() {
       _recipient.clear();
       _lastTo = '';
       _leaveRequest();
       _pairingTo = null;
+      _contact = null;
+      _touched = false;
       _viaMailbox = false;
-      _plainHttpOk = false;
-      _switchedTo = null;
-      _tagOn = false;
       _recipientError = null;
       _error = null;
       _viaQr = false;
       _stage = SendStage.recipient;
-      _method = TransferMethod.epicbox;
       _startOn(_payments.startMethod);
     });
   }
 
-  /// Fills the recipient and checks it at once, as after a paste.
-  void _setRecipient(String text, {CodeOrigin? origin}) {
+  /// Fills the recipient and checks it at once, as after a paste. An address stays as given
+  /// ([given], the text as pasted or scanned); the method line shows its clean form. [contact]
+  /// puts its chip in To.
+  void _setRecipient(String text, {CodeOrigin? origin, String? given, Contact? contact}) {
     if (_holdsPayment) {
       // Not over a payment in progress, or one a refused send holds: the next form takes
       // it, so Send again cannot make a second payment meanwhile.
@@ -1000,9 +994,13 @@ class _SendViewState extends ConsumerState<SendView> {
       _laterPairing = null;
       return;
     }
+    final read = _readOf(text);
+    final clean = read.isAddress ? read.address : (read.kind == RecipientInputKind.slate ? text : text.trim());
+    // The field keeps what was given; a contact's address is its own.
+    final shown = contact != null || read.kind == RecipientInputKind.slate ? clean : (given ?? text).trim();
     _pairingTo = null;
-    _recipient.text = parseRecipient(text).address;
-    _plainHttpOk = false;
+    _recipient.text = shown;
+    _lastTo = shown;
     if (_stage == SendStage.amount || _stage == SendStage.review) {
       _closeChecks();
       _stage = SendStage.recipient;
@@ -1011,9 +1009,10 @@ class _SendViewState extends ConsumerState<SendView> {
       _leaveRequest();
       if (origin != null) {
         _origin = origin;
-        _requestAddress = _recipient.text;
+        _requestAddress = clean;
       }
-      _followAddress(_recipient.text, forced: true);
+      _contact = contact;
+      _touched = true;
       _recipientError = _recipientProblem(_recipient.text);
       _error = null;
     });
@@ -1026,15 +1025,31 @@ class _SendViewState extends ConsumerState<SendView> {
   );
 
   /// On to the amount; [focus] puts the cursor there (not for a code, whose amount is read
-  /// first, with the keyboard down).
+  /// first, with the keyboard down). A hold of the mode keeps the step.
   void _toAmount({bool focus = true}) {
+    if (_contact == null && _pairingTo == null) setState(_settleRecipient);
     final problem = _recipientProblem(_recipient.text, required: true);
+    final read = _read;
+    final held = _pairingTo == null && read.isAddress && _heldNow(read, watch: false);
     setState(() {
       _recipientError = problem;
       _error = null;
-      if (problem == null) _stage = SendStage.amount;
+      if (problem == null && !held && (_pairingTo != null || read.isAddress)) _stage = SendStage.amount;
     });
-    if (problem == null && focus) _amountFocus.requestFocus();
+    if (problem == null && focus && _stage == SendStage.amount) _amountFocus.requestFocus();
+  }
+
+  /// The Android back: the step the header's arrow goes to, held like the arrow while the
+  /// fee is worked out or the payment is sent. False where the step has no arrow.
+  bool _stepBack() {
+    final VoidCallback? back = switch (_stage) {
+      SendStage.amount || SendStage.fileAmount => _toRecipient,
+      SendStage.review when !_sendFailed => _backToAmount,
+      _ => null,
+    };
+    if (back == null) return false;
+    if (!_busy && !_estimating) back();
+    return true;
   }
 
   void _toRecipient() {
@@ -1078,19 +1093,9 @@ class _SendViewState extends ConsumerState<SendView> {
       if (price == null || price <= 0) {
         throw LocalizedFormatException((l) => l.sendAmountNoPrice, text);
       }
-      // `normalizeAmountText` leaves only digits and one dot, so no NaN, Infinity or 1e400.
-      if (!RegExp(r'^\d*\.?\d*$').hasMatch(clean) || clean == '.') {
-        throw LocalizedFormatException(
-          (l) => l.sendAmountEnterFiatExample,
-          text,
-        );
-      }
-      amount = BigInt.from((double.parse(clean) / price * 100000000).round());
+      amount = fiatToAtomic(clean, price, text);
     } else {
       amount = parseEpic(clean);
-    }
-    if (amount > maxSendAtomic) {
-      throw LocalizedFormatException((l) => l.sendAmountTooLarge, text);
     }
     return amount;
   }
@@ -1117,7 +1122,8 @@ class _SendViewState extends ConsumerState<SendView> {
       _error = null;
     });
     final valid = _parsedAmount;
-    if (valid != null) {
+    // More than can be spent: said at once, and no estimate is asked for it.
+    if (valid != null && !_gate.notEnough) {
       _debounce = Timer(
         const Duration(milliseconds: 400),
         () => _estimateFee(valid),
@@ -1150,7 +1156,11 @@ class _SendViewState extends ConsumerState<SendView> {
   }
 
   void _chooseStrategy(SelectionStrategy strategy) {
-    setState(() => _strategyOverride = strategy);
+    // The estimate was made for the other strategy: the confirm waits for the new one.
+    setState(() {
+      _strategyOverride = strategy;
+      if (!_maxUsed) _estimate = null;
+    });
     final amount = _parsedAmount;
     if (amount != null && !_maxUsed) _estimateFee(amount);
   }
@@ -1261,8 +1271,20 @@ class _SendViewState extends ConsumerState<SendView> {
     }
   }
 
-  bool get _amountReady =>
-      _parsedAmount != null && _estimateError == null && !_estimating;
+  /// The amount against the spendable balance and the estimate made for it
+  /// ([SendAmountGate]): Continue, Make payment file and Make payment QR wait for it.
+  SendAmountGate get _gate => _gateWith(_estimate);
+
+  SendAmountGate _gateWith(FeeEstimate? estimate) => SendAmountGate.check(
+    amount: _parsedAmount?.toInt(),
+    spendable: ref.read(homeProvider).value?.summary.spendable.toInt(),
+    estimate: estimate == null
+        ? null
+        : (amount: estimate.amount.toInt(), fee: estimate.fee.toInt()),
+    estimateFailed: _estimateError != null,
+  );
+
+  bool get _amountReady => _gate.ready && !_estimating;
 
   // Review.
 
@@ -1284,6 +1306,11 @@ class _SendViewState extends ConsumerState<SendView> {
     final session = ref.read(sessionProvider);
     final amount = _parsedAmount;
     if (session == null || amount == null) return;
+    // The tap asks again: an amount above the spendable balance goes no further.
+    if (_gate.notEnough) {
+      setState(() {});
+      return;
+    }
     final problem = _recipientProblem(_recipient.text, required: true);
     if (problem != null) {
       setState(() {
@@ -1312,6 +1339,17 @@ class _SendViewState extends ConsumerState<SendView> {
           : await _plan(session, amount, minimum);
       final estimate = plan.estimate;
       if (!mounted) return;
+      // The fresh estimate must fit what can be spent now, or the review does not open (Max
+      // asked for what fits).
+      if (!_maxUsed && !_gateWith(estimate).ready) {
+        _closeChecks();
+        setState(() {
+          _estimate = estimate;
+          _options = plan.options;
+          _estimateError = null;
+        });
+        return;
+      }
       setState(() {
         _estimate = estimate;
         _options = plan.options;
@@ -1362,7 +1400,7 @@ class _SendViewState extends ConsumerState<SendView> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              l.sendHeldByDevice(localDecimal(l, formatEpic(e.value)), view.nameOf(e.key)),
+              l.sendHeldByDevice(epicFor(l, e.value, unit: false), view.nameOf(e.key)),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.tokens.dim),
             ),
           ),
@@ -1429,25 +1467,28 @@ class _SendViewState extends ConsumerState<SendView> {
     if (reviewed == null || _stage != SendStage.review) return;
     // A second tap while the first one's dialogs show opens no second set.
     if (_asking) return;
+    // Asked again on the tap: the reviewed amount and its fee must fit what can be spent now.
+    if (!_gateWith(reviewed).ready) {
+      setState(() {});
+      return;
+    }
     final l = context.l10n;
     final to = parseRecipient(_recipient.text);
     _asking = true;
     try {
-      // Plain HTTP to another device travels unencrypted: asked once per recipient, before
-      // the PIN.
-      if (to.kind == RecipientKind.http &&
-          plainHttpToOtherDevice(to.address) &&
-          !_plainHttpOk) {
-        if (!await _askPlainHttp() || !mounted) return;
-        _plainHttpOk = true;
-      }
-      if (!await _pinGate(l.sendPinReason(epicExact(l, reviewed.amount)))) {
+      final amountText = epicText(l, reviewed.amount);
+      if (!await _pinGate(usesPassphrase(ref) ? l.sendPassphraseReason(amountText) : l.sendPinReason(amountText))) {
         return;
       }
     } finally {
       _asking = false;
     }
     if (!mounted || _stage != SendStage.review || _busy) return;
+    // The balance may have moved while the PIN was asked.
+    if (!_gateWith(reviewed).ready) {
+      setState(() {});
+      return;
+    }
     if (to.kind == RecipientKind.tor) return _sendTor(reviewed, to);
     if (to.kind == RecipientKind.http) return _sendHttp(reviewed, to);
     // Captured now: after the await the screen may be gone, and home must still refresh.
@@ -1466,16 +1507,13 @@ class _SendViewState extends ConsumerState<SendView> {
     if (pairingTo != null && mailbox == null) return;
     final pairingApi = ref.read(pairingApiProvider);
     final queued = _queues(watch: false);
+    final minimum = ref.read(countedConfirmationsProvider);
     return _run((session) async {
       // What the wallet held before, to tell the payment a failed send leaves behind.
-      final minimum = ref.read(countedConfirmationsProvider);
-      final before = {
-        for (final t in await session.transactions(refresh: false)) t.key,
-      };
-      final spendableBefore = (await session.summary(
-        refresh: false,
+      final before = await SendBefore.take(
+        session,
         minimumConfirmations: minimum,
-      )).spendable;
+      );
       final TxEntry tx;
       try {
         tx = await hold.during(
@@ -1483,13 +1521,13 @@ class _SendViewState extends ConsumerState<SendView> {
               ? pairingApi.sendViaMailbox(
                   id: mailbox.id,
                   amount: amount,
-                  minimumConfirmations: ref.read(countedConfirmationsProvider),
+                  minimumConfirmations: minimum,
                   message: note.isEmpty ? null : note,
                   options: options,
                 )
               : session.sendEpicbox(
                   amount: amount,
-                  minimumConfirmations: ref.read(countedConfirmationsProvider),
+                  minimumConfirmations: minimum,
                   address: to.address,
                   message: note.isEmpty ? null : note,
                   options: options,
@@ -1503,33 +1541,17 @@ class _SendViewState extends ConsumerState<SendView> {
         );
         // LEPIC stores the payment and holds its coins before the relay refuses it.
         container.invalidate(homeProvider);
-        final after = await session.transactions(refresh: false);
-        final spendableAfter = (await session.summary(
-          refresh: false,
+        final left = await before.leftBehind(
+          to: to.address,
+          amount: amount,
+          match: SentToMatch.exact,
           minimumConfirmations: minimum,
-        )).spendable;
-        final left =
-            after
-                .where(
-                  (t) =>
-                      !before.contains(t.key) &&
-                      t.kind == TxKind.sent &&
-                      t.status == TxStatus.awaitingRecipient &&
-                      t.id != null &&
-                      t.counterparty?.trim() == to.address &&
-                      txAmount(t).amount == amount,
-                )
-                .toList()
-              ..sort((a, b) => b.createdAtUnix.compareTo(a.createdAtUnix));
+        );
         if (mounted) {
           setState(() {
             _sendFailed = true;
-            _undelivered = left.firstOrNull;
-            _nothingStored =
-                left.isEmpty &&
-                spendableAfter == spendableBefore &&
-                after.length == before.length &&
-                after.every((t) => before.contains(t.key));
+            _undelivered = left.payment;
+            _nothingStored = left.nothingStored;
           });
         }
         return;
@@ -1567,30 +1589,6 @@ class _SendViewState extends ConsumerState<SendView> {
     });
   }
 
-  /// "Not encrypted. Send anyway?" before plain HTTP to another device. True to send.
-  Future<bool> _askPlainHttp() async {
-    final l = context.l10n;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.warning_amber),
-        title: Text(l.sendPlainHttpTitle),
-        content: Text(l.sendPlainHttpBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.sendAnyway),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
   /// A payment straight to a wallet URL over HTTP. Reaching it is the whole exchange, as over
   /// Tor, so a success lands on the tracker past "signed". When LEPIC stored the payment
   /// before the failure (their wallet did not answer or refused), it waits with its coins on
@@ -1602,11 +1600,9 @@ class _SendViewState extends ConsumerState<SendView> {
     final amount = reviewed.amount;
     final options = _sendOptions;
     final note = _noteText;
+    final minimum = ref.read(countedConfirmationsProvider);
     return _run((session) async {
-      final minimum = ref.read(countedConfirmationsProvider);
-      final before = {
-        for (final t in await session.transactions(refresh: false)) t.key,
-      };
+      final before = await SendBefore.take(session);
       final HttpSent sent;
       try {
         sent = await hold.during(
@@ -1621,12 +1617,11 @@ class _SendViewState extends ConsumerState<SendView> {
         );
       } on WalletError catch (error) {
         container.invalidate(homeProvider);
-        final stuck = (await _waitingSendsLeft(
-          session,
-          before,
-          to,
-          amount,
-        )).firstOrNull;
+        final stuck = (await before.leftBehind(
+          to: to.address,
+          amount: amount,
+          match: SentToMatch.host,
+        )).payment;
         if (stuck == null) rethrow;
         logWarn(
           'send',
@@ -1671,31 +1666,6 @@ class _SendViewState extends ConsumerState<SendView> {
     WalletErrorKind.transportFailed,
   }.contains(kind);
 
-  /// Sends that were not in [before], to [to] for [amount], waiting for their wallet: what
-  /// a failed Tor send left behind, newest first.
-  Future<List<TxEntry>> _waitingSendsLeft(
-    WalletSession session,
-    Set<String> before,
-    Recipient to,
-    BigInt amount,
-  ) async {
-    final after = await session.transactions(refresh: false);
-    final host = to.address.toLowerCase();
-    return after
-        .where(
-          (t) =>
-              !before.contains(t.key) &&
-              t.kind == TxKind.sent &&
-              t.status == TxStatus.awaitingRecipient &&
-              t.id != null &&
-              txAmount(t).amount == amount &&
-              (t.counterparty == null ||
-                  t.counterparty!.toLowerCase().contains(host)),
-        )
-        .toList()
-      ..sort((a, b) => b.createdAtUnix.compareTo(a.createdAtUnix));
-  }
-
   /// A payment over Tor: tor starts if it is off (the review shows it connecting), then the
   /// other wallet is reached, which can take a while. Reaching it is the whole exchange, so
   /// a success lands on the tracker past "signed". A failure to reach it leaves the payment
@@ -1707,11 +1677,9 @@ class _SendViewState extends ConsumerState<SendView> {
     final amount = reviewed.amount;
     final options = _sendOptions;
     final note = _noteText;
+    final minimum = ref.read(countedConfirmationsProvider);
     return _run((session) async {
-      final minimum = ref.read(countedConfirmationsProvider);
-      final before = {
-        for (final t in await session.transactions(refresh: false)) t.key,
-      };
+      final before = await SendBefore.take(session);
       final HttpSent sent;
       try {
         sent = await hold.during(
@@ -1732,8 +1700,11 @@ class _SendViewState extends ConsumerState<SendView> {
           'not delivered over Tor: ${describeError(englishStrings, error)}',
         );
         container.invalidate(homeProvider);
-        final left = await _waitingSendsLeft(session, before, to, amount);
-        final stuck = left.firstOrNull;
+        final stuck = (await before.leftBehind(
+          to: to.address,
+          amount: amount,
+          match: SentToMatch.host,
+        )).payment;
         // The note is the sender's own record; a resend sends the stored message again.
         if (stuck != null && note.isNotEmpty) {
           try {
@@ -1955,12 +1926,27 @@ class _SendViewState extends ConsumerState<SendView> {
   Future<void> _createFile() async {
     final amount = _parsedAmount;
     if (amount == null) return;
+    // Asked again on the tap: nothing is built for an amount that does not fit, or before its
+    // estimate has come.
+    if (!_amountReady) {
+      setState(() {});
+      return;
+    }
     final l = context.l10n;
-    final reason = _viaQr
-        ? l.sendQrPinReason(epicExact(l, amount))
-        : l.sendFilePinReason(epicExact(l, amount));
+    final amountText = epicText(l, amount);
+    final reason = switch ((_viaQr, usesPassphrase(ref))) {
+      (true, true) => l.sendQrPassphraseReason(amountText),
+      (true, false) => l.sendQrPinReason(amountText),
+      (false, true) => l.sendFilePassphraseReason(amountText),
+      (false, false) => l.sendFilePinReason(amountText),
+    };
     if (!await _pinGate(reason)) return;
     if (!mounted) return;
+    // The amount, the balance or the estimate may have moved while the PIN was asked.
+    if (_parsedAmount != amount || !_amountReady) {
+      setState(() {});
+      return;
+    }
     final container = ProviderScope.containerOf(context, listen: false);
     final options = _sendOptions;
     await _run((session) async {
@@ -2169,7 +2155,7 @@ class _SendViewState extends ConsumerState<SendView> {
   /// recipient not paired, or Seal payments off.
   PairingRecord? _fileSealTarget({bool watch = true}) {
     if (_viaQr) return null;
-    final r = _pairingTo != null ? _toPairing(watch: watch) : sendPairingFor(ref, _recipient.text.trim(), watch: watch);
+    final r = _pairingTo != null ? _toPairing(watch: watch) : sendPairingFor(ref, _read.isAddress ? _read.address : _recipient.text.trim(), watch: watch);
     return r != null && r.seals ? r : null;
   }
 
@@ -2177,23 +2163,22 @@ class _SendViewState extends ConsumerState<SendView> {
   /// the address picks (Link · HTTP or Link · Tor); null while a Link send has no address yet,
   /// and for the file routes (their gate is [_postBlock]).
   MethodKind? get _sendMethod {
-    if (_method == TransferMethod.epicbox) return MethodKind.epicbox;
-    if (_method != TransferMethod.direct) return null;
-    // Link chosen with both its switches off: Link · HTTP is the one to turn on (Tor's needs Tor).
-    if (_recipient.text.trim().isEmpty) return _linkOff ? MethodKind.linkHttp : null;
-    final kind = parseRecipient(_recipient.text).kind;
+    if (_pairingTo != null) return MethodKind.epicbox;
+    final read = _read;
+    // No address yet: nothing to hold. An http(s) address sends with no switch on the phone:
+    // only the network mode holds it.
+    if (!read.isAddress || read.isUrl) return null;
     // No Tor in this build: an onion has no method to turn on, its own error says so.
-    if (kind == RecipientKind.tor && !torBuilt) return null;
-    return kind == RecipientKind.epicbox ? null : MethodKind.ofRecipient(kind);
+    if (read.kind == RecipientInputKind.onion && !torBuilt) return null;
+    return sendMethodKind(read);
   }
 
   /// Settings › Transactions, watched: the build follows a switch (the defaults until it loads).
+  /// Link · HTTP counts as on: the phone sends to an http(s) address with no switch.
   PaymentPrefs get _watchedPayments =>
-      ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
-      (ref.watch(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults);
-
-  /// Both Link switches are off: Send still lists Link, and says how to turn it on.
-  bool get _linkOff => !_watchedPayments.offersFamily(MethodFamily.link);
+      (ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
+              (ref.watch(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults))
+          .copyWith(linkHttp: true);
 
   /// One tap on the off-note's button: [m]'s switch on, as Settings › Transactions would.
   Future<void> _turnOn(MethodKind m) async {
@@ -2206,6 +2191,10 @@ class _SendViewState extends ConsumerState<SendView> {
   /// can be paid only that way. Null for any other [note].
   String? _methodOffLine(NetBlock note) {
     final m = _sendMethod;
+    final lm = context.l10n;
+    // The mode itself holds an Epicbox or Link send: name it and say what still works.
+    if (note == NetBlock.killSwitch) return lm.netBlockSendKillSwitch;
+    if (note == NetBlock.nodeOnly) return m?.family == MethodFamily.link ? lm.netBlockLinkNodeOnly : lm.netBlockEpicboxNodeOnly;
     if (m == null || (note != NetBlock.epicboxOff && note != NetBlock.methodOff)) return null;
     final l = context.l10n;
     final reason = methodOffReason(l, m);
@@ -2214,8 +2203,8 @@ class _SendViewState extends ConsumerState<SendView> {
       parseRecipient(_recipient.text).address,
     );
     // A contact with another address is not "only" this way: pick it again for the address
-    // whose method is on.
-    if (contact == null || contact.kinds.length > 1) return reason;
+    // whose method is on. One of another kind is not either: the address in To decides.
+    if (contact == null || contact.kinds.length != 1 || MethodKind.ofRecipient(contact.kinds.single) != m) return reason;
     final name = contact.name;
     final only = m == MethodKind.epicbox
         ? l.sendContactOnlyEpicbox(name)
@@ -2225,15 +2214,11 @@ class _SendViewState extends ConsumerState<SendView> {
 
   @override
   Widget build(BuildContext context) {
-    // Offline with a local node: a Direct send (to a local address; LEPIC's adapter refuses
-    // any other) and the File method run.
-    final localNode = ref.watch(localNodeProvider);
-    final direct = _method == TransferMethod.direct && parseRecipient(_recipient.text).kind != RecipientKind.tor;
     // A method off in Settings › Transactions holds the send too: Epicbox, or the Link method
     // the address picks (a pasted onion with Link · Tor off says so, never a silent refusal).
     // A pairing recipient's payment waits in the outbox while Epicbox is off ("Queue
     // payment"); Offline and Tor still hold it.
-    _block = watchNetBlock(context, ref, localNode: localNode && direct, method: _pairingTo != null ? null : _sendMethod);
+    _block = watchNetBlock(context, ref, method: _pairingTo != null ? null : _sendMethod);
     // The pairing went (removed elsewhere): back to the To field.
     if (_pairingTo != null && _toPairing() == null && ref.watch(pairingsProvider).hasValue && !_holdsPayment) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2242,7 +2227,7 @@ class _SendViewState extends ConsumerState<SendView> {
     }
     // A file or QR Payment is made, finalized and posted through the node in use, which
     // Offline allows on any node (the note under the button says so).
-    _postBlock = watchNetBlock(context, ref, localNode: true);
+    _postBlock = watchPaymentBlock(context, ref);
     _offlineNode = watchOfflineUsesNode(context, ref);
     // An estimate made against the old balance is stale: coins that confirmed may cover it
     // now, or a send elsewhere may have spent them.
@@ -2259,8 +2244,13 @@ class _SendViewState extends ConsumerState<SendView> {
         _estimate = null;
         _estimateError = null;
       });
-      // After Max the amount is the old balance's maximum; ask for the new one.
-      _maxUsed ? _max() : _estimateFee(amount);
+      // After Max the amount is the old balance's maximum; ask for the new one. An amount
+      // above the new balance needs no estimate: the gate says so.
+      if (_maxUsed) {
+        _max();
+      } else if (!_gate.notEnough) {
+        _estimateFee(amount);
+      }
     });
     // A recipient handed over while the tab is kept alive fills the form in place.
     ref.listen(sendRecipientProvider, (_, handoff) {
@@ -2272,7 +2262,12 @@ class _SendViewState extends ConsumerState<SendView> {
       } else if (request != null) {
         _applyRequest(request, handoff.origin ?? CodeOrigin.qr);
       } else {
-        _setRecipient(handoff.text, origin: handoff.origin);
+        // A saved contact's address (Send from the contact, Send again): its chip, so Change
+        // offers the contact's other addresses.
+        final saved = handoff.origin == null
+            ? contactFor(ref.read(contactsProvider).value ?? const <Contact>[], handoff.text)
+            : null;
+        _setRecipient(handoff.text, origin: handoff.origin, contact: saved);
       }
     });
 
@@ -2304,12 +2299,15 @@ class _SendViewState extends ConsumerState<SendView> {
       ),
       SendStage.fileSent => (_fileSentStep(context), _doneAction()),
     };
-    // The reason sits above the button that waits for the network (not after a send).
+    // The reason sits above the button that waits for the network (not after a send). A hold
+    // the recipient step shows under the field is not said twice.
     final note = switch (_stage) {
+      SendStage.recipient when _holdShown && _block.byMode => NetBlock.none,
       SendStage.recipient || SendStage.amount => _block,
       SendStage.review when !_sendFailed => _block,
       // Making a file needs no connection of its own (Tor only without tor makes it too).
       SendStage.fileMade => _postBlock,
+      SendStage.fileAmount when _postBlock == NetBlock.killSwitch => _postBlock,
       _ => NetBlock.none,
     };
     // Offline on a local node without peers: what is posted waits in its pool.
@@ -2330,7 +2328,12 @@ class _SendViewState extends ConsumerState<SendView> {
                 else if (offlineNode)
                   const OfflineNodeNote()
                 else ...[
-                  NetBlockNote(note, line: _methodOffLine(note)),
+                  NetBlockNote(
+                    note,
+                    line: note == _postBlock && note == NetBlock.killSwitch && _stage != SendStage.recipient && _stage != SendStage.amount && _stage != SendStage.review
+                        ? context.l10n.coldNeedsOnlineCheck
+                        : _methodOffLine(note),
+                  ),
                   // A Link method off: one tap turns it on here (Epicbox keeps its own way).
                   if (_sendMethod case final m? when note == NetBlock.methodOff && m.family == MethodFamily.link) ...[
                     OutlinedButton(
@@ -2346,7 +2349,14 @@ class _SendViewState extends ConsumerState<SendView> {
               ],
             )
           : bottom,
-      children: [...children, if (_error != null) ErrorText(_error!)],
+      children: [
+        ...children,
+        if (_error != null)
+          ErrorText(_error!)
+        // The reviewed payment no longer fits: Send is off, and this says why.
+        else if (_stage == SendStage.review && !_sendFailed && _gate.notEnough)
+          ErrorText(context.l10n.errorNotEnoughFunds),
+      ],
     );
   }
 
@@ -2472,101 +2482,77 @@ class _SendViewState extends ConsumerState<SendView> {
     return contactNameFor(contacts, address);
   }
 
-  /// Epicbox, Link, Direct · QR and Direct · File, one segment each, icon over label. Link is
-  /// the family: the address picks Link · HTTP or Link · Tor. Tor is not a method: the one Tor
-  /// switch (Settings › Privacy) changes how Epicbox and Link connect.
-  Widget _methodSelector(BuildContext context, TransferMethod selected) {
-    final l = context.l10n;
-    final labelStyle = Theme.of(context).textTheme.labelMedium;
-    ButtonSegment<TransferMethod> segment(
-      TransferMethod value,
-      IconData icon,
-      String label,
-    ) => ButtonSegment(
-      value: value,
-      tooltip: label,
-      label: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, maxLines: 1, style: labelStyle),
-          ),
-        ],
-      ),
-    );
-    // Settings › Transactions says which methods are offered; the method in use stays
-    // whatever the switch says (a pasted onion picks Link; a file send, the failed-Epicbox
-    // file fallback and a file waiting for its reply keep File).
-    final payments = _watchedPayments;
-    final filePending = hasPendingFileSend(
-      ref.watch(homeProvider.select((h) => h.value?.transactions)),
-    );
-    final segments = [
-      // Epicbox off (Settings › Transactions) hides it too; a pasted Epicbox address brings it
-      // back for this send, where the note says it is off.
-      if (selected == TransferMethod.epicbox || payments.epicbox || _pairingTo != null)
-        segment(TransferMethod.epicbox, MethodIcons.of(MethodKind.epicbox), MethodIcons.shortName(l, MethodKind.epicbox)),
-      // Link is listed from the start: sending by it needs no listener. With Link · HTTP
-      // and Link · Tor both off the note names the method and Turn on is one tap.
-      // A pairing recipient has no Link address.
-      if (selected == TransferMethod.direct || _pairingTo == null)
-        segment(TransferMethod.direct, MethodIcons.family(MethodFamily.link), MethodIcons.familyName(l, MethodFamily.link)),
-      if (selected == TransferMethod.qr || (payments.directQr && offersQrPayment(ref)))
-        segment(TransferMethod.qr, MethodIcons.of(MethodKind.directQr), MethodIcons.shortName(l, MethodKind.directQr)),
-      if (selected == TransferMethod.file || payments.directFile || filePending)
-        segment(TransferMethod.file, MethodIcons.of(MethodKind.directFile), MethodIcons.shortName(l, MethodKind.directFile)),
-    ];
-    if (segments.length == 1) return const SizedBox.shrink();
-    return PhoneTourTarget(
-      id: 'tour-send-methods',
-      child: Semantics(
-      label: l.sendMethodLabel,
-      container: true,
-      child: SegmentedButton<TransferMethod>(
-        key: sendMethodsKey,
-        segments: segments,
-        selected: {selected},
-        showSelectedIcon: false,
-        expandedInsets: EdgeInsets.zero,
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(0, 44)),
-          padding: WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          ),
-          visualDensity: VisualDensity.standard,
-        ),
-        onSelectionChanged: (chosen) => _chooseMethod(chosen.first),
-      ),
-    ),
-    );
-  }
+  /// What the network mode holds the To field's address with, watched; none for a pairing,
+  /// whose mailbox the bottom note speaks for.
+  SendHold? get _hold => _pairingTo == null ? _holdOf(_read) : null;
 
-  /// The selector and, 12 dp under it, the strip that says what [method] means.
-  List<Widget> _methodHead(BuildContext context, TransferMethod method) => [
-    _methodSelector(context, method),
-    const SizedBox(height: 12),
-    DismissibleTip(
-      id: sendMethodTipId,
-      child: MethodStrip(method: method),
-    ),
-    const SizedBox(height: 16),
-  ];
+  /// A hold shows under the field: the bottom note does not say it again.
+  bool get _holdShown => _stage == SendStage.recipient && _hold != null;
 
   /// Saved contacts whose name holds [text], for "Address or contact": at most three.
-  List<Contact> _nameMatches(String text) {
+  List<Contact> _nameMatches(String text, {bool watch = true}) {
     final query = text.trim().toLowerCase();
-    if (query.length < 2 || recipientShaped(parseRecipient(query))) {
-      return const [];
-    }
-    final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
-    return contacts
-        .where((c) => c.name.toLowerCase().contains(query))
-        .take(3)
-        .toList();
+    if (query.length < 2 || _readOf(query).isAddress) return const [];
+    final contacts = (watch ? ref.watch(contactsProvider) : ref.read(contactsProvider)).value ?? const <Contact>[];
+    return contacts.where((c) => c.name.toLowerCase().contains(query)).take(3).toList();
   }
+
+  // The reach check.
+
+  /// The Link address the reach check asks about now: complete in To (pasted, left, or a
+  /// contact's), not held, in a mode that lets it ask. Null otherwise.
+  RecipientInput? _reachTarget(RecipientInput read, SendHold? hold) {
+    if (!read.isLink || hold != null) return null;
+    if (!_touched && _contact == null) return null;
+    if (!reachCheckApplies(read, mode: AdvancedOptions.of(context).networkMode)) return null;
+    if (_recipientProblem(read.address) != null) return null;
+    return read;
+  }
+
+  /// Asks [to] once, in the background; "Checking…" only after [_reachSlowAfter].
+  void _askReach(RecipientInput to) {
+    final key = to.address;
+    if (_reach.containsKey(key) || _reachAsking.contains(key)) return;
+    _reachAsking.add(key);
+    final mode = AdvancedOptions.of(context).networkMode;
+    Timer(_reachSlowAfter, () {
+      if (mounted && _reachAsking.contains(key)) setState(() => _reachSlow.add(key));
+    });
+    unawaited(
+      checkWalletAnswers(to, mode: mode).then((result) {
+        if (!mounted) return;
+        setState(() {
+          _reachAsking.remove(key);
+          _reachSlow.remove(key);
+          _reach[key] = result;
+        });
+      }),
+    );
+  }
+
+  /// Try again on the reach notice: the one way to ask an address again.
+  void _retryReach(RecipientInput to) {
+    if (_reachAsking.contains(to.address)) return;
+    setState(() => _reach.remove(to.address));
+    _askReach(to);
+  }
+
+  /// The one action of a hold's notice: Normal mode, or the Tor switch off; a toast after.
+  Future<void> _fixHold(SendHold hold) async {
+    final l = context.l10n;
+    final notices = ref.read(noticeProvider.notifier);
+    switch (hold.fix) {
+      case SendHoldFix.normalMode:
+        if (await chooseNetworkMode(context, ref, NetworkMode.standard)) {
+          notices.show(l.sendHeldModeNormal, level: NoticeLevel.success);
+        }
+      case SendHoldFix.torOff:
+        await ref.read(phoneTorProvider.notifier).setReceiving(false);
+        notices.show(l.sendHeldTorIsOff, level: NoticeLevel.success);
+    }
+  }
+
+  // The recipient step.
 
   List<Widget> _recipientStep(BuildContext context) {
     final l = context.l10n;
@@ -2574,20 +2560,18 @@ class _SendViewState extends ConsumerState<SendView> {
     final t = context.tokens;
     final scan = offersQrScan(ref);
     final text = _recipient.text.trim();
-    final to = parseRecipient(text);
-    final valid = text.isNotEmpty && _recipientProblem(text) == null;
-    final recent = recentRecipients(
-      ref.watch(homeProvider).value?.transactions ?? const <TxEntry>[],
-    );
-    final matches = _nameMatches(text);
-    final shape = sendAddressShape(l, _method);
-    final way = _wayOf(_toRoute);
+    final read = _read;
+    final contact = _contact;
+    // Kept alive while the step shows: the own-address check reads it.
+    ref.watch(addressProvider);
     final pairing = _toPairing();
+    final hosts = ref.watch(levelFeaturesProvider.select((f) => f.serverNames));
+    final epicboxNamed = ref.watch(levelFeaturesProvider.select((f) => f.epicboxNamed));
+    final stepTitle = l.homeSendButton;
     if (pairing != null) {
       final name = _pairingNameOf(pairing.id);
       return [
-        _header(context, l.sendStepMethod, step: 1),
-        ..._methodHead(context, _method),
+        _header(context, stepTitle, step: 1),
         Semantics(
           label: l.sendToLabel,
           container: true,
@@ -2605,124 +2589,167 @@ class _SendViewState extends ConsumerState<SendView> {
         _recipientButtons(scan),
       ];
     }
+    final hold = _hold;
+    final valid = read.isAddress && _recipientProblem(_recipient.text) == null;
+    final recent = recentRecipients(
+      ref.watch(homeProvider).value?.transactions ?? const <TxEntry>[],
+    );
+    final matches = contact == null && read.kind == RecipientInputKind.text ? _nameMatches(text) : const <Contact>[];
+    final target = _reachTarget(read, hold);
+    if (target != null) _askReach(target);
+    final reach = target == null ? null : _reach[target.address];
+    final reachLines = reach == null ? null : sendReachLines(l, target!, reach);
+    final epicboxState = ref.watch(walletStatusProvider.select((s) => s.epicbox));
+    final epicboxDown = hold == null &&
+        read.kind == RecipientInputKind.epicbox &&
+        (epicboxState == null || epicboxState == EpicboxState.offline);
+    // Level 1 does not name Epicbox: no method line for it, unless Change is needed.
+    final several = contact != null && contact.addresses.length > 1;
+    final routeShown = read.isAddress && (epicboxNamed || read.kind != RecipientInputKind.epicbox || several);
+    // Without a method line (level 1's Epicbox), the address as it will be contacted.
+    final preview = contact == null && !routeShown && read.isAddress && read.address != text;
+    final saveable = valid && contact == null && _contactName(read.address) == null;
+    const indent = EdgeInsetsDirectional.only(start: 42);
     return [
-      _header(context, l.sendStepMethod, step: 1),
-      ..._methodHead(context, _method),
-      PhoneTourTarget(
-        id: 'tour-send-recipient',
-        child: TextField(
-        key: sendRecipientFieldKey,
-        controller: _recipient,
-        focusNode: _recipientFocus,
-        autocorrect: false,
-        enableSuggestions: false,
-        // Grows to show the whole address, so its start can be checked.
-        minLines: 1,
-        maxLines: null,
-        keyboardType: TextInputType.url,
-        textInputAction: TextInputAction.next,
-        onEditingComplete: _toAmount,
-        style: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily),
-        onChanged: (text) {
-          if (text.length - _lastTo.length >= 8 && looksLikeCode(text)) {
-            final before = _lastTo;
-            _lastTo = text;
-            _openText(text.trim(), CodeOrigin.paste, typedOver: before);
-            return;
-          }
-          setState(() {
-            _followAddress(text);
-            _recipientError = null;
-            _error = null;
-            _plainHttpOk = false;
-            _leaveRequest();
-          });
-        },
-        decoration: InputDecoration(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l.sendToLabel),
-              if (_switchedTo != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: _SwitchTag(method: _switchedTo, shown: _tagOn),
-                ),
-              ],
-              if (_TorTag.shows(way, _torState)) ...[
-                const SizedBox(width: 8),
-                Flexible(child: _TorTag(way: way)),
-              ],
-            ],
+      _header(context, stepTitle, step: 1),
+      if (contact != null)
+        _contactChip(context, contact)
+      else
+        PhoneTourTarget(
+          id: 'tour-send-recipient',
+          child: TextField(
+            key: sendRecipientFieldKey,
+            controller: _recipient,
+            focusNode: _recipientFocus,
+            autocorrect: false,
+            enableSuggestions: false,
+            // Grows to show the whole address, so its start can be checked.
+            minLines: 1,
+            maxLines: null,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.next,
+            onEditingComplete: _toAmount,
+            style: theme.textTheme.bodyMedium?.copyWith(fontFamily: t.monoFamily),
+            onChanged: _recipientChanged,
+            decoration: InputDecoration(
+              labelText: l.sendToLabel,
+              hintText: l.sendToHint,
+              // The hint is words; what is typed is an address, in the mono face.
+              hintStyle: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixIcon: _recipient.text.isEmpty
+                  ? null
+                  : IconButton(
+                      key: sendRecipientClearKey,
+                      tooltip: l.sendClearRecipient,
+                      icon: const Icon(Icons.close),
+                      onPressed: _clearRecipient,
+                    ),
+              error: _recipientError == null ? null : LiveFieldError(_recipientError!),
+            ),
           ),
-          hintText: l.sendToHint,
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          suffixIcon: _recipient.text.isEmpty
-              ? null
-              : IconButton(
-                  key: sendRecipientClearKey,
-                  tooltip: l.sendClearRecipient,
-                  icon: const Icon(Icons.close),
-                  onPressed: _clearRecipient,
-                ),
-          error: _recipientError == null
-              ? null
-              : LiveFieldError(_recipientError!),
-          border: const OutlineInputBorder(),
         ),
-      ),
-      ),
-      if (_tagOn && _switchedTo != null)
-        _SwitchAnnouncement(method: _switchedTo!),
-      _TorNotice(way: way, onion: parseRecipient(_recipient.text).kind == RecipientKind.tor),
-      // A saved contact: Send via its other addresses; paired, its trust and the seal.
+      // A transaction text: open it where it belongs, no error.
+      if (read.kind == RecipientInputKind.slate) ...[
+        const SizedBox(height: 8),
+        InlineNotice(
+          level: NoticeLevel.info,
+          icon: Icons.notes,
+          text: l.sendIsSlateText,
+          below: Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: () => _openText(_recipient.text, CodeOrigin.paste, typedOver: '', open: true),
+                child: Text(l.sendOpenSlateText),
+              ),
+            ),
+          ),
+        ),
+      ],
+      if (routeShown) _routeLine(context, read, contact: contact, hold: hold),
+      if (preview)
+        Padding(
+          padding: indent.add(const EdgeInsets.only(top: 4)),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${l.sendSendsTo} '),
+                TextSpan(text: read.address, style: TextStyle(fontFamily: t.monoFamily)),
+              ],
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+          ),
+        ),
+      if (saveable)
+        Padding(
+          padding: indent,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: InlineTextButton(
+              icon: const Icon(Icons.person_add_alt, size: 18),
+              onPressed: () => _saveContact(read.address),
+              child: Text(l.sendSaveContact),
+            ),
+          ),
+        ),
+      // The payee's words and a paired contact's trust sit with the address, above any notice.
+      ..._payeeClaims(gapBefore: 8),
+      // A saved contact, paired: its trust and the seal, and the mailbox switch.
       if (valid)
         SendPairingLine(
-          address: to.address,
+          address: read.address,
           epicbox: _method == TransferMethod.epicbox,
           viaMailbox: _viaMailbox,
           onViaMailbox: (on) => setState(() => _viaMailbox = on),
-          onAddress: (address) => setState(() {
-            _recipient.text = address;
-            _followAddress(address);
-            _recipientError = null;
-          }),
+          showVia: false,
+          onAddress: _pickAddress,
         ),
-      if (text.isEmpty && shape != null)
-        Row(
-          children: [
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                shape,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: t.monoFamily,
-                  fontSize: 12,
-                  color: t.dim,
-                ),
-              ),
+      if (hold != null) ...[
+        const SizedBox(height: 8),
+        _holdNotice(context, hold),
+        if (hold.offersDirect) ?_directWays(context, lead: l.sendWithoutConnection),
+      ] else if (reachLines != null) ...[
+        const SizedBox(height: 8),
+        _reachNotice(context, target!, reach!, reachLines),
+      ] else if (target != null && _reachSlow.contains(target.address))
+        Padding(
+          padding: indent.add(const EdgeInsets.only(top: 6)),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                if (!MediaQuery.disableAnimationsOf(context))
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(end: 8),
+                    child: SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 1.5)),
+                  ),
+                Text(l.sendReachChecking, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+              ],
             ),
-            IconButton(
-              tooltip: l.methodAddressKindsTooltip,
-              icon: Icon(Icons.help_outline, size: 20, color: t.dim),
-              onPressed: () => openHelp(context, HelpId.addresses),
+          ),
+        ),
+      // Epicbox chosen while its listener is down: say so and offer Retry.
+      if (epicboxDown) ...[
+        const SizedBox(height: 8),
+        InlineNotice(
+          key: sendEpicboxDownKey,
+          level: NoticeLevel.warning,
+          icon: Icons.cloud_off,
+          text: l.statusEpicboxOffline,
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: Text(l.commonRetry),
+              onPressed: () => ref.read(listenerProvider.notifier).restart(),
             ),
           ],
         ),
-      _recipientButtons(scan),
-      if (valid) ...[
-        const SizedBox(height: 8),
-        RecipientCard(
-          address: to.address,
-          name: _contactName(to.address),
-          onSave: _contactName(to.address) == null
-              ? () => _saveContact(to.address)
-              : null,
-        ),
-        ..._payeeClaims(gapBefore: 8),
       ],
+      _TorNotice(way: _wayOf(_toRoute)),
+      const SizedBox(height: 4),
+      _recipientButtons(scan),
       if (matches.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(
@@ -2730,33 +2757,392 @@ class _SendViewState extends ConsumerState<SendView> {
           style: theme.textTheme.labelLarge?.copyWith(color: t.dim),
         ),
         const SizedBox(height: 4),
-        for (final contact in matches)
+        for (final c in matches)
           _RecentRow(
-            address: contactSendAddress(contact, _payments.offers),
-            name: contact.name,
+            address: _contactRowAddress(c),
+            name: c.name,
+            relay: hosts,
             // A contact with no address: through its pairing, never an empty address.
-            subtitle: _pairingOnly(contact, watch: true) == null ? null : l.sendRecipientPairing(contact.name),
-            onTap: () => _useContact(contact),
+            subtitle: _pairingOnly(c, watch: true) == null ? null : l.sendRecipientPairing(c.name),
+            onTap: () => _useContact(c),
           ),
       ],
-      if (text.isEmpty && recent.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        Text(
-          l.sendRecent,
-          style: theme.textTheme.labelLarge?.copyWith(color: t.dim),
-        ),
-        const SizedBox(height: 4),
-        for (final address in recent)
-          _RecentRow(
-            address: address,
-            name: _contactName(address),
-            onTap: () {
-              _setRecipient(address);
-              _toAmount();
-            },
+      if (text.isEmpty) ...[
+        ?_directWays(context, lead: l.sendNoAddress),
+        if (recent.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            l.sendRecent,
+            style: theme.textTheme.labelLarge?.copyWith(color: t.dim),
           ),
+          const SizedBox(height: 4),
+          for (final address in recent)
+            _RecentRow(
+              address: address,
+              name: _contactName(address),
+              relay: hosts,
+              onTap: () {
+                final saved = contactFor(ref.read(contactsProvider).value ?? const <Contact>[], address);
+                if (saved != null) {
+                  _useContact(saved, address: address);
+                } else {
+                  _setRecipient(address);
+                }
+                _toAmount();
+              },
+            ),
+        ],
       ],
     ];
+  }
+
+  /// The address a contact row shows: the one Send would use.
+  String _contactRowAddress(Contact c) {
+    final i = _bestIndex(c);
+    return i < 0 ? c.address : c.addresses[i];
+  }
+
+  /// A keystroke, or a paste into the field: a jump of 8 or more characters is read at once,
+  /// as the Paste button does; typing only clears what the last reading said.
+  void _recipientChanged(String text) {
+    final jump = text.length - _lastTo.length >= 8;
+    if (jump && looksLikeCode(text)) {
+      final before = _lastTo;
+      _lastTo = text;
+      _openText(text.trim(), CodeOrigin.paste, typedOver: before);
+      return;
+    }
+    if (jump && _readOf(text).isAddress) {
+      _setRecipient(text, given: text);
+      return;
+    }
+    setState(() {
+      _lastTo = text;
+      _touched = false;
+      _recipientError = null;
+      _error = null;
+      _leaveRequest();
+    });
+  }
+
+  /// To with a contact picked: their avatar and name, × to clear.
+  Widget _contactChip(BuildContext context, Contact contact) {
+    final l = context.l10n;
+    return Semantics(
+      container: true,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: l.sendToLabel,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(8, 6, 4, 6),
+        ),
+        child: Row(
+          children: [
+            _Initial(name: contact.name, size: 32),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                contact.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: context.tokens.text),
+              ),
+            ),
+            IconButton(
+              key: sendRecipientClearKey,
+              tooltip: l.sendClearRecipient,
+              icon: const Icon(Icons.close),
+              onPressed: _clearRecipient,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The method line under To: the method's icon and name, where it goes (this phone, your
+  /// network, over Tor), and the host exactly as it will be contacted. A contact with more
+  /// than one address gets Change, a menu of them.
+  Widget _routeLine(BuildContext context, RecipientInput to, {Contact? contact, SendHold? hold}) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final mode = AdvancedOptions.of(context).networkMode;
+    final torOn = ref.watch(phoneTorProvider.select((s) => s.receiving));
+    final overTor = sendOverTor(to, mode: mode, torOn: torOn);
+    final tag = sendRouteTag(l, to, phone: true, overTor: overTor);
+    final name = sendMethodName(l, to);
+    final kind = sendMethodKind(to)!;
+    final torStarts = torBuilt && to.kind == RecipientInputKind.onion && !torOn && mode != NetworkMode.torOnly && hold == null && _watchedPayments.linkTor;
+    final dim = TextStyle(color: t.dim);
+    final strong = TextStyle(color: t.text, fontWeight: FontWeight.w600);
+    final where = switch (to.kind) {
+      RecipientInputKind.https || RecipientInputKind.http => TextSpan(
+        children: [
+          TextSpan(text: '${to.kind == RecipientInputKind.https ? 'https' : 'http'}://', style: dim),
+          TextSpan(text: to.hostShown, style: strong),
+          TextSpan(text: ':${to.port}${to.path}', style: dim),
+        ],
+      ),
+      // An onion's ends marked, as every address of its kind.
+      RecipientInputKind.onion => addressSpan(
+        to.host,
+        style: TextStyle(color: t.text),
+        mark: TextStyle(color: t.accentText, fontWeight: FontWeight.w600),
+        quiet: dim,
+      ),
+      _ => TextSpan(text: to.host, style: strong),
+    };
+    final several = contact != null && contact.addresses.length > 1;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: metaLine([
+                l.sendRouteSemantics(name, sendContactedText(to)),
+                ?tag,
+                if (torStarts) l.sendRouteTorStarts,
+              ]),
+              excludeSemantics: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      border: Border.all(color: t.line),
+                      borderRadius: BorderRadius.circular(t.radiusSmall),
+                    ),
+                    child: Icon(MethodIcons.of(kind), size: 18, color: t.accentText),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(name, style: theme.textTheme.titleSmall?.copyWith(color: t.text, fontWeight: FontWeight.w600)),
+                            if (tag != null)
+                              overTor ? EBadge.tor(tag, way: TorWay.overTor) : EBadge(tag),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          where,
+                          style: theme.textTheme.bodySmall?.copyWith(fontFamily: t.monoFamily, height: 1.35),
+                        ),
+                        if (torStarts)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(l.sendRouteTorStarts, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (several) _changeMenu(context, contact, to),
+        ],
+      ),
+    );
+  }
+
+  /// Change on the method line: "`name`’s addresses", each with its method and a short form,
+  /// the one in use checked, those the mode holds greyed with the reason.
+  Widget _changeMenu(BuildContext context, Contact contact, RecipientInput current) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final first = contact.name.trim().split(RegExp(r'\s+')).first;
+    return MenuAnchor(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(t.surface),
+        side: WidgetStatePropertyAll(BorderSide(color: t.line)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusSmall))),
+      ),
+      menuChildren: [
+        Semantics(
+          header: true,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 4),
+            child: Text(l.sendRouteAddressesOf(first), style: theme.textTheme.labelMedium?.copyWith(color: t.dim)),
+          ),
+        ),
+        for (final address in contact.addresses)
+          if (_readOf(address) case final to when to.isAddress) _addressItem(context, to, current: to.address == current.address),
+      ],
+      builder: (context, controller, _) => Semantics(
+        expanded: controller.isOpen,
+        child: TextButton(
+          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+          child: Text(l.sendRouteChange, semanticsLabel: l.sendRouteChangeSem(contact.addresses.length - 1)),
+        ),
+      ),
+    );
+  }
+
+  Widget _addressItem(BuildContext context, RecipientInput to, {required bool current}) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    final hold = _holdOf(to);
+    final kind = sendMethodKind(to)!;
+    final off = hold == null && !_watchedPayments.offers(kind);
+    final reason = hold != null ? sendHoldReason(l, hold) : (off ? methodOffReason(l, kind) : null);
+    final name = sendMethodName(l, to);
+    final short = to.isUrl ? to.address : shortAddress(to.address);
+    return Semantics(
+      checked: current,
+      inMutuallyExclusiveGroup: true,
+      child: MenuItemButton(
+        leadingIcon: Icon(MethodIcons.of(kind), size: 18),
+        trailingIcon: current ? Icon(Icons.check, size: 18, color: t.ok) : null,
+        onPressed: reason != null ? null : () => _pickAddress(to.address),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  short,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(fontFamily: t.monoFamily, color: t.dim),
+                ),
+                if (reason != null)
+                  Text(reason, style: theme.textTheme.bodySmall?.copyWith(color: t.dim, fontStyle: FontStyle.italic)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A hold's notice: what holds it, the one action that lifts it, and that the action is
+  /// the app's, not this payment's.
+  Widget _holdNotice(BuildContext context, SendHold hold) {
+    final l = context.l10n;
+    final t = context.tokens;
+    return InlineNotice(
+      level: NoticeLevel.info,
+      icon: Icons.block,
+      liveRegion: true,
+      text: sendHoldText(l, hold),
+      below: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton(
+              key: hold.fix == SendHoldFix.torOff ? sendTurnOffTorKey : null,
+              onPressed: () => _fixHold(hold),
+              child: Text(sendHoldAction(l, hold)),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l.torTurnOffCaption,
+              key: hold.fix == SendHoldFix.torOff ? sendTurnOffTorCaptionKey : null,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// No wallet answers at a Link address, or something else does: a warning, Continue stays.
+  Widget _reachNotice(BuildContext context, RecipientInput to, ReachResult reach, (String, String) lines) {
+    final l = context.l10n;
+    final t = context.tokens;
+    return InlineNotice(
+      level: NoticeLevel.warning,
+      liveRegion: true,
+      text: lines.$1,
+      below: Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lines.$2, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (reach == ReachResult.noAnswer)
+                  OutlinedButton(onPressed: () => _retryReach(to), child: Text(l.sendReachTryAgain)),
+                if (_fileOffered)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: t.dim),
+                    icon: const Icon(MethodIcons.file, size: 18),
+                    label: Text(l.sendPayByFile),
+                    onPressed: _toFileRoute,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Pay in person and Pay with a file, after [lead]; null when neither is offered.
+  Widget? _directWays(BuildContext context, {required String lead}) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final qr = _qrOffered;
+    final file = _fileOffered;
+    if (!qr && !file) return null;
+    final quiet = TextButton.styleFrom(foregroundColor: t.dim, minimumSize: const Size(48, 44));
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4),
+            child: Text(lead, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.dim)),
+          ),
+          Wrap(
+            spacing: 4,
+            children: [
+              if (qr)
+                TextButton.icon(
+                  style: quiet,
+                  icon: const Icon(MethodIcons.qr, size: 20),
+                  label: Text(l.sendPayInPerson),
+                  onPressed: _busy || _estimating ? null : () => _toFileRoute(qr: true),
+                ),
+              if (file)
+                TextButton.icon(
+                  style: quiet,
+                  icon: const Icon(MethodIcons.file, size: 20),
+                  label: Text(l.sendPayByFile),
+                  onPressed: _busy || _estimating ? null : _toFileRoute,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   /// Paste, Scan (where the phone scans) and Contacts under the recipient.
@@ -2765,30 +3151,21 @@ class _SendViewState extends ConsumerState<SendView> {
     return Wrap(
       spacing: 8,
       children: [
-        Tooltip(
-          message: l.commonPaste,
-          child: TextButton.icon(
-            icon: const Icon(Icons.content_paste),
-            label: Text(l.commonPaste),
-            onPressed: _paste,
-          ),
+        TextButton.icon(
+          icon: const Icon(Icons.content_paste),
+          label: Text(l.commonPaste),
+          onPressed: _paste,
         ),
         if (scan)
-          Tooltip(
-            message: l.scanQrTooltip,
-            child: TextButton.icon(
-              icon: const Icon(Icons.qr_code_scanner),
-              label: Text(l.sendScanButton),
-              onPressed: _scan,
-            ),
+          TextButton.icon(
+            icon: const Icon(Icons.qr_code_scanner),
+            label: Text(l.sendScanButton),
+            onPressed: _scan,
           ),
-        Tooltip(
-          message: l.sendChooseContactTooltip,
-          child: TextButton.icon(
-            icon: const Icon(Icons.contacts),
-            label: Text(l.sendContactsButton),
-            onPressed: _pickContact,
-          ),
+        TextButton.icon(
+          icon: const Icon(Icons.contacts),
+          label: Text(l.sendContactsButton),
+          onPressed: _pickContact,
         ),
       ],
     );
@@ -2798,11 +3175,11 @@ class _SendViewState extends ConsumerState<SendView> {
   /// messages; keys that changed meanwhile hold Continue until the words are checked.
   bool get _hasRecipient => _pairingTo != null
       ? _toPairing()?.paysByMailbox ?? false
-      : _recipient.text.trim().isNotEmpty;
+      : _read.isAddress;
 
   Widget _recipientAction() => BusyButton(
     label: context.l10n.commonContinue,
-    onPressed: !_hasRecipient || _block != NetBlock.none
+    onPressed: !_hasRecipient || _block != NetBlock.none || _hold != null
         ? null
         : _toAmount,
   );
@@ -2818,11 +3195,12 @@ class _SendViewState extends ConsumerState<SendView> {
         ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
     final amount = _parsedAmount;
     final estimate = _estimate;
+    final gate = _gate;
     String? amountHelper;
     if (amount != null && price != null) {
       amountHelper = _fiatEntry
-          ? '≈ ${epicExact(l, amount)}'
-          : '≈ ${localDigits(l, fiatText(amount, price, currency))}';
+          ? approxText(epicText(l, amount))
+          : approxText(localDigits(l, fiatText(amount, price, currency)));
     }
     // A code's amount: "Requested by the code" while the field holds it, what it asked for
     // once changed.
@@ -2831,8 +3209,8 @@ class _SendViewState extends ConsumerState<SendView> {
     if (asked != null) {
       final marker = fromCode
           ? l.sendAmountFromCode
-          : l.sendAmountCodeAsked(epicExact(l, asked));
-      amountHelper = amountHelper == null ? marker : '$marker · $amountHelper';
+          : l.sendAmountCodeAsked(epicText(l, asked));
+      amountHelper = amountHelper == null ? marker : metaLine([marker, amountHelper]);
     }
     // Why nothing is available yet, in the header's words.
     final held = [
@@ -2865,11 +3243,46 @@ class _SendViewState extends ConsumerState<SendView> {
         ),
         decoration: InputDecoration(
           labelText: l.sendAmountLabel(
-            _fiatEntry ? currency.toUpperCase() : 'EPIC',
+            _fiatEntry ? currency.toUpperCase() : epicUnit,
           ),
           floatingLabelBehavior: FloatingLabelBehavior.always,
           floatingLabelAlignment: FloatingLabelAlignment.center,
           hintText: '0',
+          // Max and the unit live in the field's trailing slot, as the desktop's:
+          // the unit is a tap to the other one.
+          suffixIcon: Row(
+            key: amountSuffixKey,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (price != null || _fiatEntry)
+                Tip(
+                  l.sendUseUnit(_fiatEntry ? epicUnit : currency.toUpperCase()),
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: t.dim,
+                    ),
+                    onPressed: _toggleUnit,
+                    child: Semantics(
+                      label: l.sendUseUnit(_fiatEntry ? epicUnit : currency.toUpperCase()),
+                      excludeSemantics: true,
+                      child: Text(_fiatEntry ? currency.toUpperCase() : epicUnit),
+                    ),
+                  ),
+                ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: _busy ? null : _max,
+                child: Text(l.sendMax),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          suffixIconConstraints: const BoxConstraints(minHeight: 48),
           helperText: amountHelper,
           helperStyle: fromCode
               ? theme.textTheme.bodySmall?.copyWith(color: t.info)
@@ -2881,7 +3294,7 @@ class _SendViewState extends ConsumerState<SendView> {
       const SizedBox(height: 12),
       if (summary != null)
         Text(
-          l.sendAvailable(epicExact(l, summary.spendable)),
+          l.sendAvailable(epicText(l, summary.spendable)),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
         ),
@@ -2894,43 +3307,31 @@ class _SendViewState extends ConsumerState<SendView> {
             style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
           ),
         ),
-      const SizedBox(height: 12),
-      Wrap(
-        key: amountSuffixKey,
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (price != null || _fiatEntry)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
-              onPressed: _toggleUnit,
-              child: Text(
-                l.sendUseUnit(_fiatEntry ? 'EPIC' : currency.toUpperCase()),
-              ),
-            ),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
-            onPressed: _busy ? null : _max,
-            child: Text(l.sendMax),
-          ),
-        ],
-      ),
       if (estimate != null && _estimateError == null)
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
             liveRegion: true,
             child: Text(
-              l.sendFeeQuiet(epicExact(l, estimate.fee)),
+              l.sendFeeQuiet(epicText(l, estimate.fee)),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
             ),
           ),
         ),
-      if (_estimateError != null) ErrorText(_estimateError!),
+      if (_estimateError != null)
+        ErrorText(_estimateError!)
+      // More than can be spent: said on the keystroke, before any estimate.
+      else if (gate.notEnough)
+        ErrorText(l.errorNotEnoughFunds, key: sendNotEnoughKey),
       // Coins another linked device is spending: why the amount does not fit.
-      if (_estimateError != null) ..._heldLines(context),
+      if (_estimateError != null || gate.notEnough) ..._heldLines(context),
+      // A device is linked and nothing goes over Epicbox: it does not see this payment.
+      if (ref.watch(phoneDevices.view)?.book.linked case final linked? when ref.watch(phoneDevicesEpicboxOffProvider))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(l.devicesEpicboxOff(linked.name), key: const ValueKey('send-devices-epicbox-off'), style: theme.textTheme.bodySmall?.copyWith(color: t.warn)),
+        ),
       if (!_maxUsed && AdvancedOptions.has(context, AdvancedFeature.sendOptions))
         _strategyPicker(context),
       const SizedBox(height: 12),
@@ -2995,7 +3396,6 @@ class _SendViewState extends ConsumerState<SendView> {
                       _note.text == _activeRequest?.note
                   ? l.sendNoteFromCodeHelper
                   : l.sendNoteHelper,
-              border: const OutlineInputBorder(),
             ),
           ),
         ),
@@ -3009,11 +3409,10 @@ class _SendViewState extends ConsumerState<SendView> {
       return;
     }
     // A connection that waits for Tor, or needs it, goes no further than here.
-    final way = _wayOf(
-      sendRoute(parseRecipient(_recipient.text)),
-      phoneTorState(ref.read(phoneTorProvider)),
-    );
-    if (!torGoes(way) || _block != NetBlock.none) return;
+    final way = _wayOf(_toRoute, phoneTorState(ref.read(phoneTorProvider)));
+    final read = _read;
+    final held = _pairingTo == null && read.isAddress && _heldNow(read, watch: false);
+    if (!_goes(way) || _block != NetBlock.none || held) return;
     _toReview();
   }
 
@@ -3037,10 +3436,7 @@ class _SendViewState extends ConsumerState<SendView> {
           name: _pairingTo == null ? _contactName(address) : _pairingNameOf(_pairingTo!),
         ),
       ),
-      _TorNotice(
-        way: _wayOf(sendRoute(parseRecipient(_recipient.text))),
-        onion: parseRecipient(_recipient.text).kind == RecipientKind.tor,
-      ),
+      _TorNotice(way: _wayOf(_toRoute)),
       ..._payeeClaims(gapBefore: 12),
       const SizedBox(height: 20),
       ..._amountFields(context, file: false),
@@ -3049,14 +3445,14 @@ class _SendViewState extends ConsumerState<SendView> {
 
   /// Continue to the review; it waits while the payment's connection waits for Tor.
   Widget _amountAction() {
-    final way = _wayOf(sendRoute(parseRecipient(_recipient.text)));
+    final way = _wayOf(_toRoute);
     return BusyButton(
       label: way == TorWay.wait
           ? context.l10n.torWaiting
           : context.l10n.commonContinue,
       busy: _estimating,
       onPressed:
-          _amountReady && !_busy && torGoes(way) && _block == NetBlock.none
+          _amountReady && !_busy && _goes(way) && _block == NetBlock.none && _hold == null
           ? _toReview
           : null,
     );
@@ -3082,7 +3478,7 @@ class _SendViewState extends ConsumerState<SendView> {
     final overHttp = to.kind == RecipientKind.http;
     final tor = overTor ? ref.watch(phoneTorProvider) : null;
     final torState = _torState;
-    final way = _wayOf(sendRoute(to), torState);
+    final way = _wayOf(_toRoute, torState);
     final String? failed;
     if (!_sendFailed) {
       failed = null;
@@ -3140,44 +3536,23 @@ class _SendViewState extends ConsumerState<SendView> {
         RecipientCard(
           address: to.address,
           name: _contactName(to.address),
-          host: _activeOrigin != null && to.kind != RecipientKind.epicbox
+          // An http(s) address has its Host row below.
+          host: _activeOrigin != null && to.kind == RecipientKind.tor
               ? directHostBesideOf(to.address)
               : null,
         ),
       ..._payeeClaims(gapBefore: 12),
       const SizedBox(height: 20),
-      Text(
+      // The review commits the money: every amount on it exact ([AmountSurface.exact]), as on
+      // the desktop's and in the payment's details; mono, as every amount but the headline.
+      AmountText(
         epicExact(l, estimate.amount),
-        style: theme.textTheme.headlineMedium?.copyWith(
-          fontFamily: t.monoFamily,
-          color: t.text,
-        ),
+        style: theme.textTheme.headlineMedium?.copyWith(color: t.text),
       ),
       const SizedBox(height: 12),
-      _Row(
-        label: l.sendMethodLabel,
-        value: switch (to.kind) {
-          RecipientKind.epicbox when way == TorWay.overTor =>
-            '${recipientMethodWord(l, to.kind)} · ${l.sendOverTor}',
-          RecipientKind.http
-              when way == TorWay.clearnet && torState != TorState.off =>
-            '${recipientMethodWord(l, to.kind)} · ${l.torNotOverTor}',
-          _ => recipientMethodWord(l, to.kind),
-        },
-        mono: false,
-      ),
-      if (to.kind == RecipientKind.http && plainHttpToOtherDevice(to.address))
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.warning_amber, size: 18, color: t.warn),
-              const SizedBox(width: 8),
-              Expanded(child: Text(l.sendPlainHttpRow)),
-            ],
-          ),
-        ),
+      // How it goes: the method, the host as contacted, a plain http connection, Tor to start.
+      // Level 1 does not name Epicbox: it is just how sending works, so no Via row.
+      ..._reviewFacts(context, way: way, torState: torState),
       // What the recipient will read, as entered; the history keeps it as the private note.
       if (_noteText.isNotEmpty)
         Padding(
@@ -3212,14 +3587,12 @@ class _SendViewState extends ConsumerState<SendView> {
           key: sendUsesAllOutputsKey,
           style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
         ),
+      // The amount, then the fiat estimate of the total (fee included) dim on its own line
+      // under it, as the amount step and the list rows show them.
       _Row(
         label: l.sendReviewTotal,
-        value: price == null
-            ? epicExact(l, total)
-            : l.sendReviewTotalWithFiat(
-                epicExact(l, total),
-                localDigits(l, fiatText(total, price, currency)),
-              ),
+        value: epicExact(l, total),
+        sub: price == null ? null : approxText(localDigits(l, fiatText(total, price, currency))),
         strong: true,
       ),
       // What stays after this send: the balance once it is out, and,
@@ -3231,7 +3604,7 @@ class _SendViewState extends ConsumerState<SendView> {
             estimate.locked > total &&
             estimate.locked <= spendable) ...[
           _Row(
-            label: l.sendSpendableUntilChange,
+            label: l.sendAvailableWhileConfirms,
             value: epicExact(l, spendable - estimate.locked),
           ),
           Text(
@@ -3255,15 +3628,7 @@ class _SendViewState extends ConsumerState<SendView> {
       // An address whose relay the app does not know may be mistyped: a warning, not a block.
       if (checks.unknownRelay case final unknown? when !_sendFailed) ...[
         const SizedBox(height: 8),
-        Row(
-          key: sendUnknownRelayKey,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.warning_amber, size: 18, color: t.warn),
-            const SizedBox(width: 8),
-            Expanded(child: Text(l.sendRelayUnknown(unknown.label))),
-          ],
-        ),
+        InlineNotice(key: sendUnknownRelayKey, level: NoticeLevel.warning, text: l.sendRelayUnknown(unknown.label)),
       ],
       // The cancel rule for this method, with the way to the Help topic (CancelNote). After a
       // failed delivery the actions below carry their own line, so this one steps aside.
@@ -3279,22 +3644,33 @@ class _SendViewState extends ConsumerState<SendView> {
       // Epicbox off: the mailbox payment waits in the outbox until it is on again.
       if (queued && !_sendFailed) ...[
         const SizedBox(height: 12),
-        EdgeCard(
-          key: sendQueuedCardKey,
-          edge: t.info,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 20, color: t.info),
-                const SizedBox(width: 10),
-                Expanded(child: Text(l.sendQueuedEpicboxOff, style: theme.textTheme.bodyMedium)),
-              ],
-            ),
-          ),
-        ),
+        InlineNotice(key: sendQueuedCardKey, level: NoticeLevel.info, text: l.sendQueuedEpicboxOff),
       ],
+    ];
+  }
+
+  /// The review's facts of the way: Via (with what it asks of their wallet), Host for http(s),
+  /// Connection for plain http to another device (a fact, no warning), Tor when it starts on
+  /// the tap.
+  List<Widget> _reviewFacts(BuildContext context, {required TorWay way, required TorState torState}) {
+    final l = context.l10n;
+    final read = _pairingTo != null ? null : _read;
+    final epicbox = read == null || read.kind == RecipientInputKind.epicbox;
+    final mode = AdvancedOptions.of(context).networkMode;
+    final name = read == null ? l.methodEpicbox : sendMethodName(l, read);
+    return [
+      if (ref.watch(levelFeaturesProvider.select((f) => f.epicboxNamed)) || !epicbox)
+        _Row(
+          label: l.sendFactVia,
+          value: way == TorWay.overTor && read?.kind != RecipientInputKind.onion ? metaLine([name, l.sendRouteOverTor]) : name,
+          sub: epicbox ? l.sendFactOffline : l.sendFactOnline,
+          mono: false,
+        ),
+      if (read != null && read.isUrl) _Row(label: l.sendFactHost, value: read.contacted),
+      if (read != null && read.plainHttpToOther)
+        _Row(label: l.sendFactConnection, value: l.sendFactNotEncrypted, mono: false),
+      if (torBuilt && read?.kind == RecipientInputKind.onion && torState == TorState.off && mode != NetworkMode.torOnly)
+        _Row(label: l.sendFactTor, value: l.sendFactTorStarts, mono: false),
     ];
   }
 
@@ -3303,12 +3679,19 @@ class _SendViewState extends ConsumerState<SendView> {
     final checks = ref.watch(sendPreflightProvider(_relay));
     final relayDown = checks.relayOutcome == CheckOutcome.failed;
     // Without a node answer the send could not be built or posted, and a connection that
-    // waits for Tor or needs it does not go.
-    final way = _wayOf(sendRoute(parseRecipient(_recipient.text)));
+    // waits for Tor does not go; an onion with Tor off starts it on the tap.
+    final way = _wayOf(_toRoute);
     // A pairing whose keys changed meanwhile holds the send until the words are checked.
     final pairs = _pairingTo == null || (_toPairing()?.paysByMailbox ?? false);
     final canSend =
-        checks.ready && !_busy && torGoes(way) && _block == NetBlock.none && pairs;
+        checks.ready &&
+        !_busy &&
+        _goes(way) &&
+        _block == NetBlock.none &&
+        _hold == null &&
+        pairs &&
+        _gate.ready;
+    // The Send button names the exact amount, as the review above it (a commit surface).
     final amount = epicExact(l, _estimate!.amount);
     final quiet = TextButton.styleFrom(minimumSize: const Size.fromHeight(44));
     return Column(
@@ -3329,14 +3712,12 @@ class _SendViewState extends ConsumerState<SendView> {
             onPressed: _resendDirect,
           ),
           const SizedBox(height: 4),
-          TextButton(
+          // The one destructive look: gold says go, not stop.
+          DangerButton(
             key: sendCancelPaymentKey,
-            style: quiet,
             onPressed: _busy ? null : _cancelDirectSend,
             child: Text(l.sendCancelPayment),
           ),
-          // Nothing reached the other wallet: this Cancel is certain (CancelNote).
-          CancelNote(text: l.cancelNoteDirectFailed, anchor: HelpAnchor.sending, alignment: WrapAlignment.center),
         ] else if (_sendFailed && _overTor) ...[
           // Tor did not connect, nothing was sent: the same send again.
           BusyButton(
@@ -3352,8 +3733,6 @@ class _SendViewState extends ConsumerState<SendView> {
             child: Text(l.commonDone),
           ),
         ] else if (_sendFailed && _undelivered != null) ...[
-          CancelNote(text: l.cancelNoteDirectFailed, anchor: HelpAnchor.sending, alignment: WrapAlignment.center),
-          const SizedBox(height: 8),
           BusyButton(
             label: l.sendCancelAndFile,
             busy: _busy,
@@ -3440,48 +3819,32 @@ class _SendViewState extends ConsumerState<SendView> {
     final pairingId = sent.pairingId;
     final name = pairingId != null ? _pairingNameOf(pairingId) : _contactName(sent.to.address);
     final who = name ?? shortAddress(sent.to.address);
-    final at = sendTrackerStep(track);
     final confirmations = txConfirmations(live, tip) ?? 0;
-    final sentLabel = name == null
-        ? l.sendTrackSent
-        : pairingId != null
-        ? l.txStepSentMailbox(name)
-        : l.sendTrackSentTo(name);
-    final labels = <(String done, String now)>[
-      (sentLabel, sentLabel),
-      (
-        name == null ? l.sendTrackSigned : l.sendTrackSignedBy(name),
-        name == null ? l.sendTrackWaiting : l.sendTrackWaitingFor(name),
-      ),
-      (l.sendTrackOnNetwork, l.sendTrackOnNetwork),
-      (l.sendTrackConfirmed, l.txStatusConfirming(confirmations, target)),
-    ];
     final waiting = track == SendTrack.waitingRecipient;
-    // Queued while Epicbox is off: it waits in the outbox, so the send itself is still the
-    // step under way, as the payment's detail shows it.
-    final queued = pairingId != null && waiting && ref.watch(pairNetProvider) == PairNet.epicboxOff;
-    final steps = [
-      for (final (i, (done, now)) in labels.indexed)
-        if (queued && i == 0)
-          TimelineStep(sentLabel, TimelineState.current, detail: l.contactPausedEpicboxOff)
-        else if (queued && i == 1)
-          TimelineStep(done, TimelineState.todo)
-        else
-          TimelineStep(
-            i == at ? now : done,
-            i < at
-                ? TimelineState.done
-                : i == at
-                ? TimelineState.current
-                : TimelineState.todo,
-          ),
-    ];
+    // The payment's own steps, as its detail lists them; the wallet waited on is the
+    // current step's sub-line. Through a paired contact's mailbox, the mailbox steps; queued
+    // while Epicbox is off, the send itself is the step under way.
+    final style = ref.watch(levelFeaturesProvider.select((f) => f.timeline));
+    final mailbox = pairingId == null || name == null
+        ? null
+        : (
+            name: name,
+            relay: ref.watch(pairingByIdProvider(pairingId))?.homeRelay ?? '',
+            paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+          );
+    final waitingLine = name == null ? l.sendTrackWaiting : l.sendTrackWaitingFor(name);
+    final steps =
+        (style == TimelineStyle.technicalSteps
+            ? txTimeline(l, live, tip, target: target, mailbox: mailbox, waiting: waitingLine)
+            : paymentSteps(l, live, tip, target: target, who: name, mailbox: mailbox, waiting: waitingLine)) ??
+        const <TimelineStep>[];
     final unknown = name == null;
     // Over HTTP or Tor their wallet took it in the exchange itself: past cancelling, and
     // waiting only for a block.
     final delivered =
         sent.to.kind != RecipientKind.epicbox &&
         track == SendTrack.confirming &&
+        !live.posting &&
         confirmations == 0;
     return [
       Align(
@@ -3494,7 +3857,7 @@ class _SendViewState extends ConsumerState<SendView> {
       ),
       Center(
         child: Text(
-          epicExact(l, sent.amount),
+          epicText(l, sent.amount),
           style: theme.textTheme.headlineMedium?.copyWith(
             fontFamily: t.monoFamily,
             color: t.text,
@@ -3508,6 +3871,18 @@ class _SendViewState extends ConsumerState<SendView> {
         ),
       ),
       const SizedBox(height: 24),
+      if (style == TimelineStyle.liveSentence) ...[
+        Center(child: Text(l.lvPayOnItsWay, style: theme.textTheme.titleMedium)),
+        const SizedBox(height: 4),
+        Center(
+          child: Text(
+            l.lvPayCloseNote,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
       // Made while Epicbox was off: it waits in the outbox.
       if (sent.queued && name != null && waiting) ...[
         Semantics(
@@ -3553,8 +3928,8 @@ class _SendViewState extends ConsumerState<SendView> {
         const SizedBox(height: 8),
         Text(
           l.sendResultFeeChanged(
-            epicExact(l, fee),
-            epicExact(l, sent.reviewedFee!),
+            epicText(l, fee),
+            epicText(l, sent.reviewedFee!),
           ),
           style: theme.textTheme.bodyMedium,
         ),
@@ -3588,10 +3963,10 @@ class _SendViewState extends ConsumerState<SendView> {
         const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
+          child: InlineTextButton(
             icon: const Icon(Icons.person_add_alt),
-            label: Text(l.sendSaveContact),
             onPressed: () => _saveContact(sent.to.address),
+            child: Text(l.sendSaveContact),
           ),
         ),
       ],
@@ -3617,7 +3992,15 @@ class _SendViewState extends ConsumerState<SendView> {
                 ),
               ),
       ),
-      ..._methodHead(context, _viaQr ? TransferMethod.qr : TransferMethod.file),
+      // The strip that says what the way means; no method selector: the back arrow goes to
+      // the recipient, whose field picks the method.
+      if (ref.watch(levelFeaturesProvider.select((f) => f.methodStrip))) ...[
+        DismissibleTip(
+          id: sendMethodTipId,
+          child: MethodStrip(method: _viaQr ? TransferMethod.qr : TransferMethod.file),
+        ),
+        const SizedBox(height: 16),
+      ],
       ..._sealChoice(context),
       ..._amountFields(context, file: true),
       const SizedBox(height: 12),
@@ -3634,10 +4017,8 @@ class _SendViewState extends ConsumerState<SendView> {
     onPressed: _amountReady ? _createFile : null,
   );
 
-  /// The file route's three steps, [at] the current one (3 when all are done).
-  ///
-  /// The QR way, once [posted], adds the confirmations the payment collects, as the tracker of
-  /// an Epicbox send does.
+  /// The file and QR ways' steps, the payment's own five as its detail lists them:
+  /// waiting for the reply ([at] 1), or, once [posted], where that payment stands.
   Widget _fileSteps(
     BuildContext context,
     int at,
@@ -3645,38 +4026,19 @@ class _SendViewState extends ConsumerState<SendView> {
     TxEntry? posted,
   }) {
     final l = context.l10n;
-    final made = _viaQr ? l.sendQrMade : l.sendFileMade;
-    final labels = [
-      (made, made),
-      (l.sendTrackSigned, l.sendFileWaitingReply),
-      (l.sendTrackOnNetwork, l.sendTrackOnNetwork),
-    ];
-    if (_viaQr && at == 3 && posted != null) {
-      final target = confirmationsTargetOf(ref);
-      final tip = tipHeight(ref);
-      labels.add((
-        l.sendTrackConfirmed,
-        l.txStatusConfirming(txConfirmations(posted, tip) ?? 0, target),
-      ));
-      if (sendTrackerAt(posted, tip, target: target) == SendTrack.completed) {
-        at = 4;
-      }
-    }
+    final target = confirmationsTargetOf(ref);
+    final tip = tipHeight(ref);
     return RoundSteps(
-      steps: [
-        for (final (i, (done, now)) in labels.indexed)
-          TimelineStep(
-            i == at ? now : done,
-            i < at
-                ? TimelineState.done
-                : i == at
-                ? TimelineState.current
-                : TimelineState.todo,
-            detail: i == 0 && at < 3
-                ? l.sendFileOnHold(epicExact(l, amount))
-                : null,
-          ),
-      ],
+      steps: switch (posted) {
+        final tx? => txTimeline(l, tx, tip, target: target) ?? sendSteps(l, at),
+        null => sendSteps(
+          l,
+          at,
+          // The QR way has no file: its reply is a code.
+          waiting: _viaQr ? l.pairAwaitReplyTitle : l.sendFileWaitingReply,
+          held: l.sendFileOnHold(epicText(l, amount)),
+        ),
+      },
     );
   }
 
@@ -3721,14 +4083,27 @@ class _SendViewState extends ConsumerState<SendView> {
       return _sealedFileStep(context, slate, sealed, sealedFor);
     }
     return [
-      _header(context, l.sendFileTitle),
+      // Done is in the header; one primary at a time: Save to device until the file
+      // is handed over, then Open response file at the foot.
+      _header(
+        context,
+        l.sendFileTitle,
+        extra: TextButton(onPressed: _busy ? null : _done, child: Text(l.commonDone)),
+      ),
       _fileSteps(context, 1, _parsedAmount ?? BigInt.zero),
       Text(
         l.sendFileShareHint,
         style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
       ),
       const SizedBox(height: 12),
-      SlateFileButtons(name: name, json: _plainCopy ?? slate.json),
+      SlateFileButtons(
+        name: name,
+        json: _plainCopy ?? slate.json,
+        primary: !_fileHandedOver,
+        onHandedOver: () {
+          if (!_fileHandedOver) setState(() => _fileHandedOver = true);
+        },
+      ),
       const SizedBox(height: 8),
       // The text itself is a detail for those who copy it by hand.
       ExpansionTile(
@@ -3751,11 +4126,6 @@ class _SendViewState extends ConsumerState<SendView> {
           ),
           const SizedBox(height: 8),
         ],
-      ),
-      TextButton(
-        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: _done,
-        child: Text(l.commonDone),
       ),
     ];
   }
@@ -3791,17 +4161,17 @@ class _SendViewState extends ConsumerState<SendView> {
               onChanged: (v) => setState(() => _filePlain = v ?? false),
               child: Column(
                 children: [
-                  RadioListTile<bool>(
+                  RadioRow<bool>(
                     key: sendSealedOptionKey,
                     value: false,
-                    title: Text(l.sendSealedOption),
-                    subtitle: Text(l.sendSealedOptionHint(name)),
+                    title: l.sendSealedOption,
+                    subtitle: l.sendSealedOptionHint(name),
                   ),
-                  RadioListTile<bool>(
+                  RadioRow<bool>(
                     key: sendPlainOptionKey,
                     value: true,
-                    title: Text(l.sendPlainOption),
-                    subtitle: Text(l.sendPlainOptionHint),
+                    title: l.sendPlainOption,
+                    subtitle: l.sendPlainOptionHint,
                   ),
                 ],
               ),
@@ -3858,7 +4228,7 @@ class _SendViewState extends ConsumerState<SendView> {
       PairCard(
         children: [
           ListTile(title: Text(file, style: TextStyle(fontFamily: t.monoFamily)), leading: const Icon(Icons.description_outlined)),
-          ListTile(title: Text(epicExact(l, _parsedAmount ?? BigInt.zero)), leading: const Icon(Icons.north_east)),
+          ListTile(title: Text(epicText(l, _parsedAmount ?? BigInt.zero)), leading: const Icon(Icons.north_east)),
         ],
       ),
       const SizedBox(height: 12),
@@ -3888,18 +4258,17 @@ class _SendViewState extends ConsumerState<SendView> {
   /// "Send as plain instead" (RFC 9.3): asks first, then hands over the same payment unsealed.
   Future<void> _sendAsPlain(Slate slate) async {
     final l = context.l10n;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.sendAsPlainTitle),
-        content: Text(l.sendAsPlainBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.sendKeepSealed)),
-          FilledButton(key: sendAsPlainConfirmKey, onPressed: () => Navigator.pop(context, true), child: Text(l.sendPlain)),
-        ],
-      ),
+    final sure = await confirmAppDialog(
+      context,
+      title: l.sendAsPlainTitle,
+      icon: Icons.lock_open_outlined,
+      tone: DialogTone.warn,
+      description: l.sendAsPlainBody,
+      cancelLabel: l.sendKeepSealed,
+      confirmLabel: l.sendPlain,
+      confirmKey: sendAsPlainConfirmKey,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     await _run((session) async {
       final plain = await session.pairing.plainSlate('s:${slate.slateId}');
       if (mounted) setState(() => _plainCopy = plain);
@@ -3916,6 +4285,15 @@ class _SendViewState extends ConsumerState<SendView> {
         icon: const Icon(Icons.qr_code_scanner),
         label: Text(l.qrScanReply),
         onPressed: off || !offersQrPayment(ref) ? null : _scanReply,
+      );
+    }
+    // Outlined until the file is saved or shared, then the primary.
+    if (!_fileHandedOver) {
+      return OutlinedButton(
+        key: sendOpenReplyKey,
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: off ? null : _openReply,
+        child: Text(l.sendOpenReply),
       );
     }
     return BusyButton(
@@ -4020,13 +4398,7 @@ class RecipientCard extends StatelessWidget {
                           color: t.dim,
                         ),
                       ),
-                      Text(
-                        host,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontFamily: t.monoFamily,
-                          color: t.text,
-                        ),
-                      ),
+                      HostText(host, style: theme.textTheme.titleMedium),
                       const SizedBox(height: 4),
                     ],
                     AddressEnds(address: address),
@@ -4038,10 +4410,10 @@ class RecipientCard extends StatelessWidget {
           if (onSave != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
+              child: InlineTextButton(
                 icon: const Icon(Icons.person_add_alt, size: 18),
-                label: Text(l.sendSaveContact),
                 onPressed: onSave,
+                child: Text(l.sendSaveContact),
               ),
             )
           else
@@ -4055,164 +4427,36 @@ class RecipientCard extends StatelessWidget {
 /// The address is an onion address, `<56 characters>.onion`, as [parseRecipient] gives it.
 bool isOnionAddress(String address) => address.toLowerCase().endsWith('.onion');
 
-/// An address in the mono face with the first and last 6 characters of its key strong and
-/// the rest dim, and the relay on its own line; an onion keeps `.onion` dim at its end.
+/// An address on the recipient card: [MarkedAddress] at the card's small size.
 class AddressEnds extends StatelessWidget {
   const AddressEnds({super.key, required this.address});
 
   final String address;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final base = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(fontFamily: t.monoFamily, color: t.dim, height: 1.45);
-    final strong = base?.copyWith(color: t.text, fontWeight: FontWeight.w700);
-    final onion = isOnionAddress(address);
-    final at = onion ? -1 : address.indexOf('@');
-    final key = onion
-        ? address.substring(0, address.length - '.onion'.length)
-        : at < 0
-        ? address
-        : address.substring(0, at);
-    final relay = at < 0 ? null : address.substring(at);
-    final spans = key.length <= 12
-        ? [TextSpan(text: key, style: strong)]
-        : [
-            TextSpan(text: key.substring(0, 6), style: strong),
-            TextSpan(text: key.substring(6, key.length - 6)),
-            TextSpan(text: key.substring(key.length - 6), style: strong),
-          ];
-    return Text.rich(
-      TextSpan(
-        style: base,
-        children: [
-          ...spans,
-          if (onion) const TextSpan(text: '.onion'),
-          if (relay != null) TextSpan(text: '\n$relay'),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MarkedAddress(
+    address,
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+  );
 }
 
-/// "Direct address" / "Via Epicbox" beside the To label for 3 s after the address moved the
-/// method: fades in over 120 ms and out over 200 ms (at once with reduced motion), and is read
-/// out once as "Direct address. Method set to Direct."
-/// How long the switch tag takes to fade out before it leaves the To label.
-const Duration _switchTagFade = Duration(milliseconds: 200);
-
-class _SwitchTag extends StatelessWidget {
-  const _SwitchTag({required this.method, required this.shown});
-
-  final TransferMethod? method;
-  final bool shown;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final method = this.method;
-    final still = MediaQuery.disableAnimationsOf(context);
-    if (method == null) return const SizedBox.shrink();
-    final (icon, text) = switch (method) {
-      TransferMethod.direct => (MethodIcons.family(MethodFamily.link), l.sendSwitchedDirect),
-      _ => (MethodIcons.of(MethodKind.epicbox), l.sendSwitchedEpicbox),
-    };
-    // The text field merges its label: [_SwitchAnnouncement] says it out loud.
-    return ExcludeSemantics(
-      child: AnimatedOpacity(
-        key: sendSwitchedTagKey,
-        opacity: shown ? 1 : 0,
-        duration: still
-            ? Duration.zero
-            : shown
-            ? const Duration(milliseconds: 120)
-            : _switchTagFade,
-        child: EBadge(text, icon: icon, tone: BadgeTone.gold),
-      ),
-    );
-  }
-}
-
-/// "Direct address. Method set to Direct." read out once when the address moved the method:
-/// its own live region under the To field, outside the field's merged label.
-class _SwitchAnnouncement extends StatelessWidget {
-  const _SwitchAnnouncement({required this.method});
-
-  final TransferMethod method;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: switch (method) {
-        TransferMethod.direct => l.sendSwitchedDirectAnnounce,
-        _ => l.sendSwitchedEpicboxAnnounce,
-      },
-      child: const SizedBox(width: double.infinity, height: 1),
-    );
-  }
-}
-
-/// Beside the To label, from the Tor switch: "Over Tor" while the payment's connection goes
-/// through Tor, "Not over Tor" for one that stays on the clearnet while Tor is on, "Waiting
-/// for Tor" while Tor starts. Nothing with Tor off; [_TorNotice] covers needing and failing.
-class _TorTag extends StatelessWidget {
-  const _TorTag({required this.way});
-
-  final TorWay way;
-
-  /// Whether a tag shows for [way] with the switch at [state].
-  static bool shows(TorWay way, TorState state) => switch (way) {
-    TorWay.overTor || TorWay.wait => true,
-    TorWay.clearnet => state != TorState.off,
-    TorWay.needsTor || TorWay.blocked || TorWay.off => false,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final text = switch (way) {
-      TorWay.overTor => l.sendOverTor,
-      TorWay.wait => l.torWaiting,
-      _ => l.torNotOverTor,
-    };
-    // Read with the field's label: "To, Over Tor".
-    return KeyedSubtree(key: sendTorTagKey, child: EBadge.tor(text, way: way));
-  }
-}
-
-/// Under To while the payment's connection cannot go: an onion address with Tor off ("Needs
-/// Tor." with Turn on Tor, which keeps the form), or Tor on but not connected ("Tor is not
-/// connected." with Retry and Turn Tor off). Nothing falls back to the clearnet.
+/// Under To while Tor is on but not connected, for a payment that goes over it: "Tor is not
+/// connected." with Retry. Nothing falls back to the clearnet. An onion with Tor off needs no
+/// notice (Tor starts on the tap), and plain http with Tor on is a hold of its own.
 class _TorNotice extends ConsumerWidget {
-  const _TorNotice({required this.way, this.onion = false});
+  const _TorNotice({required this.way});
 
   final TorWay way;
-
-  /// To holds an onion: a Link · Tor payment, whose own switch comes before Tor.
-  final bool onion;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
     // Without Tor in the app the address's own error says so.
-    final available = ref.watch(
-      phoneTorProvider.select((s) => s.phase != PhoneTorPhase.unavailable),
-    );
-    if (!available || (way != TorWay.needsTor && way != TorWay.blocked)) {
-      return const SizedBox.shrink();
-    }
+    if (!torBuilt || way != TorWay.blocked) return const SizedBox.shrink();
     // Offline: Tor never runs there; the form's Offline line gives the reason.
-    if (watchNetBlock(context, ref) == NetBlock.offline) return const SizedBox.shrink();
-    // Link · Tor switched off: the form's off line comes first, Tor alone would not send it.
-    if (onion && watchNetBlock(context, ref, method: MethodKind.linkTor) == NetBlock.methodOff) return const SizedBox.shrink();
+    if (watchNetBlock(context, ref).byMode) return const SizedBox.shrink();
     final tor = ref.read(phoneTorProvider.notifier);
-    final blocked = way == TorWay.blocked;
-    final quiet = TextButton.styleFrom(minimumSize: const Size(48, 44));
     return Semantics(
       key: sendTorNoticeKey,
       container: true,
@@ -4228,40 +4472,20 @@ class _TorNotice extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    blocked ? Icons.error_outline : torIcon,
-                    size: 18,
-                    color: blocked ? t.risk : t.dim,
-                  ),
+                  Icon(Icons.error_outline, size: 18, color: t.risk),
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
-                      blocked ? l.torNotConnectedNotice : l.torNeeds,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
+                    child: Text(l.torNotConnectedNotice, style: Theme.of(context).textTheme.bodyMedium),
                   ),
                 ],
               ),
             ),
-            if (blocked) ...[
-              TextButton(
-                style: quiet,
-                onPressed: tor.retry,
-                child: Text(l.commonRetry),
-              ),
-              TextButton(
-                key: sendTurnOffTorKey,
-                style: quiet,
-                onPressed: () => tor.setReceiving(false),
-                child: Text(l.torTurnOff),
-              ),
-            ] else
-              TextButton(
-                key: sendTurnOnTorKey,
-                style: quiet,
-                onPressed: () => tor.setReceiving(true),
-                child: Text(l.torTurnOn),
-              ),
+            // Retry only: turning Tor off is never the fix an error offers.
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+              onPressed: tor.retry,
+              child: Text(l.commonRetry),
+            ),
           ],
         ),
       ),
@@ -4278,35 +4502,23 @@ class _TorPill extends StatelessWidget {
       EBadge.tor(context.l10n.sendOverTor, way: TorWay.overTor);
 }
 
-/// A round tile with the contact's initial, or a person for a new recipient.
+/// The contact's avatar ([PairAvatar], as in Contacts and on the contact page), or a person
+/// in the same tile for a new recipient.
 class _Initial extends StatelessWidget {
-  const _Initial({this.name});
+  const _Initial({this.name, this.size = 40});
 
   final String? name;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    // Its first letter: brackets, punctuation and emoji never show.
-    final letter = nameInitials(name ?? '', count: 1);
+    final name = this.name;
+    // Brackets, punctuation and emoji never show: a name without letters gets the person.
+    final named = name != null && nameInitials(name).isNotEmpty;
     return ExcludeSemantics(
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.surfaceHi,
-          shape: BoxShape.circle,
-          border: Border.all(color: t.lineStrong),
-        ),
-        child: letter.isEmpty
-            ? Icon(Icons.person_outline, size: 20, color: t.dim)
-            : Text(
-                letter,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: t.text),
-              ),
-      ),
+      child: named
+          ? PairAvatar(name: name, size: size)
+          : GlyphTile(size: size, child: Icon(Icons.person_outline, size: size / 2, color: context.tokens.dim)),
     );
   }
 }
@@ -4317,6 +4529,42 @@ class _ToChip extends StatelessWidget {
 
   final String address;
   final String? name;
+
+  /// "To Alice", or the sentence in the sans face with the short address in it as a mono span,
+  /// its ends marked (address_format.dart); shrunk rather than cut, so no host is cut short.
+  Widget _toChipText(BuildContext context, WalletTokens t) {
+    final l = context.l10n;
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.text);
+    final name = this.name;
+    if (name != null) return Text(l.sendTo(name), overflow: TextOverflow.ellipsis, style: style);
+    // The sentence around a marker, so the address sits where the language puts it.
+    const marker = '\u0000';
+    final sentence = l.sendTo(marker);
+    final at = sentence.indexOf(marker);
+    final shown = shortAddress(address);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: at < 0 ? '$sentence ' : sentence.substring(0, at)),
+            addressSpan(
+              shown,
+              style: TextStyle(fontFamily: t.monoFamily),
+              mark: TextStyle(color: t.accentText, fontWeight: FontWeight.w600),
+              quiet: TextStyle(color: t.dim),
+            ),
+            if (at >= 0) TextSpan(text: sentence.substring(at + marker.length)),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+        semanticsLabel: l.sendTo(shown),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4333,14 +4581,7 @@ class _ToChip extends StatelessWidget {
         children: [
           Transform.scale(scale: 0.8, child: _Initial(name: name)),
           const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              context.l10n.sendTo(name ?? shortAddress(address)),
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: t.text),
-            ),
-          ),
+          Flexible(child: _toChipText(context, t)),
         ],
       ),
     );
@@ -4349,10 +4590,13 @@ class _ToChip extends StatelessWidget {
 
 /// One recent recipient: their name where known, else the short address.
 class _RecentRow extends StatelessWidget {
-  const _RecentRow({required this.address, this.name, this.subtitle, required this.onTap});
+  const _RecentRow({required this.address, this.name, this.subtitle, this.relay = true, required this.onTap});
 
   final String address;
   final String? name;
+
+  /// False at level 1: the address without its server.
+  final bool relay;
 
   /// Words in place of the short address (a contact paid through its pairing).
   final String? subtitle;
@@ -4366,25 +4610,20 @@ class _RecentRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       minTileHeight: 52,
       leading: _Initial(name: name),
-      title: Text(
-        name ?? shortAddress(address),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyLarge?.copyWith(color: t.text),
-      ),
+      // No name: the short address is the title, in the mono face as every address.
+      title: name == null
+          ? ShortAddressText(address, relay: relay, style: theme.textTheme.bodyMedium)
+          : Text(
+              name!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyLarge?.copyWith(color: t.text),
+            ),
       subtitle: name == null
           ? null
           : subtitle != null
           ? Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: t.dim))
-          : Text(
-              shortAddress(address),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: t.dim,
-                fontFamily: t.monoFamily,
-              ),
-            ),
+          : ShortAddressText(address, relay: relay, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
       onTap: onTap,
     );
   }
@@ -4490,12 +4729,7 @@ class _ReadyLine extends ConsumerWidget {
         t.text,
         retryTor,
       ),
-      _ when way == TorWay.needsTor => (
-        Icon(torIcon, size: 18, color: t.dim),
-        l.torNeeds,
-        t.text,
-        null,
-      ),
+      // An onion with Tor off: Tor starts on the tap (the Tor row says so).
       _ when tor != null => (
         Icon(Icons.check, size: 18, color: t.ok),
         l.sendTorReady,
@@ -4545,12 +4779,17 @@ class _Row extends StatelessWidget {
   const _Row({
     required this.label,
     required this.value,
+    this.sub,
     this.strong = false,
     this.mono = true,
   });
 
   final String label;
   final String value;
+
+  /// A dim second line under the value (the fiat estimate).
+  final String? sub;
+
   final bool strong;
 
   /// The value is a figure, in the mono face; false for words.
@@ -4564,6 +4803,11 @@ class _Row extends StatelessWidget {
       color: strong ? t.text : t.dim,
       fontWeight: strong ? FontWeight.w600 : null,
     );
+    final figure = Text(
+      value,
+      textAlign: TextAlign.end,
+      style: mono ? amountStyle(context, style) : style,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -4573,10 +4817,17 @@ class _Row extends StatelessWidget {
           const SizedBox(width: 12),
           Flexible(
             flex: 2,
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: mono ? style?.copyWith(fontFamily: t.monoFamily) : style,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                figure,
+                if (sub case final sub?)
+                  Text(
+                    sub,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
+                  ),
+              ],
             ),
           ),
         ],

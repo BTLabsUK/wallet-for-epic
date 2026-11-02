@@ -10,6 +10,7 @@ import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
+import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/home_parts.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
@@ -27,7 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/experimental.dart';
-import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider, pairingOnProvider;
+import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider;
 
 const String _pin = '123456';
 
@@ -135,7 +136,6 @@ class _Harness {
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
           // On from the first frame, before the stored settings load.
-          pairingOnProvider.overrideWithValue(true),
           invoicesOnProvider.overrideWithValue(true),
           biometricStoreProvider.overrideWithValue(bio),
           updatePlatformProvider.overrideWithValue(null),
@@ -307,7 +307,7 @@ void main() {
       expect(find.text('My Exchange'), findsNothing);
       // It arrives another way than this screen's drain (a contact's mailbox), with its event.
       await h.invoice(slateId: 'late');
-      await tester.runAsync(() => h.session.drainInvoices());
+      await tester.runAsync(() => h.session.collectInvoices());
       await tester.pumpAndSettle();
       expect(find.text('My Exchange'), findsOneWidget, reason: 'the open list shows it');
       expect(_notice(tester), _l.invoiceNoticeReceived);
@@ -328,7 +328,7 @@ void main() {
       expect(find.text(_l.reqTitle), findsOneWidget);
       // The withdrawal comes by another drain than this screen's, with its event.
       h.session.relayNotice(from: _shop, kind: InvoiceEventKind.withdrawn, slateId: 'w1');
-      await tester.runAsync(() => h.session.drainInvoices());
+      await tester.runAsync(() => h.session.collectInvoices());
       await tester.pumpAndSettle();
       expect(find.text(_l.invoiceGone), findsOneWidget);
       expect(_notice(tester), _l.deskInvNoticeWithdrawn('Anna'));
@@ -462,8 +462,9 @@ void main() {
       await h.invoice(message: hostile);
       await h.review(tester);
       expect(find.text(_l.reqRequests('My Exchange')), findsOneWidget);
-      final amount = tester.widget<Text>(find.byKey(invoiceReviewAmountKey));
-      expect(amount.data, formatEpic(_epic(8), grouped: true));
+      final amount = tester.widget<Text>(find.descendant(of: find.byKey(invoiceReviewAmountKey), matching: find.byType(Text)));
+      // The exact amount: a commit surface writes all eight decimals out.
+      expect(amount.data, exactEpic(_epic(8)));
       expect(amount.style?.fontSize, 34);
       // A contact's request names the contact: no mailbox address, no relay name (RFC C-21).
       expect(
@@ -517,8 +518,8 @@ void main() {
       );
       expect(approve.onPressed, isNull);
       // Declining stays open.
-      final decline = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, _l.invoiceDecline),
+      final decline = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, _l.invoiceDecline),
       );
       expect(decline.onPressed, isNotNull);
     });
@@ -671,7 +672,7 @@ void main() {
       expect(h.session.declinedInvoices, isEmpty);
       await tester.tap(find.text(_l.invoiceDecline));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, _l.invoiceDecline));
+      await tester.tap(find.widgetWithText(DangerButton, _l.invoiceDecline).last);
       await tester.pumpAndSettle();
       expect(h.session.declinedInvoices, ['inv-1']);
       expect(h.session.invoicePayments, 0);
@@ -734,7 +735,7 @@ void main() {
     }) async {
       final h = _Harness();
       await h.invoice();
-      await h.session.drainInvoices();
+      await h.session.collectInvoices();
       h.session.replyError = replyError;
       await h.session.payInvoice(slateId: 'inv-1', amount: _epic(8));
       return h;
@@ -750,7 +751,7 @@ void main() {
       final h = _Harness();
       h.session.pairing.seedPaired(name: 'Floo C', kind: PairingParty.person, allowInvoices: true, paymentsAddress: _shop);
       await h.invoice();
-      await h.session.drainInvoices();
+      await h.session.collectInvoices();
       await h.session.payInvoice(slateId: 'inv-1', amount: _epic(8));
       await details(tester, h);
       expect(find.text(_l.reqPaidWaiting('Floo C')), findsOneWidget);
@@ -788,7 +789,7 @@ void main() {
         slateId: 'inv-1',
         kernelExcess: '09abc',
       );
-      await h.session.drainInvoices();
+      await h.session.collectInvoices();
       await details(tester, h);
       expect(find.text(_l.invoiceDetailsPosted('My Exchange')), findsOneWidget);
       expect(find.text(_l.invoiceDetailsReplied('My Exchange')), findsNothing);
@@ -850,7 +851,7 @@ void main() {
         kind: InvoiceEventKind.withdrawn,
         slateId: 'inv-1',
       );
-      await h.session.drainInvoices();
+      await h.session.collectInvoices();
       await details(tester, h);
       expect(
         find.text(_l.invoiceDetailsWithdrawn('My Exchange')),
@@ -871,7 +872,7 @@ void main() {
       await tester.pumpAndSettle();
       // The dialog's cancelling choice is the red one.
       await tester.tap(
-        find.widgetWithText(DangerButton, _l.txDetailsCancelPayment).last,
+        find.byKey(cancelForSureKey),
       );
       await tester.pumpAndSettle();
       expect(h.session.cancelledTxIds, [h.session.transactionsValue.single.id]);
@@ -924,7 +925,7 @@ void main() {
       await tester.pumpAndSettle();
       // The dialog's cancelling choice is the red one.
       await tester.tap(
-        find.widgetWithText(DangerButton, _l.txDetailsCancelPayment).last,
+        find.byKey(cancelForSureKey),
       );
       await tester.pumpAndSettle();
       expect(h.session.cancelledTxIds, [h.session.transactionsValue.single.id]);

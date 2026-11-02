@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../address_format.dart' show hostPort;
 import '../demo.dart' show devNetworksOf;
 
 import '../connection_state.dart';
+import '../state_language.dart';
 import '../l10n.dart';
 import '../network.dart';
 import '../providers.dart';
 import '../wallet_service.dart';
+import 'state_mark.dart' show StateMarkDot;
+import 'tip.dart';
 import 'common.dart' show groupDigits;
 import 'theme/tokens.dart';
 
@@ -52,8 +56,9 @@ typedef WalletStatus = ({NodeStatus node, EpicboxState? epicbox});
 /// The node and epicbox statuses from what the app knows: the node's tip, whether a refresh
 /// runs ([syncing]) and its [percent], the balances shown ([summary]) and the listener.
 ///
-/// Node: a running refresh is syncing; a failed tip request, or balances the refresh could not
-/// check, is offline; a tip is online; no answer yet is connecting. Epicbox: connected is
+/// Node: a failed tip request not answered since is offline, even while a refresh runs; else a
+/// running refresh is syncing; balances the refresh could not check are offline; a tip is
+/// online; no answer yet is connecting. Epicbox: connected is
 /// online, a lost connection is offline, anything else connecting; a stopped listener has no
 /// status. While the relay's connection [waitingForTor] (the user turned Tor on and it is still
 /// starting) a lost connection is connecting: the user closed it on purpose.
@@ -80,16 +85,20 @@ WalletStatus walletStatus({
       summary != null &&
       summary.lastConfirmedHeight > BigInt.zero &&
       answer.height - summary.lastConfirmedHeight <= BigInt.from(syncLagBlocks);
+  // A node whose tip request failed, and that has not answered since, is offline even while a
+  // refresh runs against it: that refresh only retries a node it can't reach, and as "syncing
+  // 0 %" it hid the outage from node failover for good (26.10.26, a network filtering the node).
+  final unreachable = tip.hasError && (!tip.isLoading || answer == null);
   final NodeStatus node;
-  if (syncing && !(atTip && (percent ?? 0) == 0)) {
+  if (unreachable) {
+    node = NodeStatus(NodeState.offline, height: checked);
+  } else if (syncing && !(atTip && (percent ?? 0) == 0)) {
     node = NodeStatus(
       NodeState.syncing,
       percent: percent,
       tip: answer,
       height: checked,
     );
-  } else if (tip.hasError && !tip.isLoading) {
-    node = NodeStatus(NodeState.offline, height: checked);
   } else if (summary != null && !summary.validatedWithNode) {
     node = NodeStatus(
       NodeState.offline,
@@ -170,7 +179,7 @@ _Face _nodeFace(BuildContext context, NodeStatus node, WalletConfig? config) {
   };
   final host = config == null
       ? null
-      : Uri.tryParse(config.nodeUrl)?.host ?? config.nodeUrl;
+      : serverHost(config.nodeUrl);
   final height = node.height;
   final version = node.tip?.nodeVersion ?? '';
   final chain = config?.chain;
@@ -249,8 +258,11 @@ const Key nodeStatusKey = ValueKey('status-node');
 /// The key of the epicbox status, for tests.
 const Key epicboxStatusKey = ValueKey('status-epicbox');
 
-/// [child] fading between 45 % and full opacity every 1.6 s while [active], as the mockup's
-/// pulse. Still at full opacity with reduced motion, or when not [active].
+/// [child] fading between 45 % and full opacity every 1.6 s for a few breaths once [active]
+/// begins, as the mockup's pulse, then still at full opacity: the blue dot keeps saying "in
+/// progress". A pulse that never ends redraws the screen for as long as Tor starts or the node
+/// syncs (the desktop's dot stops the same way). Still at full opacity with reduced motion, or
+/// when not [active]; a new [active] stretch plays its breaths again.
 class Pulse extends StatefulWidget {
   const Pulse({super.key, required this.active, required this.child});
 
@@ -261,14 +273,29 @@ class Pulse extends StatefulWidget {
   State<Pulse> createState() => _PulseState();
 }
 
+/// Breaths a pulse plays before it holds still: five, about 8 s, as the desktop's dot.
+@visibleForTesting
+const int pulseBreaths = 5;
+
 class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 800),
-  );
+  )
+    // The breaths end at full opacity: a frame that lands past the last one could leave the
+    // value part way down.
+    ..addStatusListener((status) {
+      if (!_controller.isAnimating &&
+          (status == AnimationStatus.completed || status == AnimationStatus.dismissed)) {
+        _controller.value = 0;
+      }
+    });
   late final Animation<double> _opacity = Tween<double>(begin: 1, end: 0.45)
       .chain(CurveTween(curve: const Cubic(0.22, 0.61, 0.36, 1)))
       .animate(_controller);
+
+  /// The breaths ran for this active stretch.
+  bool _played = false;
 
   @override
   void didChangeDependencies() {
@@ -279,13 +306,18 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Pulse old) {
     super.didUpdateWidget(old);
+    if (!widget.active) _played = false;
     _sync();
   }
 
   void _sync() {
     final run = widget.active && !MediaQuery.disableAnimationsOf(context);
-    if (run && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+    if (run && !_played) {
+      _played = true;
+      // Down and up is one breath: an even count ends where it began, at full opacity.
+      _controller
+        ..value = 0
+        ..repeat(reverse: true, count: pulseBreaths * 2);
     } else if (!run && _controller.isAnimating) {
       _controller
         ..stop()
@@ -305,19 +337,88 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 }
 
 /// The colour of a status's state dot: the service works (green), is busy connecting, syncing
-/// or waiting (blue, in progress), does not work (red), or is off (faint). Never the accent.
+/// or waiting, or nothing is known yet (blue, in progress), does not work (red), works but is
+/// degraded or needs the user's answer (amber: behind, the level-1 relay offer), or is off
+/// (faint, slashed). Never the accent. The phone's name for the shared [StateTone]
+/// (state_language.dart): a [ShownState] gives its word and its dot.
 enum StatusDot {
   ok,
   busy,
   bad,
+  warn,
   off;
 
-  Color color(WalletTokens t) => switch (this) {
-    StatusDot.ok => t.ok,
-    StatusDot.busy => t.info,
-    StatusDot.bad => t.risk,
-    StatusDot.off => t.faint,
+  Color color(WalletTokens t) => toneColor(t, tone);
+
+  /// The shared tone of this dot.
+  StateTone get tone => switch (this) {
+    StatusDot.ok => StateTone.ok,
+    StatusDot.busy => StateTone.info,
+    StatusDot.bad => StateTone.risk,
+    StatusDot.warn => StateTone.warn,
+    StatusDot.off => StateTone.faint,
   };
+
+  /// The dot's shape.
+  StateMark get mark => tone.mark;
+
+  /// The phone's dot of a shared [StateTone].
+  static StatusDot ofTone(StateTone t) => switch (t) {
+    StateTone.ok => StatusDot.ok,
+    StateTone.info => StatusDot.busy,
+    StateTone.warn => StatusDot.warn,
+    StateTone.risk => StatusDot.bad,
+    StateTone.faint => StatusDot.off,
+  };
+
+  /// The phone's dot of a [ShownState]: its word is [ShownState.word].
+  static StatusDot of(ShownState s) => ofTone(s.tone);
+}
+
+/// A [StateTone]'s colour in the phone's tokens: ok green, info blue, warn amber, risk red,
+/// faint grey. Never the accent.
+Color toneColor(WalletTokens t, StateTone tone) => switch (tone) {
+  StateTone.ok => t.ok,
+  StateTone.info => t.info,
+  StateTone.warn => t.warn,
+  StateTone.risk => t.risk,
+  StateTone.faint => t.faint,
+};
+
+/// A result's tile, as the desktop's result cards (`ResultGlyph`): one 52 dp rounded square
+/// per outcome, [icon] in its state [tone] on that tone's soft ground: done a green check,
+/// waiting a blue hourglass, a problem red. Never a bare glyph, never the accent.
+class ResultTile extends StatelessWidget {
+  const ResultTile({super.key, required this.icon, required this.tone});
+
+  /// The tile of an outcome still under way: the hourglass in blue.
+  const ResultTile.waiting({super.key}) : icon = Icons.hourglass_empty, tone = StateTone.info;
+
+  final IconData icon;
+  final StateTone tone;
+
+  /// The tile's side.
+  static const double size = 52;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ground = switch (tone) {
+      StateTone.ok => t.okSoft,
+      StateTone.info => t.infoSoft,
+      StateTone.warn => t.warnSoft,
+      StateTone.risk => t.riskSoft,
+      StateTone.faint => t.surfaceHi,
+    };
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: ground, borderRadius: BorderRadius.circular(t.radiusSmall)),
+        child: Icon(icon, size: 28, color: tone == StateTone.faint ? t.dim : toneColor(t, tone)),
+      ),
+    );
+  }
 }
 
 /// The diameter of the state mark at a status glyph's bottom right, ring included.
@@ -386,12 +487,7 @@ class StatusIcon extends StatelessWidget {
       onLongPress: onLongPress,
       child: onLongPress != null
           ? target
-          : Tooltip(
-              message: detail,
-              triggerMode: TooltipTriggerMode.longPress,
-              showDuration: const Duration(seconds: 6),
-              child: target,
-            ),
+          : Tip(detail, child: target),
     );
   }
 }
@@ -446,9 +542,11 @@ class StatusGlyph extends StatelessWidget {
 /// and the same for the slash over it.
 Color offGlyphColor(WalletTokens t) => t.faint.withValues(alpha: 0.55);
 
-/// The state mark at a status glyph's corner, [size] across with the page-colour [ring]: a
-/// solid green dot for ok, a blue ring for work in progress, red with "!" for a problem. Off
-/// is drawn by [StatusGlyph] as the faint glyph with an [OffSlash] instead.
+/// The state mark at a status glyph's corner, [size] across with the page-colour [ring]: the
+/// shared [StateMark] ([StateMarkDot]): a solid green dot for ok, a blue ring for work in
+/// progress or a state not known yet, a dot with "!" for a problem (red, amber while it still
+/// works), a slashed ring for off. Beside a glyph, [StatusGlyph] draws off as the faint glyph
+/// with an [OffSlash] instead.
 class StateDot extends StatelessWidget {
   const StateDot({super.key, required this.dot, required this.size, required this.ring});
 
@@ -459,23 +557,13 @@ class StateDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final color = dot.color(t);
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: dot == StatusDot.busy ? ring : color,
-        border: Border.all(color: dot == StatusDot.busy ? color : ring, width: 1.5),
-      ),
-      child: dot == StatusDot.bad
-          ? Text(
-              '!',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(color: ring, fontSize: size * 0.8, fontWeight: FontWeight.w800, height: 1),
-            )
-          : null,
+    return StateMarkDot(
+      mark: dot.mark,
+      size: size,
+      color: dot == StatusDot.off ? offGlyphColor(t) : dot.color(t),
+      ink: ring,
+      ring: ring,
+      ringWidth: 1.5,
     );
   }
 }
@@ -533,7 +621,7 @@ class _SlashPainter extends CustomPainter {
   final net = nodeNetFace(context, node, behind: behind);
   final dot = switch (node.state) {
     NodeState.online when behind != null && behind >= behindAfter =>
-      StatusDot.bad,
+      StatusDot.of(ShownState.behind),
     NodeState.online => StatusDot.ok,
     NodeState.syncing || NodeState.connecting => StatusDot.busy,
     NodeState.offline => StatusDot.bad,
@@ -643,6 +731,7 @@ StatusDot netFaceDot(WalletTokens t, NetFace face) {
   if (face.level == SignalLevel.none) return StatusDot.off;
   if (face.color == t.ok) return StatusDot.ok;
   if (face.color == t.info) return StatusDot.busy;
+  if (face.color == t.warn) return StatusDot.warn;
   return StatusDot.bad;
 }
 
@@ -654,34 +743,20 @@ const int behindAfter = 3;
 NetFace nodeNetFace(BuildContext context, NodeStatus node, {int? behind}) {
   final l = context.l10n;
   final t = context.tokens;
+  NetFace face(SignalLevel level, ShownState s, [String? word]) =>
+      (level: level, color: toneColor(t, s.tone), word: word ?? s.word(l));
   return switch (node.state) {
-    NodeState.online when behind != null && behind >= behindAfter => (
-      level: SignalLevel.two,
-      color: t.risk,
-      word: l.netStatusBehind(behind),
+    // Behind still answers: the amber "!" (state_language.dart), as on the desktop.
+    NodeState.online when behind != null && behind >= behindAfter =>
+      face(SignalLevel.two, ShownState.behind, l.netStatusBehind(behind)),
+    NodeState.online => face(SignalLevel.three, ShownState.synced),
+    NodeState.syncing => face(
+      SignalLevel.two,
+      ShownState.syncing,
+      node.percent == null ? null : l.netStatusSyncingPercent(node.percent!),
     ),
-    NodeState.online => (
-      level: SignalLevel.three,
-      color: t.ok,
-      word: l.netStatusSynced,
-    ),
-    NodeState.syncing => (
-      level: SignalLevel.two,
-      color: t.info,
-      word: node.percent == null
-          ? l.netStatusSyncing
-          : l.netStatusSyncingPercent(node.percent!),
-    ),
-    NodeState.connecting => (
-      level: SignalLevel.one,
-      color: t.info,
-      word: l.netStatusConnecting,
-    ),
-    NodeState.offline => (
-      level: SignalLevel.one,
-      color: t.risk,
-      word: l.netStatusOffline,
-    ),
+    NodeState.connecting => face(SignalLevel.one, ShownState.connecting),
+    NodeState.offline => face(SignalLevel.one, ShownState.notAnswering),
   };
 }
 
@@ -689,28 +764,14 @@ NetFace nodeNetFace(BuildContext context, NodeStatus node, {int? behind}) {
 NetFace epicboxNetFace(BuildContext context, EpicboxState? state) {
   final l = context.l10n;
   final t = context.tokens;
+  NetFace face(SignalLevel level, ShownState s) =>
+      (level: level, color: toneColor(t, s.tone), word: s.word(l));
   return switch (state) {
     // This wallet's connection, not the server's health (the picker shows that).
-    EpicboxState.online => (
-      level: SignalLevel.three,
-      color: t.ok,
-      word: l.netStatusConnected,
-    ),
-    EpicboxState.connecting => (
-      level: SignalLevel.one,
-      color: t.info,
-      word: l.netStatusConnecting,
-    ),
-    EpicboxState.offline => (
-      level: SignalLevel.one,
-      color: t.risk,
-      word: l.netStatusNotConnected,
-    ),
-    EpicboxState.blocked => (
-      level: SignalLevel.one,
-      color: t.risk,
-      word: l.netStatusBlocked,
-    ),
+    EpicboxState.online => face(SignalLevel.three, ShownState.connected),
+    EpicboxState.connecting => face(SignalLevel.one, ShownState.connecting),
+    EpicboxState.offline => face(SignalLevel.one, ShownState.notConnected),
+    EpicboxState.blocked => face(SignalLevel.one, ShownState.blocked),
     null => (level: SignalLevel.none, color: t.dim, word: l.netStatusOff),
   };
 }
@@ -719,14 +780,9 @@ NetFace epicboxNetFace(BuildContext context, EpicboxState? state) {
 String relayLabel(WalletConfig config) =>
     EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort).label;
 
-/// A server address as the screen shows it: the host only, with the port only when it is not
-/// the scheme's default. Text that is no address comes back as it is.
-String serverHost(String url) {
-  final u = Uri.tryParse(url.trim());
-  if (u == null || u.host.isEmpty) return url.trim();
-  final port = u.hasPort && u.port != (u.scheme == 'http' ? 80 : 443);
-  return port ? '${u.host}:${u.port}' : u.host;
-}
+/// A server address as the screen shows it: host:port, the port only when it is not the
+/// scheme's default ([hostPort]). Text that is no address comes back trimmed.
+String serverHost(String url) => hostPort(url);
 
 /// What the node's status icon says to a screen reader ("Node online") and its tooltip
 /// detail, for the status card's row.

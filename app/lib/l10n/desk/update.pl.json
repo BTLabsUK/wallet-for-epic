@@ -1,9 +1,8 @@
 {
   "deskUpdAvailable": "Dostępna aktualizacja",
-  "deskUpdNotice": "Dostępna aktualizacja · {version}",
   "deskUpdDownload": "Pobierz {version}",
   "deskUpdOpensPage": "Otwiera stronę pobierania",
-  "deskUpdDownloading": "Pobieranie: {percent} %",
+  "deskUpdDownloading": "Pobieranie: {percent} %",
   "deskUpdRestart": "Uruchom ponownie i zaktualizuj",
   "deskUpdReady": "{version} jest gotowa",
   "deskUpdRestartHint": "Aplikacja zamknie się, zainstaluje aktualizację i otworzy ponownie.",
@@ -22,5 +21,5 @@
   "deskUpdRestartNow": "Uruchom ponownie",
   "deskUpdLater": "Później",
   "deskUpdOpenDmg": "Otwórz obraz dysku",
-  "deskUpdDmgHint": "Aplikacja zamknie się i otworzy się obraz dysku: przeciągnij Epic Cash Desktop do folderu Aplikacje, zastąp starą wersję, a potem ją otwórz."
+  "deskUpdDmgHint": "Aplikacja zamknie się i otworzy się obraz dysku: przeciągnij BT Wallet do folderu Aplikacje i zastąp starą wersję. Epic Cash Desktop, jeśli tam jest, przenieś do Kosza."
 }

@@ -78,10 +78,10 @@ void main() {
   testWidgets('a relay row shows the default tag; a node row never does', (tester) async {
     await _pump(tester, 640, ServerRow(kind: ServerKind.relay, info: _relay, onTap: () {}));
     expect(find.text('Default'), findsOneWidget);
-    expect(find.text('at tip'), findsNothing, reason: 'no tip column on a relay');
+    expect(find.text('synced'), findsNothing, reason: 'no tip column on a relay');
     await _pump(tester, 640, ServerRow(kind: ServerKind.node, info: ServerInfo(value: _node.value, host: _node.host, behind: 0, isDefault: true), onTap: () {}));
     expect(find.text('Default'), findsNothing);
-    expect(find.text('at tip'), findsOneWidget);
+    expect(find.text('synced'), findsOneWidget);
   });
 
   test('neutral order: state, then latency, then the source order', () {
@@ -117,8 +117,8 @@ void main() {
     for (final f in files) {
       final s = f.readAsStringSync();
       defs += RegExp(r'class ServerRow\b').allMatches(s).length;
-      // The mock's data, the node layer and the hidden debug screen are not user-facing copy.
-      if (f.path.endsWith('mock_wallet.dart') || f.path.endsWith('desk_node.dart') || f.path.contains('/screens/debug/')) continue;
+      // The mock's data and the node layer are not user-facing copy.
+      if (f.path.endsWith('mock_wallet.dart') || f.path.endsWith('desk_node.dart')) continue;
       expect(s.contains('node.btlabs.uk'), isFalse, reason: '${f.path}: no node is the wallet’s own');
     }
     expect(defs, 1);

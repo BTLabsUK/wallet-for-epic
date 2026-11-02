@@ -1,11 +1,10 @@
 {
   "deskSetAboutLicencesLead": "Открытое программное обеспечение в этом кошельке, каждое под своей лицензией.",
-  "deskSetAboutLicenceApp": "Epic Cash Desktop от BT Labs: Apache-2.0.",
+  "deskSetAboutLicenceApp": "BT Wallet от BT Labs: Apache-2.0.",
   "deskSetAboutBrowserNotOpened": "Браузер не открылся",
   "deskSetAboutOpen": "Открыть",
-  "deskSetAboutVersion": "Версия  {version}",
-  "deskSetAboutNode": "Узел  {version}",
-  "deskSetAboutCommunity": "Сообщество",
+  "deskSetAboutVersion": "Версия {version}",
+  "deskSetAboutNode": "Узел {version}",
   "deskSetAboutLicences": "Лицензии",
   "deskSetAboutSource": "Исходный код",
   "deskSetAboutView": "Открыть",
@@ -14,7 +13,7 @@
   "deskSetAboutAvailable": "Доступно обновление: {version}",
   "deskSetAboutCouldNotCheck": "Не удалось проверить",
   "deskSetAboutUpdates": "Обновления",
-  "deskSetAboutCheckNow": "Проверить сейчас",
+  "deskSetAboutCheckNow": "Проверить",
   "deskSetAboutAgoNow": "только что",
   "deskSetAboutAgoMin": "{count} мин назад",
   "deskSetAboutAgoHours": "{count} ч назад",
@@ -22,5 +21,7 @@
   "deskSetAboutCopyLink": "Копировать ссылку",
   "deskSetAboutCopied": "Скопировано",
   "deskSetAboutNotCopied": "Не скопировано",
-  "deskSetAboutDownloadPage": "Страница загрузки"
+  "deskSetAboutDownloadPage": "Страница загрузки",
+  "deskSetAboutVersionLabel": "Версия",
+  "deskSetAboutNodeLabel": "Узел"
 }

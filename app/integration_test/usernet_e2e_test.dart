@@ -125,8 +125,8 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
 }
 
 /// Taps the first match of [label], scrolling a lazy list until it is built if need be.
-Future<void> _tapText(WidgetTester tester, String label) async {
-  final finder = find.text(label);
+Future<void> _tapText(WidgetTester tester, Pattern label) async {
+  final finder = label is RegExp ? find.textContaining(label) : find.text(label as String);
   final end = DateTime.now().add(const Duration(seconds: 5));
   while (finder.evaluate().isEmpty && DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 200));
@@ -178,6 +178,13 @@ Future<void> _openPaymentWithNote(WidgetTester tester) async {
     timeout: const Duration(seconds: 30),
   );
   expect(find.text('Completed'), findsWidgets);
+}
+
+/// Opens Activity from Home's "View all", which shows from five payments on; with fewer,
+/// every payment is already on Home.
+Future<void> _openActivity(WidgetTester tester) async {
+  final all = find.textContaining(RegExp(r'^View all \d+$'));
+  if (all.evaluate().isNotEmpty) await _tapText(tester, RegExp(r'^View all \d+$'));
 }
 
 /// Back to home: pops every route above it.
@@ -293,7 +300,7 @@ void main() {
         timeout: const Duration(minutes: 6),
         poke: () => _refreshHome(tester),
       );
-      await _tapText(tester, 'See all');
+      await _openActivity(tester);
       await _pumpUntil(tester, find.text('Completed'));
       await _backHome(tester);
       final received = await _waitFor(
@@ -353,7 +360,7 @@ void main() {
       expect(sent.counterparty, _cliAddress);
       expect(sent.fee, isNotNull);
       await _untilCompleted(tester, 2);
-      await _tapText(tester, 'See all');
+      await _openActivity(tester);
       await _openPaymentWithNote(tester);
       await _backHome(tester);
       debugPrint(
@@ -390,7 +397,7 @@ void main() {
       await _tapText(tester, 'Delete wallet');
       await _tapText(tester, 'I have written down my recovery phrase');
       await _enter(tester, 'Type "delete" to confirm', 'delete');
-      await _tap(tester, find.widgetWithText(FilledButton, 'Delete wallet'));
+      await _tap(tester, find.widgetWithText(OutlinedButton, 'Delete wallet'));
       await _enter(tester, 'PIN', _pin);
       debugPrint(
         'WFE_E2E step=deleted after ${DateTime.now().difference(started)}',
@@ -432,7 +439,7 @@ void main() {
         back.amountDebited - back.amountCredited,
         sent.amountDebited - sent.amountCredited,
       );
-      await _tapText(tester, 'See all');
+      await _openActivity(tester);
       await _openPaymentWithNote(tester);
       debugPrint(
         'WFE_E2E step=done after ${DateTime.now().difference(started)}',

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../ui/network_mode_text.dart' show blockMode, networkModeName;
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
 import '../../../feedback.dart';
+import '../../../last_session.dart';
 import '../../../log.dart';
 import '../../../support_report.dart';
 import '../../../ui/feedback_screen.dart' show feedbackCleanContextProvider, feedbackPlatformProvider;
@@ -18,15 +21,21 @@ import '../../../network_gate.dart' show NetBlock;
 import '../../widgets/kit.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 
-/// Settings › Help › Report a problem: what happened, an optional contact and the app log,
-/// cleaned, previewed, sealed to the developer and sent to the support intake. The same report
+/// Settings › Help › Report a problem: what happened, an optional contact and the app log
+/// (LEPIC's log ring, redacted at the source; `wfe.log`, cleaned, with Include full details),
+/// previewed, sealed to the developer and sent to the support intake. The same report
 /// as the phone's Send feedback and the Electron GUI's Report a problem (`support_report.dart`).
 /// Save to file writes the same cleaned text, not sealed, where the user picks.
-Future<void> showReportProblemDialog(BuildContext context) =>
-    showEDialog(context, dismissible: false, builder: (_) => const ReportProblemDialog());
+///
+/// With [lastSession] (the "closed unexpectedly last time" toast's Send) the kept log of that
+/// session goes instead of this one's, and the description starts with what happened.
+Future<void> showReportProblemDialog(BuildContext context, {LastSessionLog? lastSession}) =>
+    showEDialog(context, dismissible: false, builder: (_) => ReportProblemDialog(lastSession: lastSession));
 
 class ReportProblemDialog extends ConsumerStatefulWidget {
-  const ReportProblemDialog({super.key});
+  const ReportProblemDialog({super.key, this.lastSession});
+
+  final LastSessionLog? lastSession;
 
   @override
   ConsumerState<ReportProblemDialog> createState() => _ReportProblemDialogState();
@@ -34,8 +43,13 @@ class ReportProblemDialog extends ConsumerStatefulWidget {
 
 class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   final _description = TextEditingController();
+  bool _prefilled = false;
   final _contact = TextEditingController();
   bool _attachLogs = true;
+
+  /// "Include full details": the log's wallet addresses and amounts as they are, so `wfe.log`
+  /// goes rather than LEPIC's ring, which never holds them.
+  bool _fullDetails = false;
   bool _tried = false;
   bool _busy = false;
   String? _error;
@@ -46,7 +60,10 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   /// The log's files as they were when the log was read, for "What is sent".
   List<LogFileInfo> _files = const [];
 
-  // Read once, so the preview and the report sent are the same text.
+  // Read once, so the preview and the report sent are the same text: LEPIC's ring (null where
+  // there is none), its files newest first for "What is sent", and the tail of `wfe.log`.
+  List<LogRingFile>? _ring;
+  List<LogFileInfo> _ringFiles = const [];
   String? _log;
   late final Future<void> _logRead = _readLog();
   late final DateTime _at = DateTime.now();
@@ -63,6 +80,20 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     _logRead;
     _description.addListener(_refreshPreview);
     _contact.addListener(_refreshPreview);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Opened from the last-session notice: the description starts with what happened.
+    if (_prefilled) return;
+    _prefilled = true;
+    final l = context.l10n;
+    _description.text = switch (widget.lastSession?.end) {
+      null => '',
+      LastSessionEnd.froze => l.deskLastSessionReportFroze,
+      LastSessionEnd.closed => l.deskLastSessionReportClosed,
+    };
   }
 
   @override
@@ -83,7 +114,24 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   }
 
   Future<void> _readLog() async {
+    if (widget.lastSession case final last?) {
+      // The kept files as they are: nothing of this session goes.
+      _ring = last.ring;
+      if (_ring case final ring?) {
+        _ringFiles = [for (final f in ring.reversed) LogFileInfo(f.name, utf8.encode(f.text).length)];
+      }
+      _log = last.log ?? '';
+      _files = [LogFileInfo('wfe.log', utf8.encode(_log!).length)];
+      if (mounted) setState(() {});
+      _refreshPreview();
+      return;
+    }
     try {
+      final ring = await ref.read(feedbackRingProvider)();
+      _ring = ring;
+      if (ring != null) {
+        _ringFiles = [for (final f in ring.reversed) LogFileInfo(f.name, utf8.encode(f.text).length)];
+      }
       final sink = ref.read(feedbackLogProvider);
       _files = await sink.files();
       _log = await sink.tail(feedbackLogBytes);
@@ -120,9 +168,13 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     final message = _description.text;
     final email = _contact.text;
     final details = _details();
-    final log = _attachLogs ? (_log ?? '') : null;
+    final fullDetails = _attachLogs && _fullDetails;
+    // The ring unless Include full details asks for what only `wfe.log` holds.
+    final ring = _attachLogs && !fullDetails ? _ring : null;
+    final log = _attachLogs && ring == null ? (_log ?? '') : null;
     final at = _at;
     final context = ref.read(feedbackCleanContextProvider);
+    final lastSession = widget.lastSession;
     // The cleaning keeps the hosts the shipped files name: the other isolate gets a copy of the
     // settings in use and of the default copy (its own would fall back to the user's).
     final settings = hostSettings;
@@ -130,7 +182,7 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     return Isolate.run(() {
       hostSettings = settings;
       shippedHostSettings = shipped;
-      return buildFeedbackReport(message: message, email: email, details: details, log: log, at: at, ui: 'desktop', context: context);
+      return buildFeedbackReport(message: message, email: email, details: details, ring: ring, log: log, at: at, ui: 'desktop', context: context, fullDetails: fullDetails, lastSession: lastSession);
     });
   }
 
@@ -187,8 +239,15 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   /// "What is sent": the report text and each log file with how much of it goes along.
   List<String> _parts(AppLocalizations l) => [
     l.deskSetReportText,
-    if (_attachLogs)
-      if (_files.isEmpty) l.deskSetReportAppLog(logSize((_log ?? '').length, l)) else ...describeLogFiles(_files, feedbackLogBytes, l),
+    if (_attachLogs) ...[
+      if (_ring != null && !_fullDetails)
+        ...describeLogFiles(_ringFiles, logRingBytes, l)
+      else if (_files.isEmpty)
+        l.deskSetReportAppLog(logSize((_log ?? '').length, l))
+      else
+        ...describeLogFiles(_files, feedbackLogBytes, l),
+      if (_fullDetails) l.deskSetReportPartFullDetails,
+    ],
   ];
 
   @override
@@ -202,7 +261,7 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
         icon: EIcons.check,
         tone: ETone.ok,
         description: id.isEmpty ? l.deskSetReportArrived : l.deskSetReportArrivedRef(id),
-        actions: [EButton.primary(label: l.commonClose, size: EBtnSize.sm, onPressed: nav.pop)],
+        actions: [EButton(label: l.commonClose, autofocus: true, onPressed: nav.pop)],
       );
     }
     final block = ref.watch(deskNetBlockProvider);
@@ -215,7 +274,8 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
       canPop: !_busy,
       child: EDialog(
         title: l.deskSetReportTitle,
-        width: 560.u,
+        icon: EIcons.bug,
+        size: DialogWidth.wide,
         dismissible: !_busy,
         description: l.deskSetReportDesc,
         body: Column(
@@ -256,16 +316,37 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
             ),
             SizedBox(height: Sp.x1),
             Text(
-              l.deskSetReportAttachHint,
+              widget.lastSession == null ? l.deskSetReportAttachHint : '${l.deskSetReportAttachHint} ${l.deskLastSessionAttached}',
               style: ts.small,
             ),
+            if (_attachLogs) ...[
+              SizedBox(height: Sp.x2),
+              // The tick and, beside it, what it changes and what never goes: behind the info
+              // icon, so the dialog carries no small print under it.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ECheckbox(
+                    key: const ValueKey('report-full-details'),
+                    value: _fullDetails,
+                    label: l.deskSetReportFullDetails,
+                    onChanged: (v) {
+                      setState(() => _fullDetails = v);
+                      _refreshPreview();
+                    },
+                  ),
+                  SizedBox(width: Sp.x1),
+                  EInfoHint(l.deskSetReportFullDetailsInfo, key: const ValueKey('report-full-details-info'), title: l.deskSetReportFullDetails, icon: EIcons.info),
+                ],
+              ),
+            ],
             SizedBox(height: Sp.x3),
             EDetails(
               title: l.deskSetReportSentWhat,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(_parts(l).join(' · '), style: ts.small),
+                  Text(metaLine(_parts(l)), style: ts.small),
                   SizedBox(height: Sp.x2),
                   ReportPreview(text: _log == null && _attachLogs ? null : _preview),
                 ],
@@ -281,14 +362,17 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
             ],
             if (!canSend) ...[
               SizedBox(height: Sp.x3),
-              ENotice(title: netBlockReason(l, block) ?? l.deskSetReportOff, tone: ETone.warn),
+              ENotice(
+                title: blockMode(block) != null ? l.reportOffMode(networkModeName(l, blockMode(block)!)) : (netBlockReason(l, block) ?? l.deskSetReportOff),
+                tone: ETone.warn,
+              ),
             ],
           ],
         ),
         actions: [
-          EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: _busy ? null : nav.pop),
-          EButton(label: l.deskSetReportSaveToFile, icon: EIcons.download, size: EBtnSize.sm, busy: _saving, onPressed: _busy ? null : _save),
-          EButton.primary(label: l.deskSetReportSend, icon: EIcons.send, size: EBtnSize.sm, busy: _busy, onPressed: canSend ? _send : null),
+          EButton(label: l.commonCancel, onPressed: _busy ? null : nav.pop),
+          EButton(label: l.deskSetReportSaveToFile, icon: EIcons.download, busy: _saving, onPressed: _busy ? null : _save),
+          EButton.primary(label: l.deskSetReportSend, icon: EIcons.send, busy: _busy, onPressed: canSend ? _send : null),
         ],
       ),
       ),
@@ -298,27 +382,44 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
 
 /// The report's full text, one line per row so a long log scrolls smoothly. Null while the log
 /// is read.
-class ReportPreview extends StatelessWidget {
+class ReportPreview extends StatefulWidget {
   const ReportPreview({super.key, required this.text});
 
   final String? text;
 
   @override
+  State<ReportPreview> createState() => _ReportPreviewState();
+}
+
+class _ReportPreviewState extends State<ReportPreview> {
+  // Its own: the always-shown thumb (theme.dart) needs a controller, and a dialog has no primary one.
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
-    final t = text;
+    final t = widget.text;
     if (t == null) return Padding(padding: EdgeInsets.all(Sp.x3), child: const ESpinner());
     final lines = t.split('\n');
     final style = ts.mono(size: Fs.xs, color: c.dim);
-    // Short enough that the whole dialog, opened, fits an 800 px window.
-    final height = (MediaQuery.sizeOf(context).height - 640.u).clamp(96.u, 220.u);
+    // Short enough that the whole dialog, opened, fits an 800 px window (the Include full
+    // details tick took its share).
+    final height = (MediaQuery.sizeOf(context).height - 680.u).clamp(96.u, 220.u);
     return Container(
       height: height,
       decoration: BoxDecoration(color: c.s1, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(Rad.sm)),
       // Selectable through the dialog's own selection area (selectable.dart).
       child: Scrollbar(
+        controller: _scroll,
         child: ListView.builder(
+          controller: _scroll,
           padding: EdgeInsets.all(Sp.x3),
           itemCount: lines.length,
           itemBuilder: (context, i) => Text(lines[i], style: style),

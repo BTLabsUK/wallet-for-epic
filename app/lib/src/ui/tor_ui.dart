@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Tor on the phone, as the user sees it: the one Tor switch in Settings › Privacy
+/// Tor on the phone, as the user sees it: the one Tor switch in Settings › Network & privacy
 /// ([phoneTorProvider] is the one source of truth), its state in the same four words
 /// everywhere, and the words for each way Tor can fail.
 library;
@@ -8,15 +8,15 @@ import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state_language.dart' show torShownState;
+import 'status.dart' show StateDot, StatusDot, toneColor;
 import '../l10n.dart';
 import '../phone_tor.dart';
 import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../wallet_service.dart';
-import 'info_hint.dart';
-import 'settings_sections.dart' show SettingsSection, openSettingsSection;
-import 'theme/advanced.dart';
 import 'theme/tokens.dart';
+import '../text_join.dart';
 
 /// Tor's icon wherever a method or a status needs one: a private connection.
 const IconData torIcon = EpicGlyphs.tor;
@@ -27,11 +27,16 @@ const IconData torIcon = EpicGlyphs.tor;
 bool torShown(PhoneTorState s) =>
     s.phase != PhoneTorPhase.unavailable && s.onion != null;
 
-/// The key of the Tor switch in Settings › Privacy, for tests.
+/// The key of the Tor switch in Settings › Network & privacy, for tests.
 const Key torReceivingSwitchKey = ValueKey('tor-receiving-switch');
 
 /// The key of the line under the Tor switch that names the locking mode, for tests.
 const Key torLockedLineKey = ValueKey('tor-locked-line');
+
+/// Former keys of the tap area over the switch locked by Tor only and its Change Undercover
+/// link: the line under the switch names the mode, which is changed right above it.
+const Key torUndercoverTapKey = ValueKey('tor-undercover-tap');
+const Key torUndercoverChangeKey = ValueKey('tor-undercover-change');
 
 /// The key of the Tor status line, for tests.
 const Key torStatusKey = ValueKey('tor-status');
@@ -113,111 +118,12 @@ torStatusOf(AppLocalizations l, WalletTokens t, PhoneTorState state) {
   };
 }
 
-/// The Tor switch's state in one word, the same everywhere: Off, Starting…, On, Not
-/// connected.
-String torWord(AppLocalizations l, TorState state) => switch (state) {
-  TorState.off => l.netStatusOff,
-  TorState.starting => l.torWordStarting,
-  TorState.on => l.netStatusOn,
-  TorState.failed => l.torWordNotConnected,
-};
+/// Tor's state in one word, the same everywhere and on both apps ([torShownState]): Off,
+/// Starting, Connected, Not connected.
+String torWord(AppLocalizations l, TorState state) => torShownState(state).word(l);
 
-/// The colour of [torWord]: faint when off, dim while starting, ok when on, risk when not
-/// connected.
-Color torWordColor(WalletTokens t, TorState state) => switch (state) {
-  TorState.off => t.faint,
-  TorState.starting => t.dim,
-  TorState.on => t.ok,
-  TorState.failed => t.risk,
-};
-
-/// Settings › Privacy's one Tor switch: the phone's per-wallet switch ([PhoneTor.setReceiving]).
-/// The row is the label "Tor network" with the explanation behind its info icon; its line
-/// shows only a state that needs saying: "Starting…", or "Not connected" with Retry.
-/// No confirmation and no other change: Tor on routes, nothing the user chose moves.
-class TorSwitchTile extends ConsumerWidget {
-  const TorSwitchTile({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final t = context.tokens;
-    final theme = Theme.of(context);
-    final tor = ref.watch(phoneTorProvider);
-    final state = phoneTorState(tor);
-    final failed = state == TorState.failed;
-    final busy = tor.phase == PhoneTorPhase.unavailable;
-    // Advanced › Network: Tor only locks the switch on, Offline turns it off and away.
-    final mode = AdvancedOptions.of(context).networkMode;
-    final locked = mode != NetworkMode.standard;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HintSwitchTile(
-          key: torReceivingSwitchKey,
-          icon: torIcon,
-          title: l.torNetworkLabel,
-          hint: l.torNetworkHint,
-          sheetTitle: l.torNetworkLabel,
-          sheetIcon: torIcon,
-          subtitle: switch (state) {
-            TorState.failed || TorState.starting => Semantics(
-              key: torStatusKey,
-              liveRegion: true,
-              container: true,
-              child: Text(
-                failed ? l.torWordNotConnected : l.torWordStarting,
-                style: failed
-                    ? theme.textTheme.bodyMedium?.copyWith(color: t.risk)
-                    : null,
-              ),
-            ),
-            _ => null,
-          },
-          value: switch (mode) {
-            NetworkMode.torOnly => true,
-            NetworkMode.offline => false,
-            NetworkMode.standard => tor.receiving,
-          },
-          onChanged: busy || locked
-              ? null
-              : (on) => ref.read(phoneTorProvider.notifier).setReceiving(on),
-        ),
-        if (locked)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: InkWell(
-              key: torLockedLineKey,
-              onTap: () =>
-                  openSettingsSection(context, SettingsSection.advanced),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(60, 4, 16, 8),
-                child: Text(
-                  mode == NetworkMode.torOnly
-                      ? l.netBlockTorOnly
-                      : l.netBlockOffline,
-                  style: theme.textTheme.bodySmall?.copyWith(color: t.dim),
-                ),
-              ),
-            ),
-          ),
-        if (failed && mode != NetworkMode.offline)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 60),
-              child: TextButton(
-                key: torRetryKey,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-                onPressed: () => ref.read(phoneTorProvider.notifier).retry(),
-                child: Text(l.commonRetry),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
+/// The colour of [torWord]: its state's tone ([toneColor]).
+Color torWordColor(WalletTokens t, TorState state) => toneColor(t, torShownState(state).tone);
 
 /// Receive's Link tab under the onion address: "Tor · Starting…" (or On, Not connected),
 /// why the address is not reachable yet when that is known, Retry after a failure, and a link
@@ -251,15 +157,16 @@ class TorStateLine extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    state == TorState.failed ? Icons.error_outline : torIcon,
-                    size: 16,
-                    color: torWordColor(t, state),
+                  // The state's own dot (state_language.dart), as the desktop's Receive line.
+                  StateDot(
+                    dot: StatusDot.of(torShownState(state)),
+                    size: 10,
+                    ring: theme.scaffoldBackgroundColor,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      '${l.netStatusTor} · ${torWord(l, state)}',
+                      metaLine([l.netStatusTor, torWord(l, state)]),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: torWordColor(t, state),
                       ),
@@ -301,15 +208,16 @@ class TorStateLine extends ConsumerWidget {
 }
 
 /// What a connection that goes [way] says about Tor, as desktop's status rows: "Over Tor" (ok),
-/// "Waiting for Tor" (warn) while Tor starts, "Waiting for Tor" in the risk colour with
-/// [detail] "Tor is not connected." when it failed. null on the clearnet or with Tor off.
+/// "Waiting for Tor" (in progress, the info colour) while Tor starts, "Waiting for Tor" in the
+/// risk colour with [detail] "Tor is not connected." when it failed. null on the clearnet or
+/// with Tor off.
 ({String word, Color color, String? detail})? torWayWords(
   AppLocalizations l,
   WalletTokens t,
   TorWay way,
 ) => switch (way) {
   TorWay.overTor => (word: l.torWayOver, color: t.ok, detail: null),
-  TorWay.wait => (word: l.torWayWaiting, color: t.warn, detail: null),
+  TorWay.wait => (word: l.torWayWaiting, color: t.info, detail: null),
   TorWay.blocked => (
     word: l.torWayWaiting,
     color: t.risk,
@@ -318,7 +226,7 @@ class TorStateLine extends ConsumerWidget {
   TorWay.clearnet || TorWay.needsTor || TorWay.off => null,
 };
 
-/// What [route] does under the Tor switch right now: "Over Tor", "Waiting for Tor" (warn) or
+/// What [route] does under the Tor switch right now: "Over Tor", "Waiting for Tor" (info) or
 /// "Waiting for Tor" in the risk colour when Tor is not connected; nothing (SizedBox.shrink) on
 /// the clearnet or with Tor off. Reads phoneTorProvider.
 class TorWayLine extends ConsumerWidget {

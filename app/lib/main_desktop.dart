@@ -34,16 +34,22 @@ import 'src/desktop/data/desk_node.dart';
 import 'src/desktop/data/desk_update.dart' show deskUpdateAutoProvider;
 import 'src/desktop/keyring_check.dart';
 import 'src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
+import 'src/desktop/data/desk_levels.dart';
 import 'src/desktop/data/desk_store.dart';
 import 'src/desktop/data/files.dart';
 import 'src/desktop/data/history_files.dart';
 import 'src/desktop/data/lepic_desk_wallet.dart';
 import 'src/desktop/data/logs.dart';
 import 'src/desktop/widgets/kit.dart';
+import 'src/invite_links.dart' show launchArgumentsProvider;
 import 'src/password_lists.dart';
+import 'src/price.dart' show fiatChoiceProvider;
 import 'src/tor_licence.dart';
+import 'src/ui/theme/fonts.dart' show registerFontLicences;
 import 'src/providers.dart';
 import 'src/relay_directory.dart';
+import 'src/settings_file/host_settings.dart' show hostSettings;
+import 'src/settings_file/network_mode_file.dart' show networkModeIn;
 import 'src/settings_file/settings_providers.dart';
 import 'src/tor_location.dart';
 import 'src/wallet_backend.dart';
@@ -58,14 +64,16 @@ AppLifecycleListener? _exitListener;
 /// Keeps the window's size and place (Linux, macOS); saved once more on the way out.
 DeskWindowKeeper? _windowKeeper;
 
-Future<void> main() async {
+/// [args]: the runner's command line; a browser passes an `epiccash://` invite link there.
+Future<void> main(List<String> args) async {
+  final launch = launchArgumentsProvider.overrideWithValue(List<String>.unmodifiable(args));
   if (_mock) {
     WidgetsFlutterBinding.ensureInitialized();
     // The mock wallet shows the shipped servers; it reads and writes no file.
     await loadShippedSettings();
     final window = await SystemDeskWindow.init();
     await placeDeskWindow(null);
-    runApp(ProviderScope(overrides: [if (window != null) deskWindowProvider.overrideWithValue(window)], child: const DeskApp()));
+    runApp(ProviderScope(overrides: [launch, if (window != null) deskWindowProvider.overrideWithValue(window)], child: const DeskApp()));
     WidgetsBinding.instance.addPostFrameCallback((_) => removeSplash());
     return;
   }
@@ -85,6 +93,7 @@ Future<void> main() async {
       return false;
     };
     await initWalletBackend();
+    registerFontLicences();
     registerPasswordListLicences();
     registerTorLicence();
     logInfo('app', 'desktop start $deskVersion, $platformLabel');
@@ -102,6 +111,7 @@ Future<void> main() async {
     // The app's own title bar from here on (the keyring screen above keeps the system's).
     final window = await SystemDeskWindow.init();
     if (window != null) overrides.add(deskWindowProvider.overrideWithValue(window));
+    overrides.add(launch);
     // Size and place before the first frame, which shows the window (window_placement.dart).
     _windowKeeper = await placeDeskWindow(DeskStore(createSecretStore()));
     // Wallet errors are final answers (wrong password, node down); do not retry them silently.
@@ -119,6 +129,9 @@ Future<List<Override>> deskOverrides() async {
   final container = ProviderContainer();
   final secrets = container.read(secretStoreProvider);
   final store = DeskStore(secrets);
+  // Before the settings open and before any request: a fresh install opens no connection until
+  // Welcome's depth dial is answered (levels/first_start.dart, desk_levels.dart).
+  await deskHoldUntilFirstStart(secrets);
   // Before the wallet core starts: its runtime takes the log level once.
   await applySavedLogLevel(store);
   // Before anything reads an address: the settings file (docs/settings-file.md), watched for
@@ -142,7 +155,9 @@ Future<List<Override>> deskOverrides() async {
     logError('desk', 'settings not read: ${e.runtimeType}', stack);
     boot = const DeskBoot();
   }
-  // Before any request: Offline sends nothing, Tor only nothing direct (network_gate.dart).
+  // The network mode is settings.toml's (`network_mode_file.dart`): openAppSettings above
+  // applied it to NetGate before anything could connect; the desktop's settings take it too.
+  boot = boot.withNetworkMode(networkModeIn(hostSettings));
   NetGate.set(boot.settings.advanced.networkMode);
   // Before anything asks the status site: off (`status.enabled`), nothing is asked.
   statusSite.followSettings();
@@ -156,7 +171,10 @@ Future<List<Override>> deskOverrides() async {
     torSwitch = false;
   }
   if (!DeskFeatures.tor) logInfo('desk', 'tor: not in this build');
-  final wallet = LepicDeskWallet(
+  late final LepicDeskWallet wallet;
+  // A wallet opened with the Tor switch on waits for tor, so a missing tor bundle blocks.
+  wantTorAtOpen((config) => wallet.torWantedAt(config));
+  wallet = LepicDeskWallet(
     // A dev build with test networks starts on the one chosen last on Welcome.
     preset: preset,
     service: container.read(walletServiceProvider),
@@ -204,6 +222,9 @@ Future<List<Override>> deskOverrides() async {
   }
   return [
     deskApiProvider.overrideWithValue(wallet),
+    // The balance line's dollars (overview_screen.dart), not the phone's fiat settings; none on
+    // a dev build's test network.
+    fiatChoiceProvider.overrideWith((ref) async => (show: preset.chain == mainnetPreset.chain, currency: 'usd')),
     if (builtInNodeSupported)
       deskNodeProvider.overrideWith((ref) {
         final node = LepicDeskNode(

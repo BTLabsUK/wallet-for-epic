@@ -43,26 +43,6 @@
       }
     }
   },
-  "deskKitHealthOn": "On",
-  "@deskKitHealthOn": {
-    "description": "Status word of a service row (On / Slow / Offline / Off / Checking). One short word."
-  },
-  "deskKitHealthSlow": "Slow",
-  "@deskKitHealthSlow": {
-    "description": "Status word of a service that answers slowly. One short word."
-  },
-  "deskKitHealthOffline": "Offline",
-  "@deskKitHealthOffline": {
-    "description": "Status word of a service that does not answer. One short word."
-  },
-  "deskKitHealthOff": "Off",
-  "@deskKitHealthOff": {
-    "description": "Status word of a service that is turned off. One short word."
-  },
-  "deskKitHealthChecking": "Checking",
-  "@deskKitHealthChecking": {
-    "description": "Status word of a service whose state is being checked. One short word."
-  },
   "deskKitCloseEsc": "Close (Esc)",
   "@deskKitCloseEsc": {
     "description": "Tooltip and screen-reader label of the close (X) button of a dialog or drawer; Esc is the keyboard key that does the same."
@@ -351,7 +331,7 @@
   "@deskKitFactOperator": {
     "description": "Label of a fact on the node card: who runs the node. One short word."
   },
-  "deskKitAtTip": "at tip",
+  "deskKitAtTip": "synced",
   "@deskKitAtTip": {
     "description": "Small note under Height: the node is on the latest block. Lowercase, short."
   },
@@ -453,6 +433,10 @@
   "@deskKitNodeDownTitle": {
     "description": "Title of the notice on the node card when the node does not answer."
   },
+  "deskKitNodeDownHead": "Node not answering",
+  "@deskKitNodeDownHead": {
+    "description": "Node card notice title: the node does not answer. A title: no period."
+  },
   "deskKitNodeDownText": "Switch to {host}, the healthiest other node?",
   "@deskKitNodeDownText": {
     "description": "Text of the notice on the node card offering to use another node. {host} is a host name.",
@@ -539,10 +523,6 @@
       }
     }
   },
-  "deskKitLocalNode": "Local node",
-  "@deskKitLocalNode": {
-    "description": "Name of the row in the node list that stands for the node running on this computer."
-  },
   "deskKitMethodWaitingTor": "Waiting for Tor",
   "@deskKitMethodWaitingTor": {
     "description": "Bold status word of the Epicbox line (Receive, Settings › Receiving): waits until Tor is connected."
@@ -610,11 +590,20 @@
   "@deskKitMethodHttpLocal": {
     "description": "Detail of the HTTP status line: reachable from this computer only. Keep the address 127.0.0.1."
   },
+  "deskKitMethodHttpNotReachable": "local network only. To be paid from the internet, your router must pass port {port} on to this computer.",
+  "@deskKitMethodHttpNotReachable": {
+    "description": "Detail of the HTTP status line after the bold word Receiving, while Internet is on but the reach check found the port closed: the listener answers on the local network, the internet does not reach it until the router forwards the port.",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
   "deskKitMethodNotReceiving": "Not receiving",
   "@deskKitMethodNotReceiving": {
     "description": "Bold status word of the HTTP status line: the listener failed."
   },
-  "deskKitMethodPortInUse": "Port {port} is used by another program. Close it or pick another port in Settings.",
+  "deskKitMethodPortInUse": "Port {port} is in use by another program. Close it, or change the port below.",
   "@deskKitMethodPortInUse": {
     "description": "Detail of the HTTP status line when the port is taken.",
     "placeholders": {
@@ -684,7 +673,7 @@
   "@deskKitChipNotConnected": {
     "description": "Small chip: Tor should be used but is not connected. Narrow chip."
   },
-  "deskKitChipNotOverTor": "Not over Tor",
+  "deskKitChipNotOverTor": "Without Tor",
   "@deskKitChipNotOverTor": {
     "description": "Small chip: this method does not go through Tor. Narrow chip."
   },
@@ -695,6 +684,19 @@
   "deskKitPasswordNoteLabel": "How the time is estimated",
   "@deskKitPasswordNoteLabel": {
     "description": "Screen-reader name of the info icon under a new-password field."
+  },
+  "deskKitPasswordRule": "{count, plural, one{{count} character or more} other{{count} characters or more}}",
+  "@deskKitPasswordRule": {
+    "description": "Small print under a new-password field before anything is typed: the least length. Replaced by the character count and the time to crack while typing.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskKitInfoLabel": "More information",
+  "@deskKitInfoLabel": {
+    "description": "Screen-reader name of an info icon that opens an explanation popover and has no title of its own."
   },
   "deskKitNotCopied": "Not copied",
   "@deskKitNotCopied": {
@@ -753,5 +755,39 @@
   "deskKitReachTorOff": "The check needs Tor off.",
   "@deskKitReachTorOff": {
     "description": "Notice in the Link · HTTP guide when the status server cannot check the port over Tor. Short, impersonal."
+  },
+  "deskKitNoAnswerSince": "No answer since {time}",
+  "@deskKitNoAnswerSince": {
+    "description": "Node card: the one line in place of the facts grid while the node does not answer. {time} is HH:MM.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskKitMoreInHelp": "More in Help",
+  "@deskKitMoreInHelp": {
+    "description": "Link at the end of an info popover that opens the Help topic saying more."
+  },
+  "deskHttpLocalTitle": "Local network",
+  "@deskHttpLocalTitle": {
+    "description": "Title of the Link · HTTP address for wallets on this computer (http://127.0.0.1:port), on Receive and in Settings. Short."
+  },
+  "deskHttpLocalSwitch": "Receive on the local network",
+  "@deskHttpLocalSwitch": {
+    "description": "Screen-reader label of the switch next to the local Link · HTTP address."
+  },
+  "deskHttpPublicTitle": "Internet",
+  "@deskHttpPublicTitle": {
+    "description": "Title of the Link · HTTP address for wallets on the internet (http://<public IP>:port), on Receive and in Settings. One word."
+  },
+  "deskHttpPublicNote": "For wallets on the internet. Your router must forward port {port} to this computer.",
+  "@deskHttpPublicNote": {
+    "description": "Caption under the internet switch of Link · HTTP: turning it on makes the wallet listen on all interfaces (0.0.0.0). Short and factual.",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
   }
 }

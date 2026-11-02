@@ -1,12 +1,6 @@
 {
   "deskSetNodePortNote": "Sprawdź adres i port (zwykle {port}).",
   "deskSetNodeListNote": "Stan ze {site}; opóźnienie mierzone z tego komputera.",
-  "deskSetNodeStartTitle": "Uruchomić węzeł lokalny?",
-  "deskSetNodeStartDesc": "Osobny program synchronizuje łańcuch Epic na tym komputerze.",
-  "deskSetNodeStartLine1": "Pobiera cały łańcuch: kilka GB miejsca na dysku i transferu.",
-  "deskSetNodeStartLine2": "Pierwsza synchronizacja trwa godzinami. Do jej końca węzeł pokazuje Synchronizacja.",
-  "deskSetNodeStartLine3": "Zapora może zapytać o zgodę dla programu węzła.",
-  "deskSetNodeStartButton": "Uruchom węzeł lokalny",
   "deskSetNodeRowNotSetUp": "Nieskonfigurowany",
   "deskSetNodeRowStopped": "Wyłączony",
   "deskSetNodeRowStarting": "Uruchamianie",
@@ -21,5 +15,12 @@
   "deskSetNodeServerHint": "Węzeł, przez który portfel czyta łańcuch i wysyła płatności.",
   "deskSetNodeChecking": "Sprawdzanie węzła…",
   "deskSetNodeBackground": "Synchronizuj w tle",
-  "deskSetNodeBackgroundHint": "Synchronizuje dalej, gdy aplikacja jest zamknięta."
+  "deskSetNodeBackgroundHint": "Synchronizuje dalej, gdy aplikacja jest zamknięta.",
+  "deskNodeSwitchConnecting": "Łączenie z {host}…",
+  "deskNodeSwitchStarting": "Uruchamianie węzła lokalnego…",
+  "deskNodeSwitchStopping": "Zatrzymywanie węzła lokalnego…",
+  "deskNodeSwitchStoppingWord": "Zatrzymywanie",
+  "deskSetNodeConnection": "Połączenie",
+  "deskSetNodeFailover": "Zmieniaj węzeł automatycznie",
+  "deskSetNodeStatus": "Stan"
 }

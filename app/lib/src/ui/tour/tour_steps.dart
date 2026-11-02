@@ -12,8 +12,8 @@ enum TourPlace {
   send,
   receive,
   activity,
-  contacts,
   invoices,
+  devices,
   privacy,
   advanced,
   help,
@@ -35,8 +35,10 @@ class PhoneTourStep {
   final String Function(AppLocalizations l) textOf;
 }
 
-/// The steps, with Invoices after Receive only when the wallet [invoices] (as the desktop does).
-List<PhoneTourStep> phoneTourSteps({required bool invoices}) => [
+/// The steps: what the wallet holds (Wallet, Send, Receive, Activity, Invoices when the wallet
+/// [invoices] as the desktop does, Linked devices while [devices] is on), then where it is set up
+/// (Network & privacy, Advanced) and Help. No Contacts step: on a new wallet its list is empty.
+List<PhoneTourStep> phoneTourSteps({required bool invoices, bool devices = true}) => [
   PhoneTourStep(
     place: TourPlace.wallet,
     targets: const ['tour-balance'],
@@ -62,12 +64,6 @@ List<PhoneTourStep> phoneTourSteps({required bool invoices}) => [
     titleOf: (l) => l.tourPhoneActivityTitle,
     textOf: (l) => l.tourPhoneActivityText,
   ),
-  PhoneTourStep(
-    place: TourPlace.contacts,
-    targets: const ['tour-contacts-list'],
-    titleOf: (l) => l.tourPhoneContactsTitle,
-    textOf: (l) => l.tourPhoneContactsText,
-  ),
   if (invoices)
     PhoneTourStep(
       place: TourPlace.invoices,
@@ -75,17 +71,24 @@ List<PhoneTourStep> phoneTourSteps({required bool invoices}) => [
       titleOf: (l) => l.tourPhoneInvoicesTitle,
       textOf: (l) => l.tourPhoneInvoicesText,
     ),
+  if (devices)
+    PhoneTourStep(
+      place: TourPlace.devices,
+      targets: const ['tour-devices-link'],
+      titleOf: (l) => l.expLinkedDevices,
+      textOf: (l) => l.tourPhoneDevicesText,
+    ),
   PhoneTourStep(
     place: TourPlace.privacy,
-    targets: const ['tour-privacy-servers', 'tour-privacy-tor'],
-    titleOf: (l) => l.tourPhonePrivacyTitle,
-    textOf: (l) => torBuilt ? l.tourPhonePrivacyText : l.tourPhonePrivacyTextNoTor,
+    targets: const ['tour-privacy-modes', 'tour-privacy-tor', 'tour-privacy-servers'],
+    titleOf: (l) => l.settingsSectionNetworkPrivacy,
+    textOf: (l) => torBuilt ? l.tourPhoneNetworkText : l.tourPhoneNetworkTextNoTor,
   ),
   PhoneTourStep(
     place: TourPlace.advanced,
-    targets: const ['tour-advanced-top', 'tour-advanced-modes'],
+    targets: const ['tour-advanced-top'],
     titleOf: (l) => l.tourPhoneAdvancedTitle,
-    textOf: (l) => torBuilt ? l.tourPhoneAdvancedText : l.tourPhoneAdvancedTextNoTor,
+    textOf: (l) => l.tourAdvancedShowsText,
   ),
   PhoneTourStep(
     place: TourPlace.help,

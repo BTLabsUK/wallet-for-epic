@@ -3,6 +3,8 @@
 // switch, the sidebar and Overview in Offline and Tor only, Send and Receive held by the network
 // mode (File goes on), a pasted onion with Link off, Restore's start height for everyone, and
 // the tour's Advanced step.
+import 'dart:convert';
+
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
@@ -12,7 +14,13 @@ import 'package:epic_wallet/src/desktop/data/net_mode_view.dart' show deskOfflin
 import 'package:epic_wallet/src/desktop/screens/invoices/invoices_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/overview_screen.dart';
+import 'package:epic_wallet/src/desktop/data/files.dart' show DeskFiles, PickedSlate, deskFilesProvider;
+import 'package:epic_wallet/src/desktop/data/history_files.dart' show MockDeskHistoryFiles, deskHistoryFilesProvider;
+import 'package:epic_wallet/src/desktop/screens/settings/settings_advanced.dart' show advModeConfirmKey;
+import 'package:epic_wallet/src/desktop/screens/transfer/finalize_screen.dart' show FinalizeArgs;
+import 'package:epic_wallet/src/desktop/screens/transfer/send_advanced.dart' show ERadioRow;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
+import 'package:epic_wallet/src/wallet_service.dart' show FakeWalletSession;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +28,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _onion = 'http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion';
+
+/// The file dialog picking one finished payment.
+class _PickFinished implements DeskFiles {
+  @override
+  Future<String?> pickSlate({required String title}) async => null;
+
+  @override
+  Future<List<PickedSlate>> pickSlates({required String title}) async =>
+      [(name: 'payment.finished.tx', path: 'payment.finished.tx', bytes: utf8.encode(FakeWalletSession.fakeFinishedText(3)))];
+}
 
 late MockDeskWallet _wallet;
 late ProviderContainer _container;
@@ -32,13 +50,18 @@ Future<void> _open(
   bool tor = false,
   String? node,
   int? peers,
+  DeskFiles? files,
 }) async {
   tester.view.physicalSize = const Size(1280, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   _wallet = MockDeskWallet(delay: Duration.zero);
   _container = ProviderContainer(
-    overrides: [deskApiProvider.overrideWithValue(_wallet), deskOfflinePeersProvider.overrideWith((ref) async => peers)],
+    overrides: [
+      deskApiProvider.overrideWithValue(_wallet),
+      deskOfflinePeersProvider.overrideWith((ref) async => peers),
+      if (files != null) deskFilesProvider.overrideWithValue(files),
+    ],
     retry: (_, _) => null,
   );
   addTearDown(_container.dispose);
@@ -65,7 +88,8 @@ Future<void> _settle(WidgetTester tester) async {
 
 AdvancedPrefs get _advanced => _container.read(deskProvider).settings.advanced;
 
-const _offline = AdvancedPrefs(networkMode: NetworkMode.offline);
+const _offline = AdvancedPrefs(networkMode: NetworkMode.nodeOnly);
+const _kill = AdvancedPrefs(networkMode: NetworkMode.killSwitch);
 const _torOnly = AdvancedPrefs(networkMode: NetworkMode.torOnly);
 
 void main() {
@@ -74,13 +98,14 @@ void main() {
       await _open(tester, DeskRoute.activity, arg: 36);
       expect(find.text('Kernel'), findsNothing);
       expect(find.byKey(const ValueKey('tx-more')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('tx-more')));
       await tester.tap(find.byKey(const ValueKey('tx-more')));
       await _settle(tester);
       expect(find.text('Kernel'), findsOneWidget);
-      expect(find.text('Slate id'), findsOneWidget);
-      expect(find.text('Status'), findsWidgets);
+      expect(find.text('Slate ID'), findsOneWidget);
       expect(find.text('Less'), findsOneWidget);
       expect(_advanced.has(AdvancedFeature.technicalDetails), isFalse, reason: 'the switch stays off');
+      await tester.ensureVisible(find.byKey(const ValueKey('tx-more')));
       await tester.tap(find.byKey(const ValueKey('tx-more')));
       await _settle(tester);
       expect(find.text('Kernel'), findsNothing);
@@ -93,37 +118,50 @@ void main() {
     });
   });
 
-  group('Settings › Privacy', () {
-    ESwitch torSwitch(WidgetTester tester) => tester.widget<ESwitch>(find.byKey(const ValueKey('privacy-tor-switch')));
+  group('Settings › Network & privacy', () {
+    // One Tor control (9dff7df46): Connection mode › Tor only. The Tor for all connections
+    // switch and its mode line are gone; the page keeps the mode rows.
+    bool selected(WidgetTester tester, NetworkMode m) => tester.widget<ERadioRow>(find.byKey(ValueKey('adv-mode-${m.name}'))).selected;
 
-    testWidgets('Standard: the switch is the user’s', (tester) async {
+    testWidgets('Standard: Normal is chosen, no Tor switch', (tester) async {
       await _open(tester, DeskRoute.settingsPrivacy);
-      expect(torSwitch(tester).onChanged, isNotNull);
+      expect(selected(tester, NetworkMode.standard), isTrue);
+      expect(selected(tester, NetworkMode.torOnly), isFalse);
+      expect(find.byKey(const ValueKey('privacy-tor-switch')), findsNothing);
       expect(find.byKey(const ValueKey('privacy-mode-line')), findsNothing);
     }, skip: !torBuilt);
 
-    testWidgets('Tor only: on and locked, with a link to Advanced', (tester) async {
+    testWidgets('Tor only: its row is chosen on the same page, no other Tor control', (tester) async {
       await _open(tester, DeskRoute.settingsPrivacy, advanced: _torOnly);
-      expect(torSwitch(tester).value, isTrue);
-      expect(torSwitch(tester).onChanged, isNull);
-      expect(find.text('Tor only is on in Advanced.'), findsOneWidget);
-      await tester.tap(find.text('Open Advanced'));
-      await _settle(tester);
-      expect(_container.read(deskNavProvider).route, DeskRoute.settingsAdvanced);
+      expect(selected(tester, NetworkMode.torOnly), isTrue);
+      expect(selected(tester, NetworkMode.standard), isFalse);
+      expect(find.byKey(const ValueKey('privacy-tor-switch')), findsNothing);
+      // No way off to another page: the mode's radio is on this one.
+      expect(find.byKey(const ValueKey('privacy-undercover-change')), findsNothing);
+      expect(find.byKey(const ValueKey('adv-mode-standard')), findsOneWidget);
     }, skip: !torBuilt);
 
-    testWidgets('Offline: disabled, with the reason', (tester) async {
-      await _open(tester, DeskRoute.settingsPrivacy, advanced: _offline);
-      expect(torSwitch(tester).onChanged, isNull);
-      expect(torSwitch(tester).value, isFalse);
-      expect(find.text('Offline is on in Advanced.'), findsOneWidget);
+    testWidgets('Kill switch: its row is chosen, no Tor switch', (tester) async {
+      await _open(tester, DeskRoute.settingsPrivacy, advanced: _kill);
+      expect(selected(tester, NetworkMode.killSwitch), isTrue);
+      expect(find.byKey(const ValueKey('privacy-tor-switch')), findsNothing);
     }, skip: !torBuilt);
   });
 
   group('sidebar and Overview', () {
-    testWidgets('Offline: the rows read Offline, Overview marks the balance', (tester) async {
-      await _open(tester, DeskRoute.overview, advanced: _offline);
-      expect(find.text('Offline'), findsWidgets);
+    testWidgets('Kill switch: the rows read Off (Kill switch), Overview marks the balance Last known', (tester) async {
+      await _open(tester, DeskRoute.overview, advanced: _kill);
+      await tester.tap(find.byKey(const ValueKey('bar-status-node')));
+      await _settle(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('status-row-node')), matching: find.text('Off (Kill switch)')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('bar-status-epicbox')));
+      await _settle(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('status-row-epicbox')), matching: find.text('Off (Kill switch)')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(find.text('Last known'), findsWidgets);
       expect(find.byKey(const ValueKey('overview-offline')), findsOneWidget);
       expect(find.text('Available to spend'), findsOneWidget, reason: 'the last known balance stays');
     });
@@ -132,10 +170,14 @@ void main() {
       await _open(tester, DeskRoute.overview, advanced: _torOnly);
       // The status rows are in the title bar's status list.
       // Waiting for Tor is in progress: its dots pulse, so the menu gets a fixed time to open.
-      await tester.tap(find.byKey(const ValueKey('bar-status')));
+      await tester.tap(find.byKey(const ValueKey('bar-status-epicbox')));
       await _settle(tester);
       expect(find.byKey(const ValueKey('status-row-epicbox')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('status-row-epicbox')), matching: find.text('Waiting for Tor')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('bar-status-node')));
+      await _settle(tester);
       expect(find.descendant(of: find.byKey(const ValueKey('status-row-node')), matching: find.text('Waiting for Tor')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await _settle(tester);
@@ -149,16 +191,22 @@ void main() {
   });
 
   group('Send', () {
-    ESegment<TxMethod> segment(WidgetTester tester, String label) =>
-        tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).segments.firstWhere((s) => s.label == label);
+    // The address in To decides the method (08897d39a); the mode holds an address with its
+    // reason under To, and Pay with a file goes on.
+    const epicbox = 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com';
 
-    testWidgets('Offline: Epicbox is disabled with the reason; File runs and its tooltip says the node is used', (tester) async {
-      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@epicbox.epiccash.com', amount: '1'), advanced: _offline);
-      expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
-      expect(find.text('Offline is on in Advanced.'), findsWidgets);
-      expect(segment(tester, 'Epicbox').enabled, isFalse);
-      expect(segment(tester, 'Direct · File').enabled, isTrue);
-      expect(segment(tester, 'Direct · File').tooltip, 'Uses the node to read the chain and post. For the most privacy, use a local node.');
+    testWidgets('Node only: an address is held with the reason; Pay with a file runs and says the node is used', (tester) async {
+      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: epicbox, amount: '1'), advanced: _offline);
+      expect(find.byKey(const ValueKey('send-hold-nodeOnly')), findsOneWidget);
+      expect(find.text('Node only is on. Only the node connects.'), findsWidgets);
+      expect(find.byKey(const ValueKey('send-without-connection')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('send-pay-file')));
+      await tester.tap(find.byKey(const ValueKey('send-pay-file')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('send-hold-nodeOnly')), findsNothing);
+      expect(find.byKey(const ValueKey('file-offline-node')), findsOneWidget);
+      // The note sits in the file form.
+      expect(find.text('Uses the node to read the chain and post. For the most privacy, use a local node.'), findsWidgets);
     });
 
     testWidgets('Offline with a public node: Direct · File is not held by the node sync, and says it uses the node', (tester) async {
@@ -182,68 +230,56 @@ void main() {
       expect(find.textContaining('7.25'), findsWidgets);
     });
 
-    testWidgets('Offline with a public node: Link\'s summary gives the Offline reason the banner gives, not the node sync', (tester) async {
-      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'http://203.0.113.5:3415', amount: '1', nodeSync: -1), advanced: _offline);
+    testWidgets('Kill switch with a public node: a Link address gets the Kill switch reason, not the node sync', (tester) async {
+      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'http://203.0.113.5:3415', amount: '1', nodeSync: -1), advanced: _kill);
       expect(find.text('Waiting for the node to sync.'), findsNothing);
-      expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
-      // The banner and the summary's line.
-      expect(find.text('Offline is on in Advanced.'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('send-hold-killSwitch')), findsOneWidget);
+      expect(find.text('Kill switch is on. Nothing connects.'), findsWidgets);
     });
 
-    testWidgets('Offline: an onion in To gives the Offline reason, never Needs Tor with Turn on Tor', (tester) async {
-      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion', amount: '1'), advanced: _offline);
+    testWidgets('Node only: an onion in To gives the Node only reason, never Needs Tor with Turn on Tor', (tester) async {
+      await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: _onion, amount: '1'), advanced: _offline);
       expect(find.byKey(const ValueKey('send-needs-tor')), findsNothing);
       expect(find.text('Turn on Tor'), findsNothing);
-      expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-hold-nodeOnly')), findsOneWidget);
     });
 
-    testWidgets('Offline with a LAN node: Link and File run, Epicbox waits; no peers says the payment waits', (tester) async {
+    testWidgets('Node only with a LAN node: a Link send to a LAN address is held too, Pay with a file runs', (tester) async {
       await _open(tester, DeskRoute.send, arg: const SendArgs(recipient: 'http://192.168.1.30:3415', amount: '1'), advanced: _offline, node: 'http://192.168.1.20:3413', peers: 0);
-      expect(segment(tester, 'Epicbox').enabled, isFalse);
-      expect(segment(tester, 'Link').enabled, isTrue);
-      expect(segment(tester, 'Direct · File').enabled, isTrue);
-      expect(find.byKey(const ValueKey('send-net-blocked')), findsNothing);
-      expect(find.byKey(const ValueKey('send-offline-no-peers')), findsOneWidget);
-      expect(find.text('Your node has no peers: the payment waits in its pool until it reconnects.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-hold-nodeOnly')), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-pay-file')), findsOneWidget);
     });
 
-    testWidgets('Tor only without Tor: the same, with the Tor reason', (tester) async {
+    testWidgets('Tor only without Tor: the Tor reason, and File Transfer still works', (tester) async {
       await _open(tester, DeskRoute.send, advanced: _torOnly);
       expect(find.byKey(const ValueKey('send-net-blocked')), findsOneWidget);
-      expect(find.text('Waiting for Tor. Tor only is on in Advanced.'), findsWidgets);
-      expect(segment(tester, 'Epicbox').enabled, isFalse);
+      expect(find.text('Waiting for Tor. Nothing connects until it is ready.'), findsWidgets);
       // A file needs no connection of its own: it goes on while Tor connects.
-      expect(segment(tester, 'Direct · File').enabled, isTrue);
-      await tester.tap(find.text('Direct · File'));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('send-net-blocked')), findsNothing);
+      expect(find.text('File Transfer still works.'), findsOneWidget);
     }, skip: !torBuilt);
 
     testWidgets('Standard: nothing is held', (tester) async {
       await _open(tester, DeskRoute.send);
       expect(find.byKey(const ValueKey('send-net-blocked')), findsNothing);
-      expect(segment(tester, 'Epicbox').enabled, isTrue);
+      expect(find.byKey(const ValueKey('send-hold-fix')), findsNothing);
     });
 
-    testWidgets('Link receiving off: Link is listed, and a pasted onion picks it for this send', (tester) async {
+    testWidgets('Link receiving off: a pasted onion is named as off for this send, with the reason', (tester) async {
       await _open(tester, DeskRoute.send, arg: const SendArgs(), tor: true);
-      List<String> labels() => tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).segments.map((s) => s.label).toList();
-      expect(labels(), ['Epicbox', 'Link', 'Direct · File']);
       await tester.enterText(find.byType(EditableText).first, _onion);
       await _settle(tester);
-      expect(labels(), ['Epicbox', 'Link', 'Direct · File']);
-      expect(tester.widget<ESegmented<TxMethod>>(find.byType(ESegmented<TxMethod>)).value, TxMethod.http);
+      expect(find.byKey(const ValueKey('send-method-off')), findsOneWidget);
       expect(_container.read(deskProvider).settings.payments.offersFamily(MethodFamily.link), isFalse, reason: 'nothing was switched on');
     }, skip: !torBuilt);
   });
 
   group('Receive', () {
-    testWidgets('Offline: the address stays, a line says it can’t receive, the Files panel runs and says the node is used', (tester) async {
+    testWidgets('Node only: the address stays, a line says Epicbox is off, the Files panel runs and says the node is used', (tester) async {
       await _open(tester, DeskRoute.receive, advanced: _offline);
       expect(find.byKey(const ValueKey('rx-net-blocked')), findsOneWidget);
-      expect(find.text('Offline is on in Advanced.'), findsWidgets);
+      expect(find.text('Epicbox is off in Node only.'), findsWidgets);
       expect(find.text('Epicbox address'), findsWidgets);
-      expect(find.textContaining('Receiving paused'), findsWidgets);
+      expect(find.textContaining('Turned off by the network mode'), findsWidgets);
       expect(find.byKey(tourKey('receive-files')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-files-offline-node')), findsOneWidget);
       expect(find.text('Uses the node to read the chain and post. For the most privacy, use a local node.'), findsOneWidget);
@@ -269,9 +305,123 @@ void main() {
     });
   });
 
+  group('network modes', () {
+    List<String> rowKeys() => [
+      for (final m in NetworkMode.values)
+        if (find.byKey(ValueKey('adv-mode-${m.name}')).evaluate().isNotEmpty) m.name,
+    ];
+
+    testWidgets('Network & privacy › Network: a row per mode, just its name and its ⓘ; choosing one saves it', (tester) async {
+      await _open(tester, DeskRoute.settingsPrivacy);
+      expect(rowKeys(), torBuilt ? ['standard', 'torOnly', 'nodeOnly', 'killSwitch'] : ['standard', 'nodeOnly', 'killSwitch']);
+      // No explanation in the list: no line under a mode.
+      expect(find.textContaining('Only the node in use.'), findsNothing);
+      // The Kill switch row's ⓘ opens the picture of the modes at Kill switch.
+      await tester.ensureVisible(find.byKey(const ValueKey('adv-mode-killSwitch')));
+      await _settle(tester);
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('adv-mode-killSwitch')), matching: find.byType(EInfoHint)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('net-modes-dialog')), findsOneWidget);
+      expect(find.textContaining('Nothing connects, not even the node.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('adv-mode-nodeOnly')));
+      await tester.tap(find.byKey(const ValueKey('adv-mode-nodeOnly')));
+      await _settle(tester);
+      expect(_advanced.networkMode, NetworkMode.nodeOnly);
+      expect(find.textContaining('Epicbox, Link, price and update checks stop now'), findsNothing);
+    });
+
+    testWidgets('a send waiting over Epicbox: Kill switch asks first; Cancel keeps the mode', (tester) async {
+      await _open(tester, DeskRoute.settingsPrivacy);
+      final waiting = _container.read(deskProvider).txs!.where((t) => !t.incoming && t.state == TxState.waitingRecipient && t.method != TxMethod.file).length;
+      if (waiting == 0) {
+        // The mock holds none: nothing to ask about.
+        await tester.ensureVisible(find.byKey(const ValueKey('adv-mode-killSwitch')));
+        await tester.tap(find.byKey(const ValueKey('adv-mode-killSwitch')));
+        await _settle(tester);
+        expect(find.byKey(advModeConfirmKey), findsNothing);
+        expect(_advanced.networkMode, NetworkMode.killSwitch);
+        return;
+      }
+      await tester.ensureVisible(find.byKey(const ValueKey('adv-mode-killSwitch')));
+      await tester.tap(find.byKey(const ValueKey('adv-mode-killSwitch')));
+      await _settle(tester);
+      expect(find.byKey(advModeConfirmKey), findsOneWidget);
+      expect(find.text('Switch to Kill switch?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(_advanced.networkMode, NetworkMode.standard);
+    });
+
+    testWidgets('Normal: no mark in the title bar', (tester) async {
+      await _open(tester, DeskRoute.overview);
+      expect(find.byKey(const ValueKey('bar-net-mode')), findsNothing);
+    });
+
+    testWidgets('the title bar mark shows off Normal; its popover says what the mode does and Change opens Network & privacy', (tester) async {
+      await _open(tester, DeskRoute.overview, advanced: _offline);
+      expect(find.byKey(const ValueKey('bar-net-mode')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('bar-net-mode')), matching: find.text('Node only')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bar-net-mode')));
+      await _settle(tester);
+      expect(find.text('Only the node in use. Epicbox, Link, updates and price are off.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bar-mode-change')));
+      await _settle(tester);
+      expect(_container.read(deskNavProvider).route, DeskRoute.settingsPrivacy);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Node only: Epicbox and Link read Off (Node only) in the status list, the node does not', (tester) async {
+      await _open(tester, DeskRoute.overview, advanced: _offline);
+      await tester.tap(find.byKey(const ValueKey('bar-status-epicbox')));
+      await _settle(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('status-row-epicbox')), matching: find.text('Off (Node only)')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('bar-status-node')));
+      await _settle(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('status-row-node')), matching: find.text('Off (Node only)')), findsNothing);
+    });
+
+    testWidgets('Kill switch: the Overview marks the balance Last known and shows no fiat value', (tester) async {
+      await _open(tester, DeskRoute.overview, advanced: _kill);
+      expect(find.text('Last known'), findsWidgets);
+      expect(find.textContaining('≈'), findsNothing);
+    });
+
+    testWidgets('Kill switch: Activity says the list is the last seen', (tester) async {
+      await _open(tester, DeskRoute.activity, advanced: _kill);
+      expect(find.byKey(const ValueKey('activity-last-known')), findsOneWidget);
+    });
+
+    testWidgets('Receive › Transaction files: Open posts a finished payment', (tester) async {
+      await _open(tester, DeskRoute.receive, files: _PickFinished());
+      await tester.ensureVisible(find.byKey(const ValueKey('rx-files-open')));
+      await tester.tap(find.byKey(const ValueKey('rx-files-open')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('rx-files-results')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('rx-files-results')), matching: find.textContaining('Payment posted', findRichText: true)), findsOneWidget);
+    });
+
+    testWidgets('Finalize under Kill switch ends on Finished, not posted with Save file and Copy', (tester) async {
+      await _open(tester, DeskRoute.send);
+      final tx = _container.read(deskProvider).txs!.firstWhere((t) => !t.incoming);
+      _container.read(deskNavProvider.notifier).go(DeskRoute.finalize, FinalizeArgs(finishedTx: tx));
+      await _settle(tester);
+      expect(find.text('Finished, not posted'), findsOneWidget);
+      expect(find.byKey(const ValueKey('finished-save')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('finished-save')));
+      await _settle(tester);
+      final files = _container.read(deskHistoryFilesProvider) as MockDeskHistoryFiles;
+      expect(files.saved.single, endsWith('.finished.tx'));
+    });
+  });
+
   group('Recheck balance, updates and reports', () {
     testWidgets('Offline: Recheck balance is disabled with the reason', (tester) async {
-      await _open(tester, DeskRoute.settingsRescan, advanced: _offline);
+      await _open(tester, DeskRoute.settingsRescan, advanced: _kill);
       expect(find.byKey(const ValueKey('rescan-net-blocked')), findsOneWidget);
       final start = tester.widget<EButton>(find.widgetWithText(EButton, 'Recheck'));
       expect(start.onPressed, isNull);
@@ -345,7 +495,7 @@ void main() {
   group('experimental', () {
     testWidgets('off by default: no Invoices in the sidebar, an invoice place reads as Overview', (tester) async {
       await _open(tester, DeskRoute.invoices);
-      expect(_advanced.pairingOn, isFalse);
+      expect(_advanced.invoicesOn, isFalse);
       expect(find.byType(InvoicesScreen), findsNothing);
       expect(find.byType(OverviewScreen), findsOneWidget);
       expect(find.text('Invoices'), findsNothing);
@@ -356,23 +506,17 @@ void main() {
       expect(find.byType(InvoicesScreen), findsOneWidget);
     });
 
-    testWidgets('Invoices on turns Pairing on; Pairing off turns Invoices off', (tester) async {
+    testWidgets('Invoices has its switch; Pairing has none (always on)', (tester) async {
       await _open(tester, DeskRoute.settingsAdvanced);
-      expect(find.byKey(const ValueKey('adv-exp-rule')), findsOneWidget);
-      Future<void> flip(String key) async {
-        final row = find.byKey(ValueKey(key));
-        await tester.ensureVisible(row);
-        await tester.tap(find.descendant(of: row, matching: find.byType(ESwitch)));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await _settle(tester);
-      }
-
-      await flip('adv-invoices');
+      expect(find.byKey(const ValueKey('adv-exp-rule')), findsNothing);
+      expect(find.byKey(const ValueKey('adv-pairing')), findsNothing);
+      final row = find.byKey(const ValueKey('adv-invoices'));
+      await tester.ensureVisible(row);
+      await tester.tap(find.descendant(of: row, matching: find.byType(ESwitch)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _settle(tester);
       expect(_advanced.invoicesOn, isTrue);
       expect(_advanced.pairingOn, isTrue);
-      await flip('adv-pairing');
-      expect(_advanced.pairingOn, isFalse);
-      expect(_advanced.invoicesOn, isFalse);
     });
   });
 }

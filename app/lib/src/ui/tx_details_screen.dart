@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import '../devices/phone_devices.dart' show deviceServiceProvider, watchHistory;
-import 'devices/device_tx_details.dart';
+import '../devices/device_ending.dart' show deviceEndingLine;
+import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices, watchHistory;
+import 'devices/device_parts.dart' show confirmDeviceAction;
 import 'package:flutter/material.dart';
-import '../help/help_content.dart' show HelpAnchor;
+import '../help/help_content.dart' show HelpAnchor, HelpId;
+import 'help_screen.dart' show openHelp;
+import 'cancel_dialog.dart';
 import 'cancel_note.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../cancel_final.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
@@ -19,7 +23,13 @@ import '../settings_file/host_settings.dart' show hostSettings;
 import '../wallet_service.dart';
 import '../stall_retry.dart' show invoicePaymentStalled;
 import '../watch_mode.dart' show BlockWait;
+import '../contacts.dart' show contactsProvider;
+import '../trust/contact_trust.dart' show mailboxResendOffer, relationshipOf, trustAddressOf;
+import 'app_dialog.dart';
+import 'address_view.dart';
 import 'common.dart';
+import 'mailbox_resend.dart';
+import 'finished_not_posted.dart';
 import 'contacts_screen.dart' show ContactEditScreen;
 import 'invoice_request_screen.dart' show IssuedInvoiceBlock;
 import 'invoice_review_screen.dart' show PaidInvoiceBlock;
@@ -32,8 +42,13 @@ import 'theme/advanced.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'method_names.dart';
+import '../levels/level_features.dart' show TimelineStyle;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
+import 'levels/pay_details.dart';
 import 'tx_edit_sheet.dart';
 import 'tx_label.dart';
+import 'settings_rows.dart' show NavChevron;
+import 'inline_button.dart';
 
 /// Minutes per Epic block, for rough "about N hours" estimates.
 const int _minutesPerBlock = 1;
@@ -121,6 +136,7 @@ String txExplanation(
   int? target,
   bool mailbox = false,
   BlockWait wait = BlockWait.none,
+  bool? cancelFinal,
 }) {
   final n = txConfirmations(tx, tip);
   final height = tx.blockHeight;
@@ -160,6 +176,8 @@ String txExplanation(
     TxPhase.waitingSender => l.txDetailsWaitingSender,
     TxPhase.waitingPayer => l.txDetailsWaitingPayer,
     // Finished, but the node refused it: it is not on the network.
+    TxPhase.confirming when isPostElsewhere(tx) => l.txPostElsewhereKill,
+    TxPhase.confirming when tx.repostable && finishedUnderKillKeys.contains(tx.key) => l.txPostElsewhereAfter,
     TxPhase.confirming when tx.repostable => l.txDetailsStuckBody,
     // Over HTTP or Tor their wallet took it in the exchange itself: only a block is left.
     TxPhase.confirming when outgoing && height == null && _isDirect(tx) =>
@@ -176,6 +194,10 @@ String txExplanation(
       height == null
           ? l.txDetailsCompleted
           : l.txDetailsCompletedInBlock(groupDigits(l, height)),
+    // One the other side could have finished (cancel_final.dart): final once its coins were
+    // spent again, by Cancel's spend back or a later payment. [cancelFinal] is null until known.
+    // Release coins is such a cancel too: the same words, so a released send whose coins
+    // stayed in place reads honestly after Stop waiting.
     TxPhase.cancelled when outgoing && tx.cancelReason != null =>
       _cancelledBecause(l, tx, tx.cancelReason!),
     // No recorded reason (cancelled before the wallet kept one): infer it.
@@ -239,20 +261,8 @@ String? ttlLine(AppLocalizations l, TxEntry tx, BigInt? tip) {
 const Key txDetailsMoreKey = ValueKey('tx-details-more');
 
 /// The receive's Cancel, once its hold is over, and the line that stands in for it before.
-/// Whether [tx]'s details say that no address came with it: a payment of this wallet with
-/// someone else that has no address, contact or pairing (a QR code or file exchange); not a
-/// mining reward, a payment to itself, a restored row or another device's or wallet's.
-bool txNoAddressShown(TxEntry tx) =>
-    tx.counterparty == null &&
-    tx.pairingId == null &&
-    tx.origin == TxOrigin.thisWallet &&
-    tx.kind != TxKind.coinbase &&
-    tx.transport != 'self' &&
-    tx.source == TxSource.wallet;
-
 const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
 const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
-const Key txDetailsCancelNoteKey = ValueKey('tx-details-cancel-note');
 
 /// The details' Message rows (the other side's, this wallet's) and the Private note row.
 const Key txTheirMessageKey = ValueKey('tx-their-message');
@@ -337,8 +347,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   }
 
   Future<void> _editNote(TxEntry tx) async {
-    final note = await showDialog<String>(
-      context: context,
+    final note = await showAppDialog<String>(
+      context,
       builder: (context) => _NoteDialog(initial: tx.note ?? ''),
     );
     if (note == null || !mounted) return;
@@ -468,38 +478,45 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     await _reload();
   }
 
-  /// Unlocks the inputs of a send the network never took, after the user confirms the risk.
+  /// Unlocks the coins of a send the network never took, once the user chose how: Cancel for
+  /// sure also spends them back to this wallet, Stop waiting only unlocks them (cancel_dialog.dart).
   Future<void> _release(TxEntry tx) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final l = context.l10n;
-        return AlertDialog(
-          title: Text(l.txDetailsReleaseTitle),
-          content: Text(l.txDetailsReleaseBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.txDetailsReleaseKeepWaiting),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.txDetailsReleaseFunds),
-            ),
-          ],
-        );
-      },
+    final session0 = ref.read(sessionProvider);
+    // What moving the coins back costs, on its button; without it the button has no figure.
+    final fee = session0 == null ? null : await spendBackFeeOf(session0, tx);
+    if (!mounted) return;
+    final l0 = context.l10n;
+    final choice = await showCancelChoices(
+      context,
+      title: l0.txDetailsReleaseTitle,
+      body: l0.txDetailsReleaseBody,
+      anchor: HelpAnchor.sending,
+      keepLabel: l0.txDetailsReleaseKeepWaiting,
+      fee: fee,
     );
-    if (confirmed != true || !mounted) return;
+    if (!choice.cancels || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     setState(() => _busy = true);
     try {
-      await session.releaseStuckSend(key: tx.key);
+      // The network refused it, but a copy could still reach it: the coins go back to this
+      // wallet as with Cancel (cancel_final.dart).
+      final result = await ref.read(cancelFinalProvider).release(session, tx, spendBack: choice.spendBack);
       if (!mounted) return;
+      final l = context.l10n;
       _showMessage(
-        context.l10n.txDetailsFundsReleased,
-        level: NoticeLevel.success,
+        switch (result) {
+          CancelResult.cancelled => l.txDetailsFundsReleased,
+          CancelResult.spentBack || CancelResult.spendBackPending => l.txDetailsFundsReleased,
+          CancelResult.stoppedWaiting => l.txDetailsStoppedWaiting,
+          CancelResult.alreadyPaid => l.errorPaymentAlreadyWentThrough,
+        },
+        // Calm, never a warning (the owner, 2026-10-30): a retry or a payment left open is
+        // information, not alarm.
+        level: switch (result) {
+          CancelResult.spendBackPending || CancelResult.stoppedWaiting || CancelResult.alreadyPaid => NoticeLevel.info,
+          _ => NoticeLevel.success,
+        },
       );
       await _reload();
     } catch (error) {
@@ -519,53 +536,59 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     if (id == null) return;
     final receive = !txAmount(tx).outgoing;
     // A request this wallet paid: the issuer holds a copy it can finish, so the words differ.
-    final paidRequest = !receive && tx.slateId != null && ref.read(paidInvoiceProvider(tx.slateId!)).value != null;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final l = context.l10n;
-        final theme = Theme.of(context);
-        return AlertDialog(
-          title: Text(l.txDetailsCancelTitle),
-          content: CancelNote(
-            text: receive
-                ? l.txDetailsCancelReceiveBody
-                : paidRequest
-                ? l.txDetailsCancelRequestBody
-                : l.txDetailsCancelSendBody,
-            anchor: receive
-                ? HelpAnchor.receiving
-                : paidRequest
-                ? HelpAnchor.requests
-                : HelpAnchor.sending,
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          // One destructive look: the cancelling choice in red, the safe one neutral.
-          actions: [
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.txDetailsCancelKeep),
-            ),
-            DangerButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.txDetailsCancelPayment),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true || !mounted) return;
+    final paidRequest = !receive &&
+        (tx.flow == TxFlow.invoice || (tx.slateId != null && ref.read(paidInvoiceProvider(tx.slateId!)).value != null));
+    // A send both wallets signed: a copy could still reach the network. Either way the user
+    // picks Move coins back (spent back, for a fee) or the free Unlock coins
+    // (cancel_dialog.dart); a plain cancel has one free choice.
+    final signedSend = !receive && !paidRequest && cancelSpendsBack(tx);
+    final CancelChoice choice;
+    if (paidRequest || signedSend) {
+      final session0 = ref.read(sessionProvider);
+      final fee = session0 == null ? null : await spendBackFeeOf(session0, tx);
+      if (!mounted) return;
+      final l0 = context.l10n;
+      choice = await showCancelChoices(
+        context,
+        title: l0.txDetailsCancelTitle,
+        body: paidRequest ? l0.txDetailsCancelRequestBody : l0.txDetailsCancelNotPostedBody,
+        anchor: paidRequest ? HelpAnchor.requests : HelpAnchor.sending,
+        keepLabel: l0.txDetailsCancelKeep,
+        fee: fee,
+      );
+    } else {
+      final l0 = context.l10n;
+      final confirmed = await showPlainCancel(
+        context,
+        title: l0.txDetailsCancelTitle,
+        body: receive ? l0.txDetailsCancelReceiveBody : l0.txDetailsCancelSendBody,
+        anchor: receive ? HelpAnchor.receiving : HelpAnchor.sending,
+        keepLabel: l0.txDetailsCancelKeep,
+        cancelLabel: l0.txDetailsCancelPayment,
+      );
+      choice = confirmed ? CancelChoice.cancelForSure : CancelChoice.keep;
+    }
+    if (!choice.cancels || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     setState(() => _busy = true);
     try {
-      await session.cancelTransaction(txId: id);
+      final result = await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: choice.spendBack);
       // The linked devices free its coins at once, not at the next tick.
       unawaited(ref.read(deviceServiceProvider)?.announceNow());
       if (!mounted) return;
+      final l = context.l10n;
       _showMessage(
-        context.l10n.txDetailsPaymentCancelled,
-        level: NoticeLevel.success,
+        switch (result) {
+          CancelResult.cancelled => l.txDetailsPaymentCancelled,
+          CancelResult.spentBack || CancelResult.spendBackPending => l.txDetailsPaymentCancelled,
+          CancelResult.stoppedWaiting => l.txDetailsStoppedWaiting,
+          CancelResult.alreadyPaid => l.errorPaymentAlreadyWentThrough,
+        },
+        level: switch (result) {
+          CancelResult.spendBackPending || CancelResult.stoppedWaiting || CancelResult.alreadyPaid => NoticeLevel.info,
+          _ => NoticeLevel.success,
+        },
       );
       await _reload();
     } catch (error) {
@@ -586,6 +609,36 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         setState(() => _onNetwork = true);
         await _reload();
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Cancel and send by Epicbox (trust policy, an unanswered mailbox send): the waiting send
+  /// is cancelled through the ordinary cancel, then an ordinary Epicbox send of the same amount
+  /// and message goes to [address], the contact's Epicbox address. One confirm first; two rows
+  /// stay in the history, so the details close on the list.
+  Future<void> _resendByEpicbox(TxEntry tx, String name, String address) async {
+    if (!await confirmCancelAndSendByEpicbox(context, name) || !mounted) return;
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    final minimum = ref.read(countedConfirmationsProvider);
+    final (:amount, outgoing: _) = txAmount(tx);
+    final message = messageBy(tx.messages, SlateRole.sender);
+    setState(() => _busy = true);
+    try {
+      await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: false);
+      // The linked devices free its coins at once, not at the next tick.
+      unawaited(ref.read(deviceServiceProvider)?.announceNow());
+      await session.sendEpicbox(amount: amount, minimumConfirmations: minimum, address: address, message: message);
+      if (!mounted) return;
+      _showMessage(context.l10n.mailboxResent, level: NoticeLevel.success);
+      await _reload();
+      if (mounted) await Navigator.of(context).maybePop();
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(describeError(context.l10n, error), level: NoticeLevel.error);
+      await _reload();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -614,8 +667,16 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       );
     }
 
-    // Another linked device's payment: what it told this one, with the chain's view.
-    if (tx.origin == TxOrigin.linkedDevice) return DeviceTxDetails(tx: tx);
+    // Another linked device's payment ("Sent from Desktop"): the same screen as every other
+    // payment, with what that device told this one and the chain's view; its coins
+    // held here can be released from the status card. No label or note: there is no record
+    // of it on this device to keep them on.
+    final device = tx.origin == TxOrigin.linkedDevice;
+    final deviceName = tx.deviceName ?? '';
+    final deviceView = device ? ref.watch(phoneDevices.view) : null;
+    final hold = deviceView?.book.holds
+        .where((h) => h.state.holds && h.slateId == tx.slateId && h.commitments.any(tx.spentCommits.contains))
+        .firstOrNull;
 
     final theme = Theme.of(context);
     final display = amountDisplay(ref);
@@ -635,12 +696,25 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             null => null,
           };
     final mailboxWaiting = mailboxName != null && tx.status == TxStatus.awaitingRecipient;
+    // The paired contact behind the mailbox and its Epicbox address: Cancel and send by Epicbox
+    // needs one (trust policy, mailboxResendOffer).
+    final mailboxContact = mailboxPairing?.contactId == null
+        ? null
+        : (ref.watch(contactsProvider).value ?? const <Contact>[]).where((c) => c.id == mailboxPairing!.contactId).firstOrNull;
+    final resendAddress = trustAddressOf(mailboxContact?.epicbox, mailboxPairing);
     final name = txPartyName(ref, tx) ?? mailboxName;
     final fiat = tx.status == TxStatus.cancelled
         ? null
         : approxFiat(l, amount, display);
     final ttl = ttlLine(l, tx, tip);
     final now = ref.watch(clockProvider)();
+    final resendOffer = mailboxWaiting && mailboxPairing != null && txAmount(tx).outgoing
+        ? mailboxResendOffer(
+            relationshipOf(inContacts: mailboxContact != null, epicboxAddress: mailboxContact?.epicbox, pairing: mailboxPairing),
+            txSentAt(tx),
+            now,
+          )
+        : null;
     final wait = tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(tx, now: now, tip: tip);
     final stuck = isStuck(tx);
     final url = chain == null ? null : explorerUrl(chain, tx);
@@ -682,9 +756,54 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final incoming = incomingCancelOf(tx, now: now);
     final cancel = cancellable && incoming.offered && !_onNetwork;
     final cancelHeld = cancellable && !incoming.offered;
+    // A cancelled payment the other side could have finished: whether its coins were spent
+    // again, from the outputs (null while they load).
+    final cancelFinalNow = cancelledMayComplete(tx)
+        ? switch (ref.watch(walletOutputsProvider).value) {
+            final outputs? => cancelFinal(tx, outputs),
+            null => null,
+          }
+        : null;
     _tickWhile(cancelHeld && !incoming.senderReportsPosted);
+    // Level 1: one sentence or the live timeline, Cancel only. Another wallet's, a device's,
+    // an invoice's and a withdrawal's payment keep the full screen.
+    if (ref.watch(levelFeaturesProvider.select((f) => f.timeline == TimelineStyle.liveSentence)) &&
+        !device &&
+        tx.origin != TxOrigin.otherWallet &&
+        withdrawal == null &&
+        paidInvoice == null &&
+        !issued) {
+      return SlotScaffold(
+        appBar: AppBar(title: Text(txHeading(l, tx, contactName: name)), actions: [PlainDetailsMenu(tx: tx)]),
+        idle: _busy || home.isLoading ? SlotProgress(label: l.txDetailsWorking) : null,
+        body: ScreenBody(
+          children: [
+            Semantics(
+              label: hidden ? l.txDetailsAmountHidden : null,
+              excludeSemantics: hidden,
+              child: AmountText(signedEpic(l, tx, hidden: hidden, exact: true), style: theme.textTheme.headlineMedium),
+            ),
+            if (fiat != null)
+              Text(fiat, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 16),
+            PlainTxDetails(
+              tx: tx,
+              name: name ?? (counterparty == null ? null : shortAddress(counterparty)),
+              busy: _busy,
+              onNote: () => _editNote(tx),
+              onCancel: cancel ? () => _cancel(tx) : null,
+              cancelNote: cancelHeld
+                  ? (incoming.senderReportsPosted
+                      ? l.txDetailsCancelWhileReported
+                      : l.txDetailsCancelHold(incoming.holdMinutesLeft))
+                  : null,
+            ),
+          ],
+        ),
+      );
+    }
     // What the status card offers beside the status.
-    final actions = stuck || (tx.undelivered && tx.transport == 'epicbox') || tx.releasable || cancel || cancelHeld;
+    final actions = stuck || (tx.undelivered && tx.transport == 'epicbox') || tx.releasable || cancel || cancelHeld || hold != null;
     return SlotScaffold(
       appBar: AppBar(
         title: Text(switch (withdrawal) {
@@ -708,7 +827,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                     Semantics(
                       label: hidden ? l.txDetailsAmountHidden : null,
                       excludeSemantics: hidden,
-                      child: Text(
+                      // The exact amount in the data face, as the list shows it.
+                      child: AmountText(
                         signedEpic(l, tx, hidden: hidden, exact: true),
                         style: theme.textTheme.headlineMedium,
                       ),
@@ -738,7 +858,25 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   if (!ownSteps) ...[
                     TxStatusChip(tx: tx, tip: tip),
                     const SizedBox(height: 8),
-                    Text(txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null, wait: wait)),
+                    Text(
+                      device
+                          ? (hold != null ? l.txDeviceStatusHeld(deviceName) : l.txDeviceStatusMadeOn(deviceName))
+                          : txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null, wait: wait, cancelFinal: cancelFinalNow),
+                    ),
+                    if (device && tx.deviceEnding != null)
+                      if (deviceEndingLine(l, tx.deviceEnding!, deviceName, tx.deviceWhy) case final line?) ...[
+                        const SizedBox(height: 8),
+                        Text(line, style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim)),
+                      ],
+                    if (tx.origin == TxOrigin.otherWallet && tx.deviceName == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: InlineTextButton(
+                          key: const ValueKey('tx-other-wallet-help'),
+                          onPressed: () => openHelp(context, HelpId.otherWallet),
+                          child: Text(l.txOtherWalletMore),
+                        ),
+                      ),
                     // Waiting for a paired contact's answer: its relay silent, or its keys
                     // changed meanwhile.
                     if (mailboxWaiting && mailboxPairing != null && mailboxPairing.state == PairingState.keysChanged) ...[
@@ -763,6 +901,18 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         title: l.contactRelayDownTitle(mailboxName),
                         body: l.contactRelayDownBody,
                       ),
+                    ]
+                    // Unanswered for a day, or gone from the relay after seven: Cancel and send
+                    // by Epicbox, when the contact has an Epicbox address.
+                    else if (resendOffer != null) ...[
+                      const SizedBox(height: 12),
+                      MailboxResendCard(
+                        offer: resendOffer,
+                        name: mailboxName!,
+                        busy: _busy,
+                        onResend: resendAddress == null ? null : () => _resendByEpicbox(tx, mailboxName, resendAddress),
+                        onKeepWaiting: () => Navigator.of(context).maybePop(),
+                      ),
                     ],
                     if (txTimeline(
                       l,
@@ -786,17 +936,26 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                     const SizedBox(height: 8),
                     Text(ttl, style: theme.textTheme.bodySmall),
                   ],
+                  // Finished under Kill switch: save it or show the QR for a device that is online.
+                  if (isPostElsewhere(tx)) ...[
+                    const SizedBox(height: 12),
+                    FinishedPaymentButtons(tx: tx),
+                  ],
                   // The explanation above says it is not on the network.
-                  if (stuck) ...[
+                  if (stuck && !isPostElsewhere(tx)) ...[
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton.tonalIcon(
                         icon: const Icon(Icons.cell_tower),
-                        label: Text(l.txDetailsBroadcastAgain),
+                        label: Text(finishedUnderKillKeys.contains(tx.key) ? l.txPostNow : l.txDetailsBroadcastAgain),
                         onPressed: _busy ? null : () => _repost(tx),
                       ),
                     ),
+                    if (finishedUnderKillKeys.contains(tx.key)) ...[
+                      const SizedBox(height: 8),
+                      FinishedPaymentButtons(tx: tx, primarySave: false),
+                    ],
                   ],
                   // HTTP and Tor sends are sent again from the desktop only.
                   if (tx.undelivered && tx.transport == 'epicbox') ...[
@@ -807,6 +966,32 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         icon: const Icon(Icons.send),
                         label: Text(l.txDetailsSendAgain),
                         onPressed: _busy ? null : () => _sendAgain(tx),
+                      ),
+                    ),
+                  ],
+                  // The other device's coins held here: let them go, as Release coins above.
+                  if (hold != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.lock_open),
+                        label: Text(l.devicesRelease),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                final yes = await confirmDeviceAction(
+                                  context,
+                                  title: l.devicesReleaseTitle,
+                                  body: l.devicesReleaseBody(deviceName),
+                                  action: l.devicesRelease,
+                                  risky: true,
+                                  icon: Icons.lock_open_outlined,
+                                );
+                                if (!yes || !context.mounted) return;
+                                await ref.read(deviceServiceProvider)?.releaseByHandOf(hold.deviceId, hold.slateId);
+                                ref.read(noticeProvider.notifier).show(l.devicesReleased, level: NoticeLevel.success);
+                              },
                       ),
                     ),
                   ],
@@ -838,21 +1023,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                           onPressed: _busy ? null : () => _cancel(tx),
                         ),
                     ),
-                    // Its sender cancelled it: nothing to weigh, the status says it all.
-                    if (!incoming.senderCancelled) ...[
-                      const SizedBox(height: 4),
-                      // What this Cancel does, with the way to the Help topic (CancelNote).
-                      CancelNote(
-                        key: txDetailsCancelNoteKey,
-                        text: outgoing
-                            ? (paidInvoice != null ? l.cancelNoteRequestPaid : l.cancelNoteSendWaiting)
-                            : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelOffered}',
-                        anchor: outgoing
-                            ? (paidInvoice != null ? HelpAnchor.requests : HelpAnchor.sending)
-                            : HelpAnchor.receiving,
-                        alignment: WrapAlignment.end,
-                      ),
-                    ],
                   ],
                   // Inside the hold, or while the sender reports it posted: no button, the
                   // line says when Cancel comes (receiveCancelHold).
@@ -862,7 +1032,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                       key: txDetailsCancelHoldKey,
                       text: incoming.senderReportsPosted
                           ? l.txDetailsCancelWhileReported
-                          : '${acceptedAgoText(l, incoming.signedAgo)} ${l.txDetailsCancelHold(incoming.holdMinutesLeft)}',
+                          : l.txDetailsCancelHold(incoming.holdMinutesLeft),
                       anchor: HelpAnchor.receiving,
                     ),
                   ],
@@ -899,15 +1069,17 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                     : l.txEditAdd,
                 style: theme.textTheme.labelLarge,
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const NavChevron(),
               onTap: _busy ? null : () => _editDetails(tx),
             ),
-          _LabelTile(tx: tx),
+          if (!device) _LabelTile(tx: tx),
           const SizedBox(height: 8),
           _DetailRow(
             label: l.txDetailsDate,
             value: formatDateTime(l, localTime(blockTime ?? tx.timeUnix)),
           ),
+          if (isPostElsewhere(tx) || (tx.repostable && finishedUnderKillKeys.contains(tx.key)))
+            _DetailRow(label: l.txModeRow, value: l.txModeFinishedKill),
           if (blockTime != null &&
               tx.source == TxSource.wallet &&
               (blockTime - tx.createdAtUnix).abs() > 120)
@@ -948,18 +1120,12 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               label: outgoing ? l.txDetailsSentTo : l.txDetailsReceivedFrom,
               value: '$mailboxName\n${l.sendRecipientPairing(mailboxName)}',
             ),
-          ]
-          // A QR code or file exchange carries no address: the row says so rather than
-          // leaving the payment with no other side.
-          else if (txNoAddressShown(tx))
-            _DetailRow(
-              label: outgoing ? l.txDetailsSentTo : l.txDetailsReceivedFrom,
-              value: l.txDetailsNoAddress,
-            ),
+          ],
           if (fee != null && outgoing)
             _DetailRow(
               label: l.txDetailsFee,
               value: shownEpic(l, fee, hidden: hidden, exact: true),
+              amount: true,
             )
           else if (tx.origin == TxOrigin.otherWallet && outgoing)
             // The other wallet paid it; this wallet only saw the coins leave.
@@ -980,6 +1146,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               value: ownMessage,
               hint: messageHint(l, incoming: !outgoing, bySender: outgoing),
             ),
+          if (!device)
           ListTile(
             key: txPrivateNoteKey,
             contentPadding: EdgeInsets.zero,
@@ -1023,12 +1190,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               !_more)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
+              child: InlineTextButton(
                 key: txDetailsMoreKey,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 44),
-                  padding: EdgeInsets.zero,
-                ),
                 onPressed: () => setState(() => _more = true),
                 child: Text(l.txDetailsMore),
               ),
@@ -1123,9 +1286,10 @@ class _NoteDialogState extends State<_NoteDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return AlertDialog(
-      title: Text(l.txDetailsNoteDialogTitle),
-      content: TextField(
+    return AppDialog(
+      title: l.txDetailsNoteDialogTitle,
+      icon: Icons.sticky_note_2_outlined,
+      body: TextField(
         controller: _controller,
         autofocus: true,
         maxLines: 3,
@@ -1138,14 +1302,8 @@ class _NoteDialogState extends State<_NoteDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.commonCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text(l.commonSave),
-        ),
+        DialogButton.secondary(label: l.commonCancel, onPressed: () => Navigator.pop(context)),
+        DialogButton.primary(label: l.commonSave, onPressed: () => Navigator.pop(context, _controller.text)),
       ],
     );
   }
@@ -1186,10 +1344,14 @@ class _DetailRow extends StatelessWidget {
     this.copy,
     this.tag,
     this.hint,
+    this.amount = false,
   });
 
   final String label;
   final String value;
+
+  /// [value] is an amount: in the data face ([amountStyle]).
+  final bool amount;
 
   /// A small line under [value]: where it came from or went.
   final String? hint;
@@ -1209,7 +1371,12 @@ class _DetailRow extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: _TitleWithTag(label, tag: tag),
-      subtitle: switch ((copy == null ? SelectableText(value) : Text(value), hint)) {
+      subtitle: switch ((
+        copy == null
+            ? SelectableText(value, style: amount ? amountStyle(context) : null)
+            : Text(value, style: amount ? amountStyle(context) : null),
+        hint,
+      )) {
         (final shown, null) => shown,
         (final shown, final hint?) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1265,7 +1432,7 @@ class _CounterpartyRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (name != null) Text(name!, style: theme.textTheme.titleMedium),
-              SelectableText(address),
+              MarkedAddress(address, selectable: true),
             ],
           ),
           trailing: IconButton(

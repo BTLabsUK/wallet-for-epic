@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Settings hub's second lines name the main things on each page, never live values
-// (26.10.11): Security "Backup · PIN · Biometrics" (the backup warning instead while
-// the phrase is not backed up), Privacy & network "Node · Epicbox · Tor", Wallet "Contacts ·
-// Outputs · Payment history", Display "Theme · Language · Currency", About none. Every item
-// named is on its page.
+// The Settings hub's rows are a glyph and a name, never a second line (item 3): no state, no
+// list of what is inside. Security's backup warning is a mark beside the chevron; Linked
+// devices carries its Experiment tag on the same line.
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -12,10 +10,8 @@ import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart' show backedUpProvider;
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
-import 'package:epic_wallet/src/ui/tor_ui.dart' show TorSwitchTile;
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,113 +80,52 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-Finder _line(SettingsSection section, String text) => find.descendant(
-  of: find.byKey(settingsGroupKey(section)),
-  matching: find.text(text),
-);
-
-String _join(List<String> items) => items.reduce(_l.settingsStateJoin);
+/// Every Text under a hub row.
+Finder _texts(Finder row) => find.descendant(of: row, matching: find.byType(Text));
 
 void main() {
-  // What each line names, and the row on the page each item stands for.
-  final pages = <SettingsSection, List<(String, Finder Function())>>{
-    SettingsSection.security: [
-      (_l.settingsHubBackup, () => find.text(_l.settingsBackupPhrase)),
-      (_l.pinLabel, () => find.text(_l.settingsChangePin)),
-      (_l.pinBiometricsIconLabel, () => find.text(_l.settingsBiometrics)),
-    ],
-    SettingsSection.privacyNetwork: [
-      (_l.serverNodeTitle, () => find.text(_l.serverNodeTitle)),
-      (_l.serverEpicboxTitle, () => find.text(_l.serverEpicboxTitle)),
-      // No Tor switch, nor its name, in the build without Tor.
-      if (torBuilt) (_l.netStatusTor, () => find.byType(TorSwitchTile)),
-    ],
-    // Outputs is named (and shown) only with Advanced > Outputs: see the test below.
-    SettingsSection.wallet: [
-      (_l.settingsContacts, () => find.text(_l.settingsContacts)),
-      (_l.settingsSectionHistory, () => find.text(_l.settingsSectionHistory)),
-    ],
-    // Send defaults are named (and shown) only with Advanced > Send options: see below.
-    SettingsSection.transactions: [
-      (_l.settingsHubMethods, () => find.text(_l.txMethodsHeader)),
-      (_l.settingsHubDefault, () => find.text(_l.txStartHeader)),
-    ],
-    SettingsSection.display: [
-      (_l.settingsTheme, () => find.text(_l.settingsTheme)),
-      (_l.languageSetting, () => find.text(_l.languageSetting)),
-      (_l.settingsCurrency, () => find.text(_l.settingsCurrency)),
-    ],
-  };
-
-  for (final MapEntry(key: section, value: items) in pages.entries) {
-    testWidgets('${section.name}: the line names its things, each on its page', (
-      tester,
-    ) async {
-      await _pump(tester);
-      expect(
-        items,
-        hasLength(
-          section == SettingsSection.wallet ||
-                  section == SettingsSection.transactions ||
-                  (section == SettingsSection.privacyNetwork && !torBuilt)
-              ? 2
-              : 3,
-        ),
-      );
-      expect(_line(section, _join([for (final (name, _) in items) name])), findsOneWidget);
-      await tester.tap(find.byKey(settingsGroupKey(section)));
-      await tester.pumpAndSettle();
-      for (final (name, row) in items) {
-        expect(row(), findsWidgets, reason: '"$name" is on the ${section.name} page');
-      }
-    });
-  }
-
-  testWidgets('wallet: Outputs joins the line and the page when Advanced shows it', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      advanced: const AdvancedPrefs(features: {AdvancedFeature.outputs}),
-    );
-    expect(
-      _line(
-        SettingsSection.wallet,
-        _join([
-          _l.settingsContacts,
-          _l.outputsTitle,
-          _l.settingsSectionHistory,
-        ]),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(settingsGroupKey(SettingsSection.wallet)));
-    await tester.pumpAndSettle();
-    expect(find.text(_l.outputsTitle), findsWidgets);
-  });
-
-  testWidgets('transactions: Send defaults join the line and the page with Send options', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      advanced: const AdvancedPrefs(features: {AdvancedFeature.sendOptions}),
-    );
-    expect(
-      _line(
-        SettingsSection.transactions,
-        _join([_l.settingsHubMethods, _l.settingsHubDefault, _l.settingsHubSendDefaults]),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(settingsGroupKey(SettingsSection.transactions)));
-    await tester.pumpAndSettle();
-    expect(find.text(_l.txDefaultsHeader), findsOneWidget);
-  });
-
-  testWidgets('the Transactions row comes right after Wallet', (tester) async {
+  testWidgets('every hub row is its name alone: one line, no subtitle (item 3)', (tester) async {
     await _pump(tester);
-    final wallet = find.byKey(settingsGroupKey(SettingsSection.wallet));
+    final rows = [
+      for (final section in SettingsSection.values) find.byKey(settingsGroupKey(section)),
+      find.byKey(settingsHelpKey),
+      find.byKey(settingsDonateKey),
+    ];
+    for (final row in rows) {
+      if (row.evaluate().isEmpty) continue;
+      expect(_texts(row), findsOneWidget, reason: '$row: the title only');
+      expect(tester.widget<ListTile>(find.descendant(of: row, matching: find.byType(ListTile))).subtitle, isNull, reason: '$row');
+    }
+    expect(find.text(_l.settingsContacts), findsNothing);
+    expect(find.textContaining('Tor off'), findsNothing);
+    expect(find.textContaining('epicnet.us'), findsNothing);
+    expect(find.textContaining('stackwallet.com'), findsNothing);
+    expect(find.text(_l.settingsSectionNetworkPrivacy), findsOneWidget);
+  });
+
+  testWidgets('Linked devices: a hub row at every level, its Experiment tag on the title line', (tester) async {
+    await _pump(tester);
+    final row = find.byKey(settingsLinkedDevicesKey);
+    expect(row, findsOneWidget);
+    expect(tester.widget<ListTile>(find.descendant(of: row, matching: find.byType(ListTile))).subtitle, isNull);
+    expect(find.descendant(of: row, matching: find.text(_l.expLinkedDevices)), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text(_l.settingsExperimentTag)), findsOneWidget);
+  });
+
+  testWidgets('Donate sits directly under Help', (tester) async {
+    await _pump(tester);
+    final help = find.byKey(settingsHelpKey);
+    final donate = find.byKey(settingsDonateKey);
+    expect(donate, findsOneWidget);
+    expect(
+      tester.getTopLeft(donate).dy - tester.getTopLeft(help).dy,
+      moreOrLessEquals(tester.getSize(help).height, epsilon: 1),
+    );
+  });
+
+  testWidgets('the Transactions row comes right after Security (the desktop\'s order)', (tester) async {
+    await _pump(tester);
+    final wallet = find.byKey(settingsGroupKey(SettingsSection.security));
     final tx = find.byKey(settingsGroupKey(SettingsSection.transactions));
     expect(tx, findsOneWidget);
     expect(
@@ -199,7 +134,7 @@ void main() {
     );
   });
 
-  testWidgets('the Advanced row is last but one: below Help, directly above About', (
+  testWidgets('the Advanced row is last but one: below Help and Donate, directly above About', (
     tester,
   ) async {
     await _pump(tester);
@@ -214,28 +149,15 @@ void main() {
       tester.getTopLeft(about).dy - tester.getTopLeft(advanced).dy,
       moreOrLessEquals(tester.getSize(advanced).height, epsilon: 1),
     );
-    // Its state line names what is on: Linked devices, on by default, until turned off.
+  });
+
+  testWidgets('not backed up: Security shows a warning mark, not a line', (tester) async {
+    await _pump(tester, backedUp: false);
+    final security = find.byKey(settingsGroupKey(SettingsSection.security));
+    expect(_texts(security), findsOneWidget);
     expect(
-      _line(SettingsSection.advanced, advancedFeatureName(_l, AdvancedFeature.linkedDevices)),
+      find.descendant(of: security, matching: find.byWidgetPredicate((w) => w is Tooltip && w.message == _l.settingsStateBackUp)),
       findsOneWidget,
     );
-  });
-
-  testWidgets('no live values: no host, no version, and About has no line', (tester) async {
-    await _pump(tester);
-    expect(find.textContaining('epicnet.us'), findsNothing);
-    expect(find.textContaining('stackwallet.com'), findsNothing);
-    expect(find.textContaining('Tor off'), findsNothing);
-    final about = find.descendant(
-      of: find.byKey(settingsGroupKey(SettingsSection.about)),
-      matching: find.byType(Text),
-    );
-    expect(about, findsOneWidget, reason: 'the title only');
-  });
-
-  testWidgets('not backed up: Security warns instead', (tester) async {
-    await _pump(tester, backedUp: false);
-    expect(_line(SettingsSection.security, _l.settingsStateBackUp), findsOneWidget);
-    expect(find.textContaining(_l.settingsHubBackup), findsNothing);
   });
 }

@@ -51,13 +51,13 @@ class _EchoSink extends MemoryLogSink {
 late lepic.LepicRuntime _runtime;
 
 Future<LepicWalletSession> _open(String name, {String? mnemonic}) async {
-  final config = lepic.WalletConfig(
+  final config = lepic.WalletConfig(torWanted: false, hostFeatures: 0, 
     dataDir: (Directory('$_dir/$name')..createSync(recursive: true)).path,
     chain: lepic.Chain.mainnet,
     nodeUrl: 'https://node.btlabs.uk',
     epicboxDomain: 'epicbox.stackwallet.com',
     epicboxPort: 443,
-    onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig),
+    onionRoutes: const [], tuning: LepicWalletService.netTuningOf(appConfig), offline: false,
   );
   final secrets = File('$_dir/$name.secrets.json');
   final exists = secrets.existsSync();
@@ -113,11 +113,7 @@ void main() {
     _say('D shows: ${ds.link?.phase.name}');
     await ps.startScanned(ds.link!.code!);
     _say('P scanned: ${ps.link?.phase.name}');
-    final checking = await _until(() async => ds.link?.phase == LinkPhase.checking && ps.link?.phase == LinkPhase.checking, settle);
-    _say('both checking: $checking');
-    await ps.answerCheck(true);
-    await settle();
-    await ds.answerCheck(true);
+    // Paired, each side posts its hello by itself: nothing to tap.
     final done = await _until(() async => ds.link?.phase == LinkPhase.done && ps.link?.phase == LinkPhase.done, settle);
     _say('both done: $done; D link ${ds.link?.phase.name}/${ds.link?.failure?.name}, P link ${ps.link?.phase.name}/${ps.link?.failure?.name}');
     _say('D book: ${_book(ds)}; P book: ${_book(ps)}');

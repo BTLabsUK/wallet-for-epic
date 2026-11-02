@@ -26,7 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/experimental.dart';
-import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider, pairingOnProvider;
+import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider;
 
 BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
@@ -34,7 +34,7 @@ BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 String _address(String c, [String relay = 'epicbox.epiccash.com']) =>
     'es${c * 50}@$relay';
 
-/// The payer's invoice address.
+/// The payer's address.
 final String _payer = _address('P');
 
 /// This wallet's payments address, valid so the own-address check can see it.
@@ -138,7 +138,6 @@ class _Harness {
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
           // On from the first frame, before the stored settings load.
-          pairingOnProvider.overrideWithValue(true),
           invoicesOnProvider.overrideWithValue(true),
           biometricStoreProvider.overrideWithValue(MemoryBiometricStore()),
           updatePlatformProvider.overrideWithValue(null),
@@ -377,7 +376,7 @@ void main() {
       expect(find.text(_l.invoicesSentEmpty), findsNothing);
       expect(find.text(shortAddress(_payer)), findsNWidgets(5));
       for (final (amount, state) in [
-        (1, '${_l.invoicesWaitingPayment} · ${_l.invoiceTimeLeftHours(24, 0)}'),
+        (1, '${_l.invoicesWaitingPayment}\u00a0· ${_l.invoiceTimeLeftHours(24, 0)}'),
         (2, _l.issuedPaid),
         (3, _l.issuedDeclined),
         (4, _l.issuedWithdrawn),
@@ -428,7 +427,7 @@ void main() {
       expect(h.session.cancelledTxIds, isEmpty);
       await tester.tap(find.text(_l.issuedWithdraw));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, _l.issuedWithdraw));
+      await tester.tap(find.widgetWithText(DangerButton, _l.issuedWithdraw).last);
       await tester.pumpAndSettle();
       expect(h.session.cancelledTxIds, [request.txId]);
       expect(_rich(_l.issuedWithdrawn), findsOneWidget);
@@ -478,7 +477,7 @@ void main() {
         expect(find.text(_l.txDetailsCancelPayment), findsNothing);
         await tester.tap(find.text(_l.issuedWithdraw));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, _l.issuedWithdraw));
+        await tester.tap(find.widgetWithText(DangerButton, _l.issuedWithdraw).last);
         await tester.pumpAndSettle();
         expect(h.session.cancelledTxIds, [request.txId]);
         expect(find.text(_l.issuedDetailsWithdrawn), findsOneWidget);

@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'app_log.dart';
+import 'pin_wrap.dart' show PinKeyLost;
 import 'secret_store.dart';
 import 'wallet_service.dart';
 
@@ -35,6 +36,17 @@ class PinRejected implements Exception {
 /// `true` when [pin] is exactly [pinLength] ASCII digits.
 bool isValidPin(String pin) =>
     pin.length == pinLength && RegExp(r'^[0-9]+$').hasMatch(pin);
+
+/// The fewest characters of the optional passphrase that replaces the PIN (Settings).
+const int minPassphraseLength = 10;
+
+/// `true` when [passphrase] may replace the PIN: at least [minPassphraseLength] characters,
+/// not only digits (a long number is a PIN by another name), and no space at either end,
+/// which a keyboard adds unseen.
+bool isValidPassphrase(String passphrase) =>
+    passphrase.runes.length >= minPassphraseLength &&
+    passphrase.trim() == passphrase &&
+    !RegExp(r'^[0-9]+$').hasMatch(passphrase);
 
 /// Whether a chain has a wallet the PIN opens.
 enum VaultStage {
@@ -156,11 +168,23 @@ class WalletVault {
     return sealed;
   }
 
-  /// Runs a PIN call, turning LEPIC's wrong-PIN answer into [PinRejected].
+  /// Runs a PIN call, turning LEPIC's wrong-PIN answer into [PinRejected], and a store whose
+  /// Keystore key is gone into [PinKeyLost].
   Future<T> _pinCall<T>(WalletConfig config, Future<T> Function() call) async {
     try {
       return await call();
     } on WalletError catch (error) {
+      // LEPIC says only that the store failed; reading the count here says whether its key is
+      // gone for good (PinKeyLost) or the store failed this once.
+      if (error.kind == WalletErrorKind.io) {
+        try {
+          await service.pinFailures(config: config);
+        } on PinKeyLost {
+          logWarn('unlock', 'the Keystore key of the PIN is gone');
+          rethrow;
+        } catch (_) {}
+        rethrow;
+      }
       if (error.kind != WalletErrorKind.wrongPassword) rethrow;
       final failures = await service.pinFailures(config: config);
       logInfo('unlock', 'wrong PIN, $failures in a row');
@@ -202,8 +226,15 @@ class WalletVault {
     required String currentPin,
     required String newPin,
   }) async {
-    if (!isValidPin(newPin)) throw ArgumentError('PIN must be $pinLength digits');
+    if (!isValidPin(newPin) && !isValidPassphrase(newPin)) {
+      throw ArgumentError('PIN must be $pinLength digits or a passphrase');
+    }
     final sealed = await _sealed(config.chain);
+    // Before the change, so a passphrase whose mode was never recorded (the app stopped between
+    // the two writes below) still finds the unlock screen's "Use passphrase instead".
+    if (!isValidPin(newPin)) {
+      await store.write(_key(config.chain, 'pinPassphraseEver'), '1');
+    }
     final next = await _pinCall(
       config,
       () => session.changePin(
@@ -213,18 +244,42 @@ class WalletVault {
       ),
     );
     await store.write(_key(config.chain, 'pinSealed'), next);
+    // Right after the text, so the unlock screen asks for what the text was sealed under.
+    if (isValidPin(newPin)) {
+      await store.delete(_key(config.chain, 'pinPassphrase'));
+    } else {
+      await store.write(_key(config.chain, 'pinPassphrase'), '1');
+    }
     await session.confirmPinChange(sealedPassword: next);
   }
 
-  /// Checks [pin] without showing anything. LEPIC has no plain PIN check, so this seals the
-  /// password again under the same PIN, which also renews the PIN key. Throws [PinRejected].
+  /// Checks [pin] without showing anything: one counted attempt, with the sealed text and the
+  /// PIN key left as they are. Throws [PinRejected].
   Future<void> checkPin(
     WalletSession session,
     WalletConfig config,
     String pin,
-  ) => _reseal(session, config, currentPin: pin, newPin: pin);
+  ) async {
+    final sealed = await _sealed(config.chain);
+    await _pinCall(
+      config,
+      () => session.checkPin(pin: pin, sealedPassword: sealed),
+    );
+  }
 
-  /// Replaces the PIN; a wrong [currentPin] throws [PinRejected] and changes nothing. The
+  /// Whether [chain]'s wallet opens with a passphrase ([isValidPassphrase]) instead of a PIN.
+  Future<bool> usesPassphrase(Chain chain) async =>
+      await store.read(_key(chain, 'pinPassphrase')) == '1';
+
+  /// Whether [chain]'s wallet ever had a passphrase set, even if a PIN replaced it since. The
+  /// unlock screen offers a switch between the two only then; an older install, without the
+  /// flag, reads as never. Cleared with the wallet.
+  Future<bool> passphraseEverUsed(Chain chain) async =>
+      await store.read(_key(chain, 'pinPassphraseEver')) == '1';
+
+  /// Replaces the PIN, or the passphrase, with [newPin]: a PIN of [pinLength] digits or a
+  /// passphrase ([isValidPassphrase]), which the unlock screen then asks for instead. A
+  /// wrong [currentPin] throws [PinRejected] and changes nothing. The
   /// biometric copy is rewritten, which prompts. Returns false when biometric unlock was on
   /// and is now off, because that prompt was dismissed.
   Future<bool> changePin(
@@ -331,7 +386,10 @@ class WalletVault {
     for (final name in [
       'backedUp',
       'demoPin',
-      'backupCardDismissed', // home's recovery phrase card (home_screen.dart)
+      'pinPassphrase',
+      'pinPassphraseEver',
+      'backupCardDismissed', // home's former recovery phrase card, still on older installs
+      'backupNoticeAt', // home's recovery phrase reminder (home_screen.dart)
     ]) {
       await store.delete(_key(chain, name));
     }

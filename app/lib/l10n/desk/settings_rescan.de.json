@@ -2,8 +2,7 @@
   "deskSetRescanComplete": "Scan abgeschlossen",
   "deskSetRescanStoppedLine": "Scan gestoppt",
   "deskSetRescanLog": "Protokoll der Neuprüfung",
-  "deskSetRescanText": "Liest die Blockchain erneut und baut das Guthaben neu auf. Nutzen Sie das, wenn das Guthaben falsch aussieht oder Outputs gesperrt bleiben.",
-  "deskSetRescanStartAgain": "Erneut starten",
+  "deskSetRescanText": "Prüft die Blockchain erneut auf das Guthaben dieser Wallet. Nutzen Sie das, wenn das Guthaben falsch aussieht.",
   "deskSetRescanRecheck": "Neu prüfen",
   "deskSetRescanRecheckAgain": "Noch einmal prüfen",
   "deskSetRescanFromDate": "Ab einem Datum",
@@ -13,7 +12,7 @@
   "deskSetRescanDeleteHint": "Storniert auch unbestätigte Transaktionen und gibt ihre Outputs frei. Eine Zahlung, die schon unterwegs ist, kann dann fehlschlagen.",
   "deskSetRescanScanning": "Die Blockchain wird gescannt. Die Wallet bleibt nutzbar; das Guthaben wird aktualisiert, wenn der Scan endet.",
   "deskSetRescanStopping": "Wird gestoppt…",
-  "deskSetRescanChecking": "Wird geprüft… {percent} %",
+  "deskSetRescanChecking": "Wird geprüft… {percent} %",
   "deskSetRescanFailed": "Scan fehlgeschlagen",
   "deskSetRescanNoneFound": "Es wurde keine unbestätigte Transaktion gefunden.",
   "deskSetRescanCancelled": "Unbestätigte Transaktionen wurden storniert und ihre Outputs freigegeben.",
@@ -27,7 +26,7 @@
   "deskSetRescanAfter": "Guthaben danach",
   "deskSetRescanFound": "Gefundene Outputs",
   "deskSetRescanRestored": "Wiederhergestellt",
-  "deskSetRescanRevived": "Wieder unverbraucht",
+  "deskSetRescanRevived": "Wieder entsperrt",
   "deskSetRescanUnlocked": "Freigegeben",
   "deskSetRescanDeleted": "Gelöscht"
 }

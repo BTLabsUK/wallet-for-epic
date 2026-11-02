@@ -9,8 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
-import '../../../help/help_content.dart' show HelpAnchor;
-import '../wallet/cancel_note.dart';
 import 'invoice_actions.dart';
 import 'invoice_parts.dart';
 import 'issuer_actions.dart';
@@ -56,8 +54,6 @@ class TxInvoiceBlock extends ConsumerWidget {
         PayState.stalled => l.deskInvPayerStalledText,
         PayState.posted || PayState.confirming || PayState.completed => l.invoiceDetailsPosted(inv.label),
         PayState.withdrawnAfterPay => l.invoiceDetailsWithdrawn(inv.label),
-        // A cancel is final only once these coins are spent again.
-        PayState.cancelled => l.deskInvPayerCancelText,
         _ => payStateWord(context, inv, deskMinConfirmations(ref)).$1,
       };
       actions = [
@@ -68,14 +64,12 @@ class TxInvoiceBlock extends ConsumerWidget {
           InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, width: InvW.md, onPressed: () => retryInvoicePayment(context, ref, inv)),
         if (inv.state.cancellable)
           InvButton(label: l.deskInvIssuerCancel, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showCancelInvoicePayment(context, ref, inv)),
-        if (inv.spendToSelf)
-          InvButton(label: l.deskInvPayerSpendToSelf, kind: EBtnKind.primary, width: InvW.lg, onPressed: () => spendCancelledPayment(context, ref, inv)),
       ];
     }
     return Container(
       margin: EdgeInsets.only(top: Sp.x4),
       padding: EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.line)),
+      decoration: c.well,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -112,14 +106,6 @@ class TxInvoiceBlock extends ConsumerWidget {
               ELink(label: l.deskInvActOpen, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, slate)),
             ],
           ),
-          // What Withdraw or Cancel does here, with the way to the Help topic (DeskCancelNote).
-          if (r?.state == RequestState.waiting) ...[
-            SizedBox(height: Sp.x2),
-            DeskCancelNote(text: l.cancelNoteRequestWithdraw, anchor: HelpAnchor.requests),
-          ] else if (i?.state.cancellable ?? false) ...[
-            SizedBox(height: Sp.x2),
-            DeskCancelNote(text: l.cancelNoteRequestPaid, anchor: HelpAnchor.requests),
-          ],
         ],
       ),
     );

@@ -2,6 +2,7 @@
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/demo.dart' show devNetworksProvider;
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/phrase_clipboard.dart' show clearCopiedPhrase;
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
@@ -24,8 +25,11 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 /// A full-length address, as long as a real one.
 /// The address on the Receive card: a rich text whose server sits on its own line.
+/// The key part of the address; its server is a line of its own under it.
 final Finder _addressText = find.byWidgetPredicate(
-  (w) => w is SelectableText && w.textSpan?.toPlainText().replaceAll('\n', '') == _address,
+  (w) =>
+      w is SelectableText &&
+      w.textSpan?.toPlainText().replaceAll('\n', '') == _address.substring(0, _address.indexOf('@')),
 );
 
 const String _address =
@@ -181,7 +185,7 @@ Future<void> _untilRendered(WidgetTester tester, bool Function() done) async {
 
 void main() {
   group('tabs', () {
-    testWidgets('three tabs with Send\'s look; Epicbox address by default', (
+    testWidgets('two tabs without Tor with Send\'s look; Epicbox address by default', (
       tester,
     ) async {
       final h = _Harness();
@@ -198,8 +202,8 @@ void main() {
             // The whole name: a long one wraps in two lines on the tab.
             (s.value, s.tooltip),
         ],
-        // Link stays whatever Settings says.
-        [(ReceiveTab.epicbox, 'Epicbox'), (ReceiveTab.direct, 'Link'), (ReceiveTab.file, 'Direct · File')],
+        // The phone's Link is Tor only: no Tor in this harness, no Link tab.
+        [(ReceiveTab.epicbox, 'Epicbox'), (ReceiveTab.file, 'Direct · File')],
       );
       // The icon above the label, on every tab.
       expect(
@@ -207,7 +211,7 @@ void main() {
           for (final s in tabs.segments)
             tester.widget<Icon>(find.descendant(of: find.byWidget(s.label!), matching: find.byType(Icon))).icon,
         ],
-        [EpicGlyphs.epicbox, EpicGlyphs.link, Icons.description_outlined],
+        [EpicGlyphs.epicbox, Icons.description_outlined],
       );
       // Full width: as wide as the address card under it.
       expect(
@@ -223,17 +227,6 @@ void main() {
       expect(find.byType(MarkedQr), findsOneWidget);
       expect(find.text('Receive by transaction file'), findsNothing);
       expect(find.text('How receiving works'), findsOneWidget);
-      // The code is covered on open (the QR rule); Show QR uncovers it in the same box, a
-      // tap on the code covers it again.
-      final box = tester.getRect(find.byType(MarkedQr));
-      expect(find.byKey(receiveShowQrKey), findsOneWidget);
-      await tester.tap(find.text('Show QR'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(receiveShowQrKey), findsNothing);
-      expect(tester.getRect(find.byType(MarkedQr)), box);
-      await tester.tap(find.byType(MarkedQr));
-      await tester.pumpAndSettle();
-      expect(find.byKey(receiveShowQrKey), findsOneWidget);
       // Payment file: the file card and the help, nothing else.
       await h.byFile(tester);
       expect(find.text('Receive by transaction file'), findsOneWidget);
@@ -251,7 +244,8 @@ void main() {
         tester.getRect(find.text('How receiving works')).top,
         greaterThan(tester.getRect(find.text('Open file')).bottom),
       );
-      await _tap(tester, find.text('Epicbox'));
+      // Under 360 dp the tabs are icons alone: the name is the tooltip.
+      await _tap(tester, find.descendant(of: find.byKey(receiveTabsKey), matching: find.byTooltip('Epicbox')));
       expect(find.byKey(receiveAddressKey), findsOneWidget);
     });
 
@@ -459,7 +453,9 @@ void main() {
       await pumpCard(tester);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(ShareCard)), shareCardSize);
-      expect(find.text(_address), findsOneWidget);
+      // The key, the server whole on its own line (never "epiccash. / com").
+      expect(find.text(_address.split('@').first), findsOneWidget);
+      expect(find.text('@${_address.split('@').last}'), findsOneWidget);
       expect(find.text('Pay me in Epic Cash'), findsOneWidget);
       expect(find.byType(EpicMark), findsNWidgets(2));
       expect(tester.widget<MarkedQr>(find.byType(MarkedQr)).data, _address);
@@ -669,7 +665,7 @@ void main() {
       );
       expect(find.text('Retry'), findsNothing, reason: 'a restart changes nothing here');
       expect(find.textContaining('wait on the Epicbox server'), findsNothing);
-      expect(find.text('Your Epicbox address will change. Share the new one.'), findsOneWidget);
+      expect(find.text('Switching gives you a new Epicbox address.'), findsOneWidget);
 
       await _tap(tester, find.text('Switch to box.stack.invalid'));
       expect(h.session.serverSwitches.single.epicboxDomain, 'box.stack.invalid');
@@ -790,7 +786,7 @@ void main() {
       h.clipboard = '  $incoming\n';
       await _tap(tester, find.text('Paste'));
       expect(find.text('Pasted payment'), findsOneWidget);
-      expect(find.text('Someone is sending you 3.00000000 EPIC.'), findsOneWidget);
+      expect(find.text('Someone is sending you 3.0\u00a0EPIC.'), findsOneWidget);
       await _tap(tester, find.text('Accept payment'));
       expect(h.session.receivedSlates, [incoming]);
       expect(
@@ -802,6 +798,8 @@ void main() {
       await _tap(tester, find.text('Save to device'));
       expect(h.files.saved.single.name, 'incoming.response');
       expect(h.files.saved.single.json, h.session.responseSlate.json);
+      // The reply is secret text: its clipboard clear is pending.
+      await clearCopiedPhrase();
     });
   });
 

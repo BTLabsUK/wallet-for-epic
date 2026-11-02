@@ -14,6 +14,7 @@ import 'package:epic_wallet/src/network.dart' show floonetPreset;
 import 'package:epic_wallet/src/desktop/data/phrase_check.dart' show phraseFingerprint;
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart' show SettingsColumn;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/network.dart' show defaultEpicboxHost;
@@ -51,6 +52,9 @@ class _StrictSession extends core.FakeWalletSession {
     if (password != _password) throw const core.WalletError(kind: core.WalletErrorKind.wrongPassword, message: 'wrong');
     return phrase;
   }
+
+  @override
+  Future<bool> checkPassword({required String password}) async => password == _password;
 }
 
 /// A session whose refresh waits at [gate] before its last step, and that fails any call once
@@ -302,9 +306,10 @@ void main() {
 
       Future<List<reg.WalletEntry>> listed() async => (await wallet.registry()).list();
 
-      test('create keeps the fingerprint in the list; restoring that phrase finds the wallet and makes nothing', () async {
+      test('create keeps the wallet fingerprint, never a phrase hash; restoring that phrase finds the wallet and makes nothing', () async {
         await wallet.createWallet(name: 'Main', password: _password);
-        expect((await listed()).single.phraseFingerprint, fp);
+        expect((await listed()).single.phraseFingerprint, isNull);
+        expect((await listed()).single.walletFingerprint, core.fakeWalletFingerprint(words.join(' '), core.Chain.mainnet));
         expect(two.creates, 1);
         final same = await wallet.walletWithPhrase([for (final w in words) ' ${w.toUpperCase()}']);
         expect(same?.name, 'Main');
@@ -312,7 +317,7 @@ void main() {
         final error = await wallet.restoreWallet(password: _password, phrase: words).then<Object?>((_) => null, onError: (Object e) => e);
         expect(error, isA<DeskError>());
         expect((error as DeskError).sameWallet?.name, 'Main');
-        expect(error.message, isNot(contains(fp)), reason: 'the fingerprint is never shown');
+        expect(error.message, isNot(contains((await listed()).single.walletFingerprint!)), reason: 'the fingerprint is never shown');
         expect(two.creates, 1, reason: 'nothing was made');
         expect(await listed(), hasLength(1));
         expect(await wallet.wallets(), hasLength(1));
@@ -320,7 +325,8 @@ void main() {
 
       test('restore keeps the fingerprint; the same phrase again is refused, a different one restores', () async {
         await wallet.restoreWallet(name: 'Old', password: _password, phrase: words);
-        expect((await listed()).single.phraseFingerprint, fp);
+        expect((await listed()).single.phraseFingerprint, isNull);
+        expect((await listed()).single.walletFingerprint, isNotNull);
         await expectLater(
           wallet.restoreWallet(password: _password, phrase: words),
           throwsA(isA<DeskError>().having((e) => e.sameWallet?.name, 'sameWallet', 'Old')),
@@ -330,8 +336,9 @@ void main() {
         expect(two.creates, 2);
         final all = await listed();
         expect(all.map((e) => e.label), ['Old', 'Other']);
-        expect(all.map((e) => e.phraseFingerprint).toSet(), hasLength(2));
-        expect(all.last.phraseFingerprint, phraseFingerprint(_TwoPhrases.other));
+        expect(all.map((e) => e.walletFingerprint).toSet(), hasLength(2));
+        expect(all.last.walletFingerprint, core.fakeWalletFingerprint(_TwoPhrases.other, core.Chain.mainnet));
+        expect(all.map((e) => e.phraseFingerprint), everyElement(isNull));
         expect((await wallet.wallets()).last.current, isTrue, reason: 'the new wallet is the selected one');
       });
 
@@ -340,18 +347,8 @@ void main() {
         expect(await wallet.walletWithPhrase(['abandon', 'h4rbor']), isNull);
       });
 
-      test('a wallet listed before phrase fingerprints were kept is matched by the core\'s wallet fingerprint', () async {
+      test('a wallet listed with only the wallet fingerprint is matched by it', () async {
         await wallet.createWallet(name: 'Main', password: _password);
-        await wallet.dispose();
-        // As the list of a build before phrase fingerprints: the entry without the field.
-        final file = File('${support.path}${Platform.pathSeparator}${reg.WalletRegistry.fileName}');
-        final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-        for (final w in (json['wallets'] as List).cast<Map<String, dynamic>>()) {
-          expect(w.remove('phraseFingerprint'), fp);
-          expect(w['walletFingerprint'], isNotNull);
-        }
-        await file.writeAsString(jsonEncode(json));
-        wallet = make(two);
         expect((await listed()).single.phraseFingerprint, isNull);
         expect((await wallet.walletWithPhrase(words))?.name, 'Main', reason: 'the wallet fingerprint catches it');
         await expectLater(
@@ -367,8 +364,8 @@ void main() {
         final file = File('${support.path}${Platform.pathSeparator}${reg.WalletRegistry.fileName}');
         final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         for (final w in (json['wallets'] as List).cast<Map<String, dynamic>>()) {
-          expect(w.remove('phraseFingerprint'), fp);
-          w.remove('walletFingerprint');
+          expect(w.containsKey('phraseFingerprint'), isFalse);
+          expect(w.remove('walletFingerprint'), isNotNull);
         }
         await file.writeAsString(jsonEncode(json));
         wallet = make(two);
@@ -376,7 +373,49 @@ void main() {
         expect(await wallet.walletWithPhrase(words), isNull, reason: 'no fingerprint of either kind: not caught');
         await wallet.restoreWallet(name: 'Again', password: _password, phrase: words);
         expect(two.creates, 2, reason: 'the duplicate is made, as before the fix');
-        expect((await listed()).last.phraseFingerprint, fp, reason: 'the restored copy carries one from now on');
+        expect((await listed()).last.walletFingerprint, isNotNull, reason: 'the restored copy carries one from now on');
+      });
+
+      /// Rewrites the list as an earlier build left it: the old phrase hash on every entry, the
+      /// wallet fingerprint taken out when [withWallet] is false.
+      Future<void> asEarlierBuild({required bool withWallet}) async {
+        final file = File('${support.path}${Platform.pathSeparator}${reg.WalletRegistry.fileName}');
+        final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        for (final w in (json['wallets'] as List).cast<Map<String, dynamic>>()) {
+          w['phraseFingerprint'] = fp;
+          if (!withWallet) w.remove('walletFingerprint');
+        }
+        await file.writeAsString(jsonEncode(json));
+      }
+
+      for (final withWallet in [true, false]) {
+        test('upgrade: the old phrase hash still matches, and the next unlock drops it (wallet fingerprint ${withWallet ? 'kept before' : 'kept at unlock'})', () async {
+          await wallet.createWallet(name: 'Main', password: _password);
+          await wallet.dispose();
+          await asEarlierBuild(withWallet: withWallet);
+          wallet = make(two);
+          expect((await listed()).single.phraseFingerprint, fp);
+          expect((await wallet.walletWithPhrase(words))?.name, 'Main', reason: 'matched before the unlock as well');
+          expect(await wallet.unlock(_password), isTrue);
+          final entry = (await listed()).single;
+          expect(entry.phraseFingerprint, isNull, reason: 'dropped at unlock');
+          expect(entry.walletFingerprint, core.fakeWalletFingerprint(words.join(' '), core.Chain.mainnet));
+          final file = File('${support.path}${Platform.pathSeparator}${reg.WalletRegistry.fileName}');
+          expect(await file.readAsString(), isNot(contains(fp)));
+          expect((await wallet.walletWithPhrase(words))?.name, 'Main', reason: 'still found after the drop');
+        });
+      }
+
+      test('a password reset keeps the wallet fingerprint and drops the old phrase hash', () async {
+        await wallet.createWallet(name: 'Main', password: _password);
+        final id = (await listed()).single.id;
+        await wallet.dispose();
+        await asEarlierBuild(withWallet: false);
+        wallet = make(two);
+        await wallet.resetPassword(id, phrase: words, newPassword: '${_password}2');
+        final entry = (await listed()).single;
+        expect(entry.phraseFingerprint, isNull);
+        expect(entry.walletFingerprint, core.fakeWalletFingerprint(words.join(' '), core.Chain.mainnet));
       });
     });
   });
@@ -797,7 +836,7 @@ void main() {
   group('settings persistence', () {
     test('DeskSettings and SettingsPrefs survive a restart', () async {
       final store = DeskStore(secrets);
-      await store.saveSettings(const DeskSettings(theme: ThemeChoice.light, scale: 125, hideAmounts: true, newLookSeen: true));
+      await store.saveSettings(const DeskSettings(theme: ThemeChoice.light, scale: 125, hideAmounts: true));
       final container = ProviderContainer(overrides: [deskStoreProvider.overrideWithValue(store)]);
       container.read(settingsPrefsProvider.notifier).set(const SettingsPrefs(epicboxOnStart: false, walletLabel: 'Savings', nodeLabels: {'http://a': 'A'}));
       await pumpEventQueue();
@@ -805,7 +844,7 @@ void main() {
       expect(jsonDecode((await secrets.read(DeskStore.prefsKey))!), containsPair('walletLabel', 'Savings'));
 
       final boot = await DeskBoot.load(store);
-      expect((boot.settings.theme, boot.settings.scale, boot.settings.hideAmounts, boot.settings.newLookSeen), (ThemeChoice.light, 125, true, true));
+      expect((boot.settings.theme, boot.settings.scale, boot.settings.hideAmounts), (ThemeChoice.light, 125, true));
       final again = ProviderContainer(overrides: [deskStoreProvider.overrideWithValue(store), deskBootProvider.overrideWithValue(boot)]);
       addTearDown(again.dispose);
       final prefs = again.read(settingsPrefsProvider);
@@ -831,7 +870,7 @@ void main() {
       await secrets.write(DeskStore.settingsKey, jsonEncode({'theme': 'light', 'scale': '125', 'hideAmounts': 1, 'newLookSeen': 'yes', 'autoLockMinutes': '5'}));
       final s = await DeskStore(secrets).settings();
       const d = DeskSettings();
-      expect((s.theme, s.scale, s.hideAmounts, s.newLookSeen, s.autoLockMinutes), (ThemeChoice.light, d.scale, d.hideAmounts, d.newLookSeen, d.autoLockMinutes));
+      expect((s.theme, s.scale, s.hideAmounts, s.autoLockMinutes), (ThemeChoice.light, d.scale, d.hideAmounts, d.autoLockMinutes));
       // Auto-lock: 15 minutes and on by default; 1 to 60; the pre-26.10.13 key is not read.
       expect((d.autoLockMinutes, d.autoLockOn), (15, true));
       expect(deskSettingsFromJson({'autoLockMinutes': 30}).autoLockMinutes, 15);
@@ -942,7 +981,7 @@ void main() {
       await w.createWallet(name: '', password: _password);
       await w.createWallet(name: '', password: _password);
       final id = rec.createdConfig!.walletId!;
-      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Wallet 2']);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet', 'Wallet 2']);
       await w.renameWallet(id, '  Savings ');
       expect((await w.wallets()).last.name, 'Savings');
       expect(jsonDecode((await secrets.read('desk.wallet.mainnet.$id'))!), containsPair('name', 'Savings'));
@@ -950,18 +989,18 @@ void main() {
       await expectLater(w.renameWallet(id, 'x' * 33), throwsA(isA<DeskError>()));
     });
 
-    test('wallets made without a name are Wallet 1, 2, 3, the next free number after a rename or removal', () async {
+    test('wallets made without a name are Wallet, Wallet 2, 3, the next free number after a rename or removal', () async {
       await w.createWallet(password: _password);
       await w.createWallet(password: _password);
       await w.restoreWallet(password: _password, phrase: _TwoPhrases.other.split(' '));
-      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Wallet 2', 'Wallet 3']);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet', 'Wallet 2', 'Wallet 3']);
       final second = (await w.wallets())[1].id;
       await w.renameWallet(second, 'Savings');
       await w.createWallet(password: _password);
-      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Savings', 'Wallet 3', 'Wallet 2']);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet', 'Savings', 'Wallet 3', 'Wallet 2']);
       await w.removeWallet((await w.wallets())[2].id, WalletRemoval.list);
       await w.createWallet(password: _password);
-      expect((await w.wallets()).map((e) => e.name), ['Wallet 1', 'Savings', 'Wallet 2', 'Wallet 3']);
+      expect((await w.wallets()).map((e) => e.name), ['Wallet', 'Savings', 'Wallet 2', 'Wallet 3']);
     });
 
     test('a wallet added while another is open is the one Unlock offers and the one opened next start', () async {
@@ -1327,7 +1366,7 @@ void main() {
   });
 
   group('hidden features', () {
-    Future<void> pump(WidgetTester tester, DeskRoute route) async {
+    Future<void> pump(WidgetTester tester, DeskRoute route, {bool column = false}) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1338,7 +1377,15 @@ void main() {
       await tester.runAsync(() => advancedOn(container));
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: deskScreen(DeskLocation(route)))),
+        child: MaterialApp(
+          theme: buildDeskTheme(Brightness.dark),
+          // [column]: the Settings column beside the page, as the app lays out a Settings page.
+          home: Scaffold(
+            body: column
+                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SettingsColumn(route: route), Expanded(child: deskScreen(DeskLocation(route)))])
+                : deskScreen(DeskLocation(route)),
+          ),
+        ),
       ));
       await tester.pump(const Duration(seconds: 1));
     }
@@ -1355,38 +1402,38 @@ void main() {
       await done(tester);
     });
 
-    testWidgets('settings list All wallets; node has no built-in node', (tester) async {
-      await pump(tester, DeskRoute.settingsNode);
-      expect(find.text('All wallets'), findsOneWidget);
+    testWidgets('settings list Wallets; node has no built-in node', (tester) async {
+      await pump(tester, DeskRoute.settingsNode, column: true);
+      expect(find.text('Wallets'), findsOneWidget);
       expect(find.text('Sync in background'), findsNothing);
       // "last block" is no longer hidden: the node card prints it only from a real
       // answer (the status directory's tip age, or a node's header time).
       await done(tester);
     });
 
-    testWidgets('receiving has HTTP receiving; the Tor switch is in Privacy as DeskFeatures.tor says', (tester) async {
+    testWidgets('receiving has HTTP receiving; Tor only is a Connection mode in Privacy as DeskFeatures.tor says', (tester) async {
       await pump(tester, DeskRoute.settingsReceiving);
       // The method's switch; its receiving rows sit under it while it is on.
       expect(find.byKey(const ValueKey('st-method-linkHttp')), findsOneWidget);
       expect(find.text('Tor receiving'), findsNothing);
       await done(tester);
       await pump(tester, DeskRoute.settingsPrivacy);
-      expect(find.byKey(const ValueKey('privacy-tor-switch')), DeskFeatures.tor ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('adv-mode-torOnly')), DeskFeatures.tor ? findsOneWidget : findsNothing);
       await done(tester);
     });
 
-    testWidgets('send has Epicbox, Link and File (an onion is a Link send), no Dandelion++', (tester) async {
+    testWidgets('send has one To field, no method list (the address decides: an onion is a Link send), no Dandelion++', (tester) async {
       await pump(tester, DeskRoute.send);
-      expect(find.text('Link'), findsOneWidget);
+      expect(find.text('Link'), findsNothing, reason: 'the address picks the method; none is listed');
       expect(find.text('Tor'), findsNothing, reason: 'no Tor method of its own');
       expect(find.textContaining('Dandelion'), findsNothing);
       await done(tester);
     });
 
-    testWidgets('receive has the HTTP address with Tor off (Link over Tor shows only with it on)', (tester) async {
+    testWidgets('receive has the HTTP address with Tor off', (tester) async {
+      // The Tor address follows Link · Tor alone (item 2: it starts tor for payments).
       await pump(tester, DeskRoute.receive);
       expect(find.text('Link · HTTP address'), findsOneWidget);
-      expect(find.text('Link · Tor address'), findsNothing);
       await done(tester);
     });
 
@@ -1394,8 +1441,11 @@ void main() {
       await pump(tester, DeskRoute.activity);
       expect(find.text('Transactions'), findsNothing);
       await done(tester);
+      // Change password is Security's; Delete wallet is under Wallet › Remove (26.10.25).
+      await pump(tester, DeskRoute.settingsSecurity);
+      expect(find.text('Change password…'), findsOneWidget);
+      await done(tester);
       await pump(tester, DeskRoute.settingsAccount);
-      expect(find.text('Change password…'), DeskFeatures.changePassword ? findsOneWidget : findsNothing);
       expect(find.text('Delete…'), findsOneWidget);
       await done(tester);
     });

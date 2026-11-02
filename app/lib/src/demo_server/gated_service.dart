@@ -8,6 +8,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../trust/policy.dart' show PeerCompat;
 import '../wallet_service.dart';
 import 'limits.dart';
 
@@ -91,6 +92,10 @@ class GatedWalletService implements WalletService {
   @override
   String walletFingerprint({required String mnemonic, required Chain chain}) =>
       _inner.walletFingerprint(mnemonic: mnemonic, chain: chain);
+
+  @override
+  Future<PeerCompat?> peerCompat(String address) =>
+      _inner.peerCompat(address);
 
   @override
   Future<SlateInfo> inspectSlate({required String json}) =>
@@ -204,6 +209,9 @@ class GatedWalletService implements WalletService {
       _inner.pinFailures(config: config);
 
   @override
+  Stream<StoreMigrationProgress> get storeMigrationProgress => _inner.storeMigrationProgress;
+
+  @override
   Future<void> deleteWallet({required WalletConfig config}) =>
       _inner.deleteWallet(config: config);
 
@@ -230,8 +238,18 @@ class GatedWalletSession implements WalletSession {
   void dispose() => _inner.dispose();
 
   @override
+  StoreOpenOutcome get storeOpen => _inner.storeOpen;
+
+  @override
+  bool get contactsAvailable => _inner.contactsAvailable;
+
+  @override
   Future<String> mnemonic({required String password}) =>
       _gate.run(() => _inner.mnemonic(password: password));
+
+  @override
+  Future<bool> checkPassword({required String password}) =>
+      _gate.run(() => _inner.checkPassword(password: password));
 
   @override
   Future<void> changePassword({
@@ -250,6 +268,14 @@ class GatedWalletSession implements WalletSession {
     required String sealedPassword,
   }) => _gate.run(
     () => _inner.mnemonicWithPin(pin: pin, sealedPassword: sealedPassword),
+  );
+
+  @override
+  Future<void> checkPin({
+    required String pin,
+    required String sealedPassword,
+  }) => _gate.run(
+    () => _inner.checkPin(pin: pin, sealedPassword: sealedPassword),
   );
 
   @override
@@ -274,12 +300,25 @@ class GatedWalletSession implements WalletSession {
       _inner.cancelTransaction(txId: txId);
 
   @override
+  Future<void> forgetPeers({required Duration olderThan}) =>
+      _inner.forgetPeers(olderThan: olderThan);
+
+  @override
   Future<void> repostTransaction({required String key}) =>
       _inner.repostTransaction(key: key);
 
   @override
   Future<void> resendEpicbox({required String key}) =>
       _inner.resendEpicbox(key: key);
+
+  @override
+  Future<String> finishedPaymentText({required int txId}) => _inner.finishedPaymentText(txId: txId);
+
+  @override
+  Future<FinishedPayment> inspectFinished(String text) => _inner.inspectFinished(text);
+
+  @override
+  Future<void> postFinished(String text) => _inner.postFinished(text);
 
   @override
   Future<void> releaseStuckSend({required String key}) =>
@@ -373,9 +412,6 @@ class GatedWalletSession implements WalletSession {
   @override
   Future<void> stopHttpListener() async {}
 
-  @override
-  Future<HttpListenerInfo?> httpListenerStatus() async => null;
-
   // Tor runs a process and reaches other computers from the server: not offered here.
   static const WalletError _noTor = WalletError(
     kind: WalletErrorKind.other,
@@ -388,10 +424,16 @@ class GatedWalletSession implements WalletSession {
   );
 
   @override
-  Future<String> signWithAddressKey(List<int> message) async => throw _noDeviceLink;
+  Future<String> signDeviceLink(List<int> transcript) async => throw _noDeviceLink;
 
   @override
-  Future<bool> verifyAddressSignature({required String key, required List<int> message, required String signature}) async => false;
+  Future<bool> verifyDeviceLink({required List<int> transcript, required String signature}) async => false;
+
+  @override
+  Stream<UnmatchedNotice> unmatchedNotices() => const Stream.empty();
+
+  @override
+  Future<bool> applyForwardedNotice({required String sender, required String notice}) async => false;
 
   @override
   Future<String> onionAddress() async => throw _noTor;
@@ -405,6 +447,9 @@ class GatedWalletSession implements WalletSession {
 
   @override
   Future<void> setEpicboxOverTor(bool on) async {}
+
+  @override
+  Future<void> setNodeAndHttpOverTor(bool on) async {}
 
   @override
   Future<void> expectTor() async {}
@@ -558,6 +603,10 @@ class GatedWalletSession implements WalletSession {
   set heldOutputs(Set<String> commitments) => _inner.heldOutputs = commitments;
 
   @override
+  Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight}) =>
+      _inner.kernelOnChain(excessHex, minHeight: minHeight);
+
+  @override
   Future<List<WalletOutput>> outputs() => _inner.outputs();
 
   @override
@@ -600,9 +649,11 @@ class GatedWalletSession implements WalletSession {
   Future<SelfSentTx> spendOutputsToSelf({
     required List<String> commitments,
     required BigInt minimumConfirmations,
+    int outputs = 1,
   }) => _inner.spendOutputsToSelf(
     commitments: commitments,
     minimumConfirmations: minimumConfirmations,
+    outputs: outputs,
   );
 
   @override
@@ -616,7 +667,7 @@ class GatedWalletSession implements WalletSession {
   PairingApi get pairing => _inner.pairing;
 
   @override
-  Future<InvoiceDrainReport> drainInvoices() => _inner.drainInvoices();
+  Future<InvoiceCollectReport> collectInvoices() => _inner.collectInvoices();
 
   @override
   Future<List<PendingInvoice>> pendingInvoices() => _inner.pendingInvoices();

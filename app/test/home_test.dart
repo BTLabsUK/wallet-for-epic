@@ -11,14 +11,15 @@ import 'package:epic_wallet/src/amount.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
+import 'package:epic_wallet/src/recent_activity.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
+import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/history_screen.dart';
 import 'package:epic_wallet/src/ui/home_parts.dart';
 import 'package:epic_wallet/src/ui/home_status.dart' show barNodeIconKey;
-import 'package:epic_wallet/src/ui/method_art.dart' show TransferMethod;
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/network_status.dart' show NetworkStatusCard;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
@@ -29,6 +30,7 @@ import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
+import 'package:epic_wallet/src/ui/theme/lattice.dart';
 import 'package:epic_wallet/src/ui/theme/protocol.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
@@ -37,7 +39,6 @@ import 'package:epic_wallet/src/vault.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/watch_mode.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -388,9 +389,21 @@ class _Harness {
   }
 }
 
+/// The BT Labs lattice under Recent activity, while it draws.
+Finder _latticePainted() => find.descendant(
+  of: find.byType(BrandLattice),
+  matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is LatticePainter),
+);
+
+/// [n] confirmed payments, one a day.
+List<TxEntry> _latticeTxs(int n) => [
+  for (var i = 0; i < n; i++)
+    fakeTx(id: i, status: TxStatus.confirmed, createdAtUnix: _at(DateTime(2026, 9, 1 + i)), amountCredited: _epic(i + 1)),
+];
+
 /// The Wallet tab's list, the vertical scrollable under the header.
 Finder _walletList() => find
-    .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+    .descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable))
     .first;
 
 /// The first list that scrolls down: the screen's own, never the shell's pages.
@@ -497,7 +510,7 @@ double _sweep(WidgetTester tester) {
 double _glow(WidgetTester tester) =>
     (tester.widget<CustomPaint>(find.byKey(backdropPaintKey)).painter!
             as ProtocolBackdropPainter)
-        .glow
+        .glowNow
         .a;
 
 /// How much of Wallet's balance area shows.
@@ -512,13 +525,27 @@ double _balanceOpacity(WidgetTester tester) => tester
     )
     .opacity;
 
+/// The header's figure never clips: it ends inside the screen and clear of the status icons,
+/// beside them or, when it takes the whole width, above them.
+void _expectFigureClear(WidgetTester tester, {String? why}) {
+  final figure = tester.getRect(find.byKey(titleFigureKey));
+  final icons = tester.getRect(find.byKey(barNodeIconKey));
+  final screen = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  expect(figure.right, lessThanOrEqualTo(screen + 0.5), reason: why);
+  expect(
+    figure.right <= icons.left + 0.5 || figure.bottom <= icons.top + 0.5 || icons.bottom <= figure.top + 0.5,
+    isTrue,
+    reason: '${why ?? ''} the figure $figure overlaps the icons $icons',
+  );
+}
+
 /// The words of the figure title on Send and Receive: the figure and the unit.
 String _titleText(WidgetTester tester) {
   final span = tester.widget<Text>(find.byKey(titleFigureKey)).textSpan!;
   return [
     for (final part in (span as TextSpan).children!)
       if (part is TextSpan) part.text,
-  ].join(' ');
+  ].join('').replaceAll('\u2002', ' ');
 }
 
 /// The status words of the card row with [key], as its label opens: "Node online" of
@@ -546,7 +573,7 @@ String _toField(WidgetTester tester) => tester
     .controller!
     .text;
 
-/// On the shell's Send tab: [to], 1 EPIC, review, Send.
+/// On the shell's Send tab: [to], 1\u00a0EPIC, review, Send.
 Future<void> _sendOne(WidgetTester tester, String to) async {
   await _tab(tester, 'Send');
   await tester.enterText(find.widgetWithText(TextField, 'To'), to);
@@ -556,7 +583,7 @@ Future<void> _sendOne(WidgetTester tester, String to) async {
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pumpAndSettle();
   await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
-  await _tap(tester, find.text('Send 1.00000000 EPIC'));
+  await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
   await tester.enterText(find.byType(TextField).last, _Harness._pin);
   await tester.pumpAndSettle();
 }
@@ -650,7 +677,7 @@ void main() {
           englishStrings,
           fakeTx(counterparty: 'http://203.0.113.5:3415'),
         ),
-        '203.0.…5:3415',
+        '203.0.113.5:3415',
       );
     });
 
@@ -676,8 +703,8 @@ void main() {
     });
 
     test('EPIC amounts group thousands for display, not for fields', () {
-      expect(epicText(englishStrings, _epic(1234.5678)), '1,234.5678 EPIC');
-      expect(epicText(englishStrings, _epic(-1234567)), '-1,234,567.0000 EPIC');
+      expect(epicText(englishStrings, _epic(1234.5678)), '1,234.5678\u00a0EPIC');
+      expect(epicText(englishStrings, _epic(-1234567)), '\u22121,234,567.0\u00a0EPIC');
       expect(formatEpic(_epic(1234.5)), '1234.5');
       expect(
         matchesQuery(fakeTx(amountCredited: _epic(1234.5)), '1,234'),
@@ -744,8 +771,8 @@ void main() {
     });
 
     test('fiat text groups thousands and keeps satoshis for BTC', () {
-      expect(fiatText(_epic(3000), 0.41, 'usd'), '1,230.00 USD');
-      expect(fiatText(_epic(1), 0.00000512, 'btc'), '0.00000512 BTC');
+      expect(fiatText(_epic(3000), 0.41, 'usd'), '1,230.00\u00a0USD');
+      expect(fiatText(_epic(1), 0.00000512, 'btc'), '0.00000512\u00a0BTC');
     });
   });
 
@@ -793,26 +820,26 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Search'), 'rent');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
-      expect(find.text('+5.0000 EPIC'), findsOneWidget);
-      expect(find.text('-2.0000 EPIC'), findsNothing);
+      expect(find.text('+5.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('\u22122.0\u00a0EPIC'), findsNothing);
 
       await tester.enterText(find.widgetWithText(TextField, 'Search'), 'zzz');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
-      expect(find.text('Nothing matches "zzz".'), findsOneWidget);
+      expect(find.text('Nothing matches “zzz”.'), findsOneWidget);
 
       await _tap(tester, find.byTooltip('Clear search'));
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Sent'));
-      expect(find.text('-2.0000 EPIC'), findsOneWidget);
-      expect(find.text('+5.0000 EPIC'), findsNothing);
+      expect(find.text('\u22122.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('+5.0\u00a0EPIC'), findsNothing);
       // The cancelled send has its own filter.
-      expect(find.text('-1.0000 EPIC'), findsNothing);
+      expect(find.text('\u22121.0\u00a0EPIC'), findsNothing);
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Cancelled'));
-      expect(find.text('-1.0000 EPIC'), findsOneWidget);
+      expect(find.text('\u22121.0\u00a0EPIC'), findsOneWidget);
 
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Received'));
-      expect(find.text('+5.0000 EPIC'), findsOneWidget);
-      expect(find.text('+7.2500 EPIC'), findsOneWidget);
+      expect(find.text('+5.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('+7.25\u00a0EPIC'), findsOneWidget);
     });
 
     testWidgets('empty states in plain words', (tester) async {
@@ -829,12 +856,12 @@ void main() {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
 
-      expect(_figure(tester), '12.5000');
-      expect(find.text('≈ 6.25 USD'), findsOneWidget);
+      expect(_figure(tester), '12.5');
+      expect(find.text('≈\u00a06.25\u00a0USD'), findsOneWidget);
       expect(_statusWord(tester, nodeStatusKey), 'Node, Synced');
       expect(_statusWord(tester, epicboxStatusKey), 'Epicbox, Connecting');
-      // 2 EPIC are locked, so the Locked in sends tile says so.
-      expect(_inTile(BalanceKind.locked, '2.0000'), findsOneWidget);
+      // 2\u00a0EPIC are locked, so the Locked in sends tile says so.
+      expect(_inTile(BalanceKind.locked, '2.0'), findsOneWidget);
       // The height is only in the tooltip.
       expect(
         _statusTip(tester, nodeStatusKey),
@@ -847,8 +874,8 @@ void main() {
       expect(tiles, findsNWidgets(4));
       expect(tester.widget<TxTile>(tiles.first).tx.slateId, 'send-bob');
       expect(find.textContaining('Waiting for recipient'), findsOneWidget);
-      expect(find.text('≈ 2.50 USD'), findsOneWidget);
-      expect(find.textContaining('Today, 09:00'), findsOneWidget);
+      expect(find.text('≈\u00a02.50\u00a0USD'), findsOneWidget);
+      expect(find.textContaining('09:00'), findsOneWidget);
       expect(find.textContaining('Yesterday, 18:00'), findsOneWidget);
 
       // The waiting send also gets a card that says what it means.
@@ -862,8 +889,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.text('View all 4'));
-      expect(find.byType(HistoryScreen), findsOneWidget);
+      // Four payments are all on Home: no "View all" to the same rows.
+      expect(find.textContaining('View all'), findsNothing);
     });
 
     testWidgets('only the five newest, pending first', (tester) async {
@@ -880,8 +907,35 @@ void main() {
       );
       await h.pump(tester);
       expect(find.byType(TxTile), findsNWidgets(recentActivityCount));
-      expect(find.text('+7.0000 EPIC'), findsOneWidget);
-      expect(find.text('+2.0000 EPIC'), findsNothing);
+      expect(find.text('+7.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('+2.0\u00a0EPIC'), findsNothing);
+      await _tap(tester, find.text('View all 7'));
+      expect(find.byType(HistoryScreen), findsOneWidget);
+    });
+
+    // The BT Labs lattice fills the room under a short list and is gone once the list is full.
+    testWidgets('the lattice under a short list', (tester) async {
+      final painted = _latticePainted;
+      await _Harness(transactions: _latticeTxs(1)).pump(tester);
+      expect(painted(), findsOneWidget);
+      expect(tester.widget<BrandLattice>(find.byType(BrandLattice)).strength, .75);
+      // Below the one row, never behind it.
+      expect(tester.getTopLeft(painted()).dy, greaterThanOrEqualTo(tester.getBottomLeft(find.byType(TxTile)).dy));
+      expect(tester.getSize(painted()).height, greaterThan(latticeMinHeight));
+      // Decorative: out of the semantics tree.
+      expect(
+        find.descendant(
+          of: find.descendant(of: find.byType(BrandLattice), matching: find.byType(ExcludeSemantics)),
+          matching: painted(),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no lattice under a full list', (tester) async {
+      await _Harness(transactions: _latticeTxs(recentActivityCount)).pump(tester);
+      expect(find.byType(TxTile), findsNWidgets(recentActivityCount));
+      expect(_latticePainted(), findsNothing);
     });
 
     testWidgets('the eye hides every amount and remembers it', (tester) async {
@@ -890,13 +944,13 @@ void main() {
 
       await _tap(tester, find.byTooltip('Hide amounts'));
       expect(_figure(tester), hiddenAmount);
-      expect(find.text('≈ 6.25 USD'), findsNothing);
-      expect(find.text('+5.0000 EPIC'), findsNothing);
+      expect(find.text('≈\u00a06.25\u00a0USD'), findsNothing);
+      expect(find.text('+5.0\u00a0EPIC'), findsNothing);
       expect(find.text(hiddenAmount), findsWidgets);
       expect(h.store.values['app.hide_balances'], 'true');
 
       await _tap(tester, find.byTooltip('Show balances'));
-      expect(_figure(tester), '12.5000');
+      expect(_figure(tester), '12.5');
     });
 
     testWidgets('no fiat line when prices are off or unknown', (tester) async {
@@ -910,16 +964,16 @@ void main() {
     testWidgets('the price refreshes every five minutes', (tester) async {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
-      expect(find.text('≈ 6.25 USD'), findsOneWidget);
+      expect(find.text('≈\u00a06.25\u00a0USD'), findsOneWidget);
       h.prices.value = 1;
       await tester.pump(priceRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text('≈ 12.50 USD'), findsOneWidget);
+      expect(find.text('≈\u00a012.50\u00a0USD'), findsOneWidget);
       // A failed fetch keeps the last price.
       h.prices.value = null;
       await tester.pump(priceRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text('≈ 12.50 USD'), findsOneWidget);
+      expect(find.text('≈\u00a012.50\u00a0USD'), findsOneWidget);
       expect(h.prices.calls, 3);
     });
 
@@ -936,12 +990,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(_figure(tester), '20.0000');
+      expect(_figure(tester), '20.0');
 
       h.session.summaryValue = _summary(spendable: _epic(30));
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
-      expect(_figure(tester), '30.0000');
+      expect(_figure(tester), '30.0');
     });
 
     // A tester's phone stayed on Confirming x/3 after a direct send and after an Epicbox
@@ -1105,7 +1159,7 @@ void main() {
       // Not at the watch pace: none in three of its steps.
       await tester.pump(watchTipEvery * 3);
       expect(h.session.nodeTipsFor.length, asks);
-      // One at the normal pace (the ticks started while home loaded).
+      // One at the normal pace (the timer started while home loaded).
       await tester.pump(tipCheckInterval);
       expect(h.session.nodeTipsFor.length, asks + 1);
     });
@@ -1118,17 +1172,57 @@ void main() {
           'esBobKey2345678923456789ABCDEFGHJKLMNPQRSTUVWXYZabcd@box.epic.invalid';
       h.scanner.codes.add(scanned);
       await h.pump(tester);
-      await _tap(tester, find.byTooltip('Scan a QR code to send'));
+      await _tap(tester, find.byTooltip('Scan QR code'));
       // The Send tab, not a pushed screen, with the recipient filled in.
       expect(find.byType(SendView), findsOneWidget);
       expect(_toField(tester), scanned);
       expect(_selectedTab(tester), ShellTab.send);
     });
 
+    testWidgets('Android back: Send steps back, then Send and Receive go to Wallet, Wallet leaves', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      final payee = '${'b' * 52}@box.epic.invalid';
+      await _tab(tester, 'Send');
+      await tester.enterText(find.widgetWithText(TextField, 'To'), payee);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.widgetWithText(FilledButton, 'Continue'));
+      expect(find.widgetWithText(TextField, 'Amount (EPIC)'), findsOneWidget);
+      // Amount back to To, the address kept, still on Send.
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Amount (EPIC)'), findsNothing);
+      expect(_toField(tester), payee);
+      expect(_selectedTab(tester), ShellTab.send);
+      // To has no step before it: Wallet.
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(_selectedTab(tester), ShellTab.wallet);
+      await _tab(tester, 'Receive');
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(_selectedTab(tester), ShellTab.wallet);
+      // On Wallet the system takes back: the app leaves.
+      expect(await tester.binding.handlePopRoute(), isFalse);
+    });
+
+    testWidgets('a recovery phrase QR says what it is, never its words', (tester) async {
+      final h = _Harness(scanSupported: true, still: true);
+      h.scanner.codes.add('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art');
+      await h.pump(tester);
+      await _tap(tester, find.byTooltip('Scan QR code'));
+      expect(find.text('This QR code holds a recovery phrase. Keep it private.'), findsOneWidget);
+      expect(find.textContaining('abandon'), findsNothing);
+      expect(find.text('Copy'), findsNothing);
+      await _tap(tester, find.text('OK'));
+      expect(find.text('This QR code holds a recovery phrase. Keep it private.'), findsNothing);
+      expect(_selectedTab(tester), ShellTab.wallet);
+    });
+
     testWidgets('no scan button where scanning is unsupported', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      expect(find.byTooltip('Scan a QR code to send'), findsNothing);
+      expect(find.byTooltip('Scan QR code'), findsNothing);
     });
 
     testWidgets('a contact name replaces the address in the list', (
@@ -1149,8 +1243,8 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
 
       // The details say the exact amount.
-      expect(find.text('+5.00000000 EPIC'), findsOneWidget);
-      expect(find.text('≈ 2.50 USD'), findsOneWidget);
+      expect(find.text('+5.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('≈\u00a02.50\u00a0USD'), findsOneWidget);
       expect(find.text('Completed in block 2,499,300.'), findsOneWidget);
       expect(find.text('Rent share'), findsOneWidget);
       expect(
@@ -1252,7 +1346,7 @@ void main() {
           find.descendant(
             of: note,
             matching: find.text(
-              'Only on this device and in your exported wallet data.',
+              'Only in this app and in the exported wallet data.',
             ),
           ),
           findsOneWidget,
@@ -1328,7 +1422,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(StatusTimeline),
-          matching: find.text('Waiting for recipient'),
+          matching: find.text('Recipient signed'),
         ),
         findsOneWidget,
       );
@@ -1431,7 +1525,9 @@ void main() {
     testWidgets('an unknown address offers to save it', (tester) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      expect(find.text(_bob), findsOneWidget);
+      // The key, then its server whole on its own line.
+      expect(find.text(_bob.split('@').first), findsOneWidget);
+      expect(find.text('@${_bob.split('@').last}'), findsOneWidget);
       expect(find.text('Add to contacts'), findsOneWidget);
     });
 
@@ -1461,7 +1557,7 @@ void main() {
         expect(find.textContaining('Published to the network'), findsNothing);
         expect(find.textContaining('Confirming 0'), findsNothing);
         expect(
-          find.textContaining('The network has not taken this payment yet'),
+          find.textContaining('The network has not taken this payment.'),
           findsOneWidget,
         );
         await _tap(tester, find.text('Post again'));
@@ -1477,9 +1573,9 @@ void main() {
   group('addresses', () {
     test('lists shorten the key around an ellipsis and keep the relay', () {
       expect(shortAddress(_bob), 'esBobA…567890@box.epic.invalid');
-      // A link: host and port without the scheme, the ends kept.
-      expect(shortAddress('http://203.0.113.5:3415'), '203.0.…5:3415');
-      expect(shortAddress('https://pay.example.com:3415/'), 'pay.ex…m:3415');
+      // A link: host:port whole, without the scheme, in lower case; never cut inside a host.
+      expect(shortAddress('http://203.0.113.5:3415'), '203.0.113.5:3415');
+      expect(shortAddress('https://Pay.Example.com:3415/'), 'pay.example.com:3415');
       expect(shortAddress('http://host:3415'), 'host:3415');
       expect(shortAddress('short@relay'), 'short@relay');
       expect(shortAddress('${'a' * 52}@r.io:443'), 'aaaaaa…aaaaaa@r.io:443');
@@ -1499,7 +1595,7 @@ void main() {
       );
       expect(
         shortAddress('http://203.0.113.5:3415', ownServer: own),
-        '203.0.…5:3415',
+        '203.0.113.5:3415',
       );
       final tx = fakeTx(kind: TxKind.sent, counterparty: _bob);
       expect(txTitle(englishStrings, tx, ownServer: own), 'esBobA…567890');
@@ -1515,7 +1611,7 @@ void main() {
           bob,
           ownServer: own,
         ),
-        'Payment to esBobA…567890 finished. Waiting for confirmations.',
+        'Payment to esBobA…567890 finished. Confirming.',
       );
     });
 
@@ -1546,7 +1642,7 @@ void main() {
       // The listener only accepted it: the sender still has to finish.
       expect(
         paymentNotice(englishStrings, received, tx),
-        '1.5000 EPIC on the way. It completes when the sender finishes.',
+        '1.5\u00a0EPIC on the way.',
       );
       expect(
         paymentNotice(
@@ -1559,27 +1655,27 @@ void main() {
           null,
           contactName: 'Alice',
         ),
-        '2.0000 EPIC from Alice on the way. It completes when the sender finishes.',
+        '2.0\u00a0EPIC from Alice on the way.',
       );
       expect(
         paymentNotice(englishStrings, received, null),
-        'A payment is on the way. It completes when the sender finishes.',
+        'A payment is on the way.',
       );
       expect(
         paymentNotice(englishStrings, received, tx, hidden: true),
-        'A payment is on the way. It completes when the sender finishes.',
+        'A payment is on the way.',
       );
       expect(
         paymentNotice(englishStrings, finalized, tx),
-        'Payment to esBobA…567890@box.epic.invalid finished. Waiting for confirmations.',
+        'Payment to esBobA…567890@box.epic.invalid finished. Confirming.',
       );
       expect(
         paymentNotice(englishStrings, finalized, tx, contactName: 'Bob'),
-        'Payment to Bob finished. Waiting for confirmations.',
+        'Payment to Bob finished. Confirming.',
       );
       expect(
         paymentNotice(englishStrings, finalized, null),
-        'Payment finished. Waiting for confirmations.',
+        'Payment finished. Confirming.',
       );
       expect(
         paymentNotice(
@@ -1603,13 +1699,13 @@ void main() {
         ListenerEvent(
           kind: ListenerEventKind.received,
           slateId: 'from-alice',
-          message: 'Received 5.0000 EPIC from esAlice…',
+          message: 'Received 5.0\u00a0EPIC from esAlice…',
           amount: _epic(5),
         ),
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('5.0000 EPIC on the way. It completes when the sender finishes.'),
+        find.text('5.0\u00a0EPIC on the way.'),
         findsOneWidget,
       );
       expect(find.textContaining('esAlice'), findsNothing);
@@ -1628,13 +1724,11 @@ void main() {
       final tx = fakeTx(amountCredited: _epic(1.5), counterparty: _bob);
       expect(
         paymentNotice(englishStrings, repeated, tx),
-        'This payment was already accepted. The sender got the same answer '
-        'again; no second payment is on the way.',
+        'Already accepted. No second payment.',
       );
       expect(
         paymentNotice(englishStrings, repeated, tx, contactName: 'Alice'),
-        'The payment from Alice was already accepted. They got the same '
-        'answer again; no second payment is on the way.',
+        'Alice’s payment was already accepted.',
       );
     });
 
@@ -1653,7 +1747,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('This payment was already accepted.'),
+        find.textContaining('Already accepted.'),
         findsOneWidget,
       );
       expect(find.textContaining('on the way. It completes'), findsNothing);
@@ -1675,12 +1769,12 @@ void main() {
         const ListenerEvent(
           kind: ListenerEventKind.finalized,
           slateId: 'send-bob',
-          message: 'Sent 2.0000 EPIC, posted to the node',
+          message: 'Sent 2.0\u00a0EPIC, posted to the node',
         ),
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('Payment to Bob finished. Waiting for confirmations.'),
+        find.text('Payment to Bob finished. Confirming.'),
         findsOneWidget,
       );
     });
@@ -1727,7 +1821,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(noticeKey), findsOneWidget);
-      expect(find.textContaining('5.0000 EPIC on the way'), findsOneWidget);
+      expect(find.textContaining('5.0\u00a0EPIC on the way'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       // Docked between the app bar and the balance: nothing overlaps, and the balance
       // moved down by the dock's height.
@@ -1895,8 +1989,8 @@ void main() {
       // Syncing shows once it lasts (walletStatusProvider).
       await tester.pump(statusSettle);
       // Local figures while the refresh against the node runs, with its progress.
-      expect(_figure(tester), '12.5000');
-      expect(_statusWord(tester, nodeStatusKey), 'Node, Syncing 40 %');
+      expect(_figure(tester), '12.5');
+      expect(_statusWord(tester, nodeStatusKey), 'Node, Syncing 40%');
       // The line along the app bar's foot is drawn as far as the sync has come, and no
       // other progress shows.
       expect(_syncLine(tester), 0.4);
@@ -1906,7 +2000,7 @@ void main() {
 
       session.gate.complete();
       await tester.pumpAndSettle();
-      expect(_figure(tester), '20.0000');
+      expect(_figure(tester), '20.0');
       expect(find.textContaining('Syncing'), findsNothing);
       expect(_syncLine(tester), isNull);
       expect(session.refreshCalls, 1);
@@ -1924,7 +2018,7 @@ void main() {
       await h.pump(tester);
       session.gate.complete();
       await tester.pumpAndSettle();
-      expect(_figure(tester), '12.5000');
+      expect(_figure(tester), '12.5');
       expect(find.byType(ErrorText), findsOneWidget);
       expect(find.textContaining('Syncing'), findsNothing);
     });
@@ -1944,39 +2038,44 @@ void main() {
       expect(find.textContaining('receive payments'), findsNothing);
     });
 
-    testWidgets('the phrase card closes for good on this wallet', (
+    testWidgets('the phrase reminder is a notice, on an opening of home at most once a day', (
       tester,
     ) async {
       final h = _Harness(transactions: _backlog());
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
-      expect(find.text('Back up your recovery phrase.'), findsOneWidget);
-      expect(find.text('Back up'), findsOneWidget);
+      expect(find.text('Phrase not backed up'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(noticeKey), matching: find.text('Back up')), findsOneWidget);
+      expect(h.store.values['wallet.mainnet.backupNoticeAt'], '${_now.millisecondsSinceEpoch}');
+      // The history reminder waits until the phrase is written down.
+      expect(find.textContaining('not in your exported wallet data'), findsNothing);
 
-      await _tap(tester, find.byTooltip('Dismiss'));
-      expect(find.text('Back up your recovery phrase.'), findsNothing);
-      expect(h.store.values['wallet.mainnet.backupCardDismissed'], '1');
-      // The history reminder may show now that the phrase card is gone.
-      expect(find.textContaining('not in your exported wallet data'), findsOneWidget);
-
-      // Still closed the next time home opens.
+      // Not on the next opening the same day.
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
-      expect(find.text('Back up your recovery phrase.'), findsNothing);
+      expect(find.text('Phrase not backed up'), findsNothing);
+
+      // A day later it comes back.
+      h.store.values['wallet.mainnet.backupNoticeAt'] = '${_now.subtract(const Duration(days: 1)).millisecondsSinceEpoch}';
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester);
+      expect(find.text('Phrase not backed up'), findsOneWidget);
     });
 
-    testWidgets('deleting the wallet forgets the closed phrase card', (
+    testWidgets('deleting the wallet forgets the phrase reminder', (
       tester,
     ) async {
       final store = MemorySecretStore()
-        ..values['wallet.mainnet.backupCardDismissed'] = '1';
+        ..values['wallet.mainnet.backupCardDismissed'] = '1'
+        ..values['wallet.mainnet.backupNoticeAt'] = '1';
       await WalletVault(
         store: store,
         biometrics: MemoryBiometricStore(),
         service: FakeWalletService(),
       ).forget(Chain.mainnet);
       expect(store.values['wallet.mainnet.backupCardDismissed'], isNull);
+      expect(store.values['wallet.mainnet.backupNoticeAt'], isNull);
     });
   });
 
@@ -1987,6 +2086,7 @@ void main() {
       final h = _Harness(transactions: const []);
       await h.pump(tester);
       expect(find.text('No payments yet'), findsOneWidget);
+      expect(find.text('Recent activity'), findsNothing);
       expect(find.textContaining('while this app is open'), findsNothing);
       expect(find.text('See all'), findsNothing);
       expect(find.text('Show my address'), findsNothing);
@@ -2045,8 +2145,8 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:in'));
       await _tap(tester, find.byKey(txDetailsCancelReceiveKey));
       expect(find.text('Cancel this payment?'), findsOneWidget);
-      expect(find.textContaining('may already have posted'), findsOneWidget);
-      expect(find.textContaining('a later post still arrives'), findsOneWidget);
+      expect(find.textContaining('Nothing has arrived yet'), findsOneWidget);
+      expect(find.textContaining('shows as received'), findsOneWidget);
       await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').last);
       expect(h.session.cancelledTxIds, [7]);
     });
@@ -2055,7 +2155,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
       await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').first);
-      expect(find.textContaining('Cancelling frees your coins'), findsOneWidget);
+      expect(find.textContaining('cancelling is free and certain'), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
       expect(find.textContaining('rescan'), findsNothing);
     });
 
@@ -2115,10 +2215,10 @@ void main() {
     testWidgets('cancelled rows show no fiat value', (tester) async {
       final h = _Harness(price: 0.5);
       await h.pump(tester, const HistoryScreen());
-      // The cancelled 1 EPIC send would be 0.50 USD.
-      expect(find.text('-1.0000 EPIC'), findsOneWidget);
-      expect(find.text('≈ 0.50 USD'), findsNothing);
-      expect(find.text('≈ 1.00 USD'), findsOneWidget);
+      // The cancelled 1\u00a0EPIC send would be 0.50\u00a0USD.
+      expect(find.text('\u22121.0\u00a0EPIC'), findsOneWidget);
+      expect(find.text('≈\u00a00.50\u00a0USD'), findsNothing);
+      expect(find.text('≈\u00a01.00\u00a0USD'), findsOneWidget);
       // Cancelled is said by the chip, not the title.
       expect(find.text('Outgoing payment'), findsOneWidget);
     });
@@ -2213,7 +2313,7 @@ void main() {
         await _tap(tester, find.byKey(const ValueKey('tx-s:send-bob')));
         expect(find.text('Outgoing payment'), findsOneWidget);
         expect(find.textContaining('esBobA…'), findsNothing);
-        expect(find.text(_bob), findsOneWidget);
+        expect(find.text(_bob.split('@').first), findsOneWidget);
         expect(find.byTooltip('Copy address'), findsOneWidget);
       },
     );
@@ -2309,7 +2409,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       expect(
-        find.text('2.0000 EPIC stays locked until the recipient’s wallet answers.'),
+        find.text('2.0\u00a0EPIC stays locked until the recipient’s wallet answers.'),
         findsOneWidget,
       );
       expect(find.textContaining('on its way'), findsNothing);
@@ -2361,19 +2461,18 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:refused'));
       final release = find.widgetWithText(OutlinedButton, 'Release coins');
       await _tap(tester, release);
-      expect(
-        find.text(
-          'Use this only if the payment will never confirm. If it still does, '
-          'the balance may be wrong until you recheck it (Recheck balance).',
-        ),
-        findsOneWidget,
-      );
+      // One calm sentence, the two-line comparison, the choices named by outcome.
+      expect(find.text('This payment did not go through, but it still could later.'), findsOneWidget);
+      expect(find.text('Move coins back: certain, for the network fee.'), findsOneWidget);
+      expect(find.textContaining('Unlock coins: free'), findsOneWidget);
+      expect(find.textContaining('Move coins back'), findsNWidgets(2));
+      expect(find.text('Unlock coins, leave payment open'), findsOneWidget);
       await _tap(tester, find.text('Keep waiting'));
       expect(h.session.releasedKeys, isEmpty);
       await _tap(tester, release);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Release coins'));
+      await _tap(tester, find.byKey(cancelForSureKey));
       expect(h.session.releasedKeys, ['s:refused']);
-      expect(find.text('Funds released'), findsOneWidget);
+      expect(find.textContaining('Coins released'), findsOneWidget);
     });
 
     testWidgets('no release button unless the core allows it', (tester) async {
@@ -2412,7 +2511,7 @@ void main() {
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
       expect(find.byType(TxTile), findsOneWidget);
-      expect(find.text('+1,501.0000 EPIC'), findsOneWidget);
+      expect(find.text('+1,501.0\u00a0EPIC'), findsOneWidget);
     });
 
     testWidgets('2,000 payments: home shows five', (tester) async {
@@ -2448,7 +2547,7 @@ void main() {
           status: 'Received',
           hidden: false,
         ),
-        'Received 10.0000 EPIC from Alice, received, Today, 10:01',
+        'Received 10.0\u00a0EPIC from Alice, received, Today, 10:01',
       );
       expect(
         txSpokenLabel(
@@ -2475,7 +2574,7 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(const ValueKey('tx-s:send-bob'))),
         matchesSemantics(
-          label: 'Sending 2.0000 EPIC to Bob, waiting for recipient, Today, 09:00',
+          label: 'Sending 2.0\u00a0EPIC to Bob, waiting for recipient, 09:00',
           isButton: true,
           hasTapAction: true,
           hasLongPressAction: true,
@@ -2484,7 +2583,7 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(const ValueKey('tx-s:from-alice'))),
         matchesSemantics(
-          label: 'Received 5.0000 EPIC, received, Yesterday, 18:00',
+          label: 'Received 5.0\u00a0EPIC, received, Yesterday, 18:00',
           isButton: true,
           hasTapAction: true,
           hasLongPressAction: true,
@@ -2517,7 +2616,7 @@ void main() {
           hasLongPressAction: true,
         ),
       );
-      expect(find.bySemanticsLabel(RegExp('5 EPIC')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('5\u00a0EPIC')), findsNothing);
       handle.dispose();
     });
 
@@ -2580,8 +2679,7 @@ void main() {
       expect(
         txExplanation(englishStrings, cancelledSend(), _tip),
         'Cancelled. Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting; it '
-        'can no longer complete.',
+        'recipient already got it, their wallet may still show it as waiting.',
       );
     });
 
@@ -2619,7 +2717,7 @@ void main() {
             ),
             cancelledSend(cutoff: _tip),
           ),
-          'A payment failed. Open Activity to see it.',
+          'A payment failed.',
         );
       },
     );
@@ -2666,15 +2764,13 @@ void main() {
       expect(
         say(cancelled(CancelReason.user)),
         'Cancelled. Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting; it '
-        'can no longer complete.',
+        'recipient already got it, their wallet may still show it as waiting.',
       );
       // The user cancelled on day 2; from day 14 the old rule would blame the limit.
       expect(
         say(cancelled(CancelReason.user, cutoff: _tip - BigInt.one)),
         'Cancelled. Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting; it '
-        'can no longer complete.',
+        'recipient already got it, their wallet may still show it as waiting.',
       );
       // Released after a refusal, then past the limit: still a release.
       expect(
@@ -2735,12 +2831,10 @@ void main() {
       h.session.listenerEvents.add(delayed);
       await tester.pumpAndSettle();
       expect(
-        find.text(
-          'Could not reach the node. The payment will finish once it can.',
-        ),
+        find.text('Cannot reach the node. The payment waits.'),
         findsOneWidget,
       );
-      expect(find.text('A payment failed. Open Activity to see it.'), findsNothing);
+      expect(find.text('A payment failed.'), findsNothing);
       // Let the notice go, then the core retries the same payment: nothing new.
       await tester.pump(noticeDuration(NoticeLevel.warning, action: true));
       await tester.pumpAndSettle();
@@ -2970,7 +3064,7 @@ void main() {
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
-      expect(find.text('Back up your recovery phrase.'), findsOneWidget);
+      expect(find.text('Phrase not backed up'), findsOneWidget);
       expect(find.text(reminder), findsNothing);
     });
 
@@ -3356,18 +3450,18 @@ void main() {
       (tester) async {
         final h = _Harness(price: 0.5);
         await h.pump(tester);
-        // On Wallet the title is the name and there is no balance header.
+        // On Wallet there is no balance header; the bar's logo is the mark alone.
         expect(find.byKey(balanceHeaderKey), findsNothing);
-        expect(find.text('Epic Cash'), findsOneWidget);
+        expect(find.byType(BrandWordmark), findsNothing);
         for (final tab in ['Send', 'Receive']) {
           await _tab(tester, tab, settle: false);
           expect(find.byKey(balanceHeaderKey), findsOneWidget, reason: tab);
-          expect(find.text('Epic Cash'), findsOneWidget, reason: tab);
-          expect(_titleText(tester), '12.5000 EPIC', reason: tab);
-          // 2 EPIC are locked: the line under the figure says so, as a token.
+          expect(find.byType(BrandWordmark), findsNothing, reason: tab);
+          expect(_titleText(tester), '12.5 EPIC', reason: tab);
+          // 2\u00a0EPIC are locked: the line under the figure says so, as a token.
           final pending = find.byKey(titlePendingKey);
           expect(
-            find.descendant(of: pending, matching: find.text('2.0000')),
+            find.descendant(of: pending, matching: find.text('2.0')),
             findsOneWidget,
             reason: tab,
           );
@@ -3405,7 +3499,7 @@ void main() {
         await tester.pump(autoRefreshInterval);
         await tester.pumpAndSettle();
         expect(find.byKey(titlePendingKey), findsNothing);
-        expect(_titleText(tester), '12.5000 EPIC');
+        expect(_titleText(tester), '12.5 EPIC');
         // Hidden: the title hides the figure too.
         await _tab(tester, 'Wallet');
         await _tap(tester, find.byTooltip('Hide amounts'));
@@ -3476,7 +3570,7 @@ void main() {
       expect(style.fontFamily, montserrat);
       expect(style.fontWeight, FontWeight.w600);
       expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
-      expect(_figure(tester), '12.5000');
+      expect(_figure(tester), '12.5');
       // EPIC small and gold at the figure's top right.
       final unitText = tester.widget<Text>(find.byKey(balanceUnitKey));
       final tokens = protocolLight;
@@ -3502,41 +3596,37 @@ void main() {
         ),
         findsNothing,
       );
-      // Centred as a unit: the figure and its EPIC, in the area's middle.
-      expect(
-        figure.expandToInclude(unit).center.dx,
-        closeTo(area.center.dx, 1),
-      );
+      // The figure itself in the area's middle, its EPIC beside it.
+      expect(figure.center.dx, closeTo(area.center.dx, 1));
       expect(find.text('Spendable'), findsNothing);
       expect(find.textContaining('not spendable yet'), findsNothing);
       expect(find.byKey(walletStatusesKey), findsOneWidget);
       expect(find.byType(BalanceHelp), findsNothing);
       // The fiat value in mono under the figure, then the eye.
-      expect(find.text('≈ 6.25 USD'), findsOneWidget);
+      expect(find.text('≈\u00a06.25\u00a0USD'), findsOneWidget);
       expect(
-        tester.widget<Text>(find.text('≈ 6.25 USD')).style!.fontFamily,
+        tester.widget<Text>(find.text('≈\u00a06.25\u00a0USD')).style!.fontFamily,
         jetBrainsMono,
       );
       expect(fiat.top, greaterThanOrEqualTo(figure.bottom));
       final eye = tester.getRect(find.byTooltip('Hide amounts'));
       expect(eye.left, greaterThanOrEqualTo(fiat.right));
       expect(eye.center.dy, closeTo(fiat.center.dy, 1));
-      // The locked 2 EPIC is a tile under that row, not a line.
-      expect(find.byKey(pendingLineKey), findsNothing);
+      // The locked 2\u00a0EPIC is a tile under that row.
       final tile = find.byKey(balanceTileKey(BalanceKind.locked));
       expect(tile, findsOneWidget);
       expect(tester.getRect(tile).top, greaterThanOrEqualTo(eye.bottom));
       expect(_inTile(BalanceKind.locked, 'Locked in sends'), findsOneWidget);
-      expect(_inTile(BalanceKind.locked, '2.0000'), findsOneWidget);
+      expect(_inTile(BalanceKind.locked, '2.0'), findsOneWidget);
       expect(
         tester.getSemantics(tile),
         matchesSemantics(
-          label: 'Locked in sends: 2.0000',
+          label: 'Locked in sends: 2.0',
           isButton: true,
           hasTapAction: true,
         ),
       );
-      expect(find.bySemanticsLabel('Spendable: 12.50000000 EPIC'), findsOneWidget);
+      expect(find.bySemanticsLabel('Spendable: 12.5\u00a0EPIC'), findsOneWidget);
       handle.dispose();
     });
 
@@ -3552,7 +3642,7 @@ void main() {
         expect(
           tester.getSemantics(find.byKey(balanceTileKey(BalanceKind.locked))),
           matchesSemantics(
-            label: 'Locked in sends: 2.0000',
+            label: 'Locked in sends: 2.0',
             isButton: true,
             hasTapAction: true,
           ),
@@ -3583,10 +3673,11 @@ void main() {
       await _reload(tester);
       // One tile per balance that is not zero, in a fixed order, Total last.
       const order = [
-        (BalanceKind.confirming, 'Confirming', '2.0000'),
-        (BalanceKind.waitingSender, 'Waiting for sender', '0.5000'),
-        (BalanceKind.locked, 'Locked in sends', '5.0000'),
-        (BalanceKind.total, 'Total', '26.7500'),
+        (BalanceKind.confirming, 'Confirming', '2.0'),
+        (BalanceKind.immature, 'Mining rewards', '16.0'),
+        (BalanceKind.waitingSender, 'Waiting for sender', '0.5'),
+        (BalanceKind.locked, 'Locked in sends', '5.0'),
+        (BalanceKind.total, 'Total', '26.75'),
       ];
       // A grid, nothing scrolls sideways: every tile is on screen, in reading order (top
       // to bottom, then left to right), inside the row's bounds.
@@ -3618,16 +3709,16 @@ void main() {
         final (t1, l1) = places[i];
         expect(t1 > t0 || (t1 == t0 && l1 > l0), isTrue, reason: 'tile $i');
       }
-      // Two columns at phone width: four tiles make a 2 × 2 grid, Total last.
+      // Two columns at phone width, Total last: the odd tile out takes its own row.
       expect(places.where((p) => p.$1 == places.first.$1).length, 2);
       expect(
         tester.getRect(find.byKey(balanceTileKey(BalanceKind.total))).width,
-        closeTo((grid.width - BalanceTiles.gap) / 2, 0.5),
+        closeTo(grid.width, 0.5),
       );
       // Only what is pending.
       h.session.summaryValue = _balances(spendable: 1, confirming: 2);
       await _reload(tester);
-      expect(_inTile(BalanceKind.confirming, '2.0000'), findsOneWidget);
+      expect(_inTile(BalanceKind.confirming, '2.0'), findsOneWidget);
       expect(find.byKey(balanceTileKey(BalanceKind.locked)), findsNothing);
       // Everything confirmed, then a wallet without payments.
       final tokens = protocolLight;
@@ -3652,7 +3743,7 @@ void main() {
       await _reload(tester);
       await _tap(tester, find.byTooltip('Hide amounts'));
       expect(_inTile(BalanceKind.confirming, hiddenAmount), findsOneWidget);
-      expect(_inTile(BalanceKind.confirming, '2.0000'), findsNothing);
+      expect(_inTile(BalanceKind.confirming, '2.0'), findsNothing);
       handle.dispose();
     });
 
@@ -3693,7 +3784,7 @@ void main() {
               immature: 16,
             ),
           );
-          // A payment lands: 2 EPIC confirmed, while the sweep runs.
+          // A payment lands: 2\u00a0EPIC confirmed, while the sweep runs.
           h.session.summaryValue = _balances(
             spendable: 5.25,
             waiting: 0.5,
@@ -3830,10 +3921,7 @@ void main() {
               );
               expect(tester.getRect(body).top, header.bottom, reason: tab);
               // The figure keeps its size and ends before the status icons beside it.
-              expect(
-                tester.getRect(find.byKey(titleFigureKey)).right,
-                lessThanOrEqualTo(tester.getRect(find.byKey(barNodeIconKey)).left + 0.5),
-              );
+              _expectFigureClear(tester);
             }
           },
         );
@@ -3856,11 +3944,16 @@ void main() {
         ]) {
           h.session.summaryValue = summary;
           await _reload(tester);
-          // The figure and its EPIC as one unit.
-          final figure = tester
-              .getRect(find.byKey(balanceFigureKey))
-              .expandToInclude(tester.getRect(find.byKey(balanceUnitKey)));
-          expect(figure.center.dx, closeTo(centre, 1), reason: name);
+          // The figure itself, its EPIC beside it; a figure too wide to balance its unit on
+          // the other side (the test font's full-em glyphs, at 320 dp) centres with its EPIC
+          // as one. The wide test above holds the figure alone to the middle.
+          final figure = tester.getRect(find.byKey(balanceFigureKey));
+          final both = figure.expandToInclude(tester.getRect(find.byKey(balanceUnitKey)));
+          expect(
+            (figure.center.dx - centre).abs() <= 1 || (both.center.dx - centre).abs() <= 1,
+            isTrue,
+            reason: '$name: figure ${figure.center.dx}, with EPIC ${both.center.dx}',
+          );
           // The row: the status icons at the start, the fiat value and the eye at the end,
           // the eye's glyph on the 18 dp gutter (its 48 dp target reaches 15 dp past it).
           final fiat = tester.getRect(find.byKey(fiatValueKey));
@@ -3943,7 +4036,7 @@ void main() {
             }
             await _frames(tester, 15);
           }
-          // The confirming 2 EPIC lands.
+          // The confirming 2\u00a0EPIC lands.
           h.session.summaryValue = _balances(spendable: 15, waiting: 1);
           await tester.pump(autoRefreshInterval);
           await tester.pump();
@@ -4162,7 +4255,7 @@ void main() {
           );
         }
         await _tab(tester, 'Wallet', settle: false);
-        expect(find.text('Epic Cash'), findsOneWidget);
+        expect(find.byType(BrandWordmark), findsNothing);
         expect(_statusTip(tester, nodeStatusKey), isNot(contains('Mainnet')));
         expect(
           _statusTip(tester, nodeStatusKey).split('\n').first,
@@ -4192,19 +4285,8 @@ void main() {
           );
         }
         await _tab(tester, 'Wallet', settle: false);
-        expect(find.text('Epic Cash'), findsOneWidget);
-        // The title is not cut.
-        expect(
-          tester
-              .renderObject<RenderParagraph>(
-                find.descendant(
-                  of: find.text('Epic Cash'),
-                  matching: find.byType(RichText),
-                ),
-              )
-              .didExceedMaxLines,
-          isFalse,
-        );
+        // The bar's logo is the mark alone, no text.
+        expect(find.byType(BrandWordmark), findsNothing);
         final tip = _statusTip(tester, nodeStatusKey).split('\n');
         expect(tip.first, 'Floonet, test coins');
         expect(tip[1], 'Up to date.');
@@ -4238,9 +4320,9 @@ void main() {
       ).toPlainText();
       expect(
         tip,
-        'Total: 14.50000000 EPIC\nEverything in this wallet, spendable or not.\n\n'
-        'Spendable: 12.50000000 EPIC\n\n'
-        'Locked by a payment in progress: 2.00000000 EPIC\n'
+        'Total: 14.5\u00a0EPIC\nEverything in this wallet, spendable or not.\n\n'
+        'Spendable: 12.5\u00a0EPIC\n\n'
+        'Locked by a payment in progress: 2.0\u00a0EPIC\n'
         'Held for a payment you started; the change comes back when it '
         'completes.',
       );
@@ -4286,7 +4368,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byKey(receiveTabsKey),
-          matching: find.text('Epicbox'),
+          matching: find.byTooltip('Epicbox'),
         ),
       );
       await tester.pumpAndSettle();
@@ -4327,7 +4409,8 @@ void main() {
         expect(_toField(tester), carol);
 
         // The same from the payment file screens.
-        await _tap(tester, find.text('Direct · File').last);
+        await _tap(tester, find.byKey(sendRecipientClearKey));
+        await _tap(tester, find.text('Pay with a file'));
         await tester.enterText(
           find.widgetWithText(TextField, 'Amount (EPIC)'),
           '1',
@@ -4379,16 +4462,16 @@ void main() {
           const ListenerEvent(
             kind: ListenerEventKind.finalized,
             slateId: 'send-1',
-            message: 'Sent 1.0000 EPIC, posted to the node',
+            message: 'Sent 1.0\u00a0EPIC, posted to the node',
           ),
         );
         await tester.pumpAndSettle();
         expect(find.text('Waiting for their wallet'), findsNothing);
-        expect(find.text('Their wallet signed'), findsOneWidget);
+        expect(find.text('Recipient signed'), findsOneWidget);
         expect(find.text('Posted to the network'), findsOneWidget);
-        expect(find.textContaining('Confirming 0/'), findsOneWidget);
+        expect(find.textContaining('Confirming'), findsWidgets);
         // The tracker says it; a notice would say it twice.
-        expect(find.textContaining('finished. Waiting for'), findsNothing);
+        expect(find.textContaining('finished. Confirming'), findsNothing);
       },
     );
 
@@ -4460,7 +4543,11 @@ void main() {
       // Epic's supply approaches 21 million; a wallet must still show more.
       '20999999.99999999',
       '99999999.99999999',
-    ].map(parseEpic).toList();
+      // Above the 21 million a typed amount may be, so not through parseEpic.
+    ].map((t) {
+      final parts = '$t.'.split('.');
+      return BigInt.parse('${parts[0]}${parts[1].padRight(8, '0')}');
+    }).toList();
 
     WalletSummary summaryOf(BigInt spendable) => WalletSummary(
       lastConfirmedHeight: _tip,
@@ -4530,19 +4617,11 @@ void main() {
                     expect(find.byKey(fiatValueKey), findsNothing);
                   }
                 } else {
-                  // The header: the figure and its unit at a fixed size, before the icons.
+                  // The header: the figure and its unit, clear of the icons.
                   expect(_titleText(tester), '$shown EPIC', reason: why);
-                  final title = tester.getRect(find.byKey(titleFigureKey));
-                  expect(
-                    title.right,
-                    lessThanOrEqualTo(tester.getRect(find.byKey(barNodeIconKey)).left + 0.5),
-                    reason: why,
-                  );
-                  expect(
-                    tester.widget<Text>(find.byKey(titleFigureKey)).style?.fontSize,
-                    titleFigureSize,
-                    reason: why,
-                  );
+                  _expectFigureClear(tester, why: why);
+                  final size = (tester.widget<Text>(find.byKey(titleFigureKey)).textSpan! as TextSpan).style?.fontSize;
+                  expect(size, inInclusiveRange(titleFigureFloor, titleFigureSize), reason: why);
                 }
               }
               await _tab(tester, 'Wallet');
@@ -4556,10 +4635,8 @@ void main() {
   // Tester report 26.10.21: Send keeps its draft across tabs, and a filled recipient always
   // has × to empty it, with the method it moved back where Send starts (the owner).
   group('Send recipient Clear', () {
-    TransferMethod method(WidgetTester tester) => tester
-        .widget<SegmentedButton<TransferMethod>>(find.byKey(sendMethodsKey))
-        .selected
-        .single;
+    // The method line under the To field names the way the address takes (the field picks it).
+    Finder methodLine(String name) => find.descendant(of: find.byType(SendView), matching: find.text(name));
     Finder continueButton() => find.widgetWithText(FilledButton, 'Continue');
     bool canContinue(WidgetTester tester) =>
         tester.widget<FilledButton>(continueButton()).onPressed != null;
@@ -4575,7 +4652,8 @@ void main() {
       expect(find.byTooltip('Clear recipient'), findsOneWidget);
       await _tap(tester, find.byKey(sendRecipientClearKey));
       expect(_toField(tester), isEmpty);
-      expect(method(tester), TransferMethod.epicbox, reason: 'the method Send starts on');
+      expect(methodLine('Epicbox'), findsNothing, reason: 'no address, no method line');
+      expect(methodLine('Link · HTTP'), findsNothing);
       expect(canContinue(tester), isFalse);
       expect(find.byKey(sendRecipientClearKey), findsNothing);
     }
@@ -4589,10 +4667,10 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'To'), link);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
-      expect(method(tester), TransferMethod.direct, reason: 'the address moved the method');
+      expect(methodLine('Link · HTTP'), findsOneWidget, reason: 'the address picked the method');
       await leaveAndBack(tester);
       expect(_toField(tester), link);
-      expect(method(tester), TransferMethod.direct);
+      expect(methodLine('Link · HTTP'), findsOneWidget);
       await clear(tester);
     });
 
@@ -4612,11 +4690,13 @@ void main() {
       expect(canContinue(tester), isTrue);
       await clear(tester);
 
-      await _tap(tester, find.byTooltip('Choose a contact'));
+      await _tap(tester, find.text('Contacts'));
       await _tap(tester, find.text('Carol'));
-      expect(_toField(tester), carol);
+      // A picked contact shows as a chip in place of the field.
+      expect(find.byKey(sendRecipientClearKey), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'To'), findsNothing);
       await leaveAndBack(tester);
-      expect(_toField(tester), carol);
+      expect(find.byKey(sendRecipientClearKey), findsOneWidget);
       await clear(tester);
     });
   });

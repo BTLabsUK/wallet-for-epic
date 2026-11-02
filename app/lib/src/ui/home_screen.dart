@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../demo.dart';
+import '../recent_activity.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../btlabs_onions.dart';
@@ -23,9 +24,10 @@ import '../wallet_service.dart';
 import '../watch_mode.dart';
 import 'backup_screen.dart';
 import 'common.dart';
+import 'last_session_offer.dart';
 import 'contacts_screen.dart';
 import 'demo_guide.dart';
-import 'demo_screens.dart' show DemoCountdown, TestCoinsButton;
+import 'demo_screens.dart' show TestCoinsButton;
 import 'help_screen.dart';
 import 'history_screen.dart';
 import 'home_parts.dart';
@@ -37,19 +39,27 @@ import 'restore_card.dart';
 import 'restore_screen.dart' show ScanProgressView;
 import 'scan_route.dart';
 import '../devices/phone_devices.dart' show DeviceLifecycle, watchHistory;
-import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
-import 'send_screen.dart' show SendView, trackedSendProvider;
+import 'scan_screen.dart' show ScanCode, offersQrScan, qrScannerProvider;
+import 'send_screen.dart' show SendBack, SendView, trackedSendProvider;
 import 'shell_header.dart';
 import 'settings_history.dart' show exportHistoryBackup;
 import 'settings_screen.dart';
 import 'slate_file_screen.dart';
 import 'status.dart';
 import 'theme/brand.dart';
+import 'theme/lattice.dart';
+import 'theme/tokens.dart' show WalletTokensOf;
 import 'theme/protocol.dart';
-import 'theme/tokens.dart';
 import 'tour/phone_tour.dart';
+import 'levels/relay_down.dart' show RelayDownNotices;
+import 'levels/shell_pairing.dart' show offerPairRequest;
+import 'levels/shell_status.dart' show ShellStatusIcons, shellStatusesShown;
+import '../levels/level_features.dart' show BalancePresentation, LevelWording;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
 import 'tx_details_screen.dart';
+import 'levels/quiet_invoices.dart';
 import '../settings_file/host_settings.dart' show appConfig;
+import 'invite_link_gate.dart';
 
 /// How often home refreshes against the node while it is on screen and the app is in front.
 Duration get autoRefreshInterval => appConfig.nodeRefresh;
@@ -60,9 +70,6 @@ Duration get autoRefreshInterval => appConfig.nodeRefresh;
 /// While a payment can move with the next block it asks more often (watch mode,
 /// watch_mode.dart).
 Duration get tipCheckInterval => appConfig.nodeTipCheck;
-
-/// Transactions shown under "Recent activity".
-const int recentActivityCount = 5;
 
 /// The space between the cards of the Wallet tab (tiles, status, destinations, reminders).
 const double homeCardGap = 12;
@@ -226,11 +233,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: _autoRefresh,
+    onResume: _resumed,
+    onPause: _paused,
   );
   Timer? _timer;
-  Timer? _tipTimer;
   bool _tipBusy = false;
+
+  /// In the background: the tip timer stays off until the app is back.
+  bool _away = false;
   final TipPacer _tipPace = TipPacer(normal: tipCheckInterval);
 
   /// Payments whose "could not reach the node" notice was already shown.
@@ -242,6 +252,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Bumped when a payment is done, so the Send tab starts a fresh form.
   int _sendForm = 0;
+  final _sendBack = SendBack();
 
   /// The page position as [headerOpenness] reads it: 1 on Wallet, 0 on Send and Receive. A tap
   /// from Send to Receive stays at 0, rather than opening and closing on the way.
@@ -259,8 +270,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     _lifecycle;
-    _timer = Timer.periodic(autoRefreshInterval, (_) => _autoRefresh());
-    _tipTimer = Timer.periodic(_tipPace.step, (_) => _tipTick());
+    _startRefreshTimer();
+    _armTip();
+    // Each list read can change the pace: a new payment, a step, a block.
+    ref.listenManual(homeProvider, (_, next) {
+      final data = next.value;
+      if (data == null || !mounted) return;
+      ref.read(blockWatchProvider).saw(data.transactions, data.summary.lastConfirmedHeight, now: ref.read(clockProvider)());
+      _armTip();
+    }, fireImmediately: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Home opens at start and on every unlock: each is an opening. A resume that needs no
       // unlock checks from `WalletApp`.
@@ -270,13 +288,64 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
       _openIncoming();
       _openLink();
+      // After unlock, once: the last session froze or crashed, its log can be sent.
+      unawaited(offerLastSessionReport(context, ref));
+      unawaited(_offerBackup());
     });
+    // The welcome tour goes first: the reminder waits until it closes.
+    ref.listenManual<bool>(phoneTourProvider.select((s) => s.open), (was, open) {
+      if (was == true && !open) unawaited(_offerBackup());
+    });
+  }
+
+  /// This opening's recovery phrase reminder was handled (shown, or not due).
+  bool _backupAsked = false;
+
+  /// Item 16: the recovery phrase reminder is a notice, not a card. It comes on an opening of
+  /// home while the phrase is not written down, at most once per [backupNoticeEvery]; Settings ›
+  /// Security keeps its warning mark meanwhile.
+  Future<void> _offerBackup() async {
+    if (_backupAsked || !mounted || ref.read(demoModeProvider)) return;
+    if (ref.read(phoneTourProvider).open) return;
+    final config = ref.read(walletConfigProvider);
+    if (config == null) return;
+    _backupAsked = true;
+    final bool backedUp;
+    try {
+      backedUp = await ref.read(backedUpProvider.future);
+    } on Object {
+      return;
+    }
+    if (backedUp || !mounted) return;
+    final store = ref.read(secretStoreProvider);
+    final now = ref.read(clockProvider)();
+    final last = DateTime.fromMillisecondsSinceEpoch(
+      int.tryParse(await store.read(backupNoticeKey(config.chain)) ?? '') ?? 0,
+    );
+    if (!mounted || now.difference(last) < backupNoticeEvery) return;
+    // Never over another notice (a payment, the records' copy): this opening goes without it.
+    if (ref.read(noticeProvider) != null) return;
+    await store.write(backupNoticeKey(config.chain), '${now.millisecondsSinceEpoch}');
+    if (!mounted || ref.read(noticeProvider) != null) return;
+    final l = context.l10n;
+    ref
+        .read(noticeProvider.notifier)
+        .show(
+          l.homeBackupCardText,
+          // Info, so a payment's notice that comes next takes its place at once.
+          level: NoticeLevel.info,
+          tag: backupNoticeTag,
+          action: NoticeAction(l.homeBackupCardButton, () {
+            // The notice outlives home: a lock replaces it with the unlock screen.
+            if (mounted) unawaited(_backup());
+          }),
+        );
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _tipTimer?.cancel();
+    _tipPace.stop();
     _lifecycle.dispose();
     _pages.dispose();
     super.dispose();
@@ -301,7 +370,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (_syncing(ref.read(homeProvider)) || ref.read(scanProvider).running) {
       return;
     }
+    // The minute's timer counts from this refresh: after a block's refresh it only covers a
+    // node that is stuck or does not answer.
+    _startRefreshTimer();
     _refresh();
+  }
+
+  void _startRefreshTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(autoRefreshInterval, (_) => _autoRefresh());
+  }
+
+  void _resumed() {
+    _away = false;
+    _armTip();
+    _autoRefresh();
+  }
+
+  void _paused() {
+    _away = true;
+    _tipPace.stop(now: ref.read(clockProvider)());
   }
 
   /// How closely the list is watched now (watch_mode.dart).
@@ -317,13 +405,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _tipTick() {
-    if (!mounted) return;
+  /// Sets the tip timer for the pace now: to the next ask, or to the moment the pace can change
+  /// by time alone.
+  void _armTip() {
+    if (!mounted || _away) return;
     final data = ref.read(homeProvider).value;
-    if (data != null) {
-      ref.read(blockWatchProvider).saw(data.transactions, data.summary.lastConfirmedHeight, now: ref.read(clockProvider)());
-    }
-    if (_tipPace.tick(_pace())) _checkTip();
+    final now = ref.read(clockProvider)();
+    final change = data == null ? null : nextWatchChange(data.transactions, now: now, steps: ref.read(blockWatchProvider));
+    _tipPace.arm(_pace(), change: change, now: now, fire: _tipFired);
+  }
+
+  void _tipFired() {
+    if (!mounted) return;
+    if (_tipPace.due(_pace())) _checkTip();
+    _armTip();
   }
 
   /// Asks the node for its tip and refreshes when it is past the height home counts
@@ -344,6 +439,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final tip = await ref.refresh(nodeTipProvider.future);
       if (!mounted) return;
       final back = _tipPace.answered();
+      // A node back after failing is asked at the watch pace again, not the backed-off one.
+      _armTip();
       if (back) ref.read(stallRetryProvider).nodeBack();
       if (tip.height > shown || back) {
         _autoRefresh();
@@ -354,6 +451,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (_) {
       // The status line shows a node that does not answer; the minute's refresh still runs.
       _tipPace.failed();
+      _armTip();
     } finally {
       _tipBusy = false;
     }
@@ -367,6 +465,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _backup() async {
+    ref.read(noticeProvider.notifier).dismissTag(backupNoticeTag);
     final done = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const BackupScreen()));
     if (done == true && mounted) {
@@ -383,7 +482,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Scans a QR code and opens what it is: Send for a payment code or an address, the QR
   /// Payment reader for a QR Payment code, and a sheet for anything else.
   Future<void> _scan() async {
-    final text = await ref.read(qrScannerProvider).scan(context);
+    final text = await ref.read(qrScannerProvider).scanCode(context);
     if (text == null || !mounted) return;
     await openScannedText(
       context,
@@ -399,17 +498,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _openLink() {
     final link = ref.read(incomingLinkProvider.notifier).take();
     if (link == null || !mounted) return;
+    unawaited(_openLinkText(link.text));
+  }
+
+  Future<void> _openLinkText(String text) async {
+    // Level 1: a pairing invite is a notice with See request, not a sheet over the screen.
+    if (await offerPairRequest(context, ref, text) || !mounted) return;
     if (ModalRoute.of(context)?.isCurrent ?? true) {
-      unawaited(openScannedText(context, ref, link.text, origin: CodeOrigin.link));
+      unawaited(openScannedText(context, ref, text, origin: CodeOrigin.link));
       return;
     }
     showLinkWaiting(ref, context.l10n, () {
       if (mounted) {
         unawaited(
-          openScannedText(context, ref, link.text, origin: CodeOrigin.link),
+          openScannedText(context, ref, text, origin: CodeOrigin.link),
         );
       }
-    }, pairing: pairingLinkKind(link.text) != null);
+    }, pairing: pairingLinkKind(text) != null);
   }
 
   void _goTab(ShellTab tab) => ref.read(shellTabProvider.notifier).go(tab);
@@ -503,7 +608,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ownServer: ref.read(walletConfigProvider)?.epicboxDomain,
     );
     final key = tx?.key;
-    _showNotice(text, level: paymentNoticeLevel(event.kind), txKey: key);
+    _showNotice(
+      text,
+      level: paymentNoticeLevel(event.kind),
+      txKey: key,
+      // A failed payment the list does not name yet still has a way in: Activity.
+      activity: event.kind == ListenerEventKind.error && event.slateId != null && key == null,
+    );
   }
 
   /// The sender of an incoming payment reports it posted; the row says so already
@@ -526,23 +637,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// A notice with a way to the payment when it is known. It leaves on its own; the payment is
-  /// always one tap away in the list too.
-  void _showNotice(String text, {required NoticeLevel level, String? txKey}) {
+  /// A notice with a way to the payment when it is known, or to Activity when [activity]. It
+  /// leaves on its own; the payment is always one tap away in the list too.
+  void _showNotice(
+    String text, {
+    required NoticeLevel level,
+    String? txKey,
+    bool activity = false,
+  }) {
+    final Widget? target = txKey != null
+        ? TxDetailsScreen(txKey: txKey)
+        : activity
+        ? const HistoryScreen()
+        : null;
     ref
         .read(noticeProvider.notifier)
         .show(
           text,
           level: level,
-          action: txKey == null
+          action: target == null
               ? null
               : NoticeAction(context.l10n.homeNoticeView, () {
                   // The notice outlives home: a lock replaces it with the unlock screen.
                   if (!mounted) return;
                   Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TxDetailsScreen(txKey: txKey),
-                    ),
+                    MaterialPageRoute<void>(builder: (_) => target),
                   );
                 }),
         );
@@ -595,25 +714,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
     final tab = ref.watch(shellTabProvider);
     final l = context.l10n;
-    final demo = ref.watch(demoModeProvider);
+    final features = ref.watch(levelFeaturesProvider);
     final scan = offersQrScan(ref);
 
-    return PhoneTourAnchor(
+    // The Android back: Send takes its own steps back first, then Send and Receive go to
+    // Wallet; on Wallet the app leaves, as the system does. Screens over the shell pop first.
+    // Invites the system opened (pairing, device link) go to their feature's confirm sheet.
+    return InviteLinkGate(
+      onUnreadable: (context) => _showNotice(context.l10n.inviteLinkUnreadable, level: NoticeLevel.warning),
+      onNoHandler: (context, kind) => _showNotice(inviteNoHandlerText(context.l10n, kind), level: NoticeLevel.info),
+      child: PopScope(
+      canPop: tab == ShellTab.wallet,
+      onPopInvokedWithResult: (didPop, _) {
+        // The tour takes back for its own steps.
+        if (didPop || ref.read(phoneTourProvider).open) return;
+        if (ref.read(shellTabProvider) == ShellTab.send && _sendBack.stepBack()) return;
+        _goTab(ShellTab.wallet);
+      },
+      child: PhoneTourAnchor(
       child: _Backdrop(
       child: SlotScaffold(
         idle: const ShellEdge(),
         appBar: AppBar(
           leadingWidth: shellLeadingWidth,
-          leading: const Align(
+          leading: Align(
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(
-              padding: EdgeInsetsDirectional.only(end: 10),
-              child: EpicMark(size: 26),
+              padding: const EdgeInsetsDirectional.only(end: 10),
+              // The logo is the mark alone: it names the app to a screen reader.
+              child: Semantics(label: l.shellTitle, image: true, excludeSemantics: true, child: const EpicMark(size: 26)),
             ),
           ),
           titleSpacing: 0,
-          // The name on every tab; Send and Receive carry the balance in their header below.
-          title: ShellTitle(trailing: demo ? const DemoCountdown() : null),
+          // The mark on every tab; Send and Receive carry the balance in their header below.
+          title: const ShellTitle(),
           actions: [
             // Invoices moved to the destinations row; the entry keeps its event wiring.
             const InvoicesEntry(visible: false),
@@ -621,9 +755,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const PairingNotices(),
             // Linked devices' runs (resume, the 5 s reads while on screen); draws nothing.
             const DeviceLifecycle(child: SizedBox.shrink()),
+            // Level 1: the Epicbox relay offer as a notice; draws nothing.
+            const RelayDownNotices(),
+            // Level 1: Network and Epicbox only, in the bar; the other levels have theirs
+            // under the figure.
+            if (shellStatusesShown(features)) const ShellStatusIcons(),
             if (scan)
               IconButton(
-                tooltip: l.homeScanTooltip,
+                tooltip: l.scanQrTooltip,
                 icon: const Icon(Icons.qr_code_scanner),
                 onPressed: _scan,
               ),
@@ -668,6 +807,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SendView(
                   key: ValueKey('send-$_sendForm'),
                   onDone: _sendDone,
+                  back: _sendBack,
                 ),
               ),
             ),
@@ -677,7 +817,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     ),
-    );
+    ),
+    ));
   }
 
   /// A balance tile opens Outputs, filtered to that balance (Total: every output).
@@ -685,6 +826,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     OutputsScreen(
       filter: switch (kind) {
         BalanceKind.confirming => OutputsFilter.confirming,
+        BalanceKind.immature => OutputsFilter.immature,
         BalanceKind.waitingSender || BalanceKind.senderPosted => OutputsFilter.confirming,
         BalanceKind.locked => OutputsFilter.locked,
         BalanceKind.total || BalanceKind.calm => null,
@@ -723,9 +865,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final guide = demoGuideShown(ref);
     // The web demo shows no phrase and keeps no history files, so it has no backup cards.
     final backedUp = demo || (ref.watch(backedUpProvider).value ?? true);
-    final backupDismissed =
-        ref.watch(backupCardDismissedProvider).value ?? false;
     final transactions = watchHistory(ref, data?.transactions ?? const <TxEntry>[]);
+    // Level 1: the quiet line under the figure stands for the tiles, and View all for the
+    // destinations (Contacts is in Settings › This wallet).
+    final tiles = ref.watch(levelFeaturesProvider.select((f) => f.balanceTiles)) == BalancePresentation.tiles;
+    final plain = ref.watch(levelFeaturesProvider.select((f) => f.wording)) == LevelWording.plain;
     Widget column(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
@@ -756,17 +900,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: RefreshIndicator(
               onRefresh: _refresh,
               child: column(
-                ListView(
+                CustomScrollView(
                   // Pull to refresh works on a short list too.
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      sliver: SliverList.list(
                   children: [
                     // The desktop Overview's tiles, then its sidebar's destinations. The
                     // statuses are the icons in the balance area above; the full card is in
                     // Settings. One gap between every card on the tab, the tiles' own.
-                    BalanceTiles(onTap: _openOutputs),
-                    const SizedBox(height: homeCardGap),
-                    HomeDestinations(onOpen: _openDestination),
+                    if (tiles) ...[
+                      BalanceTiles(onTap: _openOutputs),
+                      const SizedBox(height: homeCardGap),
+                      HomeDestinations(onOpen: _openDestination),
+                    ],
                     // An unfinished restore: its own card, with the scan in it.
                     if (restoreUnfinished || importOffer)
                       const Padding(
@@ -784,45 +933,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                       ),
-                    // The recovery phrase guards the funds, so its card stays on top.
-                    if (!backedUp && !backupDismissed && config != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: homeCardGap),
-                        child: _BackupCard(
-                          onBackup: _backup,
-                          onDismiss: () => dismissBackupCard(ref, config.chain),
-                        ),
-                      ),
+                    // The recovery phrase reminder is a notice (_offerBackup), not a card.
                     if (home.hasError && !home.isLoading)
                       Padding(
                         padding: const EdgeInsets.only(top: homeCardGap),
                         child: ErrorText(describeError(l, home.error!)),
                       ),
-                    _PendingSendsCard(transactions: transactions, open: _open),
+                    // Level 1: the rows already say "Waiting for <name>"; no card about it.
+                    if (!plain)
+                      _PendingSendsCard(transactions: transactions, open: _open),
                     if (guide)
                       const Padding(
                         padding: EdgeInsets.only(top: homeCardGap),
                         child: DemoGuide(),
                       ),
-                    // It waits until the phrase card is gone, so the two backup cards never stack.
-                    if ((backedUp || backupDismissed) &&
-                        config != null &&
-                        !demo)
+                    // It waits until the phrase is written down: that backup comes first.
+                    if (backedUp && config != null && !demo)
                       _HistoryBackupCard(
                         chain: config.chain,
                         transactions: transactions,
                       ),
                     const SizedBox(height: 16),
 
-                    ProtocolSectionHead(
-                      l.homeRecentActivity,
-                      trailing: transactions.isEmpty
-                          ? null
-                          : TextButton(
-                              onPressed: () => _open(const HistoryScreen()),
-                              child: Text(l.homeViewAll(transactions.length)),
-                            ),
-                    ),
+                    // No title over the empty state: it comes back with the first payment.
+                    if (data == null || transactions.isNotEmpty)
+                      ProtocolSectionHead(
+                        l.homeRecentActivity,
+                        trailing: !showViewAll(transactions.length)
+                            ? null
+                            : TextButton(
+                                onPressed: () => _open(const HistoryScreen()),
+                                child: Text(l.homeViewAll(transactions.length)),
+                              ),
+                      ),
                     if (data != null && transactions.isEmpty)
                       EmptyState(
                         icon: const Icon(Icons.south_west),
@@ -833,15 +976,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ? const TestCoinsButton()
                             : demo
                             ? null
-                            : FilledButton.tonal(
+                            // The one primary on an empty Home, as the desktop's.
+                            : FilledButton(
                                 onPressed: () => _goTab(ShellTab.receive),
-                                child: Text(l.homeReceiveButton),
+                                child: Text(l.homeReceiveEpicButton),
                               ),
                       ),
+                    // Level 1: an invoice waiting is a row here, not a notice.
+                    const QuietInvoiceRows(),
                     for (final tx in pendingFirst(
                       transactions,
                     ).take(recentActivityCount))
                       TxTile(tx: tx),
+                  ],
+                      ),
+                    ),
+                    // The BT Labs lattice in the room a short list leaves, fading as rows come.
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: BrandLattice(
+                        color: context.tokens.text,
+                        strength: latticeStrength(data == null ? null : transactions.length),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1042,94 +1199,36 @@ class _HistoryBackupCard extends ConsumerWidget {
         : l.homeHistoryChangedSinceBackup(count);
     return Padding(
       padding: const EdgeInsets.only(top: homeCardGap),
-      child: EdgeCard(
-        edge: context.tokens.warn,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(text),
-              Wrap(
-                alignment: WrapAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => ref
-                        .read(appSettingsProvider.notifier)
-                        .dismissHistoryReminder(chain, now),
-                    child: Text(l.homeHistoryReminderNotNow),
-                  ),
-                  TextButton(
-                    onPressed: () => exportHistoryBackup(context, ref),
-                    child: Text(l.homeHistoryExportButton),
-                  ),
-                ],
-              ),
-            ],
+      child: InlineNotice(
+        level: NoticeLevel.warning,
+        text: text,
+        actions: [
+          TextButton(
+            onPressed: () => ref
+                .read(appSettingsProvider.notifier)
+                .dismissHistoryReminder(chain, now),
+            child: Text(l.homeHistoryReminderNotNow),
           ),
-        ),
+          TextButton(
+            onPressed: () => exportHistoryBackup(context, ref),
+            child: Text(l.homeHistoryExportButton),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Whether the recovery phrase card was closed on the open wallet. Stored beside the vault's
-/// entries for the chain (`wallet.<chain>.*`), so deleting the wallet forgets it too.
-final backupCardDismissedProvider = FutureProvider.autoDispose<bool>((
-  ref,
-) async {
-  final config = ref.watch(walletConfigProvider);
-  if (config == null) return false;
-  return await ref
-          .watch(secretStoreProvider)
-          .read(_backupCardKey(config.chain)) ==
-      '1';
-});
+/// The recovery phrase reminder comes back on a later opening of home, at most this often.
+const Duration backupNoticeEvery = Duration(days: 1);
 
-String _backupCardKey(Chain chain) =>
-    'wallet.${chain.name}.backupCardDismissed';
+/// The tag of the recovery phrase reminder's notice.
+const String backupNoticeTag = 'backup-phrase';
 
-/// Hides the recovery phrase card on [chain]'s wallet for good.
-Future<void> dismissBackupCard(WidgetRef ref, Chain chain) async {
-  await ref.read(secretStoreProvider).write(_backupCardKey(chain), '1');
-  ref.invalidate(backupCardDismissedProvider);
-}
-
-/// Asks the user to write the recovery phrase down, until they have or close it.
-class _BackupCard extends StatelessWidget {
-  const _BackupCard({required this.onBackup, required this.onDismiss});
-
-  final VoidCallback onBackup;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final l = context.l10n;
-    return EdgeCard(
-      edge: t.warn,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 14),
-        child: Row(
-          children: [
-            Icon(Icons.key_outlined, color: t.accentText),
-            const SizedBox(width: 12),
-            Expanded(child: Text(l.homeBackupCardText)),
-            TextButton(
-              onPressed: onBackup,
-              child: Text(l.homeBackupCardButton),
-            ),
-            IconButton(
-              tooltip: l.homeBackupCardDismiss,
-              icon: const Icon(Icons.close),
-              onPressed: onDismiss,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// When the recovery phrase reminder last showed on [chain]'s wallet (milliseconds since the
+/// epoch). Stored beside the vault's entries for the chain (`wallet.<chain>.*`), so deleting the
+/// wallet forgets it too.
+String backupNoticeKey(Chain chain) => 'wallet.${chain.name}.backupNoticeAt';
 
 /// Sends the recipient has not answered yet, with what that means.
 class _PendingSendsCard extends ConsumerWidget {
@@ -1161,25 +1260,12 @@ class _PendingSendsCard extends ConsumerWidget {
     final count = waiting.length;
     return Padding(
       padding: const EdgeInsets.only(top: homeCardGap),
-      // In progress, not a warning: the blue edge.
-      child: EdgeCard(
-        edge: context.tokens.info,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l.homePendingTitle(count),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 4),
-              // One line; "Why is it waiting?" has the rest.
-              Text(l.homePendingShort(shownEpic(l, total, hidden: hidden))),
-              // One row on a phone; wraps only at large text.
-              Wrap(
-                alignment: WrapAlignment.end,
-                children: [
+      // In progress, not a warning: the blue edge. One line; "Why is it waiting?" has the rest.
+      child: InlineNotice(
+        level: NoticeLevel.info,
+        title: l.homePendingTitle(count),
+        text: l.homePendingShort(shownEpic(l, total, hidden: hidden)),
+        actions: [
                   TextButton(
                     style: _compact,
                     onPressed: () =>
@@ -1195,11 +1281,7 @@ class _PendingSendsCard extends ConsumerWidget {
                     ),
                     child: Text(l.homePendingView(count)),
                   ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

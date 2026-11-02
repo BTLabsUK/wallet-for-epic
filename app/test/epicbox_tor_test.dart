@@ -10,6 +10,8 @@ import 'dart:async';
 import 'package:epic_wallet/src/btlabs_onions.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/network.dart';
+import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs;
+import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
@@ -120,7 +122,7 @@ void main() {
     expect(log.indexOf('expectTor'), lessThan(log.indexOf('listener')), reason: 'no direct connection first');
   });
 
-  test('with Epicbox over Tor off, Tor receiving off or no tor, nothing waits for tor', () async {
+  test('with Epicbox over Tor off or Tor receiving off nothing waits for tor; no bundle still waits', () async {
     final off = _Harness();
     addTearDown(off.dispose);
     off.container.read(epicboxOverTorProvider.notifier).state = false;
@@ -139,7 +141,51 @@ void main() {
     addTearDown(noBundle.dispose);
     await noBundle.receivingOn();
     await noBundle.open();
-    expect(noBundle.session.routeLog, isNot(contains('expectTor')), reason: 'no tor to wait for');
+    // Fail closed: Tor receiving on with no tor bundle keeps the connection waiting (blocked),
+    // never direct; turning Tor receiving off ends the wait.
+    expect(noBundle.session.routeLog, contains('expectTor'), reason: 'blocked, never direct');
+    expect(noBundle.container.read(phoneTorProvider).phase, PhoneTorPhase.unavailable);
+  });
+
+  group('Tor for payments (Link · Tor, item 2)', () {
+    Future<_Harness> linkTorOn() async {
+      final h = _Harness();
+      addTearDown(h.dispose);
+      await h.store.write('app.payment_prefs', const PaymentPrefs(linkTor: true).encode());
+      await h.container.read(appSettingsProvider.future);
+      await h.open();
+      await pumpEventQueue();
+      return h;
+    }
+
+    test('Link · Tor alone starts tor; the node, Epicbox and http sends stay direct', () async {
+      final h = await linkTorOn();
+      expect(h.session.torStarts, hasLength(1));
+      expect(h.session.routeLog, isNot(contains('expectTor')), reason: 'nothing waits for it');
+      expect(h.session.nodeAndHttpOverTorValue, isFalse);
+      expect(h.session.epicboxOverTorValue, isFalse);
+      expect(h.container.read(phoneTorProvider).receiving, isFalse, reason: 'the Tor switch is untouched');
+    });
+
+    test('the Tor switch on routes everything over the same tor; off keeps tor for payments', () async {
+      final h = await linkTorOn();
+      await h.container.read(phoneTorProvider.notifier).setReceiving(true);
+      expect(h.session.torStarts, hasLength(1), reason: 'no second tor');
+      expect(h.session.nodeAndHttpOverTorValue, isTrue);
+      expect(h.session.epicboxOverTorValue, isTrue);
+      h.session.routeLog.clear();
+      await h.container.read(phoneTorProvider.notifier).setReceiving(false);
+      expect(h.session.routeLog, isNot(contains('stopTor')));
+      expect(h.session.nodeAndHttpOverTorValue, isFalse);
+    });
+
+    test('Link · Tor off stops it', () async {
+      final h = await linkTorOn();
+      h.session.routeLog.clear();
+      await h.container.read(appSettingsProvider.notifier).setPayments(const PaymentPrefs());
+      await pumpEventQueue();
+      expect(h.session.routeLog, contains('stopTor'));
+    });
   });
 
   test('Retry announces the new tor before stopping the old one', () async {
@@ -163,7 +209,8 @@ void main() {
     expect(h.container.read(phoneTorProvider).phase, PhoneTorPhase.failed);
     h.session.routeLog.clear();
     await h.container.read(phoneTorProvider.notifier).setReceiving(false);
-    expect(h.session.routeLog, ['stopTor']);
+    // The routes go back to direct first (they follow the switch), then tor stops.
+    expect(h.session.routeLog, ['nodeAndHttpOverTor:false', 'epicboxOverTor:false', 'stopTor']);
   });
 
   test('waiting for tor while not connected through it; not once connected or off', () async {

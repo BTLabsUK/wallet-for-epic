@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../amount.dart' as shared show formatEpic;
 
+import '../../../levels/level_features.dart' show ActivityChips;
+import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
+import '../../data/net_mode_view.dart' show deskLastKnownProvider;
 import '../../desk_l10n.dart';
 
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../app/tour.dart';
 import '../../widgets/kit.dart';
 import 'tx_detail.dart';
@@ -18,7 +21,7 @@ enum _Filter { all, sent, received, pending, cancelled, requests }
 
 /// Starts Activity on a selected transaction, a search, or the empty state.
 class ActivityArgs {
-  const ActivityArgs({this.txId, this.empty = false, this.waitingNode = false, this.query, this.page = 0});
+  const ActivityArgs({this.txId, this.empty = false, this.waitingNode = false, this.query, this.page = 0, this.pending = false});
 
   final int? txId;
 
@@ -29,6 +32,9 @@ class ActivityArgs {
   /// Empty and the node not synced yet: a waiting line instead of the learn panel.
   final bool waitingNode;
   final String? query;
+
+  /// Open on the Pending filter (All when the level hides it).
+  final bool pending;
 }
 
 const int _pageSize = 12;
@@ -56,7 +62,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   };
   late int? _selected = _args.txId;
   late final _query = TextEditingController(text: _args.query);
-  _Filter _filter = _Filter.all;
+  late _Filter _filter = _args.pending ? _Filter.pending : _Filter.all;
   late int _page = _args.page;
   bool _refreshing = false;
 
@@ -80,12 +86,18 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     }
   }
 
+  /// The chosen filter; All when a level change took the chosen chip away.
+  _Filter get _shownFilter {
+    final full = ref.watch(deskLevelFeaturesProvider.select((f) => f.activityChips)) == ActivityChips.full;
+    return !full && (_filter == _Filter.pending || _filter == _Filter.cancelled) ? _Filter.all : _filter;
+  }
+
   List<Tx> _filtered(List<Tx> all) {
     final q = _query.text.trim().toLowerCase();
     final l = context.l10n;
     return [
       for (final t in all)
-        if (_matches(t, _filter) &&
+        if (_matches(t, _shownFilter) &&
             (q.isEmpty ||
                 whoOf(l, t).toLowerCase().contains(q) ||
                 (t.labelText ?? '').toLowerCase().contains(q) ||
@@ -114,41 +126,51 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
   /// The search. [full] fills its row (narrow layout).
   Widget _search({required bool full, required bool hasItems}) {
-    final width = MediaQuery.sizeOf(context).width;
     final l = context.l10n;
-    final input = EInput(
+    // Wide enough for the long placeholder from Lay.wide; the short one below that.
+    final wide = _pageW >= Lay.wide;
+    return ESearch(
       controller: _query,
+      width: full ? null : (wide ? 320.u : 200.u),
       enabled: hasItems,
-      hint: l.deskActSearchHint,
-      leading: EIcons.search,
-      semanticLabel: l.deskActSearchLabel,
+      hint: full || wide ? l.deskActSearchHintFull : l.deskActSearchHint,
+      label: l.deskActSearchLabel,
+      clearLabel: l.deskActClearSearch,
       onChanged: (_) => setState(() => _page = 0),
-      trailing: _query.text.isEmpty ? null : EIconButton(icon: EIcons.close, label: l.deskActClearSearch, size: EBtnSize.inline, onPressed: () => setState(_query.clear)),
     );
-    if (full) return input;
-    return SizedBox(width: width >= 1280.u ? 280.u : 200.u, child: input);
   }
 
+  /// The width the page itself gets; the split and the search placement decide on it.
+  double _pageW = 0;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      _pageW = box.maxWidth;
+      return _buildPage(context, box.maxWidth);
+    },
+  );
+
+  Widget _buildPage(BuildContext context, double width) {
     final s = ref.watch(deskProvider);
     final l = context.l10n;
     final hidden = s.settings.hideAmounts;
-    final width = MediaQuery.sizeOf(context).width;
-    final split = width >= Bp.desktop;
+    final split = width >= Lay.xl;
     // Below this the tabs and the search move out of the header into the page.
-    final roomy = width >= 900.u;
+    final roomy = width >= Lay.xl;
     final all = _noTxs ? const <Tx>[] : s.txs;
     final selectedTx = all?.where((t) => t.id == _selected).firstOrNull;
     final hasItems = all?.isNotEmpty ?? false;
     final actions = <Widget>[
       if (roomy) _search(full: false, hasItems: hasItems),
-      EIconButton(
-        icon: hidden ? EIcons.eyeOff : EIcons.eye,
-        label: hidden ? l.deskActShowAmounts : l.deskActHideAmounts,
-        selected: hidden,
-        onPressed: () => ref.read(deskProvider.notifier).saveSettings(s.settings.copyWith(hideAmounts: !hidden)),
-      ),
+      // Shallow moves the eye to Settings › Appearance.
+      if (ref.watch(deskLevelUiProvider.select((f) => f.hideAmountsInHeader)))
+        EIconButton(
+          icon: hidden ? EIcons.eyeOff : EIcons.eye,
+          label: hidden ? l.deskActShowAmounts : l.deskActHideAmounts,
+          selected: hidden,
+          onPressed: () => ref.read(deskProvider.notifier).saveSettings(s.settings.copyWith(hideAmounts: !hidden)),
+        ),
       _refreshing
           ? SizedBox.square(
               dimension: Ctl.sm,
@@ -159,11 +181,17 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
     // Narrow: the detail replaces the list.
     if (!split && selectedTx != null) {
-      return EPage(
-        title: selectedTx.isInvoice ? l.deskInvActBlock : (selectedTx.incoming ? l.deskActDetailReceived : l.deskActDetailSent),
-        width: EPageWidth.narrow,
-        onBack: () => setState(() => _selected = null),
-        child: TxDetail(tx: selectedTx, showTitle: true),
+      // The payment's actions pinned at the page's bottom, in view however long it runs.
+      return TxDetail(
+        tx: selectedTx,
+        showTitle: true,
+        frame: (details, actions) => EPage(
+          title: selectedTx.isInvoice ? l.deskInvActBlock : (selectedTx.incoming ? l.deskActDetailReceived : l.deskActDetailSent),
+          width: EPageWidth.narrow,
+          onBack: () => setState(() => _selected = null),
+          footer: actions == null ? null : TxPageActions(child: actions),
+          child: details,
+        ),
       );
     }
 
@@ -181,6 +209,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           if (!roomy) ...[
             _search(full: true, hasItems: hasItems),
             SizedBox(height: Sp.x4),
+          ],
+          // Kill switch asks no node: the list is the one seen last.
+          if (ref.watch(deskLastKnownProvider)) ...[
+            Text(l.lastKnownList, key: const ValueKey('activity-last-known'), style: context.ts.small.copyWith(color: context.dc.dim)),
+            SizedBox(height: Sp.x3),
           ],
           Flexible(
             child: split && selectedTx != null
@@ -262,24 +295,26 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       );
     }
     // The filter sits in the list's header band, level with the detail pane's title.
-    final tabs = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: ESegmented<_Filter>(
+    final fullChips = ref.watch(deskLevelFeaturesProvider.select((f) => f.activityChips)) == ActivityChips.full;
+    final tabs = ESegmented<_Filter>(
+        shrink: true,
         segments: [
           ESegment(_Filter.all, l.deskActFilterAll, count: count(_Filter.all)),
           ESegment(_Filter.sent, l.deskActFilterSent, count: count(_Filter.sent)),
           ESegment(_Filter.received, l.deskActFilterReceived, count: count(_Filter.received)),
-          ESegment(_Filter.pending, l.historyFilterPending, count: count(_Filter.pending)),
-          ESegment(_Filter.cancelled, l.historyFilterCancelled, count: count(_Filter.cancelled)),
+          // Shallow: All, Sent, Received.
+          if (fullChips) ...[
+            ESegment(_Filter.pending, l.historyFilterPending, count: count(_Filter.pending)),
+            ESegment(_Filter.cancelled, l.historyFilterCancelled, count: count(_Filter.cancelled)),
+          ],
           if (ref.watch(deskInvoicesShownProvider))
             ESegment(_Filter.requests, l.deskInvActFilter, icon: EIcons.request, count: all.where((t) => t.isInvoice).length),
         ],
-        value: _filter,
+        value: _shownFilter,
         onChanged: (v) => setState(() {
           _filter = v;
           _page = 0;
         }),
-      ),
     );
     return _panel(
       head: tabs,
@@ -372,11 +407,13 @@ class ListPager extends StatelessWidget {
   }
 }
 
-class ActivityListHead extends StatelessWidget {
+class ActivityListHead extends ConsumerWidget {
   const ActivityListHead({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Shallow's rows say who, how far and how much: no column heads.
+    if (ref.watch(deskLevelUiProvider.select((f) => f.shallow))) return const SizedBox.shrink();
     final c = context.dc;
     final style = context.ts.caption.copyWith(fontWeight: FontWeight.w600);
     final l = context.l10n;
@@ -419,30 +456,8 @@ class _Learn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ts = context.ts;
-    final c = context.dc;
     final l = context.l10n;
     final nav = ref.read(deskNavProvider.notifier);
-    final needed = deskMinConfirmations(ref);
-    Widget stage(Widget mark, String title, String text) => Padding(
-      padding: EdgeInsets.symmetric(vertical: Sp.x2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          mark,
-          SizedBox(width: Sp.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: ts.strong),
-                Text(text, style: ts.small),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x10),
       child: Center(
@@ -455,9 +470,6 @@ class _Learn extends ConsumerWidget {
                 title: l.deskActEmptyTitle,
                 text: l.deskActEmptyText,
               ),
-              stage(Icon(EIcons.sand, size: 20.u, color: c.info), l.deskActStageWaiting, l.deskActStageWaitingText),
-              stage(ERing(confirmations: 1, needed: needed), l.deskActStageConfirming, l.deskActStageConfirmingText),
-              stage(ERing(confirmations: needed, needed: needed), l.deskActStageSpendable, l.deskActStageSpendableText(needed)),
               SizedBox(height: Sp.x5),
               Wrap(
                 spacing: Sp.x2,
@@ -483,19 +495,24 @@ class _DetailPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return EPanel(
-      strong: true,
-      scroll: true,
-      padding: EdgeInsets.all(Sp.panel),
-      head: Row(
-        children: [
-          Expanded(
-            child: TxPanelTitle(tx: tx, fallback: tx.isInvoice ? l.deskInvActBlock : (tx.incoming ? l.deskActDetailReceived : l.deskActDetailSent)),
-          ),
-          EIconButton(icon: EIcons.close, label: l.commonClose, onPressed: onClose),
-        ],
+    // The payment's actions at the pane's foot, under the scrolling details.
+    return TxDetail(
+      tx: tx,
+      frame: (details, actions) => EPanel(
+        strong: true,
+        scroll: true,
+        padding: EdgeInsets.all(Sp.panel),
+        head: Row(
+          children: [
+            Expanded(
+              child: TxPanelTitle(tx: tx, fallback: tx.isInvoice ? l.deskInvActBlock : (tx.incoming ? l.deskActDetailReceived : l.deskActDetailSent)),
+            ),
+            EIconButton(icon: EIcons.close, label: l.commonClose, onPressed: onClose),
+          ],
+        ),
+        foot: actions == null ? null : KeyedSubtree(key: const ValueKey('tx-actions-bar'), child: actions),
+        child: details,
       ),
-      child: TxDetail(tx: tx),
     );
   }
 }

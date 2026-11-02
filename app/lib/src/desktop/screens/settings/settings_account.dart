@@ -1,29 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../l10n.dart' show autoLockLabel;
-import '../../../settings.dart' show autoLockChoices;
-import '../../../ui/devices/device_parts.dart' show devicesStateLine;
 import '../../desk_l10n.dart';
-import '../../data/devices_state.dart' show deskDeviceBookProvider, deskLinkedDevicesOnProvider;
-import '../../data/files.dart' show deskOpenFolderProvider;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../widgets/kit.dart';
-import '../onboarding/unlock_screen.dart' show rememberWho;
 import 'backup.dart';
-import 'dialogs.dart';
+import 'dialogs.dart' show showDeleteWalletDialog;
 import 'prefs.dart';
+import 'setting_ids.dart';
 import 'settings_frame.dart';
 
-/// Where the app keeps its own files (mock).
-const appFilesDir = '~/.config/epic-wallet';
-
-/// Demo states of the page for the tour's shots.
-enum AccountDemo { autoLockOpen }
+/// Settings › Wallet: its name; Backup (export and import of its data, CSV); Balance (Recheck
+/// balance, a sub-page); Remove (Delete wallet). The folders are under Files & logs, Set up
+/// again under Help.
 
 class SettingsAccountScreen extends ConsumerStatefulWidget {
   const SettingsAccountScreen({super.key, this.arg});
@@ -36,45 +27,13 @@ class SettingsAccountScreen extends ConsumerStatefulWidget {
 
 class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
   final _label = TextEditingController();
+  final _labelFocus = FocusNode();
   bool _filled = false;
-
-  /// Whether this wallet opens at start without its password (Unlock's Remember).
-  bool _remembered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _readRemembered();
-  }
-
-  /// The open wallet's list id; empty in the mock, which answers for its selected wallet.
-  String get _walletId => ref.read(deskProvider).account?.id ?? '';
-
-  Future<void> _readRemembered() async {
-    try {
-      final r = await ref.read(deskApiProvider).isRemembered(_walletId);
-      if (mounted) setState(() => _remembered = r);
-    } on Object {
-      // Unknown: the row stays hidden.
-    }
-  }
-
-  Future<void> _forget() async {
-    final l = context.l10n;
-    try {
-      await ref.read(deskApiProvider).forgetRemembered(_walletId);
-    } on Object catch (e) {
-      if (mounted) showEToast(context, l.deskSetAcctNotForgotten, text: deskErrorText(e, l), tone: ETone.risk);
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _remembered = false);
-    showEToast(context, l.deskSetAcctForgotten, text: l.deskSetAcctForgottenText, tone: ETone.ok);
-  }
 
   @override
   void dispose() {
     _label.dispose();
+    _labelFocus.dispose();
     super.dispose();
   }
 
@@ -118,62 +77,55 @@ class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ESetGroup(
-            title: l.deskSetFrameThisWallet,
             rows: [
               ESetRow(
+                anchor: SetId.name,
                 title: l.deskSetAcctLabel,
                 hint: l.deskSetAcctLabelHint,
                 control: ERowControl(
+                  // A name field, not a select: the pencil says it is editable, and
+                  // becomes the check only while the name differs from the saved one.
                   child: EInput(
                     size: EBtnSize.sm,
                     controller: _label,
+                    focusNode: _labelFocus,
                     hint: a.name,
                     semanticLabel: l.deskSetAcctLabel,
                     inputFormatters: [LengthLimitingTextInputFormatter(32)],
+                    onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _save(),
-                    trailing: EIconButton(icon: EIcons.check, label: l.deskSetAcctSaveLabel, size: EBtnSize.inline, onPressed: _save),
+                    trailing: _label.text.trim() != a.name && _label.text.trim().isNotEmpty
+                        ? EIconButton(icon: EIcons.check, label: l.deskSetAcctSaveLabel, size: EBtnSize.inline, onPressed: _save)
+                        : EIconButton(icon: EIcons.pencil, label: l.deskSetAcctLabel, size: EBtnSize.inline, onPressed: _labelFocus.requestFocus),
                   ),
                 ),
               ),
-              if (ref.watch(deskLinkedDevicesOnProvider)) const _DevicesRow(),
             ],
           ),
           BackupGroup(demo: widget.arg is BackupDemo ? widget.arg as BackupDemo : null),
+          // Recheck balance: a sub-page of Wallet, at every view.
           ESetGroup(
-            title: l.deskSetAcctFiles,
+            title: l.deskSetAcctBalance,
             rows: [
-              _FolderRow(title: l.deskSetAcctWalletFolder, path: a.folder),
-              _FolderRow(title: l.deskSetAcctAppFiles, hint: l.deskSetAcctAppFilesHint, path: a.appFolder ?? appFilesDir),
-              if (a.network != 'mainnet' && DeskFeatures.testNetworks)
-                ESetRow(title: l.deskSetAcctNetwork, hint: l.deskSetAcctNetworkHint, control: EBadge(a.network, tone: ETone.warn)),
               ESetRow(
-                title: l.deskSetAcctSetup,
-                hint: l.deskSetAcctSetupHint,
-                control: ERowControl(child: EButton(label: l.deskSetAcctRunSetup, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.setup))),
+                key: const ValueKey('account-recheck'),
+                anchor: SetId.recheckGo,
+                title: l.deskSetFrameRescan,
+                hint: l.deskLvShellRecheckHint,
+                control: ERowControl(child: EButton(label: l.commonOpen, icon: EIcons.scan, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.settingsRescan))),
               ),
             ],
           ),
+          // Apart from the rest: the one step that cannot be undone.
           ESetGroup(
-            title: l.deskSetAcctSecurity,
+            title: l.deskSetAcctRemove,
             rows: [
-              _AutoLockRow(open: widget.arg == AccountDemo.autoLockOpen),
-              if (_remembered)
-                ESetRow(
-                  title: l.deskSetAcctRemembered,
-                  hint: l.deskSetAcctRememberedHint(rememberWho(l)),
-                  control: ERowControl(child: EButton(label: l.deskSetAcctForget, icon: EIcons.lock, size: EBtnSize.sm, onPressed: _forget)),
-                ),
-              if (DeskFeatures.changePassword)
-                ESetRow(
-                  title: l.deskSetDlgPassword,
-                  hint: l.deskSetAcctPasswordHint,
-                  control: ERowControl(child: EButton(label: l.deskSetAcctChangePassword, size: EBtnSize.sm, icon: EIcons.lock, onPressed: () => showChangePasswordDialog(context))),
-                ),
               ESetRow(
-                  title: l.deskSetDlgDeleteWallet,
-                  hint: l.deskSetAcctDeleteHint,
-                  control: ERowControl(child: EButton(label: l.deskSetLnodeDelete, size: EBtnSize.sm, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => showDeleteWalletDialog(context))),
-                ),
+                anchor: SetId.deleteWallet,
+                title: l.deskSetDlgDeleteWallet,
+                hint: l.deskSetAcctDeleteHint,
+                control: ERowControl(child: EButton(label: l.deskSetLnodeDelete, size: EBtnSize.sm, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => showDeleteWalletDialog(context))),
+              ),
             ],
           ),
         ],
@@ -182,112 +134,3 @@ class _SettingsAccountScreenState extends ConsumerState<SettingsAccountScreen> {
   }
 }
 
-/// The button that opens Linked devices from This wallet.
-const settingsDevicesOpenKey = ValueKey('settings-devices-open');
-
-/// Linked devices, a page of this wallet (as on the phone): the state line names the device seen
-/// last; Open goes to the page.
-class _DevicesRow extends ConsumerWidget {
-  const _DevicesRow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final devices = ref.watch(deskDeviceBookProvider)?.devices ?? const [];
-    return ESetRow(
-      title: l.expLinkedDevices,
-      text: devicesStateLine(l, devices, DateTime.now()),
-      badge: EBadge(l.advExperimental),
-      hint: l.expLinkedDevicesHint,
-      control: ERowControl(
-        child: EButton(
-          key: settingsDevicesOpenKey,
-          label: l.commonOpen,
-          icon: EIcons.devices,
-          size: EBtnSize.sm,
-          onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsDevices),
-        ),
-      ),
-    );
-  }
-}
-
-/// A folder: its path in mono with a copy button, and Open folder.
-class _FolderRow extends ConsumerWidget {
-  const _FolderRow({required this.title, required this.path, this.hint});
-
-  final String title;
-  final String? hint;
-  final String path;
-
-  /// Opens [path] in the system's file manager; a path that is not on disk (the mock) toasts.
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final l = context.l10n;
-    if (!Directory(path).existsSync()) {
-      showEToast(context, l.deskSetAcctFolderNotFound, text: path, tone: ETone.warn);
-      return;
-    }
-    if (!await ref.read(deskOpenFolderProvider)(path) && context.mounted) showEToast(context, l.deskSetLnodeFolderNotOpened, text: path, tone: ETone.warn);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.dc;
-    final ts = context.ts;
-    final l = context.l10n;
-    return ESetRow(
-      title: title,
-      hint: hint,
-      control: ERowControl(child: EButton(label: l.deskSetBackupOpenFolder, icon: EIcons.folderOpen, size: EBtnSize.sm, onPressed: () => _open(context, ref))),
-      below: Row(
-        children: [
-          Flexible(
-            child: Tooltip(message: path, child: Text(path, style: ts.mono(size: Fs.sm, color: c.dim), overflow: TextOverflow.ellipsis)),
-          ),
-          SizedBox(width: Sp.x1),
-          ECopyButton(text: path, label: l.deskSetAcctCopyPath(title)),
-        ],
-      ),
-    );
-  }
-}
-
-/// Auto-lock: after how many minutes without a key or the mouse (the phone's choices), or
-/// Never (testers looked for an Off in the list; a separate switch was missed). Never keeps the
-/// minutes, so choosing a time again needs no second step. Lock wallet works either way.
-class _AutoLockRow extends ConsumerWidget {
-  const _AutoLockRow({this.open = false});
-
-  /// The list opens with the page (the tour's shot).
-  final bool open;
-
-  /// The list's value for Never; the minutes are all positive.
-  static const _never = -1;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final s = ref.watch(deskProvider.select((d) => d.settings));
-    void save(DeskSettings next) => ref.read(deskProvider.notifier).saveSettings(next);
-    return ESetRow(
-      title: l.settingsAutoLock,
-      hint: l.deskSetAcctAutoLockHint,
-      control: ERowControl(
-        child: ESelect<int>(
-          key: const ValueKey('auto-lock-minutes'),
-          size: EBtnSize.sm,
-          semanticLabel: l.settingsAutoLock,
-          value: s.autoLockOn ? s.autoLockMinutes : _never,
-          openInitially: open,
-          items: [
-            for (final m in autoLockChoices) ESelectItem(m, autoLockLabel(l, m)),
-            ESelectItem(_never, autoLockLabel(l, null)),
-          ],
-          onChanged: (m) => save(
-            m == _never ? s.copyWith(autoLockOn: false) : s.copyWith(autoLockOn: true, autoLockMinutes: m),
-          ),
-        ),
-      ),
-    );
-  }
-}

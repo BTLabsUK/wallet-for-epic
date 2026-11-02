@@ -10,13 +10,21 @@ import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
+import 'theme/tokens.dart';
 import '../settings.dart';
 import '../wallet_service.dart';
+import '../levels/level_features.dart' show ActivityChips;
+import '../levels/level_providers.dart' show levelFeaturesProvider;
 import 'common.dart';
+import 'post_finished_screen.dart' show openPostFinished;
 import 'theme/brand.dart';
 import 'tour/tour_target.dart';
+import 'levels/quiet_invoices.dart';
 
 enum HistoryFilter { all, sent, received, pending, cancelled }
+
+/// The chips level 1 shows.
+const _basicFilters = {HistoryFilter.all, HistoryFilter.sent, HistoryFilter.received};
 
 /// The filter's chip label.
 String historyFilterLabel(AppLocalizations l, HistoryFilter filter) =>
@@ -148,6 +156,15 @@ List<HistorySection> groupHistory(
 }
 
 /// Every transaction, searchable and filtered, grouped by day.
+/// The key of the Kill switch caption above the list, for tests.
+const Key historyLastKnownKey = ValueKey('history-last-known');
+
+/// The key of the Activity menu, for tests.
+const Key historyMenuKey = ValueKey('history-menu');
+
+/// The key of the menu's Post a finished payment entry, for tests.
+const Key historyPostFinishedKey = ValueKey('history-post-finished');
+
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key, this.filter = HistoryFilter.all, this.query});
 
@@ -240,6 +257,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final basicChips = ref.watch(levelFeaturesProvider.select((f) => f.activityChips)) == ActivityChips.basic;
     final home = ref.watch(homeProvider);
     final contacts = ref.watch(contactsProvider).value;
     final now = ref.watch(clockProvider)();
@@ -273,7 +291,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           labelText: l.historySearchLabel,
           hintText: l.historySearchHint,
           prefixIcon: const Icon(Icons.search),
-          border: const OutlineInputBorder(),
           suffixIcon: _search.text.isEmpty
               ? null
               : IconButton(
@@ -288,6 +305,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       FadingRow(
         children: [
           for (final filter in HistoryFilter.values)
+            if (basicChips ? _basicFilters.contains(filter) : true)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
@@ -316,12 +334,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ];
 
     return SlotScaffold(
-      appBar: AppBar(title: Text(l.historyTitle)),
-      idle: home.isLoading
-          ? SlotProgress(
-              label: all == null ? l.historyLoading : l.historyRefreshing,
-            )
-          : null,
+      appBar: AppBar(
+        title: Text(l.historyTitle),
+        actions: [
+          PopupMenuButton<String>(
+            key: historyMenuKey,
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+            onSelected: (_) => openPostFinished(context),
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(key: historyPostFinishedKey, value: 'post-finished', child: Text(l.postFinishedTitle)),
+            ],
+          ),
+        ],
+      ),
+      // Only the first load shows the bar: a refresh runs in the background, often during a
+      // sync, and the list it refreshes stays on screen.
+      idle: home.isLoading && all == null ? SlotProgress(label: l.historyLoading) : null,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -336,6 +364,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     sliver: SliverList.list(children: controls),
                   ),
+                  // Kill switch asks no node: the list is the one seen last.
+                  if (ref.watch(balanceLastKnownProvider))
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Text(
+                          l.lastKnownList,
+                          key: historyLastKnownKey,
+                          style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim),
+                        ),
+                      ),
+                    ),
+                  // Level 1: an invoice waiting is a row at the top of the whole list.
+                  if (_filter == HistoryFilter.all && _query.trim().isEmpty)
+                    const SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverToBoxAdapter(child: QuietInvoiceRows()),
+                    ),
                   // Only the rows on screen are built, so 2,000 payments scroll like 20.
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -346,10 +392,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           padding: const EdgeInsets.only(top: 16, bottom: 4),
                           child: Semantics(
                             header: true,
+                            // Neutral, as the Settings headers: gold is for the brand and
+                            // the primary action only.
                             child: Text(
                               title,
                               style: theme.textTheme.titleSmall?.copyWith(
-                                color: theme.colorScheme.primary,
+                                color: context.tokens.dim,
                               ),
                             ),
                           ),

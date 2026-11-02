@@ -171,7 +171,7 @@ void main() {
     expect(tester.widget<Switch>(_switchOf('tx-tor')).value, isFalse);
     expect(tester.widget<Switch>(_switchOf('tx-file')).value, isTrue);
     // Off, Link · Tor says nothing about Tor.
-    expect(find.byKey(txTorNeededKey), findsNothing);
+    expect(find.byKey(txTorPayLineKey), findsNothing);
   }, skip: !torBuilt);
 
   testWidgets('where the app has no Tor, HTTP stays and Tor goes', (tester) async {
@@ -189,24 +189,20 @@ void main() {
     expect(_row('tx-tor'), findsOneWidget, reason: 'a row shown stays while the page is open');
   }, skip: !torBuilt);
 
-  testWidgets('Link · Tor on with Tor off: the line under it opens Privacy & network', (tester) async {
+  testWidgets('Link · Tor on with Tor off: a state line, no "turn Tor on" card (item 2)', (tester) async {
     final c = await _pump(tester, _store());
     await tester.tap(_switchOf('tx-tor'));
     await tester.pumpAndSettle();
     expect(_payments(c).linkTor, isTrue);
-    expect(find.byKey(txTorNeededKey), findsOneWidget);
-    expect(find.text(_l.txLinkTorNeedsTor), findsOneWidget);
-    await tester.tap(find.byKey(txTorNeededKey));
-    await tester.pumpAndSettle();
-    // Settings opens over the page, at Privacy & network (the hub stays under it).
-    expect(find.byType(SettingsScreen, skipOffstage: false), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is SettingsSectionScreen && w.section == SettingsSection.privacyNetwork), findsOneWidget);
+    expect(find.byKey(txTorPayLineKey), findsOneWidget);
+    expect(find.text(_l.txLinkTorNeedsTorNet), findsNothing);
   }, skip: !torBuilt);
 
-  testWidgets('Link · Tor on with Tor on: no line', (tester) async {
+  testWidgets('Link · Tor on with Tor on: the state line, no "turn Tor on" card', (tester) async {
     await _pump(tester, _store({'app.payment_prefs': 'v2,tor,file|epicbox'}), tor: _torOn);
     expect(tester.widget<Switch>(_switchOf('tx-tor')).value, isTrue);
-    expect(find.byKey(txTorNeededKey), findsNothing);
+    expect(find.byKey(txTorPayLineKey), findsOneWidget);
+    expect(find.text(_l.txLinkTorNeedsTorNet), findsNothing);
   }, skip: !torBuilt);
 
   testWidgets('the last method on stays on: the switch holds and a notice says why', (tester) async {
@@ -243,7 +239,7 @@ void main() {
     for (final (title, text) in [
       (_l.methodEpicbox, _l.txEpicboxHint),
       (_l.methodDirectHttp, _l.txLinkHttpHint('${appConfig.httpListenPort}')),
-      (_l.methodDirectTor, _l.txLinkTorHint),
+      (_l.methodDirectTor, _l.deskSetRowTorPayInfo),
       (_l.methodDirectFile, _l.txFileHint),
     ]) {
       await tester.tap(
@@ -316,11 +312,11 @@ void main() {
 
   testWidgets('Send starts on: only the methods offered, and a saved choice', (tester) async {
     final c = await _pump(tester, _store());
-    // Epicbox and File Transfer (the default set), by their full names.
+    // Epicbox and Direct · File (the default set), by their short names.
     expect(_row('tx-start-epicbox'), findsOneWidget);
     expect(_row('tx-start-file'), findsOneWidget);
     expect(_row('tx-start-link'), findsNothing);
-    expect(find.descendant(of: _row('tx-start-file'), matching: find.text(_l.methodDirectFile)), findsOneWidget);
+    expect(find.descendant(of: _row('tx-start-file'), matching: find.text(_l.methodShortFile)), findsOneWidget);
     await tester.tap(_row('tx-start-file'));
     await tester.pumpAndSettle();
     expect(_payments(c).defaultMethod, MethodKind.directFile);
@@ -448,10 +444,10 @@ void main() {
 
     testWidgets('a new phone: QR is on, there is no File row', (tester) async {
       await _pump(tester, _store(), phone: true);
+      // The phone only sends over Link · HTTP: no switch for it.
       expect(_methodRows(tester), [
         'tx-epicbox',
         'tx-family-link',
-        'tx-http',
         'tx-tor',
         'tx-family-direct',
         'tx-qr',

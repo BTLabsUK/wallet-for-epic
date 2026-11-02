@@ -144,7 +144,7 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await answerPin(tester);
 }
 
-/// From the recipient step with a pairing: Continue, 1.5000 EPIC, Continue to the review.
+/// From the recipient step with a pairing: Continue, 1.5\u00a0EPIC, Continue to the review.
 Future<void> _toReview(WidgetTester tester) async {
   await _tap(tester, find.widgetWithText(FilledButton, _l.commonContinue));
   final amount = find.widgetWithText(TextField, 'Amount (EPIC)');
@@ -183,15 +183,6 @@ void main() {
       });
     }
 
-    testWidgets('Pairing switched off: a paired contact with no address keeps Send off, no pairing row', (tester) async {
-      final h = _Harness(pairing: false);
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1');
-      await h.pump(tester, const ContactPage(contactId: 'c1'));
-      expect(_enabled(tester, find.byKey(contactPageSendKey)), isFalse);
-      expect(find.byKey(contactPageViaPairingKey), findsNothing);
-      expect(find.text(_l.contactNoAddresses), findsOneWidget);
-    });
-
     testWidgets('not paired and no address: Send off, "No addresses saved."', (tester) async {
       final h = _Harness();
       await h.pump(tester, const ContactPage(contactId: 'c1'));
@@ -220,7 +211,7 @@ void main() {
       expect(find.text(_l.sendRecipientPairing('Anna')), findsOneWidget);
       expect(find.textContaining('@'), findsNothing);
       expect(find.byKey(sendQueuedCardKey), findsNothing);
-      await _tap(tester, find.widgetWithText(FilledButton, 'Send 1.50000000 EPIC'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'));
       expect(h.session.pairing.calls, contains('sendViaMailbox'));
       expect(h.session.epicboxSends.single.amount, _epic(1.5));
       expect(find.text(_l.txStepSentMailbox('Anna')), findsOneWidget);
@@ -272,11 +263,13 @@ void main() {
   });
 
   group('the payment\'s row', () {
+    // Made an hour ago: a send unanswered for a day reads "Not answered yet" instead.
     TxEntry waiting(String slateId) => fakeTx(
       id: 7,
       slateId: slateId,
       kind: TxKind.sent,
       status: TxStatus.awaitingRecipient,
+      createdAtUnix: DateTime.now().subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
       amountDebited: _epic(1.5),
       fee: BigInt.from(700000),
       transport: 'file',

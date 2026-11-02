@@ -5,12 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../models.dart' show nothingToConsolidate;
-import '../../data/lepic_desk_wallet.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
-import '../../../help/help_content.dart' show HelpAnchor;
-import 'cancel_note.dart';
 
 /// Where a Split or Consolidate dialog is.
 enum SelfSendPhase { choose, posting, done, notPosted, failed }
@@ -68,14 +65,14 @@ class _SelfSendDialog extends ConsumerStatefulWidget {
 class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
   late int _n = widget.demo?.outputs ?? 4;
   SendEstimate? _est;
-  String? _estError;
+  bool _estNothing = false;
   String? _estErrorText;
   bool _notEnough = false;
   bool _estimating = true;
   late SelfSendPhase _phase = widget.demo?.phase ?? SelfSendPhase.choose;
   SelfSend? _sent;
   late int? _txId = widget.demo?.phase == SelfSendPhase.notPosted ? widget.demo!.txId : null;
-  String? _error;
+  bool _goNothing = false;
   String? _errorText;
   bool _busy = false;
   Timer? _debounce;
@@ -106,20 +103,18 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
       if (!mounted || ask != _asked) return;
       setState(() {
         _est = e;
-        _estError = null;
+        _estNothing = false;
         _notEnough = false;
         _estimating = false;
       });
     } on Object catch (e) {
       if (!mounted || ask != _asked) return;
-      // The English text is what the checks compare; the user reads the translated one.
-      final text = deskErrorText(e);
       final shown = deskErrorText(e, context.l10n);
       setState(() {
         _est = null;
-        _estError = text;
+        _estNothing = e is DeskError && e.nothingToMerge;
         _estErrorText = shown;
-        _notEnough = text == 'Not enough funds'; // l10n-ok: compared with the English error text
+        _notEnough = e is DeskError && e.notEnoughFunds;
         _estimating = false;
       });
     }
@@ -143,7 +138,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
   bool get _tooSmall => _notEnough || (_split && _each != null && _each! < _minEach);
 
   /// LEPIC found fewer than two spendable outputs: nothing to merge, not an error.
-  bool get _nothing => !_split && (_estError == nothingToConsolidate || _error == nothingToConsolidate);
+  bool get _nothing => !_split && (_estNothing || _goNothing);
 
   bool get _canGo => _phase == SelfSendPhase.choose && _est != null && !_tooSmall && !_estimating;
 
@@ -168,7 +163,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
           _txId = e.notPostedTx;
           _phase = SelfSendPhase.notPosted;
         } else {
-          _error = e.message;
+          _goNothing = e.nothingToMerge;
           _errorText = deskErrorText(e, context.l10n);
           _phase = SelfSendPhase.failed;
         }
@@ -176,7 +171,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = deskErrorText(e);
+        _goNothing = false;
         _errorText = deskErrorText(e, context.l10n);
         _phase = SelfSendPhase.failed;
       });
@@ -240,7 +235,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
     final facts = e == null
         ? null
         : EFacts([
-            (l.deskOutFactFee, Text('${formatEpicL(l, e.fee, minDecimals: 3)} EPIC')),
+            (l.deskOutFactFee, Text(epicTextL(l, e.fee))),
             if (_split) (l.deskOutFactEach, Text(l.deskOutFactAbout(_e4(each!)))),
             (l.deskOutFactLocked, Text(l.deskOutFactLockedValue(formatEpicL(l, e.locked), blocks))),
           ]);
@@ -284,11 +279,10 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
           ],
         ];
         actions = [
-          EButton(label: l.commonCancel, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop()),
+          EButton(label: l.commonCancel, onPressed: () => Navigator.of(context).pop()),
           EButton.primary(
             label: _split ? l.deskOutSplitInto(_n) : l.deskOutConsolidateButton,
             icon: _split ? EIcons.split : EIcons.merge,
-            size: EBtnSize.sm,
             onPressed: _canGo ? _go : null,
           ),
         ];
@@ -319,7 +313,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
             text: _split ? l.deskOutSplitDoneText(n, _e4(perOne), blocks) : l.deskOutConsDoneText(formatEpicL(l, perOne), blocks),
           ),
         ];
-        actions = [EButton.primary(label: l.commonDone, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop())];
+        actions = [EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop())];
       case SelfSendPhase.notPosted:
         body = [
           ENotice(
@@ -327,21 +321,17 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
             title: l.deskOutNotPostedTitle,
             text: _split ? l.deskOutNotPostedSplit : l.deskOutNotPostedCons,
           ),
-          SizedBox(height: Sp.x3),
-          // Both halves are this wallet's, but the network may still take it: not certain.
-          DeskCancelNote(text: l.cancelNoteNotPosted, anchor: HelpAnchor.sending, inDialog: true),
         ];
         actions = [
-          EButton(label: _split ? l.deskOutCancelSplit : l.deskOutCancelCons, size: EBtnSize.sm, onPressed: _busy ? null : _cancelIt),
-          EButton.primary(label: l.deskOutPostAgain, icon: EIcons.refresh, size: EBtnSize.sm, busy: _busy, onPressed: _busy ? null : _repost),
+          EButton(label: _split ? l.deskOutCancelSplit : l.deskOutCancelCons, kind: EBtnKind.danger, onPressed: _busy ? null : _cancelIt),
+          EButton.primary(label: l.deskOutPostAgain, icon: EIcons.refresh, busy: _busy, onPressed: _busy ? null : _repost),
         ];
       case SelfSendPhase.failed:
         body = [ENotice(tone: ETone.risk, title: l.deskOutNotDoneTitle, text: l.deskOutNotDoneText(_errorText ?? l.deskOutSomethingWrong))];
         actions = [
-          EButton(label: l.commonClose, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop()),
+          EButton(label: l.commonClose, onPressed: () => Navigator.of(context).pop()),
           EButton.primary(
             label: l.deskOutTryAgain,
-            size: EBtnSize.sm,
             onPressed: () {
               setState(() => _phase = SelfSendPhase.choose);
               _estimate();
@@ -370,7 +360,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
               _ => _split ? l.deskOutSplitDesc : l.deskOutConsDesc,
             },
             dismissible: !busy,
-            width: 520.u,
+            size: DialogWidth.standard,
             body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: body),
             actions: actions,
           ),
@@ -393,14 +383,14 @@ class _NothingToConsolidate extends StatelessWidget {
     return EDialog(
       title: l.deskOutConsDialogTitle,
       icon: EIcons.merge,
-      width: 520.u,
+      size: DialogWidth.standard,
       body: Text.rich(
         TextSpan(
           children: _marked(l.deskOutNothingText('\u0001'), [several ? l.deskOutWhatFewer : l.deskOutWhatOne], TextStyle(color: c.text, fontWeight: FontWeight.w600)),
         ),
         style: context.ts.bodyDim,
       ),
-      actions: [EButton.primary(label: l.commonDone, size: EBtnSize.sm, onPressed: () => Navigator.of(context).pop())],
+      actions: [EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop())],
     );
   }
 }

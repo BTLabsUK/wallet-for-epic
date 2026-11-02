@@ -3,9 +3,9 @@
   "@deskSetAboutLicencesLead": {
     "description": "Settings › About › Licences: the paragraph before the list of components. The phone's version says 'tap' (licencesLead)."
   },
-  "deskSetAboutLicenceApp": "Epic Cash Desktop by BT Labs: Apache-2.0.",
+  "deskSetAboutLicenceApp": "BT Wallet by BT Labs: Apache-2.0.",
   "@deskSetAboutLicenceApp": {
-    "description": "Settings › About › Licences: the app's own licence. Epic Cash Desktop, BT Labs, Apache-2.0 and GitHub are names: keep them."
+    "description": "Settings › About › Licences: the app's own licence. BT Wallet, BT Labs, Apache-2.0 and GitHub are names: keep them."
   },
   "deskSetAboutBrowserNotOpened": "Browser not opened",
   "@deskSetAboutBrowserNotOpened": {
@@ -15,29 +15,23 @@
   "@deskSetAboutOpen": {
     "description": "Small button on a link row of Settings › About: open the link in the browser."
   },
-  "deskSetAboutVersion": "Version  {version}",
+  "deskSetAboutVersion": "Version {version}",
   "@deskSetAboutVersion": {
-    "description": "Settings › About: the app's version, e.g. 'Version  26.10.2 · core 0.1.0'. Two spaces before the value, as in the English.",
+    "description": "About: the app version row as one sentence for a screen reader; the label and value are laid out as two columns.",
     "placeholders": {
       "version": {
-        "type": "String",
-        "example": "26.10.2 · core 0.1.0"
+        "type": "String"
       }
     }
   },
-  "deskSetAboutNode": "Node  {version}",
+  "deskSetAboutNode": "Node {version}",
   "@deskSetAboutNode": {
-    "description": "Settings › About: the version of the Epic node the wallet uses, or '-'. Two spaces before the value, as in the English.",
+    "description": "About: the node version row as one sentence for a screen reader.",
     "placeholders": {
       "version": {
-        "type": "String",
-        "example": "3.6.0"
+        "type": "String"
       }
     }
-  },
-  "deskSetAboutCommunity": "Community",
-  "@deskSetAboutCommunity": {
-    "description": "Settings › About: group head of the Epic Cash community links (Telegram, the website)."
   },
   "deskSetAboutLicences": "Licences",
   "@deskSetAboutLicences": {
@@ -89,7 +83,7 @@
   "@deskSetAboutUpdates": {
     "description": "Settings › About: group head of the update check."
   },
-  "deskSetAboutCheckNow": "Check now",
+  "deskSetAboutCheckNow": "Check",
   "@deskSetAboutCheckNow": {
     "description": "Button: check for updates now."
   },
@@ -139,5 +133,13 @@
   "deskSetAboutDownloadPage": "Download page",
   "@deskSetAboutDownloadPage": {
     "description": "Settings › About › Updates: row title of the public download page's address, with Open and a copy button."
+  },
+  "deskSetAboutVersionLabel": "Version",
+  "@deskSetAboutVersionLabel": {
+    "description": "About: label column of the app version row."
+  },
+  "deskSetAboutNodeLabel": "Node",
+  "@deskSetAboutNodeLabel": {
+    "description": "About: label column of the node version row."
   }
 }

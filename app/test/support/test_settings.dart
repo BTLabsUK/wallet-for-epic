@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+// The settings every test runs with (test/flutter_test_config.dart loads them). Every test
+// compiles this file: it imports host_settings.dart alone, so a change elsewhere in lib/ does not
+// reach every test (tools/t affected). Helpers that need more of the app are in
+// settings_modes.dart.
 import 'dart:io';
 
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
