@@ -701,8 +701,7 @@ abstract interface class WalletSession {
 
 /// A session that can read this wallet's address on a relay other than its own: after the
 /// user moved the wallet to another relay, payments sent to the old address wait there
-/// (`levels/relay_switch.dart`). Optional, so the fakes, the demo and the remote session need
-/// nothing: [DrainEpicboxAt.drainEpicboxAt] answers null for a session without it.
+/// (`levels/relay_switch.dart`). Optional, so the fakes need nothing: [DrainEpicboxAt.drainEpicboxAt] answers null for a session without it.
 abstract interface class EpicboxDrainAt {
   /// Reads the messages stored for this wallet's address on [domain]:[port] once, answering
   /// each through that relay (signs payments to it, finalizes and posts its own sends' answers),
@@ -794,6 +793,11 @@ class FakeWalletService implements WalletService {
 
   /// When set, [deleteWallet] throws it and deletes nothing.
   WalletError? deleteError;
+
+  /// Data directories whose wallet files are there but whose vault the secret store no longer
+  /// holds (keychain entries removed): [open] fails as LEPIC's does, and [resetPassword] seals a
+  /// new vault from the phrase.
+  final Set<String> lostVaults = {};
 
   @override
   bool validateMnemonic({required String phrase}) => phrase == this.phrase;
@@ -998,6 +1002,7 @@ class FakeWalletService implements WalletService {
       throw const WalletError(kind: WalletErrorKind.phraseMismatch, message: 'phrase of another wallet');
     }
     password = newPassword;
+    lostVaults.remove(config.dataDir);
     passwordResets.add(config.dataDir);
   }
 
@@ -1051,6 +1056,9 @@ class FakeWalletService implements WalletService {
         kind: WalletErrorKind.walletNotFound,
         message: 'no wallet',
       );
+    }
+    if (lostVaults.contains(config.dataDir)) {
+      throw const WalletError(kind: WalletErrorKind.walletNotFound, message: "the app's store holds no vault");
     }
     if (password != this.password) {
       throw const WalletError(

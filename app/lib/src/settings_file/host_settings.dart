@@ -129,7 +129,7 @@ class AppConfig {
   static const String fileName = 'app-config.toml';
 
   /// A complete file: every required key present and good, or [StateError] naming what is
-  /// wrong. A table the layout does not know (a dev chain's `[demo]`) is ignored.
+  /// wrong. A table the layout does not know is ignored.
   factory AppConfig.fromText(String text) =>
       AppConfig._(_complete(configKeys, parseSettingsToml(text, file: fileName), text, fileName));
 
@@ -268,10 +268,7 @@ class AppConfig {
   /// Where a report is sent; null: no Send report.
   String? get supportReport => _orNull(_text('support.report'));
 
-  /// The support e-mail address; null: none shown.
-  String? get supportEmail => _orNull(_text('support.email'));
-
-  /// BT Labs' donation contact, or null when the file leaves it out: no donation entry anywhere.
+  /// The BT Labs contact's address, or null when the file leaves it out: no such contact anywhere.
   String? get supportDonation => _orNull(_text('support.donation'));
 
   /// BT Labs' signed public file; null: not read.
@@ -450,7 +447,6 @@ class HostSettings {
   String? get releasesPage => config.releasesPage;
   List<String> get updatePages => config.updatePages;
   String? get supportReport => config.supportReport;
-  String? get supportEmail => config.supportEmail;
   String? get supportDonation => config.supportDonation;
   String? get supportDirectory => config.supportSignedFile;
   String? get linkWebsite => config.linkWebsite;
@@ -467,7 +463,7 @@ class HostSettings {
   List<String> get reportKeepDomains => config.reportKeepDomains;
   List<String> get vpnSuffixes => config.vpnSuffixes;
 
-  /// Every host the two files name (servers, sites, onions, the e-mail and donation hosts, the
+  /// Every host the two files name (servers, sites, onions, the e-mail and contact hosts, the
   /// kept hosts, the operators' domains), lower case: on the default copy, what a report keeps
   /// besides [reportKeepDomains]. Domain and suffix lists (`onion_only_domains`, `keep_domains`,
   /// `vpn_suffixes`) are not hosts.

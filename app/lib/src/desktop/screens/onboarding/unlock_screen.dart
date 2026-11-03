@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/mock_wallet.dart' show MockDeskWallet;
@@ -78,6 +79,10 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   /// The message of a failure before the password step.
   String? _failure;
   String _failedStage = '';
+
+  /// The failure is a wallet whose key the secret store no longer holds: its way out is the
+  /// recovery phrase (Set a new password), not Try again.
+  bool _keyMissing = false;
 
   @override
   void initState() {
@@ -275,6 +280,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     setState(() {
       _error = null;
       _failure = null;
+      _keyMissing = false;
     });
     if (!await _run('check')) return;
     final mock = ref.read(deskApiProvider) is MockDeskWallet;
@@ -311,6 +317,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       }
       setState(() {
         _failure = deskErrorText(e, context.l10n);
+        _keyMissing = e is DeskError && e.keyMissing;
         _failedStage = 'unlock';
         _stage = null;
       });
@@ -353,13 +360,15 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final l = context.l10n;
     final name = _selected?.name ?? l.deskOnbUnlockThisWallet;
     if (_failure != null) {
+      final keyMissing = _keyMissing ? _selected : null;
       return ProgressView(
         title: l.deskOnbUnlockFailed,
         stages: _stages(l),
         failed: _failedStage,
         failure: _failure,
         onBack: _backToForm,
-        onRetry: _unlock,
+        onRetry: keyMissing != null ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.resetPassword, ResetPasswordArg(keyMissing.id)) : _unlock,
+        retryLabel: keyMissing != null ? l.deskOnbUnlockUsePhrase : null,
         topAnchored: true,
       );
     }
@@ -463,6 +472,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 autofocus: true,
                 invalid: _error != null,
                 semanticLabel: l.deskOnbStepPassword,
+                semanticsId: TrustIds.unlockPassword,
                 onChanged: (_) {
                   if (_error != null) setState(() => _error = null);
                 },
@@ -524,7 +534,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 ],
               )
             else
-              EButton.primary(key: _unlockKey, label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: _unlock),
+              EButton.primary(key: _unlockKey, semanticsId: TrustIds.unlockSubmit, label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: _unlock),
           ],
         ),
       ),

@@ -1194,7 +1194,7 @@
   "@historyBackupShare": {
     "description": "Choice in a sheet: hand the history file to another app through the share sheet."
   },
-  "historyBackupShareSubtitle": "A copy off this phone, such as email or cloud storage.",
+  "historyBackupShareSubtitle": "A copy off this phone, such as cloud storage or another device.",
   "@historyBackupShareSubtitle": {
     "description": "Second line of the Share choice."
   },
@@ -1257,106 +1257,6 @@
   "shellTitle": "BT Wallet",
   "@shellTitle": {
     "description": "App-bar title of the wallet's main page: the app's name. A product name; do not translate."
-  },
-  "demoWelcomeTitle": "Try BT Wallet",
-  "@demoWelcomeTitle": {
-    "description": "Heading of the web demo's welcome screen, under the mark."
-  },
-  "demoWelcomeLine": "A real wallet with free test coins, which have no value. It is deleted after 24 hours.",
-  "@demoWelcomeLine": {
-    "description": "The welcome screen's one line under its heading."
-  },
-  "demoStart": "Start the demo",
-  "@demoStart": {
-    "description": "Main button of the demo's welcome screen. It creates a demo wallet, then asks for a PIN."
-  },
-  "demoEndedTitle": "Your demo ended",
-  "@demoEndedTitle": {
-    "description": "Heading of the screen shown when the 24 hours of a web demo ran out."
-  },
-  "demoEndedBody": "Its wallet and test coins were deleted.",
-  "@demoEndedBody": {
-    "description": "Body of the screen shown when a web demo ran out. 'Start again' is the button below (demoStartAgain); use the same words."
-  },
-  "demoStartAgain": "Start again",
-  "@demoStartAgain": {
-    "description": "Button on the ended screen of the web demo: starts a new demo."
-  },
-  "demoEndsAt": "Your demo ends at {time}. Its wallet and test coins are deleted then.",
-  "@demoEndsAt": {
-    "description": "Tooltip of the demo countdown. {time} is a date and time, such as '21 Sep 2026, 14:05'.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "demoEndingSoon": "Your demo ends in 30 minutes. Its wallet and test coins are deleted then.",
-  "@demoEndingSoon": {
-    "description": "Warning notice shown once, 30 minutes before a web demo ends."
-  },
-  "demoTestCoins": "Get test coins",
-  "@demoTestCoins": {
-    "description": "Button in the web demo that asks the faucet to send free test coins to this wallet."
-  },
-  "demoTestCoinsPaid": "Test coins are on their way. They arrive in a minute or two.",
-  "@demoTestCoinsPaid": {
-    "description": "Notice after the faucet accepted a claim for test coins."
-  },
-  "demoTestCoinsCooldown": "The faucet needs a pause. Try again in {seconds} s.",
-  "@demoTestCoinsCooldown": {
-    "description": "Notice when the faucet refused a claim because the last one was too recent. {seconds} is a number, with the seconds abbreviation.",
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "demoTestCoinsFailed": "The faucet sent nothing this time. Try again in a minute.",
-  "@demoTestCoinsFailed": {
-    "description": "Notice when the faucet failed or did not answer."
-  },
-  "demoEnd": "End demo",
-  "@demoEnd": {
-    "description": "Settings row in the web demo, instead of Delete this wallet, and the confirm button of its dialog."
-  },
-  "demoEndTitle": "End the demo?",
-  "@demoEndTitle": {
-    "description": "Title of the dialog before a web demo is ended."
-  },
-  "demoEndBody": "Your demo wallet and its test coins are deleted now. You can start a new demo afterwards.",
-  "@demoEndBody": {
-    "description": "Body of the dialog before a web demo is ended."
-  },
-  "demoServerUnreachable": "Cannot reach the demo server. Check your connection and try again.",
-  "@demoServerUnreachable": {
-    "description": "Error on the web demo's welcome screen when the demo server did not answer."
-  },
-  "demoStartFull": "The demo is full right now. Try again in {minutes} min.",
-  "@demoStartFull": {
-    "description": "Error when the demo server already runs as many demos as it allows. {minutes} is a number, with the minute abbreviation.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "demoStartTooMany": "Too many demos were started from your network. Try again in {minutes} min.",
-  "@demoStartTooMany": {
-    "description": "Error when the visitor's network started too many demos in the last hour. {minutes} is a number, with the minute abbreviation.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "demoConnectionLost": "Connection lost, reconnecting.",
-  "@demoConnectionLost": {
-    "description": "Warning notice in the web demo while the connection to its wallet server is down and the app retries."
-  },
-  "demoConnectionBack": "Connected again.",
-  "@demoConnectionBack": {
-    "description": "Success notice in the web demo once the connection to its wallet server is back."
   },
   "homeSettingsTooltip": "Settings",
   "@homeSettingsTooltip": {
@@ -2002,7 +1902,7 @@
   },
   "receiveRequestTitle": "Request a payment",
   "@receiveRequestTitle": {
-    "description": "Button on Receive's Epicbox address tab that opens the request form: the user asks someone to pay them over epicbox (an invoice they send). Shown beside Get test coins in the web demo, so keep it short."
+    "description": "Button on Receive's Epicbox address tab that opens the request form: the user asks someone to pay them over epicbox (an invoice they send). Keep it short."
   },
   "requestMessageLabel": "Message to the payer (optional)",
   "@requestMessageLabel": {
@@ -2701,10 +2601,6 @@
   "unlockTitle": "Unlock wallet",
   "@unlockTitle": {
     "description": "Title of the screen that opens the wallet with the PIN or biometrics."
-  },
-  "pinlessUnlock": "Unlock",
-  "@pinlessUnlock": {
-    "description": "Web demo and preview only: the unlock screen's one button, which opens the wallet without a PIN."
   },
   "pinLabel": "PIN",
   "@pinLabel": {
@@ -3910,10 +3806,6 @@
   "@settingsPrivacyPolicy": {
     "description": "About row (phone and desktop) with the link to BT Labs' privacy policy."
   },
-  "contactLabel": "Contact",
-  "@contactLabel": {
-    "description": "Label before the public contact email address, in Help (report a problem) and About."
-  },
   "settingsLicences": "Licences",
   "@settingsLicences": {
     "description": "Settings › About row that opens the short Licences screen: the app, Flutter, LEPIC, Tor and the fonts in one line each, with a link to every full text."
@@ -3924,7 +3816,7 @@
   },
   "licencesApp": "BT Wallet by BT Labs: Apache-2.0.",
   "@licencesApp": {
-    "description": "Licences screen: the wallet itself. Not \"app\" on its own: the web demo shows this screen too."
+    "description": "Licences screen: the wallet itself. Not \"app\" on its own: the web preview shows this screen too."
   },
   "licencesFlutter": "Flutter and its Dart packages: BSD 3-Clause and similar permissive licences.",
   "@licencesFlutter": {
@@ -3962,14 +3854,6 @@
   "settingsLinkCopied": "Link copied",
   "@settingsLinkCopied": {
     "description": "Notice after a web link was copied."
-  },
-  "settingsAddressCopied": "Address copied",
-  "@settingsAddressCopied": {
-    "description": "Notice after the contact email address was copied (About and Help › Contact)."
-  },
-  "settingsCopyAddress": "Copy address",
-  "@settingsCopyAddress": {
-    "description": "Screen-reader label of the copy icon on the contact email row."
   },
   "settingsPinTitle": "Change PIN",
   "@settingsPinTitle": {
@@ -4016,22 +3900,6 @@
   "@helpTellUs": {
     "description": "Under the Still stuck? heading."
   },
-  "helpDonateTitle": "Support development",
-  "@helpDonateTitle": {
-    "description": "Heading of the donation note in Help."
-  },
-  "helpDonateText": "Donations fund new features.",
-  "@helpDonateText": {
-    "description": "Body of the donation note in Help."
-  },
-  "helpDonateCopy": "Copy address",
-  "@helpDonateCopy": {
-    "description": "Button that copies the donation address."
-  },
-  "helpDonateCopied": "Address copied",
-  "@helpDonateCopied": {
-    "description": "Notice after the donation address was copied."
-  },
   "helpSendFeedback": "Report a problem",
   "@helpSendFeedback": {
     "description": "Button at the end of the help page that opens the feedback form."
@@ -4051,14 +3919,6 @@
   "feedbackMessageMissing": "Write a few words about what happened.",
   "@feedbackMessageMissing": {
     "description": "Error under an empty message field."
-  },
-  "feedbackEmailLabel": "Contact (optional)",
-  "@feedbackEmailLabel": {
-    "description": "Label of the email field."
-  },
-  "feedbackEmailInvalid": "This does not look like an email address.",
-  "@feedbackEmailInvalid": {
-    "description": "Error under the email field."
   },
   "feedbackAttachLogs": "Attach logs",
   "@feedbackAttachLogs": {
@@ -4080,7 +3940,7 @@
   "@feedbackShareOrSaveInstead": {
     "description": "Button under Send: hand the report over as a file instead."
   },
-  "feedbackFileExplanation": "Your feedback becomes a text file you can send by email or chat, or save.",
+  "feedbackFileExplanation": "Your feedback becomes a text file you can share or save.",
   "@feedbackFileExplanation": {
     "description": "Shown above the Share or save button in builds without a feedback server."
   },
@@ -4088,7 +3948,7 @@
   "@feedbackShareOrSave": {
     "description": "Button that hands the report over as a text file."
   },
-  "feedbackShareHint": "Send it by email or a chat app",
+  "feedbackShareHint": "Hand the file to another app",
   "@feedbackShareHint": {
     "description": "Under Share in the sheet that picks where the report file goes."
   },
@@ -4167,29 +4027,9 @@
   "@settingsSectionHelpFeedback": {
     "description": "Settings group on the phone's Settings hub: opens Help, which starts with Send feedback."
   },
-  "settingsDonate": "Donate",
-  "@settingsDonate": {
-    "description": "Phone Settings hub row directly under Help, and the Donate screen's title: BT Labs' donation address."
-  },
   "settingsExperimentTag": "Experiment",
   "@settingsExperimentTag": {
     "description": "Small tag after 'Linked devices' on the phone's Settings hub: the feature is an experiment. One word."
-  },
-  "donateLead": "Donations fund development of this wallet.",
-  "@donateLead": {
-    "description": "Donate screen, first line."
-  },
-  "donateAddress": "Epic Cash address",
-  "@donateAddress": {
-    "description": "Donate screen: header over BT Labs' Epic Cash donation address (Copy and QR beside it)."
-  },
-  "donateQrLabel": "QR code of the donation address",
-  "@donateQrLabel": {
-    "description": "Screen reader label of the donation address's QR code."
-  },
-  "donateInContacts": "In your contacts",
-  "@donateInContacts": {
-    "description": "Donate screen: under the BT Labs contact's name; a tap opens the contact. Shown only while Contacts hold it."
   },
   "settingsStateBackUp": "Back up your recovery phrase",
   "@settingsStateBackUp": {
@@ -4271,7 +4111,7 @@
   "@fileHelpSendStep1": {
     "description": "Payment file animation, told by the person who pays, step 1 of 4."
   },
-  "fileHelpSendStep2": "You send it to your friend any way you like, such as a chat or an email.",
+  "fileHelpSendStep2": "You send it to your friend any way you like, such as a chat app or a USB stick.",
   "@fileHelpSendStep2": {
     "description": "Payment file animation, sender's side, step 2 of 4."
   },
@@ -4287,7 +4127,7 @@
   "@fileHelpReceiveStep1": {
     "description": "Payment file animation, told by the person who gets paid, step 1 of 4."
   },
-  "fileHelpReceiveStep2": "They send it to you any way they like, such as a chat or an email.",
+  "fileHelpReceiveStep2": "They send it to you any way they like, such as a chat app or a USB stick.",
   "@fileHelpReceiveStep2": {
     "description": "Payment file animation, receiver's side, step 2 of 4."
   },
@@ -4318,22 +4158,6 @@
   "fileHelpPlay": "Play the animation",
   "@fileHelpPlay": {
     "description": "Screen-reader label of the payment file animation while it is paused; a tap plays it."
-  },
-  "demoPinFilled": "Demo PIN, filled in for you",
-  "@demoPinFilled": {
-    "description": "Web demo: under the six dots that fill in the demo wallet's fixed PIN on first run, unlock and PIN prompts. Also the screen-reader announcement."
-  },
-  "demoPinSkip": "Skip",
-  "@demoPinSkip": {
-    "description": "Web demo: button that stops the PIN fill animation and goes on at once."
-  },
-  "demoPinSetUpTitle": "Setting up your demo wallet",
-  "@demoPinSetUpTitle": {
-    "description": "Web demo: heading of the first run while the demo PIN fills in and the wallet is created. Replaces the usual title with its network name."
-  },
-  "demoPinUnlockTitle": "Opening your demo wallet",
-  "@demoPinUnlockTitle": {
-    "description": "Web demo: heading of the unlock screen while the demo PIN fills in. The usual title returns with the PIN field."
   },
   "sendStepMethod": "Payment method",
   "@sendStepMethod": {
@@ -4735,92 +4559,6 @@
       "amount": {
         "type": "String",
         "example": "7.49"
-      }
-    }
-  },
-  "demoTestCoinsPill": "Test coins",
-  "@demoTestCoinsPill": {
-    "description": "Web demo: a small pill in the app bar saying the wallet holds test coins. Keep it very short."
-  },
-  "demoStripeLabel": "Demo",
-  "@demoStripeLabel": {
-    "description": "First word of the web demo's stripe under the app bar: \"Demo · Test coins · 5 h left\". One short word."
-  },
-  "demoTestCoinsPillTip": "Epic’s test network. The coins have no value.",
-  "@demoTestCoinsPillTip": {
-    "description": "Web demo: tooltip and screen-reader text of the Test coins pill."
-  },
-  "demoLeftHours": "{hours} h left",
-  "@demoLeftHours": {
-    "description": "Web demo: in the Test coins pill, hours until the demo wallet is deleted, with the hour abbreviation.",
-    "placeholders": {
-      "hours": {
-        "type": "int"
-      }
-    }
-  },
-  "demoLeftMinutes": "{minutes} min left",
-  "@demoLeftMinutes": {
-    "description": "Web demo: in the Test coins pill, minutes until the demo wallet is deleted, with the minute abbreviation.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "demoReceiveKeepOpen": "Keep this tab open to receive.",
-  "@demoReceiveKeepOpen": {
-    "description": "Web demo, Receive: under the address. Payments arrive only while the browser tab with the demo is open."
-  },
-  "demoGuideTitle": "Try a payment",
-  "@demoGuideTitle": {
-    "description": "Web demo, Wallet tab: heading of the short checklist that guides a visitor through a first payment."
-  },
-  "demoGuideSend": "Send some to someone",
-  "@demoGuideSend": {
-    "description": "Web demo checklist, step 2: send some test coins to someone."
-  },
-  "demoGuideSendHint": "Pay a friend’s demo, or open the demo in another browser or a private window.",
-  "@demoGuideSendHint": {
-    "description": "Web demo checklist, under step 2. A demo is tied to the browser's cookies: another browser, or a private window opened from a normal one, starts a second, separate demo; a second tab or a second private window opens the same one, so do not say 'new tab'."
-  },
-  "demoGuideOpenSend": "Go to Send",
-  "@demoGuideOpenSend": {
-    "description": "Web demo checklist, step 2's button: switches to the Send tab."
-  },
-  "demoGuideAsking": "Asking the test faucet. This can take a minute.",
-  "@demoGuideAsking": {
-    "description": "Web demo checklist: while the faucet claim runs, which takes up to about a minute."
-  },
-  "demoGuideDone": "Both done. Look around as long as the demo lasts.",
-  "@demoGuideDone": {
-    "description": "Web demo checklist: the one line left once both steps are done."
-  },
-  "demoGuideHide": "Hide",
-  "@demoGuideHide": {
-    "description": "Web demo checklist: small button that hides the checklist."
-  },
-  "demoGuideHideLabel": "Hide the demo steps",
-  "@demoGuideHideLabel": {
-    "description": "Web demo checklist: screen-reader label of the Hide button."
-  },
-  "demoGuideStepDone": "{step}, done",
-  "@demoGuideStepDone": {
-    "description": "Web demo checklist: what a screen reader says for a finished step; step is the step's text.",
-    "placeholders": {
-      "step": {
-        "type": "String",
-        "example": "Get test coins"
-      }
-    }
-  },
-  "demoGuideStepToDo": "{step}, not done yet",
-  "@demoGuideStepToDo": {
-    "description": "Web demo checklist: what a screen reader says for a step not done yet; step is the step's text.",
-    "placeholders": {
-      "step": {
-        "type": "String",
-        "example": "Send some to someone"
       }
     }
   },
@@ -7167,7 +6905,7 @@
   },
   "methodReceiveEpicboxShort": "Share the address to get paid.",
   "@methodReceiveEpicboxShort": {
-    "description": "Receive's Epicbox strip line: share the address to get paid. No \"app\": the web demo shows it too."
+    "description": "Receive's Epicbox strip line: share the address to get paid. No \"app\": the web preview shows it too."
   },
   "methodReceiveEpicboxMore": "The Epicbox server holds a payment until this wallet opens.",
   "@methodReceiveEpicboxMore": {
@@ -7246,7 +6984,7 @@
   "@torNetworkLabel": {
     "description": "The one Tor switch (Settings › Privacy) and the status card’s Tor row: the label, with no description in the row."
   },
-  "torNetworkHint": "Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.",
+  "torNetworkHint": "Network activity goes through the Tor network. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.",
   "@torNetworkHint": {
     "description": "Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor."
   },
@@ -8302,7 +8040,7 @@
   "@deskTorNetworkLabel": {
     "description": "Label of the Tor switch in Settings › Privacy and the status rail's Tor row."
   },
-  "deskTorNetworkHint": "Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is.",
+  "deskTorNetworkHint": "Network activity goes through the Tor network.",
   "@deskTorNetworkHint": {
     "description": "Explains what the Tor switch does, in the info hover card behind the Tor switch."
   },
@@ -8959,7 +8697,7 @@
   },
   "deskSendNoAnswer": "The recipient did not answer. Nothing was sent.",
   "@deskSendNoAnswer": {
-    "description": "Demo failure text on Send (used by the guided tour)."
+    "description": "Sample failure text on Send (used by the guided tour)."
   },
   "deskSendTorOnFailed": "Tor not turned on",
   "@deskSendTorOnFailed": {
@@ -11794,13 +11532,13 @@
   "@deskOnbSameOpen": {
     "description": "Primary button of that dialog: go to the existing wallet's unlock. Short."
   },
-  "deskOnbUnlockWhoWindows": "Anyone using this Windows account can open this wallet.",
+  "deskOnbUnlockWhoWindows": "Anyone who uses this computer as you can open this wallet.",
   "@deskOnbUnlockWhoWindows": {
     "description": "Tooltip of the 'Remember on this computer' checkbox on Windows, and part of the Remembered row in Settings: who can open a remembered wallet."
   },
-  "deskOnbUnlockWho": "Anyone using this account can open this wallet.",
+  "deskOnbUnlockWho": "Anyone who uses this computer as you can open this wallet.",
   "@deskOnbUnlockWho": {
-    "description": "Same as the previous message on macOS and Linux (the computer account)."
+    "description": "Same as the previous message on macOS and Linux (whoever uses the computer as the user)."
   },
   "deskOnbUnlockWrong": "Wrong password. Check Caps Lock and the keyboard layout.",
   "@deskOnbUnlockWrong": {
@@ -12575,11 +12313,11 @@
   },
   "deskShellLockedTitle": "Wallet locked",
   "@deskShellLockedTitle": {
-    "description": "Toast title after Quit in a build that cannot close the app (demo): the wallet was only locked."
+    "description": "Toast title after Quit in a build that cannot close the app (the desktop web mock): the wallet was only locked."
   },
   "deskShellLockedBody": "Quit closes the app once the wallet core is connected.",
   "@deskShellLockedBody": {
-    "description": "Toast body after Quit in a build that cannot close the app (demo)."
+    "description": "Toast body after Quit in a build that cannot close the app (the desktop web mock)."
   },
   "deskShellLockWallet": "Lock wallet ({keys})",
   "@deskShellLockWallet": {
@@ -15718,14 +15456,6 @@
   "@deskSetReportWhatHint": {
     "description": "Report a problem dialog: placeholder of the description field."
   },
-  "deskSetReportContact": "Contact",
-  "@deskSetReportContact": {
-    "description": "Report a problem dialog: label and screen reader name of the optional contact field."
-  },
-  "deskSetReportContactHint": "An email address or other handle, for a reply",
-  "@deskSetReportContactHint": {
-    "description": "Report a problem dialog: placeholder of the contact field."
-  },
   "deskSetReportAttach": "Attach logs",
   "@deskSetReportAttach": {
     "description": "Report a problem dialog: checkbox label."
@@ -16477,7 +16207,7 @@
       }
     }
   },
-  "deskErrSecretProtect": "Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Sign in to Windows with your own account and its password, not through a remote or service session, then try again.",
+  "deskErrSecretProtect": "Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Use Windows directly as yourself, with your own password, not through a remote or service session, then try again.",
   "@deskErrSecretProtect": {
     "description": "Error when Windows (DPAPI) refused to protect the wallet's secrets, e.g. in a remote or service session. DPAPI and Windows are names."
   },
@@ -16485,7 +16215,7 @@
   "@deskKeyringMissingTitle": {
     "description": "Desktop, Linux, first screen: the system has no usable keyring (Secret Service) to keep the wallet's secrets."
   },
-  "deskKeyringMissingText": "BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.",
+  "deskKeyringMissingText": "BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), or use a desktop session that runs one, then choose Retry.",
   "@deskKeyringMissingText": {
     "description": "Desktop, Linux: what is missing and what to do. Names the keyring programs; Retry is the commonRetry button."
   },
@@ -16493,7 +16223,7 @@
   "@deskKeyringLockedTitle": {
     "description": "Desktop, Linux, first screen: the system keyring exists but is locked."
   },
-  "deskKeyringLockedText": "BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.",
+  "deskKeyringLockedText": "BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (usually with the password you unlock this computer with), then choose Retry, or choose Unlock now to have the system ask for it.",
   "@deskKeyringLockedText": {
     "description": "Desktop, Linux: the keyring is locked. Retry is commonRetry; 'Unlock now' is deskKeyringUnlockNow."
   },
@@ -17539,7 +17269,7 @@
   "@txEpicboxHint": {
     "description": "Info sheet text of the Epicbox row on Settings › Transactions."
   },
-  "txFileHint": "File Transfer makes a transaction file that you pass to the other person any way you like (a message, a mail, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.",
+  "txFileHint": "File Transfer makes a transaction file that you pass to the other person any way you like (a chat message, a USB stick, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.",
   "@txFileHint": {
     "description": "Info sheet text of the File switch on Settings › Transactions."
   },
@@ -18278,7 +18008,7 @@
   "@pairWayMessage": {
     "description": "Option 2 title"
   },
-  "pairWayMessageHint": "Send a link in any chat or email.",
+  "pairWayMessageHint": "Send a link in any chat.",
   "@pairWayMessageHint": {
     "description": "Option 2 line"
   },
@@ -22860,6 +22590,10 @@
   "@slRefusedOnion": {
     "description": "Foot line of the Epicbox list in selection mode (Connection servers) when the user ticks a .onion server while Tor is off: it is not chosen."
   },
+  "slRefusedOnionNoTor": "Not chosen: this version cannot reach this server.",
+  "@slRefusedOnionNoTor": {
+    "description": "Foot line of the Epicbox list in selection mode when the user ticks a .onion server in the build without Tor: it is not chosen. Names neither Tor nor onion."
+  },
   "deskOwnAccessOnPlain": "Added · goes to the node unencrypted (plain http), readable on that network",
   "@deskOwnAccessOnPlain": {
     "description": "Text of the Owner access row when the secret is added and the node is reached over plain http on the home network or a tailnet: the secret travels unencrypted on each owner call. Starts with deskOwnAccessOn's word."
@@ -23014,7 +22748,7 @@
   "@deskBarTurnOnHint": {
     "description": "Title bar status glyphs: appended to the tooltip and label of a service that is off; its row in the list opens the switch."
   },
-  "deskErrMacKeychain": "macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter your Mac login password and choose Always Allow.",
+  "deskErrMacKeychain": "macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter the password you unlock your Mac with and choose Always Allow.",
   "@deskErrMacKeychain": {
     "description": "Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, BT Wallet and the button name 'Always Allow' (as macOS shows it in each language) are names."
   },
@@ -23176,19 +22910,6 @@
   "settingsFileNotPort": "{file}, line {line}: not a port number. The last good value is in use.",
   "@settingsFileNotPort": {
     "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a port number (1 to 65535) is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
-    "placeholders": {
-      "file": {
-        "type": "String",
-        "example": "settings.toml"
-      },
-      "line": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsFileNotEmail": "{file}, line {line}: not an e-mail address. The last good value is in use.",
-  "@settingsFileNotEmail": {
-    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be an e-mail address is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
     "placeholders": {
       "file": {
         "type": "String",
@@ -23466,11 +23187,7 @@
   "@advModeKillSwitch": {
     "description": "Network mode name: nothing connects, cold storage."
   },
-  "advModeStandardHint": "Connects directly. Turn on Tor in Privacy & network to hide the IP address.",
-  "@advModeStandardHint": {
-    "description": "Info text of the Normal row (phone)."
-  },
-  "advModeStandardHintHere": "Connects directly. Turn on Tor below to hide the IP address.",
+  "advModeStandardHintHere": "Connects directly. Turn on Tor below to connect through Tor.",
   "@advModeStandardHintHere": {
     "description": "Settings › Network & privacy: info text of the Normal network mode. The Tor switch is right below the modes on the same page."
   },
@@ -23857,10 +23574,6 @@
   "postFinishedOpen": "Open",
   "@postFinishedOpen": {
     "description": "Desktop row button."
-  },
-  "deskSetAdvModeStandardHint": "Connects directly. Turn on Tor under Privacy to hide the IP address.",
-  "@deskSetAdvModeStandardHint": {
-    "description": "Info text of the Normal row (desktop)."
   },
   "deskFinNotPostedKillBody": "{amount} is finished. Kill switch is on, so this computer cannot post it. Save it or copy it, then post it on a device that is online: Receive › Transaction files › Post a finished payment.",
   "@deskFinNotPostedKillBody": {
@@ -24399,7 +24112,7 @@
   "@lvPickTorTitle": {
     "description": "Waiting for Tor after the PIN, with Undercover on: heading."
   },
-  "lvPickTorLead": "The first connection can take a minute. Nothing goes around Tor.",
+  "lvPickTorLead": "The first connection through Tor can take a minute.",
   "@lvPickTorLead": {
     "description": "Waiting for Tor: line under the heading."
   },
@@ -25321,10 +25034,6 @@
   "@deskOnbFailedTitle": {
     "description": "Bold heading of the failure notice on a long setup action (create, restore, new password); the reason follows under it."
   },
-  "deskDemoStripe": "Demo · sample data",
-  "@deskDemoStripe": {
-    "description": "The stripe under the title bar in the desktop web demo (sample data, no real wallet). Short."
-  },
   "deskOnbRestoreBadWords": "Not in the word list: {words}.",
   "@deskOnbRestoreBadWords": {
     "description": "Status line under the phrase grid when more than one word is not a valid recovery word. {words} lists them as \"word (place)\", comma-separated.",
@@ -25365,7 +25074,7 @@
   },
   "deskSetHelpSupportHead": "Support",
   "@deskSetHelpSupportHead": {
-    "description": "Section head at the top of Settings › Help, over the support and donation bars."
+    "description": "Section head at the top of Settings › Help, over the support bars."
   },
   "deskKitPasswordRule": "{count, plural, one{{count} character or more} other{{count} characters or more}}",
   "@deskKitPasswordRule": {
@@ -25429,9 +25138,9 @@
   "@mailboxResent": {
     "description": "Notice after Cancel and send by Epicbox finished: the old send is cancelled and the new one is on its way."
   },
-  "torRelayCaption": "Over Tor the relay does not see this device’s address.",
+  "torRelayCaption": "With Tor on, the connection to the Epicbox server goes through Tor.",
   "@torRelayCaption": {
-    "description": "Caption under the Epicbox row in Settings while Tor is off, and a Help › Privacy line."
+    "description": "Caption under the Epicbox row in Settings while Tor is off: what Tor does for Epicbox."
   },
   "inviteLinkUnreadable": "This link can't be opened.",
   "@inviteLinkUnreadable": {
@@ -26283,10 +25992,6 @@
   "@deskSetSecFiles": {
     "description": "Settings navigation: folders and logs on this computer."
   },
-  "deskSetSecDonate": "Donate",
-  "@deskSetSecDonate": {
-    "description": "Settings navigation: the donation page."
-  },
   "deskSetNavApp": "App",
   "@deskSetNavApp": {
     "description": "Settings navigation: heading of the app-wide sections."
@@ -26551,7 +26256,7 @@
   "@deskSetRowTorPayInfo": {
     "description": "Settings row “Link · Tor”: the longer explanation behind its ⓘ (searched too)."
   },
-  "deskSetSynTorPay": "tor, onion, anonymous, hidden service, privacy, method",
+  "deskSetSynTorPay": "tor, onion, hidden service, privacy, method",
   "@deskSetSynTorPay": {
     "description": "Settings search: other words that find the “Link · Tor” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
@@ -26559,7 +26264,7 @@
   "@deskSetRowFileHint": {
     "description": "Settings row “Direct · File Transfer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetSynFile": "file, offline, slate, tx file, usb, email, method, manual",
+  "deskSetSynFile": "file, offline, slate, tx file, usb, method, manual",
   "@deskSetSynFile": {
     "description": "Settings search: other words that find the “Direct · File Transfer” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
@@ -26727,22 +26432,6 @@
   "@deskSetSynNetMode": {
     "description": "Settings search: other words that find the “Connection mode” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowTorAll": "Tor for all connections",
-  "@deskSetRowTorAll": {
-    "description": "Settings row title: Tor for all connections (section network)."
-  },
-  "deskSetRowTorAllHint": "Node, Epicbox, prices and updates go through Tor.",
-  "@deskSetRowTorAllHint": {
-    "description": "Settings row “Tor for all connections”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
-  },
-  "deskSetRowTorAllInfo": "Tor hides the wallet’s IP address. For payments at the Tor address only, see Payments › Link · Tor.",
-  "@deskSetRowTorAllInfo": {
-    "description": "Settings row “Tor for all connections”: the longer explanation behind its ⓘ (searched too)."
-  },
-  "deskSetSynTorAll": "tor, onion, anonymous, ip, hide ip, proxy, privacy",
-  "@deskSetSynTorAll": {
-    "description": "Settings search: other words that find the “Tor for all connections” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
-  },
   "deskSetRowStatusSiteHint": "Shows which nodes and Epicbox servers are online.",
   "@deskSetRowStatusSiteHint": {
     "description": "Settings row “Use status.btlabs.uk”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
@@ -26899,7 +26588,7 @@
   "@deskSetRowReportHint": {
     "description": "Settings row “Report a problem”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetSynReport": "bug, issue, support, contact, crash, error report",
+  "deskSetSynReport": "bug, issue, support, crash, error report",
   "@deskSetSynReport": {
     "description": "Settings search: other words that find the “Report a problem” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
@@ -26942,10 +26631,6 @@
   "deskSetSynPrivacyPolicy": "privacy, policy, gdpr, data",
   "@deskSetSynPrivacyPolicy": {
     "description": "Settings search: other words that find the “Privacy policy” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
-  },
-  "deskSetSynContact": "email, support, contact, mail",
-  "@deskSetSynContact": {
-    "description": "Settings search: other words that find the “Contact” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
   "deskSetAcctBackup": "Backup",
   "@deskSetAcctBackup": {
@@ -27072,26 +26757,6 @@
   "@deskSetSearchKeyEsc": {
     "description": "Settings search: the Esc key as its key cap names it, in the key hints over the results."
   },
-  "deskDonateLead": "Donations fund development of this wallet.",
-  "@deskDonateLead": {
-    "description": "Settings › Donate: the line at the top of the page."
-  },
-  "deskDonateOpen": "Open",
-  "@deskDonateOpen": {
-    "description": "Settings › Donate: the button that opens BT Labs' contact in Contacts."
-  },
-  "deskDonateAddress": "Epic Cash address",
-  "@deskDonateAddress": {
-    "description": "Settings › Donate: the row with the donation address, Copy and QR."
-  },
-  "deskDonateAddressQr": "donation address",
-  "@deskDonateAddressQr": {
-    "description": "What the QR code is of, lower case after 'the' (as in 'Show the QR code of the donation address')."
-  },
-  "deskDonateCopy": "Copy donation address",
-  "@deskDonateCopy": {
-    "description": "Settings › Donate: name of the copy button of the donation address."
-  },
   "deskSetRescanByWholeChain": "Whole chain",
   "@deskSetRescanByWholeChain": {
     "description": "Recheck balance › Where to start: the segment that scans from block 0 (short, a segmented control)."
@@ -27158,10 +26823,6 @@
   "deskBarKeySearchHere": "Search, while in Settings",
   "@deskBarKeySearchHere": {
     "description": "Keyboard-shortcuts row: the / key focuses the search field while a Settings page is open (on Help, Help's own search). Settings is the name of the Settings area."
-  },
-  "deskDonateInContacts": "In your contacts",
-  "@deskDonateInContacts": {
-    "description": "Settings › Donate: under the BT Labs contact's name, beside Open; shown only while Contacts hold it."
   },
   "deskHttpLocalTitle": "Local network",
   "@deskHttpLocalTitle": {
@@ -27610,6 +27271,10 @@
   "@netModesDescNodeOnly": {
     "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Node only mode in one or two sentences."
   },
+  "netModesDescNodeOnlyNoTor": "Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.",
+  "@netModesDescNodeOnlyNoTor": {
+    "description": "The network-modes picture and the ⓘ of Connection mode in the build without Tor: the Node only mode (no Tor)."
+  },
   "netModesDescKillSwitch": "Nothing connects, not even the node. Payments are made and finished offline, then posted from a device that is online.",
   "@netModesDescKillSwitch": {
     "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Kill switch mode in one or two sentences."
@@ -27698,5 +27363,30 @@
   "deskOvInflightView": "View",
   "@deskOvInflightView": {
     "description": "Link beside the line about more payments under way on Overview: opens Activity on its Pending filter."
+  },
+  "deskNoTorSetSynNetMode": "offline, kill switch, node only, vpn, ip, privacy, airplane",
+  "@deskNoTorSetSynNetMode": {
+    "description": "Settings search in the build without Tor: other words that find the “Connection mode” row, comma-separated, lower case (no Tor only)."
+  },
+  "deskNoTorSetSearchTryWords": "password,privacy,seed,backup,fee,node,lock",
+  "@deskNoTorSetSearchTryWords": {
+    "description": "Settings search in the build without Tor, nothing found: example words to search for, comma-separated, lower case, in this language (each must find a setting; no Tor)."
+  },
+  "deskKitReachDismiss": "Dismiss",
+  "@deskKitReachDismiss": {
+    "description": "Button on the \"Not reachable from the internet\" notice: the user knows and hides it for this address and port; the status icon turns green."
+  },
+  "deskErrKeyMissing": "The files of {name} are on this computer, but the key that opens them is no longer in its secure storage (the keychain on a Mac). Enter the wallet’s recovery phrase to open it again; its history stays.",
+  "@deskErrKeyMissing": {
+    "description": "Unlock failure when the wallet's folder is there but the sealed key (the vault that holds the seed, kept in the system keychain or key store) is gone, for example after keychain entries were removed. The way out is the recovery phrase, which seals a new key and keeps the wallet's files.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOnbUnlockUsePhrase": "Enter recovery phrase",
+  "@deskOnbUnlockUsePhrase": {
+    "description": "Button on Unlock failed when the wallet's key is gone from the system keychain or key store; opens Set a new password, where the recovery phrase opens the wallet again."
   }
 }

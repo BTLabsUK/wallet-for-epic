@@ -20,7 +20,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../demo.dart';
 import '../../devices/phone_devices.dart' show linkedDevicesOnProvider;
 import '../../levels/level_features.dart' show LevelWording;
 import '../../levels/level_providers.dart' show levelFeaturesProvider;
@@ -28,6 +27,7 @@ import '../../l10n.dart';
 import '../../pairing_providers.dart' show invoicesShownProvider;
 import '../../providers.dart';
 import '../../settings.dart';
+import '../../trust_ids.dart';
 import '../devices/linked_devices_screen.dart';
 import '../help_screen.dart';
 import '../history_screen.dart';
@@ -139,7 +139,7 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
   void initState() {
     super.initState();
     _tour;
-    if (ref.read(phoneTourAutoProvider) && !ref.read(demoModeProvider)) {
+    if (ref.read(phoneTourAutoProvider)) {
       _timer = Timer(phoneTourStartDelay, _tryStart);
     }
   }
@@ -702,13 +702,16 @@ class _TourCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: tap,
-                      foregroundColor: t.dim,
+                  trustId(
+                    TrustIds.tourSkip,
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: tap,
+                        foregroundColor: t.dim,
+                      ),
+                      onPressed: onSkip,
+                      child: Text(l.tourPhoneSkip),
                     ),
-                    onPressed: onSkip,
-                    child: Text(l.tourPhoneSkip),
                   ),
                   const SizedBox(width: 8),
                   // Back and Next wrap under each other rather than overflow at a large font.

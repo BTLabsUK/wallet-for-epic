@@ -71,8 +71,8 @@
   "deskOnbSameWallet": "Wallet",
   "deskOnbSameNote": "Öffnen Sie sie mit ihrem Passwort oder legen Sie mit dieser Phrase ein neues Passwort fest.",
   "deskOnbSameOpen": "Öffnen",
-  "deskOnbUnlockWhoWindows": "Jeder, der dieses Windows-Konto nutzt, kann diese Wallet öffnen.",
-  "deskOnbUnlockWho": "Jeder, der dieses Benutzerkonto nutzt, kann diese Wallet öffnen.",
+  "deskOnbUnlockWhoWindows": "Jeder, der diesen Computer als Sie nutzt, kann diese Wallet öffnen.",
+  "deskOnbUnlockWho": "Jeder, der diesen Computer als Sie nutzt, kann diese Wallet öffnen.",
   "deskOnbUnlockWrong": "Falsches Passwort. Prüfen Sie die Feststelltaste und das Tastaturlayout.",
   "deskOnbUnlockPortInUse": "Port {port} wird von einem anderen Programm genutzt. Schließen Sie es und versuchen Sie es erneut.",
   "deskOnbUnlockStageCheck": "Wallet-Dateien werden geprüft",
@@ -209,5 +209,6 @@
   "deskOnbNodePortsSame": "Die beiden Ports müssen sich unterscheiden.",
   "deskOnbNodePortTaken": "Port {port} wird von einem anderen Programm genutzt. {next} ist frei.",
   "deskOnbNodePortUse": "{port} nutzen",
-  "deskOnbFailedTitle": "Nicht abgeschlossen"
+  "deskOnbFailedTitle": "Nicht abgeschlossen",
+  "deskOnbUnlockUsePhrase": "Wiederherstellungsphrase eingeben"
 }

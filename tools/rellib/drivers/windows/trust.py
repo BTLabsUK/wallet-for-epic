@@ -474,12 +474,8 @@ class Run:
         self.start_app("previous")
         self.wait_log(r"dart\.app: desktop start", 60, "previous start")
         time.sleep(6)
-        # A previous release with wallet levels shows the depth dial on Welcome first; these key presses
-        # know only Welcome without it, so stop rather than press into the dial.
-        if any(re.search(r"levels.*first start", l) for l in self.applog()[self.log_mark:]):
-            raise CannotRun("the previous release asks for the wallet level first; the Windows key path has no "
-                            "step for the depth dial yet (add one: Deep end, then Create)")
-        # Welcome: Create a new wallet
+        # Welcome: Create a new wallet. A previous release with wallet levels (26.10.25) logs "levels: first
+        # start" here; its Welcome has no dial, and the Create door answers the first start (the basic view).
         self.keys(TAB, ENTER)
         time.sleep(2.5)
         # Create wallet: the two password fields
@@ -661,7 +657,10 @@ class Run:
         try:
             db = self.rig.fetch_db(entry["dataDir"].rstrip("\\/") + "\\lepic\\wallet.sqlite3", os.path.join(self.work, "db"), "seed-files")
             meta = seed.meta_note(self.rig.text(meta_path), seed.first_tx_id(db))
-            contacts = seed.contacts_json(self.rig.text(self.data + "\\" + facts.CONTACTS_PLAIN), self.p_addr)
+            # not P's address: send_to_p types P's address into To, and in the candidate an address a
+            # contact holds turns To into a chip (the click map was measured without one)
+            contacts = seed.contacts_json(self.rig.text(self.data + "\\" + facts.CONTACTS_PLAIN),
+                                          seed.decoy_epicbox(self.p_addr))
         except seed.SeedError as e:
             raise CannotRun("seeding the previous release's contact and note: %s" % e)
         lan = seed.lan_nodes_json(["http://%s" % self.custom_node])
@@ -749,7 +748,9 @@ class Run:
         toml = self.toml_servers()
         lines = self.applog()[self.log_mark:]
         subs = [re.search(r"relay=(\S+)", l).group(1) for l in lines if "epicbox subscribed" in l and "relay=" in l]
+        # cli: the store was read through the LEPIC CLI (no outputs by commitment, no counterparties): compare() checks totals
         dg = {"address": self.address(self.prev_ver if tag == "previous" else self.cand_ver), "wallets": w, "db_path": d and d["path"],
+              "cli": bool(d and d.get("cli")),
               "outputs": d and d["outputs"], "txs": d and d["txs"], "db_settings": d and d["settings"],
               "balance": self.balance(d, self.tip()), "settings": self.settings_now(),
               "store_servers": servers_23(s), "servers": servers_of(s, toml), "settings_toml": toml, "relay_subscribed": subs,
@@ -1157,7 +1158,7 @@ class Run:
         else:
             self.ok("settings_kept", "theme %s, label %r, %s confirmations, Technical details %s%s" % (
                 s0["theme"], s0["label"], s0["confirmations"], "on" if s0["technical_details"] else "off", src))
-        lv, why = facts.level_after_update(a.get("level"))
+        lv, why = facts.level_after_update(a.get("level"), before=b.get("level"))
         if lv is None and facts.LEVELS_BUILT:
             lv, why = False, "no wallet level stored after the update, though the candidate has levels: an existing install must be stored as level 3"
         if self.first_start_lines:

@@ -8,7 +8,7 @@ import 'package:epic_wallet/src/ui/restore_screen.dart' show restoreRetryKey, re
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
 import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/connection_state.dart';
-import 'package:epic_wallet/src/demo.dart';
+import 'package:epic_wallet/src/dev_networks.dart';
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -445,6 +445,9 @@ void main() {
         'Recovery phrase',
         '  ${service.phrase.toUpperCase()} ',
       );
+      // The error was about the words as they were: an edit takes it away (the field scrolled
+      // into view may push it out of sight, so look past the viewport).
+      expect(find.text('Not in the word list: not (1), a (2).', skipOffstage: false), findsNothing);
       // The start choice is offered to everyone behind a small link.
       await _tapText(tester, 'Start from a month or height');
       await _tapText(tester, 'Block height');

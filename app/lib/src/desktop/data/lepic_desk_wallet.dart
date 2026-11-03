@@ -257,6 +257,7 @@ class LepicDeskWallet implements DeskWalletApi {
     _dirNodesAt = null;
     _boxes = null;
     _boxesAt = null;
+    _boxesFailedAt = null;
     await _secrets.write(networkKey, network);
     _changed();
   }
@@ -265,6 +266,9 @@ class LepicDeskWallet implements DeskWalletApi {
   final RelayDirectory? relayDirectory;
   List<EpicboxServer>? _boxes;
   DateTime? _boxesAt;
+  /// When reading the relay list last failed: not read again for a while, so a blocked or
+  /// failing read is not repeated by every caller.
+  DateTime? _boxesFailedAt;
 
   /// When [_importHistoryOnce] last read each wallet's old database (by meta key).
   final Map<String, DateTime> _historyTried = {};
@@ -531,6 +535,7 @@ class LepicDeskWallet implements DeskWalletApi {
     _dirNodesAt = null;
     _boxes = null;
     _boxesAt = null;
+    _boxesFailedAt = null;
     _changed();
   }
 
@@ -1003,6 +1008,12 @@ class LepicDeskWallet implements DeskWalletApi {
       // The records do not open with this wallet's key: nothing was touched; Unlock words it in
       // the password's error slot and stays ready.
       if (e.kind == core.WalletErrorKind.wrongKey) rethrow;
+      // The store holds no vault for a listed wallet (keychain entries removed): its files stay,
+      // and its recovery phrase seals a new vault through Forgot password.
+      if (e.kind == core.WalletErrorKind.walletNotFound) {
+        logWarn('desk', 'the secret store holds no vault for this wallet');
+        throw DeskError.l10n((l) => l.deskErrKeyMissing(entry.label), keyMissing: true);
+      }
       if (e.kind != core.WalletErrorKind.damagedDatabase) throw _deskError(e);
       // LEPIC set the damaged database aside; opening again rebuilds it from the vault, and a
       // scan brings the funds back.
@@ -1050,6 +1061,7 @@ class LepicDeskWallet implements DeskWalletApi {
       publicMode: http.publicMode,
       httpPort: http.port,
       httpAutostart: http.autostart,
+      httpReachAck: http.reachAck,
       tor: false,
       epicboxAutostart: autostart.epicbox,
       torAutostart: _torFeature && torSwitch,
@@ -2504,6 +2516,8 @@ class LepicDeskWallet implements DeskWalletApi {
     if (_boxes != null && at != null && DateTime.now().difference(at) < const Duration(minutes: 5)) return _boxes!;
     // Tor still connecting: the list known now, read again by a later call once it is up.
     if (TorNet.mode == TorNetMode.waiting) return _boxes ?? _builtInBoxes;
+    final failed = _boxesFailedAt;
+    if (failed != null && DateTime.now().difference(failed) < const Duration(seconds: 30)) return _boxes ?? _builtInBoxes;
     try {
       final listed = await dir.relays(preset.statusChain!).timeout(nodeTimeout);
       if (!statusSite.on) return _builtInBoxes;
@@ -2520,8 +2534,10 @@ class LepicDeskWallet implements DeskWalletApi {
           ),
       ];
       _boxesAt = DateTime.now();
+      _boxesFailedAt = null;
       return _boxes!;
     } on Object catch (e) {
+      _boxesFailedAt = DateTime.now();
       logWarn('desk', 'epicbox status: ${e.runtimeType}');
       return _boxes ?? _builtInBoxes;
     }
@@ -3403,8 +3419,11 @@ class LepicDeskWallet implements DeskWalletApi {
     // Tor is the open wallet's, changed only through setTor.
     _settings = settings.copyWith(tor: old.tor);
     final moved = settings.httpPort != old.httpPort || settings.publicMode != old.publicMode;
-    if (_session != null && (moved || settings.httpAutostart != old.httpAutostart)) {
-      await _store.saveHttpPrefs(_openEntry?.walletId, HttpPrefs(publicMode: settings.publicMode, port: settings.httpPortChosen, autostart: settings.httpAutostart));
+    if (_session != null && (moved || settings.httpAutostart != old.httpAutostart || settings.httpReachAck != old.httpReachAck)) {
+      await _store.saveHttpPrefs(
+        _openEntry?.walletId,
+        HttpPrefs(publicMode: settings.publicMode, port: settings.httpPortChosen, autostart: settings.httpAutostart, reachAck: settings.httpReachAck),
+      );
     }
     if (_session != null && (settings.epicboxAutostart != old.epicboxAutostart || settings.torAutostart != old.torAutostart)) {
       await _store.saveAutostart(_openEntry?.walletId, AutostartPrefs(epicbox: settings.epicboxAutostart, tor: settings.torAutostart));

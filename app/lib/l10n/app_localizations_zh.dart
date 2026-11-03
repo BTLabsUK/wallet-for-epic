@@ -974,7 +974,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyBackupShare => '分享';
 
   @override
-  String get historyBackupShareSubtitle => '手机以外的副本，例如电子邮件或云存储。';
+  String get historyBackupShareSubtitle => '手机以外的副本，例如云存储或其他设备。';
 
   @override
   String get historyBackupSaveToDevice => '保存到设备';
@@ -1016,74 +1016,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shellTitle => 'BT Wallet';
-
-  @override
-  String get demoWelcomeTitle => '试用 BT Wallet';
-
-  @override
-  String get demoWelcomeLine => '一个真正的钱包，附带免费的测试币，测试币没有价值。24 小时后删除。';
-
-  @override
-  String get demoStart => '开始演示';
-
-  @override
-  String get demoEndedTitle => '你的演示已结束';
-
-  @override
-  String get demoEndedBody => '它的钱包和测试币已删除。';
-
-  @override
-  String get demoStartAgain => '重新开始';
-
-  @override
-  String demoEndsAt(String time) {
-    return '你的演示将于 $time 结束，届时它的钱包和测试币会被删除。';
-  }
-
-  @override
-  String get demoEndingSoon => '你的演示将在 30 分钟后结束，届时它的钱包和测试币会被删除。';
-
-  @override
-  String get demoTestCoins => '获取测试币';
-
-  @override
-  String get demoTestCoinsPaid => '测试币已在路上，一两分钟内到账。';
-
-  @override
-  String demoTestCoinsCooldown(int seconds) {
-    return '水龙头需要休息一下。请在 $seconds 秒后重试。';
-  }
-
-  @override
-  String get demoTestCoinsFailed => '水龙头这次没有发送。请一分钟后重试。';
-
-  @override
-  String get demoEnd => '结束演示';
-
-  @override
-  String get demoEndTitle => '结束演示？';
-
-  @override
-  String get demoEndBody => '你的演示钱包及其测试币现在会被删除。之后可以开始新的演示。';
-
-  @override
-  String get demoServerUnreachable => '无法连接演示服务器。请检查网络连接后重试。';
-
-  @override
-  String demoStartFull(int minutes) {
-    return '演示名额已满。请在 $minutes 分钟后重试。';
-  }
-
-  @override
-  String demoStartTooMany(int minutes) {
-    return '从你的网络启动的演示过多。请在 $minutes 分钟后重试。';
-  }
-
-  @override
-  String get demoConnectionLost => '连接已断开，正在重新连接。';
-
-  @override
-  String get demoConnectionBack => '已重新连接。';
 
   @override
   String get homeSettingsTooltip => '设置';
@@ -2034,9 +1966,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unlockTitle => '解锁钱包';
 
   @override
-  String get pinlessUnlock => '解锁';
-
-  @override
   String get pinLabel => 'PIN 码';
 
   @override
@@ -2909,9 +2838,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPrivacyPolicy => '隐私政策';
 
   @override
-  String get contactLabel => '联系方式';
-
-  @override
   String get settingsLicences => '许可证';
 
   @override
@@ -2954,12 +2880,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLinkCopied => '链接已复制';
 
   @override
-  String get settingsAddressCopied => '地址已复制';
-
-  @override
-  String get settingsCopyAddress => '复制地址';
-
-  @override
   String get settingsPinTitle => '修改 PIN 码';
 
   @override
@@ -2997,18 +2917,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get helpTellUs => '描述发生了什么，或哪里不清楚。';
 
   @override
-  String get helpDonateTitle => '支持开发';
-
-  @override
-  String get helpDonateText => '捐款将用于开发新功能。';
-
-  @override
-  String get helpDonateCopy => '复制地址';
-
-  @override
-  String get helpDonateCopied => '地址已复制';
-
-  @override
   String get helpSendFeedback => '报告问题';
 
   @override
@@ -3022,12 +2930,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get feedbackMessageMissing => '请简单描述发生了什么。';
-
-  @override
-  String get feedbackEmailLabel => '联系方式（可选）';
-
-  @override
-  String get feedbackEmailInvalid => '这看起来不是有效的电子邮箱地址。';
 
   @override
   String get feedbackAttachLogs => '附加日志';
@@ -3045,13 +2947,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackShareOrSaveInstead => '分享或保存';
 
   @override
-  String get feedbackFileExplanation => '你的反馈将生成一个文本文件，你可以通过电子邮件或聊天应用发送，也可以保存。';
+  String get feedbackFileExplanation => '你的反馈将生成一个文本文件，你可以分享或保存。';
 
   @override
   String get feedbackShareOrSave => '分享或保存';
 
   @override
-  String get feedbackShareHint => '通过电子邮件或聊天应用发送';
+  String get feedbackShareHint => '把文件交给其他应用';
 
   @override
   String get feedbackSaveToDevice => '保存到设备';
@@ -3106,22 +3008,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionHelpFeedback => '帮助';
 
   @override
-  String get settingsDonate => '捐款';
-
-  @override
   String get settingsExperimentTag => '实验';
-
-  @override
-  String get donateLead => '捐款用于开发这个钱包。';
-
-  @override
-  String get donateAddress => 'Epic Cash 地址';
-
-  @override
-  String get donateQrLabel => '捐款地址二维码';
-
-  @override
-  String get donateInContacts => '在联系人中';
 
   @override
   String get settingsStateBackUp => '备份助记词';
@@ -3177,7 +3064,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileHelpSendStep1 => '你创建一个交易文件。';
 
   @override
-  String get fileHelpSendStep2 => '你用任何方式把它发给朋友，比如聊天或电子邮件。';
+  String get fileHelpSendStep2 => '你用任何方式把它交给朋友，比如聊天应用或 U 盘。';
 
   @override
   String get fileHelpSendStep3 => '朋友在自己的钱包中打开它，并把回复文件发还给你。';
@@ -3189,7 +3076,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileHelpReceiveStep1 => '朋友为你创建一个交易文件。';
 
   @override
-  String get fileHelpReceiveStep2 => '对方用任何方式把它发给你，比如聊天或电子邮件。';
+  String get fileHelpReceiveStep2 => '对方用任何方式把它交给你，比如聊天应用或 U 盘。';
 
   @override
   String get fileHelpReceiveStep3 => '你在钱包中打开它，并发回回复文件。';
@@ -3207,18 +3094,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fileHelpPlay => '播放动画';
-
-  @override
-  String get demoPinFilled => '演示 PIN 码已为你填好';
-
-  @override
-  String get demoPinSkip => '跳过';
-
-  @override
-  String get demoPinSetUpTitle => '正在设置你的演示钱包';
-
-  @override
-  String get demoPinUnlockTitle => '正在打开你的演示钱包';
 
   @override
   String get sendStepMethod => '付款方式';
@@ -3493,62 +3368,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String balanceLineComingIn(String amount) {
     return '+$amount 即将到账';
-  }
-
-  @override
-  String get demoTestCoinsPill => '测试币';
-
-  @override
-  String get demoStripeLabel => '演示';
-
-  @override
-  String get demoTestCoinsPillTip => 'Epic 的测试网络。这些币没有价值。';
-
-  @override
-  String demoLeftHours(int hours) {
-    return '剩 $hours 小时';
-  }
-
-  @override
-  String demoLeftMinutes(int minutes) {
-    return '剩 $minutes 分钟';
-  }
-
-  @override
-  String get demoReceiveKeepOpen => '保持此标签页打开才能收款。';
-
-  @override
-  String get demoGuideTitle => '试一次付款';
-
-  @override
-  String get demoGuideSend => '发一些给别人';
-
-  @override
-  String get demoGuideSendHint => '付款给朋友的演示，或在另一个浏览器或无痕窗口中打开演示。';
-
-  @override
-  String get demoGuideOpenSend => '前往发送';
-
-  @override
-  String get demoGuideAsking => '正在向测试水龙头申请，可能需要一分钟。';
-
-  @override
-  String get demoGuideDone => '都完成了。演示结束前可以随意看看。';
-
-  @override
-  String get demoGuideHide => '隐藏';
-
-  @override
-  String get demoGuideHideLabel => '隐藏演示步骤';
-
-  @override
-  String demoGuideStepDone(String step) {
-    return '$step，已完成';
-  }
-
-  @override
-  String demoGuideStepToDo(String step) {
-    return '$step，尚未完成';
   }
 
   @override
@@ -5273,7 +5092,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      '网络活动经由 Tor 网络。Tor 隐藏钱包的 IP 地址：每个连接都经过多个志愿者运营的中继，因此没有服务器能得知钱包所在。要通过 Tor 地址收款，请在“设置 › 交易”中开启 链接 · Tor。';
+      '网络活动经由 Tor 网络。要通过 Tor 地址收款，请在“设置 › 交易”中开启 链接 · Tor。';
 
   @override
   String get receiveTabDirect => '链接';
@@ -5991,8 +5810,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskTorNetworkLabel => 'Tor 网络';
 
   @override
-  String get deskTorNetworkHint =>
-      '网络活动经由 Tor 网络。Tor 会隐藏钱包的 IP 地址：每个连接都经过多个由志愿者运行的中继，因此没有任何服务器知道钱包在哪里。';
+  String get deskTorNetworkHint => '网络活动经由 Tor 网络。';
 
   @override
   String get deskTorOff => '关闭';
@@ -8424,10 +8242,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOnbSameOpen => '打开';
 
   @override
-  String get deskOnbUnlockWhoWindows => '使用此 Windows 账户的任何人都能打开此钱包。';
+  String get deskOnbUnlockWhoWindows => '任何以你的身份使用这台电脑的人都能打开此钱包。';
 
   @override
-  String get deskOnbUnlockWho => '使用此账户的任何人都能打开此钱包。';
+  String get deskOnbUnlockWho => '任何以你的身份使用这台电脑的人都能打开此钱包。';
 
   @override
   String get deskOnbUnlockWrong => '密码错误。请检查大写锁定键和键盘布局。';
@@ -11153,12 +10971,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetReportWhatHint => '你做了什么，期望发生什么，实际发生了什么';
 
   @override
-  String get deskSetReportContact => '联系方式';
-
-  @override
-  String get deskSetReportContactHint => '电子邮件地址或其他账号，用于回复';
-
-  @override
   String get deskSetReportAttach => '附上日志';
 
   @override
@@ -11692,21 +11504,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows 无法保护钱包的机密（DPAPI 拒绝），因此未保存任何内容。请用你自己的账户和密码登录 Windows，不要通过远程或服务会话，然后重试。';
+      'Windows 无法保护钱包的机密（DPAPI 拒绝），因此未保存任何内容。请直接以你自己的身份使用 Windows，用你自己的密码，不要通过远程或服务会话，然后重试。';
 
   @override
   String get deskKeyringMissingTitle => '未找到密钥环';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，但没有密钥环响应。请安装或启动密钥环（GNOME Keyring 或 KWallet），登录运行密钥环的桌面会话，然后选择重试。';
+      'BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，但没有密钥环响应。请安装或启动密钥环（GNOME Keyring 或 KWallet），或使用运行密钥环的桌面会话，然后选择重试。';
 
   @override
   String get deskKeyringLockedTitle => '密钥环已锁定';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，而它已锁定。请解锁它（使用您的登录密码），然后选择重试，或选择立即解锁让系统询问密码。';
+      'BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，而它已锁定。请解锁它（通常使用你解锁这台电脑的密码），然后选择重试，或选择立即解锁让系统询问密码。';
 
   @override
   String get deskKeyringUnlockNow => '立即解锁';
@@ -12452,7 +12264,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txFileHint =>
-      '“文件传输”生成一个交易文件，你用任何方式（消息、邮件、数据线）交给对方，对方再回传一个。两个钱包之间不需要连接。会在“发送”和“接收”中加入“文件传输”。';
+      '“文件传输”生成一个交易文件，你用任何方式（聊天消息、U 盘、数据线）交给对方，对方再回传一个。两个钱包之间不需要连接。会在“发送”和“接收”中加入“文件传输”。';
 
   @override
   String get txStartHeader => '默认方式';
@@ -12984,7 +12796,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairWayMessage => '通过消息邀请';
 
   @override
-  String get pairWayMessageHint => '在任意聊天或电子邮件中发送链接。';
+  String get pairWayMessageHint => '在任意聊天中发送链接。';
 
   @override
   String get pairWayMessageInfo =>
@@ -16085,6 +15897,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slRefusedOnion => '未选择：onion 服务器只有在开启 Tor 时才能使用。';
 
   @override
+  String get slRefusedOnionNoTor => '未选择：此版本无法连接这台服务器。';
+
+  @override
   String get deskOwnAccessOnPlain => '已添加 · 以未加密方式（http）发送到节点，该网络上可被读取';
 
   @override
@@ -16196,7 +16011,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS 不允许应用读取其保存在钥匙串中的数据。请退出 BT Wallet 并重新打开；当 macOS 询问时，输入你的 Mac 登录密码并选择“始终允许”。';
+      'macOS 不允许应用读取其保存在钥匙串中的数据。请退出 BT Wallet 并重新打开；当 macOS 询问时，输入你解锁 Mac 的密码并选择“始终允许”。';
 
   @override
   String get deskUpdOpenDmg => '打开磁盘映像';
@@ -16274,11 +16089,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String settingsFileNotPort(String file, int line) {
     return '$file，第 $line 行：不是端口号。仍使用上次有效的值。';
-  }
-
-  @override
-  String settingsFileNotEmail(String file, int line) {
-    return '$file，第 $line 行：不是电子邮件地址。仍使用上次有效的值。';
   }
 
   @override
@@ -16428,10 +16238,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get advModeKillSwitch => '紧急断网';
 
   @override
-  String get advModeStandardHint => '直接连接。在“隐私与网络”中开启 Tor 可隐藏 IP 地址。';
-
-  @override
-  String get advModeStandardHintHere => '直接连接。在下方开启 Tor 可隐藏 IP 地址。';
+  String get advModeStandardHintHere => '直接连接。在下方开启 Tor 可经由 Tor 连接。';
 
   @override
   String get advModeStandardHintNoTor => '直接连接到节点和你使用的服务。';
@@ -16690,9 +16497,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get postFinishedOpen => '打开';
-
-  @override
-  String get deskSetAdvModeStandardHint => '直接连接。在“隐私”中开启 Tor 可隐藏 IP 地址。';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
@@ -17081,7 +16885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lvPickTorTitle => '正在通过 Tor 连接';
 
   @override
-  String get lvPickTorLead => '第一次连接可能需要一分钟。没有任何连接绕过 Tor。';
+  String get lvPickTorLead => '第一次通过 Tor 连接可能需要一分钟。';
 
   @override
   String get lvPickTorBusy => '正在建立线路…';
@@ -17644,9 +17448,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskOnbFailedTitle => '未完成';
 
   @override
-  String get deskDemoStripe => '演示 · 示例数据';
-
-  @override
   String deskOnbRestoreBadWords(String words) {
     return '不在词表中：$words。';
   }
@@ -17724,7 +17525,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mailboxResent => '已取消并经 Epicbox 发送。';
 
   @override
-  String get torRelayCaption => '经 Tor 时，Epicbox 服务器看不到此设备的地址。';
+  String get torRelayCaption => '开启 Tor 后，与 Epicbox 服务器的连接经由 Tor。';
 
   @override
   String get inviteLinkUnreadable => '无法打开此链接。';
@@ -18280,9 +18081,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetSecFiles => '文件与日志';
 
   @override
-  String get deskSetSecDonate => '捐赠';
-
-  @override
   String get deskSetNavApp => '应用';
 
   @override
@@ -18482,13 +18280,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'Tor 只用于在 Tor 地址上收发付款。节点、价格和更新沿用“网络与隐私”中的设置。';
 
   @override
-  String get deskSetSynTorPay => 'tor, 洋葱, 匿名, 隐藏服务, 隐私, 方式';
+  String get deskSetSynTorPay => 'tor, 洋葱, 隐藏服务, 隐私, 方式';
 
   @override
   String get deskSetRowFileHint => '通过交换交易文件。无需网络。所有钱包。';
 
   @override
-  String get deskSetSynFile => '文件, 离线, slate, 交易文件, usb, 邮件, 方式, 手动';
+  String get deskSetSynFile => '文件, 离线, slate, 交易文件, usb, 方式, 手动';
 
   @override
   String get deskSetRowDefaultMethodHint => '“发送”打开时使用的方式。所有钱包。';
@@ -18616,19 +18414,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅 tor, undercover, 离线, 断网开关, 仅节点, vpn, ip, 隐私, 飞行模式';
 
   @override
-  String get deskSetRowTorAll => '所有连接使用 Tor';
-
-  @override
-  String get deskSetRowTorAllHint => '节点、Epicbox、价格和更新都经过 Tor。';
-
-  @override
-  String get deskSetRowTorAllInfo =>
-      'Tor 隐藏钱包的 IP 地址。仅在 Tor 地址上收付款，请见 支付 › 链接 · Tor。';
-
-  @override
-  String get deskSetSynTorAll => 'tor, 洋葱, 匿名, ip, 隐藏 ip, 代理, 隐私';
-
-  @override
   String get deskSetRowStatusSiteHint => '显示哪些节点和 Epicbox 服务器在线。';
 
   @override
@@ -18746,7 +18531,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetRowReportHint => '描述出了什么问题；可附上清理后的应用日志。';
 
   @override
-  String get deskSetSynReport => '错误, bug, 问题, 支持, 联系, 崩溃, 错误报告';
+  String get deskSetSynReport => '错误, bug, 问题, 支持, 崩溃, 错误报告';
 
   @override
   String get deskSetSynTour => '导览, 教程, 介绍, 引导';
@@ -18777,9 +18562,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetSynPrivacyPolicy => '隐私, 政策, gdpr, 数据';
-
-  @override
-  String get deskSetSynContact => '邮件, email, 支持, 联系';
 
   @override
   String get deskSetAcctBackup => '备份';
@@ -18875,21 +18657,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetSearchKeyEsc => 'Esc';
 
   @override
-  String get deskDonateLead => '捐款用于资助本钱包的开发。';
-
-  @override
-  String get deskDonateOpen => '打开';
-
-  @override
-  String get deskDonateAddress => 'Epic Cash 地址';
-
-  @override
-  String get deskDonateAddressQr => '捐款地址';
-
-  @override
-  String get deskDonateCopy => '复制捐款地址';
-
-  @override
   String get deskSetRescanByWholeChain => '整条链';
 
   @override
@@ -18933,9 +18700,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskBarKeySearchHere => '在设置中搜索';
-
-  @override
-  String get deskDonateInContacts => '在联系人中';
 
   @override
   String get deskHttpLocalTitle => '本地网络';
@@ -19253,6 +19017,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '只有当前使用的节点会连接，Tor 开启时经由 Tor。Epicbox、链接、已链接设备、价格和更新检查均已关闭。';
 
   @override
+  String get netModesDescNodeOnlyNoTor =>
+      '只有当前使用的节点会连接。Epicbox、链接、已链接设备、价格和更新检查均已关闭。';
+
+  @override
   String get netModesDescKillSwitch =>
       '不建立任何连接，节点也不例外。付款在离线状态下创建并完成，然后由联网的设备广播。';
 
@@ -19310,4 +19078,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskOvInflightView => '查看';
+
+  @override
+  String get deskNoTorSetSynNetMode => '离线, 断网开关, 仅节点, vpn, ip, 隐私, 飞行模式';
+
+  @override
+  String get deskNoTorSetSearchTryWords => '密码,隐私,助记词,备份,手续费,节点,锁定';
+
+  @override
+  String get deskKitReachDismiss => '不再提示';
+
+  @override
+  String deskErrKeyMissing(String name) {
+    return '$name 的文件在这台电脑上，但打开它们的密钥已不在安全存储中（Mac 上为钥匙串）。输入该钱包的助记词即可重新打开；交易记录保留。';
+  }
+
+  @override
+  String get deskOnbUnlockUsePhrase => '输入助记词';
 }

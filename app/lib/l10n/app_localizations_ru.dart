@@ -1060,7 +1060,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'Копия вне телефона, например в почте или облаке.';
+      'Копия вне телефона, например в облаке или на другом устройстве.';
 
   @override
   String get historyBackupSaveToDevice => 'Сохранить на устройстве';
@@ -1103,80 +1103,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get shellTitle => 'BT Wallet';
-
-  @override
-  String get demoWelcomeTitle => 'Попробуйте BT Wallet';
-
-  @override
-  String get demoWelcomeLine =>
-      'Настоящий кошелёк с бесплатными тестовыми монетами, которые ничего не стоят. Он удаляется через 24 часа.';
-
-  @override
-  String get demoStart => 'Начать демо';
-
-  @override
-  String get demoEndedTitle => 'Ваше демо закончилось';
-
-  @override
-  String get demoEndedBody => 'Его кошелёк и тестовые монеты удалены.';
-
-  @override
-  String get demoStartAgain => 'Начать заново';
-
-  @override
-  String demoEndsAt(String time) {
-    return 'Ваше демо закончится $time. Тогда его кошелёк и тестовые монеты будут удалены.';
-  }
-
-  @override
-  String get demoEndingSoon =>
-      'Ваше демо закончится через 30 минут. Тогда его кошелёк и тестовые монеты будут удалены.';
-
-  @override
-  String get demoTestCoins => 'Получить тестовые монеты';
-
-  @override
-  String get demoTestCoinsPaid =>
-      'Тестовые монеты в пути. Они придут через минуту-две.';
-
-  @override
-  String demoTestCoinsCooldown(int seconds) {
-    return 'Крану нужна пауза. Попробуйте снова через $seconds с.';
-  }
-
-  @override
-  String get demoTestCoinsFailed =>
-      'На этот раз кран ничего не отправил. Попробуйте снова через минуту.';
-
-  @override
-  String get demoEnd => 'Завершить демо';
-
-  @override
-  String get demoEndTitle => 'Завершить демо?';
-
-  @override
-  String get demoEndBody =>
-      'Демо-кошелёк и его тестовые монеты будут удалены сейчас. Потом можно начать новое демо.';
-
-  @override
-  String get demoServerUnreachable =>
-      'Не удаётся связаться с демо-сервером. Проверьте подключение и попробуйте снова.';
-
-  @override
-  String demoStartFull(int minutes) {
-    return 'Сейчас демо заполнено. Попробуйте снова через $minutes мин.';
-  }
-
-  @override
-  String demoStartTooMany(int minutes) {
-    return 'Из вашей сети запущено слишком много демо. Попробуйте снова через $minutes мин.';
-  }
-
-  @override
-  String get demoConnectionLost => 'Соединение потеряно, переподключение.';
-
-  @override
-  String get demoConnectionBack => 'Соединение восстановлено.';
 
   @override
   String get homeSettingsTooltip => 'Настройки';
@@ -2217,9 +2143,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unlockTitle => 'Разблокировать кошелёк';
 
   @override
-  String get pinlessUnlock => 'Разблокировать';
-
-  @override
   String get pinLabel => 'PIN-код';
 
   @override
@@ -3156,9 +3079,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsPrivacyPolicy => 'Политика конфиденциальности';
 
   @override
-  String get contactLabel => 'Контакт';
-
-  @override
   String get settingsLicences => 'Лицензии';
 
   @override
@@ -3207,12 +3127,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsLinkCopied => 'Ссылка скопирована';
 
   @override
-  String get settingsAddressCopied => 'Адрес скопирован';
-
-  @override
-  String get settingsCopyAddress => 'Копировать адрес';
-
-  @override
   String get settingsPinTitle => 'Изменить PIN-код';
 
   @override
@@ -3253,18 +3167,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get helpTellUs => 'Расскажите, что произошло или что непонятно.';
 
   @override
-  String get helpDonateTitle => 'Поддержать разработку';
-
-  @override
-  String get helpDonateText => 'Пожертвования финансируют новые функции.';
-
-  @override
-  String get helpDonateCopy => 'Копировать адрес';
-
-  @override
-  String get helpDonateCopied => 'Адрес скопирован';
-
-  @override
   String get helpSendFeedback => 'Сообщить о проблеме';
 
   @override
@@ -3280,13 +3182,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get feedbackMessageMissing =>
       'Напишите пару слов о том, что произошло.';
-
-  @override
-  String get feedbackEmailLabel => 'Контакт (необязательно)';
-
-  @override
-  String get feedbackEmailInvalid =>
-      'Это не похоже на адрес электронной почты.';
 
   @override
   String get feedbackAttachLogs => 'Приложить журналы';
@@ -3306,13 +3201,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedbackFileExplanation =>
-      'Ваш отзыв будет сохранён в текстовый файл, который можно отправить по почте или в мессенджере либо сохранить.';
+      'Ваш отзыв будет сохранён в текстовый файл, которым можно поделиться или который можно сохранить.';
 
   @override
   String get feedbackShareOrSave => 'Поделиться или сохранить';
 
   @override
-  String get feedbackShareHint => 'Отправьте по почте или в мессенджере';
+  String get feedbackShareHint => 'Передайте файл другому приложению';
 
   @override
   String get feedbackSaveToDevice => 'Сохранить на устройстве';
@@ -3368,23 +3263,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSectionHelpFeedback => 'Справка';
 
   @override
-  String get settingsDonate => 'Пожертвовать';
-
-  @override
   String get settingsExperimentTag => 'Эксперимент';
-
-  @override
-  String get donateLead =>
-      'Пожертвования финансируют разработку этого кошелька.';
-
-  @override
-  String get donateAddress => 'Адрес Epic Cash';
-
-  @override
-  String get donateQrLabel => 'QR-код адреса для пожертвований';
-
-  @override
-  String get donateInContacts => 'В контактах';
 
   @override
   String get settingsStateBackUp => 'Сохраните фразу восстановления';
@@ -3441,7 +3320,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileHelpSendStep2 =>
-      'Вы отправляете его другу любым удобным способом, например в чате или по почте.';
+      'Вы отправляете его другу любым удобным способом, например в мессенджере или на флешке.';
 
   @override
   String get fileHelpSendStep3 =>
@@ -3456,7 +3335,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileHelpReceiveStep2 =>
-      'Он отправляет его вам любым удобным способом, например в чате или по почте.';
+      'Он отправляет его вам любым удобным способом, например в мессенджере или на флешке.';
 
   @override
   String get fileHelpReceiveStep3 =>
@@ -3476,18 +3355,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileHelpPlay => 'Воспроизвести анимацию';
-
-  @override
-  String get demoPinFilled => 'Демо-PIN введён за вас';
-
-  @override
-  String get demoPinSkip => 'Пропустить';
-
-  @override
-  String get demoPinSetUpTitle => 'Настраиваем ваш демо-кошелёк';
-
-  @override
-  String get demoPinUnlockTitle => 'Открываем ваш демо-кошелёк';
 
   @override
   String get sendStepMethod => 'Способ оплаты';
@@ -3781,66 +3648,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String balanceLineComingIn(String amount) {
     return '+$amount поступает';
-  }
-
-  @override
-  String get demoTestCoinsPill => 'Тестовые монеты';
-
-  @override
-  String get demoStripeLabel => 'Демо';
-
-  @override
-  String get demoTestCoinsPillTip =>
-      'Тестовая сеть Epic. Монеты ничего не стоят.';
-
-  @override
-  String demoLeftHours(int hours) {
-    return 'осталось $hours ч';
-  }
-
-  @override
-  String demoLeftMinutes(int minutes) {
-    return 'осталось $minutes мин';
-  }
-
-  @override
-  String get demoReceiveKeepOpen =>
-      'Не закрывайте эту вкладку, чтобы получать платежи.';
-
-  @override
-  String get demoGuideTitle => 'Попробуйте платёж';
-
-  @override
-  String get demoGuideSend => 'Отправьте немного кому-нибудь';
-
-  @override
-  String get demoGuideSendHint =>
-      'Заплатите в демо друга или откройте демо в другом браузере или приватном окне.';
-
-  @override
-  String get demoGuideOpenSend => 'К отправке';
-
-  @override
-  String get demoGuideAsking =>
-      'Запрашиваем тестовый кран. Это может занять минуту.';
-
-  @override
-  String get demoGuideDone => 'Готово. Осматривайтесь, пока идёт демо.';
-
-  @override
-  String get demoGuideHide => 'Скрыть';
-
-  @override
-  String get demoGuideHideLabel => 'Скрыть шаги демо';
-
-  @override
-  String demoGuideStepDone(String step) {
-    return '$step, готово';
-  }
-
-  @override
-  String demoGuideStepToDo(String step) {
-    return '$step, ещё не сделано';
   }
 
   @override
@@ -5711,7 +5518,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'Сетевая активность идёт через сеть Tor. Tor скрывает IP-адрес кошелька: каждое соединение проходит через несколько добровольческих узлов, и ни один сервер не узнаёт, где находится кошелёк. Чтобы получать платежи на адрес Tor, включите «Ссылка · Tor» в Настройки › Транзакции.';
+      'Сетевая активность идёт через сеть Tor. Чтобы получать платежи на адрес Tor, включите «Ссылка · Tor» в Настройки › Транзакции.';
 
   @override
   String get receiveTabDirect => 'Ссылка';
@@ -6475,8 +6282,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskTorNetworkLabel => 'Сеть Tor';
 
   @override
-  String get deskTorNetworkHint =>
-      'Сетевая активность идёт через сеть Tor. Tor скрывает IP-адрес кошелька: каждое соединение проходит через несколько узлов, которые держат добровольцы, и ни один сервер не узнаёт, где находится кошелёк.';
+  String get deskTorNetworkHint => 'Сетевая активность идёт через сеть Tor.';
 
   @override
   String get deskTorOff => 'Выкл.';
@@ -9385,11 +9191,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOnbUnlockWhoWindows =>
-      'Этот кошелёк может открыть любой, кто пользуется этой учётной записью Windows.';
+      'Этот кошелёк может открыть любой, кто пользуется этим компьютером как вы.';
 
   @override
   String get deskOnbUnlockWho =>
-      'Этот кошелёк может открыть любой, кто пользуется этой учётной записью.';
+      'Этот кошелёк может открыть любой, кто пользуется этим компьютером как вы.';
 
   @override
   String get deskOnbUnlockWrong =>
@@ -12302,13 +12108,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Что вы делали, чего ожидали и что произошло вместо этого';
 
   @override
-  String get deskSetReportContact => 'Контакт';
-
-  @override
-  String get deskSetReportContactHint =>
-      'Эл. почта или другой контакт для ответа';
-
-  @override
   String get deskSetReportAttach => 'Приложить журналы';
 
   @override
@@ -12885,21 +12684,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows не смог защитить секреты кошелька (DPAPI отказал), поэтому ничего не сохранено. Войдите в Windows под своей учётной записью с её паролем, а не через удалённый или служебный сеанс, и попробуйте снова.';
+      'Windows не смог защитить секреты кошелька (DPAPI отказал), поэтому ничего не сохранено. Работайте в Windows напрямую от своего имени, со своим паролем, а не через удалённый или служебный сеанс, и попробуйте снова.';
 
   @override
   String get deskKeyringMissingTitle => 'Связка ключей не найдена';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, но ни одна не ответила. Установите или запустите связку ключей (GNOME Keyring или KWallet), войдите в сеанс рабочего стола, где она работает, затем нажмите «Повторить».';
+      'BT Wallet хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, но ни одна не ответила. Установите или запустите связку ключей (GNOME Keyring или KWallet) либо используйте сеанс рабочего стола, где она работает, затем нажмите «Повторить».';
 
   @override
   String get deskKeyringLockedTitle => 'Связка ключей заблокирована';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, а она заблокирована. Разблокируйте её (она открывается паролем входа), затем нажмите «Повторить», или нажмите «Разблокировать сейчас», чтобы система запросила пароль.';
+      'BT Wallet хранит свои настройки и запечатанный пароль кошелька в системной связке ключей, а она заблокирована. Разблокируйте её (обычно паролем, которым вы разблокируете этот компьютер), затем нажмите «Повторить», или нажмите «Разблокировать сейчас», чтобы система запросила пароль.';
 
   @override
   String get deskKeyringUnlockNow => 'Разблокировать сейчас';
@@ -13706,7 +13505,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txFileHint =>
-      '«Передача файла» создаёт файл транзакции, который вы передаёте другому человеку любым способом (сообщением, письмом, кабелем), а он передаёт вам ответный. Связь между кошельками не нужна. Добавляет «Передачу файла» в «Отправить» и «Получить».';
+      '«Передача файла» создаёт файл транзакции, который вы передаёте другому человеку любым способом (сообщением в чате, флешкой, кабелем), а он передаёт вам ответный. Связь между кошельками не нужна. Добавляет «Передачу файла» в «Отправить» и «Получить».';
 
   @override
   String get txStartHeader => 'Способ по умолчанию';
@@ -14304,8 +14103,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairWayMessage => 'Через сообщение';
 
   @override
-  String get pairWayMessageHint =>
-      'Отправьте ссылку в любом чате или по почте.';
+  String get pairWayMessageHint => 'Отправьте ссылку в любом чате.';
 
   @override
   String get pairWayMessageInfo =>
@@ -17673,6 +17471,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не выбран: onion-сервер работает только при включённом Tor.';
 
   @override
+  String get slRefusedOnionNoTor =>
+      'Не выбран: эта версия не может подключиться к этому серверу.';
+
+  @override
   String get deskOwnAccessOnPlain =>
       'Добавлен · передаётся узлу без шифрования (http), виден в этой сети';
 
@@ -17799,7 +17601,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS не разрешила приложению прочитать его сохранённые данные в связке ключей. Закройте BT Wallet и откройте снова; когда macOS спросит, введите пароль входа в Mac и выберите «Всегда разрешать».';
+      'macOS не разрешила приложению прочитать его сохранённые данные в связке ключей. Закройте BT Wallet и откройте снова; когда macOS спросит, введите пароль, которым вы разблокируете Mac, и выберите «Всегда разрешать».';
 
   @override
   String get deskUpdOpenDmg => 'Открыть образ диска';
@@ -17880,11 +17682,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String settingsFileNotPort(String file, int line) {
     return '$file, строка $line: это не номер порта. Действует последнее верное значение.';
-  }
-
-  @override
-  String settingsFileNotEmail(String file, int line) {
-    return '$file, строка $line: это не адрес электронной почты. Действует последнее верное значение.';
   }
 
   @override
@@ -18041,12 +17838,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get advModeKillSwitch => 'Аварийное отключение';
 
   @override
-  String get advModeStandardHint =>
-      'Подключается напрямую. Включите Tor в разделе «Приватность и сеть», чтобы скрыть IP-адрес.';
-
-  @override
   String get advModeStandardHintHere =>
-      'Подключается напрямую. Включите Tor ниже, чтобы скрыть IP-адрес.';
+      'Подключается напрямую. Включите Tor ниже, чтобы подключаться через Tor.';
 
   @override
   String get advModeStandardHintNoTor =>
@@ -18335,10 +18128,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get postFinishedOpen => 'Открыть';
-
-  @override
-  String get deskSetAdvModeStandardHint =>
-      'Подключается напрямую. Включите Tor в разделе «Приватность», чтобы скрыть IP-адрес.';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
@@ -18762,7 +18551,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lvPickTorLead =>
-      'Первое подключение может занять минуту. Ничего не идёт в обход Tor.';
+      'Первое подключение через Tor может занять минуту.';
 
   @override
   String get lvPickTorBusy => 'Строится цепочка…';
@@ -19345,9 +19134,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskOnbFailedTitle => 'Не завершено';
 
   @override
-  String get deskDemoStripe => 'Демо · пример данных';
-
-  @override
   String deskOnbRestoreBadWords(String words) {
     return 'Нет в списке слов: $words.';
   }
@@ -19431,7 +19217,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get torRelayCaption =>
-      'Через Tor сервер Epicbox не видит адрес этого устройства.';
+      'Когда Tor включён, подключение к серверу Epicbox идёт через Tor.';
 
   @override
   String get inviteLinkUnreadable => 'Эту ссылку нельзя открыть.';
@@ -20012,9 +19798,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetSecFiles => 'Файлы и журналы';
 
   @override
-  String get deskSetSecDonate => 'Поддержать';
-
-  @override
   String get deskSetNavApp => 'Приложение';
 
   @override
@@ -20239,7 +20022,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetSynTorPay =>
-      'tor, onion, анонимно, скрытый сервис, приватность, способ';
+      'tor, onion, скрытый сервис, приватность, способ';
 
   @override
   String get deskSetRowFileHint =>
@@ -20247,7 +20030,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetSynFile =>
-      'файл, офлайн, slate, файл транзакции, usb, почта, способ, вручную';
+      'файл, офлайн, slate, файл транзакции, usb, способ, вручную';
 
   @override
   String get deskSetRowDefaultMethodHint =>
@@ -20400,21 +20183,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'только tor, undercover, офлайн, kill switch, только узел, vpn, ip, приватность, авиарежим';
 
   @override
-  String get deskSetRowTorAll => 'Tor для всех подключений';
-
-  @override
-  String get deskSetRowTorAllHint =>
-      'Узел, Epicbox, цены и обновления идут через Tor.';
-
-  @override
-  String get deskSetRowTorAllInfo =>
-      'Tor скрывает IP-адрес кошелька. Только для платежей по Tor-адресу: см. Платежи › Ссылка · Tor.';
-
-  @override
-  String get deskSetSynTorAll =>
-      'tor, onion, анонимно, ip, скрыть ip, прокси, приватность';
-
-  @override
   String get deskSetRowStatusSiteHint =>
       'Показывает, какие узлы и серверы Epicbox в сети.';
 
@@ -20558,7 +20326,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetSynReport =>
-      'ошибка, баг, проблема, поддержка, контакт, сбой, отчёт об ошибке';
+      'ошибка, баг, проблема, поддержка, сбой, отчёт об ошибке';
 
   @override
   String get deskSetSynTour => 'тур, обучение, введение, знакомство';
@@ -20590,9 +20358,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetSynPrivacyPolicy => 'приватность, политика, gdpr, данные';
-
-  @override
-  String get deskSetSynContact => 'почта, email, поддержка, контакт';
 
   @override
   String get deskSetAcctBackup => 'Резервная копия';
@@ -20691,22 +20456,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetSearchKeyEsc => 'Esc';
 
   @override
-  String get deskDonateLead =>
-      'Пожертвования финансируют разработку этого кошелька.';
-
-  @override
-  String get deskDonateOpen => 'Открыть';
-
-  @override
-  String get deskDonateAddress => 'Адрес Epic Cash';
-
-  @override
-  String get deskDonateAddressQr => 'адреса для пожертвований';
-
-  @override
-  String get deskDonateCopy => 'Копировать адрес для пожертвований';
-
-  @override
   String get deskSetRescanByWholeChain => 'Вся цепочка';
 
   @override
@@ -20752,9 +20501,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskBarKeySearchHere => 'Поиск, когда открыты Настройки';
-
-  @override
-  String get deskDonateInContacts => 'В контактах';
 
   @override
   String get deskHttpLocalTitle => 'Локальная сеть';
@@ -21083,6 +20829,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подключается только используемый узел, через Tor, если Tor включён. Epicbox, Ссылка, связанные устройства, проверка курса и обновлений выключены.';
 
   @override
+  String get netModesDescNodeOnlyNoTor =>
+      'Подключается только используемый узел. Epicbox, Ссылка, связанные устройства, проверка курса и обновлений выключены.';
+
+  @override
   String get netModesDescKillSwitch =>
       'Ничего не подключается, даже узел. Платежи создаются и завершаются офлайн, а затем отправляются с устройства, которое в сети.';
 
@@ -21146,4 +20896,23 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOvInflightView => 'Показать';
+
+  @override
+  String get deskNoTorSetSynNetMode =>
+      'офлайн, kill switch, только узел, vpn, ip, приватность, авиарежим';
+
+  @override
+  String get deskNoTorSetSearchTryWords =>
+      'пароль,приватность,сид,резервная,комиссия,узел,блокировка';
+
+  @override
+  String get deskKitReachDismiss => 'Скрыть';
+
+  @override
+  String deskErrKeyMissing(String name) {
+    return 'Файлы кошелька $name на этом компьютере, но ключа, который их открывает, больше нет в его защищённом хранилище (на Mac — в связке ключей). Введите фразу восстановления кошелька, чтобы открыть его снова; история сохранится.';
+  }
+
+  @override
+  String get deskOnbUnlockUsePhrase => 'Ввести фразу восстановления';
 }

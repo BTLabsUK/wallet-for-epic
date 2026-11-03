@@ -14,7 +14,6 @@ import '../amount.dart';
 import '../contacts.dart';
 import '../pairing_providers.dart'
     show PairNet, contactPairingProvider, pairNetProvider, pairingApiProvider, pairingByIdProvider, pairingName, pairingNameProvider, pairingSupportedProvider, pairingsProvider;
-import '../demo.dart' show demoModeProvider;
 import '../errors.dart';
 import '../initials.dart';
 import '../l10n.dart';
@@ -54,7 +53,6 @@ import '../address_format.dart' show addressSpan;
 import 'address_view.dart';
 import 'common.dart';
 import 'contacts_screen.dart';
-import 'demo_screens.dart' show TestCoinsButton;
 import 'file_exchange_help.dart';
 import 'handshake.dart';
 import 'home_parts.dart' show outputsShown;
@@ -2361,7 +2359,6 @@ class _SendViewState extends ConsumerState<SendView> {
   }
 
   Widget _emptyState(BuildContext context) {
-    final demo = ref.watch(demoModeProvider);
     final request = _activeRequest;
     return CenteredScroll(
       child: CenteredBody(
@@ -2380,14 +2377,12 @@ class _SendViewState extends ConsumerState<SendView> {
             icon: const Icon(Icons.north_east),
             message: context.l10n.sendNoCoins,
             // Never a dead end: the next step is the Receive tab.
-            action: demo
-                ? const TestCoinsButton()
-                : TextButton(
-                    onPressed: () => ref
-                        .read(shellTabProvider.notifier)
-                        .go(ShellTab.receive),
-                    child: Text(context.l10n.homeReceiveButton),
-                  ),
+            action: TextButton(
+              onPressed: () => ref
+                  .read(shellTabProvider.notifier)
+                  .go(ShellTab.receive),
+              child: Text(context.l10n.homeReceiveButton),
+            ),
           ),
           ),
         ],
@@ -2605,7 +2600,8 @@ class _SendViewState extends ConsumerState<SendView> {
         (epicboxState == null || epicboxState == EpicboxState.offline);
     // Level 1 does not name Epicbox: no method line for it, unless Change is needed.
     final several = contact != null && contact.addresses.length > 1;
-    final routeShown = read.isAddress && (epicboxNamed || read.kind != RecipientInputKind.epicbox || several);
+    // An http(s) address names its method from the scheme on, while the host is still typed.
+    final routeShown = (read.isAddress && (epicboxNamed || read.kind != RecipientInputKind.epicbox || several)) || read.typing != null;
     // Without a method line (level 1's Epicbox), the address as it will be contacted.
     final preview = contact == null && !routeShown && read.isAddress && read.address != text;
     final saveable = valid && contact == null && _contactName(read.address) == null;
@@ -2876,10 +2872,10 @@ class _SendViewState extends ConsumerState<SendView> {
     final torStarts = torBuilt && to.kind == RecipientInputKind.onion && !torOn && mode != NetworkMode.torOnly && hold == null && _watchedPayments.linkTor;
     final dim = TextStyle(color: t.dim);
     final strong = TextStyle(color: t.text, fontWeight: FontWeight.w600);
-    final where = switch (to.kind) {
+    final where = switch (to.urlKind ?? to.kind) {
       RecipientInputKind.https || RecipientInputKind.http => TextSpan(
         children: [
-          TextSpan(text: '${to.kind == RecipientInputKind.https ? 'https' : 'http'}://', style: dim),
+          TextSpan(text: '${to.urlKind == RecipientInputKind.https ? 'https' : 'http'}://', style: dim),
           TextSpan(text: to.hostShown, style: strong),
           TextSpan(text: ':${to.port}${to.path}', style: dim),
         ],

@@ -1012,7 +1012,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'สำเนานอกโทรศัพท์นี้ เช่น อีเมลหรือคลาวด์';
+      'สำเนานอกโทรศัพท์นี้ เช่น คลาวด์หรืออุปกรณ์อื่น';
 
   @override
   String get historyBackupSaveToDevice => 'บันทึกลงอุปกรณ์';
@@ -1055,79 +1055,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get shellTitle => 'BT Wallet';
-
-  @override
-  String get demoWelcomeTitle => 'ลองใช้ BT Wallet';
-
-  @override
-  String get demoWelcomeLine =>
-      'กระเป๋าเงินจริงพร้อมเหรียญทดสอบฟรีที่ไม่มีมูลค่า จะถูกลบหลัง 24 ชั่วโมง';
-
-  @override
-  String get demoStart => 'เริ่มเดโม';
-
-  @override
-  String get demoEndedTitle => 'เดโมสิ้นสุดแล้ว';
-
-  @override
-  String get demoEndedBody => 'กระเป๋าเงินและเหรียญทดสอบของเดโมถูกลบแล้ว';
-
-  @override
-  String get demoStartAgain => 'เริ่มใหม่';
-
-  @override
-  String demoEndsAt(String time) {
-    return 'เดโมสิ้นสุดเวลา $time กระเป๋าเงินและเหรียญทดสอบจะถูกลบตอนนั้น';
-  }
-
-  @override
-  String get demoEndingSoon =>
-      'เดโมจะสิ้นสุดในอีก 30 นาที กระเป๋าเงินและเหรียญทดสอบจะถูกลบตอนนั้น';
-
-  @override
-  String get demoTestCoins => 'รับเหรียญทดสอบ';
-
-  @override
-  String get demoTestCoinsPaid => 'เหรียญทดสอบกำลังมา จะเข้าในอีก 1–2 นาที';
-
-  @override
-  String demoTestCoinsCooldown(int seconds) {
-    return 'Faucet ต้องพักก่อน ลองอีกครั้งใน $seconds วินาที';
-  }
-
-  @override
-  String get demoTestCoinsFailed =>
-      'Faucet ไม่ได้ส่งอะไรมาในครั้งนี้ ลองอีกครั้งในอีก 1 นาที';
-
-  @override
-  String get demoEnd => 'จบเดโม';
-
-  @override
-  String get demoEndTitle => 'จบเดโมไหม?';
-
-  @override
-  String get demoEndBody =>
-      'กระเป๋าเงินเดโมและเหรียญทดสอบจะถูกลบตอนนี้ เริ่มเดโมใหม่ได้ภายหลัง';
-
-  @override
-  String get demoServerUnreachable =>
-      'เชื่อมต่อเซิร์ฟเวอร์เดโมไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง';
-
-  @override
-  String demoStartFull(int minutes) {
-    return 'เดโมเต็มอยู่ตอนนี้ ลองอีกครั้งใน $minutes นาที';
-  }
-
-  @override
-  String demoStartTooMany(int minutes) {
-    return 'มีการเริ่มเดโมจากเครือข่ายของคุณมากเกินไป ลองอีกครั้งใน $minutes นาที';
-  }
-
-  @override
-  String get demoConnectionLost => 'การเชื่อมต่อขาดหาย กำลังเชื่อมต่อใหม่';
-
-  @override
-  String get demoConnectionBack => 'เชื่อมต่อแล้ว';
 
   @override
   String get homeSettingsTooltip => 'การตั้งค่า';
@@ -2124,9 +2051,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get unlockTitle => 'ปลดล็อกกระเป๋า';
 
   @override
-  String get pinlessUnlock => 'ปลดล็อก';
-
-  @override
   String get pinLabel => 'PIN';
 
   @override
@@ -3026,9 +2950,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsPrivacyPolicy => 'นโยบายความเป็นส่วนตัว';
 
   @override
-  String get contactLabel => 'ติดต่อ';
-
-  @override
   String get settingsLicences => 'สัญญาอนุญาต';
 
   @override
@@ -3074,12 +2995,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsLinkCopied => 'คัดลอกลิงก์แล้ว';
 
   @override
-  String get settingsAddressCopied => 'คัดลอกที่อยู่แล้ว';
-
-  @override
-  String get settingsCopyAddress => 'คัดลอกที่อยู่';
-
-  @override
   String get settingsPinTitle => 'เปลี่ยน PIN';
 
   @override
@@ -3118,18 +3033,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get helpTellUs => 'อธิบายสิ่งที่เกิดขึ้นหรือสิ่งที่ไม่ชัดเจน';
 
   @override
-  String get helpDonateTitle => 'สนับสนุนการพัฒนา';
-
-  @override
-  String get helpDonateText => 'เงินบริจาคใช้พัฒนาฟีเจอร์ใหม่';
-
-  @override
-  String get helpDonateCopy => 'คัดลอกที่อยู่';
-
-  @override
-  String get helpDonateCopied => 'คัดลอกที่อยู่แล้ว';
-
-  @override
   String get helpSendFeedback => 'รายงานปัญหา';
 
   @override
@@ -3143,12 +3046,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get feedbackMessageMissing => 'เขียนสั้นๆ ว่าเกิดอะไรขึ้น';
-
-  @override
-  String get feedbackEmailLabel => 'ช่องทางติดต่อ (ไม่บังคับ)';
-
-  @override
-  String get feedbackEmailInvalid => 'ดูไม่เหมือนที่อยู่อีเมล';
 
   @override
   String get feedbackAttachLogs => 'แนบบันทึก';
@@ -3168,13 +3065,13 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get feedbackFileExplanation =>
-      'ความคิดเห็นจะถูกสร้างเป็นไฟล์ข้อความ ส่งทางอีเมลหรือแชต หรือบันทึกไว้ได้';
+      'ความคิดเห็นจะถูกสร้างเป็นไฟล์ข้อความ แชร์หรือบันทึกไว้ได้';
 
   @override
   String get feedbackShareOrSave => 'แชร์หรือบันทึก';
 
   @override
-  String get feedbackShareHint => 'ส่งทางอีเมลหรือแอปแชต';
+  String get feedbackShareHint => 'ส่งไฟล์ให้แอปอื่น';
 
   @override
   String get feedbackSaveToDevice => 'บันทึกลงอุปกรณ์';
@@ -3230,22 +3127,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsSectionHelpFeedback => 'ช่วยเหลือ';
 
   @override
-  String get settingsDonate => 'บริจาค';
-
-  @override
   String get settingsExperimentTag => 'ทดลอง';
-
-  @override
-  String get donateLead => 'เงินบริจาคใช้พัฒนากระเป๋าเงินนี้';
-
-  @override
-  String get donateAddress => 'ที่อยู่ Epic Cash';
-
-  @override
-  String get donateQrLabel => 'QR Code ของที่อยู่สำหรับบริจาค';
-
-  @override
-  String get donateInContacts => 'อยู่ในผู้ติดต่อ';
 
   @override
   String get settingsStateBackUp => 'สำรองวลีกู้คืน';
@@ -3302,7 +3184,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get fileHelpSendStep2 =>
-      'ส่งไฟล์ให้เพื่อนด้วยวิธีใดก็ได้ เช่น แชตหรืออีเมล';
+      'ส่งไฟล์ให้เพื่อนด้วยวิธีใดก็ได้ เช่น แอปแชตหรือแฟลชไดรฟ์ USB';
 
   @override
   String get fileHelpSendStep3 =>
@@ -3316,7 +3198,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get fileHelpReceiveStep2 =>
-      'เพื่อนส่งไฟล์ให้คุณด้วยวิธีใดก็ได้ เช่น แชตหรืออีเมล';
+      'เพื่อนส่งไฟล์ให้คุณด้วยวิธีใดก็ได้ เช่น แอปแชตหรือแฟลชไดรฟ์ USB';
 
   @override
   String get fileHelpReceiveStep3 => 'คุณเปิดไฟล์ในกระเป๋าแล้วส่งไฟล์ตอบกลับไป';
@@ -3335,18 +3217,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get fileHelpPlay => 'เล่นภาพเคลื่อนไหว';
-
-  @override
-  String get demoPinFilled => 'PIN ทดลอง กรอกให้แล้ว';
-
-  @override
-  String get demoPinSkip => 'ข้าม';
-
-  @override
-  String get demoPinSetUpTitle => 'กำลังตั้งค่ากระเป๋าทดลอง';
-
-  @override
-  String get demoPinUnlockTitle => 'กำลังเปิดกระเป๋าทดลอง';
 
   @override
   String get sendStepMethod => 'วิธีชำระเงิน';
@@ -3634,64 +3504,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String balanceLineComingIn(String amount) {
     return '+$amount กำลังเข้า';
-  }
-
-  @override
-  String get demoTestCoinsPill => 'เหรียญทดสอบ';
-
-  @override
-  String get demoStripeLabel => 'เดโม';
-
-  @override
-  String get demoTestCoinsPillTip => 'เครือข่ายทดสอบของ Epic เหรียญไม่มีมูลค่า';
-
-  @override
-  String demoLeftHours(int hours) {
-    return 'เหลือ $hours ชั่วโมง';
-  }
-
-  @override
-  String demoLeftMinutes(int minutes) {
-    return 'เหลือ $minutes นาที';
-  }
-
-  @override
-  String get demoReceiveKeepOpen => 'เปิดแท็บนี้ไว้เพื่อรับเงิน';
-
-  @override
-  String get demoGuideTitle => 'ลองทำรายการ';
-
-  @override
-  String get demoGuideSend => 'ส่งให้ใครสักคน';
-
-  @override
-  String get demoGuideSendHint =>
-      'ส่งให้เดโมของเพื่อน หรือเปิดเดโมในเบราว์เซอร์อื่นหรือหน้าต่างส่วนตัว';
-
-  @override
-  String get demoGuideOpenSend => 'ไปที่ ส่ง';
-
-  @override
-  String get demoGuideAsking => 'กำลังขอจาก faucet ทดสอบ อาจใช้เวลาสักครู่';
-
-  @override
-  String get demoGuideDone =>
-      'เสร็จทั้งสองขั้นตอนแล้ว สำรวจต่อได้ตลอดอายุของเดโม';
-
-  @override
-  String get demoGuideHide => 'ซ่อน';
-
-  @override
-  String get demoGuideHideLabel => 'ซ่อนขั้นตอนเดโม';
-
-  @override
-  String demoGuideStepDone(String step) {
-    return '$step เสร็จแล้ว';
-  }
-
-  @override
-  String demoGuideStepToDo(String step) {
-    return '$step ยังไม่เสร็จ';
   }
 
   @override
@@ -5469,7 +5281,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor ซึ่งซ่อนที่อยู่ IP ของกระเป๋า แต่ละการเชื่อมต่อผ่านเซิร์ฟเวอร์หลายจุดที่อาสาสมัครดูแล จึงไม่มีเซิร์ฟเวอร์ใดรู้ว่ากระเป๋าอยู่ที่ไหน หากต้องการรับเงินที่ที่อยู่ Tor ให้เปิด ลิงก์ · Tor ใน การตั้งค่า › ธุรกรรม';
+      'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor หากต้องการรับเงินที่ที่อยู่ Tor ให้เปิด ลิงก์ · Tor ใน การตั้งค่า › ธุรกรรม';
 
   @override
   String get receiveTabDirect => 'ลิงก์';
@@ -6202,8 +6014,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskTorNetworkLabel => 'เครือข่าย Tor';
 
   @override
-  String get deskTorNetworkHint =>
-      'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor ซึ่งซ่อนที่อยู่ IP ของกระเป๋าเงิน: แต่ละการเชื่อมต่อผ่านรีเลย์หลายตัวที่อาสาสมัครดูแล จึงไม่มีเซิร์ฟเวอร์ไหนรู้ว่ากระเป๋าเงินอยู่ที่ไหน';
+  String get deskTorNetworkHint => 'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor';
 
   @override
   String get deskTorOff => 'ปิด';
@@ -8721,10 +8532,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOnbUnlockWhoWindows =>
-      'ใครที่ใช้บัญชี Windows นี้ก็เปิดกระเป๋าเงินนี้ได้';
+      'ใครที่ใช้คอมพิวเตอร์เครื่องนี้ในฐานะคุณก็เปิดกระเป๋าเงินนี้ได้';
 
   @override
-  String get deskOnbUnlockWho => 'ใครที่ใช้บัญชีนี้ก็เปิดกระเป๋าเงินนี้ได้';
+  String get deskOnbUnlockWho =>
+      'ใครที่ใช้คอมพิวเตอร์เครื่องนี้ในฐานะคุณก็เปิดกระเป๋าเงินนี้ได้';
 
   @override
   String get deskOnbUnlockWrong =>
@@ -11531,12 +11343,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'ทำอะไร คาดว่าจะเกิดอะไร และเกิดอะไรขึ้นแทน';
 
   @override
-  String get deskSetReportContact => 'ช่องทางติดต่อ';
-
-  @override
-  String get deskSetReportContactHint => 'อีเมลหรือชื่อบัญชีอื่น สำหรับตอบกลับ';
-
-  @override
   String get deskSetReportAttach => 'แนบบันทึก';
 
   @override
@@ -12095,21 +11901,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows ป้องกันข้อมูลลับของกระเป๋าเงินไม่ได้ (DPAPI ปฏิเสธ) จึงไม่ได้บันทึกอะไร ลงชื่อเข้าใช้ Windows ด้วยบัญชีของคุณเองและรหัสผ่านของบัญชีนั้น ไม่ใช่ผ่านเซสชันระยะไกลหรือเซสชันบริการ แล้วลองอีกครั้ง';
+      'Windows ป้องกันข้อมูลลับของกระเป๋าเงินไม่ได้ (DPAPI ปฏิเสธ) จึงไม่ได้บันทึกอะไร ใช้ Windows โดยตรงในฐานะตัวคุณเองด้วยรหัสผ่านของคุณเอง ไม่ใช่ผ่านเซสชันระยะไกลหรือเซสชันบริการ แล้วลองอีกครั้ง';
 
   @override
   String get deskKeyringMissingTitle => 'ไม่พบพวงกุญแจ';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ แต่ไม่มีพวงกุญแจใดตอบกลับ ติดตั้งหรือเริ่มพวงกุญแจ (GNOME Keyring หรือ KWallet) เข้าสู่ระบบเดสก์ท็อปที่ใช้งานพวงกุญแจ แล้วเลือกลองอีกครั้ง';
+      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ แต่ไม่มีพวงกุญแจใดตอบกลับ ติดตั้งหรือเริ่มพวงกุญแจ (GNOME Keyring หรือ KWallet) หรือใช้เซสชันเดสก์ท็อปที่ใช้งานพวงกุญแจ แล้วเลือกลองอีกครั้ง';
 
   @override
   String get deskKeyringLockedTitle => 'พวงกุญแจถูกล็อก';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ ซึ่งถูกล็อกอยู่ ปลดล็อกพวงกุญแจ (ใช้รหัสผ่านเข้าสู่ระบบ) แล้วเลือกลองอีกครั้ง หรือเลือกปลดล็อกตอนนี้เพื่อให้ระบบถามรหัสผ่าน';
+      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ ซึ่งถูกล็อกอยู่ ปลดล็อกพวงกุญแจ (โดยปกติใช้รหัสผ่านที่คุณใช้ปลดล็อกคอมพิวเตอร์เครื่องนี้) แล้วเลือกลองอีกครั้ง หรือเลือกปลดล็อกตอนนี้เพื่อให้ระบบถามรหัสผ่าน';
 
   @override
   String get deskKeyringUnlockNow => 'ปลดล็อกตอนนี้';
@@ -12878,7 +12684,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txFileHint =>
-      'โอนไฟล์สร้างไฟล์ธุรกรรมที่คุณส่งให้อีกฝ่ายด้วยวิธีใดก็ได้ (ข้อความ อีเมล สายเคเบิล) แล้วเขาส่งกลับมาหนึ่งไฟล์ ไม่ต้องมีการเชื่อมต่อระหว่างสองกระเป๋าเงิน เพิ่มโอนไฟล์ใน ส่ง และ รับ';
+      'โอนไฟล์สร้างไฟล์ธุรกรรมที่คุณส่งให้อีกฝ่ายด้วยวิธีใดก็ได้ (ข้อความแชต แฟลชไดรฟ์ USB สายเคเบิล) แล้วเขาส่งกลับมาหนึ่งไฟล์ ไม่ต้องมีการเชื่อมต่อระหว่างสองกระเป๋าเงิน เพิ่มโอนไฟล์ใน ส่ง และ รับ';
 
   @override
   String get txStartHeader => 'วิธีเริ่มต้น';
@@ -13442,7 +13248,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get pairWayMessage => 'เชิญทางข้อความ';
 
   @override
-  String get pairWayMessageHint => 'ส่งลิงก์ในแชตหรืออีเมลใดก็ได้';
+  String get pairWayMessageHint => 'ส่งลิงก์ในแชตใดก็ได้';
 
   @override
   String get pairWayMessageInfo =>
@@ -16670,6 +16476,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไม่ได้เลือก: เซิร์ฟเวอร์ onion ใช้ได้เฉพาะเมื่อเปิด Tor';
 
   @override
+  String get slRefusedOnionNoTor =>
+      'ไม่ได้เลือก: เวอร์ชันนี้เชื่อมต่อเซิร์ฟเวอร์นี้ไม่ได้';
+
+  @override
   String get deskOwnAccessOnPlain =>
       'เพิ่มแล้ว · ส่งไปยังโหนดโดยไม่เข้ารหัส (http) อ่านได้ในเครือข่ายนั้น';
 
@@ -16784,7 +16594,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ในพวงกุญแจ ปิด BT Wallet แล้วเปิดใหม่ เมื่อ macOS ถาม ให้ป้อนรหัสผ่านเข้าสู่ระบบ Mac แล้วเลือก \"อนุญาตเสมอ\"';
+      'macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ในพวงกุญแจ ปิด BT Wallet แล้วเปิดใหม่ เมื่อ macOS ถาม ให้ป้อนรหัสผ่านที่คุณใช้ปลดล็อก Mac แล้วเลือก \"อนุญาตเสมอ\"';
 
   @override
   String get deskUpdOpenDmg => 'เปิดดิสก์อิมเมจ';
@@ -16862,11 +16672,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String settingsFileNotPort(String file, int line) {
     return '$file บรรทัด $line: ไม่ใช่หมายเลขพอร์ต ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
-  }
-
-  @override
-  String settingsFileNotEmail(String file, int line) {
-    return '$file บรรทัด $line: ไม่ใช่ที่อยู่อีเมล ยังใช้ค่าล่าสุดที่ถูกต้องอยู่';
   }
 
   @override
@@ -17020,12 +16825,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get advModeKillSwitch => 'สวิตช์ฉุกเฉิน';
 
   @override
-  String get advModeStandardHint =>
-      'เชื่อมต่อโดยตรง เปิด Tor ในความเป็นส่วนตัวและเครือข่ายเพื่อซ่อนที่อยู่ IP';
-
-  @override
   String get advModeStandardHintHere =>
-      'เชื่อมต่อโดยตรง เปิด Tor ด้านล่างเพื่อซ่อนที่อยู่ IP';
+      'เชื่อมต่อโดยตรง เปิด Tor ด้านล่างเพื่อเชื่อมต่อผ่าน Tor';
 
   @override
   String get advModeStandardHintNoTor =>
@@ -17305,10 +17106,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get postFinishedOpen => 'เปิด';
-
-  @override
-  String get deskSetAdvModeStandardHint =>
-      'เชื่อมต่อโดยตรง เปิด Tor ในความเป็นส่วนตัวเพื่อซ่อนที่อยู่ IP';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
@@ -17714,7 +17511,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get lvPickTorLead =>
-      'การเชื่อมต่อครั้งแรกอาจใช้เวลาราวหนึ่งนาที ไม่มีอะไรเลี่ยง Tor';
+      'การเชื่อมต่อผ่าน Tor ครั้งแรกอาจใช้เวลาราวหนึ่งนาที';
 
   @override
   String get lvPickTorBusy => 'กำลังสร้างเส้นทาง…';
@@ -18294,9 +18091,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbFailedTitle => 'ไม่เสร็จสิ้น';
 
   @override
-  String get deskDemoStripe => 'เดโม · ข้อมูลตัวอย่าง';
-
-  @override
   String deskOnbRestoreBadWords(String words) {
     return 'ไม่อยู่ในรายการคำ: $words';
   }
@@ -18376,7 +18170,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get torRelayCaption =>
-      'ผ่าน Tor เซิร์ฟเวอร์ Epicbox จะไม่เห็นที่อยู่ของอุปกรณ์นี้';
+      'เมื่อเปิด Tor การเชื่อมต่อกับเซิร์ฟเวอร์ Epicbox จะผ่าน Tor';
 
   @override
   String get inviteLinkUnreadable => 'เปิดลิงก์นี้ไม่ได้';
@@ -18947,9 +18741,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetSecFiles => 'ไฟล์และบันทึก';
 
   @override
-  String get deskSetSecDonate => 'บริจาค';
-
-  @override
   String get deskSetNavApp => 'แอป';
 
   @override
@@ -19169,7 +18960,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetSynTorPay =>
-      'tor, onion, ไม่ระบุตัวตน, hidden service, ความเป็นส่วนตัว, วิธีการ';
+      'tor, onion, hidden service, ความเป็นส่วนตัว, วิธีการ';
 
   @override
   String get deskSetRowFileHint =>
@@ -19177,7 +18968,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetSynFile =>
-      'ไฟล์, ออฟไลน์, slate, ไฟล์ธุรกรรม, usb, อีเมล, วิธีการ, ด้วยตนเอง';
+      'ไฟล์, ออฟไลน์, slate, ไฟล์ธุรกรรม, usb, วิธีการ, ด้วยตนเอง';
 
   @override
   String get deskSetRowDefaultMethodHint =>
@@ -19326,20 +19117,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'tor เท่านั้น, undercover, ออฟไลน์, kill switch, โหนดเท่านั้น, vpn, ip, ความเป็นส่วนตัว, โหมดเครื่องบิน';
 
   @override
-  String get deskSetRowTorAll => 'Tor สำหรับทุกการเชื่อมต่อ';
-
-  @override
-  String get deskSetRowTorAllHint => 'โหนด Epicbox ราคา และการอัปเดต ผ่าน Tor';
-
-  @override
-  String get deskSetRowTorAllInfo =>
-      'Tor ซ่อนที่อยู่ IP ของวอลเล็ต สำหรับการชำระเงินที่ที่อยู่ Tor เท่านั้น ดู การชำระเงิน › ลิงก์ · Tor';
-
-  @override
-  String get deskSetSynTorAll =>
-      'tor, onion, ไม่ระบุตัวตน, ip, ซ่อน ip, พร็อกซี, ความเป็นส่วนตัว';
-
-  @override
   String get deskSetRowStatusSiteHint =>
       'แสดงว่าโหนดและเซิร์ฟเวอร์ Epicbox ใดออนไลน์อยู่';
 
@@ -19478,7 +19255,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetSynReport =>
-      'ข้อผิดพลาด, บั๊ก, ปัญหา, ช่วยเหลือ, ติดต่อ, แครช, รายงานข้อผิดพลาด';
+      'ข้อผิดพลาด, บั๊ก, ปัญหา, ช่วยเหลือ, แครช, รายงานข้อผิดพลาด';
 
   @override
   String get deskSetSynTour => 'ทัวร์, บทแนะนำ, แนะนำ, เริ่มต้นใช้งาน';
@@ -19511,9 +19288,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetSynPrivacyPolicy => 'ความเป็นส่วนตัว, นโยบาย, gdpr, ข้อมูล';
-
-  @override
-  String get deskSetSynContact => 'อีเมล, ช่วยเหลือ, ติดต่อ, เมล';
 
   @override
   String get deskSetAcctBackup => 'สำรองข้อมูล';
@@ -19612,21 +19386,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetSearchKeyEsc => 'Esc';
 
   @override
-  String get deskDonateLead => 'เงินบริจาคช่วยสนับสนุนการพัฒนากระเป๋าเงินนี้';
-
-  @override
-  String get deskDonateOpen => 'เปิด';
-
-  @override
-  String get deskDonateAddress => 'ที่อยู่ Epic Cash';
-
-  @override
-  String get deskDonateAddressQr => 'ที่อยู่สำหรับบริจาค';
-
-  @override
-  String get deskDonateCopy => 'คัดลอกที่อยู่สำหรับบริจาค';
-
-  @override
   String get deskSetRescanByWholeChain => 'ทั้งเชน';
 
   @override
@@ -19672,9 +19431,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskBarKeySearchHere => 'ค้นหา ขณะอยู่ในการตั้งค่า';
-
-  @override
-  String get deskDonateInContacts => 'อยู่ในผู้ติดต่อ';
 
   @override
   String get deskHttpLocalTitle => 'เครือข่ายในบ้าน';
@@ -19998,6 +19754,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'เชื่อมต่อเฉพาะโหนดที่ใช้อยู่ ผ่าน Tor เมื่อเปิด Tor ไว้ Epicbox ลิงก์ อุปกรณ์ที่เชื่อมโยง และการตรวจสอบราคาและการอัปเดตปิดอยู่';
 
   @override
+  String get netModesDescNodeOnlyNoTor =>
+      'เชื่อมต่อเฉพาะโหนดที่ใช้อยู่ Epicbox ลิงก์ อุปกรณ์ที่เชื่อมโยง และการตรวจสอบราคาและการอัปเดตปิดอยู่';
+
+  @override
   String get netModesDescKillSwitch =>
       'ไม่มีการเชื่อมต่อใด แม้แต่โหนด การชำระเงินสร้างและทำให้เสร็จแบบออฟไลน์ แล้วส่งจากอุปกรณ์ที่ออนไลน์';
 
@@ -20055,4 +19815,23 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOvInflightView => 'ดู';
+
+  @override
+  String get deskNoTorSetSynNetMode =>
+      'ออฟไลน์, kill switch, โหนดเท่านั้น, vpn, ip, ความเป็นส่วนตัว, โหมดเครื่องบิน';
+
+  @override
+  String get deskNoTorSetSearchTryWords =>
+      'รหัสผ่าน,ความเป็นส่วนตัว,วลีกู้คืน,สำรอง,ค่าธรรมเนียม,โหนด,ล็อก';
+
+  @override
+  String get deskKitReachDismiss => 'ปิด';
+
+  @override
+  String deskErrKeyMissing(String name) {
+    return 'ไฟล์ของ $name อยู่บนคอมพิวเตอร์นี้ แต่กุญแจที่ใช้เปิดไม่อยู่ในที่เก็บข้อมูลที่ปลอดภัยแล้ว (บน Mac คือพวงกุญแจ) ใส่วลีกู้คืนของกระเป๋าเงินเพื่อเปิดอีกครั้ง ประวัติยังอยู่';
+  }
+
+  @override
+  String get deskOnbUnlockUsePhrase => 'ใส่วลีกู้คืน';
 }

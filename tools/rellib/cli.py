@@ -355,6 +355,9 @@ class App:
             if old.info.get("dry") or old.info.get("no_relmsg"):
                 continue
             Relmsg(old, self.pipeline.relmsg).done("aborted", note=f"superseded by {new_run.info['run_id']}")
+            if (old.info.get("relmsg") or {}).get("ended") == "aborted":
+                old.info["relmsg"]["superseded_by"] = new_run.info["run_id"]  # a resume does not reopen it
+                old.save_info()
 
     def relmsg_start(self, run, eng):
         """Opens the run's live message (idempotent on the run id) and shows every step's state
@@ -641,7 +644,8 @@ class App:
         root = tempfile.mkdtemp(dir=tmp)
         try:
             run = Run.create(root, scope["version"], {"version": scope["version"], "commit": commit, "scope": scope,
-                                                      "test": scope["test"], "src": self.repo, "previous": prev}, "", [])
+                                                      "test": scope["test"], "src": self.repo, "previous": prev,
+                                                      "state_root": self.state_root}, "", [])
             eng = Engine(run, self.pipeline, self.hosts, self.repo, echo=self.echo)
             lines = []
             res = preflight(eng, None, lambda *x: lines.append(" ".join(str(y) for y in x)))

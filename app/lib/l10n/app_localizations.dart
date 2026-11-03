@@ -1708,7 +1708,7 @@ abstract class AppLocalizations {
   /// Second line of the Share choice.
   ///
   /// In en, this message translates to:
-  /// **'A copy off this phone, such as email or cloud storage.'**
+  /// **'A copy off this phone, such as cloud storage or another device.'**
   String get historyBackupShareSubtitle;
 
   /// Choice in a sheet: save the history file in a folder on this device.
@@ -1782,126 +1782,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'BT Wallet'**
   String get shellTitle;
-
-  /// Heading of the web demo's welcome screen, under the mark.
-  ///
-  /// In en, this message translates to:
-  /// **'Try BT Wallet'**
-  String get demoWelcomeTitle;
-
-  /// The welcome screen's one line under its heading.
-  ///
-  /// In en, this message translates to:
-  /// **'A real wallet with free test coins, which have no value. It is deleted after 24 hours.'**
-  String get demoWelcomeLine;
-
-  /// Main button of the demo's welcome screen. It creates a demo wallet, then asks for a PIN.
-  ///
-  /// In en, this message translates to:
-  /// **'Start the demo'**
-  String get demoStart;
-
-  /// Heading of the screen shown when the 24 hours of a web demo ran out.
-  ///
-  /// In en, this message translates to:
-  /// **'Your demo ended'**
-  String get demoEndedTitle;
-
-  /// Body of the screen shown when a web demo ran out. 'Start again' is the button below (demoStartAgain); use the same words.
-  ///
-  /// In en, this message translates to:
-  /// **'Its wallet and test coins were deleted.'**
-  String get demoEndedBody;
-
-  /// Button on the ended screen of the web demo: starts a new demo.
-  ///
-  /// In en, this message translates to:
-  /// **'Start again'**
-  String get demoStartAgain;
-
-  /// Tooltip of the demo countdown. {time} is a date and time, such as '21 Sep 2026, 14:05'.
-  ///
-  /// In en, this message translates to:
-  /// **'Your demo ends at {time}. Its wallet and test coins are deleted then.'**
-  String demoEndsAt(String time);
-
-  /// Warning notice shown once, 30 minutes before a web demo ends.
-  ///
-  /// In en, this message translates to:
-  /// **'Your demo ends in 30 minutes. Its wallet and test coins are deleted then.'**
-  String get demoEndingSoon;
-
-  /// Button in the web demo that asks the faucet to send free test coins to this wallet.
-  ///
-  /// In en, this message translates to:
-  /// **'Get test coins'**
-  String get demoTestCoins;
-
-  /// Notice after the faucet accepted a claim for test coins.
-  ///
-  /// In en, this message translates to:
-  /// **'Test coins are on their way. They arrive in a minute or two.'**
-  String get demoTestCoinsPaid;
-
-  /// Notice when the faucet refused a claim because the last one was too recent. {seconds} is a number, with the seconds abbreviation.
-  ///
-  /// In en, this message translates to:
-  /// **'The faucet needs a pause. Try again in {seconds} s.'**
-  String demoTestCoinsCooldown(int seconds);
-
-  /// Notice when the faucet failed or did not answer.
-  ///
-  /// In en, this message translates to:
-  /// **'The faucet sent nothing this time. Try again in a minute.'**
-  String get demoTestCoinsFailed;
-
-  /// Settings row in the web demo, instead of Delete this wallet, and the confirm button of its dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'End demo'**
-  String get demoEnd;
-
-  /// Title of the dialog before a web demo is ended.
-  ///
-  /// In en, this message translates to:
-  /// **'End the demo?'**
-  String get demoEndTitle;
-
-  /// Body of the dialog before a web demo is ended.
-  ///
-  /// In en, this message translates to:
-  /// **'Your demo wallet and its test coins are deleted now. You can start a new demo afterwards.'**
-  String get demoEndBody;
-
-  /// Error on the web demo's welcome screen when the demo server did not answer.
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot reach the demo server. Check your connection and try again.'**
-  String get demoServerUnreachable;
-
-  /// Error when the demo server already runs as many demos as it allows. {minutes} is a number, with the minute abbreviation.
-  ///
-  /// In en, this message translates to:
-  /// **'The demo is full right now. Try again in {minutes} min.'**
-  String demoStartFull(int minutes);
-
-  /// Error when the visitor's network started too many demos in the last hour. {minutes} is a number, with the minute abbreviation.
-  ///
-  /// In en, this message translates to:
-  /// **'Too many demos were started from your network. Try again in {minutes} min.'**
-  String demoStartTooMany(int minutes);
-
-  /// Warning notice in the web demo while the connection to its wallet server is down and the app retries.
-  ///
-  /// In en, this message translates to:
-  /// **'Connection lost, reconnecting.'**
-  String get demoConnectionLost;
-
-  /// Success notice in the web demo once the connection to its wallet server is back.
-  ///
-  /// In en, this message translates to:
-  /// **'Connected again.'**
-  String get demoConnectionBack;
 
   /// Tooltip of the app-bar button that opens settings.
   ///
@@ -2575,7 +2455,7 @@ abstract class AppLocalizations {
   /// **'An invoice expired before you answered it.'**
   String get invoiceNoticeExpired;
 
-  /// Button on Receive's Epicbox address tab that opens the request form: the user asks someone to pay them over epicbox (an invoice they send). Shown beside Get test coins in the web demo, so keep it short.
+  /// Button on Receive's Epicbox address tab that opens the request form: the user asks someone to pay them over epicbox (an invoice they send). Keep it short.
   ///
   /// In en, this message translates to:
   /// **'Request a payment'**
@@ -3486,12 +3366,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlock wallet'**
   String get unlockTitle;
-
-  /// Web demo and preview only: the unlock screen's one button, which opens the wallet without a PIN.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock'**
-  String get pinlessUnlock;
 
   /// Label of the 6-digit PIN field.
   ///
@@ -4963,12 +4837,6 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get settingsPrivacyPolicy;
 
-  /// Label before the public contact email address, in Help (report a problem) and About.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact'**
-  String get contactLabel;
-
   /// Settings › About row that opens the short Licences screen: the app, Flutter, LEPIC, Tor and the fonts in one line each, with a link to every full text.
   ///
   /// In en, this message translates to:
@@ -4981,7 +4849,7 @@ abstract class AppLocalizations {
   /// **'Open-source software in this wallet, each under its own licence.'**
   String get licencesLead;
 
-  /// Licences screen: the wallet itself. Not "app" on its own: the web demo shows this screen too.
+  /// Licences screen: the wallet itself. Not "app" on its own: the web preview shows this screen too.
   ///
   /// In en, this message translates to:
   /// **'BT Wallet by BT Labs: Apache-2.0.'**
@@ -5034,18 +4902,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link copied'**
   String get settingsLinkCopied;
-
-  /// Notice after the contact email address was copied (About and Help › Contact).
-  ///
-  /// In en, this message translates to:
-  /// **'Address copied'**
-  String get settingsAddressCopied;
-
-  /// Screen-reader label of the copy icon on the contact email row.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy address'**
-  String get settingsCopyAddress;
 
   /// Title of the screen that sets a new 6-digit PIN.
   ///
@@ -5107,30 +4963,6 @@ abstract class AppLocalizations {
   /// **'Describe what happened or what is unclear.'**
   String get helpTellUs;
 
-  /// Heading of the donation note in Help.
-  ///
-  /// In en, this message translates to:
-  /// **'Support development'**
-  String get helpDonateTitle;
-
-  /// Body of the donation note in Help.
-  ///
-  /// In en, this message translates to:
-  /// **'Donations fund new features.'**
-  String get helpDonateText;
-
-  /// Button that copies the donation address.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy address'**
-  String get helpDonateCopy;
-
-  /// Notice after the donation address was copied.
-  ///
-  /// In en, this message translates to:
-  /// **'Address copied'**
-  String get helpDonateCopied;
-
   /// Button at the end of the help page that opens the feedback form.
   ///
   /// In en, this message translates to:
@@ -5160,18 +4992,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Write a few words about what happened.'**
   String get feedbackMessageMissing;
-
-  /// Label of the email field.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact (optional)'**
-  String get feedbackEmailLabel;
-
-  /// Error under the email field.
-  ///
-  /// In en, this message translates to:
-  /// **'This does not look like an email address.'**
-  String get feedbackEmailInvalid;
 
   /// Switch: add the app's log to the report.
   ///
@@ -5206,7 +5026,7 @@ abstract class AppLocalizations {
   /// Shown above the Share or save button in builds without a feedback server.
   ///
   /// In en, this message translates to:
-  /// **'Your feedback becomes a text file you can send by email or chat, or save.'**
+  /// **'Your feedback becomes a text file you can share or save.'**
   String get feedbackFileExplanation;
 
   /// Button that hands the report over as a text file.
@@ -5218,7 +5038,7 @@ abstract class AppLocalizations {
   /// Under Share in the sheet that picks where the report file goes.
   ///
   /// In en, this message translates to:
-  /// **'Send it by email or a chat app'**
+  /// **'Hand the file to another app'**
   String get feedbackShareHint;
 
   /// Choice in the sheet that picks where the report file goes.
@@ -5317,41 +5137,11 @@ abstract class AppLocalizations {
   /// **'Help'**
   String get settingsSectionHelpFeedback;
 
-  /// Phone Settings hub row directly under Help, and the Donate screen's title: BT Labs' donation address.
-  ///
-  /// In en, this message translates to:
-  /// **'Donate'**
-  String get settingsDonate;
-
   /// Small tag after 'Linked devices' on the phone's Settings hub: the feature is an experiment. One word.
   ///
   /// In en, this message translates to:
   /// **'Experiment'**
   String get settingsExperimentTag;
-
-  /// Donate screen, first line.
-  ///
-  /// In en, this message translates to:
-  /// **'Donations fund development of this wallet.'**
-  String get donateLead;
-
-  /// Donate screen: header over BT Labs' Epic Cash donation address (Copy and QR beside it).
-  ///
-  /// In en, this message translates to:
-  /// **'Epic Cash address'**
-  String get donateAddress;
-
-  /// Screen reader label of the donation address's QR code.
-  ///
-  /// In en, this message translates to:
-  /// **'QR code of the donation address'**
-  String get donateQrLabel;
-
-  /// Donate screen: under the BT Labs contact's name; a tap opens the contact. Shown only while Contacts hold it.
-  ///
-  /// In en, this message translates to:
-  /// **'In your contacts'**
-  String get donateInContacts;
 
   /// State line under the Security group while the recovery phrase has not been backed up.
   ///
@@ -5452,7 +5242,7 @@ abstract class AppLocalizations {
   /// Payment file animation, sender's side, step 2 of 4.
   ///
   /// In en, this message translates to:
-  /// **'You send it to your friend any way you like, such as a chat or an email.'**
+  /// **'You send it to your friend any way you like, such as a chat app or a USB stick.'**
   String get fileHelpSendStep2;
 
   /// Payment file animation, sender's side, step 3 of 4. The reply is a second file.
@@ -5476,7 +5266,7 @@ abstract class AppLocalizations {
   /// Payment file animation, receiver's side, step 2 of 4.
   ///
   /// In en, this message translates to:
-  /// **'They send it to you any way they like, such as a chat or an email.'**
+  /// **'They send it to you any way they like, such as a chat app or a USB stick.'**
   String get fileHelpReceiveStep2;
 
   /// Payment file animation, receiver's side, step 3 of 4. The reply is a second file.
@@ -5508,30 +5298,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play the animation'**
   String get fileHelpPlay;
-
-  /// Web demo: under the six dots that fill in the demo wallet's fixed PIN on first run, unlock and PIN prompts. Also the screen-reader announcement.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo PIN, filled in for you'**
-  String get demoPinFilled;
-
-  /// Web demo: button that stops the PIN fill animation and goes on at once.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip'**
-  String get demoPinSkip;
-
-  /// Web demo: heading of the first run while the demo PIN fills in and the wallet is created. Replaces the usual title with its network name.
-  ///
-  /// In en, this message translates to:
-  /// **'Setting up your demo wallet'**
-  String get demoPinSetUpTitle;
-
-  /// Web demo: heading of the unlock screen while the demo PIN fills in. The usual title returns with the PIN field.
-  ///
-  /// In en, this message translates to:
-  /// **'Opening your demo wallet'**
-  String get demoPinUnlockTitle;
 
   /// Send, step 1: heading of the step that starts with the payment method selector, then the recipient field.
   ///
@@ -6012,102 +5778,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'+{amount} coming in'**
   String balanceLineComingIn(String amount);
-
-  /// Web demo: a small pill in the app bar saying the wallet holds test coins. Keep it very short.
-  ///
-  /// In en, this message translates to:
-  /// **'Test coins'**
-  String get demoTestCoinsPill;
-
-  /// First word of the web demo's stripe under the app bar: "Demo · Test coins · 5 h left". One short word.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo'**
-  String get demoStripeLabel;
-
-  /// Web demo: tooltip and screen-reader text of the Test coins pill.
-  ///
-  /// In en, this message translates to:
-  /// **'Epic’s test network. The coins have no value.'**
-  String get demoTestCoinsPillTip;
-
-  /// Web demo: in the Test coins pill, hours until the demo wallet is deleted, with the hour abbreviation.
-  ///
-  /// In en, this message translates to:
-  /// **'{hours} h left'**
-  String demoLeftHours(int hours);
-
-  /// Web demo: in the Test coins pill, minutes until the demo wallet is deleted, with the minute abbreviation.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes} min left'**
-  String demoLeftMinutes(int minutes);
-
-  /// Web demo, Receive: under the address. Payments arrive only while the browser tab with the demo is open.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep this tab open to receive.'**
-  String get demoReceiveKeepOpen;
-
-  /// Web demo, Wallet tab: heading of the short checklist that guides a visitor through a first payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Try a payment'**
-  String get demoGuideTitle;
-
-  /// Web demo checklist, step 2: send some test coins to someone.
-  ///
-  /// In en, this message translates to:
-  /// **'Send some to someone'**
-  String get demoGuideSend;
-
-  /// Web demo checklist, under step 2. A demo is tied to the browser's cookies: another browser, or a private window opened from a normal one, starts a second, separate demo; a second tab or a second private window opens the same one, so do not say 'new tab'.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay a friend’s demo, or open the demo in another browser or a private window.'**
-  String get demoGuideSendHint;
-
-  /// Web demo checklist, step 2's button: switches to the Send tab.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to Send'**
-  String get demoGuideOpenSend;
-
-  /// Web demo checklist: while the faucet claim runs, which takes up to about a minute.
-  ///
-  /// In en, this message translates to:
-  /// **'Asking the test faucet. This can take a minute.'**
-  String get demoGuideAsking;
-
-  /// Web demo checklist: the one line left once both steps are done.
-  ///
-  /// In en, this message translates to:
-  /// **'Both done. Look around as long as the demo lasts.'**
-  String get demoGuideDone;
-
-  /// Web demo checklist: small button that hides the checklist.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide'**
-  String get demoGuideHide;
-
-  /// Web demo checklist: screen-reader label of the Hide button.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide the demo steps'**
-  String get demoGuideHideLabel;
-
-  /// Web demo checklist: what a screen reader says for a finished step; step is the step's text.
-  ///
-  /// In en, this message translates to:
-  /// **'{step}, done'**
-  String demoGuideStepDone(String step);
-
-  /// Web demo checklist: what a screen reader says for a step not done yet; step is the step's text.
-  ///
-  /// In en, this message translates to:
-  /// **'{step}, not done yet'**
-  String demoGuideStepToDo(String step);
 
   /// Caption above the wallet's full Tor address (the onion address) on the Receive tab, named like the Link · HTTP card (receiveHttpTitle); a tap on the card copies it.
   ///
@@ -8818,7 +8488,7 @@ abstract class AppLocalizations {
   /// **'{method}: a transaction file is handed over, a response file comes back, then the sender finalizes'**
   String methodArtSpokenFile(String method);
 
-  /// Receive's Epicbox strip line: share the address to get paid. No "app": the web demo shows it too.
+  /// Receive's Epicbox strip line: share the address to get paid. No "app": the web preview shows it too.
   ///
   /// In en, this message translates to:
   /// **'Share the address to get paid.'**
@@ -8935,7 +8605,7 @@ abstract class AppLocalizations {
   /// Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor.
   ///
   /// In en, this message translates to:
-  /// **'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.'**
+  /// **'Network activity goes through the Tor network. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.'**
   String get torNetworkHint;
 
   /// Receive tab: receiving straight to this wallet at its onion address.
@@ -10147,7 +9817,7 @@ abstract class AppLocalizations {
   /// Explains what the Tor switch does, in the info hover card behind the Tor switch.
   ///
   /// In en, this message translates to:
-  /// **'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is.'**
+  /// **'Network activity goes through the Tor network.'**
   String get deskTorNetworkHint;
 
   /// Tor state word: the switch is off. Short.
@@ -10777,7 +10447,7 @@ abstract class AppLocalizations {
   /// **'This is the wallet’s own address.'**
   String get deskSendErrOwn;
 
-  /// Demo failure text on Send (used by the guided tour).
+  /// Sample failure text on Send (used by the guided tour).
   ///
   /// In en, this message translates to:
   /// **'The recipient did not answer. Nothing was sent.'**
@@ -14176,13 +13846,13 @@ abstract class AppLocalizations {
   /// Tooltip of the 'Remember on this computer' checkbox on Windows, and part of the Remembered row in Settings: who can open a remembered wallet.
   ///
   /// In en, this message translates to:
-  /// **'Anyone using this Windows account can open this wallet.'**
+  /// **'Anyone who uses this computer as you can open this wallet.'**
   String get deskOnbUnlockWhoWindows;
 
-  /// Same as the previous message on macOS and Linux (the computer account).
+  /// Same as the previous message on macOS and Linux (whoever uses the computer as the user).
   ///
   /// In en, this message translates to:
-  /// **'Anyone using this account can open this wallet.'**
+  /// **'Anyone who uses this computer as you can open this wallet.'**
   String get deskOnbUnlockWho;
 
   /// Error under the password field after a wrong password.
@@ -15109,13 +14779,13 @@ abstract class AppLocalizations {
   /// **'A send is in progress. Quit again once it finishes.'**
   String get deskShellNotQuitBody;
 
-  /// Toast title after Quit in a build that cannot close the app (demo): the wallet was only locked.
+  /// Toast title after Quit in a build that cannot close the app (the desktop web mock): the wallet was only locked.
   ///
   /// In en, this message translates to:
   /// **'Wallet locked'**
   String get deskShellLockedTitle;
 
-  /// Toast body after Quit in a build that cannot close the app (demo).
+  /// Toast body after Quit in a build that cannot close the app (the desktop web mock).
   ///
   /// In en, this message translates to:
   /// **'Quit closes the app once the wallet core is connected.'**
@@ -18630,18 +18300,6 @@ abstract class AppLocalizations {
   /// **'What you did, what you expected, what happened instead'**
   String get deskSetReportWhatHint;
 
-  /// Report a problem dialog: label and screen reader name of the optional contact field.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact'**
-  String get deskSetReportContact;
-
-  /// Report a problem dialog: placeholder of the contact field.
-  ///
-  /// In en, this message translates to:
-  /// **'An email address or other handle, for a reply'**
-  String get deskSetReportContactHint;
-
   /// Report a problem dialog: checkbox label.
   ///
   /// In en, this message translates to:
@@ -19599,7 +19257,7 @@ abstract class AppLocalizations {
   /// Error when Windows (DPAPI) refused to protect the wallet's secrets, e.g. in a remote or service session. DPAPI and Windows are names.
   ///
   /// In en, this message translates to:
-  /// **'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Sign in to Windows with your own account and its password, not through a remote or service session, then try again.'**
+  /// **'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Use Windows directly as yourself, with your own password, not through a remote or service session, then try again.'**
   String get deskErrSecretProtect;
 
   /// Desktop, Linux, first screen: the system has no usable keyring (Secret Service) to keep the wallet's secrets.
@@ -19611,7 +19269,7 @@ abstract class AppLocalizations {
   /// Desktop, Linux: what is missing and what to do. Names the keyring programs; Retry is the commonRetry button.
   ///
   /// In en, this message translates to:
-  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.'**
+  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), or use a desktop session that runs one, then choose Retry.'**
   String get deskKeyringMissingText;
 
   /// Desktop, Linux, first screen: the system keyring exists but is locked.
@@ -19623,7 +19281,7 @@ abstract class AppLocalizations {
   /// Desktop, Linux: the keyring is locked. Retry is commonRetry; 'Unlock now' is deskKeyringUnlockNow.
   ///
   /// In en, this message translates to:
-  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.'**
+  /// **'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (usually with the password you unlock this computer with), then choose Retry, or choose Unlock now to have the system ask for it.'**
   String get deskKeyringLockedText;
 
   /// Desktop, Linux, locked keyring: go on, and the system asks for the keyring's password.
@@ -20877,7 +20535,7 @@ abstract class AppLocalizations {
   /// Info sheet text of the File switch on Settings › Transactions.
   ///
   /// In en, this message translates to:
-  /// **'File Transfer makes a transaction file that you pass to the other person any way you like (a message, a mail, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.'**
+  /// **'File Transfer makes a transaction file that you pass to the other person any way you like (a chat message, a USB stick, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.'**
   String get txFileHint;
 
   /// Header on Settings › Transactions above the choice of the method Send opens on.
@@ -21783,7 +21441,7 @@ abstract class AppLocalizations {
   /// Option 2 line
   ///
   /// In en, this message translates to:
-  /// **'Send a link in any chat or email.'**
+  /// **'Send a link in any chat.'**
   String get pairWayMessageHint;
 
   /// ⓘ of option 2
@@ -26652,6 +26310,12 @@ abstract class AppLocalizations {
   /// **'Not chosen: an onion server works only with Tor on.'**
   String get slRefusedOnion;
 
+  /// Foot line of the Epicbox list in selection mode when the user ticks a .onion server in the build without Tor: it is not chosen. Names neither Tor nor onion.
+  ///
+  /// In en, this message translates to:
+  /// **'Not chosen: this version cannot reach this server.'**
+  String get slRefusedOnionNoTor;
+
   /// Text of the Owner access row when the secret is added and the node is reached over plain http on the home network or a tailnet: the secret travels unencrypted on each owner call. Starts with deskOwnAccessOn's word.
   ///
   /// In en, this message translates to:
@@ -26811,7 +26475,7 @@ abstract class AppLocalizations {
   /// Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, BT Wallet and the button name 'Always Allow' (as macOS shows it in each language) are names.
   ///
   /// In en, this message translates to:
-  /// **'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter your Mac login password and choose Always Allow.'**
+  /// **'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter the password you unlock your Mac with and choose Always Allow.'**
   String get deskErrMacKeychain;
 
   /// macOS: button and sidebar line once the update's disk image is downloaded and checked: the app closes and the disk image opens in Finder (the app cannot install itself there).
@@ -26909,12 +26573,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{file}, line {line}: not a port number. The last good value is in use.'**
   String settingsFileNotPort(String file, int line);
-
-  /// Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be an e-mail address is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.
-  ///
-  /// In en, this message translates to:
-  /// **'{file}, line {line}: not an e-mail address. The last good value is in use.'**
-  String settingsFileNotEmail(String file, int line);
 
   /// Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be an Epicbox address (es…@server) is something else. Epicbox stays in Latin script. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.
   ///
@@ -27150,16 +26808,10 @@ abstract class AppLocalizations {
   /// **'Kill switch'**
   String get advModeKillSwitch;
 
-  /// Info text of the Normal row (phone).
-  ///
-  /// In en, this message translates to:
-  /// **'Connects directly. Turn on Tor in Privacy & network to hide the IP address.'**
-  String get advModeStandardHint;
-
   /// Settings › Network & privacy: info text of the Normal network mode. The Tor switch is right below the modes on the same page.
   ///
   /// In en, this message translates to:
-  /// **'Connects directly. Turn on Tor below to hide the IP address.'**
+  /// **'Connects directly. Turn on Tor below to connect through Tor.'**
   String get advModeStandardHintHere;
 
   /// Info text of the Normal row in the build without Tor.
@@ -27605,12 +27257,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get postFinishedOpen;
-
-  /// Info text of the Normal row (desktop).
-  ///
-  /// In en, this message translates to:
-  /// **'Connects directly. Turn on Tor under Privacy to hide the IP address.'**
-  String get deskSetAdvModeStandardHint;
 
   /// Body of that screen (desktop).
   ///
@@ -28257,7 +27903,7 @@ abstract class AppLocalizations {
   /// Waiting for Tor: line under the heading.
   ///
   /// In en, this message translates to:
-  /// **'The first connection can take a minute. Nothing goes around Tor.'**
+  /// **'The first connection through Tor can take a minute.'**
   String get lvPickTorLead;
 
   /// Waiting for Tor: the busy line.
@@ -29208,12 +28854,6 @@ abstract class AppLocalizations {
   /// **'Not finished'**
   String get deskOnbFailedTitle;
 
-  /// The stripe under the title bar in the desktop web demo (sample data, no real wallet). Short.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo · sample data'**
-  String get deskDemoStripe;
-
   /// Status line under the phrase grid when more than one word is not a valid recovery word. {words} lists them as "word (place)", comma-separated.
   ///
   /// In en, this message translates to:
@@ -29262,7 +28902,7 @@ abstract class AppLocalizations {
   /// **'The current password still opens the wallet.'**
   String get deskOnbForgotFailedLead;
 
-  /// Section head at the top of Settings › Help, over the support and donation bars.
+  /// Section head at the top of Settings › Help, over the support bars.
   ///
   /// In en, this message translates to:
   /// **'Support'**
@@ -29334,10 +28974,10 @@ abstract class AppLocalizations {
   /// **'Cancelled and sent by Epicbox.'**
   String get mailboxResent;
 
-  /// Caption under the Epicbox row in Settings while Tor is off, and a Help › Privacy line.
+  /// Caption under the Epicbox row in Settings while Tor is off: what Tor does for Epicbox.
   ///
   /// In en, this message translates to:
-  /// **'Over Tor the relay does not see this device’s address.'**
+  /// **'With Tor on, the connection to the Epicbox server goes through Tor.'**
   String get torRelayCaption;
 
   /// Short notice: a pairing or device-link invite link the system opened could not be read, so it was ignored.
@@ -30198,12 +29838,6 @@ abstract class AppLocalizations {
   /// **'Files & logs'**
   String get deskSetSecFiles;
 
-  /// Settings navigation: the donation page.
-  ///
-  /// In en, this message translates to:
-  /// **'Donate'**
-  String get deskSetSecDonate;
-
   /// Settings navigation: heading of the app-wide sections.
   ///
   /// In en, this message translates to:
@@ -30603,7 +30237,7 @@ abstract class AppLocalizations {
   /// Settings search: other words that find the “Link · Tor” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
   ///
   /// In en, this message translates to:
-  /// **'tor, onion, anonymous, hidden service, privacy, method'**
+  /// **'tor, onion, hidden service, privacy, method'**
   String get deskSetSynTorPay;
 
   /// Settings row “Direct · File Transfer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
@@ -30615,7 +30249,7 @@ abstract class AppLocalizations {
   /// Settings search: other words that find the “Direct · File Transfer” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
   ///
   /// In en, this message translates to:
-  /// **'file, offline, slate, tx file, usb, email, method, manual'**
+  /// **'file, offline, slate, tx file, usb, method, manual'**
   String get deskSetSynFile;
 
   /// Settings row “Default method”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
@@ -30864,30 +30498,6 @@ abstract class AppLocalizations {
   /// **'tor only, undercover, offline, kill switch, node only, vpn, ip, privacy, airplane'**
   String get deskSetSynNetMode;
 
-  /// Settings row title: Tor for all connections (section network).
-  ///
-  /// In en, this message translates to:
-  /// **'Tor for all connections'**
-  String get deskSetRowTorAll;
-
-  /// Settings row “Tor for all connections”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
-  ///
-  /// In en, this message translates to:
-  /// **'Node, Epicbox, prices and updates go through Tor.'**
-  String get deskSetRowTorAllHint;
-
-  /// Settings row “Tor for all connections”: the longer explanation behind its ⓘ (searched too).
-  ///
-  /// In en, this message translates to:
-  /// **'Tor hides the wallet’s IP address. For payments at the Tor address only, see Payments › Link · Tor.'**
-  String get deskSetRowTorAllInfo;
-
-  /// Settings search: other words that find the “Tor for all connections” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
-  ///
-  /// In en, this message translates to:
-  /// **'tor, onion, anonymous, ip, hide ip, proxy, privacy'**
-  String get deskSetSynTorAll;
-
   /// Settings row “Use status.btlabs.uk”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
   ///
   /// In en, this message translates to:
@@ -31125,7 +30735,7 @@ abstract class AppLocalizations {
   /// Settings search: other words that find the “Report a problem” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
   ///
   /// In en, this message translates to:
-  /// **'bug, issue, support, contact, crash, error report'**
+  /// **'bug, issue, support, crash, error report'**
   String get deskSetSynReport;
 
   /// Settings search: other words that find the “Show the tour again” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
@@ -31187,12 +30797,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'privacy, policy, gdpr, data'**
   String get deskSetSynPrivacyPolicy;
-
-  /// Settings search: other words that find the “Contact” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
-  ///
-  /// In en, this message translates to:
-  /// **'email, support, contact, mail'**
-  String get deskSetSynContact;
 
   /// Wallet settings: heading of the export and import rows.
   ///
@@ -31374,36 +30978,6 @@ abstract class AppLocalizations {
   /// **'Esc'**
   String get deskSetSearchKeyEsc;
 
-  /// Settings › Donate: the line at the top of the page.
-  ///
-  /// In en, this message translates to:
-  /// **'Donations fund development of this wallet.'**
-  String get deskDonateLead;
-
-  /// Settings › Donate: the button that opens BT Labs' contact in Contacts.
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get deskDonateOpen;
-
-  /// Settings › Donate: the row with the donation address, Copy and QR.
-  ///
-  /// In en, this message translates to:
-  /// **'Epic Cash address'**
-  String get deskDonateAddress;
-
-  /// What the QR code is of, lower case after 'the' (as in 'Show the QR code of the donation address').
-  ///
-  /// In en, this message translates to:
-  /// **'donation address'**
-  String get deskDonateAddressQr;
-
-  /// Settings › Donate: name of the copy button of the donation address.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy donation address'**
-  String get deskDonateCopy;
-
   /// Recheck balance › Where to start: the segment that scans from block 0 (short, a segmented control).
   ///
   /// In en, this message translates to:
@@ -31481,12 +31055,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search, while in Settings'**
   String get deskBarKeySearchHere;
-
-  /// Settings › Donate: under the BT Labs contact's name, beside Open; shown only while Contacts hold it.
-  ///
-  /// In en, this message translates to:
-  /// **'In your contacts'**
-  String get deskDonateInContacts;
 
   /// Title of the Link · HTTP address for wallets on this computer (http://127.0.0.1:port), on Receive and in Settings. Short.
   ///
@@ -32070,6 +31638,12 @@ abstract class AppLocalizations {
   /// **'Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.'**
   String get netModesDescNodeOnly;
 
+  /// The network-modes picture and the ⓘ of Connection mode in the build without Tor: the Node only mode (no Tor).
+  ///
+  /// In en, this message translates to:
+  /// **'Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.'**
+  String get netModesDescNodeOnlyNoTor;
+
   /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Kill switch mode in one or two sentences.
   ///
   /// In en, this message translates to:
@@ -32141,6 +31715,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View'**
   String get deskOvInflightView;
+
+  /// Settings search in the build without Tor: other words that find the “Connection mode” row, comma-separated, lower case (no Tor only).
+  ///
+  /// In en, this message translates to:
+  /// **'offline, kill switch, node only, vpn, ip, privacy, airplane'**
+  String get deskNoTorSetSynNetMode;
+
+  /// Settings search in the build without Tor, nothing found: example words to search for, comma-separated, lower case, in this language (each must find a setting; no Tor).
+  ///
+  /// In en, this message translates to:
+  /// **'password,privacy,seed,backup,fee,node,lock'**
+  String get deskNoTorSetSearchTryWords;
+
+  /// Button on the "Not reachable from the internet" notice: the user knows and hides it for this address and port; the status icon turns green.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get deskKitReachDismiss;
+
+  /// Unlock failure when the wallet's folder is there but the sealed key (the vault that holds the seed, kept in the system keychain or key store) is gone, for example after keychain entries were removed. The way out is the recovery phrase, which seals a new key and keeps the wallet's files.
+  ///
+  /// In en, this message translates to:
+  /// **'The files of {name} are on this computer, but the key that opens them is no longer in its secure storage (the keychain on a Mac). Enter the wallet’s recovery phrase to open it again; its history stays.'**
+  String deskErrKeyMissing(String name);
+
+  /// Button on Unlock failed when the wallet's key is gone from the system keychain or key store; opens Set a new password, where the recovery phrase opens the wallet again.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter recovery phrase'**
+  String get deskOnbUnlockUsePhrase;
 }
 
 class _AppLocalizationsDelegate

@@ -21,7 +21,7 @@ import '../../../network_gate.dart' show NetBlock;
 import '../../widgets/kit.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 
-/// Settings › Help › Report a problem: what happened, an optional contact and the app log
+/// Settings › Help › Report a problem: what happened and the app log
 /// (LEPIC's log ring, redacted at the source; `wfe.log`, cleaned, with Include full details),
 /// previewed, sealed to the developer and sent to the support intake. The same report
 /// as the phone's Send feedback and the Electron GUI's Report a problem (`support_report.dart`).
@@ -44,7 +44,6 @@ class ReportProblemDialog extends ConsumerStatefulWidget {
 class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   final _description = TextEditingController();
   bool _prefilled = false;
-  final _contact = TextEditingController();
   bool _attachLogs = true;
 
   /// "Include full details": the log's wallet addresses and amounts as they are, so `wfe.log`
@@ -79,7 +78,6 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     super.initState();
     _logRead;
     _description.addListener(_refreshPreview);
-    _contact.addListener(_refreshPreview);
   }
 
   @override
@@ -100,7 +98,6 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   void dispose() {
     _previewTimer?.cancel();
     _description.dispose();
-    _contact.dispose();
     super.dispose();
   }
 
@@ -166,7 +163,6 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   /// The report as it would be sent now, cleaned on another isolate.
   Future<SupportReport> _report() {
     final message = _description.text;
-    final email = _contact.text;
     final details = _details();
     final fullDetails = _attachLogs && _fullDetails;
     // The ring unless Include full details asks for what only `wfe.log` holds.
@@ -182,7 +178,7 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     return Isolate.run(() {
       hostSettings = settings;
       shippedHostSettings = shipped;
-      return buildFeedbackReport(message: message, email: email, details: details, ring: ring, log: log, at: at, ui: 'desktop', context: context, fullDetails: fullDetails, lastSession: lastSession);
+      return buildFeedbackReport(message: message, details: details, ring: ring, log: log, at: at, ui: 'desktop', context: context, fullDetails: fullDetails, lastSession: lastSession);
     });
   }
 
@@ -198,14 +194,17 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     if (_empty || _busy || url == null) return;
     setState(() => _busy = true);
     try {
-      await _logRead;
-      final id = await ref.read(feedbackOutletProvider).post(url, await _report());
+      final outlet = ref.read(feedbackOutletProvider);
+      final id = await feedbackSendWithin(() async {
+        await _logRead;
+        return outlet.post(url, await _report());
+      }());
       logInfo('support', 'report sent, $id');
       if (mounted) setState(() => _sentId = id);
     } catch (error) {
       logWarn('support', 'report not sent: $error');
       if (mounted) {
-        setState(() => _error = error is FeedbackSendError ? error.message : l.deskSetReportNotSent);
+        setState(() => _error = error is FeedbackSendError ? error.text(l) : l.deskSetReportNotSent);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -267,6 +266,16 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     final block = ref.watch(deskNetBlockProvider);
     final canSend = ref.watch(feedbackUrlProvider) != null && block == NetBlock.none;
     final emptyError = _tried && _empty ? l.deskSetReportDescribe : null;
+    final notices = [
+      if (_saved != null) Semantics(liveRegion: true, child: ENotice(title: _saved!, tone: ETone.ok, icon: EIcons.check)),
+      if (_error != null)
+        Semantics(liveRegion: true, child: ENotice(title: l.deskSetReportNotSentTitle, text: _error, tone: ETone.risk, icon: EIcons.alert)),
+      if (!canSend)
+        ENotice(
+          title: blockMode(block) != null ? l.reportOffMode(networkModeName(l, blockMode(block)!)) : (netBlockReason(l, block) ?? l.deskSetReportOff),
+          tone: ETone.warn,
+        ),
+    ];
     return CallbackShortcuts(
       // The barrier does not close the dialog (a stray click would lose the text); Esc does.
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _busy ? null : nav.maybePop()},
@@ -291,17 +300,6 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
                 invalid: emptyError != null,
                 hint: l.deskSetReportWhatHint,
                 semanticLabel: l.deskSetReportWhat,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-            SizedBox(height: Sp.x4),
-            EField(
-              label: l.deskSetReportContact,
-              optional: true,
-              child: EInput(
-                controller: _contact,
-                hint: l.deskSetReportContactHint,
-                semanticLabel: l.deskSetReportContact,
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -352,23 +350,11 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
                 ],
               ),
             ),
-            if (_saved != null) ...[
-              SizedBox(height: Sp.x3),
-              Semantics(liveRegion: true, child: ENotice(title: _saved!, tone: ETone.ok, icon: EIcons.check)),
-            ],
-            if (_error != null) ...[
-              SizedBox(height: Sp.x3),
-              Semantics(liveRegion: true, child: ENotice(title: l.deskSetReportNotSentTitle, text: _error, tone: ETone.risk, icon: EIcons.alert)),
-            ],
-            if (!canSend) ...[
-              SizedBox(height: Sp.x3),
-              ENotice(
-                title: blockMode(block) != null ? l.reportOffMode(networkModeName(l, blockMode(block)!)) : (netBlockReason(l, block) ?? l.deskSetReportOff),
-                tone: ETone.warn,
-              ),
-            ],
           ],
         ),
+        // Beside the buttons, never scrolled out of a short window: what Save or Send did, and
+        // why Send can't run.
+        foot: notices.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Sp.x2, children: notices),
         actions: [
           EButton(label: l.commonCancel, onPressed: _busy ? null : nav.pop),
           EButton(label: l.deskSetReportSaveToFile, icon: EIcons.download, busy: _saving, onPressed: _busy ? null : _save),

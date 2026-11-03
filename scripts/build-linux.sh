@@ -12,20 +12,21 @@
 #                                           (tools/fetch-tor.sh, in by default), --dart-define=WFE_TOR=false,
 #                                           and -notor in the AppImage's name
 #        LEPIC_REPO=<url or path>           where the pinned LEPIC commit is read from (default: ~/lepic
-#                                           when it has the commit, else https://gitlab.com/epic-cash-bt/lepic.git)
+#                                           when it has the commit, else https://github.com/BTLabsUK/lepic.git)
 #        LEPIC_FLUTTER_REPO=<url or path>   the same for lepic-flutter (package:lepic): ~/lepic-flutter
-#                                           or https://gitlab.com/epic-cash-bt/lepic-flutter.git
+#                                           or https://github.com/BTLabsUK/lepic-flutter.git
 # Output: build-linux/bt-wallet-<version>[-notor]-linux-x86_64.AppImage
-# Caches: docker volumes wfe-linux-{pub,cargo,home,lepic-target} keep rebuilds fast.
+# Caches: docker volumes wfe-linux-{pub,cargo,home} and LEPIC's target, one per variant
+#         (wfe-linux-lepic-target, wfe-linux-lepic-target-notor), keep rebuilds fast.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 image=wfe-linux-build:22.04
 rev="$(tr -d '[:space:]' < "$root/tools/lepic.rev")"
 binding_rev="$(tr -d '[:space:]' < "$root/tools/lepic-flutter.rev")"
 . "$root/tools/env.sh"
-lepic_repo="$(wfe_repo "${LEPIC_REPO:-}" "$HOME/lepic" https://gitlab.com/epic-cash-bt/lepic.git "$rev")"
+lepic_repo="$(wfe_repo "${LEPIC_REPO:-}" "$HOME/lepic" https://github.com/BTLabsUK/lepic.git "$rev")"
 binding_repo="$(wfe_repo "${LEPIC_FLUTTER_REPO:-}" "$HOME/lepic-flutter" \
-  https://gitlab.com/epic-cash-bt/lepic-flutter.git "$binding_rev")"
+  https://github.com/BTLabsUK/lepic-flutter.git "$binding_rev")"
 src="${XDG_CACHE_HOME:-$HOME/.cache}/wfe-linux-build/lepic-$rev"
 binding_src="${XDG_CACHE_HOME:-$HOME/.cache}/wfe-linux-build/lepic-flutter-$binding_rev"
 
@@ -106,8 +107,12 @@ mkdir -p "$work/tor-bundle"
 if [[ "${WFE_TOR:-1}" = 1 ]]; then
   "$root/tools/fetch-tor.sh" linux "$work/tor-bundle"
 fi
+# LEPIC's cargo target per variant: in one target each variant's build replaced the other's
+# libraries, so the second rebuilt them (2m41s in 26.10.25 run-15).
+target_volume=wfe-linux-lepic-target
+[[ "${WFE_TOR:-1}" = 0 ]] && target_volume=wfe-linux-lepic-target-notor
 # Fresh named volumes are root-owned; hand the build-cache ones to the host user once.
-docker run --rm -v wfe-linux-lepic-target:/t -v wfe-linux-build:/b -v wfe-linux-pub:/p -v wfe-linux-home:/h "$image" \
+docker run --rm -v "$target_volume:/t" -v wfe-linux-build:/b -v wfe-linux-pub:/p -v wfe-linux-home:/h "$image" \
   chown "$(id -u):$(id -g)" /t /b /p /h
 docker run --rm --user "$(id -u):$(id -g)" \
   -e WFE_TARGET="${WFE_TARGET:-lib/main_desktop.dart}" -e WFE_BUILD_LEPIC="${WFE_BUILD_LEPIC:-1}" \
@@ -116,7 +121,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   -v wfe-linux-build:/work/app/build \
   -v "$src:/work/app/third_party/lepic" \
   -v "$binding_src:/work/app/third_party/lepic-flutter" \
-  -v wfe-linux-lepic-target:/work/app/third_party/lepic/target \
+  -v "$target_volume:/work/app/third_party/lepic/target" \
   -v wfe-linux-cargo:/opt/cargo \
   -v wfe-linux-pub:/cache/pub \
   -v wfe-linux-home:/cache/home \

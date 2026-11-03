@@ -1200,12 +1200,12 @@ class HistoryFileError implements Exception {
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false})
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false})
     : message = text(englishStrings),
       _text = text;
 
@@ -1265,6 +1265,10 @@ class DeskError implements Exception {
   /// A cancel the node refused: it already has the payment.
   final bool cancelRefused;
 
+  /// Unlock: the wallet's files are there but the secret store (the keychain on macOS) no
+  /// longer holds its vault. The recovery phrase seals a new one ([DeskWallet.resetPassword]).
+  final bool keyMissing;
+
   @override
   String toString() => message;
 }
@@ -1304,6 +1308,7 @@ class DeskSettings {
     this.publicMode = false,
     int? httpPort,
     this.httpAutostart = false,
+    this.httpReachAck = '',
     this.epicboxAutostart = true,
     this.torAutostart = false,
     this.autoLockMinutes = autoLockDefault,
@@ -1361,6 +1366,11 @@ class DeskSettings {
   /// wallet's own, not app-wide.
   final bool httpAutostart;
 
+  /// The "not reachable from the internet" warning the user dismissed, as
+  /// `<public IP>:<port>`; empty when none. The open wallet's own, like [httpAutostart]. A new
+  /// address or port no longer matches it; turning [publicMode] off or on clears it.
+  final String httpReachAck;
+
   /// Epicbox receiving starts at unlock. The open wallet's own, like [httpAutostart].
   final bool epicboxAutostart;
 
@@ -1404,6 +1414,7 @@ class DeskSettings {
     bool? publicMode,
     int? httpPort,
     bool? httpAutostart,
+    String? httpReachAck,
     bool? epicboxAutostart,
     bool? torAutostart,
     int? autoLockMinutes,
@@ -1427,6 +1438,7 @@ class DeskSettings {
     publicMode: publicMode ?? this.publicMode,
     httpPort: httpPort ?? httpPortChosen,
     httpAutostart: httpAutostart ?? this.httpAutostart,
+    httpReachAck: httpReachAck ?? this.httpReachAck,
     epicboxAutostart: epicboxAutostart ?? this.epicboxAutostart,
     torAutostart: torAutostart ?? this.torAutostart,
     autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,

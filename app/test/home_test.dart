@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show AppConfig, hostSettings;
-import 'package:epic_wallet/src/demo.dart' show devNetworksProvider;
+import 'package:epic_wallet/src/dev_networks.dart' show devNetworksProvider;
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/amount.dart';
@@ -911,6 +911,20 @@ void main() {
       expect(find.text('+2.0\u00a0EPIC'), findsNothing);
       await _tap(tester, find.text('View all 7'));
       expect(find.byType(HistoryScreen), findsOneWidget);
+    });
+
+    // View all only once the list is full (recent_activity.dart): one payment has no link to
+    // the same row, five do.
+    testWidgets('no View all under one payment', (tester) async {
+      await _Harness(transactions: _latticeTxs(1)).pump(tester);
+      expect(find.byType(TxTile), findsOneWidget);
+      expect(find.textContaining('View all'), findsNothing);
+    });
+
+    testWidgets('View all under five payments', (tester) async {
+      await _Harness(transactions: _latticeTxs(recentActivityCount)).pump(tester);
+      expect(find.byType(TxTile), findsNWidgets(recentActivityCount));
+      expect(find.text('View all $recentActivityCount'), findsOneWidget);
     });
 
     // The BT Labs lattice fills the room under a short list and is gone once the list is full.

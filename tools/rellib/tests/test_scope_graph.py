@@ -232,7 +232,11 @@ class GraphTest(unittest.TestCase):
         # The catalogue renders before the gate, beside the builds: from G2 on, in its own lane; a
         # failed render holds nothing by itself, screens-check (after G4) judges it before the gate.
         sc = by["screens"]
-        self.assertEqual((sc.needs, sc.lane, sc.publish, sc.warn_only, sc.skippable), (["source-check"], "screens", False, True, True))
+        self.assertEqual((sc.lane, sc.publish, sc.warn_only, sc.skippable), ("screens", False, True, True))
+        # It renders in the release checkout, so it waits for the builds made there (a tour's
+        # flutter test rewrites the plugin registrants under an Android build).
+        for need in ("source", "source-check", "build-android-tor", "build-linux-tor"):
+            self.assertIn(need, sc.needs)
         self.assertIn("screens.sh 26.10.25 /r/26.10.25/run-1/steps/screens/out", sc.run)
         self.assertFalse(sc.heavy)  # tools/screens.sh takes its own build-slot slots
         ck = by["screens-check"]
@@ -249,7 +253,6 @@ class GraphTest(unittest.TestCase):
         by = {x.id: x for x in steps}
         self.assertFalse(s["publish"]["github"])
         self.assertNotIn("publish-github-release", by)
-        self.assertEqual(by["publish-source"].env["GITHUB_MIRROR"], "0")
         self.assertEqual(by["publish-manifests"].env["GITHUB_UPDATE_JSON"], "0")
         self.assertEqual(by["publish-page"].env["REL_GITHUB"], "0")
         self.assertNotIn("publish-github-release", by["publish-manifests"].needs)
@@ -263,7 +266,6 @@ class GraphTest(unittest.TestCase):
         self.assertLess(ids.index("publish-source"), ids.index("publish-github-release"))
         self.assertLess(ids.index("publish-github-release"), ids.index("publish-manifests"))
         self.assertIn("publish-github-release", by["publish-manifests"].needs)
-        self.assertEqual(by["publish-source"].env["GITHUB_MIRROR"], "1")
         self.assertEqual(by["publish-manifests"].env["GITHUB_UPDATE_JSON"], "1")
         self.assertEqual(by["publish-page"].env["REL_GITHUB"], "1")
         self.assertIn("GitHub release mirror", scope_summary(s))

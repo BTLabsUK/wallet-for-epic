@@ -9,7 +9,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../demo.dart';
 import '../help/help_content.dart';
 import '../help/help_i18n.dart';
 import '../l10n.dart';
@@ -69,12 +68,13 @@ List<HelpTopic> phoneHelpTopics(BuildContext context, WidgetRef ref, String lang
 }
 
 /// The sections in [lang], in the order the index shows them: Pairing before "When something
-/// goes wrong", and only when a topic uses it.
+/// goes wrong", and only when a topic uses it. The network lede names Tor only beside its topic.
 List<HelpSection> _sectionsFor(List<HelpTopic> topics, String lang) {
   final l = helpStrings(lang);
   final used = topics.map((t) => t.section).toSet();
+  final tor = topics.any((t) => t.id == HelpId.tor);
   final out = <HelpSection>[];
-  for (final s in localizedHelpSections(lang, tor: torBuilt)) {
+  for (final s in localizedHelpSections(lang, tor: tor)) {
     if (s.id == 'trouble' && used.contains(pairingHelpSection)) {
       out.add((id: pairingHelpSection, title: l.helpPairingSection, lede: l.helpPairingLede, art: ''));
     }
@@ -298,13 +298,12 @@ const Key helpFeedbackKey = ValueKey('help-feedback');
 const Key helpShowTipsKey = ValueKey('help-show-tips');
 
 /// Send feedback at the top of Help: a row with the explanation behind its info icon and a
-/// hairline under it. Not in the web demo, which has no feedback report.
+/// hairline under it.
 class _FeedbackRow extends ConsumerWidget {
   const _FeedbackRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(demoModeProvider)) return const SizedBox.shrink();
     final l = context.l10n;
     final t = context.tokens;
     return Container(
@@ -480,8 +479,6 @@ class _StillStuck extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The web demo has no feedback report until a feedback proxy exists.
-    if (ref.watch(demoModeProvider)) return const SizedBox.shrink();
     final l = context.l10n;
     final text = Theme.of(context).textTheme;
     return Padding(
@@ -501,7 +498,6 @@ class _StillStuck extends ConsumerWidget {
               onPressed: () => openFeedback(context),
             ),
           ),
-          if (supportEmail case final email?) LinkTile(title: l.contactLabel, url: email, email: true),
         ],
       ),
     );

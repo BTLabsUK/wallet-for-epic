@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:io' show File;
 
-import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
@@ -52,6 +51,7 @@ import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/experimental.dart';
+import 'support/real_time.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
 
 const _mainnetDir = '/fake/wallets/mainnet';
@@ -531,7 +531,6 @@ void main() {
         settingsGroupKey(SettingsSection.wallet),
         settingsLinkedDevicesKey,
         settingsHelpKey,
-        settingsDonateKey,
         settingsGroupKey(SettingsSection.about),
       ];
       var last = -1.0;
@@ -600,10 +599,12 @@ void main() {
       );
       expect(find.byKey(networkSectionKey), findsOneWidget);
       // Tor only is the one whole-wallet Tor control; there is no Tor switch.
-      expect(find.byKey(networkModeRowKey(NetworkMode.torOnly)), findsOneWidget);
+      // Without Tor there is no Tor only row; Standard heads the modes.
+      final mode = networkModeRowKey(torBuilt ? NetworkMode.torOnly : NetworkMode.standard);
+      expect(find.byKey(mode), findsOneWidget);
       expect(find.byKey(torReceivingSwitchKey), findsNothing);
       expect(
-        tester.getTopLeft(find.byKey(networkModeRowKey(NetworkMode.torOnly))).dy,
+        tester.getTopLeft(find.byKey(mode)).dy,
         greaterThan(tester.getTopLeft(find.byKey(networkSectionKey)).dy),
       );
     });
@@ -1613,41 +1614,7 @@ void main() {
       expect(find.text('Source code'), findsOneWidget);
       // The site link reads as its address.
       expect(find.text(shownUrl(epicCashUrl!)), findsOneWidget, reason: 'the other links stay');
-      await _reveal(tester, find.text(hostSettings.supportEmail!));
-      expect(find.text('Contact'), findsOneWidget);
-      // An email address, not a link: the notice says so.
-      final copied = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') copied.add(call.arguments);
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      await tester.ensureVisible(find.text(hostSettings.supportEmail!));
-      await tester.pump();
-      await tester.tap(find.text(hostSettings.supportEmail!));
-      await tester.pump();
-      expect(copied, [
-        {'text': hostSettings.supportEmail!},
-      ]);
-      final notices = ProviderScope.containerOf(
-        tester.element(find.text(hostSettings.supportEmail!)),
-      );
-      expect(notices.read(noticeProvider)?.text, 'Address copied');
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Icon && w.semanticLabel == 'Copy address',
-        ),
-        findsOneWidget,
-      );
-      // Back up to Licences, above the contact row.
+      // Back up to Licences.
       await tester.scrollUntilVisible(
         find.byKey(settingsLicencesKey),
         -200,
@@ -1697,10 +1664,7 @@ void main() {
       expect(find.textContaining('Tor: GNU General Public License, version 3.'), findsOneWidget);
       expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache-2.0'), findsOneWidget);
       // The source note is an asset, read in real time.
-      for (var i = 0; i < 50 && find.textContaining('tor 0.4.9.14, unmodified', skipOffstage: false).evaluate().isEmpty; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-        await tester.pump();
-      }
+      await pumpUntil(tester, () => find.textContaining('tor 0.4.9.14, unmodified', skipOffstage: false).evaluate().isNotEmpty);
       expect(find.textContaining('tor 0.4.9.14, unmodified', skipOffstage: false), findsOneWidget);
       await _reveal(tester, find.byKey(licencesFullKey));
       await tester.tap(find.byKey(licencesFullKey));
@@ -1711,12 +1675,7 @@ void main() {
       // British, like the row and the rest of the app.
       expect(find.text('Licenses'), findsNothing);
       // The registry reads the licences on real async.
-      for (var i = 0; i < 50 && find.text('Tor').evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
+      await pumpUntil(tester, () => find.text('Tor').evaluate().isNotEmpty);
       expect(find.text('Tor'), findsOneWidget);
       // Tor's licence as written (polish #10): one preformatted block, not centred paragraphs.
       await tester.tap(find.text('Tor'));

@@ -7,6 +7,8 @@
 /// file, named once in a notice).
 library;
 
+import '../tor_build.dart';
+
 /// Why a value was not used. Each has its own sentence in the notices.
 enum ValueProblem {
   notText,
@@ -19,7 +21,6 @@ enum ValueProblem {
   notWebAddress,
   notOnion,
   notPort,
-  notEmail,
   notEpicboxAddress,
 }
 
@@ -118,7 +119,6 @@ class SettingsKey {
 final RegExp _label = RegExp(r'^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$');
 final RegExp _ipv4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$');
 final RegExp _onion = RegExp(r'^[a-z2-7]{56}\.onion$');
-final RegExp _email = RegExp(r'^[A-Za-z0-9._%+\-]+@([^@\s]+)$');
 final RegExp _epicboxAddress = RegExp(r'^es[1-9A-HJ-NP-Za-km-z]{30,80}@(.+)$');
 
 /// A host name (labels of letters, digits and `-`) or an IPv4 address.
@@ -171,12 +171,8 @@ TextCheck checkTemplate(String name, {bool optional = false}) => (v) {
   return isWebAddress(v.replaceAll('{$name}', '0')) ? null : ValueProblem.notWebAddress;
 };
 
-ValueProblem? checkOnion(String v) => _onion.hasMatch(v) ? null : ValueProblem.notOnion;
-
-ValueProblem? checkEmail(String v) {
-  final m = _email.firstMatch(v);
-  return m != null && isHostName(m.group(1)!) ? null : ValueProblem.notEmail;
-}
+/// The build without Tor never uses an onion, so it reports none.
+ValueProblem? checkOnion(String v) => !torBuilt || _onion.hasMatch(v) ? null : ValueProblem.notOnion;
 
 ValueProblem? checkEpicboxAddress(String v) {
   final m = _epicboxAddress.firstMatch(v);
@@ -372,7 +368,6 @@ const List<SettingsKey> configKeys = [
   // [support]
   SettingsKey('support.timeout_s', _seconds, requiredWith: ['support.report']),
   SettingsKey('support.report', _url, byDefault: ''),
-  SettingsKey('support.email', TextKind(_optionalEmail), byDefault: ''),
   SettingsKey('support.donation', TextKind(_donation), byDefault: ''),
   SettingsKey('support.signed_file', _url, byDefault: ''),
   // [links]
@@ -407,13 +402,12 @@ const List<SettingsKey> configKeys = [
 ];
 
 ValueProblem? _explorerBlock(String v) => checkTemplate('height', optional: true)(v);
-ValueProblem? _optionalEmail(String v) => v.isEmpty ? null : checkEmail(v);
 ValueProblem? _reachTemplate(String v) => checkTemplate('port', optional: true)(v);
 
 /// The status site's addresses: its timing keys are needed only with one of them.
 const _statusSite = ['status.directory', 'status.icons', 'status.price'];
 
-/// An Epicbox address, or empty: no donation entry.
+/// An Epicbox address, or empty: no BT Labs contact.
 ValueProblem? _donation(String v) => v.isEmpty ? null : checkEpicboxAddress(v);
 
 final Map<String, SettingsKey> settingsKeysByPath = {for (final k in settingsKeys) k.path: k};

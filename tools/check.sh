@@ -35,7 +35,23 @@ case "${1:-}" in
   *) echo "usage: tools/check.sh [--full | --list]" >&2; exit 64 ;;
 esac
 
-step() { printf '\n== %s\n' "$1"; }
+# Each step prints its time when it ends, one line (`== bot: ok 4s`; the name is the title up to
+# " ("), so the nightly's log and the audit have per-step times. A step that fails prints
+# `== <name>: FAILED after Ns` from the exit trap.
+step_name="" step_t0=0
+step_label() { local n="${step_name%% (*}"; printf '%s' "$n"; }
+step_done() {
+  [[ -n $step_name ]] || return 0
+  printf '== %s: ok %ss\n' "$(step_label)" $((SECONDS - step_t0))
+  step_name=""
+}
+step() { step_done; printf '\n== %s\n' "$1"; step_name="$1"; step_t0=$SECONDS; }
+on_exit() {
+  local rc=$?
+  [[ $rc != 0 && -n $step_name ]] && printf '== %s: FAILED (exit %s) after %ss\n' "$(step_label)" "$rc" $((SECONDS - step_t0))
+  return 0
+}
+trap on_exit EXIT
 
 # The change: files that differ from the merge base with main, untracked ones included.
 base_ref="${CHECK_BASE:-main}"
@@ -61,48 +77,14 @@ step "version (https://docs.btlabs.uk/developers/releases/)"
 step "install contract (docs/install-contract.md)"
 "$root/tools/check-install-contract.sh"
 
-step "LEPIC at the pin (tools/lepic.rev)"
-# From the shared clone of the pin (tools/lepic.sh, docs/TESTING.md); LEPIC_SHARED=0 builds in
-# app/third_party/lepic instead.
-LEPIC_SHARED="${LEPIC_SHARED:-1}" "$root/tools/lepic.sh" build linux
-
 step "no hosts in code (docs/settings-file.md)"
 "$root/tools/check-no-hosts.sh"
 
-step "wallet core under plain Dart (no Flutter on its path)"
-(cd "$root/app" && dart run bin/core_check.dart)
-
-step "flutter analyze"
-(cd "$root/app" && flutter pub get >/dev/null && flutter analyze --no-pub)
-
-if [[ $mode == full ]]; then
-  step "flutter test (all)"
-  # Every test file, slowest first, never from the result cache (green files still fill it).
-  "$root/tools/t" full --no-cache
-
-  step "integration tests on LEPIC (Linux, offline)"
-  # One run per file: a second app start in one `flutter test` run fails on Linux now and then.
-  # The app keeps its PIN vault in the platform keyring. Run by hand (ssh, an agent's shell) there
-  # is no unlocked one and the test waits on it forever, so each file gets its own session bus
-  # and an unlocked throwaway keyring, as the nightly does, and a hard time limit.
-  for t in simple_test history_test; do
-    kr="$(mktemp -d)"
-    rc=0
-    (cd "$root/app" && timeout --kill-after=30 "${WFE_INTEGRATION_TIMEOUT:-600}" \
-      dbus-run-session -- bash -c 'export XDG_DATA_HOME="$1"
-        printf "throwaway\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-        exec xvfb-run -a flutter test --no-pub -d linux "integration_test/$2.dart"' _ "$kr" "$t") || rc=$?
-    rm -rf "$kr"
-    [[ $rc == 0 ]] || { [[ $rc == 124 ]] && echo "integration_test/$t.dart: timed out" >&2; exit "$rc"; }
-  done
-else
-  step "flutter test (affected vs $base_ref)"
-  "$root/tools/t" affected --base "$base_ref"
-fi
-
+# Everything that takes seconds runs before the minutes: a release run once failed on a lint
+# after the full Flutter suite had passed (docs/TESTING.md, "Order of the steps").
 if [[ $mode == full || $bot_changed == 1 ]]; then
   step "bot"
-  (cd "$root/bot" && uv run pytest -q && uvx ruff check .)
+  (cd "$root/bot" && uvx ruff check . && uv run pytest -q)
 fi
 
 if [[ $mode == full || $tools_changed == 1 ]]; then
@@ -120,11 +102,63 @@ if [[ $mode == full || $tools_changed == 1 ]]; then
   fi
 fi
 
+step "LEPIC at the pin (tools/lepic.rev)"
+# From the shared clone of the pin (tools/lepic.sh, docs/TESTING.md); LEPIC_SHARED=0 builds in
+# app/third_party/lepic instead.
+LEPIC_SHARED="${LEPIC_SHARED:-1}" "$root/tools/lepic.sh" build linux
+
+step "wallet core under plain Dart (no Flutter on its path)"
+(cd "$root/app" && dart run bin/core_check.dart)
+
+step "flutter analyze"
+(cd "$root/app" && flutter pub get >/dev/null && flutter analyze --no-pub)
+
 if [[ $mode == full ]]; then
-  step "web build (the demo's flags, tool/build_web.sh)"
+  step "flutter test (all)"
+  # Every test file, slowest first, never from the result cache (green files still fill it).
+  "$root/tools/t" full --no-cache
+
+  step "integration tests on LEPIC (Linux, offline)"
+  # One run per file: a second app start in one `flutter test` run fails on Linux now and then.
+  # The app keeps its PIN vault in the platform keyring. Run by hand (ssh, an agent's shell) there
+  # is no unlocked one and the test waits on it forever, so each file gets its own session bus
+  # and an unlocked throwaway keyring, as the nightly does, and a hard time limit.
+  # A file whose failure is the machine's (docs/TESTING.md, "Infrastructure failures are retried
+  # once": a timeout before the app started, xvfb, dbus or the keyring not starting) runs once more;
+  # a file with a failing test never does.
+  run_integration() {
+    local t="$1" kr log rc=0
+    kr="$(mktemp -d)"; log="$(mktemp)"
+    (cd "$root/app" && timeout --kill-after=30 "${WFE_INTEGRATION_TIMEOUT:-600}" \
+      dbus-run-session -- bash -c 'export XDG_DATA_HOME="$1"
+        printf "throwaway\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+        exec xvfb-run -a flutter test --no-pub -d linux "integration_test/$2.dart"' _ "$kr" "$t") 2>&1 \
+      | tee "$log" || rc=${PIPESTATUS[0]}
+    INTEGRATION_RESULT="$(python3 "$root/tools/tlib/infra.py" classify "$rc" "$log")"
+    rm -rf "$kr" "$log"
+    return "$rc"
+  }
+  for t in simple_test history_test; do
+    rc=0
+    run_integration "$t" || rc=$?
+    if [[ $rc != 0 && $INTEGRATION_RESULT == infra* ]]; then
+      echo "retried after an infrastructure failure: integration_test/$t.dart (${INTEGRATION_RESULT#infra: })"
+      rc=0
+      run_integration "$t" || rc=$?
+    fi
+    [[ $rc == 0 ]] || { [[ $rc == 124 ]] && echo "integration_test/$t.dart: timed out" >&2; exit "$rc"; }
+  done
+else
+  step "flutter test (affected vs $base_ref)"
+  "$root/tools/t" affected --base "$base_ref"
+fi
+
+if [[ $mode == full ]]; then
+  step "web build (the preview, tool/build_web.sh)"
   (cd "$root/app" && tool/build_web.sh >/dev/null)
 fi
 
+step_done
 printf '\ncheck passed (%s)\n' "$mode"
 if [[ $mode == full ]]; then
   # For tools/rel's G2 (docs/RELEASING.md, "Reused results"); never fails the check.

@@ -71,8 +71,8 @@
   "deskOnbSameWallet": "Кошелёк",
   "deskOnbSameNote": "Откройте его с его паролем или задайте новый пароль по этой фразе.",
   "deskOnbSameOpen": "Открыть его",
-  "deskOnbUnlockWhoWindows": "Этот кошелёк может открыть любой, кто пользуется этой учётной записью Windows.",
-  "deskOnbUnlockWho": "Этот кошелёк может открыть любой, кто пользуется этой учётной записью.",
+  "deskOnbUnlockWhoWindows": "Этот кошелёк может открыть любой, кто пользуется этим компьютером как вы.",
+  "deskOnbUnlockWho": "Этот кошелёк может открыть любой, кто пользуется этим компьютером как вы.",
   "deskOnbUnlockWrong": "Неверный пароль. Проверьте Caps Lock и раскладку клавиатуры.",
   "deskOnbUnlockPortInUse": "Порт {port} занят другой программой. Закройте её и повторите попытку.",
   "deskOnbUnlockStageCheck": "Проверка файлов кошелька",
@@ -209,5 +209,6 @@
   "deskOnbNodePortsSame": "Порты должны различаться.",
   "deskOnbNodePortTaken": "Порт {port} занят другой программой. {next} свободен.",
   "deskOnbNodePortUse": "Использовать {port}",
-  "deskOnbFailedTitle": "Не завершено"
+  "deskOnbFailedTitle": "Не завершено",
+  "deskOnbUnlockUsePhrase": "Ввести фразу восстановления"
 }

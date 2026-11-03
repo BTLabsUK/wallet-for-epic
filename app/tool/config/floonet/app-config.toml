@@ -116,7 +116,7 @@ timeout_s = 30
 download_stall_s = 60
 manifests = [
   "https://epiccash.btlabs.uk/api/v1/update.json",
-  "https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/update-v2.json",
+  "https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/update-v2.json",
   "https://github.com/BTLabsUK/wallet-for-epic/releases/latest/download/update-v2.json",
 ]
 downloads = "https://epiccash.btlabs.uk/releases/downloads/"
@@ -126,10 +126,9 @@ pages = ["https://epiccash.btlabs.uk/releases/", "https://github.com/BTLabsUK/"]
 [support]
 timeout_s = 20
 report = "https://support.btlabs.uk/v1/report"
-email = "support@btlabs.uk"
-# BT Labs' donation contact. Comment this line out to hide the donation entry everywhere.
+# The Epicbox address of the BT Labs contact. Comment this line out to leave the contact out everywhere.
 donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.btlabs.uk"
-signed_file = "https://gitlab.com/epic-cash-bt/btlabs-epic.github.io/-/raw/main/btlabs.json"
+signed_file = "https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json"
 
 [links]
 website = "https://epiccash.com"
@@ -164,10 +163,3 @@ watch_slow_every_s = 10
 watch_for_s = 300              # stays above the 3 min the network holds a new transaction
 repost_waits_min = [1, 3, 10, 30]
 answer_resend_waits_min = [2, 5, 10]
-
-# The web demo (a hidden dev thing): the demo server serves this file to the demo page
-# (wfe_demo_server --settings). Not a wallet setting; the wallet ignores this table.
-[demo]
-faucet = "https://floo-explorer.btlabs.uk/api/faucet/claim"   # the faucet's claim address (answers allow any origin)
-csp_fonts = ["https://fonts.gstatic.com"]                     # where the demo page loads fonts from
-csp_connect = ["https://fonts.gstatic.com", "https://floo-explorer.btlabs.uk", "https://status.btlabs.uk", "https://api.coingecko.com"]

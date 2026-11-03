@@ -1026,7 +1026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'A copy off this phone, such as email or cloud storage.';
+      'A copy off this phone, such as cloud storage or another device.';
 
   @override
   String get historyBackupSaveToDevice => 'Save to device';
@@ -1068,80 +1068,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shellTitle => 'BT Wallet';
-
-  @override
-  String get demoWelcomeTitle => 'Try BT Wallet';
-
-  @override
-  String get demoWelcomeLine =>
-      'A real wallet with free test coins, which have no value. It is deleted after 24 hours.';
-
-  @override
-  String get demoStart => 'Start the demo';
-
-  @override
-  String get demoEndedTitle => 'Your demo ended';
-
-  @override
-  String get demoEndedBody => 'Its wallet and test coins were deleted.';
-
-  @override
-  String get demoStartAgain => 'Start again';
-
-  @override
-  String demoEndsAt(String time) {
-    return 'Your demo ends at $time. Its wallet and test coins are deleted then.';
-  }
-
-  @override
-  String get demoEndingSoon =>
-      'Your demo ends in 30 minutes. Its wallet and test coins are deleted then.';
-
-  @override
-  String get demoTestCoins => 'Get test coins';
-
-  @override
-  String get demoTestCoinsPaid =>
-      'Test coins are on their way. They arrive in a minute or two.';
-
-  @override
-  String demoTestCoinsCooldown(int seconds) {
-    return 'The faucet needs a pause. Try again in $seconds s.';
-  }
-
-  @override
-  String get demoTestCoinsFailed =>
-      'The faucet sent nothing this time. Try again in a minute.';
-
-  @override
-  String get demoEnd => 'End demo';
-
-  @override
-  String get demoEndTitle => 'End the demo?';
-
-  @override
-  String get demoEndBody =>
-      'Your demo wallet and its test coins are deleted now. You can start a new demo afterwards.';
-
-  @override
-  String get demoServerUnreachable =>
-      'Cannot reach the demo server. Check your connection and try again.';
-
-  @override
-  String demoStartFull(int minutes) {
-    return 'The demo is full right now. Try again in $minutes min.';
-  }
-
-  @override
-  String demoStartTooMany(int minutes) {
-    return 'Too many demos were started from your network. Try again in $minutes min.';
-  }
-
-  @override
-  String get demoConnectionLost => 'Connection lost, reconnecting.';
-
-  @override
-  String get demoConnectionBack => 'Connected again.';
 
   @override
   String get homeSettingsTooltip => 'Settings';
@@ -2156,9 +2082,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unlockTitle => 'Unlock wallet';
 
   @override
-  String get pinlessUnlock => 'Unlock';
-
-  @override
   String get pinLabel => 'PIN';
 
   @override
@@ -3079,9 +3002,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacyPolicy => 'Privacy policy';
 
   @override
-  String get contactLabel => 'Contact';
-
-  @override
   String get settingsLicences => 'Licences';
 
   @override
@@ -3128,12 +3048,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLinkCopied => 'Link copied';
 
   @override
-  String get settingsAddressCopied => 'Address copied';
-
-  @override
-  String get settingsCopyAddress => 'Copy address';
-
-  @override
   String get settingsPinTitle => 'Change PIN';
 
   @override
@@ -3172,18 +3086,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpTellUs => 'Describe what happened or what is unclear.';
 
   @override
-  String get helpDonateTitle => 'Support development';
-
-  @override
-  String get helpDonateText => 'Donations fund new features.';
-
-  @override
-  String get helpDonateCopy => 'Copy address';
-
-  @override
-  String get helpDonateCopied => 'Address copied';
-
-  @override
   String get helpSendFeedback => 'Report a problem';
 
   @override
@@ -3198,13 +3100,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackMessageMissing => 'Write a few words about what happened.';
-
-  @override
-  String get feedbackEmailLabel => 'Contact (optional)';
-
-  @override
-  String get feedbackEmailInvalid =>
-      'This does not look like an email address.';
 
   @override
   String get feedbackAttachLogs => 'Attach logs';
@@ -3224,13 +3119,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackFileExplanation =>
-      'Your feedback becomes a text file you can send by email or chat, or save.';
+      'Your feedback becomes a text file you can share or save.';
 
   @override
   String get feedbackShareOrSave => 'Share or save';
 
   @override
-  String get feedbackShareHint => 'Send it by email or a chat app';
+  String get feedbackShareHint => 'Hand the file to another app';
 
   @override
   String get feedbackSaveToDevice => 'Save to device';
@@ -3286,22 +3181,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionHelpFeedback => 'Help';
 
   @override
-  String get settingsDonate => 'Donate';
-
-  @override
   String get settingsExperimentTag => 'Experiment';
-
-  @override
-  String get donateLead => 'Donations fund development of this wallet.';
-
-  @override
-  String get donateAddress => 'Epic Cash address';
-
-  @override
-  String get donateQrLabel => 'QR code of the donation address';
-
-  @override
-  String get donateInContacts => 'In your contacts';
 
   @override
   String get settingsStateBackUp => 'Back up your recovery phrase';
@@ -3358,7 +3238,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileHelpSendStep2 =>
-      'You send it to your friend any way you like, such as a chat or an email.';
+      'You send it to your friend any way you like, such as a chat app or a USB stick.';
 
   @override
   String get fileHelpSendStep3 =>
@@ -3374,7 +3254,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileHelpReceiveStep2 =>
-      'They send it to you any way they like, such as a chat or an email.';
+      'They send it to you any way they like, such as a chat app or a USB stick.';
 
   @override
   String get fileHelpReceiveStep3 =>
@@ -3394,18 +3274,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileHelpPlay => 'Play the animation';
-
-  @override
-  String get demoPinFilled => 'Demo PIN, filled in for you';
-
-  @override
-  String get demoPinSkip => 'Skip';
-
-  @override
-  String get demoPinSetUpTitle => 'Setting up your demo wallet';
-
-  @override
-  String get demoPinUnlockTitle => 'Opening your demo wallet';
 
   @override
   String get sendStepMethod => 'Payment method';
@@ -3695,66 +3563,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String balanceLineComingIn(String amount) {
     return '+$amount coming in';
-  }
-
-  @override
-  String get demoTestCoinsPill => 'Test coins';
-
-  @override
-  String get demoStripeLabel => 'Demo';
-
-  @override
-  String get demoTestCoinsPillTip =>
-      'Epic’s test network. The coins have no value.';
-
-  @override
-  String demoLeftHours(int hours) {
-    return '$hours h left';
-  }
-
-  @override
-  String demoLeftMinutes(int minutes) {
-    return '$minutes min left';
-  }
-
-  @override
-  String get demoReceiveKeepOpen => 'Keep this tab open to receive.';
-
-  @override
-  String get demoGuideTitle => 'Try a payment';
-
-  @override
-  String get demoGuideSend => 'Send some to someone';
-
-  @override
-  String get demoGuideSendHint =>
-      'Pay a friend’s demo, or open the demo in another browser or a private window.';
-
-  @override
-  String get demoGuideOpenSend => 'Go to Send';
-
-  @override
-  String get demoGuideAsking =>
-      'Asking the test faucet. This can take a minute.';
-
-  @override
-  String get demoGuideDone =>
-      'Both done. Look around as long as the demo lasts.';
-
-  @override
-  String get demoGuideHide => 'Hide';
-
-  @override
-  String get demoGuideHideLabel => 'Hide the demo steps';
-
-  @override
-  String demoGuideStepDone(String step) {
-    return '$step, done';
-  }
-
-  @override
-  String demoGuideStepToDo(String step) {
-    return '$step, not done yet';
   }
 
   @override
@@ -5574,7 +5382,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get torNetworkHint =>
-      'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.';
+      'Network activity goes through the Tor network. To get paid at a Tor address, turn on Link · Tor in Settings › Transactions.';
 
   @override
   String get receiveTabDirect => 'Link';
@@ -6322,7 +6130,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTorNetworkHint =>
-      'Network activity goes through the Tor network. Tor hides the wallet’s IP address: each connection passes through several volunteer-run relays, so no server learns where the wallet is.';
+      'Network activity goes through the Tor network.';
 
   @override
   String get deskTorOff => 'Off';
@@ -9000,11 +8808,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbUnlockWhoWindows =>
-      'Anyone using this Windows account can open this wallet.';
+      'Anyone who uses this computer as you can open this wallet.';
 
   @override
   String get deskOnbUnlockWho =>
-      'Anyone using this account can open this wallet.';
+      'Anyone who uses this computer as you can open this wallet.';
 
   @override
   String get deskOnbUnlockWrong =>
@@ -11851,13 +11659,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'What you did, what you expected, what happened instead';
 
   @override
-  String get deskSetReportContact => 'Contact';
-
-  @override
-  String get deskSetReportContactHint =>
-      'An email address or other handle, for a reply';
-
-  @override
   String get deskSetReportAttach => 'Attach logs';
 
   @override
@@ -12426,21 +12227,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Sign in to Windows with your own account and its password, not through a remote or service session, then try again.';
+      'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Use Windows directly as yourself, with your own password, not through a remote or service session, then try again.';
 
   @override
   String get deskKeyringMissingTitle => 'No keyring found';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), sign in to a desktop session that runs one, then choose Retry.';
+      'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), or use a desktop session that runs one, then choose Retry.';
 
   @override
   String get deskKeyringLockedTitle => 'The keyring is locked';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (it opens with your login password), then choose Retry, or choose Unlock now to have the system ask for it.';
+      'BT Wallet keeps its settings and your wallet’s sealed password in the system keyring, which is locked. Unlock it (usually with the password you unlock this computer with), then choose Retry, or choose Unlock now to have the system ask for it.';
 
   @override
   String get deskKeyringUnlockNow => 'Unlock now';
@@ -13222,7 +13023,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txFileHint =>
-      'File Transfer makes a transaction file that you pass to the other person any way you like (a message, a mail, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.';
+      'File Transfer makes a transaction file that you pass to the other person any way you like (a chat message, a USB stick, a cable), and they pass one back. It needs no connection between the two wallets. Adds File Transfer to Send and Receive.';
 
   @override
   String get txStartHeader => 'Default method';
@@ -13802,7 +13603,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairWayMessage => 'Invite by message';
 
   @override
-  String get pairWayMessageHint => 'Send a link in any chat or email.';
+  String get pairWayMessageHint => 'Send a link in any chat.';
 
   @override
   String get pairWayMessageInfo =>
@@ -17072,6 +16873,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not chosen: an onion server works only with Tor on.';
 
   @override
+  String get slRefusedOnionNoTor =>
+      'Not chosen: this version cannot reach this server.';
+
+  @override
   String get deskOwnAccessOnPlain =>
       'Added · goes to the node unencrypted (plain http), readable on that network';
 
@@ -17189,7 +16994,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter your Mac login password and choose Always Allow.';
+      'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; when macOS asks, enter the password you unlock your Mac with and choose Always Allow.';
 
   @override
   String get deskUpdOpenDmg => 'Open the disk image';
@@ -17268,11 +17073,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsFileNotPort(String file, int line) {
     return '$file, line $line: not a port number. The last good value is in use.';
-  }
-
-  @override
-  String settingsFileNotEmail(String file, int line) {
-    return '$file, line $line: not an e-mail address. The last good value is in use.';
   }
 
   @override
@@ -17427,12 +17227,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get advModeKillSwitch => 'Kill switch';
 
   @override
-  String get advModeStandardHint =>
-      'Connects directly. Turn on Tor in Privacy & network to hide the IP address.';
-
-  @override
   String get advModeStandardHintHere =>
-      'Connects directly. Turn on Tor below to hide the IP address.';
+      'Connects directly. Turn on Tor below to connect through Tor.';
 
   @override
   String get advModeStandardHintNoTor =>
@@ -17715,10 +17511,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postFinishedOpen => 'Open';
-
-  @override
-  String get deskSetAdvModeStandardHint =>
-      'Connects directly. Turn on Tor under Privacy to hide the IP address.';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
@@ -18129,7 +17921,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lvPickTorLead =>
-      'The first connection can take a minute. Nothing goes around Tor.';
+      'The first connection through Tor can take a minute.';
 
   @override
   String get lvPickTorBusy => 'Building the circuit…';
@@ -18711,9 +18503,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskOnbFailedTitle => 'Not finished';
 
   @override
-  String get deskDemoStripe => 'Demo · sample data';
-
-  @override
   String deskOnbRestoreBadWords(String words) {
     return 'Not in the word list: $words.';
   }
@@ -18794,7 +18583,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get torRelayCaption =>
-      'Over Tor the relay does not see this device’s address.';
+      'With Tor on, the connection to the Epicbox server goes through Tor.';
 
   @override
   String get inviteLinkUnreadable => 'This link can\'t be opened.';
@@ -19366,9 +19155,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetSecFiles => 'Files & logs';
 
   @override
-  String get deskSetSecDonate => 'Donate';
-
-  @override
   String get deskSetNavApp => 'App';
 
   @override
@@ -19587,8 +19373,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tor runs only to send and receive payments at the Tor address. The node, prices and updates keep the setting under Network & privacy.';
 
   @override
-  String get deskSetSynTorPay =>
-      'tor, onion, anonymous, hidden service, privacy, method';
+  String get deskSetSynTorPay => 'tor, onion, hidden service, privacy, method';
 
   @override
   String get deskSetRowFileHint =>
@@ -19596,7 +19381,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetSynFile =>
-      'file, offline, slate, tx file, usb, email, method, manual';
+      'file, offline, slate, tx file, usb, method, manual';
 
   @override
   String get deskSetRowDefaultMethodHint =>
@@ -19747,21 +19532,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'tor only, undercover, offline, kill switch, node only, vpn, ip, privacy, airplane';
 
   @override
-  String get deskSetRowTorAll => 'Tor for all connections';
-
-  @override
-  String get deskSetRowTorAllHint =>
-      'Node, Epicbox, prices and updates go through Tor.';
-
-  @override
-  String get deskSetRowTorAllInfo =>
-      'Tor hides the wallet’s IP address. For payments at the Tor address only, see Payments › Link · Tor.';
-
-  @override
-  String get deskSetSynTorAll =>
-      'tor, onion, anonymous, ip, hide ip, proxy, privacy';
-
-  @override
   String get deskSetRowStatusSiteHint =>
       'Shows which nodes and Epicbox servers are online.';
 
@@ -19900,8 +19670,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Describe what went wrong; the cleaned app log can go with it.';
 
   @override
-  String get deskSetSynReport =>
-      'bug, issue, support, contact, crash, error report';
+  String get deskSetSynReport => 'bug, issue, support, crash, error report';
 
   @override
   String get deskSetSynTour => 'tour, tutorial, intro, onboarding, guide';
@@ -19933,9 +19702,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetSynPrivacyPolicy => 'privacy, policy, gdpr, data';
-
-  @override
-  String get deskSetSynContact => 'email, support, contact, mail';
 
   @override
   String get deskSetAcctBackup => 'Backup';
@@ -20034,21 +19800,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetSearchKeyEsc => 'Esc';
 
   @override
-  String get deskDonateLead => 'Donations fund development of this wallet.';
-
-  @override
-  String get deskDonateOpen => 'Open';
-
-  @override
-  String get deskDonateAddress => 'Epic Cash address';
-
-  @override
-  String get deskDonateAddressQr => 'donation address';
-
-  @override
-  String get deskDonateCopy => 'Copy donation address';
-
-  @override
   String get deskSetRescanByWholeChain => 'Whole chain';
 
   @override
@@ -20094,9 +19845,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskBarKeySearchHere => 'Search, while in Settings';
-
-  @override
-  String get deskDonateInContacts => 'In your contacts';
 
   @override
   String get deskHttpLocalTitle => 'Local network';
@@ -20420,6 +20168,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.';
 
   @override
+  String get netModesDescNodeOnlyNoTor =>
+      'Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.';
+
+  @override
   String get netModesDescKillSwitch =>
       'Nothing connects, not even the node. Payments are made and finished offline, then posted from a device that is online.';
 
@@ -20479,4 +20231,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOvInflightView => 'View';
+
+  @override
+  String get deskNoTorSetSynNetMode =>
+      'offline, kill switch, node only, vpn, ip, privacy, airplane';
+
+  @override
+  String get deskNoTorSetSearchTryWords =>
+      'password,privacy,seed,backup,fee,node,lock';
+
+  @override
+  String get deskKitReachDismiss => 'Dismiss';
+
+  @override
+  String deskErrKeyMissing(String name) {
+    return 'The files of $name are on this computer, but the key that opens them is no longer in its secure storage (the keychain on a Mac). Enter the wallet’s recovery phrase to open it again; its history stays.';
+  }
+
+  @override
+  String get deskOnbUnlockUsePhrase => 'Enter recovery phrase';
 }
