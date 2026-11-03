@@ -10,6 +10,8 @@ import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../data_folder_io.dart' show desktopDataFolder, desktopDataFolderName;
 import '../../../log.dart';
 import '../../../secret_store_api.dart' show SecretProtectError;
+import '../../../trust_ids.dart';
+import '../../../ui/scan_start.dart';
 import '../../widgets/kit.dart';
 import 'onboarding_parts.dart';
 import '../../../phrase_problem.dart';
@@ -51,13 +53,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
 
-  /// Restore's start height: offered to everyone (a restore happens once), empty = the whole chain.
-  final _fromHeight = TextEditingController();
-  bool _fromOpen = false;
-
-  /// The start by date (mainnet) or by height, as on the phone.
-  bool _byDate = true;
-  DateTime? _fromDate;
+  /// Where the scan starts: offered to everyone (a restore happens once), the phone's block.
+  /// Made in initState: the network comes from the flow, and dispose must not read it.
+  late final ScanStartController _scanStart;
   late final PhraseEntry _entry;
   late RestoreStep _step = widget.arg is RestoreStep ? widget.arg as RestoreStep : RestoreStep.words;
   RestoreSample? get _sampleArg => widget.arg is RestoreSample ? widget.arg as RestoreSample : null;
@@ -73,6 +71,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   @override
   void initState() {
     super.initState();
+    _scanStart = ScanStartController(dates: _datesOk);
     final api = ref.read(deskApiProvider);
     _entry = PhraseEntry(check: api.checkPhrase)..addListener(_onEntry);
     final sample = _sampleArg;
@@ -106,27 +105,17 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   void dispose() {
     _password.dispose();
     _confirm.dispose();
-    _fromHeight.dispose();
+    _scanStart.dispose();
     _entry.removeListener(_onEntry);
     _entry.dispose();
     super.dispose();
   }
 
-  bool get _accountOk => passwordLongEnough(_password.text) && _password.text == _confirm.text && _fromHeightOk;
+  bool get _accountOk => passwordLongEnough(_password.text) && _password.text == _confirm.text;
 
   /// Dates map to heights only on mainnet; a test network starts by height.
   bool get _datesOk => !ref.read(onbFlowProvider).testNet;
 
-  bool get _usesDate => _byDate && _datesOk;
-
-  /// The start: the chosen date's block, or the typed height; null for the whole chain.
-  BigInt? get _startHeight => !_fromOpen
-      ? null
-      : _usesDate
-      ? (_fromDate == null ? null : mainnetHeightForDate(_fromDate!))
-      : BigInt.tryParse(_fromHeight.text.trim());
-
-  bool get _fromHeightOk => !_fromOpen || _usesDate || _fromHeight.text.trim().isEmpty || BigInt.tryParse(_fromHeight.text.trim()) != null;
 
   Future<void> _pasteClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -195,7 +184,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         name: _name ?? '',
         password: _password.text,
         phrase: _entry.phrase,
-        startHeight: _startHeight,
+        startHeight: _scanStart.start,
       );
       if (!mounted) return;
       if (open) {
@@ -264,7 +253,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           lead: l.deskOnbRestorePasswordLead,
           back: backButton(() => setState(() => _step = RestoreStep.words)),
           actions: [
-            EButton.primary(label: l.deskOnbRestoreSide, onPressed: _accountOk ? _restore : null),
+            EButton.primary(label: l.deskOnbRestoreSide, onPressed: _accountOk ? _restore : null, semanticsId: TrustIds.restoreContinue),
           ],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -280,9 +269,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                 confirmError: ce,
                 onChanged: () => setState(() {}),
                 onSubmit: _accountOk ? _restore : null,
+                passwordId: TrustIds.restorePassword,
+                confirmId: TrustIds.restorePasswordConfirm,
               ),
               SizedBox(height: Sp.x4),
-              _startFrom(l),
+              ScanStart(controller: _scanStart, ids: ScanStartIds.restore),
             ],
           ),
           ),
@@ -291,65 +282,6 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         // Typed words hold Back, so a thumb button never throws them away.
         return DeskStepBack(onBack: _entry.filled > 0 ? () {} : null, child: _wordsStep(context, nav));
     }
-  }
-
-  /// A small link, then the phone's choice: where to start scanning, by date (mainnet) or block
-  /// height; the whole chain when nothing is chosen.
-  Widget _startFrom(AppLocalizations l) {
-    final ts = context.ts;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ELink(
-            key: const ValueKey('restore-from-link'),
-            label: _fromOpen ? l.deskOnbRestoreFromHide : l.restoreStartFromMonthLink,
-            onPressed: () => setState(() => _fromOpen = !_fromOpen),
-          ),
-        ),
-        ExpandFade(
-          open: _fromOpen,
-          child: Padding(
-            padding: EdgeInsets.only(top: Sp.x3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(header: true, child: Text(l.restoreStartHeading, style: ts.label)),
-                SizedBox(height: Sp.x2),
-                if (_datesOk) ...[
-                  ESegmented<bool>(
-                    key: const ValueKey('restore-from-by'),
-                    segments: [ESegment(true, l.restoreStartByMonth), ESegment(false, l.restoreStartByHeight)],
-                    value: _byDate,
-                    onChanged: (v) => setState(() => _byDate = v),
-                  ),
-                  SizedBox(height: Sp.x3),
-                ],
-                if (_usesDate)
-                  EStartDate(date: _fromDate, hint: l.restoreMonthHint, onChanged: (d) => setState(() => _fromDate = d))
-                else
-                  EField(
-                    label: l.deskOnbRestoreFromLabel,
-                    help: _fromHeightOk ? l.deskOnbRestoreFromHelp : null,
-                    error: _fromHeightOk ? null : l.deskOnbRestoreFromInvalid,
-                    child: EInput(
-                      key: const ValueKey('restore-from-height'),
-                      controller: _fromHeight,
-                      mono: true,
-                      invalid: !_fromHeightOk,
-                      hint: l.deskOnbRestoreFromHint,
-                      semanticLabel: l.deskOnbRestoreFromLabel,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   Widget _wordsStep(BuildContext context, DeskNav nav) {
@@ -388,6 +320,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           label: l.commonContinue,
           busy: _checking,
           onPressed: complete && !_checking ? _toAccount : null,
+          semanticsId: TrustIds.restoreNext,
         ),
       ],
       child: Column(
@@ -404,7 +337,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             ],
           ),
           SizedBox(height: Sp.x3),
-          PhraseGrid(entry: e, autofocus: true, onSubmit: _toAccount),
+          PhraseGrid(entry: e, autofocus: true, onSubmit: _toAccount, firstId: TrustIds.restorePhrase),
           SizedBox(height: Sp.x3),
           // One line, always there, so the grid never moves when the verdict changes.
           ConstrainedBox(

@@ -24,6 +24,8 @@
 #   outputs    files the step leaves in {stage} that are published: copied into {files}
 #   extras     files the step leaves in {stage} that are kept but never published ({extra})
 #   variants   with for_each: only these variants, e.g. ["tor"] (Play takes one bundle per version code)
+#   by_variant with for_each: per variant, its own run, results, outputs or title, e.g.
+#              by_variant.tor.results = [...] (the Mac's hand-off with Tor builds no iOS app)
 #   proof      true: the step must write {stage}/proof.json with every [proof] check true
 #   skippable  true: release.toml [skip] may skip it with a reason (builds and gates never)
 #   publish    true: a command step of the publish phase (after the gate); kind publish implies it
@@ -34,6 +36,8 @@
 #              without one gets [defaults] timeout. retries: re-runs on any failure before it
 #              counts as failed (infrastructure failures retry by themselves: [concurrency])
 #   capped     true: counts toward [concurrency] max_heavy although it is not heavy itself
+#   remote     true: the step's load is on another machine (the Windows rigs), so it never counts
+#              toward max_heavy here; apart still applies
 #   scratch    publish steps: what runs instead when the target is scratch (a builtin name)
 #   A step may leave links.json ([{label, url}]) and notice.json ({title, detail, expects}) in
 #              {stage}: tools/rel adds the links to the live message and sends the notice once.
@@ -75,6 +79,13 @@ warn_days = 14
 bin = "relmsg"
 title = "Epic Wallet"
 
+# The gate watcher (tools/rellib/gatewatch.py): once the publish or rollback gate waits, it checks
+# every watch_every seconds and runs `tools/rel publish` as soon as the owner approves; it gives up
+# after watch_hours without a decision.
+[gate]
+watch_every = 60
+watch_hours = 72
+
 # How a run shares this machine (tools/rellib/window.py; docs/RELEASING.md, "Sharing the
 # machine"). 26.10.25 run-8 lost every Android and Windows trust lane ("no proof.json (driver
 # exit -15)" at about 1,190 s) with 7-9 steps side by side at load 36 and 17-22 GB in use.
@@ -89,8 +100,11 @@ title = "Epic Wallet"
 [concurrency]
 max_heavy = 2
 shared = true
-apart = [["source-check", "trust-android"], ["source-check", "trust-windows"]]
-apart_shared = [["trust-android", "trust-windows"]]
+apart = [["source-check", "trust-android"], ["source-check", "trust-windows"],
+         ["source-check", "create-android"], ["source-check", "create-windows"]]
+# The Windows lanes run on the rigs (remote): never held back by Android here (2026-11-03,
+# 26.11.0 run-3 waited 20 min with five healthy rigs).
+apart_shared = []
 external_suites = ["check.sh --full", "flutter-test-all", "source-check.sh"]
 external_wait = "60m"
 infra_retries = 1
@@ -103,6 +117,28 @@ infra_retries = 1
 [sign]
 when = "on-demand"
 
+# Per-lane health of the G4 trust lanes (tools/rellib/health.py; docs/RELEASING.md, "Lane health"),
+# read from metrics.jsonl over the last `runs` runs. A lane whose first try passed in less than
+# min_first_try of its runs (with at least min_runs runs) is weak: summary.md, report.html, the gate
+# message and `tools/rel stats --lanes` show it. A weak lane still gates; nothing is quarantined.
+[health]
+runs = 10
+min_first_try = 0.8
+min_runs = 3
+
+# A failed G4 lane: the server-side log lines for its window go to steps/<id>/out/server-logs.txt
+# and, quoted, into the alert and the gate (tools/rellib/serverlogs.py). Read only: our server's
+# node log and Epicbox relay journal over ssh, the hermetic node's and relay's logs here. The server
+# (ssh, remote_node_log, known_ips) is named in [serverlogs] of the machine's release-hosts.toml.
+[serverlogs]
+enabled = true
+remote_relay_unit = "epic-floonet-epicbox"
+local_node_log = "/tmp/epic-build/rel/hermetic/var/log/epic-server.log"
+local_relay_log = "/tmp/epic-build/rel/hermetic/var/log/relay.log"
+pad_s = 60
+per_source = 40
+quote = 3
+
 # G4: what "proven" means for a platform. DEFAULT PENDING the owner'S CALL: the previous release
 # with a funded wallet, history, custom nodes and relays and changed settings updates the way
 # users update to the candidate and keeps all of it; then one send and one receive on BT Labs
@@ -110,8 +146,10 @@ when = "on-demand"
 # waives it ([proof] waive), and the publish gate then shows it as not proven.
 [proof]
 status = "default pending the owner's call"
+# restore_ok: a lane that starts from its permanent wallet (drivers/core/lane_seed.py) restored the
+# balance it had on record; "not applicable" for a lane without a seed.
 checks = ["wallet_opens", "balance_kept", "history_kept", "custom_nodes_kept", "custom_relays_kept", "settings_kept",
-          "store_encrypted", "app_files_kept", "lan_nodes_kept", "contact_note_kept"]
+          "store_encrypted", "app_files_kept", "lan_nodes_kept", "contact_note_kept", "restore_ok"]
 funds_checks = ["send_ok", "receive_ok"]
 # A new app beside the previous one (app id changed, authorised: the owner 2026-11-02 for 26.10.25):
 # the wallet is restored from its phrase, so the checks on carried data do not apply. Only for
@@ -122,11 +160,48 @@ beside_not_applicable = ["history_kept", "custom_nodes_kept", "custom_relays_kep
 funds_variant = "tor"
 variants = ["tor", "notor"]
 
+# Each driver first has the hermetic node and relay up on this machine (tools/rellib/hermetic/up.sh:
+# idempotent, a running service is left alone, one lane at a time). It exits 1 while the node still
+# syncs or a service is not healthy: the driver runs anyway, and its prepare (drivers/core/hermetic.py
+# plan) uses what status.json says is healthy, records why not for the rest in proof.json
+# details["hermetic"], and refuses to run without both only under REL_HERMETIC=1. Any other exit of
+# up.sh stops the step.
 [proof.drivers]
-android = "{rel}/tools/rellib/drivers/trust-android.sh"
-linux = "{rel}/tools/rellib/drivers/trust-linux.sh"
-windows = "{rel}/tools/rellib/drivers/trust-windows.sh"
+android = "bash {rel}/tools/rellib/hermetic/up.sh || [ $? -eq 1 ]; {rel}/tools/rellib/drivers/trust-android.sh"
+linux = "bash {rel}/tools/rellib/hermetic/up.sh || [ $? -eq 1 ]; {rel}/tools/rellib/drivers/trust-linux.sh"
+windows = "bash {rel}/tools/rellib/hermetic/up.sh || [ $? -eq 1 ]; {rel}/tools/rellib/drivers/trust-windows.sh"
 # macos, ios: no driver yet; those platforms are not proven until one exists.
+
+# ---- hosted builds ---------------------------------------------------------------------------
+# `tools/rel start --builds hosted`: build-android, build-linux and build-windows (the steps with a
+# `hosted` key) build on GitHub runners from the published twin of the release commit, and
+# build-fetch takes their files back after it verifies them (tools/rellib/hosted.py). One dispatch
+# per run, no retry, no local fallback: a failed or late build fails its step. {build_id} (WFE_BUILD_ID,
+# the About line, local and hosted builds) is the published short commit, else the local one.
+[hosted]
+repo = "BTLabsUK/wallet-for-epic"
+workflow = "build.yml"
+gh_config = "~/.config/gh-btlabs"
+account = "btlabs-uk"
+commit_map = "~/publish/wallet-for-epic.commit-map"
+# One JSON line per dispatch; the cap counts the last 24 h.
+state = "/tmp/epic-build/rel/hosted-dispatches.jsonl"
+max_per_day = 8
+ramp_until = "2026-11-10"
+ramp_max_per_day = 2
+poll = "30s"
+# Builds go out in waves; each wave is one dispatch and counts toward the cap. One wave: every build
+# in one dispatch (the owner 2026-11-03, 26.11.0). [["tor"], ["notor"]] sends the Tor builds first and
+# the no-Tor builds only once every Tor build is in (fetched and verified); a failed Tor build stops
+# it there.
+waves = [["tor", "notor"]]
+
+# From the dispatch to the files, per platform. The workflow's own job timeouts (75 min android
+# and linux, 90 min windows) fire first.
+[hosted.deadline]
+android = "90m"
+linux = "90m"
+windows = "105m"
 
 # ---- G0, G1, source -------------------------------------------------------------------------
 
@@ -174,6 +249,13 @@ reuse_nightly = true
 # the candidate): tools/rel start refuses a candidate without one unless --run-source-check.
 reuse_green = true
 
+[step.hosted-dispatch]
+title = "Hosted builds dispatch"
+kind = "builtin"
+host = "local"
+when = ["builds.hosted"]
+needs = ["source"]
+
 # ---- builds ----------------------------------------------------------------------------------
 
 [step.build-android]
@@ -183,9 +265,10 @@ for_each = "variant"
 # Without a signer Android is signed inside the Gradle build, so it runs where the release key
 # is; with one it builds unsigned (tool/build_android_release.sh) and sign-android signs it.
 host = "signer"
-needs = ["source", "source-check"]
+needs = ["source", "source-check", "hosted-dispatch"]
+hosted = "android"
 run = "app/tool/build_android_release.sh {stage}"
-env = { WFE_TOR = "{tor}", WFE_EMULATOR_X86_64 = "1" }
+env = { WFE_TOR = "{tor}", WFE_EMULATOR_X86_64 = "1", WFE_BUILD_ID = "{build_id}" }
 heavy = true
 outputs = ["bt-wallet-{version}{notor}-android-arm64-v8a.apk"]
 extras = ["emulator/bt-wallet-{version}{notor}-android-x86_64.apk"]
@@ -207,7 +290,7 @@ variants = ["tor"]
 host = "signer"
 needs = ["build-android"]
 run = "app/tool/build_android_release.sh {stage}"
-env = { WFE_TOR = "{tor}", WFE_DIST = "play" }
+env = { WFE_TOR = "{tor}", WFE_DIST = "play", WFE_BUILD_ID = "{build_id}" }
 heavy = true
 extras = ["bt-wallet-{version}{notor}-play-android.aab"]
 timeout = "120m"
@@ -237,9 +320,10 @@ host = "build"
 # its own copy of the code. Each build still takes a build-slot slot (heavy = true); the two
 # Linux variants one after the other. metrics.jsonl has the pair's peak memory ("overlap" lines).
 lane = "build-linux"
-needs = ["source", "source-check"]
+needs = ["source", "source-check", "hosted-dispatch"]
+hosted = "linux"
 run = "scripts/build-linux.sh && mv -f build-linux/bt-wallet-{version}{notor}-linux-x86_64.AppImage {stage}/"
-env = { WFE_TOR = "{tor}", WFE_NODE_BIN = "{path.node_bin_linux}" }
+env = { WFE_TOR = "{tor}", WFE_NODE_BIN = "{path.node_bin_linux}", WFE_BUILD_ID = "{build_id}" }
 heavy = true
 outputs = ["bt-wallet-{version}{notor}-linux-x86_64.AppImage"]
 timeout = "120m"
@@ -255,14 +339,15 @@ host = "windows"
 # The variants build side by side, each in its own work dir (the owner 2026-10-31: the Windows
 # machine takes 4-6 jobs).
 lane = "build-windows-{variant}"
-needs = ["source", "source-check"]
+needs = ["source", "source-check", "hosted-dispatch"]
+hosted = "windows"
 # A fresh work dir per run, commit and variant on the Windows machine (never a stale LEPIC blob or
 # build tree from an older run: run ids come back after a cleanup, and 26.10.26-run3 once built on
 # a 10/31 tree that still named epic_wallet); only this run's installer is taken back.
 run = "app/tool/build_windows_release_remote.sh {host.windows.ssh} {host.windows.workdir}/{run_id}-{short}-{variant} && mv -f build-windows/bt-wallet-{version}{notor}-windows-x64-setup.exe {stage}/"
 # LEPIC's cargo target per variant, outside the run's work dir and kept between releases (the owner
 # 2026-11-02): the two variants never wait on one target's lock, and a new release starts warm.
-env = { WFE_TOR = "{tor}", WFE_NODE_BIN_WIN = "{path.node_bin_windows}", WFE_CARGO_TARGET = "{host.windows.workdir}/cargo-target/{variant}" }
+env = { WFE_TOR = "{tor}", WFE_NODE_BIN_WIN = "{path.node_bin_windows}", WFE_BUILD_ID = "{build_id}", WFE_CARGO_TARGET = "{host.windows.workdir}/cargo-target/{variant}" }
 outputs = ["bt-wallet-{version}{notor}-windows-x64-setup.exe"]
 timeout = "150m"
 # The app without its tests and side tools, the two build scripts, the tools and pins they read
@@ -283,7 +368,7 @@ when = ["apple.signed"]
 for_each = "variant"
 host = "apple"
 needs = ["source", "source-check"]
-run = "git fetch job/wfe.bundle HEAD && git checkout --detach FETCH_HEAD && test \"$(git rev-parse HEAD)\" = {commit} && RELEASE_COMMIT={commit} WFE_TOR={tor} tools/build-apple.sh mac-release  # then build-apple/mac-release/bt-wallet-{version}{notor}-macos.{dmg,dmg.sha256,REPORT.txt} into results/"
+run = "git fetch job/wfe.bundle HEAD && git checkout --detach FETCH_HEAD && test \"$(git rev-parse HEAD)\" = {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR={tor} tools/build-apple.sh mac-release  # then build-apple/{variant}/mac-release/bt-wallet-{version}{notor}-macos.{dmg,dmg.sha256,REPORT.txt} into results/"
 results = ["bt-wallet-{version}{notor}-macos.dmg", "bt-wallet-{version}{notor}-macos.dmg.sha256", "bt-wallet-{version}{notor}-macos.REPORT.txt"]
 timeout = "48h"
 
@@ -307,15 +392,17 @@ platform = "ios"
 when = ["apple.signed"]
 host = "apple"
 needs = ["source", "source-check"]
-run = "git fetch job/wfe.bundle HEAD && git checkout --detach FETCH_HEAD && test \"$(git rev-parse HEAD)\" = {commit} && RELEASE_COMMIT={commit} WFE_TOR=0 tools/build-apple.sh ios-prepare  # then Xcode Archive → Distribute → App Store Connect; results/REPORT.txt: build number + uploaded"
+run = "git fetch job/wfe.bundle HEAD && git checkout --detach FETCH_HEAD && test \"$(git rev-parse HEAD)\" = {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh ios-prepare  # then Xcode Archive → Distribute → App Store Connect; results/REPORT.txt: build number + uploaded"
 results = ["REPORT.txt"]
 timeout = "48h"
 
 # Apple ad hoc (release.toml [apple] signed = false, --set apple.signed=false): what 26.10.24
 # shipped, for test releases without the team's signing set-up. One Mac build per variant gives
-# the ad-hoc-signed .dmg (not notarised: Gatekeeper asks the user to open it by hand) and the
-# unsigned .ipa (a device install needs it signed first). Linux checks the Mac's results.txt
-# (release-check at the commit, every step PASS) and the SHA256SUMS before either file can ship.
+# the ad-hoc-signed .dmg (not notarised: Gatekeeper asks the user to open it by hand); the one
+# without Tor also gives the unsigned .ipa (a device install needs it signed first). iOS cannot
+# run Tor, so there is one iOS file per release, bt-wallet-<version>-notor-ios-unsigned.ipa, and
+# build-apple.sh refuses an iOS build with Tor. Linux checks the Mac's results.txt (release-check
+# at the commit, every step PASS) and the SHA256SUMS before any file can ship.
 [step.apple-adhoc]
 title = "Apple ad-hoc dmg + unsigned ipa ({variant})"
 kind = "handoff"
@@ -324,9 +411,13 @@ unless = ["apple.signed"]
 for_each = "variant"
 host = "apple"
 needs = ["source", "source-check"]
-run = "rm -rf src out && git clone -q job/wfe.bundle src && cd src && git checkout -q --detach {commit} && RELEASE_COMMIT={commit} WFE_TOR={tor} APPLE_OUT=$PWD/../out tools/build-apple.sh release-check doctor sources lepic macos dmg ipa  # in the folder holding job/: a fresh clone beside job/ (release-check refuses untracked files, and a build changes tracked ones); then out/{bt-wallet-{version}{notor}-macos.dmg,bt-wallet-{version}{notor}-ios-unsigned.ipa,results.txt} into results/ with their SHA256SUMS"
+run = "rm -rf src out && git clone -q job/wfe.bundle src && cd src && git checkout -q --detach {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR={tor} APPLE_OUT=$PWD/../out tools/build-apple.sh release-check doctor sources lepic macos dmg ipa  # in the folder holding job/: a fresh clone beside job/ (release-check refuses untracked files, and a build changes tracked ones); then out/{bt-wallet-{version}{notor}-macos.dmg,bt-wallet-{version}{notor}-ios-unsigned.ipa,results.txt} into results/ with their SHA256SUMS"
 results = ["bt-wallet-{version}{notor}-macos.dmg", "bt-wallet-{version}{notor}-ios-unsigned.ipa", "results.txt", "SHA256SUMS"]
 timeout = "48h"
+[step.apple-adhoc.by_variant.tor]
+title = "Apple ad-hoc dmg (tor)"
+run = "rm -rf src out && git clone -q job/wfe.bundle src && cd src && git checkout -q --detach {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR={tor} APPLE_OUT=$PWD/../out tools/build-apple.sh release-check doctor sources lepic macos dmg  # in the folder holding job/: a fresh clone beside job/ (release-check refuses untracked files, and a build changes tracked ones); then out/{bt-wallet-{version}-macos.dmg,results.txt} into results/ with their SHA256SUMS. No ipa: iOS is only built without Tor"
+results = ["bt-wallet-{version}-macos.dmg", "results.txt", "SHA256SUMS"]
 
 [step.apple-adhoc-mac]
 title = "macOS ad-hoc dmg check: sums, commit, steps ({variant})"
@@ -339,10 +430,11 @@ run = "{rel}/tools/rellib/steps/apple-adhoc-check.sh {run}/handoff/apple-adhoc-{
 outputs = ["bt-wallet-{version}{notor}-macos.dmg"]
 
 [step.apple-adhoc-ios]
-title = "iOS unsigned ipa check: sums, commit, steps ({variant})"
+title = "iOS unsigned ipa check: sums, commit, steps"
 platform = "ios"
 unless = ["apple.signed"]
 for_each = "variant"
+variants = ["notor"]
 host = "local"
 needs = ["apple-adhoc@variant"]
 run = "{rel}/tools/rellib/steps/apple-adhoc-check.sh {run}/handoff/apple-adhoc-{variant}/results bt-wallet-{version}{notor}-ios-unsigned.ipa {commit} {version} {stage}"
@@ -394,10 +486,13 @@ host = "local"
 when = ["publish.manifests"]
 needs = ["manifests"]
 
+# Every trust step runs tools/rellib/hermetic/up.sh before its driver ([proof.drivers]) and carries on
+# when it exits 1 (the node still syncing): the lanes use this machine's mainnet node and Epicbox relay
+# where they are healthy, and public servers for the one live-funds leg (REL_FUNDS) per platform.
 # Update trust runs per platform from when this machine's builds are done (no driver competes
 # with a build for the CPU), Windows and macOS also after their own build, Android and Linux
-# without waiting for them; at most [concurrency] max_heavy at once, Android and Windows never
-# beside each other while the machine is shared nor beside a full suite. Each lane has a hard
+# without waiting for them; at most [concurrency] max_heavy at once (Windows runs on its rigs and
+# does not count), Windows beside Android (its app runs on the rig), Android never beside a full suite. Each lane has a hard
 # limit (Android and Windows 50 min, about 2.5x their slowest pass so far, 1,198 s and 1,280 s;
 # Linux 60 min, its slowest was 2,447 s under load); a lane killed by the machine (a signal, no
 # proof.json, an ssh drop) runs once more by itself, a product failure or a timeout never. The drivers wait on the chain and on P, not on the CPU, and P's legs
@@ -442,6 +537,10 @@ host = "build"
 lane = "trust-windows-{variant}"
 needs = ["build-android", "build-play", "build-linux", "build-windows@variant"]  # no signature, as Linux
 proof = true
+# The app runs on the rig; this machine only drives it over ssh (run 26.10.26: local load 1.7-2.75
+# during the Windows lanes). It took a heavy slot anyway and waited 2 h behind the Linux lanes, so
+# it no longer counts toward max_heavy, and runs beside the Android lanes.
+remote = true
 timeout = "50m"
 
 [step.trust-macos]
@@ -454,13 +553,59 @@ needs = ["build-android", "build-play", "sign-android", "build-linux", "apple-ma
 proof = true
 
 [step.trust-ios]
-title = "G4 update trust iOS ({variant})"
+title = "G4 update trust iOS"
 platform = "ios"
 for_each = "proof_variant"
+variants = ["notor"]
 host = "build"
 lane = "trust-ios"
 needs = ["build-android", "build-play", "sign-android", "build-linux", "ios-testflight", "apple-adhoc-ios@variant"]
 proof = true
+
+# A new user's first start on the candidate (REL_TRUST_MODE=create, drivers/core/lane.py): the
+# candidate installed with no app data, a wallet created through its screens and its home reached
+# (check create_ok). No funds; the phrase is checked and dropped. One variant per platform, on the
+# lane's own emulator, sandbox or rig, after that platform's update-trust lanes. A warning only: not
+# a proof step and not needed by update-trust.
+[step.create-android]
+title = "New wallet on the candidate, Android ({variant})"
+platform = "android"
+for_each = "proof_variant"
+variants = ["tor"]
+host = "build"
+lane = "trust-android-{variant}"
+needs = ["trust-android"]
+warn_only = true
+run = "{rel}/tools/rellib/drivers/trust-android.sh"
+timeout = "30m"
+env = { REL_TRUST_MODE = "create", REL_OUT = "{stage}", REL_CHECKS = "create_ok", REL_FUNDS = "0", REL_CANDIDATE_DIR = "{files}", REL_CANDIDATE_EXTRA = "{extra}", REL_CANDIDATE_SRC = "{src}", REL_CANDIDATE_VERSION = "{version}" }
+
+[step.create-linux]
+title = "New wallet on the candidate, Linux ({variant})"
+platform = "linux"
+for_each = "proof_variant"
+variants = ["tor"]
+host = "build"
+lane = "trust-linux-{variant}"
+needs = ["trust-linux"]
+warn_only = true
+run = "{rel}/tools/rellib/drivers/trust-linux.sh"
+timeout = "30m"
+env = { REL_TRUST_MODE = "create", REL_OUT = "{stage}", REL_CHECKS = "create_ok", REL_FUNDS = "0", REL_CANDIDATE_DIR = "{files}", REL_CANDIDATE_EXTRA = "{extra}", REL_CANDIDATE_SRC = "{src}", REL_CANDIDATE_VERSION = "{version}" }
+
+[step.create-windows]
+title = "New wallet on the candidate, Windows ({variant})"
+platform = "windows"
+for_each = "proof_variant"
+variants = ["tor"]
+host = "build"
+lane = "trust-windows-{variant}"
+needs = ["trust-windows"]
+warn_only = true
+remote = true
+run = "{rel}/tools/rellib/drivers/trust-windows.sh"
+timeout = "30m"
+env = { REL_TRUST_MODE = "create", REL_OUT = "{stage}", REL_CHECKS = "create_ok", REL_FUNDS = "0", REL_CANDIDATE_DIR = "{files}", REL_CANDIDATE_EXTRA = "{extra}", REL_CANDIDATE_SRC = "{src}", REL_CANDIDATE_VERSION = "{version}" }
 
 [step.update-trust]
 title = "G4 update trust"

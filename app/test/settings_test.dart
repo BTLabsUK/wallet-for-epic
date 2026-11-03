@@ -22,8 +22,10 @@ import 'package:epic_wallet/src/ui/language_flag.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/first_run_screen.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart';
+import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:epic_wallet/src/ui/month_picker.dart';
-import 'package:epic_wallet/src/start_month.dart' show StartMonth;
+import 'package:epic_wallet/src/levels/wallet_level.dart' show levelKey;
+import 'package:epic_wallet/src/start_month.dart' show StartMonth, defaultStartMonth;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
     show
@@ -53,6 +55,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/experimental.dart';
 import 'support/real_time.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
+
+final _l = englishStrings;
 
 const _mainnetDir = '/fake/wallets/mainnet';
 const _pin = '123456';
@@ -223,7 +227,7 @@ class _Harness {
   }
 
   Future<void> unlock(WidgetTester tester) async {
-    expect(find.text('Unlock wallet'), findsOneWidget);
+    expect(find.text(_l.unlockTitle), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'PIN'), _pin);
     await tester.pumpAndSettle();
     expect(container.read(sessionProvider), isNotNull);
@@ -282,6 +286,14 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
     );
   }
   await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
+/// A tap on the widget with [key], scrolled into view first.
+Future<void> _tapKey(WidgetTester tester, Key key) async {
+  final finder = find.byKey(key);
+  await _reveal(tester, finder);
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -395,16 +407,18 @@ void main() {
     ) async {
       final h = _Harness(sealed: false, walletExists: false);
       await h.pump(tester);
-      await _tapText(tester, 'Restore from phrase');
-      await _enter(tester, 'Recovery phrase', h.service.phrase);
-      await _tapText(tester, 'Start from a month or height');
-      await _tapText(tester, 'Pick the month you created the wallet');
-      // Year and month, no day: the picker opens on 2019 (never today); two years on, July.
-      expect(find.text('2019'), findsOneWidget);
-      await tester.tap(find.byKey(StartMonthPicker.laterKey));
-      await tester.pump();
-      await tester.tap(find.byKey(StartMonthPicker.laterKey));
-      await tester.pump();
+      await _tapText(tester, _l.firstRunRestore);
+      await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
+      await _tapKey(tester, ScanStart.changeKey);
+      // January 2025 until another month is picked.
+      expect(find.text('January 2025'), findsOneWidget);
+      await _tapKey(tester, StartMonthChoice.buttonKey);
+      // Year and month, no day: the picker opens on the chosen month's year; four years back, July.
+      expect(find.text('2025'), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byKey(StartMonthPicker.earlierKey));
+        await tester.pump();
+      }
       await tester.tap(find.byKey(StartMonthPicker.monthKey(const StartMonth(2021, 7))));
       await tester.pumpAndSettle();
       final dayStart = DateTime(2021, 7);
@@ -417,7 +431,7 @@ void main() {
       await _enter(tester, 'Repeat PIN', _pin);
 
       expect(h.session.lastStart, mainnetHeightForDate(dayStart));
-      expect(find.text('Your wallet is restored'), findsOneWidget);
+      expect(find.text(_l.restoreDoneTitle), findsOneWidget);
       expect(
         find.textContaining('import the wallet data file you exported'),
         findsOneWidget,
@@ -440,8 +454,8 @@ void main() {
       expect(app().themeMode, ThemeMode.dark);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.display);
-      await _tapText(tester, 'Theme');
-      await _tapText(tester, 'Light');
+      await _tapText(tester, _l.settingsTheme);
+      await _tapText(tester, _l.settingsThemeLight);
       expect(app().themeMode, ThemeMode.light);
       expect(h.store.values['app.theme'], 'light');
     });
@@ -565,8 +579,8 @@ void main() {
           .map((t) => (t.title as Text?)?.data)
           .whereType<String>()
           .toList();
-      expect(titles.first, 'Back up recovery phrase');
-      expect(titles.last, 'Lock wallet');
+      expect(titles.first, _l.settingsBackupPhrase);
+      expect(titles.last, _l.settingsLockWallet);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();
@@ -676,7 +690,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byKey(noticeKey),
-            matching: find.byTooltip('Close'),
+            matching: find.byTooltip(_l.commonClose),
           ),
         );
         await tester.pumpAndSettle();
@@ -686,7 +700,7 @@ void main() {
         await _leave(tester);
         await _return(tester);
         expect(notice(), findsNothing);
-        await tester.tap(find.byTooltip('Lock wallet'));
+        await tester.tap(find.byTooltip(_l.homeLockTooltip));
         await tester.pumpAndSettle();
         await h.unlock(tester);
         expect(notice(), findsNothing);
@@ -727,7 +741,7 @@ void main() {
         findsNothing,
       );
       await tester.tap(
-        find.descendant(of: find.byKey(noticeKey), matching: find.text('Update')),
+        find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.updateInstallButton)),
       );
       await tester.pumpAndSettle();
       expect(h.updates.installs, 1);
@@ -750,7 +764,7 @@ void main() {
       h.now = h.now.add(const Duration(minutes: 15));
       await _return(tester);
       expect(h.container.read(sessionProvider), isNull);
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
     });
 
     testWidgets('never, and the shortest choice (a minute)', (tester) async {
@@ -801,7 +815,7 @@ void main() {
       await h.session.controller!.close();
       await tester.pumpAndSettle();
       expect(h.container.read(sessionProvider), isNull);
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
     });
 
     testWidgets('a trip to the file picker does not count', (tester) async {
@@ -849,14 +863,14 @@ void main() {
       await h.pump(tester);
       expect(h.bio.prompts, 1);
 
-      await tester.tap(find.byTooltip('Lock wallet'));
+      await tester.tap(find.byTooltip(_l.homeLockTooltip));
       await tester.pumpAndSettle();
       expect(h.container.read(sessionProvider), isNull);
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
       expect(find.widgetWithText(TextField, 'PIN'), findsOneWidget);
       expect(h.bio.prompts, 1);
 
-      await tester.tap(find.text('Use biometrics'));
+      await tester.tap(find.text(_l.pinUseBiometrics));
       await tester.pumpAndSettle();
       expect(h.bio.prompts, 2);
       expect(h.container.read(sessionProvider), isNotNull);
@@ -868,13 +882,13 @@ void main() {
       final h = withBiometrics(succeed: false);
       await h.pump(tester);
       expect(h.bio.prompts, 1);
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
 
       await _leave(tester);
       h.now = h.now.add(const Duration(minutes: 10));
       await _return(tester);
       expect(h.bio.prompts, 1);
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
     });
 
     testWidgets('the auto-lock timeout prompts again', (tester) async {
@@ -898,11 +912,11 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.security);
-      await _tapText(tester, 'Change PIN');
+      await _tapText(tester, _l.settingsChangePin);
 
       final field = find.byType(TextField);
       final at = tester.getRect(field);
-      await _enter(tester, 'Current PIN', '000000');
+      await _enter(tester, _l.settingsPinCurrentLabel, '000000');
       expect(find.textContaining('Wrong PIN'), findsOneWidget);
       expect(tester.getRect(field), at, reason: 'the error line was held');
       await _enter(tester, 'Current PIN', _pin);
@@ -917,7 +931,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(noticeKey),
-          matching: find.text('PIN changed'),
+          matching: find.text(_l.settingsPinChanged),
         ),
         findsOneWidget,
       );
@@ -926,7 +940,7 @@ void main() {
       expect(dock, greaterThan(0));
       await tester.pump(noticeDuration(NoticeLevel.success));
       await tester.pumpAndSettle();
-      expect(find.text('PIN changed'), findsNothing);
+      expect(find.text(_l.settingsPinChanged), findsNothing);
       // The dock closed, and the row under the finger stayed where it was.
       expect(tester.getSize(find.byType(NoticeDock)).height, 0);
       expect(tester.getTopLeft(find.text('Change PIN')), docked);
@@ -948,13 +962,13 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Delete wallet');
+      await _tapText(tester, _l.settingsDeleteWallet);
 
       // The destructive confirm is the outlined risk style (one dialog anatomy).
       DangerButton deleteButton() =>
           tester.widget(find.widgetWithText(DangerButton, 'Delete wallet'));
       expect(deleteButton().onPressed, isNull);
-      await tester.tap(find.text('I have written down my recovery phrase'));
+      await tester.tap(find.text(_l.settingsDeleteHavePhrase));
       await tester.pump();
       expect(deleteButton().onPressed, isNull);
       await _enter(tester, 'Type “delete” to confirm', 'delet');
@@ -969,7 +983,7 @@ void main() {
       expect(h.service.deletedWallets, isEmpty);
 
       await _tapText(tester, 'Delete wallet');
-      await tester.tap(find.text('I have written down my recovery phrase'));
+      await tester.tap(find.text(_l.settingsDeleteHavePhrase));
       await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
@@ -986,7 +1000,7 @@ void main() {
       expect(settings.historyExportedAt, {'floonet': 1790000002});
       expect(settings.historyReminderDismissedAt, isEmpty);
       expect(h.container.read(sessionProvider), isNull);
-      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text(_l.firstRunTitle), findsOneWidget);
     });
   });
 
@@ -997,13 +1011,13 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
 
-      await _tapText(tester, 'Export wallet data');
+      await _tapText(tester, _l.settingsExportHistory);
       // Share comes first: the copy that matters is the one off this phone.
       // What the file holds, that it is not the recovery phrase, and the order of a restore.
       expect(find.text(backupFileNote(englishStrings)), findsOneWidget);
       expect(backupFileNote(englishStrings), contains('enter the recovery phrase first'));
       expect(
-        tester.getTopLeft(find.text('Share')).dy <
+        tester.getTopLeft(find.text(_l.historyBackupShare)).dy <
             tester.getTopLeft(find.text('Save to device')).dy,
         isTrue,
       );
@@ -1060,7 +1074,7 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Export wallet data');
+      await _tapText(tester, _l.settingsExportHistory);
       expect(find.text('Share'), findsNothing);
       expect(h.files.saved.single.name, 'epic-wallet-data-20260930.wfeh');
     });
@@ -1070,7 +1084,7 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Export wallet data');
+      await _tapText(tester, _l.settingsExportHistory);
       await tester.tapAt(const Offset(200, 100));
       await tester.pumpAndSettle();
       expect(h.files.saved, isEmpty);
@@ -1092,7 +1106,7 @@ void main() {
   });
 
   group('wallet', () {
-    testWidgets('Recheck balance without Recheck from a height only confirms', (
+    testWidgets('Recheck balance without Recheck from a height: January 2025 by default, or from the start', (
       tester,
     ) async {
       final h = _Harness();
@@ -1100,15 +1114,25 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
 
-      await _tapText(tester, 'Recheck balance');
-      // No start choice: the from-height stays behind the Advanced switch.
-      expect(find.text('From a block height'), findsNothing);
-      expect(find.text('From a month'), findsNothing);
-      expect(find.text('The whole chain'), findsNothing);
-      // Block 0: only a scan from there finishes a restore.
-      await _tapText(tester, 'Recheck');
+      await _tapText(tester, _l.settingsRescan);
+      // The shared scan-start line (scan_start.dart): January 2025; the calendar opens the month
+      // only, the height stays behind the Advanced switch; the info holds Scan from the start.
+      expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.byKey(StartMonthChoice.buttonKey), findsOneWidget);
+      expect(find.byKey(ScanStart.byKey), findsNothing);
+      expect(find.text(_l.restoreStartByHeight), findsNothing);
+      await _tapText(tester, _l.settingsRescanButton);
+      expect(h.session.lastStart, defaultStartMonth.height);
+
+      await _tapText(tester, _l.settingsRescan);
+      await _tapKey(tester, ScanStart.infoKey);
+      expect(find.text(_l.scanStartInfo), findsOneWidget);
+      await _tapKey(tester, ScanStart.fromStartKey);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      await _tapText(tester, _l.settingsRescanButton);
       expect(h.session.lastStart, BigInt.zero);
-      expect(h.session.scanCalls, 1);
+      expect(h.session.scanCalls, 2);
     });
 
     testWidgets('Kill switch: Recheck balance waits, with the reason', (
@@ -1120,29 +1144,32 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _reveal(tester, find.text('Recheck balance'));
-      expect(find.text('Recheck balance needs the node. Off in Kill switch.'), findsOneWidget);
-      await _tapText(tester, 'Recheck balance');
+      await _reveal(tester, find.text(_l.settingsRescan));
+      expect(find.text(_l.recheckOffKill), findsOneWidget);
+      await _tapText(tester, _l.settingsRescan);
       expect(find.byType(AlertDialog), findsNothing);
       expect(h.session.scanCalls, 0);
     });
 
-    testWidgets('rescans from a height or the whole chain', (tester) async {
+    testWidgets('rescans from a height or from the start', (tester) async {
       final h = _Harness(advanced: true);
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
 
-      await _tapText(tester, 'Recheck balance');
-      await _tapText(tester, 'From a block height');
-      await _tapText(tester, 'Recheck');
-      expect(find.text('Enter a block height of 1 or more.'), findsOneWidget);
-      await _enter(tester, 'Start height', '3000000');
+      await _tapText(tester, _l.settingsRescan);
+      await _tapKey(tester, ScanStart.changeKey);
+      await _tapText(tester, _l.restoreStartByHeight);
+      // An empty height is the start; a typed one shows on the line.
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      await _enter(tester, _l.restoreStartHeightLabel, '3000000');
+      expect(find.text(_l.restoreScanningFromBlock('3,000,000')), findsOneWidget);
       await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.from(3000000));
 
       await _tapText(tester, 'Recheck balance');
-      await _tapText(tester, 'The whole chain');
+      await _tapKey(tester, ScanStart.infoKey);
+      await _tapKey(tester, ScanStart.fromStartKey);
       await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 2);
@@ -1171,8 +1198,8 @@ void main() {
         expect(find.widgetWithText(TextField, 'PIN'), findsNothing);
         final create = find.byKey(firstRunCreateKey);
         final restore = find.byKey(firstRunRestoreKey);
-        expect(find.text('Create a new wallet'), findsOneWidget);
-        expect(find.text('Restore from phrase'), findsOneWidget);
+        expect(find.text(_l.firstRunCreate), findsOneWidget);
+        expect(find.text(_l.firstRunRestore), findsOneWidget);
         // Both whole buttons inside the part of the screen the keyboard leaves, unscrolled.
         for (final button in [create, restore]) {
           final rect = tester.getRect(button);
@@ -1201,7 +1228,7 @@ void main() {
         await tester.tap(restore);
         await tester.pumpAndSettle();
         expect(find.byType(RestoreScreen), findsOneWidget);
-        expect(find.widgetWithText(TextField, 'Recovery phrase'), findsOneWidget);
+        expect(find.widgetWithText(TextField, _l.restorePhraseLabel), findsOneWidget);
       },
     );
 
@@ -1210,8 +1237,8 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Delete wallet');
-      await tester.tap(find.text('I have written down my recovery phrase'));
+      await _tapText(tester, _l.settingsDeleteWallet);
+      await tester.tap(find.text(_l.settingsDeleteHavePhrase));
       await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
@@ -1239,8 +1266,8 @@ void main() {
         await h.openSettings(tester, SettingsSection.wallet);
         await _reveal(tester, find.byKey(settingsRestoreKey));
         // Next to Delete, in the row's normal colour.
-        expect(find.text('Restore from phrase'), findsOneWidget);
-        expect(find.text('Delete wallet'), findsOneWidget);
+        expect(find.text(_l.firstRunRestore), findsOneWidget);
+        expect(find.text(_l.settingsDeleteWallet), findsOneWidget);
 
         // The phrase first; Back leaves the wallet as it is.
         await _tapText(tester, 'Restore from phrase');
@@ -1273,7 +1300,7 @@ void main() {
 
         // The extra paragraph makes the dialog scroll on a 360 dp phone: the checkbox is
         // scrolled into view first, as a user would.
-        final havePhrase = find.text('I have written down my recovery phrase');
+        final havePhrase = find.text(_l.settingsDeleteHavePhrase);
         Future<void> confirm() async {
           await _tapText(tester, 'Continue');
           expect(find.byType(DeleteWalletDialog), findsOneWidget);
@@ -1335,7 +1362,7 @@ void main() {
       await frames();
       await tester.tap(delete);
       await frames();
-      await tester.tap(find.text('I have written down my recovery phrase'));
+      await tester.tap(find.text(_l.settingsDeleteHavePhrase));
       await tester.enterText(find.widgetWithText(TextField, 'Type “delete” to confirm'), 'delete');
       await frames();
       await tester.tap(find.text('Delete wallet').last);
@@ -1357,8 +1384,8 @@ void main() {
       await h.unlock(tester);
       h.session.controller = StreamController<ScanProgress>();
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Recheck balance');
-      await tester.tap(find.text('Recheck'));
+      await _tapText(tester, _l.settingsRescan);
+      await tester.tap(find.text(_l.settingsRescanButton));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -1367,7 +1394,7 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('Wait for the scan to finish before deleting the wallet.'), findsOneWidget);
+      expect(find.text(_l.settingsDeleteDuringScan), findsOneWidget);
       expect(find.byType(DeleteWalletDialog), findsNothing);
       expect(h.session.scanCancels, 0);
       await h.session.controller!.close();
@@ -1380,8 +1407,8 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _tapText(tester, 'Delete wallet');
-      await tester.tap(find.text('I have written down my recovery phrase'));
+      await _tapText(tester, _l.settingsDeleteWallet);
+      await tester.tap(find.text(_l.settingsDeleteHavePhrase));
       await _enter(tester, 'Type “delete” to confirm', 'delete');
       await tester.tap(find.text('Delete wallet').last);
       await tester.pumpAndSettle();
@@ -1391,7 +1418,7 @@ void main() {
       expect(h.container.read(sessionProvider), isNull);
       expect(find.byType(SettingsScreen), findsNothing);
       // The wallet is still there: its unlock screen, with the reason in a notice.
-      expect(find.text('Unlock wallet'), findsOneWidget);
+      expect(find.text(_l.biometricPromptTitle), findsOneWidget);
       expect(find.textContaining('Wallet not deleted.'), findsOneWidget);
     });
   });
@@ -1433,7 +1460,7 @@ void main() {
     await h.pump(tester);
     await h.unlock(tester);
     await h.openSettings(tester, SettingsSection.wallet);
-    await _tapText(tester, 'Contacts');
+    await _tapText(tester, _l.settingsContacts);
     final screen = tester.widget<ContactsScreen>(find.byType(ContactsScreen));
     expect(screen.pick, isFalse);
   });
@@ -1494,9 +1521,9 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _reveal(tester, find.text('Contacts'));
-      expect(find.text('Contacts'), findsOneWidget);
-      expect(find.text('Who may ask you to pay'), findsNothing);
+      await _reveal(tester, find.text(_l.settingsContacts));
+      expect(find.text(_l.settingsContacts), findsOneWidget);
+      expect(find.text(_l.settingsInvoicesSubtitle), findsNothing);
     });
 
     testWidgets('the section says who may ask you to pay', (tester) async {
@@ -1504,8 +1531,8 @@ void main() {
       await h.pump(tester);
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.wallet);
-      await _reveal(tester, find.text('Who may ask you to pay'));
-      expect(find.text('Who may ask you to pay'), findsOneWidget);
+      await _reveal(tester, find.text(_l.settingsInvoicesSubtitle));
+      expect(find.text(_l.settingsInvoicesSubtitle), findsOneWidget);
     });
 
     testWidgets('no pairings: the empty state offers Pair with a shop or exchange', (tester) async {
@@ -1609,9 +1636,9 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.about);
       expect(projectRepoUrl, isNotNull);
-      expect(find.text('Licences'), findsOneWidget);
-      await _reveal(tester, find.text('Source code'));
-      expect(find.text('Source code'), findsOneWidget);
+      expect(find.text(_l.settingsLicences), findsOneWidget);
+      await _reveal(tester, find.text(_l.settingsSourceCode));
+      expect(find.text(_l.settingsSourceCode), findsOneWidget);
       // The site link reads as its address.
       expect(find.text(shownUrl(epicCashUrl!)), findsOneWidget, reason: 'the other links stay');
       // Back up to Licences.
@@ -1630,7 +1657,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       // Folded in About (item 5): the tap opens it in place.
       expect(find.byType(LicencesFold), findsOneWidget);
-      expect(find.text('BT Wallet by BT Labs: Apache-2.0.'), findsOneWidget);
+      expect(find.text(_l.licencesApp), findsOneWidget);
       expect(find.textContaining('wallet-for-epic'), findsNothing);
       expect(find.textContaining('GitHub'), findsNothing);
     });
@@ -1644,7 +1671,7 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.about);
       await _reveal(tester, find.byKey(settingsLicencesKey));
-      expect(find.text('Licences'), findsOneWidget);
+      expect(find.text(_l.settingsLicences), findsOneWidget);
       // Folded: the heading and one line, nothing of the list yet (item 5).
       final row = tester.widget<ListTile>(find.byKey(settingsLicencesKey));
       expect((row.subtitle! as Text).data, lookupAppLocalizations(const Locale('en')).licencesLead);
@@ -1675,10 +1702,10 @@ void main() {
       // British, like the row and the rest of the app.
       expect(find.text('Licenses'), findsNothing);
       // The registry reads the licences on real async.
-      await pumpUntil(tester, () => find.text('Tor').evaluate().isNotEmpty);
-      expect(find.text('Tor'), findsOneWidget);
+      await pumpUntil(tester, () => find.text(_l.netStatusTor).evaluate().isNotEmpty);
+      expect(find.text(_l.netStatusTor), findsOneWidget);
       // Tor's licence as written (polish #10): one preformatted block, not centred paragraphs.
-      await tester.tap(find.text('Tor'));
+      await tester.tap(find.text(_l.netStatusTor));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.textContaining('This file contains the license for Tor'), findsOneWidget);
@@ -1693,7 +1720,7 @@ void main() {
     await h.unlock(tester);
     await h.openSettings(tester, SettingsSection.about);
     // Every build from our own page has it, the build without Tor too; a store build none.
-    expect(find.text('Check for updates'), inAppUpdates ? findsOneWidget : findsNothing);
+    expect(find.text(_l.settingsCheckUpdates), inAppUpdates ? findsOneWidget : findsNothing);
     expect(h.container.read(updateProvider.notifier).supported, inAppUpdates);
   });
 
@@ -1719,7 +1746,7 @@ void main() {
                     find.byKey(settingsGroupKey(SettingsSection.privacyNetwork)),
                     find.byKey(settingsGroupKey(SettingsSection.display)),
                   ]
-                : [find.text('Version'), find.text('Check for updates')];
+                : [find.text(_l.serverFactVersion), find.text('Check for updates')];
             for (final row in rows) {
               expect(row, findsOneWidget);
             }
@@ -1769,10 +1796,10 @@ void main() {
       await h.unlock(tester);
       await h.openSettings(tester, SettingsSection.display);
       expect(find.text(englishStrings.settingsPricesOnNotice), findsNothing);
-      await _tapText(tester, 'Show prices');
+      await _tapText(tester, _l.settingsShowPrices);
       expect(h.store.values['app.show_fiat'], 'false');
       expect(find.text(englishStrings.settingsPricesOnNotice), findsNothing);
-      await _tapText(tester, 'Show prices');
+      await _tapText(tester, _l.settingsShowPrices);
       expect(find.text(englishStrings.settingsPricesOnNotice), findsOneWidget);
     });
 
@@ -1801,8 +1828,8 @@ void main() {
 
       // In the page's order: _reveal only scrolls down.
       await noSubtitles(SettingsSection.wallet, [
-        'Contacts',
-        'Export wallet data',
+        _l.settingsContacts,
+        _l.settingsExportHistory,
         'Export CSV',
         'Import wallet data',
         'Recheck balance',
@@ -1812,7 +1839,7 @@ void main() {
       // are checked on the Privacy & network page.
       await h.openSettings(tester, SettingsSection.privacyNetwork);
       await _reveal(tester, find.byKey(settingsEpicboxKey));
-      expect(find.textContaining('relay'), findsNothing);
+      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
       expect(find.textContaining('Relay'), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
     });
@@ -1833,7 +1860,7 @@ void main() {
         findsOneWidget,
       );
       // The warning names the address, not a relay or a mailbox.
-      expect(find.textContaining('relay'), findsNothing);
+      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
       await tester.enterText(find.byKey(serverListFieldKey), 'mail.example.com');
       await tester.pumpAndSettle();
@@ -1847,7 +1874,7 @@ void main() {
       // The confirm says the address changes (the sheet's own warning says it too).
       expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
       expect(find.byKey(serverListSwitchKey), findsOneWidget);
-      expect(find.textContaining('relay'), findsNothing);
+      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
     });
   });
@@ -1877,7 +1904,8 @@ void main() {
       expect(h.store.values['app.advanced_prefs'], 'recheckFromHeight|standard');
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Recheck balance');
-      expect(find.text('From a block height'), findsOneWidget);
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.text(_l.restoreStartByHeight), findsOneWidget);
       await _tapText(tester, 'Cancel');
 
       // Off again: the page's own reset.
@@ -1886,7 +1914,8 @@ void main() {
       expect(h.store.values['app.advanced_prefs'], '|standard');
       await h.openSettings(tester, SettingsSection.wallet);
       await _tapText(tester, 'Recheck balance');
-      expect(find.text('From a block height'), findsNothing);
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.text(_l.restoreStartByHeight), findsNothing);
     });
 
     // Tester report 26.10.21: Connection servers on the phone, not on the tablet. The tablet had
@@ -1960,48 +1989,73 @@ void main() {
       }
     });
 
-    testWidgets(
-      'restore scans the whole chain and offers no start without it',
-      (tester) async {
-        final h = _Harness(sealed: false, walletExists: false);
-        await h.pump(tester);
-        // The network choice shows without Advanced too, so a new install can reach floonet.
-        // By its semantics label, as label or icon: network_settings_button_test.dart checks
-        // which form shows, with the real faces.
-        expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
-        await _tapText(tester, 'Restore from phrase');
-        expect(find.text('Where to start scanning'), findsNothing);
-        expect(find.text('Pick the month you created the wallet'), findsNothing);
-        expect(find.text('Block height'), findsNothing);
-        expect(find.byKey(restoreStartLinkKey), findsOneWidget);
-        await _enter(tester, 'Recovery phrase', h.service.phrase);
-        await _tapText(tester, 'Continue');
-        await _enter(tester, 'PIN', _pin);
-        await _enter(tester, 'Repeat PIN', _pin);
-        expect(h.session.scanCalls, 1);
-        // No start height: the core scans a restored wallet from block 1.
-        expect(h.session.lastStart, isNull);
-      },
-    );
+    testWidgets('restore scans from January 2025 by default, at level 1', (tester) async {
+      final h = _Harness(sealed: false, walletExists: false);
+      h.store.values[levelKey] = '1';
+      await h.pump(tester);
+      await _tapText(tester, _l.firstRunRestore);
+      expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+      expect(find.byKey(ScanStart.changeKey), findsOneWidget);
+      expect(find.byKey(ScanStart.infoKey), findsOneWidget);
+      // Scan from the start lives in the info sheet; the choices are folded away.
+      expect(find.byKey(ScanStart.fromStartKey), findsNothing);
+      expect(find.byKey(ScanStart.byKey), findsNothing);
+      await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
+      await _tapText(tester, _l.commonContinue);
+      await _enter(tester, 'PIN', _pin);
+      await _enter(tester, 'Repeat PIN', _pin);
+      expect(h.service.createdRestoreFrom, defaultStartMonth.height);
+      expect(h.session.scanCalls, 1);
+      expect(h.session.lastStart, defaultStartMonth.height);
+    });
 
-    testWidgets('restore offers the start to everyone, behind a link', (
-      tester,
-    ) async {
+    testWidgets('Scan from the start restores with no start height, and the month comes back', (tester) async {
+      final h = _Harness(sealed: false, walletExists: false);
+      h.store.values[levelKey] = '1';
+      await h.pump(tester);
+      await _tapText(tester, _l.firstRunRestore);
+      await _tapKey(tester, ScanStart.infoKey);
+      expect(find.text(_l.scanStartInfoTitle), findsOneWidget);
+      expect(find.text(_l.scanStartInfo), findsOneWidget);
+      await _tapKey(tester, ScanStart.fromStartKey);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      // Already from the start: the info sheet offers nothing more.
+      await _tapKey(tester, ScanStart.infoKey);
+      expect(find.byKey(ScanStart.fromStartKey), findsNothing);
+      await _tapText(tester, _l.commonClose);
+      // The way back: the calendar opens the month, January 2025 again.
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+      expect(find.byKey(StartMonthChoice.buttonKey), findsOneWidget);
+      await _tapKey(tester, ScanStart.infoKey);
+      await _tapKey(tester, ScanStart.fromStartKey);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      expect(find.byKey(StartMonthChoice.buttonKey), findsNothing, reason: 'the choices fold away');
+      await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
+      await _tapText(tester, _l.commonContinue);
+      await _enter(tester, 'PIN', _pin);
+      await _enter(tester, 'Repeat PIN', _pin);
+      expect(h.service.createdRestoreFrom, isNull);
+      expect(h.session.scanCalls, 1);
+      // No start height: the core scans a restored wallet from block 1.
+      expect(h.session.lastStart, isNull);
+    });
+
+    testWidgets('restore offers the month and the height at level 1, behind the calendar', (tester) async {
       // Advanced is off: Restore is a one-off, so the choice is not behind a switch.
       final h = _Harness(sealed: false, walletExists: false);
+      h.store.values[levelKey] = '1';
       await h.pump(tester);
-      expect(find.bySemanticsLabel('Node and Epicbox'), findsOneWidget);
-      await _tapText(tester, 'Restore from phrase');
-      expect(find.byKey(restoreStartLinkKey), findsOneWidget);
-      expect(find.text('Start from a month or height'), findsOneWidget);
-      expect(find.text('Where to start scanning'), findsNothing);
-      await _tapText(tester, 'Start from a month or height');
-      expect(find.byKey(restoreStartLinkKey), findsNothing);
-      expect(find.text('Where to start scanning'), findsOneWidget);
-      expect(find.text('Pick the month you created the wallet'), findsOneWidget);
+      await _tapText(tester, _l.firstRunRestore);
+      expect(find.byKey(ScanStart.changeKey), findsOneWidget);
+      expect(find.byKey(ScanStart.byKey), findsNothing);
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.byKey(ScanStart.byKey), findsOneWidget);
+      expect(find.byKey(StartMonthChoice.buttonKey), findsOneWidget);
+      expect(find.text('January 2025'), findsOneWidget);
       await _tapText(tester, 'Block height');
       expect(
-        find.widgetWithText(TextField, 'Start height (optional)'),
+        find.widgetWithText(TextField, _l.restoreStartHeightLabel),
         findsOneWidget,
       );
     });

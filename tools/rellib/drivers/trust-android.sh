@@ -8,6 +8,8 @@
 # Environment (the runner's contract):
 #   REL_PREVIOUS_DIR, REL_PREVIOUS_VERSION   previous release folder (emulator/bt-wallet-<v>[-notor]-android-x86_64.apk,
 #                                            or epic-cash-mobile-<v>[-notor]-x86_64.apk before the rename)
+#   REL_PREVIOUS_EXTRA                       previous run's non-published folder (emulator/…x86_64.apk), looked in first:
+#                                            a release tools/rel published keeps its emulator APKs there, not in files/
 #   REL_CANDIDATE_DIR, REL_CANDIDATE_VERSION candidate's published files
 #   REL_CANDIDATE_EXTRA                      candidate's non-published folder (emulator/…x86_64.apk)
 #   REL_VARIANT        tor | notor
@@ -29,6 +31,8 @@
 #                      REL_ANDROID_KEEP=1 leaves it running)
 #   REL_TRUST_START    auto | state | fresh, REL_TRUST_SAVE_STATE, REL_TRUST_STATE_ROOT: saved end
 #                      states (core/state.py; on Android an emulator snapshot of the AVD)
+#   REL_TRUST_MODE     create: only the candidate, installed fresh, and a new wallet made on it (no
+#                      previous release, no update, no funds; v2 only)
 #   REL_TRUST_BREAK    break tests (core/breaks.py); never in a release run
 #   REL_TRUST_STATE    (v1) where the test wallet's phrase and PIN are kept (mode 600; default
 #                      ~/.config/btlabs/rel-trust-android for tor, ~/.config/btlabs/rel-wallet-q
@@ -38,6 +42,10 @@
 # Exit: 0 every check in REL_CHECKS true; 1 some false (not proven); 2 could not run.
 # Also writes $REL_OUT/emulator.json (boot time, booted, alive at the end) for the runner's metrics.
 set -uo pipefail
+# Break tests (core/breaks.py) never run in a release run; the engine sets REL_RUN_KIND=release for one.
+if [ "${REL_RUN_KIND:-}" = release ] && [ -n "${REL_TRUST_BREAK:-}" ]; then
+  echo "trust-android: REL_TRUST_BREAK is set in a release run: break tests run in --test runs only" >&2; exit 2
+fi
 here="$(cd "$(dirname "$0")" && pwd)"
 drv="$here/android"
 sdk="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
@@ -91,9 +99,12 @@ apk_in() { # dir version
   return 1
 }
 # A dry run comes before the builds: a missing APK is named in the plan, not an error.
-prev_apk="$(apk_in "${REL_PREVIOUS_DIR:-/nonexistent}" "${REL_PREVIOUS_VERSION:-}")" ||
-  if [[ "$dry" == 1 ]]; then prev_apk="<not found: ${REL_PREVIOUS_DIR:-REL_PREVIOUS_DIR unset}/emulator>"; else
-  cannot "no previous $REL_VARIANT x86_64 APK under ${REL_PREVIOUS_DIR:-<REL_PREVIOUS_DIR unset>}/emulator"; fi
+create=0
+[[ "${REL_TRUST_MODE:-}" == create ]] && create=1
+prev_apk="$(apk_in "${REL_PREVIOUS_EXTRA:-/nonexistent}" "${REL_PREVIOUS_VERSION:-}" ||
+  apk_in "${REL_PREVIOUS_DIR:-/nonexistent}" "${REL_PREVIOUS_VERSION:-}")" ||
+  if [[ $create == 1 && $v1 == 0 ]]; then prev_apk="<not used: REL_TRUST_MODE=create>"; elif [[ "$dry" == 1 ]]; then prev_apk="<not found: ${REL_PREVIOUS_DIR:-REL_PREVIOUS_DIR unset}/emulator>"; else
+  cannot "no previous $REL_VARIANT x86_64 APK under REL_PREVIOUS_EXTRA/emulator (${REL_PREVIOUS_EXTRA:-unset}) or ${REL_PREVIOUS_DIR:-<REL_PREVIOUS_DIR unset>}/emulator"; fi
 cand_apk="$(apk_in "${REL_CANDIDATE_EXTRA:-/nonexistent}" "${REL_CANDIDATE_VERSION:-}" ||
   apk_in "${REL_CANDIDATE_DIR:-/nonexistent}" "${REL_CANDIDATE_VERSION:-}")" ||
   if [[ "$dry" == 1 ]]; then cand_apk="<not built yet: ${REL_CANDIDATE_EXTRA:-REL_CANDIDATE_EXTRA}/emulator>"; else
@@ -137,12 +148,21 @@ export REL_NODE REL_EPICBOX
 port="${REL_ANDROID_PORT:-$default_port}"
 if [[ $v1 == 0 ]]; then
   avd="${REL_ANDROID_AVD:-wfe_trust_$REL_VARIANT}"
+  if [[ "$dry" == 1 && $create == 1 ]]; then
+    cat <<EOF
+trust-android plan (v2, $REL_VARIANT, mode=create, required: ${REL_CHECKS:-$(python3 -I "$drv/lane.py" checks)})
+  emulator   ${REL_ANDROID_SERIAL:-start AVD $avd headless (writable), emulator-$port; stopped at the end}
+  create     adb uninstall; adb install $cand_apk; create a wallet (PIN, phrase read and dropped); Home
+  out        $REL_OUT/result.txt, proof.json, trust.log, shots/, logcat.txt, emulator.json
+EOF
+    exit 0
+  fi
   if [[ "$dry" == 1 ]]; then
     cat <<EOF
 trust-android plan (v2, $REL_VARIANT, funds=$REL_FUNDS, required: ${REL_CHECKS:-$(python3 -I "$drv/lane.py" checks)})
   emulator   ${REL_ANDROID_SERIAL:-start AVD $avd headless (writable), emulator-$port; stopped at the end}
   signer     both APKs must carry the same certificate (apksigner); it goes in proof.json and the saved state
-  start      ${REL_TRUST_START:-auto}: a saved $REL_VARIANT state of ${REL_PREVIOUS_VERSION:-?} (emulator snapshot) when one fits, else fresh
+  start      ${REL_TRUST_START:-auto}: the lane seed android-$REL_VARIANT when there is one (Restore from phrase on the previous release, core/lane_seed.py), else a saved $REL_VARIANT state of ${REL_PREVIOUS_VERSION:-?} (emulator snapshot) when one fits, else fresh
   fresh      adb uninstall; adb install $prev_apk; create a wallet (PIN, phrase read off Settings › Security);
              node $REL_NODE and Epicbox $REL_EPICBOX in use, loopback stand-ins added (adb reverse); Light, 1 confirmation, Technical details on
   fund       P pays the wallet (every lane); digest from the app's files (adb root)

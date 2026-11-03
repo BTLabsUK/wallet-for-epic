@@ -10,8 +10,11 @@ from the rig's files (core/walletdata.py over Rig: wallet database copies, walle
 desk store as the rig's user, settings.toml); the encrypted store of a migrating candidate is read
 through the shared LEPIC CLI from copies of its files.
 
-A loopback node and relay stand-in run inside the rig agent (agent.ps1); their ports are fixed when
-the agent has to be started again, so the servers the wallet was given stay valid.
+The hermetic node and relay on this host (core/hermetic.py plan) reach the rig's own 127.0.0.1 through
+an ssh remote forward on the rig's ControlMaster (rig.py forward(): code and unit tests only, never run
+on a rig yet); for a server that is not offered, a loopback stand-in of a public one runs inside the rig
+agent (agent.ps1). The stand-ins' ports are fixed when the agent has to be started again, so the
+servers the wallet was given stay valid.
 """
 import json
 import os
@@ -31,6 +34,7 @@ sys.path.insert(0, os.path.join(DRIVERS, "linux"))
 import facts  # noqa: E402
 import seed  # noqa: E402
 from core import checks  # noqa: E402
+from core import hermetic  # noqa: E402
 from core import walletdata as wd  # noqa: E402
 from core.faults import HarnessFault, ProductFault  # noqa: E402
 from core.lane import Platform  # noqa: E402
@@ -42,6 +46,7 @@ AGENT_IDLE_MIN = 90
 
 class WindowsPlatform(Platform):
     name, family = "windows", "desktop"
+    reads_settings_in_ui = True  # the encrypted store's confirmations are read on the Settings page (lane._ui_settings)
     update_method = ("the in-app update's own path: the candidate's published Setup is started with the arguments the app "
                      "gives it (/SILENT /NORESTART /UPDATEFROMAPP=1, plus /LOG), Setup installs over the previous release's "
                      "per-user install and opens the candidate itself. The lane has closed the previous app first (its "
@@ -54,6 +59,7 @@ class WindowsPlatform(Platform):
         self.variant = e.get("REL_VARIANT") or "tor"
         self.prev_dir, self.prev_ver = e.get("REL_PREVIOUS_DIR", ""), e.get("REL_PREVIOUS_VERSION", "")
         self.cand_dir, self.cand_ver = e.get("REL_CANDIDATE_DIR", ""), e.get("REL_CANDIDATE_VERSION", "")
+        self.create = e.get("REL_TRUST_MODE") == "create"   # the create-wallet test: the candidate alone
         self.host = e.get("REL_WIN_HOST") or "windows-pc"
         self.node, self.relay = e.get("REL_NODE", ""), e.get("REL_EPICBOX", "")
         self.custom_node = self.custom_relay = None
@@ -68,6 +74,7 @@ class WindowsPlatform(Platform):
         self.exe = None         # the installed app's exe
         self.entry = None
         self.ports = {}
+        self.hermetic = None    # core/hermetic.py plan(), from prepare
 
     # ---- preparation
 
@@ -84,25 +91,56 @@ class WindowsPlatform(Platform):
         raise HarnessFault("prepare", "no %s Windows Setup for %s in %s" % (self.variant, version, folder))
 
     def prepare(self):
-        prev = self.setup_exe(self.prev_dir, self.prev_ver)
+        prev = None if self.create else self.setup_exe(self.prev_dir, self.prev_ver)
         cand = self.setup_exe(self.cand_dir, self.cand_ver)
+        self.hermetic = hermetic.plan(checks.P_ADDR)
+        self.log("hermetic: %s" % self.hermetic["reason"])
         self._pick_servers()
         os.makedirs(self.work, mode=0o700, exist_ok=True)
-        self.log("previous %s, candidate %s" % (os.path.basename(prev), os.path.basename(cand)))
+        self.log("previous %s, candidate %s" % (os.path.basename(prev) if prev else "none (create)", os.path.basename(cand)))
         self._healthy_rig(prev, cand)
-        r = self.rig.call("standins", node=self.node, relay=self.relay)
-        if not r.get("ok"):
-            raise HarnessFault("prepare", "stand-ins on the rig: %s" % (r.get("error") or "")[:160])
-        self.ports = {"node": r["node"], "relay": r["relay"]}
-        self.custom_node = "127.0.0.1:%d" % r["node"]
-        self.custom_relay = "127.0.0.1:%d" % r["relay"]
+        self._servers()
         self.surface = WinSurface(self.rig, self.log, secret_dir=self.work)
-        self.log("stand-ins on the rig: node %s -> %s, relay %s -> %s" % (self.custom_node, self.node, self.custom_relay, self.relay))
+
+    def _servers(self, again=False):
+        """The local services forwarded to the rig (once per master; asked again after a recovery), and
+        the agent's stand-ins for what is not local, skipped when both are (on the same ports again)."""
+        plan = self.hermetic or {}
+        try:
+            self.rig.forward(plan.get("ports") or [])
+        except RigError as e:
+            raise HarnessFault("recover" if again else "prepare", "the local node/relay forward to the rig: %s" % e)
+        if plan.get("node"):
+            self.custom_node = hermetic.entry(plan["node"])
+        if plan.get("relay"):
+            self.custom_relay = plan["relay"]
+        if plan.get("node") and plan.get("relay"):
+            return
+        r = self.rig.call("standins", node=self.node, relay=self.relay,
+                          node_port=self.ports.get("node", 0), relay_port=self.ports.get("relay", 0))
+        if not r.get("ok"):
+            raise HarnessFault("recover" if again else "prepare", "stand-ins on the rig: %s" % (r.get("error") or "")[:160])
+        # the agent starts both; the one for a local server is not given to the app
+        self.ports = {"node": r["node"], "relay": r["relay"]}
+        if not plan.get("node"):
+            self.custom_node = "127.0.0.1:%d" % r["node"]
+        if not plan.get("relay"):
+            self.custom_relay = "127.0.0.1:%d" % r["relay"]
+        self.log("on the rig: node %s -> %s, relay %s -> %s" % (self.custom_node, self.node, self.custom_relay, self.relay))
+
+    def live_servers(self):
+        """The public node and relay the live-servers phase puts in use (core/lane.py)."""
+        return hermetic.pick_live(node_up, relay_up, facts.NODE_PICK, facts.RELAY_PICK)
 
     def _pick_servers(self):
-        if not self.node:
+        plan = self.hermetic or {}
+        if plan.get("node"):
+            self.node = plan["node"]
+        elif not self.node:
             self.node = next((u for u in facts.NODE_PICK if node_up(u)), "")
-        if not self.relay:
+        if plan.get("relay"):
+            self.relay = plan["relay"]
+        elif not self.relay:
             self.relay = next((h for h in facts.RELAY_PICK if relay_up(h)), "")
         if not self.node or not self.relay:
             raise HarnessFault("prepare", "no node or Epicbox server answers (%s / %s)" % (facts.NODE_PICK, facts.RELAY_PICK))
@@ -128,7 +166,8 @@ class WindowsPlatform(Platform):
                            os.path.join(os.path.expanduser("~"), ".cache", "rel-trust-windows", "ctl"), session=k)
             try:
                 self.rig.prepare()
-                self.rig.put(prev, self.rig.run + "\\prev-setup.exe")
+                if prev:
+                    self.rig.put(prev, self.rig.run + "\\prev-setup.exe")
                 self.rig.put(cand, self.rig.run + "\\cand-setup.exe")
                 waiting = self.rig.busy()
                 if waiting:
@@ -170,17 +209,24 @@ class WindowsPlatform(Platform):
     # ---- install and the app
 
     def install_previous(self):
+        self._install("previous", "prev-setup.exe")
+
+    def install_candidate_fresh(self):
+        """The create-wallet test's fresh install: the candidate's Setup, silent, on a rig user without the app."""
+        self._install("candidate", "cand-setup.exe")
+
+    def _install(self, which, setup):
         e = self._call("entry").get("entry")
         if e:
             raise HarnessFault("install", "%s already has %s installed (%s at %s): left alone" % (
                 self.rig.user, e.get("name") or "BT Wallet", e.get("version"), e.get("location")))
-        r = self._call("setup", exe=self.rig.run + "\\prev-setup.exe", timeout=400, wait_s=300,
-                       args=["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=%s\\setup-previous.log" % self.rig.run])
+        r = self._call("setup", exe=self.rig.run + "\\" + setup, timeout=400, wait_s=300,
+                       args=["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=%s\\setup-%s.log" % (self.rig.run, which)])
         if not r.get("ok"):
-            raise HarnessFault("install", "the previous release's Setup failed: %s" % (r.get("error") or "exit %s" % r.get("exit")))
+            raise HarnessFault("install", "the %s release's Setup failed: %s" % (which, r.get("error") or "exit %s" % r.get("exit")))
         self.entry = r["entry"]
         self.exe = installed_exe(self.entry)
-        self.log("previous installed: %s at %s" % (self.entry.get("version"), self.entry.get("location")))
+        self.log("%s installed: %s at %s" % (which, self.entry.get("version"), self.entry.get("location")))
 
     def _procs(self):
         return self._call("procs").get("procs") or []
@@ -248,10 +294,7 @@ class WindowsPlatform(Platform):
                 self.rig.start_agent(idle_min=AGENT_IDLE_MIN, wait_s=1800 if self.rig.busy() else 420)
             except RigError as e:
                 raise HarnessFault("recover", "the rig agent could not be started again: %s" % e)
-            s = self.rig.call("standins", node=self.node, relay=self.relay,
-                              node_port=self.ports.get("node", 0), relay_port=self.ports.get("relay", 0))
-            if not s.get("ok"):
-                raise HarnessFault("recover", "stand-ins again: %s" % (s.get("error") or "")[:160])
+            self._servers(again=True)
         which = self.running
         if which:
             self.start(which)
@@ -322,6 +365,22 @@ class WindowsPlatform(Platform):
                   "Get-Process btwallet, epic_wallet -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%s\\*' } | "
                   "ForEach-Object { [N.S]::%s($_.Handle) | Out-Null }" % (self.rig.run, "NtSuspendProcess" if on else "NtResumeProcess"))
         self.rig.as_owner(script)
+
+    def break_lose_node(self):
+        """The custom node's line goes from the closed previous release's settings.toml (written back by
+        the agent, as the rig's user)."""
+        path = self.data + "\\" + facts.SETTINGS_TOML
+        text = self.rig.text(path)
+        if text is None:
+            raise HarnessFault("break", "lose-node needs the previous release's settings.toml")
+        lines = text.splitlines(keepends=True)
+        kept = [ln for ln in lines if self.custom_node not in ln]
+        if len(kept) == len(lines):
+            raise HarnessFault("break", "lose-node: %s is not in settings.toml" % self.custom_node)
+        r = self._call("write_file", file=path, text="".join(kept))
+        if not r.get("ok"):
+            raise HarnessFault("break", "lose-node: writing settings.toml: %s" % (r.get("error") or "")[:120])
+        self.log("BREAK: the custom node %s removed from the closed wallet's settings.toml" % self.custom_node)
 
     def break_lose_balance(self):
         files = self._files().listing()

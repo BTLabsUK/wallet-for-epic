@@ -90,6 +90,8 @@ class Pipeline:
         # for the owner's code (tools/rellib/signer.py).
         self.concurrency = data.get("concurrency", {})
         self.sign = data.get("sign", {})
+        self.health = data.get("health", {})  # per-lane health (tools/rellib/health.py)
+        self.serverlogs = data.get("serverlogs", {})  # server-side lines for a failed lane (tools/rellib/serverlogs.py)
         if not self.steps:
             raise ConfigError(f"{path}: no [step.*] tables")
         c = self.concurrency
@@ -103,6 +105,11 @@ class Pipeline:
             for pair in c.get(k, []):
                 if not (isinstance(pair, list) and len(pair) == 2 and all(p in self.steps for p in pair)):
                     raise ConfigError(f"{path}: [concurrency] {k}: {pair!r} is not a pair of step names")
+        h = self.health
+        for k, ok in (("runs", lambda v: type(v) is int and v >= 1), ("min_runs", lambda v: type(v) is int and v >= 1),
+                      ("min_first_try", lambda v: type(v) in (int, float) and 0 <= v <= 1)):
+            if k in h and not ok(h[k]):
+                raise ConfigError(f"{path}: [health] {k} = {h[k]!r}: " + ("a number from 0 to 1" if k == "min_first_try" else "a whole number, 1 or more"))
         if self.sign.get("when", "inline") not in ("inline", "on-demand"):
             raise ConfigError(f"{path}: [sign] when = {self.sign.get('when')!r}: inline or on-demand")
         parse_duration(self.defaults.get("timeout"))
@@ -125,11 +132,18 @@ class Pipeline:
             for v in s.get("variants", []):
                 if v not in VARIANTS:
                     raise ConfigError(f"{path}: step {name}: unknown variant {v}")
+            for v, over in (s.get("by_variant") or {}).items():
+                if v not in VARIANTS:
+                    raise ConfigError(f"{path}: step {name}: by_variant: unknown variant {v}")
+                if not s.get("for_each") or set(over) - {"run", "results", "outputs", "title"}:
+                    raise ConfigError(f"{path}: step {name}: by_variant needs for_each and sets only run, results, outputs, title")
             # warn_only: a failure is shown as a warning and holds nothing. For what comes after the
             # release is live, and for a pre-gate step another step judges (the screens render,
             # judged by screens-check); a gate, a proof or a build never just warns.
             if s.get("warn_only") and (kind in ("gate", "builtin", "handoff") or s.get("proof") or s.get("outputs")):
                 raise ConfigError(f"{path}: step {name}: warn_only is never for a gate, proof or build")
+        from . import hosted  # [hosted] and the build steps' `hosted` keys (tools/rellib/hosted.py)
+        hosted.check_pipeline(self)
         self._check_cycles()
 
     def _check_cycles(self):
@@ -180,7 +194,8 @@ def load_hosts(path=None):
     data = load_toml(path) if os.path.exists(path) else {}
     hosts = {k: {kk: expand(vv) for kk, vv in v.items()} for k, v in data.get("host", {}).items()}
     paths = {k: expand(v) for k, v in data.get("paths", {}).items()}
-    return {"host": hosts, "path": paths, "file": path, "exists": os.path.exists(path)}
+    return {"host": hosts, "path": paths, "serverlogs": data.get("serverlogs", {}), "file": path,
+            "exists": os.path.exists(path)}
 
 
 # ---- scope -------------------------------------------------------------------------------------
@@ -339,6 +354,9 @@ def validate_scope(scope, pipeline, version_at_commit=None, previous_version=Non
                     "production stays a click in Play Console")
     if promote and not scope["variants"].get("tor"):
         errs.append("stores.play_promote needs the tor variant (Play takes the build with Tor)")
+    if scope["platforms"].get("ios") and not scope.get("apple", {}).get("signed", True) and not scope["variants"].get("notor"):
+        errs.append("Apple ad hoc ios needs the notor variant (the one unsigned ipa is the build without Tor): "
+                    "keep notor or leave ios out")
     if scope["publish"]["manifests"]:
         if not scope["platforms"].get("android"):
             errs.append("publish.manifests needs android in scope (app/tool/release_android.sh builds the manifest "
@@ -377,8 +395,8 @@ def validate_scope(scope, pipeline, version_at_commit=None, previous_version=Non
             errs.append(f"[proof.waive] {p}: give a reason")
     left = [p for p in ("windows", "linux", "macos") if not scope["platforms"].get(p)]
     if left and scope["publish"].get("manifests"):
-        warns.append(f"{', '.join(left)} out of scope: the update manifests keep those systems' live entries "
-                     "(their files stay on the server), but the releases page lists only this release's files")
+        warns.append(f"{', '.join(left)} out of scope: the update manifests keep those systems' live entries, "
+                     "and the releases page, SHA256SUMS and the server keep their newest files")
     if errs:
         raise ConfigError("the release scope makes no sense:\n  - " + "\n  - ".join(errs))
     return warns
@@ -403,6 +421,11 @@ def scope_summary(scope):
         parts.append("Apple ad hoc (dmg not notarised, iOS unsigned ipa)")
     if scope["publish"].get("github"):
         parts.append("GitHub release mirror")
+    if (scope.get("builds") or {}).get("hosted"):
+        local = (scope.get("builds") or {}).get("local")
+        fb = (scope.get("builds") or {}).get("fallback") == "local"
+        parts.append("builds on GitHub runners" + (f" ({local} on this machine)" if local else "")
+                     + ("; a failed one is built locally" if fb else ""))
     if scope["skip"]:
         parts.append("skip: " + "; ".join(f"{k} ({v})" for k, v in scope["skip"].items()))
     if scope["proof"]["waive"]:
@@ -420,7 +443,9 @@ def scope_toml(scope):
 
     lines = ["# The resolved scope of this run (release.toml + command line).",
              f"version = {val(scope['version'])}", f"test = {val(scope['test'])}"]
-    for table in ("platforms", "variants", "stores", "publish", "apple", "skip"):
+    for table in ("platforms", "variants", "stores", "publish", "apple", "skip", "builds"):
+        if table == "builds" and table not in scope:
+            continue  # only --builds hosted sets it (tools/rel start)
         lines.append(f"\n[{table}]")
         for k, v in scope.get(table, {}).items():  # runs from before a table was added lack it
             lines.append(f"{k if re.fullmatch(r'[A-Za-z0-9_-]+', k) else val(k)} = {val(v)}")

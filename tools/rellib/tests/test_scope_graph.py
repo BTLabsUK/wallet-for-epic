@@ -65,6 +65,8 @@ class ScopeTest(unittest.TestCase):
         self.refused("not in scope, nothing to waive", only="android", waive=["macos=no test"])
         self.refused("publish.manifests needs android", only="linux")
         self.refused("needs both variants", no_variant="notor")
+        self.refused("the one unsigned ipa is the build without Tor", sets=["apple.signed=false", "publish.manifests=false"],
+                     no_variant="notor")
         self.refused("stores.play needs android", only="linux", sets=["publish.manifests=false", "stores.play=true"])
         self.refused("unknown key", sets=["stores.appstore=true"])
 
@@ -152,6 +154,21 @@ class GraphTest(unittest.TestCase):
                          ["source-check", "build-android-tor", "build-android-notor"])
         self.assertEqual([x.id for x in steps if x.lane == "build-linux"], ["build-linux-tor", "build-linux-notor"])
         self.assertTrue(all(x.heavy for x in steps if x.lane == "build-linux"))
+
+    def test_create_steps_warn_only_after_the_trust_steps(self):
+        s, steps = graph()
+        by = {x.id: x for x in steps}
+        for plat in ("android", "linux", "windows"):
+            self.assertNotIn(f"create-{plat}-notor", by)
+            c = by[f"create-{plat}-tor"]
+            self.assertTrue(c.warn_only)
+            self.assertFalse(c.proof)
+            self.assertEqual(c.lane, f"trust-{plat}-tor")
+            self.assertEqual(c.needs, [f"trust-{plat}-tor", f"trust-{plat}-notor"])
+            self.assertEqual((c.env["REL_TRUST_MODE"], c.env["REL_CHECKS"], c.env["REL_FUNDS"]), ("create", "create_ok", "0"))
+            self.assertIn(f"trust-{plat}.sh", c.run)
+            self.assertNotIn(c.id, by["update-trust"].needs)
+        self.assertNotIn("create-macos-tor", by)
 
     def test_only_android_drops_the_rest_and_their_needs(self):
         s, steps = graph(only="android")
@@ -313,7 +330,13 @@ class ScriptsTest(unittest.TestCase):
         self.assertIn("bt-wallet-26.10.25-notor-ios-unsigned.ipa", by["apple-adhoc-notor"].results)
         self.assertEqual(by["apple-adhoc-mac-notor"].needs, ["apple-adhoc-notor"])
         self.assertEqual(by["apple-adhoc-mac-tor"].outputs, ["bt-wallet-26.10.25-macos.dmg"])
-        self.assertEqual(by["apple-adhoc-ios-tor"].outputs, ["bt-wallet-26.10.25-ios-unsigned.ipa"])
+        # One iOS file: the ipa of the build without Tor. The Mac's hand-off with Tor builds the dmg only.
+        self.assertEqual(by["apple-adhoc-ios-notor"].outputs, ["bt-wallet-26.10.25-notor-ios-unsigned.ipa"])
+        self.assertNotIn("apple-adhoc-ios-tor", by)
+        self.assertNotIn("trust-ios-tor", by)
+        self.assertIn("WFE_TOR=1", by["apple-adhoc-tor"].run)
+        self.assertIn("macos dmg  #", by["apple-adhoc-tor"].run)
+        self.assertEqual(by["apple-adhoc-tor"].results, ["bt-wallet-26.10.25-macos.dmg", "results.txt", "SHA256SUMS"])
         for gate in ("artefacts", "sign-android"):
             self.assertIn("apple-adhoc-mac-tor", by[gate].needs)
             self.assertIn("apple-adhoc-ios-notor", by[gate].needs)

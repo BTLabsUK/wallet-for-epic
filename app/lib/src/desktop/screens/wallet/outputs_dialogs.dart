@@ -13,8 +13,8 @@ import '../../widgets/kit.dart';
 enum SelfSendPhase { choose, posting, done, notPosted, failed }
 
 /// Opens a dialog at a phase with made-up figures (the screenshot tour).
-class SelfSendDemo {
-  const SelfSendDemo(this.phase, {this.outputs = 4, this.txId = 44});
+class SelfSendShot {
+  const SelfSendShot(this.phase, {this.outputs = 4, this.txId = 44});
 
   final SelfSendPhase phase;
   final int outputs;
@@ -25,14 +25,14 @@ class SelfSendDemo {
 
 /// Split outputs: asks how many, shows the fee, posts it. Returns when closed; the
 /// caller reloads the outputs and the balance.
-Future<void> showSplitDialog(BuildContext context, {SelfSendDemo? demo}) =>
-    showEDialog<void>(context, dismissible: false, builder: (_) => _SelfSendDialog(split: true, demo: demo));
+Future<void> showSplitDialog(BuildContext context, {SelfSendShot? shot}) =>
+    showEDialog<void>(context, dismissible: false, builder: (_) => _SelfSendDialog(split: true, shot: shot));
 
 /// Consolidate outputs. [spendableCount] of 1 shows why there is nothing to do.
-Future<void> showConsolidateDialog(BuildContext context, {int? spendableCount, SelfSendDemo? demo}) => showEDialog<void>(
+Future<void> showConsolidateDialog(BuildContext context, {int? spendableCount, SelfSendShot? shot}) => showEDialog<void>(
   context,
   dismissible: false,
-  builder: (_) => spendableCount == 1 ? const _NothingToConsolidate() : _SelfSendDialog(split: false, demo: demo),
+  builder: (_) => spendableCount == 1 ? const _NothingToConsolidate() : _SelfSendDialog(split: false, shot: shot),
 );
 
 /// Each split output must be at least this.
@@ -53,25 +53,25 @@ List<InlineSpan> _marked(String template, List<String> parts, TextStyle bold) {
 }
 
 class _SelfSendDialog extends ConsumerStatefulWidget {
-  const _SelfSendDialog({required this.split, this.demo});
+  const _SelfSendDialog({required this.split, this.shot});
 
   final bool split;
-  final SelfSendDemo? demo;
+  final SelfSendShot? shot;
 
   @override
   ConsumerState<_SelfSendDialog> createState() => _SelfSendDialogState();
 }
 
 class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
-  late int _n = widget.demo?.outputs ?? 4;
+  late int _n = widget.shot?.outputs ?? 4;
   SendEstimate? _est;
   bool _estNothing = false;
   String? _estErrorText;
   bool _notEnough = false;
   bool _estimating = true;
-  late SelfSendPhase _phase = widget.demo?.phase ?? SelfSendPhase.choose;
+  late SelfSendPhase _phase = widget.shot?.phase ?? SelfSendPhase.choose;
   SelfSend? _sent;
-  late int? _txId = widget.demo?.phase == SelfSendPhase.notPosted ? widget.demo!.txId : null;
+  late int? _txId = widget.shot?.phase == SelfSendPhase.notPosted ? widget.shot!.txId : null;
   bool _goNothing = false;
   String? _errorText;
   bool _busy = false;
@@ -396,9 +396,11 @@ class _NothingToConsolidate extends StatelessWidget {
 }
 
 /// A whole number from [min] to [max]: − and + buttons around an editable value. Arrow keys
-/// step, Home and End jump to the ends; screen readers hear a slider.
+/// step, Home and End jump to the ends. Screen readers get a group of its own (nothing merges into
+/// the row around it) holding the − button, the number field (label, value, increase and decrease)
+/// and the + button side by side: the value is the field's own text, readable through UI Automation.
 class EStepper extends StatefulWidget {
-  const EStepper({super.key, required this.value, required this.min, required this.max, required this.onChanged, required this.label, this.fewerLabel, this.moreLabel, this.valueText, this.fewerId, this.moreId});
+  const EStepper({super.key, required this.value, required this.min, required this.max, required this.onChanged, required this.label, this.fewerLabel, this.moreLabel, this.fewerId, this.moreId});
 
   final int value;
   final int min;
@@ -413,9 +415,6 @@ class EStepper extends StatefulWidget {
   /// The test drivers' stable names for the − and + buttons (`TrustIds`, lib/src/trust_ids.dart).
   final String? fewerId;
   final String? moreId;
-
-  /// What a screen reader hears for a value ("6 confirmations"); the number when null.
-  final String Function(int value)? valueText;
 
   @override
   State<EStepper> createState() => _EStepperState();
@@ -460,18 +459,13 @@ class _EStepperState extends State<EStepper> {
   Widget build(BuildContext context) {
     final v = widget.value;
     final l = context.l10n;
-    String say(int n) => widget.valueText?.call(n) ?? '$n';
     return Semantics(
-      slider: true,
-      label: widget.label,
-      value: say(v),
-      increasedValue: say((v + 1).clamp(widget.min, widget.max)),
-      decreasedValue: say((v - 1).clamp(widget.min, widget.max)),
-      onIncrease: v < widget.max ? () => _set(v + 1) : null,
-      onDecrease: v > widget.min ? () => _set(v - 1) : null,
+      container: true,
+      explicitChildNodes: true,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
+        includeSemantics: false,
         onKeyEvent: _key,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -480,16 +474,23 @@ class _EStepperState extends State<EStepper> {
             SizedBox(width: Sp.x1),
             SizedBox(
               width: 52.u,
-              child: EInput(
-                controller: _text,
-                mono: true,
-                semanticLabel: widget.label,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
-                onChanged: (t) {
-                  final n = int.tryParse(t);
-                  if (n != null && n >= widget.min && n <= widget.max) widget.onChanged(n);
-                },
+              child: Semantics(
+                container: true,
+                increasedValue: '${(v + 1).clamp(widget.min, widget.max)}',
+                decreasedValue: '${(v - 1).clamp(widget.min, widget.max)}',
+                onIncrease: v < widget.max ? () => _set(v + 1) : null,
+                onDecrease: v > widget.min ? () => _set(v - 1) : null,
+                child: EInput(
+                  controller: _text,
+                  mono: true,
+                  semanticLabel: widget.label,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+                  onChanged: (t) {
+                    final n = int.tryParse(t);
+                    if (n != null && n >= widget.min && n <= widget.max) widget.onChanged(n);
+                  },
+                ),
               ),
             ),
             SizedBox(width: Sp.x1),

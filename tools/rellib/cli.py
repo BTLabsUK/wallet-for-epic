@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import failures as known, retention
+from . import failures as known, guards, health, hosted, retention
 from .config import (ConfigError, PLATFORMS, Pipeline, load_hosts, load_scope, scope_summary, scope_toml,
                      validate_scope)
 from .engine import (EXIT_BUSY, EXIT_DENIED, EXIT_FAILED, EXIT_OK, EXIT_PREFLIGHT, EXIT_USAGE, EXIT_WAITING, Engine, relmsg_state)
@@ -60,10 +60,11 @@ class Lenient(dict):
 RUNNER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def context(version, commit, run_path, run_id, src, scope, hosts, previous):
+def context(version, commit, run_path, run_id, src, scope, hosts, previous, build_id=None):
     return {
         "rel": RUNNER,
         "version": version, "commit": commit, "short": commit[:7], "run_id": run_id, "run": run_path,
+        "build_id": build_id or commit[:7],
         "files": f"{run_path}/files", "extra": f"{run_path}/extra", "manifests": f"{run_path}/manifests",
         "src": src, "target": scope["publish"]["target"], "scratch": f"{run_path}/scratch/target",
         "notes_file": f"{run_path}/notes.txt",
@@ -128,7 +129,7 @@ class App:
         if not run.info.get("dry") and not dry:
             rm = Relmsg(run, self.pipeline.relmsg, enabled=relmsg_on and not run.info.get("no_relmsg"))
         return Engine(run, self.pipeline, self.hosts, self.repo, relmsg=rm, dry=dry, echo=self.echo,
-                      failures=self.failures)
+                      failures=self.failures, runner=RUNNER)
 
     def load_run(self, ref=None):
         return Run.find(self.state_root, ref or getattr(self.args, "run", None))
@@ -144,6 +145,14 @@ class App:
                            a.test, None, a.waive)
         if a.previous:
             scope["proof"]["previous_dir"] = a.previous
+        if getattr(a, "builds", "local") == "hosted":
+            scope["builds"] = {"hosted": True}  # local runs carry no [builds]: their plan is as before
+            if getattr(a, "local_build", None):
+                scope["builds"]["local"] = a.local_build
+            if getattr(a, "local_fallback", False):
+                scope["builds"]["fallback"] = "local"
+        elif getattr(a, "local_build", None) or getattr(a, "local_fallback", False):
+            raise ConfigError("--local-build and --local-fallback go with --builds hosted")
         vac = version_at(self.repo, commit)
         prev = {}
         pubs = retention.published(self.state_root)
@@ -169,12 +178,16 @@ class App:
         warns = validate_scope(scope, self.pipeline, vac, prev.get("version"))
         return commit, scope, prev, warns
 
+    def build_id(self, commit):
+        """WFE_BUILD_ID: the published short commit when the commit is published, else the local one."""
+        return hosted.build_id_for(commit, hosted.conf(self.pipeline)["commit_map"])
+
     def cmd_plan(self, a):
         commit, scope, prev, warns = self.resolve(a)
         path, run_id = Run.next_path(self.state_root, scope["version"])
         src = a.src or os.path.join(self.hosts["path"].get("worktrees", os.path.expanduser("~/wfe-worktrees")),
                                     f"rel-{scope['version']}-{commit[:7]}")
-        steps = build_graph(self.pipeline, scope, context(scope["version"], commit, path, run_id, src, scope, self.hosts, prev))
+        steps = build_graph(self.pipeline, scope, context(scope["version"], commit, path, run_id, src, scope, self.hosts, prev, self.build_id(commit)))
         if a.json:
             return self.out(0, "plan", steps=[s.to_dict() for s in steps], scope=scope, warnings=warns,
                             summary=scope_summary(scope))
@@ -199,13 +212,19 @@ class App:
 
     # ---- start / resume / publish ----
 
+    def run_refusal(self, info):
+        return guards.trust_break_refusal(info) or guards.never_ship_refusal(info, self.repo)
+
     def cmd_start(self, a):
         commit, scope, prev, warns = self.resolve(a)
+        why = self.run_refusal({"commit": commit, "test": scope["test"]})
+        if why:
+            return self.out(EXIT_DENIED, why)
         version = scope["version"]
         path, run_id = Run.next_path(self.state_root, version)
         wt = self.hosts["path"].get("worktrees", os.path.expanduser("~/wfe-worktrees"))
         src = os.path.abspath(a.src) if a.src else os.path.join(wt, f"rel-{version}-{commit[:7]}")
-        steps = build_graph(self.pipeline, scope, context(version, commit, path, run_id, src, scope, self.hosts, prev))
+        steps = build_graph(self.pipeline, scope, context(version, commit, path, run_id, src, scope, self.hosts, prev, self.build_id(commit)))
         g2 = next((s for s in steps if s.base == "source-check"), None)
         if g2 and not a.dry_run and not a.run_source_check and g2.base not in scope["skip"]:
             # Only a candidate whose content already passed the full suite (any source: an earlier
@@ -260,6 +279,9 @@ class App:
             run.save_info()
 
     def drive(self, run, eng, phase, until=None, retry_failed=False):
+        why = self.run_refusal(run.info)
+        if why:
+            return self.out(EXIT_DENIED, why, run)
         if phase == "publish" and not eng.dry:
             # Only the bytes the gate approved are published (tools/rellib/evidence.py).
             from . import evidence
@@ -322,7 +344,7 @@ class App:
         return self.finish(run, eng, code)
 
     def finish(self, run, eng, code):
-        report(run)
+        report(run, self.pipeline.health)
         rows = run.summary_rows()
         waiting = [r for r in rows if r["status"] in ("waiting", "held", "closed")]
         failed = [r for r in rows if r["status"] == "failed"]
@@ -532,6 +554,22 @@ class App:
                                 + (f"; not blocking, failed: {', '.join(warned)}" if warned else ""))
         return code
 
+    def cmd_gate_watch(self, a):
+        """The gate watcher (tools/rellib/gatewatch.py): --foreground runs it here; without, it is
+        started detached, as the gate does when it waits."""
+        from . import gatewatch
+        run = self.load_run()
+        if run.info.get("dry"):
+            return self.out(EXIT_USAGE, "a dry run has no gate to watch", run)
+        if a.foreground:
+            w = gatewatch.Watcher(run, self.pipeline, gatewatch.rel_caller(run, self.pipeline, self.args.hosts),
+                                  every=a.every)
+            code, msg = w.loop()
+            return self.out(code, msg, run)
+        ok, msg = gatewatch.start(run, self.pipeline, self.args.hosts, "gate-watch", every=a.every)
+        return self.out(EXIT_OK if ok else EXIT_USAGE, msg or "not started: REL_GATEWATCH is set", run,
+                        watch=gatewatch.watch_of(run))
+
     # ---- looking ----
 
     def cmd_status(self, a):
@@ -544,6 +582,10 @@ class App:
         print(f"scope: {scope_summary(run.info['scope'])}")
         if run.info.get("tainted"):
             print(f"TAINTED: {run.info['tainted'][-1]['reason']} (never publishable)")
+        from . import gatewatch
+        w = gatewatch.watch_of(run)
+        if w:
+            print(f"gate watcher running: {w.get('unit') or 'pid ' + str(w.get('pid'))}, log {gatewatch.log_path(run)}")
         for r in rows:
             d = f"{r['duration_s']:.0f}s" if r.get("duration_s") is not None else ""
             extra = r.get("note") or r.get("reason") or ""
@@ -697,7 +739,24 @@ class App:
         msg = f"{'would remove' if a.dry_run else 'removed'} {len(res['removed']) if not a.dry_run else len(lines)} run(s); kept: {', '.join(res['kept']) or 'nothing'}"
         return self.out(EXIT_OK, msg, kept=res["kept"], removed=res["removed"] if not a.dry_run else lines)
 
+    def cmd_lanes(self, a):
+        """`stats --lanes`: the lane health table (tools/rellib/health.py)."""
+        lanes = health.lanes_of(os.path.join(self.state_root, "metrics.jsonl"), self.pipeline.health)
+        if a.json:
+            return self.out(EXIT_OK, "lanes", lanes=lanes, health=health.settings(self.pipeline.health))
+        if not lanes:
+            print("no trust lane has run yet")
+            return EXIT_OK
+        print(health.title(self.pipeline.health))
+        t = health.rows(lanes)
+        w = [max(len(r[i]) for r in t) for i in range(len(t[0]))]
+        for r in t:
+            print("  ".join(c.ljust(w[i]) for i, c in enumerate(r)).rstrip())
+        return EXIT_OK
+
     def cmd_stats(self, a):
+        if getattr(a, "lanes", False):
+            return self.cmd_lanes(a)
         path = os.path.join(self.state_root, "metrics.jsonl")
         rows = []
         if os.path.isfile(path):
@@ -730,7 +789,7 @@ class App:
 
     def cmd_report(self, a):
         run = self.load_run()
-        md, html = report(run)
+        md, html = report(run, self.pipeline.health)
         return self.out(EXIT_OK, f"{md}\n{html}", run)
 
     def cmd_runs(self, a):
@@ -747,14 +806,36 @@ class App:
         return EXIT_OK
 
 
+def _local_builds(v):
+    """--local-build: a comma list of hosted platforms, e.g. "linux"."""
+    plats = sorted({p.strip() for p in v.split(",") if p.strip()})
+    if not plats or any(p not in hosted.HOSTED_PLATFORMS for p in plats):
+        raise argparse.ArgumentTypeError(f"one or more of {', '.join(hosted.HOSTED_PLATFORMS)}")
+    return ",".join(plats)
+
+
 def shlex_quote(s):
     import shlex
     return shlex.quote(str(s))
 
 
-def report(run):
-    """summary.md and report.html in the run folder: steps, times, sizes, gates, skips."""
+def tries_cell(r):
+    """The report's tries column: the count, or `flaky (N tries)` for a pass after a failed attempt."""
+    return f"flaky ({r['attempts']} tries)" if r.get("flaky") else str(r["attempts"])
+
+
+def row_note(r):
+    """The report's note column: the note (or skip reason), what the driver was, the known-failure hint."""
+    note = ("DRIVERS CHANGED between attempts; " if r.get("driver_changed") else "") + (r.get("note") or r.get("reason") or "")
+    if r.get("hint"):
+        note += f" — hint: {r['hint']}"
+    return note
+
+
+def report(run, health_conf=None):
+    """summary.md and report.html in the run folder: steps, times, sizes, gates, skips, lane health."""
     rows = run.summary_rows()
+    lanes = health.lanes_of(health.metrics_path(run), health_conf)
     info = run.info
     tot = sum(r["duration_s"] or 0 for r in rows)
     md = [f"# {'TEST ' if info.get('test') else ''}{'DRY RUN ' if info.get('dry') else ''}Epic Wallet {info['version']} — {info['run_id']}",
@@ -770,10 +851,9 @@ def report(run):
     for r in rows:
         d = f"{r['duration_s']:.0f}s" if r.get("duration_s") is not None else ""
         size = f"{r['bytes'] / 1e6:.0f} MB" if r.get("bytes") else ""
-        note = (r.get("note") or r.get("reason") or "").replace("|", "/")
-        if r.get("hint"):
-            note += f" — hint: {r['hint']}"
-        md.append(f"| {r['id']} | {r['status']} | {d} | {r['attempts']} | {size} | {note[:160]} |")
+        note = row_note(r).replace("|", "/")
+        md.append(f"| {r['id']} | {r['status']} | {d} | {tries_cell(r)} | {size} | {note[:160]} |")
+    md += health.markdown(lanes, health_conf)
     text = "\n".join(md) + "\n"
     mdp = os.path.join(run.path, "summary.md")
     with open(mdp, "w", encoding="utf-8") as f:
@@ -782,11 +862,18 @@ def report(run):
     def cell(r):
         d = "" if r.get("duration_s") is None else f"{r['duration_s']:.0f}s"
         size = f"{r['bytes'] / 1e6:.0f} MB" if r.get("bytes") else ""
-        note = (r.get("note") or r.get("reason") or "")[:200]
+        note = row_note(r)[:200]
         return (f"<tr class='{h.escape(r['status'])}'><td>{h.escape(r['id'])}</td><td>{h.escape(r['status'])}</td>"
-                f"<td>{d}</td><td>{r['attempts']}</td><td>{size}</td><td>{h.escape(note)}</td></tr>")
+                f"<td>{d}</td><td>{h.escape(tries_cell(r))}</td><td>{size}</td><td>{h.escape(note)}</td></tr>")
 
     trs = "".join(cell(r) for r in rows)
+    lane_table = ""
+    if lanes:
+        t = health.rows(lanes)
+        lane_table = (f"<h2>{h.escape(health.title(health_conf))}</h2><div class=\"wrap\"><table><tr>"
+                      + "".join(f"<th>{h.escape(c)}</th>" for c in t[0]) + "</tr>"
+                      + "".join("<tr>" + "".join(f"<td>{h.escape(c)}</td>" for c in r) + "</tr>" for r in t[1:])
+                      + "</table></div>")
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{h.escape(info['run_id'])}</title><style>
 :root{{--bg:#111418;--fg:#e6e8eb;--mut:#9aa3ad;--ok:#3fb950;--bad:#f85149;--wait:#d29922;--line:#2a2f36}}
@@ -796,7 +883,7 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid var(-
 .done td:nth-child(2){{color:var(--ok)}}.failed td:nth-child(2){{color:var(--bad)}}.waiting td:nth-child(2),.held td:nth-child(2),.warned td:nth-child(2){{color:var(--wait)}}
 .skipped td:nth-child(2){{color:var(--mut)}}button{{float:right}}.wrap{{overflow-x:auto}}</style></head><body>
 <button onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'':'light'">Light/dark</button>
-<pre>{h.escape(chr(10).join(md[:12]))}</pre><div class="wrap"><table><tr><th>step</th><th>status</th><th>time</th><th>tries</th><th>size</th><th>note</th></tr>{trs}</table></div></body></html>"""
+<pre>{h.escape(chr(10).join(md[:12]))}</pre><div class="wrap"><table><tr><th>step</th><th>status</th><th>time</th><th>tries</th><th>size</th><th>note</th></tr>{trs}</table></div>{lane_table}</body></html>"""
     hp = os.path.join(run.path, "report.html")
     with open(hp, "w", encoding="utf-8") as f:
         f.write(page)
@@ -824,6 +911,14 @@ def parser():
         sp.add_argument("--commit", help="the commit to release (default HEAD of this checkout)")
         sp.add_argument("--src", help="use this clean checkout at the commit instead of a new worktree")
         sp.add_argument("--previous", help="the previous release's folder for G4 (default: the last published run)")
+        sp.add_argument("--builds", choices=("local", "hosted"), default="local",
+                        help="hosted: android, linux and windows build on GitHub runners from the published commit "
+                             "(release/pipeline.toml [hosted]); default local")
+        sp.add_argument("--local-build", type=_local_builds,
+                        help="with --builds hosted: these platforms build on this machine instead, e.g. linux")
+        sp.add_argument("--local-fallback", action="store_true",
+                        help="with --builds hosted: a hosted build that fails runs its local build instead "
+                             "(no second dispatch)")
 
     sp = sub.add_parser("plan", help="the graph for a scope; no side effects")
     scope_args(sp)
@@ -892,7 +987,12 @@ def parser():
     sp.add_argument("--live-dir", help="--test: the folder standing in for the live manifests")
     sp = sub.add_parser("cleanup", help="keep the current and the previous release; remove the rest")
     sp.add_argument("--dry-run", action="store_true")
-    sub.add_parser("stats", help="per-step times and failures across runs")
+    sp = sub.add_parser("gate-watch", help="check the gate until it is decided; publish once approved (started by the gate)")
+    sp.add_argument("--run", help="run id, folder or version (default: the newest run)")
+    sp.add_argument("--every", type=float, help="seconds between checks (default [gate] watch_every, 60)")
+    sp.add_argument("--foreground", action="store_true", help="watch here instead of starting a detached watcher")
+    sp = sub.add_parser("stats", help="per-step times and failures across runs")
+    sp.add_argument("--lanes", action="store_true", help="per trust lane: first-try pass rate, tries a run, recoveries, causes")
     sub.add_parser("runs", help="every run kept")
     return p
 

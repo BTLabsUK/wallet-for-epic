@@ -10,12 +10,17 @@
 #
 # macOS builds are Apple silicon (arm64) only: the built-in node has no Intel build.
 #
-# Usage: tools/build-apple.sh [step...]          default: doctor sources lepic macos dmg ios-sim
+# iOS is only built without Tor (iOS cannot start a bundled tor): ios-sim, ipa and ios-prepare
+# refuse to run unless WFE_TOR=0, and with Tor the other steps leave iOS out (lepic builds the
+# macOS library only, smoke and live skip the Simulator, release and handoff carry the macOS app).
+#
+# Usage: tools/build-apple.sh [step...]   default: doctor sources lepic macos dmg (and ios-sim with WFE_TOR=0)
+#        tools/build-apple.sh all         both variants, one after the other, in one command
 #   doctor    print and check the toolchain (Xcode, SDKs, Simulator runtime, Flutter, Rust)
 #   sources   the LEPIC and lepic-flutter clones in app/third_party at tools/lepic.rev and
 #             tools/lepic-flutter.rev (cloned when missing from LEPIC_REPO / LEPIC_FLUTTER_REPO,
 #             default the public GitHub copies, as tools/lepic.sh does)
-#   lepic     liblepic_ffi.dylib for aarch64-apple-darwin and aarch64-apple-ios(-sim)
+#   lepic     liblepic_ffi.dylib for aarch64-apple-darwin and, with WFE_TOR=0, aarch64-apple-ios(-sim)
 #             into app/third_party/lepic-flutter/native/<target>/ beside a SHA256SUMS
 #   macos     flutter build macos --release (arm64); the node and tor go into the bundle, then it
 #             is signed ad hoc
@@ -29,7 +34,12 @@
 #   live      integration_test/apple_live_test.dart on macOS and on the Simulator, on mainnet: a
 #             new wallet on node.btlabs.uk (then node.epicnet.us, node.epiccash.com), its scan to
 #             the tip, a restore from its phrase, the Epicbox listener connected (needs internet)
-#   all       every step above but live and the release steps
+#   all       alone, no other step: both variants, each in its own run of this script (own WFE_TOR,
+#             own out dir), the one with Tor first: doctor sources lepic macos dmg smoke live; then
+#             WFE_TOR=0: the same and ios-sim. The without-Tor run happens even when the one with
+#             Tor failed; the exit is non-zero if either failed. Ends with both results.txt.
+#             APPLE_OUT, when set, is the parent: its tor/ and notor/ get the variants. Each
+#             variant's results.txt starts empty. WFE_TOR is ignored (all sets it itself).
 # Release steps (tools/apple-release.md), run on the release Mac from a clean checkout:
 #   mac-release  release-check, a check of the signing set-up (Team ID in app/Signing.xcconfig,
 #             its Developer ID Application certificate in the keychain, the notarytool profile),
@@ -43,9 +53,10 @@
 # Backup route steps (signing on Linux, tools/apple-release.md appendix):
 #   release   the build to sign, from a clean checkout: checks (release-check), then sources,
 #             lepic, macos, ipa and handoff
-#   release-check  the tree is clean and at RELEASE_COMMIT (when set), Flutter is exactly the
-#             pinned version, the built-in node is fetched by its pin
-#   handoff   handoff/<name>/: the unsigned .app and iOS Runner.app as tar files, PROVENANCE.txt
+#   release-check  the tree is clean, at version $RELEASE_VERSION and its tag v<version> (or at
+#             RELEASE_COMMIT when set), Flutter is exactly the pinned version, the built-in
+#             node is fetched by its pin
+#   handoff   handoff/<name>/: the unsigned .app and (WFE_TOR=0) iOS Runner.app as tar files, PROVENANCE.txt
 #             (commit, toolchain, pins, the SHA-256 of every file in both apps) and SHA256SUMS
 #   dmg-signed <signed .app tar>   the .dmg of the app the signer signed and notarised (the
 #             signer's SHA256SUMS beside the tar is checked first); Gatekeeper must accept the
@@ -54,8 +65,9 @@
 #             it, as a user's Mac would give it (spctl, stapler, codesign)
 # A failing step leaves a FAIL line in results.txt before the script exits.
 # Env:
-#   APPLE_OUT=<dir>            results (default build-apple/ at the repo root): the .app, .dmg,
-#                              screenshots, logs and results.txt with one PASS/FAIL line per step
+#   APPLE_OUT=<dir>            results (default build-apple/tor, or build-apple/notor with WFE_TOR=0,
+#                              at the repo root): the .app, .dmg, screenshots, logs and results.txt
+#                              with one PASS/FAIL line per step (with `all`: the parent of tor/, notor/)
 #   LEPIC_REPO, LEPIC_FLUTTER_REPO   where `sources` clones from (a git URL or path)
 #   WFE_NODE_BIN_MAC_ARM64     the built-in node's epic binary (epic 4.1 or newer: the app's
 #                              epic-server.toml has no foundation_path, which 4.0 needs), copied to
@@ -70,6 +82,8 @@
 #                              and About says the App Store updates the app. iOS steps only
 #                              (ios-sim, ipa, ios-prepare); unset or web, the builds are as before
 #   SIM_DEVICE=<name or udid>  the Simulator (default: the first available iPhone)
+#   RELEASE_VERSION=<version>  release-check (required): the release, e.g. 26.10.25; the app's
+#                              version must be it, and HEAD its tag v<version> (or RELEASE_COMMIT)
 #   RELEASE_COMMIT=<sha>       release-check: the commit the owner asked for (full or short)
 #   APPLE_TEAM_ID=<id>         the team for mac-release (default: DEVELOPMENT_TEAM in
 #                              app/Signing.xcconfig)
@@ -82,7 +96,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/app"
 lepic="$app/third_party/lepic"
 binding="$app/third_party/lepic-flutter"
-out="${APPLE_OUT:-$root/build-apple}"
+out="${APPLE_OUT:-$root/build-apple/$(if [ "${WFE_TOR:-1}" = 0 ]; then echo notor; else echo tor; fi)}"
 results="$out/results.txt"
 flutter_version=3.47.5
 # Must match MACOSX_DEPLOYMENT_TARGET and IPHONEOS_DEPLOYMENT_TARGET in the Xcode projects, so
@@ -112,6 +126,9 @@ tor_def=""
 if [ "${WFE_TOR:-1}" = 0 ]; then tor_def=--dart-define=WFE_TOR=false; fi
 # The file name mark of the build without Tor, as the other platforms' packages have it.
 variant() { if [ "${WFE_TOR:-1}" = 0 ]; then echo -notor; fi; }
+# iOS is only built without Tor: true when this run builds iOS (WFE_TOR=0).
+ios_built() { [ "${WFE_TOR:-1}" = 0 ]; }
+ios_only_without_tor() { ios_built || die "$1: iOS is only built without Tor: WFE_TOR=0 tools/build-apple.sh $1"; }
 # The dart-define of the App Store build (WFE_DIST=appstore), else empty: pass it as ${dist_def:+"$dist_def"}.
 dist="${WFE_DIST:-web}"
 case "$dist" in web|appstore) ;; *) echo "WFE_DIST=$dist: use web or appstore on Apple" >&2; exit 2 ;; esac
@@ -193,9 +210,10 @@ package_library() {
   echo "packaged $dir/liblepic_ffi.dylib"
 }
 
-# LEPIC for the targets $1 (default: macOS and iOS).
+# LEPIC for the targets $1 (default: macOS, and iOS when it is built: WFE_TOR=0).
 lepic_libs() {
-  local targets="${1:-$darwin_targets $ios_targets}"
+  local targets="${1:-$darwin_targets}"
+  if [ -z "${1:-}" ] && ios_built; then targets="$darwin_targets $ios_targets"; fi
   say "LEPIC for $targets"
   [ -f "$lepic/Cargo.toml" ] || die "no LEPIC clone: run the sources step"
   # rust-toolchain.toml picks LEPIC's Rust; its targets list has the iOS ones, not macOS.
@@ -436,8 +454,9 @@ smoke() {
   else
     result FAIL smoke-macos "simple_test, see smoke-macos.log"; status=1
   fi
-  udid="$(simulator)"
-  if [ -n "$udid" ] && (cd "$app" && flutter test integration_test/simple_test.dart -d "$udid") \
+  if ! ios_built; then
+    result SKIP smoke-ios-sim "iOS is only built without Tor (WFE_TOR=0)"
+  elif udid="$(simulator)" && [ -n "$udid" ] && (cd "$app" && flutter test integration_test/simple_test.dart -d "$udid") \
       > "$out/smoke-ios-sim.log" 2>&1; then
     result PASS smoke-ios-sim simple_test
   else
@@ -486,8 +505,9 @@ live() {
   else
     result FAIL live-macos "see live-macos.log"; status=1
   fi
-  udid="$(simulator)"
-  if [ -n "$udid" ] && (cd "$app" && flutter test integration_test/apple_live_test.dart -d "$udid" --dart-define-from-file=integration_test/live-hosts.json ${tor_def:+"$tor_def"}) \
+  if ! ios_built; then
+    result SKIP live-ios-sim "iOS is only built without Tor (WFE_TOR=0)"
+  elif udid="$(simulator)" && [ -n "$udid" ] && (cd "$app" && flutter test integration_test/apple_live_test.dart -d "$udid" --dart-define-from-file=integration_test/live-hosts.json ${tor_def:+"$tor_def"}) \
       > "$out/live-ios-sim.log" 2>&1; then
     result PASS live-ios-sim "$(grep 'LIVE-CHECK' "$out/live-ios-sim.log" | sed 's/.*LIVE-CHECK //' | tr '\n' ';')"
   else
@@ -522,7 +542,7 @@ pack() {
 # the toolchain is the pinned one, and the built-in node comes from its pin.
 release_check() {
   say release-check
-  local head dirty v
+  local head dirty v tag
   head="$(git -C "$root" rev-parse HEAD)"
   dirty="$(git -C "$root" status --porcelain --untracked-files=normal -- . ':!build-apple')"
   if [ -n "$dirty" ]; then
@@ -532,6 +552,17 @@ release_check() {
   if [ -n "${RELEASE_COMMIT:-}" ]; then
     case "$head" in "$RELEASE_COMMIT"*) ;; *) die "HEAD is $head, not RELEASE_COMMIT $RELEASE_COMMIT" ;; esac
   fi
+  # One release, one commit: main moves on to the next version right after a publish, so the
+  # Mac and iOS builds both come from the release's tag, never from wherever main is now.
+  [ -n "${RELEASE_VERSION:-}" ] || die "set RELEASE_VERSION=<version> (the release's tag without the v)"
+  [ "$(app_version)" = "$RELEASE_VERSION" ] \
+    || die "the checkout is version $(app_version), not RELEASE_VERSION $RELEASE_VERSION: git fetch --tags origin && git checkout --detach v$RELEASE_VERSION"
+  # Without RELEASE_COMMIT (the release runner's hand-offs give its own commit id), HEAD is the tag.
+  if [ -z "${RELEASE_COMMIT:-}" ]; then
+    tag="$(git -C "$root" rev-parse -q --verify "refs/tags/v$RELEASE_VERSION^{commit}")" \
+      || die "no tag v$RELEASE_VERSION here: git fetch --tags origin && git checkout --detach v$RELEASE_VERSION"
+    [ "$head" = "$tag" ] || die "HEAD is $head, not the tag v$RELEASE_VERSION ($tag): git checkout --detach v$RELEASE_VERSION"
+  fi
   v="$(flutter --version 2>/dev/null | sed -n 's/^Flutter \([0-9.]*\).*/\1/p')"
   [ "$v" = "$flutter_version" ] || die "Flutter is $v; release builds use exactly $flutter_version"
   [ "$(uname -m)" = arm64 ] || die "release builds run on an Apple silicon Mac"
@@ -539,7 +570,8 @@ release_check() {
   result PASS release-check "$(git -C "$root" rev-parse --short=9 HEAD) $(app_version) flutter $v"
 }
 
-# What the release was built from and with, and the SHA-256 of every file in both apps.
+# What the release was built from and with, and the SHA-256 of every file in both apps (the
+# macOS app only when $2 is empty: the build with Tor has no iOS app).
 provenance() {
   local mac_app="$1" ios_app="$2" tor_pin
   echo "Epic Cash Apple release build: what it was built from and with"
@@ -567,28 +599,35 @@ provenance() {
   echo
   echo "== files of $desktop_name.app (unsigned)"
   manifest "$mac_app"
-  echo
-  echo "== files of Runner.app (iOS, unsigned)"
-  manifest "$ios_app"
+  if [ -n "$ios_app" ]; then
+    echo
+    echo "== files of Runner.app (iOS, unsigned)"
+    manifest "$ios_app"
+  fi
 }
 
-# The folder that goes to the signer: both unsigned apps as tar.gz, PROVENANCE.txt and SHA256SUMS.
+# The folder that goes to the signer: the unsigned apps as tar.gz (the iOS one only without Tor),
+# PROVENANCE.txt and SHA256SUMS.
 handoff() {
   say handoff
-  local mac_app="$out/$desktop_name.app" ios_app="$app/build/ios/iphoneos/Runner.app"
-  local name dir mac_tar ios_tar
+  local mac_app="$out/$desktop_name.app" ios_app="" name dir mac_tar ios_tar=""
   [ -d "$mac_app" ] || die "no $mac_app: run the macos step"
-  [ -d "$ios_app" ] || die "no $ios_app: run the ipa step"
+  if ios_built; then
+    ios_app="$app/build/ios/iphoneos/Runner.app"
+    [ -d "$ios_app" ] || die "no $ios_app: run the ipa step"
+  fi
   name="EpicCash-$(app_version)$(variant)-$(git -C "$root" rev-parse --short=9 HEAD)"
   dir="$out/handoff/$name"
   rm -rf "$dir"
   mkdir -p "$dir"
   mac_tar="bt-wallet-$(app_version)$(variant)-macos-unsigned.tar.gz"
-  ios_tar="bt-wallet-$(app_version)$(variant)-ios-unsigned.tar.gz"
   pack "$(dirname "$mac_app")" "$(basename "$mac_app")" "$dir/$mac_tar"
-  pack "$(dirname "$ios_app")" Runner.app "$dir/$ios_tar"
+  if [ -n "$ios_app" ]; then
+    ios_tar="bt-wallet-$(app_version)$(variant)-ios-unsigned.tar.gz"
+    pack "$(dirname "$ios_app")" Runner.app "$dir/$ios_tar"
+  fi
   provenance "$mac_app" "$ios_app" > "$dir/PROVENANCE.txt"
-  (cd "$dir" && shasum -a 256 "$mac_tar" "$ios_tar" PROVENANCE.txt > SHA256SUMS)
+  (cd "$dir" && shasum -a 256 "$mac_tar" ${ios_tar:+"$ios_tar"} PROVENANCE.txt > SHA256SUMS)
   cat "$dir/SHA256SUMS"
   result PASS handoff "$dir"
 }
@@ -847,11 +886,39 @@ ios_prepare() {
   result PASS ios-prepare "team $team; now open app/ios/Runner.xcworkspace in Xcode, scheme Runner, Product > Archive"
 }
 
+# `all`: both variants, each in a run of this script of its own, so nothing of the first variant
+# (WFE_TOR, the dart-define, the out dir, the node it fetched) reaches the second. Both runs
+# happen whatever the first did; the exit is non-zero if either failed.
+all_variants() {
+  local parent="${APPLE_OUT:-$root/build-apple}" rc_tor=0 rc_notor=0
+  say "all: with Tor ($parent/tor)"
+  rm -f "$parent/tor/results.txt"
+  env -u WFE_TOR APPLE_OUT="$parent/tor" "$root/tools/build-apple.sh" doctor sources lepic macos dmg smoke live || rc_tor=$?
+  say "all: without Tor ($parent/notor)"
+  rm -f "$parent/notor/results.txt"
+  env WFE_TOR=0 APPLE_OUT="$parent/notor" "$root/tools/build-apple.sh" doctor sources lepic macos dmg ios-sim smoke live || rc_notor=$?
+  say "all: summary"
+  local v
+  for v in tor notor; do
+    echo "-- $v ($parent/$v/results.txt)"
+    cat "$parent/$v/results.txt" 2>/dev/null || echo "(no results.txt)"
+  done
+  echo "with Tor: exit $rc_tor; without Tor: exit $rc_notor"
+  [ "$rc_tor" = 0 ] && [ "$rc_notor" = 0 ]
+}
+if [ $# -ge 1 ] && [ "$1" = all ]; then
+  [ $# -eq 1 ] || die "all runs alone: tools/build-apple.sh all"
+  all_variants && exit 0 || exit 1
+fi
+
 # A step that dies (or fails a command) gets its FAIL line here unless it wrote one itself.
 recorded="" step=""
 trap 'rc=$?; if [ "$rc" != 0 ] && [ -n "$step" ] && [ "$recorded" != "$step" ]; then result FAIL "$step" "exit $rc"; fi' EXIT
 
-[ $# -gt 0 ] || set -- doctor sources lepic macos dmg ios-sim
+if [ $# -eq 0 ]; then
+  set -- doctor sources lepic macos dmg
+  if ios_built; then set -- "$@" ios-sim; fi
+fi
 while [ $# -gt 0 ]; do
   step="$1"
   shift
@@ -862,22 +929,22 @@ while [ $# -gt 0 ]; do
     lepic) lepic_libs ;;
     macos) macos ;;
     dmg) dmg ;;
-    ios-sim) ios_sim ;;
-    ipa) ipa ;;
+    ios-sim) ios_only_without_tor ios-sim; ios_sim ;;
+    ipa) ios_only_without_tor ipa; ipa ;;
     smoke) smoke ;;
     live) live ;;
-    all) doctor; sources; lepic_libs; macos; dmg; ios_sim; ipa; smoke ;;
+    all) die "all runs alone: tools/build-apple.sh all" ;;
     release-check) release_check ;;
     mac-release) release_check; mac_release_ready; doctor; sources; lepic_libs "$darwin_targets"; macos; mac_release_sign ;;
     ios-prepare)
       [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
         || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh ios-prepare"
       release_check; doctor; sources; lepic_libs "$ios_targets"; ios_prepare ;;
-    release) release_check; doctor; sources; lepic_libs; macos; ipa; handoff ;;
+    release) release_check; doctor; sources; lepic_libs; macos; if ios_built; then ipa; fi; handoff ;;
     handoff) handoff ;;
     dmg-signed) [ $# -gt 0 ] || die "dmg-signed needs the signed .app tar.gz"; dmg_signed "$1"; shift ;;
     gatekeeper) [ $# -gt 0 ] || die "gatekeeper needs the final .dmg"; gatekeeper "$1"; shift ;;
-    *) step=""; sed -n '2,74p' "$0" >&2; exit 2 ;;
+    *) step=""; sed -n '2,91p' "$0" >&2; exit 2 ;;
   esac
 done
 echo "results: $results"

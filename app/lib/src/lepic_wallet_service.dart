@@ -1244,6 +1244,7 @@ class LepicWalletService implements WalletService {
     required WalletConfig config,
     String? mnemonic,
     required String password,
+    BigInt? restoreFromHeight,
   }) => _guard(
     () async => _session(
       config,
@@ -1253,6 +1254,7 @@ class LepicWalletService implements WalletService {
         store: await _store(config, creating: true),
         mnemonic: mnemonic,
         password: password,
+        restoreFromHeight: restoreFromHeight,
       ),
     ),
   );
@@ -1351,6 +1353,7 @@ class LepicWalletService implements WalletService {
     required WalletConfig config,
     String? mnemonic,
     required String pin,
+    BigInt? restoreFromHeight,
   }) => _guard(() async {
     final created = await lepic.EpicWallet.createWithPin(
       runtime: _runtime,
@@ -1358,6 +1361,7 @@ class LepicWalletService implements WalletService {
       store: await _store(config, creating: true),
       mnemonic: mnemonic,
       pin: pin,
+      restoreFromHeight: restoreFromHeight,
     );
     return (
       session: await _session(config, created.wallet) as WalletSession,
@@ -3685,21 +3689,15 @@ class _LepicPairing implements PairingApi {
   @override
   Future<PairingInvitePreview> openInvite(String link) => _call(() async {
     final preview = await _w.pairingPreview(link: link.trim());
-    await _refuseOwn(link.trim(), preview);
+    _refuseOwn(preview);
     return _preview(link.trim(), preview);
   });
 
   /// This wallet's own invite, opened here: refused before "Pair with …?", which
-  /// LEPIC would only refuse on the answer. Known by its link while this run made it, else by
-  /// a pending invite of this wallet with the same name and expiry to the second (the link
-  /// carries seconds).
-  Future<void> _refuseOwn(String link, lepic.InvitePreview p) async {
-    if (_inviteLinks.values.contains(link)) throw pairingError(PairingFailure.ownCard);
-    for (final mine in await _w.pairingsPending()) {
-      if (mine.inviter && mine.inviteName == p.claimedName && mine.expiresAtMs.toInt() ~/ 1000 == p.expiresAtMs.toInt() ~/ 1000) {
-        throw pairingError(PairingFailure.ownCard);
-      }
-    }
+  /// LEPIC would only refuse on the answer. LEPIC's preview knows every invite this wallet
+  /// made, standing, waiting or cancelled, also after a restart.
+  void _refuseOwn(lepic.InvitePreview p) {
+    if (p.own) throw pairingError(PairingFailure.ownCard);
   }
 
   @override

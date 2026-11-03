@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Windows desktop app as a core Surface, over the rig agent (agent.ps1) in epicrig's session 0.
 
-Reading: UI Automation's tree of the app's FLUTTERVIEW (roles, names, values, states, rects; the
-Flutter engine gives no ids on Windows, so targets are found by role + label, core/targets.py).
+Reading: UI Automation's tree of the app's FLUTTERVIEW (roles, names, values, states, rects, and
+the AutomationId the engine sets from a Semantics identifier as Node.id; builds before the app's ids
+have none, and core/targets.py falls back to role + label).
 Pressing: MSAA's default action on the node (UIA's own Invoke and SetFocus fail in a session without
 a desktop); a node with none is clicked at the centre of its UIA rect, with a posted mouse message.
 Both paths are logged. Typing: posted WM_CHAR after a click in the field; a secret goes to the rig as
@@ -12,6 +13,7 @@ count). No screenshots: PrintWindow returns one colour in this session, so scree
 Never coordinates a person wrote down and never the order of the tree: a click uses the rect the
 node has in the read just made, and a press re-reads when the node is not where it was.
 """
+import dataclasses
 import os
 import re
 import sys
@@ -159,21 +161,34 @@ class WinSurface:
         self.pressed["click"] = self.pressed.get("click", 0) + 1
         self.log("press by click at the node's centre: %s" % node.brief())
 
+    def _in_view(self, node):
+        """True when the node's centre is inside the app's view: the engine keeps nodes of a scrolled page
+        that lie below the window in the tree (not off screen to UIA), and a click there reaches nothing."""
+        view = next((d.get("rect") for d in self.last if len(d.get("rect") or []) == 4), None)
+        rect = node.ref.get("rect") or []
+        if not view or len(rect) != 4:
+            return True
+        x, y = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+        return view[0] <= x < view[0] + view[2] and view[1] <= y < view[1] + view[3]
+
     def press(self, node):
         # MSAA's default action is a no-op on a check box or switch, and a press the driver sees did nothing
-        # and repeats is clicked instead
+        # and repeats is clicked instead; never a node outside the view, which only its default action reaches
         if node.ref.get("click"):
             return self._click(node)
         key = (node.role, node.name)
         again = self.last_press == (key, int(time.time() // 30))
         self.last_press = (key, int(time.time() // 30))
-        if node.role in ("checkbox", "toggle") or again:
+        seen = self._in_view(node)
+        if seen and (node.role in ("checkbox", "toggle") or again):
             return self._click(node)
         for attempt in range(2):
             r = self._call("ui_at", idx=node.ref["idx"], name=node.ref["name"], what="press")
             if r.get("ok"):
                 self.pressed["msaa"] = self.pressed.get("msaa", 0) + 1
-                if node.role in ("button", "row") and self._unchanged(node):
+                if not seen:
+                    self.log("pressed %s by its default action: it lies outside the view" % node.brief())
+                elif node.role in ("button", "row") and self._unchanged(node):
                     self.log("the default action changed nothing on %s; clicking" % node.brief())
                     self._click(node)
                 return
@@ -198,29 +213,50 @@ class WinSurface:
         time.sleep(0.8)
         return self._signature(self.tree()) == before
 
-    def set_text(self, node, text):
-        """Click into the field, clear what it holds, type. A password field's value is not readable,
-        so it is cleared by a fixed run of backspaces and its text goes to the rig as a file."""
-        self._click(node)
+    def set_text(self, node, text, secret=False):
+        """Click into the field (a field outside the view: its default action, which focuses it), clear
+        what it holds, type. A password field's value is not readable, so it is cleared by a fixed run
+        of backspaces. A secret (a password, a phrase word) or a long text goes to the rig as a file the
+        agent deletes as soon as it has read it: never on the ssh command line, in a command file or in
+        a log, and the field is named without its value."""
+        secret = secret or "password" in node.states
+        shown = dataclasses.replace(node, value=None) if secret else node
+        if self._in_view(node):
+            self._click(shown)
+        else:
+            r = self._call("ui_at", idx=node.ref["idx"], name=node.ref["name"], what="press")
+            if not r.get("ok"):
+                raise HarnessFault("ui", "could not reach %s outside the view: %s" % (shown.brief(), (r.get("error") or "")[:120]))
+            self.log("focused %s by its default action: it lies outside the view" % shown.brief())
         time.sleep(0.3)
-        secret = "password" in node.states
-        n = ERASE_SECRET if secret else len(node.value or "")
+        n = ERASE_SECRET if "password" in node.states else len(node.value or "")
         if n:
             self._call("erase", timeout=60 + n, n=n)
         if secret or len(text) > 200:
-            fd, path = tempfile.mkstemp(dir=self.secret_dir, prefix="typed-")
-            try:
-                os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "w") as f:
-                    f.write(text)
-                remote = self.rig.put_secret(path, "typed")
-            finally:
-                os.unlink(path)
-            r = self._call("type", timeout=60 + len(text), file=remote)
+            r = self._type_file(text)
         else:
             r = self._call("type", timeout=60 + len(text), text=text)
         if not r.get("ok"):
-            raise HarnessFault("ui", "typing into %s failed: %s" % (node.brief(), (r.get("error") or "")[:120]))
+            raise HarnessFault("ui", "typing into %s failed: %s" % (shown.brief(), (r.get("error") or "")[:120]))
+
+    def _type_file(self, text):
+        """The text typed from a file in the run's secret folder, removed on the rig right after: by the
+        agent once read (drop), else here by its exact path."""
+        fd, path = tempfile.mkstemp(dir=self.secret_dir, prefix="typed-")
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(text)
+            remote = self.rig.put_secret(path, "typed")
+        finally:
+            os.unlink(path)
+        r = {}
+        try:
+            r = self._call("type", timeout=60 + len(text), file=remote, drop=True)
+        finally:
+            if not r.get("dropped"):
+                self.rig.pwsh("Remove-Item -LiteralPath '%s' -Force -ErrorAction SilentlyContinue" % remote, check=False)
+        return r
 
     def key(self, name):
         vk = VK.get(name)

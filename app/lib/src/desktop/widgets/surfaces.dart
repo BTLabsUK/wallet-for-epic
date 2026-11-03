@@ -11,6 +11,8 @@ import '../../address_format.dart' show AddressPart, AddressTone, addressLines, 
 import '../desk_l10n.dart';
 import '../../balanced_text.dart';
 import '../../log.dart' show logWarn;
+import '../../trust_ids.dart' show TrustId;
+import '../../ui/info_action.dart';
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../../ui/badge.dart';
@@ -524,7 +526,7 @@ TextSpan _cut(String a, int head, int tail, TextStyle st, DeskColors c, bool mar
 
 /// An address to read and copy: the first and last six characters in the accent.
 class EAddress extends StatelessWidget {
-  const EAddress(this.address, {super.key, this.large = false, this.onCopied, this.copyLabel, this.copy = true, this.extra});
+  const EAddress(this.address, {super.key, this.large = false, this.onCopied, this.copyLabel, this.copy = true, this.extra, this.semanticsId});
 
   final String address;
   final bool large;
@@ -540,6 +542,9 @@ class EAddress extends StatelessWidget {
 
   /// A small control before the copy icon (Receive's QR button).
   final Widget? extra;
+
+  /// The address's id for the drivers ([TrustId]), on the address and not on Copy.
+  final String? semanticsId;
 
   @override
   Widget build(BuildContext context) {
@@ -653,7 +658,7 @@ class EAddress extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: text),
+          Expanded(child: TrustId(semanticsId, child: text)),
           if (extra != null) ...[SizedBox(width: Sp.x2), extra!],
           if (copy) ...[SizedBox(width: Sp.x2), ECopyButton(text: address, label: copyLabel ?? context.l10n.commonCopy, onCopied: onCopied)],
         ],
@@ -1400,7 +1405,7 @@ class _RenderWrapRow extends RenderBox
 /// [title] the popover shows [icon] and the title on its first line, as the phone's info sheet
 /// does; without one, the text alone.
 class EInfoHint extends StatefulWidget {
-  const EInfoHint(this.text, {super.key, this.title, this.icon, this.label, this.glyph = EIcons.info, this.size, this.onHelp, this.onOpen});
+  const EInfoHint(this.text, {super.key, this.title, this.icon, this.label, this.glyph = EIcons.info, this.size, this.onHelp, this.onOpen, this.action});
 
   final String text;
 
@@ -1410,6 +1415,9 @@ class EInfoHint extends StatefulWidget {
   /// Opens a richer explanation in place of the popover (the network-modes dialog) and
   /// completes when it closes; [text] stays what a screen reader hears.
   final Future<void> Function()? onOpen;
+
+  /// A choice the popover holds, as a button under the text ([EInfoPopover.action]).
+  final InfoAction? action;
 
   /// The popover's first line (the row's name), with [icon] before it.
   final String? title;
@@ -1454,7 +1462,7 @@ class EInfoHintState extends State<EInfoHint> {
     if (widget.onOpen case final open?) {
       await open();
     } else {
-      await showEInfoPopover(context, anchor: anchor, text: widget.text, title: widget.title, icon: widget.icon, help: widget.onHelp);
+      await showEInfoPopover(context, anchor: anchor, text: widget.text, title: widget.title, icon: widget.icon, help: widget.onHelp, action: widget.action);
     }
     if (!mounted) return;
     setState(() => _open = false);

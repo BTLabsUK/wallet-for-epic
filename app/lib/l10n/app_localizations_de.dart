@@ -1829,12 +1829,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Alle Wörter (12, 15, 18, 21 oder 24), durch Leerzeichen getrennt.';
 
   @override
-  String get restoreStartHeading => 'Beginn des Scans';
-
-  @override
-  String get restoreStartByDate => 'Datum';
-
-  @override
   String get restoreStartByMonth => 'Monat';
 
   @override
@@ -1846,10 +1840,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get restoreStartHeightHelper =>
       'Ab diesem Block scannen. Leer lassen, um die gesamte Blockchain zu scannen.';
-
-  @override
-  String get restoreStartHeightInvalid =>
-      'Der Startblock muss eine ganze Zahl sein.';
 
   @override
   String get restoreBackToPhrase => 'Zurück zur Phrase';
@@ -1875,20 +1865,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get restoreWholeChain => 'Stattdessen die gesamte Blockchain scannen';
-
-  @override
   String get restorePickMonth => 'Erstellungsmonat der Wallet wählen';
 
   @override
   String get restorePickMonthShort => 'Monat wählen';
-
-  @override
-  String get restorePickMonthFirst => 'Wählen Sie zuerst einen Monat.';
-
-  @override
-  String get restoreMonthHint =>
-      'Optional. Bei Unsicherheit einen früheren Monat wählen: Ein späterer kann Guthaben übersehen.';
 
   @override
   String restoreMonthStart(String height) {
@@ -1917,7 +1897,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get restoreUnfinishedRunning =>
-      'Das Guthaben dieser Wallet wird ab Block 0 gesucht. Empfangen und Senden sind möglich, sobald dies abgeschlossen ist.';
+      'Das Guthaben dieser Wallet wird gesucht. Empfangen und Senden sind möglich, sobald dies abgeschlossen ist.';
 
   @override
   String get restoreUnfinishedOffline =>
@@ -2942,32 +2922,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsRescanBody =>
-      'Prüft die Blockchain erneut auf das Guthaben dieser Wallet. Ein früherer Startpunkt findet mehr, dauert aber länger.';
-
-  @override
-  String get settingsRescanFromDate => 'Ab einem Datum';
-
-  @override
-  String get settingsRescanFromMonth => 'Ab einem Monat';
-
-  @override
-  String get settingsRescanFromHeight => 'Ab einer Blockhöhe';
-
-  @override
-  String get settingsRescanWholeChain => 'Gesamte Blockchain';
-
-  @override
-  String get settingsRescanPickDate => 'Datum wählen';
-
-  @override
-  String get settingsRescanPickDateFirst => 'Wählen Sie zuerst ein Datum.';
-
-  @override
-  String get settingsRescanStartHeight => 'Startblock';
-
-  @override
-  String get settingsRescanHeightInvalid =>
-      'Geben Sie eine Blockhöhe von 1 oder höher ein.';
+      'Prüft die Blockchain erneut auf das Guthaben dieser Wallet.';
 
   @override
   String get settingsRescanButton => 'Neu prüfen';
@@ -12966,12 +12921,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get restoreStartFromLink => 'Ab einem Datum oder einer Höhe starten';
 
   @override
-  String get restoreStartFromMonthLink =>
-      'Ab einem Monat oder einer Höhe starten';
+  String restoreScanningFrom(String month) {
+    return 'Scan ab $month';
+  }
 
   @override
-  String get settingsRescanBodyPlain =>
-      'Die Wallet sucht ab dem ersten Block erneut nach ihrem Guthaben.';
+  String get restoreScanningFromStart => 'Scan ab dem Anfang';
+
+  @override
+  String get restoreScanFromStart => 'Ab dem Anfang scannen';
+
+  @override
+  String restoreScanningFromBlock(String height) {
+    return 'Scan ab Block $height';
+  }
+
+  @override
+  String get scanStartChange => 'Start ändern';
+
+  @override
+  String get scanStartInfoTitle => 'Scan-Start';
+
+  @override
+  String get scanStartInfo =>
+      'Gefunden werden nur Coins ab diesem Punkt. Ein früherer Start findet ältere Coins und dauert länger.';
 
   @override
   String get slNodeField => 'Node-Adresse';
@@ -13095,23 +13068,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskSlHelpChoose =>
       'Wählen Sie einen aus oder tippen Sie, um die Liste zu filtern oder einen Server hinzuzufügen.';
-
-  @override
-  String get deskOnbRestoreFromHide => 'Gesamte Blockchain prüfen';
-
-  @override
-  String get deskOnbRestoreFromLabel => 'Ab Block starten';
-
-  @override
-  String get deskOnbRestoreFromHint => 'Blockhöhe';
-
-  @override
-  String get deskOnbRestoreFromHelp =>
-      'Nur, wenn die erste Zahlung der Wallet nach diesem Block kam. Leer lassen, um die gesamte Blockchain zu prüfen.';
-
-  @override
-  String get deskOnbRestoreFromInvalid =>
-      'Nur Ziffern verwenden oder leer lassen.';
 
   @override
   String get deskNetWaitingTorReason =>
@@ -15566,7 +15522,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskOvRestoreRunning =>
-      'Das Guthaben dieser Wallet wird ab dem ersten Block auf der Blockchain gesucht. Empfangene EPIC erscheinen, sobald sie gefunden werden; Empfangen und Senden sind möglich, sobald der Scan abgeschlossen ist.';
+      'Das Guthaben dieser Wallet wird auf der Blockchain gesucht. Empfangene EPIC erscheinen, sobald sie gefunden werden; Empfangen und Senden sind möglich, sobald der Scan abgeschlossen ist.';
 
   @override
   String deskOvRestoreAfterHeight(String height) {
@@ -15586,24 +15542,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetRescanRestoreRunning =>
-      'Der Scan der Wiederherstellung läuft: Die Blockchain wird ab dem ersten Block gelesen. Guthaben neu prüfen ist verfügbar, sobald er abgeschlossen ist.';
+      'Der Scan der Wiederherstellung läuft. Guthaben neu prüfen ist verfügbar, sobald er abgeschlossen ist.';
 
   @override
   String get deskSetRescanStartHeading => 'Wo beginnen';
-
-  @override
-  String get deskSetRescanFromHeight => 'Ab einer Blockhöhe';
-
-  @override
-  String get deskSetRescanHeightInvalid =>
-      'Geben Sie eine Blockhöhe von 1 oder mehr ein.';
-
-  @override
-  String get deskSetRescanWholeChain => 'Gesamte Blockchain';
-
-  @override
-  String get deskSetRescanWholeChainHint =>
-      'Ab dem ersten Block. Findet alles und dauert lange. Schließt auch eine nicht abgeschlossene Wiederherstellung ab.';
 
   @override
   String get deskOnbForgotLink => 'Passwort vergessen?';
@@ -19513,18 +19455,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskSetSynRecheckFrom => 'start, datum, höhe, block';
 
   @override
-  String get deskSetRowRecheckMonth => 'Monat';
-
-  @override
-  String get deskSetSynRecheckMonth => 'monat, datum, kalender, erstellt, wann';
-
-  @override
-  String get deskSetRowRecheckHeight => 'Startblock';
-
-  @override
-  String get deskSetSynRecheckHeight => 'höhe, block';
-
-  @override
   String get deskSetRowRecheckDropHint =>
       'Bricht auch unbestätigte Transaktionen ab. Eine Zahlung unterwegs kann dann scheitern.';
 
@@ -20045,9 +19975,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskSetSearchKeyEsc => 'Esc';
-
-  @override
-  String get deskSetRescanByWholeChain => 'Ganze Kette';
 
   @override
   String get deskTorPayOff => 'Aus';

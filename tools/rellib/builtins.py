@@ -11,12 +11,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import tomllib
 import urllib.request
 
+from . import health, hosted
 from .config import PLATFORMS, scope_summary
-from .run import now_iso, read_json, write_json
+from .run import Run, now_iso, read_json, write_json
 
 
 def run(engine, step, log):
@@ -28,6 +30,7 @@ def run(engine, step, log):
         "scratch_downloads": scratch_downloads, "scratch_page": scratch_page, "scratch_source": scratch_source,
         "scratch_manifests": scratch_manifests, "scratch_prune": scratch_prune, "scratch_noop": scratch_noop,
         "rollback-gate": publish_gate, "rollback-resign": _resign, "sign-android": _sign_android,
+        "hosted-dispatch": hosted_dispatch,
     }.get(name)
     if fn is None:
         return {"status": "failed", "note": f"no builtin {name!r}"}
@@ -36,6 +39,30 @@ def run(engine, step, log):
             f.write(" ".join(str(x) for x in a) + "\n")
             f.flush()
         return fn(engine, step, say)
+
+
+def hosted_dispatch(engine, step, say):
+    return hosted.dispatch(engine, step, say)
+
+
+def built_by(engine, s):
+    """Who built a release file: {stage}/built_by.json of a hosted build (of the run it was reused
+    from, when reused), else a local build."""
+    st = engine.run.status(s.id)
+    src = st.get("reused_from") or {}
+    out = {"via": "local"}
+    try:
+        stage = engine.run.step_dir(s.id)
+        if src.get("kind") == "run":
+            stage = Run.find(os.path.dirname(os.path.dirname(engine.run.path)), src["label"]).step_dir(s.id)
+        got = read_json(os.path.join(stage, "out", "built_by.json"))
+        if isinstance(got, dict) and got.get("via"):
+            out = got
+    except Exception:
+        pass
+    if src:
+        out = dict(out, reused_from=src.get("label"))
+    return out
 
 
 def _resign(engine, step, say):
@@ -135,6 +162,95 @@ def resolve_previous(engine):
         p = by_hand[-1]
         return {"dir": os.path.expanduser(p["dir"]), "version": p["version"], "ref": p.get("tag", f"v{p['version']}")}
     return {}
+
+
+# What each G4 lane installs first, per platform: (folders under the previous release, file names). The
+# drivers look the same way (trust-android.sh apk_in, linux_platform.appimage, windows_platform.setup_exe);
+# checked here so a missing input fails G1, not a lane after signing (26.10.26 run-4).
+PREVIOUS_INPUTS = {
+    "android": (("extra/emulator", "dir/emulator"), r"(?:bt-wallet-{v}{sfx}-android|epic-cash-mobile-{v}{sfx})-x86_64\.apk"),
+    "linux": (("dir",), r"(?:bt-wallet-{v}{sfx}-linux|EpicCashDesktop-{v}{sfx})-x86_64\.AppImage"),
+    "windows": (("dir",), r"(?:bt-wallet|epic-cash-desktop)-{v}{sfx}-windows-x64-setup\.exe"),
+}
+
+
+def previous_input(prev, platform, variant):
+    """The previous release's file a G4 lane starts from, or None; -> (path or None, folders looked in)."""
+    where, pattern = PREVIOUS_INPUTS[platform]
+    rx = re.compile("^" + pattern.format(v=re.escape(prev.get("version", "")), sfx="-notor" if variant == "notor" else "") + "$")
+    looked = []
+    for w in where:
+        base, _, sub = w.partition("/")
+        if not prev.get(base):
+            continue
+        d = os.path.join(os.path.expanduser(prev[base]), sub)
+        looked.append(d)
+        hits = sorted(f for f in os.listdir(d) if rx.match(f)) if os.path.isdir(d) else []
+        if hits:
+            return os.path.join(d, hits[0]), looked
+    return None, looked
+
+
+def android_avd_module():
+    spec = importlib.util.spec_from_file_location("trust_avd", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                            "drivers", "android", "avd.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def trust_lanes(engine):
+    """[(platform, variant)] of every G4 lane in scope: platform with a driver, not waived; proof variant."""
+    from .graph import variants_for
+    s, pipe = engine.info["scope"], engine.pipeline
+    drivers = pipe.proof.get("drivers", {})
+    variants = variants_for({"for_each": "proof_variant"}, s, pipe)
+    return [(plat, v) for plat in PLATFORMS if s["platforms"].get(plat) and plat not in s["proof"]["waive"] and plat in drivers
+            for v in variants]
+
+
+def lane_inputs(engine, prev, ok, bad):
+    """Every G4 lane in scope: the previous release's file it installs, and for Android the emulator AVD
+    it boots."""
+    for plat, v in trust_lanes(engine):
+        if plat in PREVIOUS_INPUTS:
+            f, looked = previous_input(prev, plat, v)
+            if f:
+                ok(f"G4 {plat} {v}: previous {os.path.basename(f)}")
+            else:
+                bad(f"G4 {plat} {v}: no previous {prev.get('version')} file for the lane in {' or '.join(looked) or 'no folder'}")
+            if plat == "android":
+                avd = android_avd_module()
+                name = os.environ.get("REL_ANDROID_AVD") or avd.avd_name(v)
+                err = avd.avd_problem(name)
+                (ok if not err else bad)(f"G4 android {v}: emulator AVD {name}" + (f": {err}" if err else ""))
+
+
+def lane_seed_module():
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drivers")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    from core import lane_seed
+    return lane_seed
+
+
+def lane_seeds(engine, ok, bad, say, p_spendable=None):
+    """The permanent wallet of every G4 lane in scope (drivers/core/lane_seed.py): its seed present, private,
+    valid, distinct and free, and P's spendable (EPIC text; None: not read) covering what the lanes take
+    from it. A missing or shared seed fails; a balance not known warns. -> the warnings."""
+    ls = lane_seed_module()
+    lanes = [ls.lane_name(p, v) for p, v in trust_lanes(engine) if ls.lane_name(p, v) in ls.LANES]
+    fv = engine.pipeline.proof.get("funds_variant", "tor")
+    warns = []
+    for level, line in ls.doctor(lanes, p_spendable, [x for x in lanes if x.endswith("-" + fv)]):
+        if level == "FAIL":
+            bad(line)
+        elif level == "warn":
+            warns.append(line)
+            say("warn", line)
+        else:
+            ok(line)
+    return warns
 
 
 def windows_rig_module():
@@ -310,6 +426,8 @@ def preflight(engine, step, say):
         else:
             ok(f"previous release {prev['version']} at {prev['dir']}")
             info["previous"] = prev
+            lane_inputs(engine, prev, ok, bad)
+        p_spendable = None
         if not engine.dry:
             # G4 pays from P side by side (the shared P service): at least p_outputs.LOW free outputs.
             from . import p_outputs
@@ -322,6 +440,14 @@ def preflight(engine, step, say):
                 except (subprocess.TimeoutExpired, OSError):
                     good, note = False, f"the shared P service did not answer in {p.timeout} s"
                 (ok if good else bad)(note)
+                try:
+                    r = p.client.call("info", timeout=300)
+                    p_spendable = r.get("spendable") if r.get("ok") else None
+                except (OSError, ValueError):
+                    p_spendable = None
+        warns += lane_seeds(engine, ok, bad, say, p_spendable)
+    if hosted.is_hosted(s):
+        hosted.preflight_checks(engine, ok, bad)  # published, main's tip, buildcheck, the dispatch cap
     nodes, boxes = pipe.defaults.get("nodes", []), pipe.defaults.get("epicboxes", [])
     node, tried = pick(nodes, health_node, os.environ.get("REL_NODE"))
     (ok if node else bad)(f"node for tests: {node or 'none healthy'} (tried {', '.join(tried)})")
@@ -462,7 +588,8 @@ def artefacts(engine, step, say):
             if "name='uk.btlabs.btwallet'" not in head:
                 problems.append(f"{name}: package is not uk.btlabs.btwallet")
         meta[name] = {"bytes": size, "sha256": run.status(s.id)["outputs"].get(name, {}).get("sha256") if s else None,
-                      "step": s.id if s else None, "host": s.host if s else None}
+                      "step": s.id if s else None, "host": s.host if s else None,
+                      "built_by": built_by(engine, s) if s else None}
     if "android" in [p for p in PLATFORMS if info["scope"]["platforms"].get(p)]:
         for s in run.steps:
             if s.base == "build-android":
@@ -492,6 +619,8 @@ def artefacts(engine, step, say):
         "version": version, "version_code": want_code, "commit": info["commit"], "run_id": info["run_id"],
         "created": now_iso(), "pins": info.get("pins", {}), "scope": scope_summary(info["scope"]),
         "toolchain": toolchain(engine.repo), "files": meta, "test": bool(info.get("test")),
+        "published_commit": (info.get("published") or {}).get("commit"),
+        "published_pins": {k: (info.get("published") or {}).get(k) for k in ("lepic", "lepic_flutter")},
     }
     write_json(os.path.join(run.files, "provenance.json"), prov)
     listed = {name: meta[name]["sha256"] for name in present}
@@ -661,12 +790,20 @@ def trust_manifest(engine, step, say):
 
 
 def kept_files(run):
-    """{file name: sha256} of the desktop entries this run's manifests keep from the live one."""
+    """{file name: sha256} of the live files this run keeps: the desktop entries its manifests
+    keep (desktop-keep.json) and every platform it has no file for (live-keep.sums)."""
+    out = {}
     kp = os.path.join(run.path, "manifests", "desktop-keep.json")
-    if not os.path.isfile(kp):
-        return {}
-    return {e["url"].rsplit("/", 1)[-1]: e.get("sha256") for e in walk_objects(json.load(open(kp)))
-            if isinstance(e.get("url"), str)}
+    if os.path.isfile(kp):
+        out.update({e["url"].rsplit("/", 1)[-1]: e.get("sha256") for e in walk_objects(json.load(open(kp)))
+                    if isinstance(e.get("url"), str)})
+    lp = os.path.join(run.path, "manifests", "live-keep.sums")
+    if os.path.isfile(lp):
+        for line in open(lp, encoding="utf-8"):
+            sha, _, name = line.rstrip("\n").partition("  ")
+            if name:
+                out[name] = sha
+    return out
 
 
 def walk_objects(o):
@@ -699,8 +836,12 @@ def proof_table(engine):
         sts = [(x, run.status(x.id)) for x in ts]
         if all(st["status"] == "done" and (st.get("proven") or st.get("dry")) for _, st in sts):
             dry = any(st.get("dry") for _, st in sts)
+            # What a reader must see first: a pass that took more than one try, drivers edited between tries.
+            flags = [f"{x.variant} passed on try {st.get('attempts')} (flaky)" for x, st in sts if st.get("flaky")]
+            flags += [f"{x.variant}: DRIVERS CHANGED between attempts" for x, st in sts if st.get("driver_changed")]
             out[p] = ("dry" if dry else "proven",
-                      ("dry run only" if dry else "proven: ") + "; ".join(f"{x.variant}: {st.get('note', '')}" for x, st in sts))
+                      ("; ".join(flags) + " · " if flags else "")
+                      + ("dry run only" if dry else "proven: ") + "; ".join(f"{x.variant}: {st.get('note', '')}" for x, st in sts))
         else:
             out[p] = ("not proven", "; ".join(f"{x.id} {st['status']}" + (f" ({st.get('note')})" if st.get("note") else "")
                                              for x, st in sts))
@@ -784,6 +925,9 @@ def gate_summary(engine):
     lines.append("Update trust (G4):")
     for p, (state, text) in proof_table(engine).items():
         lines.append(f"- {p}: {text}"[:300])
+    srv = server_log_lines(engine)
+    at_srv = len(lines)
+    lines.extend(srv)
     at_screens = len(lines)
     lines.extend(screens_lines(run))
     prev = info.get("previous", {})
@@ -792,19 +936,59 @@ def gate_summary(engine):
     skips = [x for x in run.steps if run.status(x.id)["status"] == "skipped"]
     if skips:
         lines.append("Skipped (not done, not passed): " + "; ".join(f"{x.id} ({run.status(x.id).get('reason', '')})" for x in skips))
+    weak = [h for h in health.lanes_of(health.metrics_path(run), engine.pipeline.health) if h["weak"]]
+    at_weak = len(lines)
+    if weak:
+        lines.append("Weak trust lanes (they still gate):")
+        lines.extend(health.weak_line(h) for h in weak)
+    approve = len(lines)
     lines.append("Approve = tag, then publish in this order: downloads → page → source → manifests last.")
     after = [x.id for x in run.steps if x.base in ("screens-publish", "announce", "store-play", "store-play-promote")]
     if after:
         lines.append("Then, after the read-back: " + ", ".join(after) + " (the gallery and announce never hold the release).")
     text = "\n".join(lines)
     if len(text) > 2900:
-        # Too long for the message: the screens part shrinks to its first line and the report link,
-        # so the approve line is never cut off.
+        # Too long for the message: the server-log quotes shrink to their count lines, the weak lanes to
+        # one line, then the screens part to its first line and the report link, so the approve line is
+        # never cut off.
+        if srv:
+            short = [x for x in srv if not x.startswith("    ")]
+            lines[at_srv:at_srv + len(srv)] = short
+            shift = len(srv) - len(short)
+            at_screens, at_weak, approve = at_screens - shift, at_weak - shift, approve - shift
+        if weak:
+            lines[at_weak:approve] = ["Weak trust lanes (they still gate): " + ", ".join(h["lane"] for h in weak)
+                                      + " (tools/rel stats --lanes)"]
+            approve = at_weak + 1
         sl = screens_lines(run)
         if len(sl) > 3:
             lines[at_screens:at_screens + len(sl)] = [sl[0], sl[1], sl[-1]]
+            approve -= len(sl) - 3
         text = "\n".join(lines)
+    if len(text) > 2900:
+        # Still too long: the lines before the Approve line give way, never the lines from it on.
+        tail = "\n".join(lines[approve:])
+        text = "\n".join(lines[:approve])[:max(0, 2900 - len(tail) - 1)] + "\n" + tail
     return text[:2900]
+
+
+def server_log_lines(engine):
+    """For each G4 lane that failed an attempt in this run (flaky, failed, skipped or warned): the
+    server-side lines its last failure left (out/server-logs.json, tools/rellib/serverlogs.py)."""
+    from . import serverlogs
+    run, out = engine.run, []
+    for x in run.steps:
+        if not serverlogs.is_lane_step(x):
+            continue
+        st = run.status(x.id)
+        if not (st.get("attempt_causes") or st["status"] != "done" or st.get("warned")):
+            continue
+        sm = read_json(os.path.join(run.step_dir(x.id), "out", "server-logs.json"))
+        if isinstance(sm, dict):
+            out.append(f"- {x.id} at its failure, {'–'.join(sm.get('window') or [])} UTC:")
+            out.extend("    " + q.strip() if q.startswith("  ") else "  " + q
+                       for q in serverlogs.quote_lines(sm, width=200))
+    return ["Server logs for lanes that failed a try:"] + out if out else []
 
 
 def screens_lines(run):
@@ -873,7 +1057,11 @@ def publish_gate(engine, step, say):
     if state == "approved":
         return {"status": "done", "note": f"approved by {out.get('decided_by') or '?'} via {out.get('via') or '?'} at {out.get('at') or '?'}"}
     if state == "pending":
-        return {"status": "waiting", "note": f"waiting for approval (gate {g['gate_id']}); tools/rel gate to check again"}
+        # A detached watcher checks from now on and publishes once approved (tools/rellib/gatewatch.py).
+        from . import gatewatch
+        _, watch = gatewatch.start(engine.run, engine.pipeline, engine.hosts.get("file"), step.id)
+        return {"status": "waiting", "note": f"waiting for approval (gate {g['gate_id']}); tools/rel gate to check again"
+                + (f"; {watch}" if watch else "")}
     if state == "held":
         return {"status": "held", "note": f"held by {out.get('decided_by') or 'the owner'}" + (f": {out.get('note')}" if out.get("note") else "")}
     return {"status": "closed", "note": "gate status unreadable (relmsg error): not approved (fail closed)"}
@@ -1009,14 +1197,23 @@ def scratch_manifests(engine, step, say):
     return {"status": "done", "note": f"scratch: both manifests in {tgt}"}
 
 
+def releases_keep(repo, version, names):
+    """tools/releases/build.py keep: per platform and variant the newest version's files."""
+    spec = importlib.util.spec_from_file_location("releases_build", os.path.join(repo, "tools/releases/build.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.keep(version, names)
+
+
 def scratch_prune(engine, step, say):
     d = os.path.join(scratch_dir(engine), "downloads")
     arch = os.path.join(scratch_dir(engine), "archive")
     v = engine.info["version"]
     moved = []
-    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        if (n not in ("SHA256SUMS", "SHA256SUMS.sig", "provenance.json", SBOM) and f"-{v}-" not in n
-                and n not in kept_files(engine.run)):
+    names = sorted(os.listdir(d)) if os.path.isdir(d) else []
+    keep = releases_keep(engine.repo, v, names) | set(kept_files(engine.run))
+    for n in names:
+        if n not in ("SHA256SUMS", "SHA256SUMS.sig", "provenance.json", SBOM) and n not in keep:
             os.makedirs(arch, exist_ok=True)
             shutil.move(os.path.join(d, n), os.path.join(arch, n))
             moved.append(n)

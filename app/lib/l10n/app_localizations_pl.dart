@@ -1864,12 +1864,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Wszystkie słowa (12, 15, 18, 21 lub 24) oddzielone spacjami.';
 
   @override
-  String get restoreStartHeading => 'Początek skanowania';
-
-  @override
-  String get restoreStartByDate => 'Data';
-
-  @override
   String get restoreStartByMonth => 'Miesiąc';
 
   @override
@@ -1881,10 +1875,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get restoreStartHeightHelper =>
       'Skanuj od tego bloku. Zostaw puste, aby przeskanować cały łańcuch.';
-
-  @override
-  String get restoreStartHeightInvalid =>
-      'Wysokość początkowa musi być liczbą całkowitą.';
 
   @override
   String get restoreBackToPhrase => 'Wróć do frazy';
@@ -1910,20 +1900,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get restoreWholeChain => 'Skanuj cały łańcuch';
-
-  @override
   String get restorePickMonth => 'Wybierz miesiąc utworzenia portfela';
 
   @override
   String get restorePickMonthShort => 'Wybierz miesiąc';
-
-  @override
-  String get restorePickMonthFirst => 'Najpierw wybierz miesiąc.';
-
-  @override
-  String get restoreMonthHint =>
-      'Opcjonalnie. W razie wątpliwości wybierz wcześniejszy miesiąc: późniejszy może pominąć część środków.';
 
   @override
   String restoreMonthStart(String height) {
@@ -1952,7 +1932,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get restoreUnfinishedRunning =>
-      'Wyszukiwanie środków tego portfela od bloku 0. Odbieranie i wysyłanie będą dostępne, gdy to się zakończy.';
+      'Wyszukiwanie środków tego portfela. Odbieranie i wysyłanie będą dostępne, gdy to się zakończy.';
 
   @override
   String get restoreUnfinishedOffline =>
@@ -2999,32 +2979,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsRescanBody =>
-      'Ponownie sprawdza łańcuch pod kątem środków tego portfela. Wcześniejszy początek znajdzie więcej, ale potrwa dłużej.';
-
-  @override
-  String get settingsRescanFromDate => 'Od daty';
-
-  @override
-  String get settingsRescanFromMonth => 'Od miesiąca';
-
-  @override
-  String get settingsRescanFromHeight => 'Od wysokości bloku';
-
-  @override
-  String get settingsRescanWholeChain => 'Cały łańcuch';
-
-  @override
-  String get settingsRescanPickDate => 'Wybierz datę';
-
-  @override
-  String get settingsRescanPickDateFirst => 'Najpierw wybierz datę.';
-
-  @override
-  String get settingsRescanStartHeight => 'Wysokość początkowa';
-
-  @override
-  String get settingsRescanHeightInvalid =>
-      'Wpisz wysokość bloku równą 1 lub większą.';
+      'Ponownie sprawdza łańcuch pod kątem środków tego portfela.';
 
   @override
   String get settingsRescanButton => 'Sprawdź';
@@ -13326,11 +13281,30 @@ class AppLocalizationsPl extends AppLocalizations {
   String get restoreStartFromLink => 'Zacznij od daty lub wysokości';
 
   @override
-  String get restoreStartFromMonthLink => 'Zacznij od miesiąca lub wysokości';
+  String restoreScanningFrom(String month) {
+    return 'Początek skanowania: $month';
+  }
 
   @override
-  String get settingsRescanBodyPlain =>
-      'Portfel ponownie szuka swoich środków, od pierwszego bloku.';
+  String get restoreScanningFromStart => 'Skanowanie od początku';
+
+  @override
+  String get restoreScanFromStart => 'Skanuj od początku';
+
+  @override
+  String restoreScanningFromBlock(String height) {
+    return 'Początek skanowania: blok $height';
+  }
+
+  @override
+  String get scanStartChange => 'Zmień początek';
+
+  @override
+  String get scanStartInfoTitle => 'Początek skanowania';
+
+  @override
+  String get scanStartInfo =>
+      'Znajdowane są tylko monety od tego miejsca. Wcześniejszy początek znajdzie starsze monety, ale potrwa dłużej.';
 
   @override
   String get slNodeField => 'Adres węzła';
@@ -13450,22 +13424,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deskSlHelpChoose =>
       'Wybierz jeden albo wpisz, aby przefiltrować listę lub dodać serwer.';
-
-  @override
-  String get deskOnbRestoreFromHide => 'Sprawdź cały łańcuch';
-
-  @override
-  String get deskOnbRestoreFromLabel => 'Zacznij od bloku';
-
-  @override
-  String get deskOnbRestoreFromHint => 'Wysokość bloku';
-
-  @override
-  String get deskOnbRestoreFromHelp =>
-      'Tylko jeśli pierwsza płatność portfela przyszła po tym bloku. Zostaw puste, aby sprawdzić cały łańcuch.';
-
-  @override
-  String get deskOnbRestoreFromInvalid => 'Użyj samych cyfr albo zostaw puste.';
 
   @override
   String get deskNetWaitingTorReason =>
@@ -15951,7 +15909,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskOvRestoreRunning =>
-      'Wyszukiwanie środków tego portfela w łańcuchu od pierwszego bloku. Odebrane EPIC pojawiają się w miarę znajdowania; odbieranie i wysyłanie będą dostępne, gdy skanowanie się zakończy.';
+      'Wyszukiwanie środków tego portfela w łańcuchu. Odebrane EPIC pojawiają się w miarę znajdowania; odbieranie i wysyłanie będą dostępne, gdy skanowanie się zakończy.';
 
   @override
   String deskOvRestoreAfterHeight(String height) {
@@ -15970,24 +15928,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetRescanRestoreRunning =>
-      'Trwa skanowanie po przywróceniu: łańcuch jest odczytywany od pierwszego bloku. Sprawdź saldo będzie dostępne, gdy się zakończy.';
+      'Trwa skanowanie po przywróceniu. Sprawdź saldo będzie dostępne, gdy się zakończy.';
 
   @override
   String get deskSetRescanStartHeading => 'Od czego zacząć';
-
-  @override
-  String get deskSetRescanFromHeight => 'Od wysokości bloku';
-
-  @override
-  String get deskSetRescanHeightInvalid =>
-      'Wpisz wysokość bloku 1 lub większą.';
-
-  @override
-  String get deskSetRescanWholeChain => 'Cały łańcuch';
-
-  @override
-  String get deskSetRescanWholeChainHint =>
-      'Od pierwszego bloku. Znajduje wszystko i trwa długo. Kończy też nieukończone przywracanie.';
 
   @override
   String get deskOnbForgotLink => 'Nie pamiętasz hasła?';
@@ -19945,19 +19889,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetSynRecheckFrom => 'początek, data, wysokość, blok';
 
   @override
-  String get deskSetRowRecheckMonth => 'Miesiąc';
-
-  @override
-  String get deskSetSynRecheckMonth =>
-      'miesiąc, data, kalendarz, utworzony, kiedy';
-
-  @override
-  String get deskSetRowRecheckHeight => 'Blok początkowy';
-
-  @override
-  String get deskSetSynRecheckHeight => 'wysokość, blok';
-
-  @override
   String get deskSetRowRecheckDropHint =>
       'Anuluje też niepotwierdzone transakcje. Płatność w drodze może się wtedy nie udać.';
 
@@ -20472,9 +20403,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetSearchKeyEsc => 'Esc';
-
-  @override
-  String get deskSetRescanByWholeChain => 'Cały łańcuch';
 
   @override
   String get deskTorPayOff => 'Wyłączone';
