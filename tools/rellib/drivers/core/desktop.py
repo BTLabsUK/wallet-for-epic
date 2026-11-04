@@ -238,8 +238,11 @@ class Desktop:
         if len(names & self.section_names()) >= 2:
             return True
         # a narrow window shows one section at a time, with no list: the search field is on every Settings page
+        return any(self._settings_search(n) for n in tree)
+
+    def _settings_search(self, n):
         hint = tg._norm(self.d.labels.text("deskSetSearchHint") or "Search settings")
-        return any(n.role == "text_field" and tg._norm(n.name.split("\n")[0]) == hint for n in tree)
+        return n.role == "text_field" and tg._norm(n.name.split("\n")[0]) == hint
 
     def section_names(self):
         """Every section name a release has had, in English and as this build shows them (its locale)."""
@@ -451,7 +454,7 @@ class Desktop:
         self.nav(NAV_SETTINGS)
         d.must(Expect("Settings sections", lambda dd, tree: self.in_settings(tree)), 30, step="settings")
 
-    def section(self, key_or_name):
+    def section(self, key_or_name, _again=False):
         """Settings › a section, by its target (SECTION key) or a literal name. False when the build
         lists no such section."""
         d = self.d
@@ -459,8 +462,18 @@ class Desktop:
         t = SECTION.get(key_or_name) or T("g4.settings.section.%s" % tg._norm(key_or_name).replace(" ", "_"),
                                           names=(key_or_name,), match="exact")
         if not d.wait(shows(t), 4):
-            if not self._open_section_list() or not d.wait(shows(t), 4):
+            if not self._open_section_list():
                 return False
+            if not d.wait(shows(t), 4):
+                if _again:
+                    return False
+                # the open list shows only its rows inside the window (UIA drops the rest) and a scrolled
+                # page moves it: once more from a fresh Settings page
+                self.log("Settings › %s: not in the open section list; opening Settings again" % key_or_name)
+                d.s.key("escape")
+                time.sleep(0.8)
+                self.nav(NAV_OVERVIEW)
+                return self.section(key_or_name, _again=True)
         # 26.10.25 names the back button "Wallet" too: a press that leaves Settings was the wrong one
         # the one that stayed is tried first next time
         first = getattr(self, "_section_hit", {}).get(t.id, 0)
@@ -579,9 +592,14 @@ class Desktop:
         self.log("Settings › Advanced › View: Deep end")
 
     def _in_use(self, picker, entry, tree=None):
+        tree = tree if tree is not None else self.d.tree()
         n = self.d.seen(picker, tree)
         if not n:
-            return False
+            # 26.10.26 on Windows: a choice closes the picker and takes it out of the UIA tree; the
+            # page's status line ("Synced: node.btlabs.uk") still names the server in use
+            rx = re.compile(r":\s*%s\s*(\||,|$)" % re.escape(entry))
+            return not any(self._picker_row(x.name) for x in tree) and any(
+                x.role == "text" and rx.search(x.name.replace("\n", " | ")) for x in tree)
         rest = re.split(r"[:\n]", n.name, 1)[1].strip() if re.search(r"[:\n]", n.name) else ""
         return rest == entry or rest.startswith(entry + ",") or rest.startswith(entry + " ")
 
@@ -615,7 +633,8 @@ class Desktop:
         if not d.wait(shows(picker), 3):  # a stray Escape or a dialog took the page away: back to it
             self.find_setting(picker, PICKER_PAGES[picker.id], str(picker))
         d.press(picker, step="open-%s" % picker.id, timeout=20,
-                then=Expect("the picker open", lambda dd, tree: any(n.role == "text_field" and "focused" in n.states for n in tree)
+                then=Expect("the picker open", lambda dd, tree: any(n.role == "text_field" and "focused" in n.states
+                                                                    and not self._settings_search(n) for n in tree)
                             or any(self._picker_row(n.name) for n in tree)))
 
     def use_server(self, picker, typed, entry, use, _again=False):
@@ -625,7 +644,8 @@ class Desktop:
         if use and self._in_use(picker, entry):
             return
         self._open_picker(picker)
-        search = [n for n in d.tree() if n.role == "text_field" and "password" not in n.states]
+        # the picker's own field: Settings' search field is on the page too (and may hold the focus)
+        search = [n for n in d.tree() if n.role == "text_field" and "password" not in n.states and not self._settings_search(n)]
         focused = [n for n in search if "focused" in n.states] or search
         if not focused:
             d.harness("the %s picker has no search field" % picker)
@@ -634,7 +654,9 @@ class Desktop:
             # an Add is answered only once the app has checked the server: listed, or "No answer ... Nothing added"
             d.press(self._use_row(entry), step="use-%s" % entry, timeout=30,
                     then=Expect("%s %s" % (entry, "in use" if use else "listed or refused"),
-                                lambda dd, tree: ((self._in_use(picker, entry, tree) or dd.find_in(SWITCH, tree)) if use else
+                                lambda dd, tree: ((self._in_use(picker, entry, tree) or dd.find_in(SWITCH, tree)
+                                                   # the press closed the picker: the loop below reads the choice
+                                                   or not any(self._picker_row(n.name) for n in tree)) if use else
                                                   (self._listed(entry, tree) or self._in_use(picker, entry, tree)
                                                    or dd.find_in(SERVER_REFUSED, tree)
                                                    or not any(self._picker_row(n.name) for n in tree)))))
@@ -642,9 +664,22 @@ class Desktop:
                 break
             self.log("%s %s: no answer from the server; adding again (%d)" % (picker, entry, attempt + 1))
             time.sleep(3)
-        end = time.time() + 120
+        end, gone, rereads = time.time() + 120, None, 0
         while time.time() < end:
             tree = d.tree()
+            if use and rereads < 2 and not d.seen(picker, tree) and not any(self._picker_row(n.name) for n in tree):
+                # 26.10.26 on Windows: a choice closes the picker and UIA marks it off screen until the
+                # page is built again; leaving Settings and coming back shows it with the choice
+                gone = gone or time.time()
+                if time.time() - gone > 5 and not self._in_use(picker, entry, tree):
+                    rereads += 1
+                    self.log("%s closed but not in the tree; leaving Settings to read it again (%d)" % (picker, rereads))
+                    self.nav(NAV_OVERVIEW)
+                    self.find_setting(picker, PICKER_PAGES[picker.id], str(picker))
+                    gone = None
+                    continue
+            else:
+                gone = None
             if d.find_in(SERVER_REFUSED, tree):
                 raise HarnessFault("server", "%s %s refused by the app (the stand-in or server not answering)" % (picker, entry),
                                    d.shot("server-refused"))
@@ -669,7 +704,7 @@ class Desktop:
         if open_(d.tree()) and not d.wait(Expect("the picker closed", lambda dd, tree: not open_(tree)), 3, dismiss=False):
             d.s.key("escape")  # closes the picker (if it closed first, _open_picker finds the page again)
             time.sleep(0.8)
-        if use and not d.wait(shows(picker), 2):  # an Escape too many left the page: back to it to read the choice
+        if use and not d.wait(shows(picker), 2) and not self._in_use(picker, entry):  # an Escape too many left the page: back to it to read the choice
             self.find_setting(picker, PICKER_PAGES[picker.id], str(picker))
         if use and not (d.wait(Expect("%s in use with the picker closed" % entry,
                                       lambda dd, tree: self._in_use(picker, entry, tree)), 5, dismiss=False)):
