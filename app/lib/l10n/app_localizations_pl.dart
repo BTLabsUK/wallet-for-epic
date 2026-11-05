@@ -904,6 +904,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get txDetailsLinkCopied => 'Skopiowano link';
 
   @override
+  String get txDetailsExplorerBehind =>
+      'Eksplorator nie dotarł jeszcze do tego bloku.';
+
+  @override
   String get txDetailsTechnical => 'Szczegóły techniczne';
 
   @override
@@ -12028,7 +12032,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetHttpNotChanged => 'Nie zmieniono';
 
   @override
-  String get deskSetHttpPortError => 'Port musi być od 1 do 65535';
+  String get deskSetHttpPortError => 'Port musi być od 1024 do 65535';
 
   @override
   String get deskSetHttpGuideHelp => 'Odbieranie z internetu: jak to działa';
@@ -12037,7 +12041,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetHttpPort => 'Port';
 
   @override
-  String get deskSetHttpPortHint => 'Od 1 do 65535. Używany przez adres HTTP.';
+  String deskSetHttpPortHint(String port) {
+    return 'Od 1024 do 65535. Domyślnie $port.';
+  }
 
   @override
   String get deskSetHttpPortLabel => 'Port HTTP';
@@ -12341,9 +12347,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetupStepEpicbox => 'Epicbox';
 
   @override
-  String get deskSetupStepReview => 'Podsumowanie';
-
-  @override
   String get deskSetupAgain =>
       'Ponowna konfiguracja. Nic się nie zmieni przed kliknięciem Zapisz ustawienia na ostatnim kroku.';
 
@@ -12366,12 +12369,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetupEpicboxTitle => 'Epicbox';
-
-  @override
-  String get deskSetupReviewTitle => 'Przegląd ustawień';
-
-  @override
-  String get deskSetupReviewLead => 'Popraw to, co się nie zgadza, i zapisz.';
 
   @override
   String get deskSetupSideTitle => 'Konfiguracja';
@@ -12410,46 +12407,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Serwer Epicbox przechowuje płatności, dopóki portfel się nie otworzy.';
 
   @override
-  String get deskSetupEpicboxPrivacy =>
-      'Serwer Epicbox widzi adres IP tego komputera.';
-
-  @override
   String get deskSetupEpicboxServer => 'Serwer Epicbox';
-
-  @override
-  String get deskSetupChangePrefsSem => 'Zmień preferencje';
-
-  @override
-  String get deskSetupChangeNodeSem => 'Zmień węzeł';
-
-  @override
-  String get deskSetupChangeEpicboxSem => 'Zmień Epicbox';
-
-  @override
-  String get deskSetupChange => 'Zmień';
-
-  @override
-  String get deskSetupType => 'Typ';
-
-  @override
-  String get deskSetupAddress => 'Adres';
 
   @override
   String deskSetupExistingNode(String host) {
     return 'Istniejący węzeł na $host';
   }
-
-  @override
-  String get deskSetupBundledNode => 'Węzeł lokalny';
-
-  @override
-  String get deskSetupWhileSyncing => 'Do synchronizacji';
-
-  @override
-  String get deskSetupWait => 'czeka';
-
-  @override
-  String get deskSetupDataFolder => 'Folder danych';
 
   @override
   String deskSetupSaveStartsFallback(String node) {
@@ -12459,12 +12422,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deskSetupSaveStarts =>
       'Zapisanie uruchomi węzeł. Pierwsza synchronizacja trwa kilka godzin; portfel otworzy się wcześniej.';
-
-  @override
-  String get deskSetupServer => 'Serwer';
-
-  @override
-  String get deskSetupOff => 'Wyłączony';
 
   @override
   String get deskSetAboutLicencesLead =>
@@ -19140,9 +19097,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get deskSetupExistingNodeType => 'Istniejący węzeł';
-
-  @override
   String get deskLvPayOnEpicbox => 'Na Epicbox';
 
   @override
@@ -19473,6 +19427,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String pairEndedNeverFinished(String name) {
     return 'Portfel $name nigdy nie dokończył.';
   }
+
+  @override
+  String get pairEndedRowPeerMismatch =>
+      'Zgłoszono, że słowa się nie zgadzają.';
+
+  @override
+  String get pairEndedRowNeverFinished => 'Portfel nigdy nie dokończył.';
+
+  @override
+  String get pairEndedRowUnpaired => 'Parowanie usunięte po tamtej stronie.';
 
   @override
   String pairNoAnswerFrom(String name) {
@@ -21006,20 +20970,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get linkPayAgain => 'Zapłać ponownie';
 
   @override
-  String linkTrustListed(String name, String directory) {
-    return '$name · przez $directory';
+  String linkTrustListed(String name, String service) {
+    return '$name · przez $service';
   }
 
   @override
-  String linkTrustListedBy(String directory) {
-    return 'Przez $directory';
+  String linkTrustListedBy(String service) {
+    return 'Przez $service';
   }
 
   @override
-  String get linkTrustDirectory => 'Z sparowanej usługi';
+  String get linkTrustNameService => 'Z sparowanej usługi';
 
   @override
-  String get linkTrustOther => 'Nie z sparowanej usługi';
+  String get linkTrustOther => 'Sprawdź, czy pasują do wiadomości z płatnością';
 
   @override
   String linkTrustChanged(String name, String date) {
@@ -21046,23 +21010,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get linkChangedConfirmTitle => 'Sprawdź przed zapłatą';
 
   @override
-  String dirWaitingFor(String label) {
+  String nsWaitingFor(String label) {
     return 'Oczekiwanie na $label…';
   }
 
   @override
-  String get dirCodeTitle => 'Sprawdź kod';
+  String get nsCodeTitle => 'Sprawdź kod';
 
   @override
-  String dirCodeLead(String label) {
+  String nsCodeLead(String label) {
     return '$label pokazuje cztery obrazki. Porównaj je z tymi.';
   }
 
   @override
-  String get dirCodeLabel => 'Cztery obrazki';
+  String get nsCodeLabel => 'Cztery obrazki';
 
   @override
-  String dirJoin(String name, String label) {
+  String nsJoin(String name, String label) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none': 'Płać mi przez $label',
       'other': 'Płać mi jako $name',
@@ -21071,10 +21035,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get dirNotNow => 'Nie teraz';
+  String get nsNotNow => 'Nie teraz';
 
   @override
-  String dirJoinTitle(String name, String label) {
+  String nsJoinTitle(String name, String label) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none': 'Płać mi przez $label?',
       'other': 'Płać mi jako $name?',
@@ -21083,7 +21047,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String dirJoinBody(String name, String label, String host) {
+  String nsJoinBody(String name, String label, String host) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none':
           'Osoby korzystające z $label mogą tam płacić ci. Płatności przychodzą przez $host',
@@ -21094,12 +21058,12 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String dirJoinInfo(String label) {
+  String nsJoinInfo(String label) {
     return '$label dostaje jeden adres płatności i jeden kod, oba utworzone tylko dla niego. Nie widzi twojego salda, nie przenosi monet i nie czyta płatności. Płatności docierają, gdy Epic Cash jest otwarty. Możesz opuścić w każdej chwili w Kontakty › $label.';
   }
 
   @override
-  String dirJoinedNotice(String name, String label) {
+  String nsJoinedNotice(String name, String label) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none': 'Płać mi przez $label: włączone',
       'other': 'Płać mi jako $name: włączone',
@@ -21108,7 +21072,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String dirLeftNotice(String name, String label) {
+  String nsLeftNotice(String name, String label) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none': 'Płać mi przez $label: wyłączone',
       'other': 'Płać mi jako $name: wyłączone',
@@ -21117,7 +21081,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String dirJoined(String name, String label, String date) {
+  String nsJoined(String name, String label, String date) {
     String _temp0 = intl.Intl.selectLogic(name, {
       'none': 'Płać mi przez $label · od $date',
       'other': 'Płać mi jako $name · od $date',
@@ -21126,32 +21090,37 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get dirNotListed => 'Wyłączone';
+  String get nsNotListed => 'Wyłączone';
 
   @override
-  String dirNotListedBody(String label) {
+  String nsNotListedBody(String label) {
     return 'Twoja nazwa została usunięta przez $label.';
   }
 
   @override
-  String get dirNotJoined => 'Wyłączone';
+  String get nsNotJoined => 'Wyłączone';
 
   @override
-  String get dirJoinAgain => 'Włącz ponownie';
+  String get nsJoinAgain => 'Włącz ponownie';
 
   @override
-  String get dirListingCode => 'Obrazki dla twojej nazwy';
+  String get nsListingCode => 'Obrazki dla twojej nazwy';
 
   @override
-  String dirListingCodeInfo(String label) {
+  String nsListingCodeInfo(String label) {
     return 'Cztery obrazki utworzone z portfela, na który wpływają płatności pod twoją nazwą. $label może pokazać te same cztery do porównania.';
   }
 
   @override
-  String get dirLeave => 'Opuść';
+  String get nsLeave => 'Opuść';
 
   @override
-  String dirRemoveTooTitle(String label) {
+  String nsRemoveTooTitle(String label) {
     return 'Usunąć też $label?';
+  }
+
+  @override
+  String deskSendErrOwnNamed(String wallet) {
+    return 'To „$wallet”, portfel otwarty teraz. Aby na niego zapłacić, najpierw otwórz inny portfel.';
   }
 }

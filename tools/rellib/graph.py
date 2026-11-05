@@ -37,6 +37,12 @@ class Step:
     local_run: str = None  # a hosted build's local command (runs only if build-fetch's fallback is re-enabled)
 
     @property
+    def driven(self):
+        """A lane run by a trust driver: a proof step, or a flow lane (REL_TRUST_MODE=flow) on the run's
+        test build. Both fail closed on proof.json; only a proof step counts as release proof."""
+        return self.proof or self.env.get("REL_TRUST_MODE") == "flow"
+
+    @property
     def phase(self):
         return "publish" if self.publish else "build"
 
@@ -82,8 +88,9 @@ def variants_for(spec, scope, pipeline):
     if fe == "variant":
         return [v for v in VARIANTS if scope["variants"].get(v) and v in only]
     if fe == "proof_variant":
-        allowed = pipeline.proof.get("variants", list(VARIANTS))
-        return [v for v in VARIANTS if scope["variants"].get(v) and v in allowed and v in only]
+        # [proof] variants are the tested builds; a step's own list replaces them (iOS has only notor).
+        allowed = spec.get("variants") or pipeline.proof.get("variants", list(VARIANTS))
+        return [v for v in VARIANTS if scope["variants"].get(v) and v in allowed]
     raise ConfigError(f"for_each {fe!r}: variant or proof_variant")
 
 

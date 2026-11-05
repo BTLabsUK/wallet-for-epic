@@ -21,6 +21,12 @@ REL_TRUST_MODE=create (create_only): no update and no funds. The candidate is in
 data, a new wallet is created through its screens and its home reached (check create_ok); the phrase
 it shows is checked and dropped, never stored.
 
+REL_TRUST_MODE=flow: the update lane on one build, the run's quick test build before the release builds
+(release/pipeline.toml flow-*): the step names that build as both previous and candidate, so the lane
+installs it, restores or sets up the wallet through its screens, takes the setup's settings, servers,
+contacts and notes, reinstalls the same build over it and checks all of it kept, then (REL_FUNDS) runs
+the send and receive legs. A flow failure shows before any release build. No trust state is saved.
+
 At its end a lane with a phrase (seed or create) scans its whole REL_OUT for 3 consecutive words of it:
 a hit is a HarnessFault naming only the file (exit 2).
 
@@ -91,15 +97,15 @@ class UntilRefused(RuntimeError):
     pass
 
 
-def until_phase():
+def until_phase(phases=PHASES):
     """REL_TRUST_UNTIL's phase or None; UntilRefused in a release run or for a phase the lane has not."""
     until = (os.environ.get("REL_TRUST_UNTIL") or "").strip()
     if not until:
         return None
     if os.environ.get("REL_RUN_KIND") == "release":
         raise UntilRefused("REL_TRUST_UNTIL is set in a release run: a lane stopped early runs in --test runs only")
-    if until not in PHASES:
-        raise UntilRefused("REL_TRUST_UNTIL: unknown phase %s (known: %s)" % (until, " ".join(PHASES)))
+    if until not in phases:
+        raise UntilRefused("REL_TRUST_UNTIL: unknown phase %s (known: %s)" % (until, " ".join(phases)))
     return until
 
 
@@ -146,16 +152,18 @@ class Platform:
 
 
 class Lane:
+    PHASES = PHASES  # a lane with other phases (linux/tx_lane.py) names its own
+
     def __init__(self, platform, recipe_for, checks, *, out, log, required, funds, p=None):
         """recipe_for(lane, which, surface) -> the family's recipe on a Driver over that surface, with the
         build's strings (core.labels) and the lane's one Recover (lane.rec)."""
         breaks.refuse_in_release()
-        self.until = until_phase()
+        self.until = until_phase(self.PHASES)
         self.stopped = None
         self.attempt = time.strftime("%Y%m%d-%H%M%S", time.gmtime())   # a fresh wallet's name in the test DB
         self.p, self.recipe_for, self.checks_mod = platform, recipe_for, checks
         self.out, self.log, self.required, self.funds, self.funder = out, log, required, funds, p
-        if self.until and PHASES.index(self.until) >= PHASES.index("fund"):
+        if self.until and "fund" in self.PHASES and self.PHASES.index(self.until) >= self.PHASES.index("fund"):
             log("REL_TRUST_UNTIL=%s is at or after fund: P pays this lane's wallet and the stop leaves it there "
                 "(its phrase is in the test DB); stop at address to move no coins" % self.until)
         self.results, self.details = {}, {}
@@ -177,6 +185,7 @@ class Lane:
         self.done = []         # the phases that ended, in order (proof.json, for a resume)
         self.bundles = 0
         self.resumed = None    # the resume plan this run started from
+        self.flow = False      # REL_TRUST_MODE=flow: previous and candidate are the same test build
 
     # ---- results
 
@@ -194,7 +203,7 @@ class Lane:
         p = {"platform": self.p.name, "variant": self.p.variant,
              "previous": None if self.mode == "create" else os.environ.get("REL_PREVIOUS_VERSION"),
              "candidate": os.environ.get("REL_CANDIDATE_VERSION"),
-             "update_method": self.p.update_method, "start": self.mode,
+             "update_method": self.p.update_method, "start": self.mode, "trust_mode": "flow" if self.flow else None,
              "node": getattr(self.p, "node", None), "epicbox": getattr(self.p, "relay", None),
              "checks": {c: self.results.get(c, False) for c in self.required},
              "details": self.details, "recovered": self.rec.used}
@@ -260,8 +269,9 @@ class Lane:
         mode = os.environ.get("REL_TRUST_MODE") or "update"
         if mode == "create":
             return self.create_only()
-        if mode != "update":
-            return self._run(lambda: self._refuse("REL_TRUST_MODE=%s: not update or create" % mode))
+        if mode not in ("update", "flow"):
+            return self._run(lambda: self._refuse("REL_TRUST_MODE=%s: not update, flow or create" % mode))
+        self.flow = mode == "flow"
         return self._run(self._main)
 
     def create_only(self):
@@ -325,7 +335,7 @@ class Lane:
         line = self.fault.line() if self.fault else ("STOP %s %s after %s (REL_TRUST_UNTIL): no fault" % (
             self.p.name, self.p.variant, self.stopped) if self.stopped and code == 0 else None) or (
             "PASS %s %s %s%s" % (self.p.name, self.p.variant, "create %s" % proof["candidate"] if self.mode == "create"
-                                 else "%s → %s" % (proof["previous"], proof["candidate"]),
+                                 else "flow %s (test build)" % proof["candidate"] if self.flow else "%s → %s" % (proof["previous"], proof["candidate"]),
                                  " (recovered: %s)" % ", ".join(r["step"] for r in self.rec.used) if self.rec.used else "")
             if code == 0 else "PRODUCT checks false: " + "; ".join(
                 "%s (%s)" % (c, str(self.details.get(c, "not reached"))[:120]) for c in self.required if not self.results.get(c)))
@@ -365,6 +375,8 @@ class Lane:
         if address:
             record.emit("wallet.address", name=self._wallet()[0], role=self._wallet()[1], kind="epicbox", address=address)
         self.details["address"] = address[:8] + "…" + address[-6:] if address else None
+        if hasattr(self.ui, "contacts"):   # Home › Contacts on the phone, Settings › Contacts on desktop (26.11.3)
+            self.run_phase("contacts", self.ui.contacts)
         self.run_phase("fund", lambda: self.checks_mod.fund_before(self, address))
         before = self.run_phase("digest-before", lambda: self.p.digest("previous", self.secrets))
         self._ui_settings(before)
@@ -392,6 +404,8 @@ class Lane:
         # a passing lane leaves its wallet for the next release (REL_TRUST_SAVE_STATE=0 for trial runs)
         if self.mode == "seed":
             self.log("no trust state saved: the lane seed's wallet is restored from its phrase next run")
+        elif self.flow:
+            self.log("no trust state saved: a flow lane's build is a test build, never a release")
         elif all(self.results.get(c) for c in self.required) and os.environ.get("REL_TRUST_SAVE_STATE", "1") != "0":
             self.run_phase("save-state", lambda: st.save(self.p, self.secrets, self.checks_mod.public(after), log=self.log))
         return 0
@@ -526,11 +540,11 @@ class Lane:
         want = os.environ.get("REL_TRUST_START") or "auto"
         if want not in ("auto", "seed", "state", "fresh"):
             raise HarnessFault("start", "REL_TRUST_START=%s: not auto, seed, state or fresh" % want)
-        seed = ls.LaneSeed(ls.lane_name(self.p.name, self.p.variant))
-        if want == "seed" or (want == "auto" and seed.exists()):
-            if not seed.exists():
-                raise HarnessFault("start", "REL_TRUST_START=seed but lane %s has no seed in %s (lane_seed.py init %s)" % (
-                    seed.lane, seed.dir, seed.lane))
+        lane = ls.lane_name(self.p.name, self.p.variant)
+        seed = ls.LaneSeed(lane) if lane in ls.LANES else None   # a platform with no lane seeds yet (iOS)
+        if want == "seed" or (want == "auto" and seed and seed.exists()):
+            if not seed or not seed.exists():
+                raise HarnessFault("start", "REL_TRUST_START=seed but lane %s has no seed (lane_seed.py init %s)" % (lane, lane))
             self._seed_mode(seed)
             return None
         saved = st.pick(self.p.name, self.p.variant, os.environ.get("REL_PREVIOUS_VERSION"),
@@ -621,9 +635,17 @@ class Lane:
             why = "no app screen (no recipe running)"
         else:
             try:
-                tree = drv.s.tree()
+                # a frozen app does not answer a tree read: the last screen read is its screen
+                if getattr(f, "evidence", None) is not None:
+                    tree = drv.last_tree or None
+                    why = "the app froze before any screen was read"
+                else:
+                    tree = drv.s.tree()
             except Exception as e:  # noqa: BLE001
                 why = "the screen could not be read: %s" % e
+        for name, text in (getattr(f, "evidence", None) or {}).items():   # a freeze's own files (freeze.Frozen)
+            with open(os.path.join(d, os.path.basename(name)), "w", encoding="utf-8") as fh:
+                fh.write(text)
         screen = os.path.join(d, "screen.txt")
         with open(screen, "w", encoding="utf-8") as fh:
             if tree is not None and phrase_screen(tree):

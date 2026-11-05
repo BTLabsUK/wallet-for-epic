@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:epic_wallet/src/desktop/data/desk_levels.dart' show deskLevelProvider;
 import 'package:epic_wallet/src/desktop/data/invoice_state.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/levels/wallet_level.dart';
 import 'package:epic_wallet/src/pairing_fake.dart' show FakePairing;
 import 'package:epic_wallet/src/models.dart' show PairingParty;
 import 'package:epic_wallet/src/wallet_service.dart' show PairingApi, PairingEndReason, PairingState;
@@ -34,11 +36,11 @@ Future<void> _real(WidgetTester tester, [int ms = 400]) async {
   }
 }
 
-Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(1280, 1100), bool experimental = true}) async {
+Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(1280, 1100), bool experimental = true, WalletLevel? level}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(MockDeskWallet())]);
+  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(MockDeskWallet()), if (level != null) deskLevelProvider.overrideWithValue(level)]);
   addTearDown(_c.dispose);
   await tester.runAsync(() async {
     await _c.read(deskProvider.notifier).refresh();
@@ -118,12 +120,11 @@ void main() {
 
   testWidgets('ended by the peer: the reason, Pair again, Remove; no switches', (tester) async {
     await _contact(tester, 'c1');
-    final anna = _c.read(deskProvider).contacts!.firstWhere((c) => c.id == 'c1');
     _fake.peerMismatch(mockAnnaPairing);
     _c.invalidate(deskPairingsProvider);
     await _real(tester);
     expect(find.byKey(deskContactEndedKey), findsOneWidget);
-    expect(find.text(_l.pairEndedPeerMismatch(anna.name)), findsOneWidget);
+    expect(find.text(_l.pairEndedRowPeerMismatch), findsOneWidget);
     expect(find.text(_l.trustEnded), findsWidgets);
     expect(find.byKey(deskContactPairAgainKey), findsOneWidget);
     expect(find.byKey(deskContactRemovePairingKey), findsOneWidget);
@@ -151,7 +152,7 @@ void main() {
     _fake.seedPaired(id: 'p-piotr', name: 'Piotr', contactId: 'c6', state: PairingState.ended, endedReason: PairingEndReason.neverFinished);
     _c.invalidate(deskPairingsProvider);
     await _real(tester);
-    expect(find.text(_l.pairEndedNeverFinished('Piotr Nowak')), findsOneWidget);
+    expect(find.text(_l.pairEndedRowNeverFinished), findsOneWidget);
     await tester.tap(find.byKey(deskContactRemovePairingKey));
     await _real(tester);
     await tester.tap(find.byKey(deskConfirmRemovePairingKey));
@@ -272,6 +273,16 @@ void main() {
     expect(find.byKey(deskContactPairKey), findsOneWidget);
   });
 
+  // The Pair page shows only at Deep end: below it, no Pair that would land on Overview.
+  for (final level in [WalletLevel.justSendReceive, WalletLevel.casual]) {
+    testWidgets('below Deep end ($level) Contacts offers no Pair: no button, no Pairing block, none in the header', (tester) async {
+      await _open(tester, const ContactsScreen(arg: ContactsArgs(selectedId: 'c6')), level: level);
+      expect(find.byKey(deskContactPairKey), findsNothing);
+      expect(find.text(_l.contactPairing), findsNothing);
+      expect(find.byKey(deskContactsPairKey), findsNothing);
+    });
+  }
+
   testWidgets('Pair in the header: labelled, secondary, never gold; no hint card, no Pending', (tester) async {
     await _open(tester, const ContactsScreen());
     final pair = tester.widget<EButton>(find.byKey(deskContactsPairKey));
@@ -304,7 +315,7 @@ void main() {
     _fake.removedByPeer(mockAnnaPairing);
     _c.invalidate(deskPairingsProvider);
     await _real(tester);
-    expect(find.text(_l.noticeUnpaired('Anna Kowalska')), findsOneWidget);
+    expect(find.text(_l.pairEndedRowUnpaired), findsOneWidget);
     expect(find.text(_l.contactSealPayments), findsNothing);
     expect(find.byKey(deskContactPairAgainKey), findsOneWidget);
     expect(find.byKey(deskContactPairKey), findsOneWidget);

@@ -30,7 +30,6 @@ LEVEL_PICK = T("g4.level.title", role="text", keys=("lvPickTitle",), names=("Pic
 DEEP_END = T("g4.level.stop.3", role="other", keys=("lvPickStopThree",), names=("Deep end",), match="exact")
 TOUR_SKIP = T("g4.tour.skip", keys=("tourPhoneSkip",), names=("Skip tour",))
 BIOMETRICS_NOT_NOW = T("g4.pin.biometrics.notnow", keys=("pinBiometricsNotNow",), names=("Not now",), match="exact")
-ANR_WAIT = T("g4.system.anr.wait", names=("Wait",), match="exact")  # Android's "isn't responding" dialog
 
 PIN_CHOOSE = T("g4.pin.choose", role="text", keys=("pinChooseTitle",), names=(r"re:choose a \d+-digit pin",), secret=True)
 PIN_AGAIN = T("g4.pin.again", role="text", keys=("pinConfirmTitle",), names=("Enter the PIN again",), secret=True)
@@ -81,7 +80,11 @@ SERVER = {
     "relay": {"status": T("g4.status.epicbox", names=(r"re:epicbox, .*",), match="starts"),
               "field": T("g4.server.relay.field", role="text_field", keys=("slRelayField",), names=("Epicbox server",), match="exact")},
 }
-STATUS_ANY = T("g4.status.network", names=(r"re:network\b.*",), match="starts")  # level 1 shows one Network icon
+STATUS_ANY = T("g4.status.network", names=(r"re:network\b.*",), match="starts")  # level 1's Network icon ("Network · OK")
+# Home › Contacts: level 1's one entry under the balance, the Contacts tile of the destinations row at
+# levels 2 and 3 (one id for both); the Contacts page has Add contact.
+CONTACTS = T("g4.home.contacts", keys=("settingsContacts",), names=("Contacts",), match="exact")
+CONTACTS_ADD = T("g4.contacts.add", keys=("contactsAdd",), names=("Add contact",), match="exact")
 SWITCH = T("g4.server.switch", keys=("slSwitch", "lvShellSwitch"), names=("Switch",), match="exact")
 CLEAR = T("g4.server.clear", keys=("slClear",), names=("Clear",), match="exact")
 SERVER_REFUSED = T("g4.server.refused", role="text", names=(r"re:.*(no answer from this server|nothing added|not a node|"
@@ -89,7 +92,8 @@ SERVER_REFUSED = T("g4.server.refused", role="text", names=(r"re:.*(no answer fr
 
 # Tor (26.11.0): Settings › Network & privacy › Network, radio rows adv-mode-<name> (level 2 and up); the
 # page's status card reads its Epicbox row "Epicbox connected, <relay>, …, over Tor" once Tor carries it
-# (network_status.dart: "over Tor" only while Tor is on).
+# (network_status.dart: "over Tor" only while Tor is on). Since 26.11.3 the card heads the page (Epicbox,
+# Node, Node failover, then the modes): the Epicbox row is looked for scrolling up (_look_up).
 MODE_TOR_ONLY = T("g4.privacy.mode.toronly", role="checkbox", keys=("advModeTorOnly",), names=("Tor only",), match="starts")
 MODE_NORMAL = T("g4.privacy.mode.standard", role="checkbox", keys=("advModeStandard",), names=("Normal",), match="starts")
 EPICBOX_ROW = T("g4.privacy.status.epicbox", role="other", keys=("statusEpicboxOnline", "statusEpicboxConnecting",
@@ -200,8 +204,7 @@ class Phone:
         self.d, self.which, self.log = driver, which, log
         self.pin = self.password = self.phrase = None
         self.restoring = None   # a restore's start time while its scan from block 0 still runs on Home
-        self.d.obstacles += [(TOUR_SKIP, "the app tour"), (BIOMETRICS_NOT_NOW, "the biometrics offer"),
-                             (ANR_WAIT, "Android's not-responding dialog")]
+        self.d.obstacles += [(TOUR_SKIP, "the app tour"), (BIOMETRICS_NOT_NOW, "the biometrics offer")]
 
     # ---- helpers
 
@@ -560,6 +563,20 @@ class Phone:
             time.sleep(1)
         self._wait_home("home", 30)
 
+    def contacts(self):
+        """Home › Contacts, until the Contacts page shows (its Add contact), then back to Home. A build
+        before the entry (26.11.2 and older had Contacts in Settings › This wallet at level 1) has none
+        on Home: logged, nothing pressed."""
+        d = self.d
+        self.home()
+        if not d.seen(CONTACTS):
+            self.log("no Contacts on Home: a build before the entry")
+            return False
+        d.press(CONTACTS, step="home-contacts", then=shows(CONTACTS_ADD), timeout=20)
+        self.log("Home › Contacts: the Contacts page")
+        self.home()
+        return True
+
     def tab(self, target):
         d = self.d
         self.home()
@@ -615,6 +632,17 @@ class Phone:
             if n:
                 return n
             d.s.scroll("down")
+            time.sleep(0.6)
+        return None
+
+    def _look_up(self, target, scrolls=4):
+        """`target` on the page, scrolling up to it (the servers card heads Network & privacy)."""
+        d = self.d
+        for i in range(scrolls + 1):
+            n = d.wait(shows(target), 2 if i else 3)
+            if n:
+                return n
+            d.s.scroll("up")
             time.sleep(0.6)
         return None
 
@@ -710,13 +738,13 @@ class Phone:
         self._view_deep_end()   # the Network section shows from level 2
         self.find_setting(MODE_TOR_ONLY, ("privacy",), "the Tor only network mode")
         chosen = [self._chosen(MODE_TOR_ONLY, d.tree())]
-        self._look(EPICBOX_ROW, 3)
+        self._look_up(EPICBOX_ROW, 3)
 
         def up():
             for attempt in (1, 2):
                 self._mode(MODE_TOR_ONLY, "the Tor only network mode")
                 chosen[0] = True
-                self._look(EPICBOX_ROW, 3)
+                self._look_up(EPICBOX_ROW, 3)
                 if d.wait(Expect("Epicbox connected over Tor", lambda dd, tree: self._tor_up(tree)), budget):
                     self.log("Tor only: Epicbox connected over Tor (%s)" % self.tor_state())
                     return
@@ -735,14 +763,14 @@ class Phone:
     def tor_off(self):
         """Back to Normal (Tor off): the fallback legs run in the clear."""
         self._mode(MODE_NORMAL, "the Normal network mode")
-        self._look(EPICBOX_ROW, 3)
+        self._look_up(EPICBOX_ROW, 3)
         self.log("Network mode Normal: Tor off (%s)" % self.tor_state())
         self.home()
 
     def tor_status(self):
         """tor_state with up and tor_only, read on Settings › Network & privacy: what the lane records."""
         self.find_setting(MODE_TOR_ONLY, ("privacy",), "the Network & privacy page")
-        self._look(EPICBOX_ROW, 3)
+        self._look_up(EPICBOX_ROW, 3)
         tree = self.d.tree()
         s = self.tor_state(tree)
         s["up"], s["tor_only"] = self._tor_up(tree), self._chosen(MODE_TOR_ONLY, tree)
@@ -754,8 +782,8 @@ class Phone:
         return any(three in tg._norm(n.name) for n in self.d.find_in(LEVEL_ROW, tree))
 
     def _view_deep_end(self):
-        """A release with levels opens a new install at level 1, where Home hides the node and Epicbox
-        icons and Settings hides more: Settings › Advanced › Wallet view › Deep end › Save."""
+        """A release with levels opens a new install at level 1, where Home has only the Network and
+        Epicbox icons and Settings hides more: Settings › Advanced › Wallet view › Deep end › Save."""
         d = self.d
         if not self.section("advanced") or not self._look(LEVEL_ROW, 1):
             self.log("no Wallet view row: a build without levels")
@@ -801,16 +829,17 @@ class Phone:
         if d.seen(field):
             return
         self.home()
-        pressed = []
+        pressed = []  # (name, screen): the Connections sheet's row can carry its status icon's name (iOS)
         for _ in range(4):
             tree = d.tree()
             if d.find_in(field, tree):
                 return
-            hits = [n for n in d.find_in(status, tree) if n.name not in pressed] or \
-                   [n for n in d.find_in(STATUS_ANY, tree) if n.name not in pressed]
+            screen = tuple(sorted(n.name for n in tree))
+            hits = [n for n in d.find_in(status, tree) if (n.name, screen) not in pressed] or \
+                   [n for n in d.find_in(STATUS_ANY, tree) if (n.name, screen) not in pressed]
             if not hits:
                 break
-            pressed.append(hits[0].name)
+            pressed.append((hits[0].name, screen))
             d._act(d.s.press, hits[0])
             d.wait(shows(field), 6)
         d.must(shows(field), 20, step="open-%s-sheet" % kind, goal="the %s sheet with its address field" % kind)
@@ -964,9 +993,10 @@ class Phone:
     def _confirmations(self, tree=None):
         tree = tree if tree is not None else self.d.tree()
         for n in tree:
-            m = CONF_RX.match((n.name or "").strip())
-            if m:
-                return int(m.group(1))
+            for text in (n.name, n.value):   # Android: in the name; iOS: the node's value
+                m = CONF_RX.match((text or "").strip())
+                if m:
+                    return int(m.group(1))
         return None
 
     # ---- reading and paying

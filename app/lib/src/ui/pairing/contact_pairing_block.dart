@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
 import '../../contacts.dart';
-import '../../directory/payment_refusals.dart' show paymentRefusalsProvider;
+import '../../name_service/payment_refusals.dart' show paymentRefusalsProvider;
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
@@ -211,7 +211,7 @@ class ContactPairingBlock extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(l.pairEndedShort, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
-                        Text(pairingEndedText(l, p.endedReason ?? PairingEndReason.neverFinished, name), style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+                        Text(pairingEndedRowText(l, p.endedReason ?? PairingEndReason.neverFinished), style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
                       ],
                     ),
                   ),

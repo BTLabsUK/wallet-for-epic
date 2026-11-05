@@ -30,7 +30,7 @@ def run(engine, step, log):
         "scratch_downloads": scratch_downloads, "scratch_page": scratch_page, "scratch_source": scratch_source,
         "scratch_manifests": scratch_manifests, "scratch_prune": scratch_prune, "scratch_noop": scratch_noop,
         "rollback-gate": publish_gate, "rollback-resign": _resign, "sign-android": _sign_android,
-        "hosted-dispatch": hosted_dispatch,
+        "hosted-dispatch": hosted_dispatch, "flow-lanes": flow_lanes,
     }.get(name)
     if fn is None:
         return {"status": "failed", "note": f"no builtin {name!r}"}
@@ -39,6 +39,19 @@ def run(engine, step, log):
             f.write(" ".join(str(x) for x in a) + "\n")
             f.flush()
         return fn(engine, step, say)
+
+
+def flow_lanes(engine, step, say):
+    """The flow lanes on the test build passed (a warn-only one may have warned): the release builds
+    and the hosted dispatch may start. The engine runs this only once every need is settled and none
+    failed, so it records what ran."""
+    ran = [x for x in engine.run.steps if x.id in step.needs]
+    warned = [x.id for x in ran if engine.run.status(x.id).get("warned")]
+    for x in ran:
+        st = engine.run.status(x.id)
+        say(f"{x.id:24} {'warned' if st.get('warned') else st['status']:8} {(st.get('note') or '')[:120]}")
+    note = f"{len(ran) - len(warned)} passed" + (f"; warned: {', '.join(warned)}" if warned else "")
+    return {"status": "done", "note": note, "warned_lanes": warned or None, **({"dry": True} if engine.dry else {})}
 
 
 def hosted_dispatch(engine, step, say):
@@ -246,9 +259,8 @@ def trust_lanes_of(s, pipe):
     """[(platform, variant)] of every G4 lane in scope: platform with a driver, not waived; proof variant."""
     from .graph import variants_for
     drivers = pipe.proof.get("drivers", {})
-    variants = variants_for({"for_each": "proof_variant"}, s, pipe)
     return [(plat, v) for plat in PLATFORMS if s["platforms"].get(plat) and plat not in s["proof"]["waive"] and plat in drivers
-            for v in variants]
+            for v in variants_for(dict(pipe.steps.get(f"trust-{plat}", {}), for_each="proof_variant"), s, pipe)]
 
 
 def lane_inputs(engine, prev, ok, bad, by_platform=None):
@@ -413,7 +425,10 @@ def preflight(engine, step, say):
                             capture_output=True, timeout=40).returncode
         (ok if rc == 0 else bad)(f"ssh {role} ({alias}) reachable")
         if role == "windows" and rc == 0:
-            warns += rig_preflight(alias, [v for v, on in s["variants"].items() if on], hosts["file"], ok, bad, say)
+            # Only the variants a Windows trust lane tests use a rig.
+            rigs = [v for p, v in trust_lanes(engine) if p == "windows"]
+            if rigs:
+                warns += rig_preflight(alias, rigs, hosts["file"], ok, bad, say)
     for k, plat in (("node_bin_linux", "linux"), ("node_bin_windows", "windows")):
         if plat in plats:
             pth = hosts["path"].get(k, "")
@@ -670,8 +685,8 @@ def artefacts(engine, step, say):
         "version": version, "version_code": want_code, "commit": info["commit"], "run_id": info["run_id"],
         "created": now_iso(), "pins": info.get("pins", {}), "scope": scope_summary(info["scope"]),
         "toolchain": toolchain(engine.repo), "files": meta, "test": bool(info.get("test")),
-        "published_commit": (info.get("published") or {}).get("commit"),
-        "published_pins": {k: (info.get("published") or {}).get(k) for k in ("lepic", "lepic_flutter")},
+        "published_commit": (info.get("source_published") or {}).get("commit"),
+        "published_pins": {k: (info.get("source_published") or {}).get(k) for k in ("lepic", "lepic_flutter")},
     }
     write_json(os.path.join(run.files, "provenance.json"), prov)
     listed = {name: meta[name]["sha256"] for name in present}

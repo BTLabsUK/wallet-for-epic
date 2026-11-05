@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hosted builds: the build-* steps of a run started with `tools/rel start --builds hosted`.
 
-hosted-dispatch (a builtin, right after source) sends a workflow_dispatch of
+hosted-dispatch (a builtin, after G2 and the flow lanes) sends a workflow_dispatch of
 .github/workflows/build.yml on BTLabsUK/wallet-for-epic for the published twin of the release
 commit, with the platforms and variants of the build steps that the reuse check does not cover.
 With [hosted] waves the builds go out in waves (the Tor builds, then the no-Tor ones): the first
@@ -211,7 +211,7 @@ def cap_problem(c, now=None):
 
 def preflight_checks(engine, ok, bad):
     """The candidate is published (commit-map), it is GitHub main's tip, buildcheck is clean, the
-    cap is not reached. Stores run.info["published"]. Reads only: nothing is pushed."""
+    cap is not reached. Stores run.info["source_published"] (run.info["published"] is the live publish). Reads only: nothing is pushed."""
     info = engine.info
     c = conf(engine.pipeline)
     push = "push it first with tools/publish-github.sh --push (the lead runs it)"
@@ -264,7 +264,7 @@ def preflight_checks(engine, ok, bad):
     ok("buildcheck: the published build inputs are the local ones")
     why = cap_problem(c)
     (bad if why else ok)(f"hosted builds: {why}" if why else "hosted dispatch cap not reached")
-    info["published"] = {"commit": pub, "short": pub[:7],
+    info["source_published"] = {"commit": pub, "short": pub[:7],
                          "lepic": (res.get("lepic") or {}).get("published"),
                          "lepic_flutter": (res.get("lepic_flutter") or {}).get("published")}
     engine.run.save_info()
@@ -329,7 +329,7 @@ def dispatch(engine, step, say):
             say(f"{s.id}: reused (an earlier build with the same inputs), not built")
     if not need:
         return {"status": "done", "note": "nothing to build: every build is reused"}
-    pub = (info.get("published") or {}).get("commit")
+    pub = (info.get("source_published") or {}).get("commit")
     build_id = need[0].env.get("WFE_BUILD_ID") or (pub or info["commit"])[:7]
     kind = kind_of(info)
     names = [f"{engine.pipeline.steps[s.base]['hosted']}-{s.variant}" for s in need]
@@ -573,10 +573,19 @@ class Fetch:
         dl = os.path.join(self.dir, f"dl-{self.name}")
         if os.path.isdir(dl):
             shutil.rmtree(dl)  # this step's own download folder from an earlier attempt
-        os.makedirs(dl)
-        rc, out, err = gh(self.c, ["run", "download", str(rid), "--repo", repo, "-n", self.name, "-D", dl], timeout=1800)
-        if rc != 0:
-            raise HostedError(f"gh run download {rid} -n {self.name}: exit {rc}: {err.strip()[-200:]}")
+        # Fetched and backed up before (the artifact is gone from GitHub then): the backup is verified
+        # again instead of a download.
+        backup = (_read(self.backup_mark(self.name)) or {}).get("backup")
+        if backup and os.path.basename(os.path.dirname(backup)) == f"{self.run.info['run_id']}-{rid}" \
+                and os.path.isfile(os.path.join(backup, "SHA256SUMS")):
+            shutil.copytree(backup, dl, ignore=shutil.ignore_patterns(".attestation-*"))
+            self.say(f"artifact {self.name} was fetched and backed up before: verifying {backup}")
+        else:
+            os.makedirs(dl)
+            rc, out, err = gh(self.c, ["run", "download", str(rid), "--repo", repo, "-n", self.name, "-D", dl],
+                              timeout=1800)
+            if rc != 0:
+                raise HostedError(f"gh run download {rid} -n {self.name}: exit {rc}: {err.strip()[-200:]}")
         files = self.verify(dl, d, job)  # a failure keeps the artifact on GitHub
         backed_up = self.back_up(dl, rid)  # before the move below empties dl
         att_dir = os.path.join(self.stage, "attestations")

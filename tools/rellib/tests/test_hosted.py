@@ -4,6 +4,7 @@
 import datetime as dt
 import hashlib
 import json
+import shutil
 import os
 import stat
 import tomllib
@@ -196,7 +197,7 @@ class HostedTest(Base):
              "files": f"{path}/files", "extra": f"{path}/extra", "src": self.src, "host": {}, "path": {}}
         steps = build_graph(self.pipeline, scope, c)
         info = {"version": "26.10.25", "commit": LOCAL, "scope": scope, "test": test, "src": self.src,
-                "target": scope["publish"]["target"], "published": {"commit": PUB, "short": PUB[:7]}}
+                "target": scope["publish"]["target"], "source_published": {"commit": PUB, "short": PUB[:7]}}
         run = Run.create(self.root, "26.10.25", info, scope_toml(scope), steps)
         rm = Relmsg(run, {"bin": self.fake}, enabled=False)
         return run, Engine(run, self.pipeline, self.hosts, REPO, relmsg=rm)
@@ -328,6 +329,21 @@ class HostedTest(Base):
             self.assertTrue(os.path.exists(os.path.join(bdir, f)), f)
         self.assertTrue(self.deletes())
 
+    def test_fetch_again_uses_the_backup(self):
+        run = self.drive(only="android")
+        self.assertEqual(run.status("build-android-tor")["status"], "done", self.log(run, "build-android-tor"))
+        shutil.rmtree(os.path.join(self.gh, "art", "android-tor"))  # deleted on GitHub after the backup
+        shutil.rmtree(os.path.join(run.step_dir("build-android-tor"), "out"))
+        downloads = len([c for c in self.gh_calls() if c["args"][:2] == ["run", "download"]])
+        run.set_status("build-android-tor", status="pending")
+        eng = Engine(run, self.pipeline, self.hosts, REPO, relmsg=Relmsg(run, {"bin": self.fake}, enabled=False))
+        eng.drive(["build-android-tor"])
+        self.assertEqual(run.status("build-android-tor")["status"], "done", self.log(run, "build-android-tor"))
+        self.assertIn("fetched and backed up before", self.log(run, "build-android-tor"))
+        self.assertEqual(len([c for c in self.gh_calls() if c["args"][:2] == ["run", "download"]]), downloads)
+        self.assertEqual(text(os.path.join(run.step_dir("build-android-tor"), "out",
+                                           "bt-wallet-26.10.25-android-arm64-v8a.apk")), "apk")
+
     def test_backup_fails_keeps_artifact(self):
         os.makedirs(os.path.join(self.tmp, "backup"))
         os.chmod(os.path.join(self.tmp, "backup"), 0o500)
@@ -453,7 +469,7 @@ class GraphTest(Base):
         a = g["build-android-tor"]
         self.assertEqual(a.run, "app/tool/build_android_release.sh /r/26.10.25/run-1/steps/build-android-tor/out")
         self.assertEqual((a.host, a.heavy, a.lane), ("signer", True, "heavy"))
-        self.assertEqual(a.needs, ["source", "source-check"])
+        self.assertEqual(a.needs, ["source", "source-check", "flow-lanes"])
         self.assertEqual(a.env["WFE_BUILD_ID"], "a" * 7)
         self.assertNotIn("local_run", a.to_dict())
         self.assertEqual(g["build-linux-notor"].lane, "build-linux")
@@ -462,7 +478,7 @@ class GraphTest(Base):
 
     def test_builds_hosted_graph(self):
         g = self.graph("hosted")
-        self.assertEqual(g["hosted-dispatch"].needs, ["source"])
+        self.assertEqual(g["hosted-dispatch"].needs, ["source", "source-check", "flow-lanes"])
         for plat in ("android", "linux", "windows"):
             for var in ("tor", "notor"):
                 s = g[f"build-{plat}-{var}"]
