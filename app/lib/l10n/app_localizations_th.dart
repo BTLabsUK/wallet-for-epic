@@ -1116,14 +1116,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get homeNoticeRepeated => 'รับไปแล้ว ไม่มีรายการที่สอง';
-
-  @override
-  String homeNoticeRepeatedFrom(String who) {
-    return 'รับรายการจาก $who ไปแล้ว';
-  }
-
-  @override
   String get homeNoticeDelayed => 'เชื่อมต่อโหนดไม่ได้ รายการรออยู่';
 
   @override
@@ -1325,6 +1317,16 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String homeSyncedAtBlock(String height) {
     return 'ซิงก์ที่บล็อก $height';
+  }
+
+  @override
+  String contactsStaleOpened(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'เปิดล่าสุดเมื่อ $days วันก่อน กำลังตรวจสอบผู้ติดต่อที่จับคู่',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1963,6 +1965,33 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get firstRunSecuring => 'กำลังรักษาความปลอดภัยกระเป๋าเงิน…';
+
+  @override
+  String get workStoppingRecheck => 'กำลังหยุดตรวจยอดใหม่…';
+
+  @override
+  String get workTellingDevices => 'กำลังแจ้งอุปกรณ์ที่เชื่อมโยง…';
+
+  @override
+  String get workRemovingFiles => 'กำลังลบไฟล์กระเป๋าเงิน…';
+
+  @override
+  String get workClearingKeys => 'กำลังล้างกุญแจ…';
+
+  @override
+  String get workChecking => 'กำลังตรวจสอบ…';
+
+  @override
+  String get workOpening => 'กำลังเปิดกระเป๋าเงิน…';
+
+  @override
+  String get workCreating => 'กำลังสร้างกระเป๋าเงิน…';
+
+  @override
+  String get workRestoring => 'กำลังกู้คืนกระเป๋าเงิน…';
+
+  @override
+  String get workStarting => 'กำลังเริ่มต้น…';
 
   @override
   String get firstRunTryAgain => 'ลองอีกครั้ง';
@@ -4026,6 +4055,20 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get contactTakesNoPayments => 'ไม่รับการจ่ายเงิน';
+
+  @override
+  String get contactNoPayments => 'ไม่รับเงิน';
+
+  @override
+  String contactNoPaymentsNamed(String name) {
+    return '$name ไม่รับการจ่ายเงิน';
+  }
+
+  @override
+  String get linkNoPaymentsTitle => 'ไม่รับการจ่ายเงิน';
+
+  @override
   String get contactsSendAction => 'ส่ง';
 
   @override
@@ -4802,7 +4845,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'ส่งถึงเซิร์ฟเวอร์ Epicbox ของ $payer แล้ว ไม่มีการชำระใดๆ จนกว่าผู้ชำระจะอนุมัติ';
+    return 'ส่งผ่าน Epicbox แล้ว ไม่มีการชำระใดๆ จนกว่า $payer จะอนุมัติ';
   }
 
   @override
@@ -12855,17 +12898,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendCodeTooLong => 'บางส่วนของโค้ดนี้ยาวเกินไปและถูกข้ามไป';
 
   @override
-  String get payeeNameLabel => 'ชื่อจากผู้รับเงิน (ยังไม่ยืนยัน)';
+  String get payeeNameLabel => 'ชื่อจากผู้รับเงิน';
 
   @override
-  String get payeeNoteLabel => 'ข้อความจากผู้รับเงิน (ยังไม่ยืนยัน)';
-
-  @override
-  String get payeeUnverifiedTitle => 'ยังไม่ยืนยัน';
-
-  @override
-  String get payeeUnverifiedHint =>
-      'ชื่อและบันทึกถูกเขียนลงในโค้ดโดยผู้สร้างโค้ด ไม่มีใครตรวจสอบ ให้ตรวจสอบที่อยู่และจำนวน ไม่ใช่ชื่อ';
+  String get payeeNoteLabel => 'ข้อความจากผู้รับเงิน';
 
   @override
   String get sendNoteFromCodeHelper => 'มาจากโค้ด ผู้รับเห็นข้อความนี้ด้วย';
@@ -13399,14 +13435,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String pairIncomingTitle(String name) {
-    return 'จับคู่กับ $name หรือไม่';
+    return 'คำขอจับคู่จาก $name';
   }
 
   @override
-  String get pairNameClaimed => 'ชื่อที่อีกฝ่ายเลือกเอง · ยังไม่ได้ตรวจ';
-
-  @override
-  String get pairNameClaimedShort => 'ชื่อที่อีกฝ่ายเลือกเอง';
+  String get pairVerifiedService => 'บริการของ BT Labs ที่ตรวจสอบแล้ว';
 
   @override
   String pairCallsThemselves(String name) {
@@ -13963,28 +13996,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqPaidWaitingBody =>
-      'ส่วนของคุณเสร็จแล้ว ศูนย์แลกเปลี่ยนจะทำให้เสร็จและประกาศ รายการนี้จะปิดเอง';
+      'ส่วนของคุณเสร็จแล้ว อีกฝ่ายจะทำให้เสร็จและประกาศ รายการนี้จะปิดเอง';
 
   @override
   String get reqTlPaid => 'ชำระแล้ว';
 
   @override
-  String reqTlDelivered(String name) {
-    return 'ส่งถึงเซิร์ฟเวอร์ Epicbox ของ $name แล้ว';
-  }
+  String get reqTlDelivered => 'ส่งผ่าน Epicbox แล้ว';
 
   @override
-  String reqTlAnswerDelivered(String name) {
-    return 'ส่งคำตอบถึงเซิร์ฟเวอร์ของ $name แล้ว';
-  }
+  String get reqTlAnswerDelivered => 'ส่งคำตอบผ่าน Epicbox แล้ว';
 
   @override
   String reqTlPosted(String name) {
     return 'ประกาศโดย $name';
   }
-
-  @override
-  String get reqTlPostedHint => 'โดยปกติภายในไม่กี่นาที';
 
   @override
   String get reqTlConfirming => 'กำลังยืนยัน';
@@ -14052,7 +14078,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqReceivedWaitingBody =>
-      'ไม่ต้องทำอะไร ศูนย์แลกเปลี่ยนจะประกาศ จากนั้นจะมีการยืนยันตามมา';
+      'ไม่ต้องทำอะไร ผู้ส่งจะประกาศ จากนั้นจะมีการยืนยันตามมา';
 
   @override
   String get reqNewTitle => 'ใบแจ้งหนี้ใหม่';
@@ -14254,9 +14280,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get pairUnnamedInvite => 'คำเชิญที่เปิดอยู่';
 
   @override
-  String get pairSeenAsMissing => 'ใส่ชื่อที่อีกฝ่ายจะเห็น';
-
-  @override
   String get pairSeenAsTooLong => 'ใช้ชื่อที่สั้นกว่านี้';
 
   @override
@@ -14375,6 +14398,11 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String noticeOutboxStuck(String name) {
     return 'ยังติดต่อ $name ไม่ได้ กำลังลองใหม่';
+  }
+
+  @override
+  String noticeRelayMoveRefused(String name, String host) {
+    return '$name ขอย้ายไปยังรีเลย์ $host รีเลย์นี้ไม่อยู่ในรายการเซิร์ฟเวอร์ Epicbox ของคุณ จึงไม่ได้ย้าย';
   }
 
   @override
@@ -17159,6 +17187,13 @@ class AppLocalizationsTh extends AppLocalizations {
       'PIN เปิดกระเป๋าเงินนี้ไม่ได้แล้ว เหรียญของคุณยังปลอดภัย: แตะ \"ลืม PIN\" แล้วกู้คืนกระเป๋าเงินจากวลีกู้คืน';
 
   @override
+  String get errorKeystoreRefused =>
+      'โทรศัพท์ไม่ได้ปล่อยกุญแจของกระเป๋าเงิน ปลดล็อกโทรศัพท์ด้วย PIN หรือลายนิ้วมือของโทรศัพท์เอง แล้วลองอีกครั้ง';
+
+  @override
+  String get unlockTryAgain => 'ลองอีกครั้ง';
+
+  @override
   String get settingsUsePassphrase => 'ใช้วลีรหัสผ่าน';
 
   @override
@@ -18103,7 +18138,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String mailboxResendBody(Object name) {
-    return 'รายการที่รออยู่จะถูกยกเลิก และจำนวนเท่าเดิมจะส่งไปยังที่อยู่ Epicbox ของ $name เป็นการชำระเงินปกติ ประวัติจะคงไว้สองแถว';
+    return 'การจ่ายเงินที่รออยู่จะถูกยกเลิก และจำนวนเท่าเดิมจะส่งไปยังที่อยู่ Epicbox ของ $name เป็นการชำระเงินปกติ ประวัติจะคงไว้สองแถว';
   }
 
   @override
@@ -18111,6 +18146,49 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get mailboxKeepWaiting => 'รอต่อ';
+
+  @override
+  String get linkPayeeLead => 'ผู้รับ';
+
+  @override
+  String get linkPayeeMid => 'ผู้รับ';
+
+  @override
+  String get linkResendBody =>
+      'การจ่ายเงินที่รออยู่จะถูกยกเลิก และหน้าส่งจะเปิดด้วยจำนวนเงินเดิม ตรวจสอบที่อยู่ แล้วส่งอีกครั้ง';
+
+  @override
+  String receiptTellSent(Object name) {
+    return 'แจ้ง $name ว่าส่งแล้ว';
+  }
+
+  @override
+  String receiptTellPosted(Object name) {
+    return 'แจ้ง $name ว่าเข้าเครือข่ายแล้ว';
+  }
+
+  @override
+  String receiptTold(Object name) {
+    return 'แจ้ง $name แล้ว';
+  }
+
+  @override
+  String receiptSeesSent(Object name, Object id, Object amount, Object time) {
+    return '$name จะเห็น: คำขอ $id, $amount, ส่งเมื่อ $time ไม่มีข้อมูลอื่นไปด้วย: ไม่มีที่อยู่และไม่มี ID ธุรกรรม';
+  }
+
+  @override
+  String receiptSeesPosted(Object name, Object id, Object amount, Object time) {
+    return '$name จะเห็น: คำขอ $id, $amount, เข้าเครือข่ายเมื่อ $time ไม่มีข้อมูลอื่นไปด้วย: ไม่มีที่อยู่และไม่มี ID ธุรกรรม';
+  }
+
+  @override
+  String receiptNotSent(Object name) {
+    return 'แจ้ง $name ไม่ได้ในตอนนี้ ลองอีกครั้ง';
+  }
+
+  @override
+  String get receiptHintTitle => 'ใบเสร็จ';
 
   @override
   String get mailboxResent => 'ยกเลิกและส่งผ่าน Epicbox แล้ว';
@@ -18393,6 +18471,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get pairOtherWalletBody => 'ไม่มีอะไรถูกบันทึก';
 
   @override
+  String get pairKindDiffersTitle => 'คำตอบนี้ไม่ตรงกับคำเชิญ';
+
+  @override
+  String get pairKindDiffersBody =>
+      'ระบุประเภทผู้ติดต่อต่างจากคำเชิญ ไม่ได้บันทึกอะไรไว้ กรุณาจับคู่ใหม่';
+
+  @override
   String pairNotProvenBody(String name) {
     return 'ยังไม่มีการชำระ Epic Cash กับ $name จึงส่งคำขอไม่ได้';
   }
@@ -18427,6 +18512,13 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get trustEnded => 'สิ้นสุดแล้ว';
+
+  @override
+  String get trustNotAnswering => 'ไม่ตอบสนอง';
+
+  @override
+  String get contactNotAnsweringBody =>
+      'ใบแจ้งหนี้และการชำระเงินอาจไปไม่ถึงพวกเขา';
 
   @override
   String get pairRequestPair => 'จับคู่';
@@ -18507,10 +18599,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get contactsClosedText => 'จะเปิดเมื่อปลดล็อกกระเป๋าที่ใช้สมุดนี้';
 
   @override
-  String get pairSeenAsAskTitle => 'ชื่อที่ผู้อื่นเห็น';
-
-  @override
-  String get pairSeenAsHint => 'ชื่อของคุณ';
+  String get pairSeenAsHint => 'ไม่บังคับ';
 
   @override
   String devicesNameWithCode(String name, String code) {
@@ -19765,4 +19854,201 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOnbUnlockUsePhrase => 'ใส่วลีกู้คืน';
+
+  @override
+  String get pairSeenAsNone => 'อีกฝ่ายไม่เห็นชื่อ';
+
+  @override
+  String get pairSeenAsAdd => 'เพิ่มชื่อ';
+
+  @override
+  String get pairSeenAsOptional => 'เว้นว่างไว้เพื่อจับคู่โดยไม่ใช้ชื่อ';
+
+  @override
+  String get pairUnnamed => 'กระเป๋าเงินไม่มีชื่อ';
+
+  @override
+  String pairDefaultLabel(int n) {
+    return 'ผู้ติดต่อ $n';
+  }
+
+  @override
+  String get linkNotALink => 'ไม่ใช่ลิงก์ชำระเงิน';
+
+  @override
+  String get linkMadeForMainnet => 'สร้างไว้สำหรับ mainnet';
+
+  @override
+  String get linkMadeForFloonet => 'สร้างไว้สำหรับ floonet';
+
+  @override
+  String get linkChanged => 'ลิงก์นี้ถูกแก้ไขหลังสร้าง';
+
+  @override
+  String linkExpired(String date) {
+    return 'ลิงก์นี้หมดอายุเมื่อ $date';
+  }
+
+  @override
+  String get linkForOther => 'สร้างไว้สำหรับคนอื่น';
+
+  @override
+  String get linkPaidTitle => 'จ่ายแล้ว';
+
+  @override
+  String linkPaidBefore(String date) {
+    return 'คุณจ่ายคำขอนี้เมื่อ $date';
+  }
+
+  @override
+  String get linkPayAgain => 'จ่ายอีกครั้ง';
+
+  @override
+  String linkTrustListed(String name, String directory) {
+    return '$name · ผ่าน $directory';
+  }
+
+  @override
+  String linkTrustListedBy(String directory) {
+    return 'ผ่าน $directory';
+  }
+
+  @override
+  String get linkTrustDirectory => 'จากบริการที่คุณจับคู่ไว้';
+
+  @override
+  String get linkTrustOther => 'ไม่ได้มาจากบริการที่คุณจับคู่ไว้';
+
+  @override
+  String linkTrustChanged(String name, String date) {
+    return 'ตอนนี้ $name รับเงินเข้ากระเป๋าเงินใบอื่น ไม่ใช่ใบที่คุณจ่ายเมื่อ $date จ่ายเฉพาะเมื่อมีคนบอกคุณ';
+  }
+
+  @override
+  String linkTrustChangedNoName(String date) {
+    return 'ตอนนี้ผู้รับรับเงินเข้ากระเป๋าเงินใบอื่น ไม่ใช่ใบที่คุณจ่ายเมื่อ $date จ่ายเฉพาะเมื่อมีคนบอกคุณ';
+  }
+
+  @override
+  String linkCodeLabel(String name) {
+    return 'รูปภาพของ $name';
+  }
+
+  @override
+  String get linkCodeLabelPlain => 'รูปภาพ';
+
+  @override
+  String get linkAmountEdited => 'ไม่ใช่จำนวนเงินที่ขอ';
+
+  @override
+  String get linkChangedConfirmTitle => 'ตรวจสอบก่อนจ่าย';
+
+  @override
+  String dirWaitingFor(String label) {
+    return 'กำลังรอ $label…';
+  }
+
+  @override
+  String get dirCodeTitle => 'ตรวจรหัส';
+
+  @override
+  String dirCodeLead(String label) {
+    return '$label แสดงรูปภาพสี่รูป เทียบกับรูปเหล่านี้';
+  }
+
+  @override
+  String get dirCodeLabel => 'รูปภาพสี่รูป';
+
+  @override
+  String dirJoin(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'รับเงินผ่าน $label',
+      'other': 'รับเงินในชื่อ $name',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotNow => 'ไว้ก่อน';
+
+  @override
+  String dirJoinTitle(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'รับเงินผ่าน $label ไหม',
+      'other': 'รับเงินในชื่อ $name ไหม',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinBody(String name, String label, String host) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'คนที่ใช้ $label จ่ายเงินให้คุณที่นั่นได้ เงินจะเข้ามาทาง $host',
+      'other':
+          'คนที่ใช้ $label จ่ายเงินให้คุณในชื่อ $name ได้ เงินจะเข้ามาทาง $host',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinInfo(String label) {
+    return '$label ได้รับที่อยู่รับเงินหนึ่งที่อยู่และรหัสหนึ่งรหัส ทั้งสองสร้างไว้สำหรับบริการนี้เท่านั้น บริการมองไม่เห็นยอดคงเหลือ ย้ายเหรียญไม่ได้ และอ่านการจ่ายเงินไม่ได้ เงินจะเข้ามาขณะที่ Epic Cash เปิดอยู่ ออกได้ทุกเมื่อที่ ผู้ติดต่อ › $label';
+  }
+
+  @override
+  String dirJoinedNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'รับเงินผ่าน $label: เปิด',
+      'other': 'รับเงินในชื่อ $name: เปิด',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirLeftNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'รับเงินผ่าน $label: ปิด',
+      'other': 'รับเงินในชื่อ $name: ปิด',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoined(String name, String label, String date) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'รับเงินผ่าน $label · ตั้งแต่ $date',
+      'other': 'รับเงินในชื่อ $name · ตั้งแต่ $date',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotListed => 'ปิด';
+
+  @override
+  String dirNotListedBody(String label) {
+    return '$label ลบชื่อของคุณแล้ว';
+  }
+
+  @override
+  String get dirNotJoined => 'ปิด';
+
+  @override
+  String get dirJoinAgain => 'เปิดอีกครั้ง';
+
+  @override
+  String get dirListingCode => 'รูปภาพของชื่อคุณ';
+
+  @override
+  String dirListingCodeInfo(String label) {
+    return 'รูปภาพสี่รูปที่สร้างจากกระเป๋าเงินที่ชื่อของคุณรับเงินเข้า $label แสดงสี่รูปเดียวกันเพื่อเทียบได้';
+  }
+
+  @override
+  String get dirLeave => 'ออก';
+
+  @override
+  String dirRemoveTooTitle(String label) {
+    return 'ลบ $label ด้วยไหม';
+  }
 }

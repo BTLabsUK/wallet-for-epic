@@ -5,14 +5,19 @@
 /// never decides on its own which address-book entry a pairing belongs to.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contacts.dart';
+import '../../directory/directory.dart';
+import '../../directory/phone_directory.dart';
+import '../../trust/policy.dart' show featureDirectory;
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
-import '../../pairing_text.dart' show sameNamedContact;
+import '../../pairing_text.dart' show isUnnamed, sameNamedContact;
 import '../../wallet_service.dart';
 import '../app_dialog.dart';
 import '../common.dart';
@@ -21,6 +26,8 @@ import '../contacts_screen.dart';
 import '../status_icons.dart';
 import '../theme/brand.dart';
 import '../theme/tokens.dart';
+import 'directory_parts.dart';
+import 'add_to_contacts_button.dart';
 import 'pairing_notices.dart' show pairingWordsOnScreen;
 import 'pairing_parts.dart';
 
@@ -32,7 +39,6 @@ const Key checkDoneKey = ValueKey('check-done');
 const Key checkAllowKey = ValueKey('check-allow');
 const Key resultAllowKey = ValueKey('result-allow');
 const Key resultSaveNewKey = ValueKey('result-save-new');
-const Key resultAddToKey = ValueKey('result-add-to');
 const Key resultAddToNamedKey = ValueKey('result-add-to-named');
 
 /// Asks before removing the pairing with [name]: Keep, or Remove in risk. Undoing it
@@ -55,12 +61,16 @@ Future<bool> confirmRemovePairing(BuildContext context, String name) async {
 /// The Remove button of [confirmRemovePairing], for tests.
 const Key confirmRemovePairingKey = ValueKey('confirm-remove-pairing');
 
-/// Save as a new contact: the form with the name the pairing claims and its proven address,
-/// when it has one, for the user to check. The pairing pays the contact, so no address is
-/// needed. The contact saved, or null.
-Future<Contact?> savePairingAsNewContact(BuildContext context, PairingRecord r) => Navigator.of(context).push<Contact>(
-  MaterialPageRoute<Contact>(builder: (_) => ContactEditScreen(name: r.name, address: r.paymentsAddress, addressOptional: true)),
-);
+/// Save as a new contact: the form with the name the pairing claims (or "Contact {n}" when it
+/// claims none) and its proven address, when it has one, for the user to check. The pairing pays
+/// the contact, so no address is needed. The contact saved, or null.
+Future<Contact?> savePairingAsNewContact(BuildContext context, PairingRecord r) {
+  final count = ProviderScope.containerOf(context).read(contactsProvider).value?.length ?? 0;
+  final name = isUnnamed(r.name) ? context.l10n.pairDefaultLabel(count + 1) : r.name;
+  return Navigator.of(context).push<Contact>(
+    MaterialPageRoute<Contact>(builder: (_) => ContactEditScreen(name: name, address: r.paymentsAddress, addressOptional: true)),
+  );
+}
 
 /// Add to a contact: the user picks one of theirs; nothing is matched by name or address.
 Future<Contact?> pickContactForPairing(BuildContext context) => Navigator.of(context).push<Contact>(
@@ -118,17 +128,68 @@ class CheckWordsScreen extends ConsumerStatefulWidget {
 class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
   bool _allow = false;
   bool _busy = false;
+  bool _left = false;
+  PairingCollector? _collector;
+  StreamSubscription<PairingEvent>? _events;
+
+  /// Where the directory's wait stands when the service has not said yet (its answer to
+  /// [DirectoryService.beginHello]); null while asking.
+  HelloStep? _began;
+  DirectoryService? _directory;
   bool _onScreen(PairingEvent e) => e.pairingId == widget.pairingId;
 
   @override
   void initState() {
     super.initState();
     pairingWordsOnScreen.add(_onScreen);
+    final api = ref.read(pairingApiProvider);
+    // The other wallet's verdict is heard within seconds, as on the desktop, not at the next
+    // foreground tick.
+    if (ref.read(pairNetProvider) == PairNet.online) _collector = PairingCollector(api, every: const Duration(seconds: 5))..start();
+    _events = api.events().listen((e) {
+      // Ended while the words are open (the other wallet said they do not match): nothing is
+      // left to check; the ended notice says why.
+      if (e.kind != PairingEventKind.ended || e.pairingId != widget.pairingId || _busy || _left || !mounted) return;
+      _left = true;
+      final route = ModalRoute.of(context);
+      if (route == null) return;
+      if (route.isCurrent) {
+        Navigator.pop(context);
+      } else {
+        Navigator.of(context).removeRoute(route);
+      }
+    });
+    // A pairing whose peer claims the directory feature waits for its hello before the words.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _beginDirectory());
+  }
+
+  Future<void> _beginDirectory() async {
+    final service = ref.read(directoryServiceProvider);
+    if (service == null) return;
+    var record = ref.read(pairingByIdProvider(widget.pairingId));
+    if (record == null) {
+      // The records are still being read.
+      try {
+        await ref.read(pairingsProvider.future);
+      } on Object {
+        return;
+      }
+      if (!mounted) return;
+      record = ref.read(pairingByIdProvider(widget.pairingId));
+    }
+    if (record == null || record.peerFeatures & featureDirectory == 0) return;
+    _directory = service;
+    final step = await service.beginHello(widget.pairingId);
+    if (mounted) setState(() => _began = step);
   }
 
   @override
   void dispose() {
+    _collector?.stop();
+    _events?.cancel();
     pairingWordsOnScreen.remove(_onScreen);
+    // Leaving the screen stops the wait; the words step is what Back leaves the pairing at.
+    _directory?.cancelHello(widget.pairingId);
     super.dispose();
   }
 
@@ -138,6 +199,15 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
     setState(() => _busy = true);
     try {
       final record = await pairingCall(ref, (api) => api.checkWords(widget.pairingId, check));
+      final directory = _directory != null && _step == HelloStep.check ? _directory : null;
+      if (directory != null) {
+        // The code was compared: the dkey is this contact's, or the directory is forgotten.
+        if (check == PairingCheck.match && record != null) {
+          await directory.pin(widget.pairingId);
+        } else {
+          await directory.dismiss(widget.pairingId);
+        }
+      }
       if (record != null && check == PairingCheck.match && _allow && !record.allowInvoices) {
         await pairingCall(ref, (api) => api.setAllowInvoices(record.id, true));
       }
@@ -149,6 +219,12 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
         Navigator.pop(context);
         return;
       }
+      final entry = directory?.book.byPairing(widget.pairingId);
+      if (entry != null && entry.pinned) {
+        // The Join sheet; Not now leaves a verified directory with Join on its page.
+        await showDirectoryJoinSheet(context, ref, dkey: entry.dkey, label: ref.read(pairingNameProvider(record.id)));
+        if (!mounted) return;
+      }
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => PairingResultScreen(pairingId: record.id)),
       );
@@ -157,6 +233,13 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Where the directory step stands, null for the ordinary words step.
+  HelloStep? get _step {
+    final service = _directory;
+    if (service == null) return null;
+    return ref.read(phoneDirectories.view)?.steps[widget.pairingId] ?? _began;
   }
 
   Future<void> _noMatch() async {
@@ -172,7 +255,7 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
       risk: true,
       confirmKey: checkStopKey,
     );
-    if (stop) await _answer(PairingCheck.mismatch);
+    if (stop && mounted && !_left) await _answer(PairingCheck.mismatch);
   }
 
   @override
@@ -185,6 +268,27 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
       return SlotScaffold(appBar: AppBar(title: Text(l.sasTitle)), body: const SizedBox.shrink());
     }
     final name = ref.watch(pairingNameProvider(record.id));
+    if (_directory != null) {
+      final step = ref.watch(phoneDirectories.view)?.steps[widget.pairingId] ?? _began;
+      final helloEntry = ref.watch(phoneDirectories.view)?.book.byPairing(record.id);
+      final dkey = helloEntry?.dkey;
+      if (step == HelloStep.check && dkey != null) {
+        return DirectoryCodeCheck(
+          label: name,
+          kind: record.kind,
+          dkey: dkey,
+          noPayments: helloEntry!.noPayments,
+          busy: _busy,
+          onMatch: () => _answer(PairingCheck.match),
+          onNoMatch: _noMatch,
+          matchKey: checkMatchKey,
+          noMatchKey: checkNoMatchKey,
+        );
+      }
+      if (step == null || step == HelloStep.waiting) {
+        return DirectoryWaiting(label: name, onCancel: () => _directory?.cancelHello(widget.pairingId));
+      }
+    }
     final service = record.kind != PairingParty.person;
     final lead = service ? l.sasLeadExchange(name) : l.sasLead(name);
     final offersInvoices = !widget.recheck && (record.asksInvoices || record.caps.issuesInvoices) && record.state == PairingState.paired;
@@ -221,8 +325,6 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(name, style: theme.textTheme.titleMedium?.copyWith(fontFamily: t.headFamily)),
-                    const SizedBox(height: 4),
-                    const ClaimedNameBadge(),
                   ],
                 ),
               ),
@@ -355,6 +457,7 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
             paired: (c) => pairings.any((p) => p.id != record.id && p.contactId == c.id && p.state.isPaired),
             epicboxOf: (c) => c.epicbox,
           );
+    final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: record.id);
     final done = FilledButton(
       key: checkDoneKey,
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -403,7 +506,17 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
           ),
           const SizedBox(height: 12),
           // The result's badge is the big one: the same badge, scaled up.
-          Center(child: SizedBox(height: 30, child: FittedBox(child: TrustBadge(record)))),
+          Center(
+            child: SizedBox(
+              height: 30,
+              child: FittedBox(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [TrustBadge(record), if (noPayments) ...[const SizedBox(width: 6), const NoPaymentsBadge()]],
+                ),
+              ),
+            ),
+          ),
           if (verified) ...[
             const SizedBox(height: 8),
             Text(
@@ -432,25 +545,10 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
                         ),
                         const SizedBox(height: 8),
                       ],
-                      // Two halves of the card's width, the same gutter on both sides.
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.tonal(
-                              key: resultSaveNewKey,
-                              onPressed: _busy ? null : () => _saveNew(record),
-                              child: Text(l.pairSaveNewContact, textAlign: TextAlign.center),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
-                              key: resultAddToKey,
-                              onPressed: _busy ? null : () => _addTo(record),
-                              child: Text(l.pairAddToAContact, textAlign: TextAlign.center),
-                            ),
-                          ),
-                        ],
+                      AddToContactsButton(
+                        key: resultSaveNewKey,
+                        onNew: _busy ? null : () => _saveNew(record),
+                        onExisting: _busy ? null : () => _addTo(record),
                       ),
                     ],
                   ),
@@ -458,7 +556,7 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
               ],
             ),
           ],
-          if (verified) ...[
+          if (verified && !noPayments) ...[
             const SizedBox(height: 20),
             PairCard(
               children: [

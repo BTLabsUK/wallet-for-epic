@@ -1163,14 +1163,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get homeNoticeRepeated => 'Уже принят. Второго платежа нет.';
-
-  @override
-  String homeNoticeRepeatedFrom(String who) {
-    return 'Платёж от $who уже принят.';
-  }
-
-  @override
   String get homeNoticeDelayed => 'Нет связи с узлом. Платёж ждёт.';
 
   @override
@@ -1381,6 +1373,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String homeSyncedAtBlock(String height) {
     return 'Синхронизировано на блоке $height';
+  }
+
+  @override
+  String contactsStaleOpened(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Последнее открытие $days дня назад. Проверка сопряжённых контактов.',
+      many:
+          'Последнее открытие $days дней назад. Проверка сопряжённых контактов.',
+      few:
+          'Последнее открытие $days дня назад. Проверка сопряжённых контактов.',
+      one:
+          'Последнее открытие $days день назад. Проверка сопряжённых контактов.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2045,6 +2054,33 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get firstRunSecuring => 'Защищаем кошелёк…';
+
+  @override
+  String get workStoppingRecheck => 'Остановка сверки…';
+
+  @override
+  String get workTellingDevices => 'Уведомление связанных устройств…';
+
+  @override
+  String get workRemovingFiles => 'Удаление файлов кошелька…';
+
+  @override
+  String get workClearingKeys => 'Удаление ключей…';
+
+  @override
+  String get workChecking => 'Проверка…';
+
+  @override
+  String get workOpening => 'Открытие кошелька…';
+
+  @override
+  String get workCreating => 'Создание кошелька…';
+
+  @override
+  String get workRestoring => 'Восстановление кошелька…';
+
+  @override
+  String get workStarting => 'Запуск…';
 
   @override
   String get firstRunTryAgain => 'Повторить';
@@ -4204,6 +4240,20 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get contactTakesNoPayments => 'Не принимает платежи';
+
+  @override
+  String get contactNoPayments => 'Без платежей';
+
+  @override
+  String contactNoPaymentsNamed(String name) {
+    return '$name не принимает платежи.';
+  }
+
+  @override
+  String get linkNoPaymentsTitle => 'Не принимает платежи';
+
+  @override
   String get contactsSendAction => 'Отправить';
 
   @override
@@ -5022,7 +5072,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'Доставлено на сервер Epicbox $payer. Ничего не оплачено, пока плательщик не одобрит.';
+    return 'Доставлено через Epicbox. Ничего не оплачено, пока $payer не одобрит.';
   }
 
   @override
@@ -13688,17 +13738,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Часть этого кода слишком длинная и была пропущена.';
 
   @override
-  String get payeeNameLabel => 'Имя от получателя (не проверено)';
+  String get payeeNameLabel => 'Имя от получателя';
 
   @override
-  String get payeeNoteLabel => 'Сообщение от получателя (не проверено)';
-
-  @override
-  String get payeeUnverifiedTitle => 'Не проверено';
-
-  @override
-  String get payeeUnverifiedHint =>
-      'Имя и заметку записывает в код тот, кто его создал. Их никто не проверяет. Проверяйте адрес и сумму, а не имя.';
+  String get payeeNoteLabel => 'Сообщение от получателя';
 
   @override
   String get sendNoteFromCodeHelper => 'Из кода. Получатель тоже его увидит.';
@@ -14255,14 +14298,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String pairIncomingTitle(String name) {
-    return 'Сопрячь: $name?';
+    return 'Запрос на сопряжение от: $name';
   }
 
   @override
-  String get pairNameClaimed => 'Имя выбрано собеседником · ещё не проверено';
-
-  @override
-  String get pairNameClaimedShort => 'Имя выбрано собеседником';
+  String get pairVerifiedService => 'Проверенный сервис BT Labs';
 
   @override
   String pairCallsThemselves(String name) {
@@ -14827,28 +14867,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqPaidWaitingBody =>
-      'Ваша часть выполнена. Биржа завершает и публикует; это закроется само.';
+      'Ваша часть выполнена. Другая сторона завершает и публикует; это закроется само.';
 
   @override
   String get reqTlPaid => 'Оплачено';
 
   @override
-  String reqTlDelivered(String name) {
-    return 'Доставлено на сервер Epicbox $name';
-  }
+  String get reqTlDelivered => 'Доставлено через Epicbox';
 
   @override
-  String reqTlAnswerDelivered(String name) {
-    return 'Ответ доставлен на сервер $name';
-  }
+  String get reqTlAnswerDelivered => 'Ответ доставлен через Epicbox';
 
   @override
   String reqTlPosted(String name) {
     return 'Опубликовано: $name';
   }
-
-  @override
-  String get reqTlPostedHint => 'Обычно в течение нескольких минут';
 
   @override
   String get reqTlConfirming => 'Подтверждается';
@@ -14919,7 +14952,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqReceivedWaitingBody =>
-      'Ничего делать не нужно. Биржа публикует платёж; подтверждения последуют.';
+      'Ничего делать не нужно. Отправитель публикует платёж; подтверждения последуют.';
 
   @override
   String get reqNewTitle => 'Новый счёт';
@@ -15129,9 +15162,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairUnnamedInvite => 'Открытое приглашение';
 
   @override
-  String get pairSeenAsMissing => 'Введите имя, которое увидит собеседник.';
-
-  @override
   String get pairSeenAsTooLong => 'Используйте имя покороче.';
 
   @override
@@ -15251,6 +15281,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String noticeOutboxStuck(String name) {
     return '$name пока недоступен. Пробуем снова.';
+  }
+
+  @override
+  String noticeRelayMoveRefused(String name, String host) {
+    return '$name просит перейти на реле $host. Его нет в вашем списке серверов Epicbox, поэтому переход не выполнен.';
   }
 
   @override
@@ -18181,6 +18216,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'PIN-код больше не открывает этот кошелёк. Ваши монеты в безопасности: нажмите «Забыли PIN-код?» и восстановите кошелёк по фразе восстановления.';
 
   @override
+  String get errorKeystoreRefused =>
+      'Телефон не выдал ключ кошелька. Разблокируйте телефон его собственным PIN-кодом или отпечатком пальца и повторите попытку.';
+
+  @override
+  String get unlockTryAgain => 'Повторить';
+
+  @override
   String get settingsUsePassphrase => 'Использовать пароль';
 
   @override
@@ -19158,6 +19200,49 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mailboxKeepWaiting => 'Подождать ещё';
 
   @override
+  String get linkPayeeLead => 'Получатель';
+
+  @override
+  String get linkPayeeMid => 'получатель';
+
+  @override
+  String get linkResendBody =>
+      'Ожидающий платёж будет отменён, и «Отправить» откроется с той же суммой. Проверьте адрес и отправьте снова.';
+
+  @override
+  String receiptTellSent(Object name) {
+    return 'Сообщить $name, что отправлено';
+  }
+
+  @override
+  String receiptTellPosted(Object name) {
+    return 'Сообщить $name, что платёж ушёл в сеть';
+  }
+
+  @override
+  String receiptTold(Object name) {
+    return 'Уведомление отправлено: $name';
+  }
+
+  @override
+  String receiptSeesSent(Object name, Object id, Object amount, Object time) {
+    return '$name увидит: запрос $id, $amount, отправлено $time. Больше ничего не передаётся: ни адреса, ни ID транзакции.';
+  }
+
+  @override
+  String receiptSeesPosted(Object name, Object id, Object amount, Object time) {
+    return '$name увидит: запрос $id, $amount, в сети с $time. Больше ничего не передаётся: ни адреса, ни ID транзакции.';
+  }
+
+  @override
+  String receiptNotSent(Object name) {
+    return 'Сейчас не удалось сообщить $name. Попробуйте ещё раз.';
+  }
+
+  @override
+  String get receiptHintTitle => 'Квитанция';
+
+  @override
   String get mailboxResent => 'Отменено и отправлено через Epicbox.';
 
   @override
@@ -19439,6 +19524,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairOtherWalletBody => 'Ничего не сохранено.';
 
   @override
+  String get pairKindDiffersTitle => 'Этот ответ не подходит к приглашению.';
+
+  @override
+  String get pairKindDiffersBody =>
+      'В нём указан другой тип контакта, чем в приглашении. Ничего не сохранено. Выполните сопряжение заново.';
+
+  @override
   String pairNotProvenBody(String name) {
     return 'С $name ещё не было платежа Epic Cash, поэтому запрос отправить нельзя.';
   }
@@ -19473,6 +19565,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get trustEnded => 'Завершено';
+
+  @override
+  String get trustNotAnswering => 'Нет ответа';
+
+  @override
+  String get contactNotAnsweringBody =>
+      'Счета и платежи могут до них не дойти.';
 
   @override
   String get pairRequestPair => 'Сопрячь';
@@ -19554,10 +19653,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Она откроется, когда будет разблокирован кошелёк, который её использует.';
 
   @override
-  String get pairSeenAsAskTitle => 'Имя, которое видят другие';
-
-  @override
-  String get pairSeenAsHint => 'Ваше имя';
+  String get pairSeenAsHint => 'Необязательно';
 
   @override
   String devicesNameWithCode(String name, String code) {
@@ -20845,4 +20941,202 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOnbUnlockUsePhrase => 'Ввести фразу восстановления';
+
+  @override
+  String get pairSeenAsNone => 'Они не видят имени';
+
+  @override
+  String get pairSeenAsAdd => 'Добавить имя';
+
+  @override
+  String get pairSeenAsOptional => 'Оставьте пустым, чтобы сопрячь без имени.';
+
+  @override
+  String get pairUnnamed => 'Кошелёк без имени';
+
+  @override
+  String pairDefaultLabel(int n) {
+    return 'Контакт $n';
+  }
+
+  @override
+  String get linkNotALink => 'Это не платёжная ссылка';
+
+  @override
+  String get linkMadeForMainnet => 'Ссылка создана для mainnet';
+
+  @override
+  String get linkMadeForFloonet => 'Ссылка создана для floonet';
+
+  @override
+  String get linkChanged => 'Эту ссылку изменили после создания.';
+
+  @override
+  String linkExpired(String date) {
+    return 'Срок действия ссылки истёк $date';
+  }
+
+  @override
+  String get linkForOther => 'Ссылка создана для другого человека';
+
+  @override
+  String get linkPaidTitle => 'Уже оплачено';
+
+  @override
+  String linkPaidBefore(String date) {
+    return 'Вы оплатили этот запрос $date';
+  }
+
+  @override
+  String get linkPayAgain => 'Оплатить снова';
+
+  @override
+  String linkTrustListed(String name, String directory) {
+    return '$name · через $directory';
+  }
+
+  @override
+  String linkTrustListedBy(String directory) {
+    return 'Через $directory';
+  }
+
+  @override
+  String get linkTrustDirectory => 'От сервиса, с которым вы сопряжены';
+
+  @override
+  String get linkTrustOther => 'Не от сервиса, с которым вы сопряжены';
+
+  @override
+  String linkTrustChanged(String name, String date) {
+    return '$name теперь получает платежи на другой кошелёк, чем при вашем платеже $date. Платите, только если вам об этом сказали.';
+  }
+
+  @override
+  String linkTrustChangedNoName(String date) {
+    return 'Получатель теперь получает платежи на другой кошелёк, чем при вашем платеже $date. Платите, только если вам об этом сказали.';
+  }
+
+  @override
+  String linkCodeLabel(String name) {
+    return 'Картинки для $name';
+  }
+
+  @override
+  String get linkCodeLabelPlain => 'Картинки';
+
+  @override
+  String get linkAmountEdited => 'Не запрошенная сумма';
+
+  @override
+  String get linkChangedConfirmTitle => 'Проверьте перед оплатой';
+
+  @override
+  String dirWaitingFor(String label) {
+    return 'Ожидание $label…';
+  }
+
+  @override
+  String get dirCodeTitle => 'Проверьте код';
+
+  @override
+  String dirCodeLead(String label) {
+    return '$label показывает четыре картинки. Сравните их с этими.';
+  }
+
+  @override
+  String get dirCodeLabel => 'Четыре картинки';
+
+  @override
+  String dirJoin(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Платите мне через $label',
+      'other': 'Платите мне как $name',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotNow => 'Не сейчас';
+
+  @override
+  String dirJoinTitle(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Платите мне через $label?',
+      'other': 'Платите мне как $name?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinBody(String name, String label, String host) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none':
+          'Те, кто пользуется $label, могут платить вам там. Платежи приходят через $host',
+      'other':
+          'Те, кто пользуется $label, могут платить вам как $name. Платежи приходят через $host',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinInfo(String label) {
+    return '$label получает один платёжный адрес и один код, оба созданы только для него. Он не видит ваш баланс, не двигает монеты и не читает платежи. Платежи приходят, пока Epic Cash открыт. Выйти можно в любой момент: Контакты › $label.';
+  }
+
+  @override
+  String dirJoinedNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Платите мне через $label: включено',
+      'other': 'Платите мне как $name: включено',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirLeftNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Платите мне через $label: выключено',
+      'other': 'Платите мне как $name: выключено',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoined(String name, String label, String date) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Платите мне через $label · с $date',
+      'other': 'Платите мне как $name · с $date',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotListed => 'Выключено';
+
+  @override
+  String dirNotListedBody(String label) {
+    return '$label: ваше имя удалено.';
+  }
+
+  @override
+  String get dirNotJoined => 'Выключено';
+
+  @override
+  String get dirJoinAgain => 'Включить снова';
+
+  @override
+  String get dirListingCode => 'Картинки для вашего имени';
+
+  @override
+  String dirListingCodeInfo(String label) {
+    return 'Четыре картинки, созданные из кошелька, на который приходят платежи по вашему имени. $label может показать те же четыре для сравнения.';
+  }
+
+  @override
+  String get dirLeave => 'Выйти';
+
+  @override
+  String dirRemoveTooTitle(String label) {
+    return 'Удалить также $label?';
+  }
 }

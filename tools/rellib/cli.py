@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import failures as known, guards, health, hosted, retention
+from . import builtins, failures as known, guards, health, hosted, retention
 from .config import (ConfigError, PLATFORMS, Pipeline, load_hosts, load_scope, scope_summary, scope_toml,
                      validate_scope)
 from .engine import (EXIT_BUSY, EXIT_DENIED, EXIT_FAILED, EXIT_OK, EXIT_PREFLIGHT, EXIT_USAGE, EXIT_WAITING, Engine, relmsg_state)
@@ -166,15 +166,14 @@ class App:
             p = pubs[-1]
             prev = {"dir": os.path.join(p["run"], "files"), "version": p["version"], "ref": p.get("tag", "")}
         else:
-            # Releases published by hand (26.10.23, 26.10.24-r2) are the previous release too. Set it in
-            # the scope so G1 and G4 find it from any run folder (doctor's lives in a temp dir).
+            # Releases published by hand (26.10.23, 26.10.24-r2) are the previous release too (G1 finds
+            # them again from the state root, builtins.previous_candidates).
             by_hand = [p for p in retention.published_by_hand(self.state_root)
                        if p["version"] != scope["version"] and os.path.isdir(os.path.expanduser(p.get("dir", "")))]
             if by_hand:
                 p = by_hand[-1]
                 d = os.path.expanduser(p["dir"])
                 prev = {"dir": d, "version": p["version"], "ref": p.get("tag", f"v{p['version']}")}
-                scope["proof"].update(previous_dir=d, previous_version=prev["version"], previous_ref=prev["ref"])
         warns = validate_scope(scope, self.pipeline, vac, prev.get("version"))
         return commit, scope, prev, warns
 
@@ -196,7 +195,10 @@ class App:
         for w in warns:
             print(f"warning: {w}")
         if prev:
-            print(f"previous release (G4): {prev['version']} at {prev['dir']}")
+            by_plat = builtins.previous_by_platform(scope, self.pipeline, self.state_root, scope["version"], prev)
+            text = builtins.previous_text(prev, by_plat)
+            print(f"previous release (G4): {prev['version']} at {prev['dir']}"
+                  + (f" · per platform: {text}" if text != prev["version"] else ""))
         drivers = self.pipeline.proof.get("drivers", {})
         for s in steps:
             waived = s.proof and s.platforms and s.platforms[0] in scope["proof"]["waive"]
@@ -265,7 +267,7 @@ class App:
         if eng.relmsg:
             self.supersede(run)
         self.relmsg_start(run, eng)
-        return self.drive(run, eng, phase="build", until=a.until)
+        return self.drive(run, eng, phase="build", until=a.until, keep_going=a.keep_going)
 
     def concurrency_overrides(self, run, a):
         """--max-heavy N / --exclusive-machine: kept in run.json, so a resume keeps them."""
@@ -278,7 +280,7 @@ class App:
             run.info["concurrency"] = over
             run.save_info()
 
-    def drive(self, run, eng, phase, until=None, retry_failed=False):
+    def drive(self, run, eng, phase, until=None, retry_failed=False, keep_going=False):
         why = self.run_refusal(run.info)
         if why:
             return self.out(EXIT_DENIED, why, run)
@@ -333,7 +335,8 @@ class App:
                         run.save_info()
                 if st["status"] == "running":
                     run.set_status(sid, status="pending", note="was running when tools/rel stopped")
-            code = eng.drive(sel)
+            # --keep-going: a failed build-phase step stops only what needs it; publishing always stops.
+            code = eng.drive(sel, stop_on_fail=not (keep_going and phase == "build"))
         except Interrupted as e:
             # Stopped or killed: this run is over (a new run, not this one, is what comes next).
             if eng.relmsg:
@@ -408,8 +411,10 @@ class App:
         return src, k
 
     def cmd_sign(self, a):
-        """the owner is ready for his code: sign-android asks the signer now (or as soon as every build
-        is in), and the run carries on from there. [sign] when = "on-demand" in pipeline.toml."""
+        """sign-android asks the signer now (or as soon as every build is in), and the run carries on
+        from there. With the signer's credential on this machine (signer.auto_approve) the step signs
+        on its own and this only starts it; without it the owner is ready for his code ([sign] when =
+        "on-demand" in pipeline.toml)."""
         run = self.load_run()
         ss = [s for s in run.steps if s.base == "sign-android"]
         if not ss:
@@ -427,7 +432,7 @@ class App:
         if eng.relmsg:
             eng.relmsg.reopen()
         self.relmsg_start(run, eng)
-        return self.drive(run, eng, phase="build")
+        return self.drive(run, eng, phase="build", keep_going=a.keep_going)
 
     def cmd_resume(self, a):
         run = self.load_run()
@@ -439,38 +444,48 @@ class App:
         if eng.relmsg:
             eng.relmsg.reopen()
         self.relmsg_start(run, eng)
-        return self.drive(run, eng, phase="publish" if a.publish else "build", until=a.until, retry_failed=True)
+        return self.drive(run, eng, phase="publish" if a.publish else "build", until=a.until, retry_failed=True,
+                          keep_going=a.keep_going)
 
     def cmd_run(self, a):
-        """One step, and nothing after it."""
+        """One step, and nothing after it. Several steps run side by side across their lanes under one
+        lock; a need among them is waited for, a need outside them must be met (or --ignore-needs).
+        --keep-going: a failed step stops only the steps that need it."""
         run = self.load_run()
-        s = run.step(a.step)
+        sel = [run.step(x) for x in [a.step, *(getattr(a, "more", None) or [])]]
+        ids = [s.id for s in sel]
         eng = self.engine(run, dry=bool(a.dry_run))
-        st = run.status(s.id)
-        if s.publish and st["status"] == "done" and not a.again:
-            return self.out(EXIT_USAGE, f"{s.id} is a publish step and already done: --again to run it again", run)
-        if s.publish and not run.info.get("dry"):
-            gate = [x for x in run.steps if x.kind == "gate"]
-            if gate and run.status(gate[0].id)["status"] != "done":
-                return self.out(EXIT_DENIED, f"{s.id} publishes: the gate {gate[0].id} has not approved this run", run)
-        unmet = [n for n in s.needs if run.status(n)["status"] not in ("done", "skipped")]
-        if unmet and not a.ignore_needs:
-            return self.out(EXIT_USAGE, f"{s.id} needs {', '.join(unmet)} first (or --ignore-needs: the run is then "
-                                        "tainted and can never be published)", run)
-        if unmet:
-            if s.publish:
+        unmet_of = {}
+        for s in sel:
+            st = run.status(s.id)
+            if s.publish and st["status"] == "done" and not a.again:
+                return self.out(EXIT_USAGE, f"{s.id} is a publish step and already done: --again to run it again", run)
+            if s.publish and not run.info.get("dry"):
+                gate = [x for x in run.steps if x.kind == "gate"]
+                if gate and run.status(gate[0].id)["status"] != "done":
+                    return self.out(EXIT_DENIED, f"{s.id} publishes: the gate {gate[0].id} has not approved this run", run)
+            unmet = [n for n in s.needs if n not in ids and run.status(n)["status"] not in ("done", "skipped")]
+            if unmet and not a.ignore_needs:
+                return self.out(EXIT_USAGE, f"{s.id} needs {', '.join(unmet)} first (or --ignore-needs: the run is then "
+                                            "tainted and can never be published)", run)
+            if unmet and s.publish:
                 return self.out(EXIT_USAGE, "a publish step never runs with --ignore-needs", run)
-            run.taint(f"{s.id} run with unmet needs: {', '.join(unmet)}")
+            unmet_of[s.id] = unmet
+        for s in sel:
+            if unmet_of[s.id]:
+                run.taint(f"{s.id} run with unmet needs: {', '.join(unmet_of[s.id])}")
         try:
             run.lock()
         except Busy as e:
             return self.out(EXIT_BUSY, str(e), run)
         try:
-            run.set_status(s.id, status="pending", retry=False)
-            saved = s.needs
-            s.needs = [] if unmet else s.needs
-            code = eng.drive([s.id])
-            s.needs = saved
+            saved = {s.id: s.needs for s in sel}
+            for s in sel:
+                run.set_status(s.id, status="pending", retry=False)
+                s.needs = [n for n in s.needs if n not in unmet_of[s.id]]
+            code = eng.drive(ids, stop_on_fail=not getattr(a, "keep_going", False))
+            for s in sel:
+                s.needs = saved[s.id]
         finally:
             run.unlock()
         return self.finish(run, eng, code)
@@ -938,6 +953,8 @@ def parser():
         sp.add_argument("--max-heavy", type=int, help="heavy steps at once (default [concurrency] max_heavy, 2)")
         sp.add_argument("--exclusive-machine", action="store_true",
                         help="no agents share this machine: Android and Windows trust may run side by side")
+        sp.add_argument("--keep-going", action="store_true",
+                        help="a failed step stops only the steps that need it (not the publish phase)")
     machine_args(sp)
     sp = sub.add_parser("doctor", help="G1 preflight alone")
     scope_args(sp, version_required=False)
@@ -962,6 +979,9 @@ def parser():
         if name in ("run", "retry"):
             sp.add_argument("--again", action="store_true", help="also a step that is done (publish steps need it)")
         if name == "run":
+            sp.add_argument("more", nargs="*", metavar="step", help="more steps, run side by side across their lanes")
+            sp.add_argument("--keep-going", action="store_true",
+                            help="a failed step stops only the steps that need it, not the others")
             sp.add_argument("--ignore-needs", action="store_true", help="taints the run: never publishable")
             sp.add_argument("--dry-run", action="store_true")
         if name == "logs":
@@ -972,7 +992,7 @@ def parser():
             sp.add_argument("--exec", action="store_true")
         if name == "skip":
             sp.add_argument("--reason", required=True)
-    sp = sub.add_parser("sign", help="the owner is ready for the Android signing code: sign now, then carry on")
+    sp = sub.add_parser("sign", help="sign the Android files now (the owner's code only without the signer credential), then carry on")
     sp.add_argument("--run", help="run id, folder or version (default: the newest run)")
     machine_args(sp)
     sp = sub.add_parser("verify", help="G3 checks on any folder of release files")

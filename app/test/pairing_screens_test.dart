@@ -9,7 +9,7 @@ import 'package:epic_wallet/src/invite_links.dart' show invitePageProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/pairing_providers.dart';
-import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter, pairingSpan;
+import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter, pairingEndedText, pairingSpan, unnamedPeerName;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -166,36 +166,35 @@ void main() {
       expect(h.store.values['pairing.seen_as'], 'Alexander');
     });
 
-    testWidgets('no name kept yet: asked once, then the invite carries it; asked no more', (tester) async {
+    testWidgets('no name kept: no question, the invite carries the no-name word', (tester) async {
       final h = _Harness(seenAs: null);
       await h.pump(tester, const PairScreen(), settle: false);
-      expect(find.text(_l.pairSeenAsAskTitle), findsOneWidget);
-      expect(h.api.standing, isNull, reason: 'no invite before a name');
-      // Empty is refused: the name is required.
-      await tester.tap(find.byKey(pairNameSaveKey));
-      await _frames(tester, 3);
-      expect(find.text(_l.pairSeenAsMissing), findsOneWidget);
+      expect(find.byKey(pairNameFieldKey), findsNothing, reason: 'nothing is asked');
+      expect(h.api.standingName, unnamedPeerName);
+      expect(find.text(_l.pairSeenAsNone), findsOneWidget);
+      expect(find.text(_l.pairSeenAsAdd), findsOneWidget);
+      expect(h.store.values['pairing.seen_as'], isNull);
+    });
+
+    testWidgets('Add name: a name is kept; Change to an empty name is accepted and stored as empty', (tester) async {
+      final h = _Harness(seenAs: null);
+      await h.pump(tester, const PairScreen(), settle: false);
+      await tester.tap(find.byKey(pairChangeNameKey));
+      await _frames(tester);
       await tester.enterText(find.byKey(pairNameFieldKey), 'Alex Brown');
       await tester.tap(find.byKey(pairNameSaveKey));
       await _frames(tester);
-      expect(find.text(_l.pairSeenAsAskTitle), findsNothing);
       expect(find.text(_l.pairSeenAsLine('Alex Brown')), findsOneWidget);
       expect(h.api.standingName, 'Alex Brown');
-      expect(h.store.values['pairing.seen_as'], 'Alex Brown');
-      expect(find.text(_l.appTitle), findsNothing, reason: 'never the app name in its place');
-    });
-
-    testWidgets('no name kept and the question closed: no invite, the screen goes', (tester) async {
-      final h = _Harness(seenAs: null);
-      await h.pump(tester, Builder(builder: (context) => TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairScreen())), child: const Text('open'))));
-      await tester.tap(find.text('open'));
+      await tester.tap(find.byKey(pairChangeNameKey));
       await _frames(tester);
-      expect(find.text(_l.pairSeenAsAskTitle), findsOneWidget);
-      await tester.tap(find.text(_l.commonCancel));
+      await tester.enterText(find.byKey(pairNameFieldKey), '  ');
+      await tester.tap(find.byKey(pairNameSaveKey));
       await _frames(tester);
-      expect(find.byType(PairScreen), findsNothing);
-      expect(h.api.standing, isNull);
-      expect(h.store.values['pairing.seen_as'], isNull);
+      expect(find.byKey(pairNameFieldKey), findsNothing, reason: 'an empty name is accepted');
+      expect(find.text(_l.pairSeenAsNone), findsOneWidget);
+      expect(h.api.standingName, unnamedPeerName);
+      expect(h.store.values['pairing.seen_as'], '');
     });
 
     testWidgets('framed for a contact: the title and captions name it', (tester) async {
@@ -222,7 +221,7 @@ void main() {
       expect(find.byType(IncomingInviteSheet), findsNothing);
     });
 
-    testWidgets('Paste an invite: Pair with …? (by invite: name chosen by them); Pair opens the wait', (tester) async {
+    testWidgets('Paste an invite: Pair with …? (by invite: the name plain); Pair opens the wait', (tester) async {
       final h = _Harness();
       _clipboard(tester, 'Pair with me in BT Wallet: ${h.api.inviteLinkFrom(name: 'Northwind')}');
       await h.pump(tester, const PairScreen(), settle: false);
@@ -230,7 +229,6 @@ void main() {
       await _frames(tester);
       expect(find.byType(IncomingInviteSheet), findsOneWidget);
       expect(find.text(_l.pairIncomingTitle('Northwind')), findsOneWidget);
-      expect(find.text(_l.pairNameClaimed), findsOneWidget);
       expect(find.text(_l.pairInContacts), findsNothing);
       expect(find.byKey(pairNameFieldKey), findsNothing, reason: 'no name field on the sheet');
       await tester.tap(find.byKey(incomingPairKey));
@@ -241,6 +239,21 @@ void main() {
       // The confirm came through the relay: the words open.
       final answered = h.api.records.single;
       h.api.confirmAnswer(answered.id);
+      await _frames(tester);
+      expect(find.byType(CheckWordsScreen), findsOneWidget);
+    });
+
+    testWidgets('Pair keeps the wait open while the records reload slower than a frame', (tester) async {
+      final h = _Harness();
+      _clipboard(tester, h.api.inviteLinkFrom(name: 'Northwind'));
+      await h.pump(tester, const PairScreen(), settle: false);
+      h.api.listDelay = const Duration(milliseconds: 300);
+      await tester.tap(find.byKey(pairPasteKey));
+      await _frames(tester);
+      await tester.tap(find.byKey(incomingPairKey));
+      await _frames(tester);
+      expect(find.byType(PairingWaitingScreen), findsOneWidget);
+      h.api.confirmAnswer(h.api.records.single.id);
       await _frames(tester);
       expect(find.byType(CheckWordsScreen), findsOneWidget);
     });
@@ -361,6 +374,22 @@ void main() {
       expect(_notice(tester), _l.pairEndedNotice);
     });
 
+    testWidgets('the other side says they do not match while the words are open: heard within 5 s, the screen closes', (tester) async {
+      final h = _Harness();
+      final r = h.api.seedPaired(name: 'Anna', state: PairingState.waiting);
+      await h.pump(tester, const Scaffold(body: PairingNotices()));
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: r.id))));
+      await tester.pumpAndSettle();
+      final before = h.api.collects.length;
+      await tester.pump(const Duration(seconds: 5));
+      expect(h.api.collects.length, greaterThan(before), reason: 'the verdict is collected while the words are open');
+      h.api.peerMismatch(r.id);
+      await tester.pumpAndSettle();
+      expect(find.byKey(checkMatchKey), findsNothing);
+      expect(_notice(tester), pairingEndedText(_l, PairingEndReason.peerMismatch, 'Anna'));
+    });
+
     testWidgets('Back is later: the pairing stays Paired', (tester) async {
       final h = _Harness();
       final r = h.api.seedPaired(name: 'Anna', state: PairingState.paired);
@@ -459,12 +488,35 @@ void main() {
       expect(find.text(_l.pairNotPaired), findsOneWidget);
     });
 
-    testWidgets('waiting (answered, not heard): the line, Check the words, Cancel; heard: Paired', (tester) async {
+    testWidgets('a shop that did not answer the check: Not answering, the line, Pair again; heard again: gone', (tester) async {
+      final h = await page(tester, (h) {
+        h.api.seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, state: PairingState.paired, paymentsAddress: _anna);
+        h.api.silent.add('s');
+      });
+      await h.api.checkContacts();
+      await h.container(tester).read(pairingsProvider.notifier).reload();
+      await _frames(tester);
+      expect(find.byKey(contactPageNotAnsweringKey), findsOneWidget);
+      expect(find.text(_l.trustNotAnswering), findsWidgets);
+      expect(find.text(_l.contactNotAnsweringBody), findsOneWidget);
+      expect(find.byKey(contactPagePairAgainKey), findsOneWidget);
+
+      h.api.silent.clear();
+      await h.api.checkContacts();
+      await h.container(tester).read(pairingsProvider.notifier).reload();
+      await _frames(tester);
+      expect(find.byKey(contactPageNotAnsweringKey), findsNothing);
+      expect(find.text(_l.trustNotAnswering), findsNothing);
+    });
+
+    testWidgets('waiting (answered, not heard): the line, Check the words, Remove pairing; heard: Paired', (tester) async {
       final h = await page(tester, (h) => h.api.seedPaired(name: 'Anna', contactId: 'c1', state: PairingState.waiting, paymentsAddress: _anna));
       expect(find.text(_l.pairWaitingFor('Anna')), findsWidgets);
       expect(find.text(_l.pairAnsweredNotHeard), findsOneWidget);
       expect(find.byKey(contactPageCheckKey), findsOneWidget);
-      expect(find.byKey(contactPageCancelPairingKey), findsOneWidget);
+      // The pairing is stored: it is removed, and the other wallet told, as a paired one is.
+      expect(find.byKey(contactPageCancelPairingKey), findsNothing);
+      expect(find.byKey(contactPageRemovePairingKey), findsOneWidget);
       final seal = tester.widget<Switch>(find.byKey(contactPageSealKey));
       expect(seal.onChanged, isNull, reason: 'nothing is sealed to a wallet not heard');
       h.api.hear(h.api.records.single.id);
@@ -561,7 +613,19 @@ void main() {
       }
     });
 
-    testWidgets('a pending row (an invite answered, not heard) sits in the list with Cancel; an unused invite is no row', (tester) async {
+    testWidgets('a shop that did not answer the check: its row says Not answering instead of Paired', (tester) async {
+      final h = _Harness();
+      h.session.contactsValue.add(Contact(id: 'c1', name: 'Anna', address: _anna));
+      h.api
+        ..seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, state: PairingState.paired, paymentsAddress: _anna)
+        ..silent.add('s');
+      await h.api.checkContacts();
+      await h.pump(tester, const ContactsScreen());
+      expect(find.text(_l.trustNotAnswering), findsOneWidget);
+      expect(find.text(_l.trustPairedShort), findsNothing);
+    });
+
+    testWidgets('a row answered, not heard, sits in the list with Remove pairing; an unused invite is no row', (tester) async {
       final h = _Harness();
       await h.api.standingCode(name: 'Alex');
       final invite = h.api.standing!;
@@ -571,12 +635,34 @@ void main() {
       expect(find.text(_l.pairAnsweredNotHeard), findsOneWidget);
       await tester.tap(find.byKey(contactsOrphanMenuKey(invite.id)));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(contactsCancelPairingKey));
+      expect(find.byKey(contactsCancelPairingKey), findsNothing);
+      await tester.tap(find.text(_l.contactRemovePairing).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(_l.pairCancelPairing));
+      await tester.tap(find.byKey(confirmRemovePairingKey));
       await tester.pumpAndSettle();
       expect(h.api.records, isEmpty);
+      expect(h.api.calls, contains('remove'));
       expect(find.byKey(contactsPairingRowKey(invite.id)), findsNothing);
+    });
+
+    testWidgets('a pairing in no contact: Remove shows it working until it is gone, its menu shut meanwhile', (tester) async {
+      final h = _Harness();
+      h.api
+        ..seedPaired(id: 'p-lol', name: 'Lol', state: PairingState.paired)
+        ..removeDelay = const Duration(seconds: 3);
+      await h.pump(tester, const ContactsScreen());
+      await tester.tap(find.byKey(contactsOrphanMenuKey('p-lol')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l.contactRemovePairing).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(confirmRemovePairingKey));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.descendant(of: find.byKey(contactsPairingRowKey('p-lol')), matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+      expect(find.byKey(contactsOrphanMenuKey('p-lol')), findsNothing, reason: 'no second Remove while the first runs');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byKey(contactsPairingRowKey('p-lol')), findsNothing);
+      expect(h.api.calls.where((c) => c == 'remove'), hasLength(1));
     });
 
     testWidgets('Pair requests · 1 for a contact\'s request only; Pair opens the from-a-contact sheet; Not now dismisses', (tester) async {

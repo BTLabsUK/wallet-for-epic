@@ -4,11 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contacts.dart';
+import '../directory/payment_refusals.dart' show paymentRefusalsProvider;
 import '../errors.dart';
 import '../l10n.dart';
 import '../tor_build.dart';
 import '../pairing_providers.dart';
-import '../pairing_text.dart' show sameNamedContact;
+import '../pairing_text.dart' show peerLabel, sameNamedContact;
 import '../providers.dart';
 import '../scan/scan_checks.dart' show addressOfScan;
 import '../wallet_service.dart';
@@ -78,9 +79,13 @@ class LiveFieldError extends StatelessWidget {
 /// Where the wallet pairs, the app bar offers Pair; the list starts with Pair requests while
 /// contacts' requests wait, and carries each pairing's badge and the pending rows.
 class ContactsScreen extends ConsumerStatefulWidget {
-  const ContactsScreen({super.key, this.pick = false});
+  const ContactsScreen({super.key, this.pick = false, this.forPayment = false});
 
   final bool pick;
+
+  /// With [pick]: the pick is a recipient. A contact that takes no payments stays in the list,
+  /// dimmed and not pressable, with its reason.
+  final bool forPayment;
 
   @override
   ConsumerState<ContactsScreen> createState() => _ContactsScreenState();
@@ -322,7 +327,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       // Pairings in no contact, by the name they chose: waiting or ended with their row, the
       // rest with Add to contacts or Remove pairing.
       for (final r in orphans)
-        if (query.isEmpty || r.shownName.toLowerCase().contains(query)) _OrphanRow(record: r, contacts: all),
+        if (query.isEmpty || peerLabel(context.l10n, r).toLowerCase().contains(query)) _OrphanRow(key: ValueKey(r.id), record: r, contacts: all),
     ];
     if (contacts.isEmpty) {
       return ListView(
@@ -352,7 +357,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           rows.add(_LetterHead(head));
         }
       }
-      rows.add(_ContactRow(contact: c, onTap: () => _open(c)));
+      rows.add(_ContactRow(contact: c, onTap: () => _open(c), forPayment: widget.pick && widget.forPayment));
     }
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: rows);
   }
@@ -361,11 +366,34 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 /// A pairing of this wallet in no contact: the name it chose, its trust badge and
 /// "Not in contacts"; the menu adds it to the contacts (a contact of its name first, which
 /// starts a re-pair's key check) or removes the pairing.
-class _OrphanRow extends ConsumerWidget {
-  const _OrphanRow({required this.record, required this.contacts});
+class _OrphanRow extends ConsumerStatefulWidget {
+  const _OrphanRow({super.key, required this.record, required this.contacts});
 
   final PairingRecord record;
   final List<Contact> contacts;
+
+  @override
+  ConsumerState<_OrphanRow> createState() => _OrphanRowState();
+}
+
+class _OrphanRowState extends ConsumerState<_OrphanRow> {
+  /// Remove or Cancel is running: the core tells the contact first, waiting up to 10 s for
+  /// the relay, and the row stays until it is done.
+  bool _busy = false;
+
+  PairingRecord get record => widget.record;
+
+  Future<void> _run(Future<void> Function() call) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await call();
+    } catch (error) {
+      if (mounted) ref.read(noticeProvider.notifier).show(describeError(context.l10n, error), level: NoticeLevel.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _attach(BuildContext context, WidgetRef ref, Contact? contact) async {
     if (contact == null || !context.mounted) return;
@@ -385,29 +413,32 @@ class _OrphanRow extends ConsumerWidget {
         final picked = await pickContactForPairing(context);
         if (context.mounted) await _attach(context, ref, picked);
       case 'cancel':
-        if (await confirmCancelPairing(context, record.shownName)) {
-          await pairingCall(ref, (api) => record.state.isPending ? api.cancelInvite(record.id) : api.removePairing(record.id));
+        if (await confirmCancelPairing(context, peerLabel(context.l10n, record))) {
+          await _run(() => pairingCall(ref, (api) => api.cancelInvite(record.id)));
         }
       case 'remove':
-        if (record.ended || await confirmRemovePairing(context, record.shownName)) await pairingCall(ref, (api) => api.removePairing(record.id));
+        if (record.ended || await confirmRemovePairing(context, peerLabel(context.l10n, record))) await _run(() => pairingCall(ref, (api) => api.removePairing(record.id)));
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l10n;
-    final name = record.shownName;
+    final name = peerLabel(l, record);
     final all = ref.watch(pairingsProvider).value ?? const <PairingRecord>[];
     final suggested = sameNamedContact<Contact>(
       record,
-      contacts,
+      widget.contacts,
       (c) => c.name,
       paired: (c) => all.any((p) => p.id != record.id && p.contactId == c.id && p.state.isPaired),
       epicboxOf: (c) => c.epicbox,
     );
     final r = record;
-    final inFlight = r.state.isPending || r.state == PairingState.waiting;
+    // Still being set up: Cancel. A stored pairing, heard or not, is removed (and the other
+    // wallet told); one not heard yet is not added to a contact.
+    final inFlight = r.state.isPending;
+    final waiting = r.state == PairingState.waiting;
     final subtitle = r.ended
         ? pairingEndedText(l, r.endedReason ?? PairingEndReason.neverFinished, name)
         : r.state == PairingState.waiting
@@ -427,22 +458,24 @@ class _OrphanRow extends ConsumerWidget {
         ],
       ),
       subtitle: Text(subtitle),
-      trailing: PopupMenuButton<String>(
-        key: contactsOrphanMenuKey(r.id),
-        tooltip: l.contactMore,
-        onSelected: (v) => _choose(context, ref, v, suggested),
-        itemBuilder: (context) => [
-          if (!inFlight && !r.ended) ...[
-            if (suggested != null) PopupMenuItem(value: 'named', child: Text(l.pairAddToNamed(suggested.name))),
-            PopupMenuItem(value: 'new', child: Text(l.pairSaveNewContact)),
-            PopupMenuItem(value: 'add', child: Text(l.pairAddToAContact)),
-          ],
-          if (inFlight)
-            PopupMenuItem(key: contactsCancelPairingKey, value: 'cancel', child: Text(l.commonCancel, style: TextStyle(color: t.risk)))
-          else
-            PopupMenuItem(value: 'remove', child: Text(l.contactRemovePairing, style: TextStyle(color: t.risk))),
-        ],
-      ),
+      trailing: _busy
+          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : PopupMenuButton<String>(
+            key: contactsOrphanMenuKey(r.id),
+            tooltip: l.contactMore,
+            onSelected: (v) => _choose(context, ref, v, suggested),
+            itemBuilder: (context) => [
+              if (!inFlight && !waiting && !r.ended) ...[
+                if (suggested != null) PopupMenuItem(value: 'named', child: Text(l.pairAddToNamed(suggested.name))),
+                PopupMenuItem(value: 'new', child: Text(l.pairSaveNewContact)),
+                PopupMenuItem(value: 'add', child: Text(l.pairAddToAContact)),
+              ],
+              if (inFlight)
+                PopupMenuItem(key: contactsCancelPairingKey, value: 'cancel', child: Text(l.commonCancel, style: TextStyle(color: t.risk)))
+              else
+                PopupMenuItem(value: 'remove', child: Text(l.contactRemovePairing, style: TextStyle(color: t.risk))),
+            ],
+          ),
     );
   }
 }
@@ -485,10 +518,13 @@ class _LetterHead extends StatelessWidget {
 /// kind), then what it is reached at: the short address, the kind badges when it has several,
 /// or "Allows invoices"; the note under it.
 class _ContactRow extends ConsumerWidget {
-  const _ContactRow({required this.contact, required this.onTap});
+  const _ContactRow({required this.contact, required this.onTap, this.forPayment = false});
 
   final Contact contact;
   final VoidCallback onTap;
+
+  /// Picking a recipient: a contact that takes no payments is dimmed, not pressable, and says why.
+  final bool forPayment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -501,8 +537,12 @@ class _ContactRow extends ConsumerWidget {
     final inFlight = pairing == null && ref.watch(pairingSupportedProvider) && ref.watch(contactPendingPairingProvider(contact.id)) != null;
     final starred = ref.watch(favouriteContactsProvider).value?.contains(contact.id) ?? false;
     final several = contact.kinds.length > 1;
+    final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: pairing?.id, address: contact.epicbox);
+    final disabled = forPayment && noPayments;
     final Widget reach;
-    if (pairing != null && pairing.allowInvoices && ref.watch(invoicesOnProvider)) {
+    if (disabled) {
+      reach = Text(l.contactTakesNoPayments, style: theme.textTheme.bodySmall?.copyWith(color: t.dim));
+    } else if (pairing != null && pairing.allowInvoices && ref.watch(invoicesOnProvider)) {
       reach = Text(l.trustAllowsInvoices, style: theme.textTheme.bodySmall?.copyWith(color: t.dim));
     } else if (several) {
       reach = Wrap(spacing: 4, runSpacing: 4, children: [for (final k in contact.kinds) EBadge.kind(k, l: l)]);
@@ -511,8 +551,8 @@ class _ContactRow extends ConsumerWidget {
     } else {
       reach = ShortAddressText(contact.address, style: const TextStyle(fontSize: 13));
     }
-    return InkWell(
-      onTap: onTap,
+    final row = InkWell(
+      onTap: disabled ? null : onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
@@ -546,6 +586,10 @@ class _ContactRow extends ConsumerWidget {
                           const Flexible(child: PairPendingBadge())
                         else if (!several && contact.addresses.isNotEmpty)
                           Flexible(child: EBadge.kind(parseRecipient(contact.address).kind, l: l)),
+                        if (noPayments) ...[
+                          const SizedBox(width: 6),
+                          const NoPaymentsMark(),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -567,6 +611,7 @@ class _ContactRow extends ConsumerWidget {
         ),
       ),
     );
+    return disabled ? Opacity(opacity: 0.5, child: Semantics(enabled: false, child: row)) : row;
   }
 }
 

@@ -15,9 +15,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contacts.dart';
 import '../../errors.dart';
+import '../../key_picture.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
-import 'pair_screen.dart' show seenAsOrAsk;
+import 'pair_screen.dart' show seenAsForWire;
 import '../../pairing_text.dart';
 import '../../slate_files.dart';
 import '../../tor_build.dart';
@@ -26,6 +27,7 @@ import '../../wallet_service.dart';
 import '../app_dialog.dart';
 import '../common.dart';
 import '../address_view.dart' show ShortAddressText;
+import '../key_picture.dart';
 import '../phone_sheet.dart';
 import '../theme/brand.dart';
 import '../theme/tokens.dart';
@@ -87,7 +89,7 @@ Future<void> openPairingLink(
   bool already(PairingRecord r) {
     if (!doneBefore.contains(r.id)) return false;
     final name = ref.read(pairingNameProvider(r.id));
-    notices.show(l.pairAlreadyPaired(name.isEmpty ? r.shownName : name), level: NoticeLevel.info);
+    notices.show(l.pairAlreadyPaired(name.isEmpty ? peerLabel(l, r) : name), level: NoticeLevel.info);
     return true;
   }
 
@@ -143,7 +145,9 @@ Future<void> showIncomingInvite(
 }
 
 /// The sheet, in two forms: from a contact (the request's sender is in Contacts: avatar, "In
-/// your contacts", the sender address) or by code ("Name chosen by them"). Pair · Not now;
+/// your contacts", the sender address) or by code (the name alone, no chip). When the invite
+/// has a key, its key picture takes the avatar's place; a BT Labs service shows its listed
+/// name and a green check after it instead of the claimed name. Pair · Not now;
 /// no name field, no invoice switch, no expiry row. Pops with the answered record.
 class IncomingInviteSheet extends ConsumerStatefulWidget {
   const IncomingInviteSheet({super.key, required this.preview, this.contact});
@@ -169,8 +173,8 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
 
   Future<void> _pair() async {
     final l = context.l10n;
-    final name = await seenAsOrAsk(context, ref);
-    if (name == null || !mounted) return;
+    final name = await seenAsForWire(ref);
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final record = await pairingCall(
@@ -203,7 +207,11 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
     final theme = Theme.of(context);
     final p = widget.preview;
     final sender = p.isRequest ? _sender() : null;
-    final name = sender?.name ?? p.name;
+    // A key on the BT Labs list is a service of ours: its listed name replaces the claimed one.
+    final key = p.inviteKey;
+    final btlabs = sender == null && key != null ? btLabsKeyOf(key) : null;
+    final name = sender?.name ?? btlabs?.name ?? p.name;
+    final noName = sender == null && btlabs == null && isUnnamed(p.name);
     // The keyboard too: a modal sheet is not lifted by it on edge-to-edge Android.
     final media = MediaQuery.of(context);
     final foot = math.max(media.padding.bottom, media.viewInsets.bottom);
@@ -214,18 +222,35 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
         children: [
           Row(
             children: [
-              PairAvatar(name: name, kind: p.kind, size: 72),
-              const SizedBox(width: 14),
+              if (key != null)
+                KeyPictureView(picture: KeyPicture.of(key), size: 72, framed: true)
+              else
+                PairAvatar(name: noName ? l.pairUnnamed : name, kind: p.kind, size: 72),
+              // 24, less the bracket offset on a key picture: about 18 from bracket to text.
+              SizedBox(width: key != null ? 24 - KeyPictureView.frameOffsetOf(72) + 1 : 24),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(header: true, child: Text(l.pairIncomingTitle(name), style: theme.textTheme.titleLarge)),
-                    const SizedBox(height: 6),
-                    if (sender != null)
-                      EBadge(l.pairInContacts, icon: Icons.person_outline, tone: BadgeTone.ok)
-                    else
-                      const ClaimedNameBadge(long: true),
+                    Semantics(
+                      header: true,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            ..._titleSpans(l.pairIncomingTitle('\u0000'), noName ? l.commonUnknown : name),
+                            if (btlabs != null) ...[
+                              const TextSpan(text: ' '),
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: VerifiedCheck(label: l.pairVerifiedService, colour: t.ok)),
+                            ],
+                          ],
+                        ),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    if (sender != null) ...[
+                      const SizedBox(height: 6),
+                      EBadge(l.pairInContacts, icon: Icons.person_outline, tone: BadgeTone.ok),
+                    ],
                   ],
                 ),
               ),
@@ -257,6 +282,18 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
   }
 }
 
+/// The sheet title with [name] set in bold: [template] is the localised title formatted with a
+/// NUL in the name's place, so any language puts the name where its grammar wants it.
+List<TextSpan> _titleSpans(String template, String name) {
+  final at = template.indexOf('\u0000');
+  if (at < 0) return [TextSpan(text: template.replaceAll('\u0000', name))];
+  return [
+    if (at > 0) TextSpan(text: template.substring(0, at), style: const TextStyle(fontWeight: FontWeight.w400)),
+    TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w700)),
+    if (at + 1 < template.length) TextSpan(text: template.substring(at + 1), style: const TextStyle(fontWeight: FontWeight.w400)),
+  ];
+}
+
 /// The answerer's wait for the confirm (RFC 7.3, 8.2): "Pairing with Anna…", Cancel,
 /// collects every 5 s while open. After [pairReplyFallbackAfter] (at once when Epicbox is off
 /// or the wallet is Offline, or the relay did not take the answer) the Your answer box: a QR,
@@ -280,6 +317,10 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
   Timer? _slow;
   bool _late = false;
   bool _left = false;
+
+  /// The records were read again after this screen opened. The list from before the answer
+  /// does not hold it yet: its absence there is no sign that the pairing went.
+  bool _fresh = false;
   String? _link;
   final _finish = TextEditingController();
   StreamSubscription<PairingEvent>? _events;
@@ -306,7 +347,10 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
         Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PairingOutcomeScreen(failure: e.failure!, name: e.name)));
       }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadLink());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadLink();
+      ref.read(pairingsProvider.notifier).reload().then((_) => mounted ? setState(() => _fresh = true) : null).ignore();
+    });
   }
 
   Future<void> _loadLink() async {
@@ -393,7 +437,7 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     final loaded = ref.watch(pairingsProvider).hasValue;
     // Nothing to wait for any more (the confirm came another way, or the pairing was
     // cancelled): this screen goes.
-    if (loaded && !_left && (record == null || record.state != PairingState.pendingReply)) {
+    if (loaded && _fresh && !_left && (record == null || record.state != PairingState.pendingReply)) {
       _left = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;

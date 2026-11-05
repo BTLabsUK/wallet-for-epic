@@ -10,9 +10,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:epic_wallet/src/desktop/data/invoice_state.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/pairing_fake.dart' show FakePairing;
+import 'package:epic_wallet/src/models.dart' show PairingParty;
 import 'package:epic_wallet/src/wallet_service.dart' show PairingApi, PairingEndReason, PairingState;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairingsProvider;
+import 'package:epic_wallet/src/desktop/screens/pairing/add_to_contacts_button.dart';
 import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart' show deskConfirmRemovePairingKey, deskSaveContactNameKey, deskWay1SendKey;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_advanced.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart';
@@ -89,7 +91,7 @@ void main() {
     expect(_switchOf(tester, _l.contactAllowInvoices).onChanged, isNull);
   });
 
-  testWidgets('waiting (answered, not heard): the line, Check the words, Show my invite, Cancel; nothing sealed', (tester) async {
+  testWidgets('waiting (answered, not heard): the line, Check the words, Show my invite, Remove pairing; nothing sealed', (tester) async {
     await _contact(tester, 'c6');
     final piotr = _c.read(deskProvider).contacts!.firstWhere((c) => c.id == 'c6');
     _fake.seedPaired(id: 'p-piotr', name: 'Piotr', contactId: 'c6', state: PairingState.waiting, paymentsAddress: piotr.epicbox);
@@ -99,7 +101,8 @@ void main() {
     expect(find.textContaining(_l.pairAnsweredNotHeard), findsOneWidget);
     expect(find.byKey(deskContactCheckKey), findsOneWidget);
     expect(find.byKey(deskContactShowInviteKey), findsOneWidget);
-    expect(find.byKey(deskContactCancelPairingKey), findsOneWidget);
+    expect(find.byKey(deskContactCancelPairingKey), findsNothing);
+    expect(find.byKey(deskContactRemovePairingKey), findsOneWidget);
     expect(_switchOf(tester, _l.contactSealPayments).onChanged, isNull);
   });
 
@@ -127,6 +130,22 @@ void main() {
     expect(find.text(_l.contactSealPayments), findsNothing);
   });
 
+  testWidgets('a shop that did not answer the check: Not answering on its row and page, the line, Pair again', (tester) async {
+    await _contact(tester, 'c6');
+    final piotr = _c.read(deskProvider).contacts!.firstWhere((c) => c.id == 'c6');
+    _fake
+      ..seedPaired(id: 'p-piotr', name: 'Piotr', contactId: 'c6', kind: PairingParty.shop, state: PairingState.paired, paymentsAddress: piotr.epicbox)
+      ..silent.add('p-piotr');
+    await tester.runAsync(() => _fake.checkContacts());
+    _c.invalidate(deskPairingsProvider);
+    await _real(tester);
+    expect(find.byKey(deskContactNotAnsweringKey), findsOneWidget);
+    expect(find.text(_l.contactNotAnsweringBody), findsOneWidget);
+    expect(find.byKey(deskContactPairAgainKey), findsOneWidget);
+    // The row's badge and the notice's title.
+    expect(find.text(_l.trustNotAnswering), findsAtLeastNWidgets(2));
+  });
+
   testWidgets('never finished: Remove drops it, the contact stays with Pair', (tester) async {
     await _contact(tester, 'c6');
     _fake.seedPaired(id: 'p-piotr', name: 'Piotr', contactId: 'c6', state: PairingState.ended, endedReason: PairingEndReason.neverFinished);
@@ -140,6 +159,27 @@ void main() {
     expect(await tester.runAsync(() => _pairing.pairing('p-piotr')), isNull);
     expect(find.text(_l.pairNotPaired), findsOneWidget);
     expect(_c.read(deskProvider).contacts!.any((x) => x.id == 'c6'), isTrue);
+  });
+
+  testWidgets('a pairing in no contact: Remove shows it working until it is gone, and cannot be pressed twice', (tester) async {
+    await _open(tester, const ContactsScreen());
+    _fake.seedPaired(id: 'p-lol', name: 'Lol', state: PairingState.paired);
+    _fake.removeDelay = const Duration(seconds: 3);
+    _c.invalidate(deskPairingsProvider);
+    await _real(tester);
+    await tester.ensureVisible(find.byKey(deskPairingMoreKey('p-lol')));
+    await tester.tap(find.byKey(deskPairingMoreKey('p-lol')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(deskPairingRemoveKey));
+    await _real(tester);
+    await tester.tap(find.byKey(deskConfirmRemovePairingKey));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(deskPairingBusyKey('p-lol')), findsOneWidget, reason: 'the core tells the contact first: the row says it is working');
+    expect(find.byKey(deskPairingMoreKey('p-lol')), findsNothing, reason: 'no second Remove while the first runs');
+    await tester.pump(const Duration(seconds: 3));
+    await _real(tester);
+    expect(find.byKey(deskPairingRowKey('p-lol')), findsNothing);
+    expect(_fake.calls.where((c) => c == 'remove'), hasLength(1));
   });
 
   testWidgets('a pairing made before addresses were proven: the line and Pair again; a proven one has neither', (tester) async {
@@ -166,9 +206,11 @@ void main() {
       _fake.seedPaired(id: 'p-zoe', name: 'Zoe', state: verified ? PairingState.verified : PairingState.paired, paymentsAddress: address);
       _c.invalidate(deskPairingsProvider);
       await _real(tester);
-      final save = find.widgetWithText(EButton, _l.pairSaveNewContact);
-      await tester.ensureVisible(save.first);
-      await tester.tap(save.first);
+      final add = find.byKey(deskAddToContactsKey);
+      await tester.ensureVisible(add.first);
+      await tester.tap(add.first);
+      await _real(tester);
+      await tester.tap(find.byKey(deskAddToContactsNewKey));
       await _real(tester);
       await tester.enterText(find.byKey(deskSaveContactNameKey), 'Zoe');
       await tester.tap(find.widgetWithText(EButton, _l.deskConSave));
@@ -178,6 +220,43 @@ void main() {
       expect((await tester.runAsync(() => _pairing.pairing('p-zoe')))!.contactId, zoe.id);
     });
   }
+
+  testWidgets('a pairing not in contacts: Add to contacts and a ⋯ menu, no row of buttons; a contact of its name is offered first; Remove pairing from the menu', (tester) async {
+    await _open(tester, const ContactsScreen());
+    final piotr = _c.read(deskProvider).contacts!.firstWhere((c) => c.id == 'c6');
+    _fake.seedPaired(id: 'p-zoe', name: 'Zoe', paymentsAddress: 'esZoeProvenKey@epicbox.epiccash.com');
+    _fake.seedPaired(id: 'p-piotr', name: 'Piotr Nowak', paymentsAddress: piotr.epicbox);
+    _c.invalidate(deskPairingsProvider);
+    await _real(tester);
+    expect(find.text(_l.pairNotInContacts), findsNWidgets(2));
+    expect(find.byKey(deskAddToContactsKey), findsNWidgets(2));
+    for (final t in [_l.pairSaveNewContact, _l.pairAddToAContact, _l.contactRemovePairing, _l.pairAddToNamed('Piotr Nowak')]) {
+      expect(find.widgetWithText(EButton, t), findsNothing, reason: '$t is in a menu, not a button on the row');
+    }
+    final piotrRow = find.descendant(of: find.byKey(deskPairingRowKey('p-piotr')), matching: find.byKey(deskAddToContactsKey));
+    await tester.ensureVisible(piotrRow);
+    await tester.tap(piotrRow);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(deskAddToContactsSuggestedKey), findsOneWidget);
+    expect(find.text(_l.pairAddToNamed('Piotr Nowak')), findsOneWidget);
+    expect(find.byKey(deskAddToContactsNewKey), findsOneWidget);
+    expect(find.byKey(deskAddToContactsExistingKey), findsOneWidget);
+    await tester.tapAt(const Offset(900, 600));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(deskAddToContactsSuggestedKey), findsNothing, reason: 'a tap outside closes the menu');
+    await tester.ensureVisible(find.byKey(deskPairingMoreKey('p-zoe')));
+    await tester.tap(find.byKey(deskPairingMoreKey('p-zoe')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(deskPairingRemoveKey), findsOneWidget);
+    await tester.tap(find.byKey(deskPairingRemoveKey));
+    await _real(tester);
+    await tester.tap(find.byKey(deskConfirmRemovePairingKey));
+    await _real(tester);
+    expect(find.byKey(deskPairingRowKey('p-zoe')), findsNothing);
+    expect(find.byKey(deskPairingRowKey('p-piotr')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('a proven pairing shows no unconfirmed line', (tester) async {
     await _contact(tester, 'c1');
@@ -258,7 +337,7 @@ void main() {
     expect(find.text(_l.contactKeysBack('Anna Kowalska')), findsNothing);
   });
 
-  testWidgets('the rows: Verified, Paired, Waiting and Ended badges; a pending row with Cancel', (tester) async {
+  testWidgets('the rows: Verified, Paired, Waiting and Ended badges; a row answered, not heard, with Remove under ⋯', (tester) async {
     await _open(tester, const ContactsScreen());
     final piotr = _c.read(deskProvider).contacts!.firstWhere((c) => c.id == 'c6');
     _fake.seedPaired(id: 'p-piotr', name: 'Piotr', contactId: 'c6', state: PairingState.waiting, paymentsAddress: piotr.epicbox);
@@ -271,7 +350,8 @@ void main() {
       expect(find.text(t), findsWidgets, reason: t);
     }
     expect(find.text(_l.pairAnsweredNotHeard), findsWidgets);
-    expect(find.byKey(deskPairingCancelKey), findsWidgets);
+    expect(find.byKey(deskPairingCancelKey), findsNothing);
+    expect(find.byKey(deskPairingMoreKey(_fake.records.firstWhere((r) => r.name == 'Northwind').id)), findsOneWidget);
   });
 
   testWidgets('Pair shows with the old pairing switch stored off; Settings › Advanced has no Pairing row', (tester) async {

@@ -1076,14 +1076,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get homeNoticeRepeated => '已接受过。不会有第二笔付款。';
-
-  @override
-  String homeNoticeRepeatedFrom(String who) {
-    return '来自 $who 的付款已接受过。';
-  }
-
-  @override
   String get homeNoticeDelayed => '无法连接节点。付款等待中。';
 
   @override
@@ -1277,6 +1269,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String homeSyncedAtBlock(String height) {
     return '已同步至区块 $height';
+  }
+
+  @override
+  String contactsStaleOpened(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '上次打开是 $days 天前。正在检查已配对的联系人。',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1883,6 +1885,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get firstRunSecuring => '正在保护你的钱包…';
+
+  @override
+  String get workStoppingRecheck => '正在停止核对…';
+
+  @override
+  String get workTellingDevices => '正在通知关联设备…';
+
+  @override
+  String get workRemovingFiles => '正在删除钱包文件…';
+
+  @override
+  String get workClearingKeys => '正在清除密钥…';
+
+  @override
+  String get workChecking => '正在检查…';
+
+  @override
+  String get workOpening => '正在打开钱包…';
+
+  @override
+  String get workCreating => '正在创建钱包…';
+
+  @override
+  String get workRestoring => '正在恢复钱包…';
+
+  @override
+  String get workStarting => '正在启动…';
 
   @override
   String get firstRunTryAgain => '重试';
@@ -3874,6 +3903,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get contactTakesNoPayments => '不接受付款';
+
+  @override
+  String get contactNoPayments => '不收款';
+
+  @override
+  String contactNoPaymentsNamed(String name) {
+    return '$name 不接受付款。';
+  }
+
+  @override
+  String get linkNoPaymentsTitle => '不接受付款';
+
+  @override
   String get contactsSendAction => '发送';
 
   @override
@@ -4632,7 +4675,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return '已送达 $payer 的 Epicbox 服务器。在对方批准之前不会付款。';
+    return '已通过 Epicbox 送达。在 $payer 批准之前不会付款。';
   }
 
   @override
@@ -12426,16 +12469,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendCodeTooLong => '此码的一部分过长，已忽略。';
 
   @override
-  String get payeeNameLabel => '收款方提供的名称（未验证）';
+  String get payeeNameLabel => '收款方提供的名称';
 
   @override
-  String get payeeNoteLabel => '收款方的留言（未验证）';
-
-  @override
-  String get payeeUnverifiedTitle => '未验证';
-
-  @override
-  String get payeeUnverifiedHint => '名称和备注由制作此码的人写入，没有人核实。请核对地址和金额，而不是名称。';
+  String get payeeNoteLabel => '收款方的留言';
 
   @override
   String get sendNoteFromCodeHelper => '来自付款码。对方也能看到。';
@@ -12941,14 +12978,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pairIncomingTitle(String name) {
-    return '与 $name 配对？';
+    return '来自 $name 的配对请求';
   }
 
   @override
-  String get pairNameClaimed => '名字由对方选择 · 尚未核对';
-
-  @override
-  String get pairNameClaimedShort => '名字由对方选择';
+  String get pairVerifiedService => '已验证的 BT Labs 服务';
 
   @override
   String pairCallsThemselves(String name) {
@@ -13487,28 +13521,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reqPaidWaitingBodyPerson => '你的部分已完成。对方的钱包会完成并发布；此项会自动关闭。';
 
   @override
-  String get reqPaidWaitingBody => '你的部分已完成。交易所会完成并发布；此项会自动关闭。';
+  String get reqPaidWaitingBody => '你的部分已完成。对方会完成并发布；此项会自动关闭。';
 
   @override
   String get reqTlPaid => '已付款';
 
   @override
-  String reqTlDelivered(String name) {
-    return '已送达 $name 的 Epicbox 服务器';
-  }
+  String get reqTlDelivered => '已通过 Epicbox 送达';
 
   @override
-  String reqTlAnswerDelivered(String name) {
-    return '回复已送达 $name 的服务器';
-  }
+  String get reqTlAnswerDelivered => '回复已通过 Epicbox 送达';
 
   @override
   String reqTlPosted(String name) {
     return '已由 $name 发布';
   }
-
-  @override
-  String get reqTlPostedHint => '通常在几分钟内';
 
   @override
   String get reqTlConfirming => '确认中';
@@ -13572,7 +13599,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reqReceivedWaitingBody => '无需操作。交易所会发布；之后会有确认。';
+  String get reqReceivedWaitingBody => '无需操作。发送方会发布；之后会有确认。';
 
   @override
   String get reqNewTitle => '新建账单';
@@ -13766,9 +13793,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairUnnamedInvite => '公开邀请';
 
   @override
-  String get pairSeenAsMissing => '请输入对方会看到的名字。';
-
-  @override
   String get pairSeenAsTooLong => '请使用更短的名字。';
 
   @override
@@ -13884,6 +13908,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String noticeOutboxStuck(String name) {
     return '暂时无法联系 $name。正在重试。';
+  }
+
+  @override
+  String noticeRelayMoveRefused(String name, String host) {
+    return '$name 请求切换到中继 $host。它不在你的 Epicbox 服务器列表中，因此未切换。';
   }
 
   @override
@@ -16545,6 +16574,12 @@ class AppLocalizationsZh extends AppLocalizations {
       'PIN 码已无法打开此钱包。您的币是安全的：点按“忘记 PIN 码？”，用恢复短语恢复钱包。';
 
   @override
+  String get errorKeystoreRefused => '手机未提供钱包密钥。请先用手机自身的 PIN 码或指纹解锁手机，然后重试。';
+
+  @override
+  String get unlockTryAgain => '重试';
+
+  @override
   String get settingsUsePassphrase => '使用密码短语';
 
   @override
@@ -17471,6 +17506,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mailboxKeepWaiting => '继续等待';
 
   @override
+  String get linkPayeeLead => '收款方';
+
+  @override
+  String get linkPayeeMid => '收款方';
+
+  @override
+  String get linkResendBody => '等待中的付款将被取消，“发送”会以相同金额打开。请核对地址，然后重新发送。';
+
+  @override
+  String receiptTellSent(Object name) {
+    return '告知 $name 已发送';
+  }
+
+  @override
+  String receiptTellPosted(Object name) {
+    return '告知 $name 已发往网络';
+  }
+
+  @override
+  String receiptTold(Object name) {
+    return '已告知 $name';
+  }
+
+  @override
+  String receiptSeesSent(Object name, Object id, Object amount, Object time) {
+    return '$name 将看到：请求 $id、$amount、发送于 $time。不会附带其他内容：没有地址，也没有交易 ID。';
+  }
+
+  @override
+  String receiptSeesPosted(Object name, Object id, Object amount, Object time) {
+    return '$name 将看到：请求 $id、$amount、$time 已发往网络。不会附带其他内容：没有地址，也没有交易 ID。';
+  }
+
+  @override
+  String receiptNotSent(Object name) {
+    return '暂时无法告知 $name，请重试。';
+  }
+
+  @override
+  String get receiptHintTitle => '回执';
+
+  @override
   String get mailboxResent => '已取消并经 Epicbox 发送。';
 
   @override
@@ -17742,6 +17819,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairOtherWalletBody => '没有保存任何内容。';
 
   @override
+  String get pairKindDiffersTitle => '此回复与邀请不匹配。';
+
+  @override
+  String get pairKindDiffersBody => '其中的联系人类型与邀请不同。未保存任何内容。请重新配对。';
+
+  @override
   String pairNotProvenBody(String name) {
     return '尚未与 $name 有过 Epic Cash 付款，无法发送请求。';
   }
@@ -17775,6 +17858,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trustEnded => '已结束';
+
+  @override
+  String get trustNotAnswering => '没有响应';
+
+  @override
+  String get contactNotAnsweringBody => '账单和付款可能无法送达对方。';
 
   @override
   String get pairRequestPair => '配对';
@@ -17852,10 +17941,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contactsClosedText => '解锁使用该通讯录的钱包后即可打开。';
 
   @override
-  String get pairSeenAsAskTitle => '他人看到的名字';
-
-  @override
-  String get pairSeenAsHint => '你的名字';
+  String get pairSeenAsHint => '可选';
 
   @override
   String devicesNameWithCode(String name, String code) {
@@ -19029,4 +19115,200 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskOnbUnlockUsePhrase => '输入助记词';
+
+  @override
+  String get pairSeenAsNone => '对方看不到名字';
+
+  @override
+  String get pairSeenAsAdd => '添加名字';
+
+  @override
+  String get pairSeenAsOptional => '留空则不带名字配对。';
+
+  @override
+  String get pairUnnamed => '未命名钱包';
+
+  @override
+  String pairDefaultLabel(int n) {
+    return '联系人 $n';
+  }
+
+  @override
+  String get linkNotALink => '不是付款链接';
+
+  @override
+  String get linkMadeForMainnet => '为 mainnet 创建';
+
+  @override
+  String get linkMadeForFloonet => '为 floonet 创建';
+
+  @override
+  String get linkChanged => '此链接在创建后被更改过。';
+
+  @override
+  String linkExpired(String date) {
+    return '此链接已于 $date 过期';
+  }
+
+  @override
+  String get linkForOther => '为其他人创建';
+
+  @override
+  String get linkPaidTitle => '已付款';
+
+  @override
+  String linkPaidBefore(String date) {
+    return '你已在 $date 支付此请求';
+  }
+
+  @override
+  String get linkPayAgain => '再次付款';
+
+  @override
+  String linkTrustListed(String name, String directory) {
+    return '$name · 经由 $directory';
+  }
+
+  @override
+  String linkTrustListedBy(String directory) {
+    return '经由 $directory';
+  }
+
+  @override
+  String get linkTrustDirectory => '来自你已配对的服务';
+
+  @override
+  String get linkTrustOther => '不是来自你已配对的服务';
+
+  @override
+  String linkTrustChanged(String name, String date) {
+    return '$name 现在收款到另一个钱包，与你在 $date 付款时不同。仅在对方告知过你时再付款。';
+  }
+
+  @override
+  String linkTrustChangedNoName(String date) {
+    return '收款方现在收款到另一个钱包，与你在 $date 付款时不同。仅在对方告知过你时再付款。';
+  }
+
+  @override
+  String linkCodeLabel(String name) {
+    return '$name 的图案';
+  }
+
+  @override
+  String get linkCodeLabelPlain => '图案';
+
+  @override
+  String get linkAmountEdited => '不是请求的金额';
+
+  @override
+  String get linkChangedConfirmTitle => '付款前请核对';
+
+  @override
+  String dirWaitingFor(String label) {
+    return '正在等待 $label…';
+  }
+
+  @override
+  String get dirCodeTitle => '核对代码';
+
+  @override
+  String dirCodeLead(String label) {
+    return '$label 显示四个图案。请与这里的对比。';
+  }
+
+  @override
+  String get dirCodeLabel => '四个图案';
+
+  @override
+  String dirJoin(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '通过 $label 收款',
+      'other': '以 $name 收款',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotNow => '暂不';
+
+  @override
+  String dirJoinTitle(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '通过 $label 收款？',
+      'other': '以 $name 收款？',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinBody(String name, String label, String host) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '使用 $label 的人可以在那里向你付款。款项通过 $host 到达',
+      'other': '使用 $label 的人可以用 $name 向你付款。款项通过 $host 到达',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinInfo(String label) {
+    return '$label 会得到一个收款地址和一个代码，都仅为它创建。它看不到你的余额，不能动用币，也不能读取付款。Epic Cash 打开时款项才会到达。可随时在 联系人 › $label 中退出。';
+  }
+
+  @override
+  String dirJoinedNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '通过 $label 收款：已开启',
+      'other': '以 $name 收款：已开启',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirLeftNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '通过 $label 收款：已关闭',
+      'other': '以 $name 收款：已关闭',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoined(String name, String label, String date) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': '通过 $label 收款 · 自 $date 起',
+      'other': '以 $name 收款 · 自 $date 起',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotListed => '关闭';
+
+  @override
+  String dirNotListedBody(String label) {
+    return '$label 已移除你的名称。';
+  }
+
+  @override
+  String get dirNotJoined => '关闭';
+
+  @override
+  String get dirJoinAgain => '重新开启';
+
+  @override
+  String get dirListingCode => '你的名称的图案';
+
+  @override
+  String dirListingCodeInfo(String label) {
+    return '由你的名称所收款的钱包生成的四个图案。$label 可显示同样的四个供对比。';
+  }
+
+  @override
+  String get dirLeave => '退出';
+
+  @override
+  String dirRemoveTooTitle(String label) {
+    return '也移除 $label？';
+  }
 }

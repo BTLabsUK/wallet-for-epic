@@ -17,6 +17,24 @@ class _NoNativeWallet implements lepic.EpicWallet {
       throw StateError('reached LEPIC: ${invocation.memberName}');
 }
 
+/// Answers `storeAtRest` with [state] and counts `retirePlainStore`, which throws [failure] when set.
+class _RetiringWallet extends _NoNativeWallet {
+  _RetiringWallet(this.state, {this.failure});
+  final lepic.StoreAtRestState state;
+  final Object? failure;
+  final List<int> retired = [];
+
+  @override
+  Future<lepic.StoreAtRest> storeAtRest() async => lepic.StoreAtRest(state: state, reason: '', rollbackSetAside: false);
+
+  @override
+  Future<lepic.RetiredPlainStore> retirePlainStore({required int olderThanDays}) async {
+    retired.add(olderThanDays);
+    if (failure != null) throw failure!;
+    return const lepic.RetiredPlainStore(deleted: [], kept: []);
+  }
+}
+
 /// Records the message of each send and answers with one stored transaction.
 class _SendingWallet extends _NoNativeWallet {
   final List<String?> messages = [];
@@ -178,6 +196,15 @@ void main() {
     });
   });
 
+  group('core wave binding', () {
+    test('a call that left a transaction behind keeps its id', () {
+      final mapped = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.notPosted, code: 1, message: 'm', txId: 42));
+      expect(mapped.kind, WalletErrorKind.other);
+      expect(mapped.txId, 42);
+      expect(mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.other, code: 1, message: 'm')).txId, isNull);
+    });
+  });
+
   group('26.10.25 binding', () {
     test('the pairing v3 kinds say which, and an attach refusal is about the contact', () {
       lepic.WalletError e(lepic.WalletErrorKind k, int code) => lepic.WalletError(kind: k, code: code, message: 'm');
@@ -187,6 +214,8 @@ void main() {
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.peerNotProven, 83))), PairingFailure.peerNotProven);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingInProgress, 84))), PairingFailure.inProgress);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingCrossed, 85))), PairingFailure.crossed);
+      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingKindDiffers, 91))), PairingFailure.kindDiffers);
+      expect(mapLepicError(e(lepic.WalletErrorKind.relayMoveNotRequested, 92)).kind, WalletErrorKind.invalidArgument);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.inviteDismissed, 86))), PairingFailure.inviteDismissed);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingEnded, 87))), PairingFailure.ended);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingWaiting, 88))), PairingFailure.waiting);
@@ -220,8 +249,8 @@ void main() {
       expect(lepicStoreOpen(const lepic.StoreAtRest(state: lepic.StoreAtRestState.fellBackToPlain, reason: 'disk full', rollbackSetAside: false)), StoreOpenOutcome.plainFallback);
     });
 
-    test('the build claims no host feature bits', () async {
-      expect(appHostFeatures, 0);
+    test('the build claims the directory bit only', () async {
+      expect(appHostFeatures, featureDirectory);
     });
   });
 
@@ -713,6 +742,29 @@ void main() {
     final session = LepicWalletSession(_NoNativeWallet());
     expect(await session.contacts(), isEmpty);
     expect(await session.enrichHistory(), 0);
+  });
+
+  group('plain copies after the move to encryption', () {
+    Future<_RetiringWallet> unlock(lepic.StoreAtRestState state, {Object? failure}) async {
+      final wallet = _RetiringWallet(state, failure: failure);
+      await LepicWalletSession(wallet).readStoreOpen();
+      return wallet;
+    }
+
+    test('are retired once per unlock when the records are encrypted or just migrated', () async {
+      expect((await unlock(lepic.StoreAtRestState.encrypted)).retired, [30]);
+      expect((await unlock(lepic.StoreAtRestState.migratedNow)).retired, [30]);
+    });
+
+    test('are left alone on a plain fallback', () async {
+      expect((await unlock(lepic.StoreAtRestState.fellBackToPlain)).retired, isEmpty);
+    });
+
+    test('a failed retirement does not break the open', () async {
+      final session = LepicWalletSession(_RetiringWallet(lepic.StoreAtRestState.encrypted, failure: StateError('x')));
+      await session.readStoreOpen();
+      expect(session.storeOpen, StoreOpenOutcome.encrypted);
+    });
   });
 
   group('history rows', () {

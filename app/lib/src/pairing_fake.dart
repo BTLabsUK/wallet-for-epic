@@ -13,7 +13,10 @@ library;
 import 'desktop/data/mock_hosts.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'directory/wire.dart' show dirHelloUnsigned, withSignature;
+import 'key_picture.dart' show inviteKeyOf;
 import 'models.dart';
 import 'pairing_api.dart';
 import 'recipient.dart';
@@ -84,6 +87,34 @@ class FakePairing implements PairingApi {
   @override
   void setConnectionServers(List<String>? hosts) => connectionServers = hosts == null ? null : List.unmodifiable(hosts);
 
+  @override
+  Future<void> followRelayMoves() async {}
+
+  /// The contacts [checkContacts] asked, in order.
+  final List<String> checked = [];
+
+  /// Contacts that do not answer a check, besides those whose relay is down.
+  final Set<String> silent = {};
+
+  /// As the real check without the wait: a paired shop or exchange that is not ended is asked;
+  /// one that is silent or on a relay that is down is "Not answering", the rest are reachable.
+  @override
+  Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery}) async {
+    final outcomes = <String, ContactCheckOutcome>{};
+    if (!enabled) return outcomes;
+    for (final r in [...records]) {
+      if (r.kind == PairingParty.person || r.ended || !(r.state == PairingState.paired || r.state == PairingState.verified)) continue;
+      checked.add(r.id);
+      final silentNow = silent.contains(r.id) || r.relayDown;
+      outcomes[r.id] = silentNow ? ContactCheckOutcome.notAnswering : ContactCheckOutcome.reachable;
+      if (r.notAnswering != silentNow) {
+        _put(r.copyWith(notAnswering: silentNow));
+        emit(PairingEvent(PairingEventKind.contactUpdated, pairingId: r.id));
+      }
+    }
+    return outcomes;
+  }
+
   /// Now, for expiries.
   DateTime Function() clock = DateTime.now;
 
@@ -93,6 +124,13 @@ class FakePairing implements PairingApi {
   /// This wallet's own payments address: what a request goes out from, and the key the
   /// lower-key rule compares.
   String ownAddress = fakePairedAddress('self');
+
+  /// When set, [pairings] answers after this long, as the core's call does.
+  Duration? listDelay;
+
+  /// When set, [removePairing] takes this long, as the core's does while it tells the contact
+  /// (up to 10 s for the relay).
+  Duration? removeDelay;
 
   /// When set, the other side answers requests and confirms answers on its own after this long.
   Duration? autoAnswerAfter;
@@ -509,7 +547,9 @@ class FakePairing implements PairingApi {
   @override
   Future<List<PairingRecord>> pairings() async {
     if (!enabled) return const [];
-    return [...records];
+    final snapshot = [...records];
+    if (listDelay case final delay?) await Future<void>.delayed(delay);
+    return snapshot;
   }
 
   @override
@@ -695,6 +735,7 @@ class FakePairing implements PairingApi {
       wordsAvailable: !relayUnreachable,
       fromAddress: stored?.fromAddress ?? body['from'] as String?,
       requestId: stored?.id,
+      inviteKey: inviteKeyOf(link),
     );
     _previews[token] = preview;
     return preview;
@@ -872,6 +913,7 @@ class FakePairing implements PairingApi {
   Future<void> removePairing(String id) async {
     _require('removePairing');
     calls.add('remove');
+    if (removeDelay case final delay?) await Future<void>.delayed(delay);
     if (_privateIndex(id) >= 0) return _removePrivate(id);
     records.removeWhere((r) => r.id == id);
   }
@@ -1460,7 +1502,17 @@ class FakePairing implements PairingApi {
   @override
   Future<void> postPayload({required String id, required List<int> bytes}) async {
     _require('postPayload');
-    // A contact pairing never carries a payload.
+    // A contact pairing carries payloads once Paired or Verified; the fake has no peer to
+    // deliver them to, tests read [posted].
+    final contact = records.where((e) => e.id == id).firstOrNull;
+    if (contact != null) {
+      if (!contact.state.isPaired) throw pairingError(PairingFailure.invalid);
+      if (bytes.length > privatePayloadMaxBytes) {
+        throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'payload too large');
+      }
+      posted.add((id: id, bytes: List.unmodifiable(bytes)));
+      return;
+    }
     final r = _private(id);
     if (!r.state.isPaired) throw pairingError(PairingFailure.invalid);
     // As LEPIC: only once this side confirmed the words.
@@ -1474,6 +1526,38 @@ class FakePairing implements PairingApi {
     final peer = _peers[id];
     if (peer == null) return;
     _deliver(peer.fake, _PrivateMail.payload(to: peer.id, bytes: List.unmodifiable(bytes)));
+  }
+
+  /// The peer of the contact pairing [id] posts [bytes] (a directory's hello, an unlisted):
+  /// they wait for [payloads] like any other.
+  void receiveContactPayload(String id, List<int> bytes) {
+    _payloads.add(PairingPayload(id: privateNet._next('payload'), pairingId: id, bytes: List.unmodifiable(bytes), receivedAt: clock()));
+  }
+
+  /// The peer of the contact pairing [id] is a directory and posts its hello: [bind] is the four
+  /// SAS indexes of the pairing unless given, [handle] 16 bytes; the signature is filler, for a
+  /// host whose verifier accepts it. [dkey] is 33 bytes.
+  void directoryHello(
+    String id, {
+    required Uint8List dkey,
+    Uint8List? handle,
+    Uint8List? bind,
+    int net = 0,
+    int issued = 1,
+    int flags = 0,
+    String? label,
+  }) {
+    final r = records.firstWhere((e) => e.id == id);
+    final unsigned = dirHelloUnsigned(
+      flags: flags,
+      label: label,
+      net: net,
+      dkey: dkey,
+      handle: handle ?? Uint8List.fromList(List.generate(16, (i) => 0x40 + i)),
+      bind: bind ?? sasIndexesOf(r.sas)!,
+      issued: issued,
+    );
+    receiveContactPayload(id, withSignature(unsigned, Uint8List.fromList(List.filled(70, 7))));
   }
 
   @override

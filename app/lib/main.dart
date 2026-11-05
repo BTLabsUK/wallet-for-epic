@@ -9,6 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/app.dart';
 import 'src/app_log.dart';
 import 'src/data_folder.dart';
+import 'src/directory/membership.dart' show directoryMembershipProvider;
+import 'src/directory/payment_refusals.dart' show paymentRefusalsProvider;
+import 'src/directory/receipts.dart' show directoryReceiptsProvider, linkPaymentRecordsProvider;
+import 'src/directory/phone_directory.dart' show phoneDirectories, phoneLinkPayments;
 import 'src/password_lists.dart';
 import 'src/phone_tor.dart';
 import 'src/relay_directory.dart' show statusSite;
@@ -24,6 +28,7 @@ import 'src/tor_build.dart';
 import 'src/tor_licence.dart';
 import 'src/tor_phone.dart';
 import 'src/ui/theme/fonts.dart';
+import 'src/ui/work_status.dart' show FrameKeeper;
 import 'src/wallet_backend.dart';
 import 'src/web/splash.dart';
 import 'src/settings_file/host_settings.dart' show appConfig;
@@ -83,6 +88,8 @@ Future<void> main() async {
     registerTorLicence();
     const build = String.fromEnvironment('FLUTTER_BUILD_NAME');
     logInfo('app', 'start ${build.isEmpty ? 'dev' : build}, $platformLabel');
+    // A wait or a touch is drawn even while Android keeps the app on screen with Flutter paused.
+    FrameKeeper.install();
     // Wallet errors are final answers (wrong password, node down); do not retry them silently.
     // The web preview plays Tor and the levels back (web/preview.dart).
     runApp(
@@ -92,6 +99,11 @@ Future<void> main() async {
           ...backendOverrides(),
           // The phone's Tor controller restarts tor when the network returns.
           networkChangesProvider.overrideWithValue(androidNetworkChanges()),
+          // What the rest of the app may ask of the directories the open wallet joined.
+          directoryMembershipProvider.overrideWith((ref) => ref.watch(phoneDirectories.membership)),
+          paymentRefusalsProvider.overrideWith((ref) => ref.watch(phoneDirectories.refusals)),
+          directoryReceiptsProvider.overrideWith((ref) => ref.watch(phoneDirectories.receipts)),
+          linkPaymentRecordsProvider.overrideWith((ref) => ref.watch(phoneLinkPayments)),
         ],
         child: const WalletApp(),
       ),

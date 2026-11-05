@@ -1879,18 +1879,6 @@ abstract class AppLocalizations {
   /// **'Payment to {who} finished. Confirming.'**
   String homeNoticeFinishedTo(String who);
 
-  /// Notice: an incoming payment the wallet accepted before arrived again and got the same answer; it is not a second payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Already accepted. No second payment.'**
-  String get homeNoticeRepeated;
-
-  /// Notice: an incoming payment from a saved contact that the wallet accepted before arrived again and got the same answer; it is not a second payment.
-  ///
-  /// In en, this message translates to:
-  /// **'{who}’s payment was already accepted.'**
-  String homeNoticeRepeatedFrom(String who);
-
   /// Notice: the answer to a payment arrived but the node (the Epic Cash server the wallet reads the chain from) could not be reached; the wallet retries.
   ///
   /// In en, this message translates to:
@@ -2208,6 +2196,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synced at block {height}'**
   String homeSyncedAtBlock(String height);
+
+  /// Toast when a wallet opens after not being opened for a while: whole days since the last open, and that the paired contacts are being checked.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{Last opened {days} day ago. Checking paired contacts.} other{Last opened {days} days ago. Checking paired contacts.}}'**
+  String contactsStaleOpened(int days);
 
   /// Title of the card on home about sent payments the recipient has not answered yet. No full stop.
   ///
@@ -3222,6 +3216,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Securing your wallet…'**
   String get firstRunSecuring;
+
+  /// Status line under a wallet delete's progress: the running balance check is being stopped first.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the recheck…'**
+  String get workStoppingRecheck;
+
+  /// Status line under a wallet delete's progress: linked devices are told the wallet goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Telling linked devices…'**
+  String get workTellingDevices;
+
+  /// Status line under a wallet delete's progress: the wallet's files are being removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing wallet files…'**
+  String get workRemovingFiles;
+
+  /// Status line under a wallet delete's progress: the PIN key and other stored keys are being cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing keys…'**
+  String get workClearingKeys;
+
+  /// Status line under the unlock progress: the PIN or passphrase is being checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get workChecking;
+
+  /// Status line under the unlock progress: the wallet is being opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening wallet…'**
+  String get workOpening;
+
+  /// Status line while a new wallet is being made (first run, restore).
+  ///
+  /// In en, this message translates to:
+  /// **'Creating wallet…'**
+  String get workCreating;
+
+  /// Status line while a wallet is being made from its recovery phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring wallet…'**
+  String get workRestoring;
+
+  /// Status line on the launch screen while the app finds the wallet to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get workStarting;
 
   /// Button after making the wallet failed.
   ///
@@ -6564,6 +6612,30 @@ abstract class AppLocalizations {
   /// **'No contact matches \"{query}\"'**
   String contactsNoMatchQuery(String query);
 
+  /// Second line of a Send contact picker row for a contact that takes no payments, in place of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes no payments'**
+  String get contactTakesNoPayments;
+
+  /// Badge words (with the no-payments mark) on a contact that takes no payments: contact page header, Check the code head row, pairing result.
+  ///
+  /// In en, this message translates to:
+  /// **'No payments'**
+  String get contactNoPayments;
+
+  /// Send: error under To, payment-link refusal body, Join sheet second paragraph and late notice when {name} (a contact) takes no payments.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} takes no payments.'**
+  String contactNoPaymentsNamed(String name);
+
+  /// Title of the sheet or dialog that refuses a payment link whose payee is a contact that takes no payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes no payments'**
+  String get linkNoPaymentsTitle;
+
   /// Contact sheet: opens Send with this contact as the recipient.
   ///
   /// In en, this message translates to:
@@ -7809,7 +7881,7 @@ abstract class AppLocalizations {
   /// Detail text of a waiting request.
   ///
   /// In en, this message translates to:
-  /// **'Delivered to {payer}’s Epicbox server. Nothing is paid until they approve it.'**
+  /// **'Delivered over Epicbox. Nothing is paid until {payer} approves it.'**
   String deskInvIssuerWaitingText(String payer);
 
   /// Button tooltip: copy the request's technical identifier.
@@ -20772,29 +20844,17 @@ abstract class AppLocalizations {
   /// **'Part of this code was too long and was ignored.'**
   String get sendCodeTooLong;
 
-  /// Caption over the payee's name as written in a payment code (label). Not checked by anyone.
+  /// Caption over the payee's name as written in a payment code (label).
   ///
   /// In en, this message translates to:
-  /// **'Name from the recipient (not verified)'**
+  /// **'Name from the recipient'**
   String get payeeNameLabel;
 
-  /// Caption over the payee's note as written in a payment code (message). Not checked by anyone.
+  /// Caption over the payee's note as written in a payment code (message).
   ///
   /// In en, this message translates to:
-  /// **'Message from the recipient (not verified)'**
+  /// **'Message from the recipient'**
   String get payeeNoteLabel;
-
-  /// Title of the info sheet on the payee block (name and note from a payment code).
-  ///
-  /// In en, this message translates to:
-  /// **'Not verified'**
-  String get payeeUnverifiedTitle;
-
-  /// Info sheet text on the payee block: the name and note in a payment code are not verified.
-  ///
-  /// In en, this message translates to:
-  /// **'The name and the note are written into the code by whoever made it. Nobody checks them. Check the address and the amount, not the name.'**
-  String get payeeUnverifiedHint;
 
   /// Helper under the Note field when the note was filled from a payment code; the receiver sees the note.
   ///
@@ -21666,23 +21726,17 @@ abstract class AppLocalizations {
   /// **'Their wallet will see “{name} cancelled this invite” if they open it later.'**
   String pairCancelInviteBody(String name);
 
-  /// Sheet or dialog title when an invite opens.
+  /// Sheet or dialog title when an invite opens; the name is shown bold in the phone sheet. With no name the app passes “Unknown” (commonUnknown).
   ///
   /// In en, this message translates to:
-  /// **'Pair with {name}?'**
+  /// **'Pair request from {name}'**
   String pairIncomingTitle(String name);
 
-  /// Chip under the name in the incoming sheet.
+  /// Label and tooltip of the green check after the name in the incoming pair sheet, shown only when the invite's key is one of BT Labs' services.
   ///
   /// In en, this message translates to:
-  /// **'Name chosen by them · not checked yet'**
-  String get pairNameClaimed;
-
-  /// Chip on the words check.
-  ///
-  /// In en, this message translates to:
-  /// **'Name chosen by them'**
-  String get pairNameClaimedShort;
+  /// **'Verified BT Labs service'**
+  String get pairVerifiedService;
 
   /// Contact page, when the claimed name differs from the label.
   ///
@@ -22530,10 +22584,10 @@ abstract class AppLocalizations {
   /// **'Your part is done. Their wallet finalizes and posts it; this closes on its own.'**
   String get reqPaidWaitingBodyPerson;
 
-  /// Edge card body.
+  /// Edge card body when the request came from a contact that is not a person. Never name the other side's kind.
   ///
   /// In en, this message translates to:
-  /// **'Your part is done. The exchange finalizes and posts; this closes on its own.'**
+  /// **'Your part is done. The other side finalizes and posts it; this closes on its own.'**
   String get reqPaidWaitingBody;
 
   /// Timeline step.
@@ -22542,29 +22596,23 @@ abstract class AppLocalizations {
   /// **'Paid'**
   String get reqTlPaid;
 
-  /// Timeline step.
+  /// Timeline step: the payment went over Epicbox.
   ///
   /// In en, this message translates to:
-  /// **'Delivered to {name}’s Epicbox server'**
-  String reqTlDelivered(String name);
+  /// **'Delivered over Epicbox'**
+  String get reqTlDelivered;
 
-  /// Timeline step for a withdrawal.
+  /// Timeline step for a withdrawal: this wallet's answer went back over Epicbox.
   ///
   /// In en, this message translates to:
-  /// **'Answer delivered to {name}’s server'**
-  String reqTlAnswerDelivered(String name);
+  /// **'Answer delivered over Epicbox'**
+  String get reqTlAnswerDelivered;
 
   /// Timeline step.
   ///
   /// In en, this message translates to:
   /// **'Posted by {name}'**
   String reqTlPosted(String name);
-
-  /// Timeline detail while current.
-  ///
-  /// In en, this message translates to:
-  /// **'Usually within minutes'**
-  String get reqTlPostedHint;
 
   /// Timeline step.
   ///
@@ -22650,10 +22698,10 @@ abstract class AppLocalizations {
   /// **'Received. Waiting for {name} to post'**
   String reqReceivedWaiting(String name);
 
-  /// Body.
+  /// Body under reqReceivedWaiting. The sender's kind (exchange, faucet, person) is unknown: never name it.
   ///
   /// In en, this message translates to:
-  /// **'Nothing to do. The exchange posts it; confirmations follow.'**
+  /// **'Nothing to do. The sender posts it; confirmations follow.'**
   String get reqReceivedWaitingBody;
 
   /// Request form title.
@@ -22950,12 +22998,6 @@ abstract class AppLocalizations {
   /// **'Open invite'**
   String get pairUnnamedInvite;
 
-  /// Field error when They will see you as is empty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the name they will see.'**
-  String get pairSeenAsMissing;
-
   /// Field error when the name is over 48 bytes.
   ///
   /// In en, this message translates to:
@@ -23159,6 +23201,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot reach {name} yet. Retrying.'**
   String noticeOutboxStuck(String name);
+
+  /// Docked warning when a contact asked to move to an Epicbox relay that is not in the user's server list; the contact stays on its current relay.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks to move to relay {host}. It is not in your Epicbox server list, so the move was not made.'**
+  String noticeRelayMoveRefused(String name, String host);
 
   /// Docked warning when a contact went over the request cap.
   ///
@@ -27318,6 +27366,18 @@ abstract class AppLocalizations {
   /// **'The PIN can no longer open this wallet. Your coins are safe: tap Forgot PIN and restore the wallet from its recovery phrase.'**
   String get errorPinKeyLost;
 
+  /// Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone did not release the wallet key. Unlock the phone with its own PIN or fingerprint, then try again.'**
+  String get errorKeystoreRefused;
+
+  /// Unlock screen button shown with errorKeystoreRefused: runs the unlock again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get unlockTryAgain;
+
   /// Settings row: replace the 6-digit PIN with a longer passphrase.
   ///
   /// In en, this message translates to:
@@ -28860,6 +28920,66 @@ abstract class AppLocalizations {
   /// **'Keep waiting'**
   String get mailboxKeepWaiting;
 
+  /// Stands for the payee's name at the start of a sentence when a payment link carried no name.
+  ///
+  /// In en, this message translates to:
+  /// **'The payee'**
+  String get linkPayeeLead;
+
+  /// Stands for the payee's name inside a sentence when a payment link carried no name.
+  ///
+  /// In en, this message translates to:
+  /// **'the payee'**
+  String get linkPayeeMid;
+
+  /// Body of the confirm before Cancel and send by Epicbox on a payment made from a payment link.
+  ///
+  /// In en, this message translates to:
+  /// **'The waiting payment is cancelled and Send opens with the same amount. Check the address, then send it again.'**
+  String get linkResendBody;
+
+  /// Unticked line on a payment made from a payment link: tell the directory's payee the payment was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell {name} it’s sent'**
+  String receiptTellSent(Object name);
+
+  /// Unticked line after the payment was finished and posted: tell the payee it went to the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell {name} it went to the network'**
+  String receiptTellPosted(Object name);
+
+  /// The receipt line once the receipt was posted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was told'**
+  String receiptTold(Object name);
+
+  /// Explanation behind the info icon of the sent receipt line; id is the first 8 characters of the request id.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see: request {id}, {amount}, sent {time}. Nothing else goes with it: no address and no transaction id.'**
+  String receiptSeesSent(Object name, Object id, Object amount, Object time);
+
+  /// Explanation behind the info icon of the posted receipt line.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see: request {id}, {amount}, it went to the network at {time}. Nothing else goes with it: no address and no transaction id.'**
+  String receiptSeesPosted(Object name, Object id, Object amount, Object time);
+
+  /// Notice when posting the receipt failed; the line stays unticked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not tell {name} just now. Try again.'**
+  String receiptNotSent(Object name);
+
+  /// Title of the receipt line's explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get receiptHintTitle;
+
   /// Notice after Cancel and send by Epicbox finished: the old send is cancelled and the new one is on its way.
   ///
   /// In en, this message translates to:
@@ -29286,6 +29406,18 @@ abstract class AppLocalizations {
   /// **'Nothing was stored.'**
   String get pairOtherWalletBody;
 
+  /// An invite's answer names another contact kind than the invite did. Nothing was stored.
+  ///
+  /// In en, this message translates to:
+  /// **'This answer does not match the invite.'**
+  String get pairKindDiffersTitle;
+
+  /// Second line of pairKindDiffersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It names another kind of contact than the invite. Nothing was stored. Pair again.'**
+  String get pairKindDiffersBody;
+
   /// A request refused: the key is not a proven peer.
   ///
   /// In en, this message translates to:
@@ -29339,6 +29471,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ended'**
   String get trustEnded;
+
+  /// Badge and notice title on a paired shop or exchange: the check after a long gap got no answer (its server is not answering, or nothing was heard in time). Shown with Pair again, until the contact is heard from.
+  ///
+  /// In en, this message translates to:
+  /// **'Not answering'**
+  String get trustNotAnswering;
+
+  /// Line under the Not answering notice on a paired shop or exchange, above Pair again.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices and payments may not reach them.'**
+  String get contactNotAnsweringBody;
 
   /// Requests list: answers the request.
   ///
@@ -29472,16 +29616,10 @@ abstract class AppLocalizations {
   /// **'It opens once a wallet that uses it is unlocked.'**
   String get contactsClosedText;
 
-  /// Phone: title of the one-field question asked the first time the Pair screen, a pair request or an answer to an invite needs the name the other side sees, and none is kept yet.
+  /// Hint inside the empty field of the 'They see you as' dialog.
   ///
   /// In en, this message translates to:
-  /// **'Name others see'**
-  String get pairSeenAsAskTitle;
-
-  /// Hint inside the empty field of 'Name others see'.
-  ///
-  /// In en, this message translates to:
-  /// **'Your name'**
+  /// **'Optional'**
   String get pairSeenAsHint;
 
   /// A device's name for linked devices until the user renames it: its kind (Phone, Desktop) and a short code from its id, so two devices of one kind are told apart, as in 'Received on Phone 3F2A'.
@@ -31607,6 +31745,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter recovery phrase'**
   String get deskOnbUnlockUsePhrase;
+
+  /// Line under the invite code on the Pair screen when the user keeps no name.
+  ///
+  /// In en, this message translates to:
+  /// **'They see no name'**
+  String get pairSeenAsNone;
+
+  /// Button beside 'They see no name'; opens the name dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Add name'**
+  String get pairSeenAsAdd;
+
+  /// Helper line under the name field of the 'They see you as' dialog; an empty name is allowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to pair without a name.'**
+  String get pairSeenAsOptional;
+
+  /// What a pairing row is called when the other wallet sent no name and the user gave no label.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed wallet'**
+  String get pairUnnamed;
+
+  /// Default name of a new contact saved from a pairing that has no name; n is the number of contacts plus one.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact {n}'**
+  String pairDefaultLabel(int n);
+
+  /// Refusal of a payment link whose text does not decode.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a payment link'**
+  String get linkNotALink;
+
+  /// Refusal of a payment link made for the main network.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for mainnet'**
+  String get linkMadeForMainnet;
+
+  /// Refusal of a payment link made for the test network.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for floonet'**
+  String get linkMadeForFloonet;
+
+  /// Refusal of a payment link whose signature does not hold.
+  ///
+  /// In en, this message translates to:
+  /// **'This link was changed after it was made.'**
+  String get linkChanged;
+
+  /// Refusal of a payment link past its expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'This link expired on {date}'**
+  String linkExpired(String date);
+
+  /// Refusal of a payment link made for another payer.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for someone else'**
+  String get linkForOther;
+
+  /// Title of the sheet shown for a payment link whose request was paid before.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid'**
+  String get linkPaidTitle;
+
+  /// Body of the sheet for a payment link whose request was paid before.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid this request on {date}'**
+  String linkPaidBefore(String date);
+
+  /// Button that opens Send for a payment link already paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay again'**
+  String get linkPayAgain;
+
+  /// Trust line on Send: the payee's name and the service this wallet is paired with (its contact name) that the link comes from.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · via {directory}'**
+  String linkTrustListed(String name, String directory);
+
+  /// Trust line on Send when the link has no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Via {directory}'**
+  String linkTrustListedBy(String directory);
+
+  /// Trust line on Send for a directory this wallet uses that has no label.
+  ///
+  /// In en, this message translates to:
+  /// **'From a service you paired with'**
+  String get linkTrustDirectory;
+
+  /// Trust line on Send for a payment link from any other directory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not from a service you paired with'**
+  String get linkTrustOther;
+
+  /// Trust line on Send when the listing key differs from the one paid before.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now gets paid to a different wallet than when you paid on {date}. Pay only if they told you.'**
+  String linkTrustChanged(String name, String date);
+
+  /// Trust line on Send for a changed wallet when the link has no name.
+  ///
+  /// In en, this message translates to:
+  /// **'This payee now gets paid to a different wallet than when you paid on {date}. Pay only if they told you.'**
+  String linkTrustChangedNoName(String date);
+
+  /// Label of the four pictures that identify the listing key.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures for {name}'**
+  String linkCodeLabel(String name);
+
+  /// Label of the four pictures when the link has no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures'**
+  String get linkCodeLabelPlain;
+
+  /// Note on Send when the amount differs from the one in the payment link.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the amount requested'**
+  String get linkAmountEdited;
+
+  /// Title of the extra confirm before sending to a listing that changed wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Check before paying'**
+  String get linkChangedConfirmTitle;
+
+  /// Static line on the Check step while a directory’s message is awaited (no spinner). {label} is the name the pairing shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {label}…'**
+  String dirWaitingFor(String label);
+
+  /// Title of the step that replaces Check the words for a directory pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the code'**
+  String get dirCodeTitle;
+
+  /// Lead of Check the code: the four pictures below must equal the ones the other side shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} shows four pictures. Compare them with these.'**
+  String dirCodeLead(String label);
+
+  /// Read by a screen reader before the four pictures of a code.
+  ///
+  /// In en, this message translates to:
+  /// **'The four pictures'**
+  String get dirCodeLabel;
+
+  /// Button on the Join sheet and the contact page: the user takes a payment name at this service. {name} is the user's @name from the service's hello, or the word none when it sent none; {label} is the contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{Pay me via {label}} other{Pay me as {name}}}'**
+  String dirJoin(String name, String label);
+
+  /// Button on the Join sheet: leaves the contact verified, with Join on its page.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get dirNotNow;
+
+  /// Title of the Join sheet. {name} is the user's @name, or the word none; {label} is the contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{Pay me via {label}?} other{Pay me as {name}?}}'**
+  String dirJoinTitle(String name, String label);
+
+  /// Body of the Join sheet. {name} is the user's @name, or the word none; {label} is the contact name; {host} is the host of the wallet’s own Epicbox server.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{People who use {label} can pay you there. Payments come through {host}} other{People who use {label} can pay you as {name}. Payments come through {host}}}'**
+  String dirJoinBody(String name, String label, String host);
+
+  /// Explanation behind the info button on the Join sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} gets one payment address and one code, both made only for it. It cannot see your balance, move coins or read payments. Payments arrive while Epic Cash is open. Leave any time in Contacts › {label}.'**
+  String dirJoinInfo(String label);
+
+  /// Notice after Join worked. {name} is the user's @name, or the word none; {label} is the contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{Pay me via {label}: on} other{Pay me as {name}: on}}'**
+  String dirJoinedNotice(String name, String label);
+
+  /// Notice after Leave worked. {name} is the user's @name, or the word none; {label} is the contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{Pay me via {label}: off} other{Pay me as {name}: off}}'**
+  String dirLeftNotice(String name, String label);
+
+  /// Status line on the contact page of a service the user joined. {name} is the user's @name, or the word none; {label} is the contact name; {date} is a short date.
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, none{Pay me via {label} · since {date}} other{Pay me as {name} · since {date}}}'**
+  String dirJoined(String name, String label, String date);
+
+  /// Status line on the contact page of a directory that no longer lists the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get dirNotListed;
+
+  /// Line under Not listed.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} removed your name.'**
+  String dirNotListedBody(String label);
+
+  /// Status line on the contact page of a verified directory the user has not joined.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get dirNotJoined;
+
+  /// Button on the contact page of a directory that no longer lists the user, or one the user left.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on again'**
+  String get dirJoinAgain;
+
+  /// Label of the four pictures of the user’s listing on the contact page of a directory.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures for your name'**
+  String get dirListingCode;
+
+  /// Explanation behind the info button of the listing code. {label} is the name the pairing shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Four pictures made from the wallet your name pays. {label} can show the same four to compare.'**
+  String dirListingCodeInfo(String label);
+
+  /// Button on the contact page of a joined service: takes the user's name down (opens the confirm).
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get dirLeave;
+
+  /// Title of the question after Leave: also end the pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {label} too?'**
+  String dirRemoveTooTitle(String label);
 }
 
 class _AppLocalizationsDelegate

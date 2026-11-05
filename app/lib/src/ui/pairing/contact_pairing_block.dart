@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The contact page's Pairing block, per state: Not paired with Pair; a request sent (the
 /// date, Cancel, Show my code; expired: No answer, Pair again, Remove); Waiting for the
-/// other wallet (Check the words, Cancel); Paired with "has not checked yet" and Check the
+/// other wallet (Check the words, Remove pairing); Paired with "has not checked yet" and Check the
 /// words; Verified with "confirmed too"; Keys changed; Ended with its reason, the sealed sends
 /// still waiting (each with Cancel) and Remove. Seal payments and Allow invoices as before.
 library;
@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
 import '../../contacts.dart';
+import '../../directory/payment_refusals.dart' show paymentRefusalsProvider;
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
@@ -33,6 +34,7 @@ const Key contactPageRemovePairingKey = ValueKey('contact-page-remove-pairing');
 const Key contactPageCheckKey = ValueKey('contact-page-check');
 const Key contactPageCancelPairingKey = ValueKey('contact-page-cancel-pairing');
 const Key contactPageShowCodeKey = ValueKey('contact-page-show-code');
+const Key contactPageNotAnsweringKey = ValueKey('contact-page-not-answering');
 const Key contactPagePairAgainKey = ValueKey('contact-page-pair-again');
 const Key contactPageEndedKey = ValueKey('contact-page-ended');
 const Key contactPageHeldSendKey = ValueKey('contact-page-held-send');
@@ -261,6 +263,7 @@ class ContactPairingBlock extends ConsumerWidget {
     final changed = p.state == PairingState.keysChanged;
     final verified = p.state == PairingState.verified;
     final waiting = p.state == PairingState.waiting;
+    final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: p.id);
     final notices = ref.read(noticeProvider.notifier);
     final back = ref.watch(keysBackProvider).contains(p.id);
 
@@ -280,7 +283,7 @@ class ContactPairingBlock extends ConsumerWidget {
       await pairingCall(ref, (api) => api.resolveKeysChanged(p.id, choice));
     });
     Future<void> remove() async {
-      if (waiting ? await confirmCancelPairing(context, name) : await confirmRemovePairing(context, name)) {
+      if (await confirmRemovePairing(context, name)) {
         await run(() => pairingCall(ref, (api) => api.removePairing(p.id)));
       }
     }
@@ -397,6 +400,17 @@ class ContactPairingBlock extends ConsumerWidget {
           PairEdgeNotice(tone: BadgeTone.warn, title: l.contactRelayDownTitle(name), body: l.contactRelayDownBody),
           const SizedBox(height: 12),
         ],
+        // The check after a long gap got no answer: Pair again, until the contact is heard.
+        if (p.notAnswering && !paused && !changed) ...[
+          PairEdgeNotice(
+            key: contactPageNotAnsweringKey,
+            tone: BadgeTone.warn,
+            title: l.trustNotAnswering,
+            body: l.contactNotAnsweringBody,
+            actions: [FilledButton.tonal(key: contactPagePairAgainKey, onPressed: busy ? null : () => _showCode(context), child: Text(l.pairAgain))],
+          ),
+          const SizedBox(height: 12),
+        ],
         if (provesOther) ...[
           PairEdgeNotice(
             tone: BadgeTone.warn,
@@ -416,6 +430,8 @@ class ContactPairingBlock extends ConsumerWidget {
         PairCard(
           children: [
             status,
+            // A contact that takes no payments has nothing to seal or invoice.
+            if (!noPayments)
             PairSwitchRow(
               switchKey: contactPageSealKey,
               label: l.contactSealPayments,
@@ -425,7 +441,7 @@ class ContactPairingBlock extends ConsumerWidget {
               onChanged: switchesLocked ? null : setSeal,
             ),
             // Invoices off (Settings › Advanced): the switch is not offered; what it holds stays.
-            if (ref.watch(invoicesOnProvider))
+            if (!noPayments && ref.watch(invoicesOnProvider))
               PairSwitchRow(
                 switchKey: contactPageInvoicesKey,
                 label: l.contactAllowInvoices,
@@ -449,10 +465,10 @@ class ContactPairingBlock extends ConsumerWidget {
               OutlinedButton(key: contactPagePairAgainUnprovenKey, onPressed: busy ? null : onPair, child: Text(l.pairAgain)),
             if (waiting) OutlinedButton(key: contactPageShowCodeKey, onPressed: busy ? null : () => _showCode(context), child: Text(l.pairShowMyCode)),
             TextButton(
-              key: waiting ? contactPageCancelPairingKey : contactPageRemovePairingKey,
+              key: contactPageRemovePairingKey,
               style: TextButton.styleFrom(foregroundColor: t.risk, minimumSize: const Size(0, 48)),
               onPressed: busy ? null : remove,
-              child: Text(waiting ? l.commonCancel : l.contactRemovePairing),
+              child: Text(l.contactRemovePairing),
             ),
           ],
         ),

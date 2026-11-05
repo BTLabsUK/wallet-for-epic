@@ -15,6 +15,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
+import '../directory/pins.dart' show LinkPaymentRec, ListingPin;
 import '../log.dart';
 import '../recipient.dart';
 import '../sealed_file.dart';
@@ -648,6 +649,22 @@ class Record {
   }
 }
 
+/// [Meta.lastActivity]: when this wallet last synced, and the chain height it reached.
+class LastActivity {
+  const LastActivity({required this.atUnix, required this.height});
+
+  factory LastActivity.fromJson(Object? json) {
+    final m = asObject(json, 'last_activity');
+    return LastActivity(atUnix: _i64(m['at_unix'], 'last_activity at_unix'), height: _u64(m['height'], 'last_activity height'));
+  }
+
+  /// UTC seconds.
+  final int atUnix;
+  final BigInt height;
+
+  Map<String, Object?> toJson() => {'at_unix': atUnix, 'height': _u64Json(height)};
+}
+
 class Meta {
   Meta({
     this.version = metaVersion,
@@ -662,13 +679,20 @@ class Meta {
     Map<String, PaidInvoiceRec>? paidInvoices,
     Map<String, IssuedInvoiceRec>? issuedInvoices,
     Map<String, ManualRec>? manual,
+    this.lastActivity,
     Iterable<String>? favourites,
     Iterable<String>? seededContacts,
     Map<String, String>? seededAddresses,
+    Map<String, ListingPin>? directoryPins,
+    Map<String, int>? paidRequests,
+    Map<String, LinkPaymentRec>? linkPayments,
   }) : manual = SplayTreeMap.of(manual ?? const {}),
        favourites = SplayTreeSet.of(favourites ?? const []),
        seededContacts = SplayTreeSet.of(seededContacts ?? const []),
        seededAddresses = SplayTreeMap.of(seededAddresses ?? const {}),
+       directoryPins = SplayTreeMap.of(directoryPins ?? const {}),
+       paidRequests = SplayTreeMap.of(paidRequests ?? const {}),
+       linkPayments = SplayTreeMap.of(linkPayments ?? const {}),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
        issuedInvoices = SplayTreeMap.of(issuedInvoices ?? const {}),
        notes = SplayTreeMap.of(notes ?? const {}),
@@ -721,9 +745,39 @@ class Meta {
       issuedInvoices: map('issued_invoices')
           .map((k, v) => MapEntry(k, IssuedInvoiceRec.fromJson(v))),
       manual: map('manual').map((k, v) => MapEntry(k, ManualRec.fromJson(v))),
+      lastActivity: m['last_activity'] == null ? null : LastActivity.fromJson(m['last_activity']),
       favourites: [for (final v in list('favourites')) _str(v, 'favourite')],
       seededContacts: [for (final v in list('seeded_contacts')) _str(v, 'seeded contact')],
       seededAddresses: map('seeded_addresses').map((k, v) => MapEntry(k, _str(v, 'seeded address'))),
+      directoryPins: map('directory_pins').map((k, v) {
+        final pin = asObject(v, 'directory pin');
+        return MapEntry(
+          k,
+          ListingPin(
+            listingKey: _str(pin['listing_key'], 'directory pin'),
+            firstPaid: _i64(pin['first_paid'], 'directory pin'),
+            lastPaid: _i64(pin['last_paid'], 'directory pin'),
+          ),
+        );
+      }),
+      paidRequests: map('paid_requests').map((k, v) => MapEntry(k, _i64(v, 'paid request'))),
+      linkPayments: map('link_payments').map((k, v) {
+        final r = asObject(v, 'link payment');
+        return MapEntry(
+          k,
+          LinkPaymentRec(
+            reqid: _str(r['reqid'], 'link payment'),
+            dkey: _str(r['dkey'], 'link payment'),
+            label: _optStr(r['label'], 'link payment'),
+            amount: BigInt.parse(_str(r['amount'], 'link payment')),
+            address: _str(r['address'], 'link payment'),
+            paidAt: _i64(r['paid_at'], 'link payment'),
+            told: {
+              for (final s in (r['told'] as List? ?? const [])) _i64(s, 'link payment'),
+            },
+          ),
+        );
+      }),
     );
   }
 
@@ -762,6 +816,10 @@ class Meta {
   /// a history file, as [paidInvoices].
   final SplayTreeMap<String, IssuedInvoiceRec> issuedInvoices;
 
+  /// When this wallet last synced or refreshed, and its height then. Written only when set, and
+  /// not part of a history file.
+  LastActivity? lastActivity;
+
   /// Ids of the contacts this wallet starred. The address book is shared by every wallet on
   /// the device; the star is this wallet's, as on the desktop. Written only when not empty, and
   /// not part of a history file.
@@ -776,6 +834,19 @@ class Meta {
   /// at it is untouched, so it follows a new address from the signed btlabs.json. Written only
   /// when not empty, and not part of a history file.
   final SplayTreeMap<String, String> seededAddresses;
+
+  /// The listing key paid for each directory listing (`<dkey>:<handle>`, hex), from payment
+  /// links. Written only when not empty, and not part of a history file.
+  final SplayTreeMap<String, ListingPin> directoryPins;
+
+  /// Request ids (hex) of payment links paid, with the unix second, kept 30 days. Written only
+  /// when not empty, and not part of a history file.
+  final SplayTreeMap<String, int> paidRequests;
+
+  /// Payments made from payment links, by slate id: what the receipt line and the
+  /// silent-payee rows need. Kept 30 days. Written only when not empty, and not part of a
+  /// history file.
+  final SplayTreeMap<String, LinkPaymentRec> linkPayments;
 
   /// The block time at [height], when cached and known.
   int? blockTime(BigInt height) {
@@ -816,9 +887,17 @@ class Meta {
     if (manual.isNotEmpty) {
       out['manual'] = {for (final e in manual.entries) e.key: e.value.toJson()};
     }
+    _put(out, 'last_activity', lastActivity?.toJson());
     if (favourites.isNotEmpty) out['favourites'] = [...favourites];
     if (seededContacts.isNotEmpty) out['seeded_contacts'] = [...seededContacts];
     if (seededAddresses.isNotEmpty) out['seeded_addresses'] = {...seededAddresses};
+    if (directoryPins.isNotEmpty) {
+      out['directory_pins'] = {for (final e in directoryPins.entries) e.key: e.value.toJson()};
+    }
+    if (paidRequests.isNotEmpty) out['paid_requests'] = {...paidRequests};
+    if (linkPayments.isNotEmpty) {
+      out['link_payments'] = {for (final e in linkPayments.entries) e.key: e.value.toJson()};
+    }
     return out;
   }
 
@@ -846,6 +925,10 @@ bool mergePlainMeta(Meta into, Meta plain) {
   maps(into.paidInvoices, plain.paidInvoices);
   maps(into.issuedInvoices, plain.issuedInvoices);
   maps(into.seededAddresses, plain.seededAddresses);
+  maps(into.directoryPins, plain.directoryPins);
+  maps(into.paidRequests, plain.paidRequests);
+  maps(into.linkPayments, plain.linkPayments);
+  into.lastActivity ??= plain.lastActivity;
   into.favourites.addAll(plain.favourites);
   into.seededContacts.addAll(plain.seededContacts);
   for (final c in plain.contacts) {

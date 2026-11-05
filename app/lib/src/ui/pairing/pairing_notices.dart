@@ -12,6 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../amount.dart';
 import '../../connection_grace.dart';
 import '../../contacts.dart';
+import '../../directory/directory_model.dart' show DirectoryEntry;
+import '../../directory/directory_service.dart' show DirectorySyncTrigger;
+import '../../directory/phone_directory.dart' show directoryServiceProvider;
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
 import '../../pairing_text.dart';
@@ -21,6 +24,7 @@ import '../../wallet_service.dart';
 import '../common.dart';
 import '../contact_page.dart';
 import '../invoices_screen.dart';
+import '../levels/shell_pairing.dart' show offerPairRequest;
 import '../scan_route.dart' show showPairingSheet;
 import '../tx_details_screen.dart';
 import 'invite_links.dart';
@@ -82,6 +86,7 @@ final Set<String> _noAnswerSaid = {};
     PairingEventKind.withdrawalFromContact => (text: l.noticeWithdrawal(epic(e.amount), name), level: NoticeLevel.success),
     PairingEventKind.homeRelayUnreachable => (text: l.noticeRelayDown(name), level: NoticeLevel.warning),
     PairingEventKind.outboxStuck => (text: l.noticeOutboxStuck(name), level: NoticeLevel.warning),
+    PairingEventKind.relayMoveRefused => (text: l.noticeRelayMoveRefused(name, e.relay ?? ''), level: NoticeLevel.warning),
     PairingEventKind.sealedUnopenable => (text: l.openSealedOtherTitle, level: NoticeLevel.warning),
     PairingEventKind.secondReply => (text: l.pairSecondReplyTitle(name), level: NoticeLevel.warning),
     PairingEventKind.duplicateRequests => (text: l.reqTwoSame(name, e.count, epic(e.amount)), level: NoticeLevel.warning),
@@ -112,10 +117,14 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
   /// The foreground tick of RFC 8.4: the mailboxes of contacts with something pending.
   static const _tick = Duration(seconds: 45);
   Timer? _timer;
+  StreamSubscription<DirectoryEntry>? _lateSub;
 
   void _collect(PairingCollectTrigger trigger) {
     final api = ref.read(pairingApiProvider);
     if (api.supported) api.collect(trigger: trigger).ignore();
+    // The directories' payloads and listing drains go with every collect.
+    final sync = trigger == PairingCollectTrigger.open ? DirectorySyncTrigger.resume : DirectorySyncTrigger.tick;
+    unawaited(ref.read(directoryServiceProvider)?.sync(sync) ?? Future<void>.value());
   }
 
   void _startTick() {
@@ -139,6 +148,8 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     if (!mounted) return;
     // A core without pairing: the sheet that says so, never the pairing calls.
     if (!ref.read(pairingSupportedProvider)) return showPairingSheet(context, link.invite, origin: CodeOrigin.link);
+    // Just send and receive: a notice with See request, not the sheet over the screen.
+    if (await offerPairRequest(context, ref, link.invite) || !mounted) return;
     await openPairingLink(context, ref, link.invite);
   }
 
@@ -147,6 +158,7 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     WidgetsBinding.instance.removeObserver(this);
     unregisterInviteHandler(InviteKind.pair, _pairInvite);
     _timer?.cancel();
+    _lateSub?.cancel();
     super.dispose();
   }
 
@@ -166,6 +178,14 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     });
     // A contact whose keys came back docks the notice on its page, whenever that opens.
     ref.listenManual(keysBackProvider, (_, _) {});
+    // A hello that comes after the words step: the contact takes no payments, said once.
+    ref.listenManual(directoryServiceProvider, (_, next) {
+      _lateSub?.cancel();
+      _lateSub = next?.lateNoPayments.listen((e) {
+        if (!mounted) return;
+        ref.read(noticeProvider.notifier).show(context.l10n.contactNoPaymentsNamed(e.label), level: NoticeLevel.info);
+      });
+    }, fireImmediately: true);
   }
 
   Future<void> _show(PairingEvent e) async {
@@ -208,6 +228,12 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     // contact's page still says it.
     if (event.kind == PairingEventKind.homeRelayUnreachable && ref.read(connectionGraceProvider)) return;
     final id = event.pairingId;
+    // An answer or a confirm gives the record its words: the list read before the event does
+    // not have them yet, and the action would be missing.
+    if (id != null && (event.kind == PairingEventKind.replied || event.kind == PairingEventKind.confirmed)) {
+      await ref.read(pairingsProvider.notifier).reload();
+      if (!mounted) return;
+    }
     final contactId = id == null ? null : ref.read(pairingByIdProvider(id))?.contactId;
     final contact = contactId == null
         ? null
@@ -223,6 +249,7 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
       PairingEventKind.keysChanged ||
       PairingEventKind.keysRestored ||
       PairingEventKind.homeRelayUnreachable ||
+      PairingEventKind.relayMoveRefused ||
       PairingEventKind.heard ||
       PairingEventKind.peerVerified ||
       PairingEventKind.ended ||
@@ -256,5 +283,9 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
   }
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    // Keeps the open wallet's directories alive while Home is up.
+    ref.watch(directoryServiceProvider);
+    return const SizedBox.shrink();
+  }
 }

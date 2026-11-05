@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models.dart' show PairingRecord, PairingState;
+import '../../../pairing_text.dart' show peerLabel;
 import '../../data/invoice_state.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../ui/pairing/pairing_parts.dart' show TrustBadge;
@@ -17,6 +18,7 @@ import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import 'setting_ids.dart';
 import '../invoices/invoice_parts.dart';
+import '../pairing/add_to_contacts_button.dart' show DeskAddToContactsButton;
 import '../pairing/pair_screens.dart';
 import 'settings_frame.dart' show SettingsFrame;
 
@@ -47,7 +49,7 @@ class InvoiceSettingsBlock extends ConsumerWidget {
 
     Widget row(PairingRecord r) {
       final contact = contacts.where((x) => x.id == r.contactId).firstOrNull;
-      final name = contact?.name ?? r.shownName;
+      final name = contact?.name ?? peerLabel(l, r);
       final verified = r.state == PairingState.verified;
       // Keys changed, as the contact shows it: the risk badge, paused until the words match.
       final changed = r.state == PairingState.keysChanged;
@@ -71,16 +73,8 @@ class InvoiceSettingsBlock extends ConsumerWidget {
                   // A contact of its name comes first: a re-pair's key check starts there.
                   if (deskSuggestedContact(ref, r) case final c?)
                     EButton.primary(label: l.pairAddToNamed(c.name), size: EBtnSize.sm, onPressed: () => deskAttachPairing(context, ref, r, c)),
-                  EButton(label: l.pairSaveNewContact, size: EBtnSize.sm, onPressed: () => deskPutPairingInContacts(context, ref, r, asNew: true)),
-                  EButton(label: l.pairAddToAContact, size: EBtnSize.sm, onPressed: () => deskPutPairingInContacts(context, ref, r, asNew: false)),
-                  EButton(
-                    label: l.contactRemovePairing,
-                    kind: EBtnKind.danger,
-                    size: EBtnSize.sm,
-                    onPressed: () async {
-                      if (await deskConfirmRemovePairing(context, name)) await deskPairingCall(ref, (api) => api.removePairing(r.id));
-                    },
-                  ),
+                  DeskAddToContactsButton(record: r),
+                  _RemovePairingButton(key: ValueKey(r.id), record: r, name: name),
                 ],
               )
             : null,
@@ -168,4 +162,41 @@ class InvoiceSettingsBlock extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Remove pairing for a pairing in no contact. The core tells the contact first, waiting up
+/// to 10 s for the relay: the button says it is working until the pairing is gone.
+class _RemovePairingButton extends ConsumerStatefulWidget {
+  const _RemovePairingButton({super.key, required this.record, required this.name});
+
+  final PairingRecord record;
+  final String name;
+
+  @override
+  ConsumerState<_RemovePairingButton> createState() => _RemovePairingButtonState();
+}
+
+class _RemovePairingButtonState extends ConsumerState<_RemovePairingButton> {
+  bool _busy = false;
+
+  Future<void> _remove() async {
+    if (!await deskConfirmRemovePairing(context, widget.name) || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await deskPairingCall(ref, (api) => api.removePairing(widget.record.id));
+    } on Object catch (e) {
+      if (mounted) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => EButton(
+    label: context.l10n.contactRemovePairing,
+    kind: EBtnKind.danger,
+    size: EBtnSize.sm,
+    busy: _busy,
+    onPressed: _busy ? null : _remove,
+  );
 }

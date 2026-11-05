@@ -332,7 +332,7 @@ def file_row(e):
         f'<li class="f"><a class="fl" href="downloads/{esc(e["name"])}" download>'
         f'<span class="fk">{esc(e["label"])}</span>'
         f'<span class="fn" translate="no">{esc(e["name"])}</span>'
-        f'<span class="fs">{mb(e["size"])}&nbsp;MB</span></a>'
+        f'<span class="fs">{esc(e["version"])} · {mb(e["size"])}&nbsp;MB</span></a>'
         f'<span class="sha"><span class="sha-k">SHA-256</span>'
         f'<code data-copy translate="no">{e["sha256"]}</code></span>'
         + ('<span class="sha-n">Not in the signed SHA256SUMS: added after it was signed.</span>' if e.get('unlisted') else '')
@@ -359,8 +359,9 @@ def platform_row(key, g, latest):
     p = g['primary']
     nt = notor_of(g)
     icon = ICONS.get(key, ICONS['other'])
-    # A platform the current release left out offers its newest release: its version and date
-    # under the requirement, and on the row for page.js (the hero's version line).
+    # Every platform shows its own version and date under the requirement (platforms release
+    # separately); one the current release left out also carries them on the row for page.js
+    # (the hero's version line).
     own = p and p['version'] != latest['version']
     out = [f'<li class="row" data-plat="{key}" id="dl-{key}"{" data-preview" if preview else ""}'
            + (f' data-version="{esc(p["version"])}" data-date="{p["date"]}" data-when="{human_date(p["date"])}"' if own else '') + '>',
@@ -368,14 +369,14 @@ def platform_row(key, g, latest):
            + (' <span class="pill">Preview</span>' if preview else '') + '</h3>'
            f'<p class="req">{esc(req)}</p>'
            + (f'<p class="req r-ver">Version <span translate="no">{esc(p["version"])}</span> · '
-              f'<time datetime="{p["date"]}">{human_date(p["date"])}</time></p>' if own else '')
+              f'<time datetime="{p["date"]}">{human_date(p["date"])}</time></p>' if p else '')
            + '</div>']
     if p:
         out.append(f'<div class="r-get"><a class="btn primary" href="downloads/{esc(p["name"])}" download '
                    f'data-label="{esc(p["label"])}" data-size="{mb(p["size"])}&nbsp;MB">{ICONS["down"]}'
                    f'<span>Download<span class="vh"> {APP} for {esc(heading)}</span>'
-                   f'<small>{esc(p["label"])} · {mb(p["size"])}&nbsp;MB</small></span></a>'
-                   + (f'<a class="alt" href="downloads/{esc(nt["name"])}" download>Without Tor · {mb(nt["size"])}&nbsp;MB</a>' if nt else '')
+                   f'<small>{esc(p["label"])} · {esc(p["version"])} · {mb(p["size"])}&nbsp;MB</small></span></a>'
+                   + (f'<a class="alt" href="downloads/{esc(nt["name"])}" download>Without Tor · {esc(nt["version"])} · {mb(nt["size"])}&nbsp;MB</a>' if nt else '')
                    + '</div>')
     out.append('</div><div class="r-folds">')
     if key in BEFORE and p:

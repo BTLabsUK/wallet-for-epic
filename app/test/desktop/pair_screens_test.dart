@@ -16,7 +16,7 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/invite_links.dart' show invitePageProvider;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/pairing_fake.dart';
-import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter;
+import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter, unnamedPeerName;
 import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show PairingEndReason, PairingState;
 import 'package:flutter/material.dart';
@@ -105,6 +105,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Your invite answered: Waiting for them with Check the words; heard: Paired with them, no spinner', (tester) async {
+    await _open(tester, const DeskPairScreen());
+    final id = _pairing.standing!.id;
+    _pairing.answerInvite(id, name: 'Lol', features: featureStatusNotices);
+    await _real(tester);
+    expect(find.text(_l.pairWaitingFor('Lol')), findsOneWidget);
+    expect(find.byKey(deskPairCheckWordsKey), findsOneWidget);
+    _pairing.hear(id);
+    await _real(tester);
+    expect(find.text(_l.pairPairedWith('Lol')), findsOneWidget);
+    expect(find.text(_l.pairAnsweredFinishing('Lol')), findsNothing);
+    expect(find.byType(ESpinner), findsNothing);
+    expect(find.byKey(deskPairCheckWordsKey), findsOneWidget, reason: 'the words are still to check');
+  });
+
   testWidgets('Change: the name they see is kept in the settings and the invite is made anew', (tester) async {
     await _open(tester, const DeskPairScreen());
     final before = _pairing.standing!.id;
@@ -117,6 +132,16 @@ void main() {
     expect(_c.read(deskProvider).settings.pairingSeenAs, 'Alexander');
     expect(_pairing.standing!.id, isNot(before));
     expect(find.text(_l.pairSeenAsLine('Alexander')), findsOneWidget);
+  });
+
+  testWidgets('no name by default, even when the wallet has one; an empty name clears it', (tester) async {
+    await _open(tester, const DeskPairScreen());
+    expect(_c.read(deskSeenAsProvider), isEmpty, reason: 'the wallet name is no default');
+    expect(_pairing.standingName, unnamedPeerName);
+    expect(find.text(_l.pairSeenAsNone), findsOneWidget);
+    await _c.read(deskSeenAsProvider.notifier).set('Alexander');
+    await _c.read(deskSeenAsProvider.notifier).set('');
+    expect(_c.read(deskProvider).settings.pairingSeenAs, isEmpty);
   });
 
   testWidgets('framed for a contact: the title, captions and section name it', (tester) async {
@@ -138,7 +163,6 @@ void main() {
     expect(find.text(_l.pairNotACode), findsWidgets);
     await _paste(tester, _l.pairInviteMessage(_pairing.inviteLinkFrom(name: 'Anna')));
     expect(find.text(_l.pairIncomingTitle('Anna')), findsOneWidget);
-    expect(find.text(_l.pairNameClaimed), findsOneWidget);
     expect(find.byKey(deskPairNameKey), findsNothing, reason: 'no name field on the dialog');
     await tester.tap(find.byKey(deskIncomingPairKey));
     await _real(tester);
@@ -173,6 +197,17 @@ void main() {
     await tester.tap(find.byKey(deskWaitingFinishGoKey));
     await _real(tester);
     expect(find.text(_l.sasDialogTitle('Anna')), findsOneWidget);
+  });
+
+  testWidgets('the wait: Close leaves the pairing pending', (tester) async {
+    await _open(tester, const DeskPairScreen());
+    await _paste(tester, _pairing.inviteLinkFrom(name: 'Anna'));
+    await tester.tap(find.byKey(deskIncomingPairKey));
+    await _real(tester);
+    await tester.tap(find.byKey(deskWaitingCloseKey));
+    await _real(tester);
+    expect(find.byKey(deskWaitingCloseKey), findsNothing);
+    expect((await tester.runAsync(_pairing.pairings))!.where((r) => r.state == PairingState.pendingReply), hasLength(1));
   });
 
   testWidgets('the wait: Cancel asks, then forgets the answer', (tester) async {

@@ -287,7 +287,7 @@ Future<void> restoreWallet(WidgetTester tester, String phrase, {String? startHei
   }
   await typeInto(tester, fieldF('Recovery phrase'), phrase);
   if (startHeight != null) {
-    await tapText(tester, 'Start from a month or height');
+    await tapText(tester, 'Change the start');
     if (hasText('Block height')) await tapText(tester, 'Block height');
     await typeInto(tester, fieldF('Start height (optional)'), startHeight);
   }
@@ -398,7 +398,7 @@ Future<HistoryPayload> decodeFile(WidgetTester tester, String phrase, Uint8List 
     final preset = networkPresets.firstWhere((p) => p.chain == chain);
     final w = await lepic.EpicWallet.create(
       runtime: lepic.LepicRuntime(logLevel: lepic.LogLevel.warn),
-      config: lepic.WalletConfig(torWanted: false, hostFeatures: 0, 
+      config: lepic.WalletConfig(policy: const lepic.HostPolicy(), torWanted: false, hostFeatures: 0, 
         dataDir: dir.path,
         chain: chain == Chain.mainnet ? lepic.Chain.mainnet : lepic.Chain.floonet,
         nodeUrl: 'http://127.0.0.1:9',

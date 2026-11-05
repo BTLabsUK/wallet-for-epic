@@ -57,6 +57,8 @@ import '../levels/level_providers.dart' show levelFeaturesProvider;
 import 'tx_details_screen.dart';
 import 'levels/quiet_invoices.dart';
 import '../settings_file/host_settings.dart' show appConfig;
+import '../pairing_providers.dart' show pairingCall;
+import '../stale_open.dart';
 import 'invite_link_gate.dart';
 
 /// How often home refreshes against the node while it is on screen and the app is in front.
@@ -161,11 +163,6 @@ String paymentNotice(
         (final a?, null) => l.homeNoticeReceivedAmount(a),
         (final a?, final from?) => l.homeNoticeReceivedAmountFrom(a, from),
       };
-    case ListenerEventKind.repeated:
-      // The sender asked again and got the first answer; no second payment is on the way.
-      return contactName == null
-          ? l.homeNoticeRepeated
-          : l.homeNoticeRepeatedFrom(contactName);
     case ListenerEventKind.finalized:
       // Finished and posted, not yet confirmed: "Completed" is kept for the balance's confirmations.
       return who == null ? l.homeNoticeFinished : l.homeNoticeFinishedTo(who);
@@ -182,8 +179,10 @@ String paymentNotice(
           : l.homeNoticePaymentFailed;
     case ListenerEventKind.connected ||
         ListenerEventKind.disconnected ||
+        ListenerEventKind.repeated ||
         ListenerEventKind.stopped:
-      // Never a notice: these change the listener's state, not `ListenerState.last`.
+      // Never a notice: the first three change the listener's state, not `ListenerState.last`;
+      // a repeat is only logged (providers.dart).
       return event.message;
   }
 }
@@ -199,17 +198,17 @@ String senderPostedNotice(AppLocalizations l, TxEntry? tx, {bool hidden = false}
 }
 
 /// The level of a listener event's notice: a payment that arrived or finished is a success, a
-/// repeated slate only informs, a payment that expired or waits on the node is a warning, and a
+/// payment that expired or waits on the node is a warning, and a
 /// relay or payment failure is an error.
 NoticeLevel paymentNoticeLevel(ListenerEventKind kind) => switch (kind) {
   ListenerEventKind.received ||
   ListenerEventKind.finalized => NoticeLevel.success,
-  ListenerEventKind.repeated => NoticeLevel.info,
   ListenerEventKind.expired || ListenerEventKind.delayed => NoticeLevel.warning,
   ListenerEventKind.error => NoticeLevel.error,
   // Never a notice; see [paymentNotice].
   ListenerEventKind.connected ||
   ListenerEventKind.disconnected ||
+  ListenerEventKind.repeated ||
   ListenerEventKind.stopped => NoticeLevel.info,
 };
 
@@ -286,11 +285,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // After unlock, once: the last session froze or crashed, its log can be sent.
       unawaited(offerLastSessionReport(context, ref));
       unawaited(_offerBackup());
+      _noteStaleOpen();
     });
     // The welcome tour goes first: the reminder waits until it closes.
     ref.listenManual<bool>(phoneTourProvider.select((s) => s.open), (was, open) {
       if (was == true && !open) unawaited(_offerBackup());
     });
+  }
+
+  /// A wallet not opened for a while says so, once per open (`stale_open.dart`).
+  void _noteStaleOpen() {
+    if (!mounted) return;
+    final days = ref.read(staleOpenShownProvider.notifier).take(ref.read(clockProvider)());
+    if (days == null) return;
+    ref.read(noticeProvider.notifier).show(context.l10n.contactsStaleOpened(days), level: NoticeLevel.info);
+    // The check runs in the background; a contact it gets no answer from shows "Not answering".
+    unawaited(pairingCall(ref, (api) => api.checkContacts()).then<void>((_) {}, onError: (Object _) {}));
   }
 
   /// This opening's recovery phrase reminder was handled (shown, or not due).
@@ -568,8 +578,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     final txId = event.txId;
     if (slateId != null || txId != null) {
-      // The listener refreshes home right after this event, except for a repeat; wait for
-      // that list.
+      // The listener refreshes home right after this event; wait for that list.
       await Future<void>.delayed(Duration.zero);
       try {
         final data = await ref.read(homeProvider.future);

@@ -233,7 +233,8 @@ AppLocalizations _l10n(BuildContext context) =>
 
 /// The trust badge of [record]: Waiting (info), Verified (ok), Paired, not verified (warn,
 /// "Paired" with [short]), Keys changed (risk), Ended (neutral; "Removed by" when the other
-/// side removed it). Nothing for a pending code or answer.
+/// side removed it), Not answering (warn; [PairingRecord.notAnswering] replaces the trust it
+/// had). Nothing for a pending code or answer.
 class TrustBadge extends StatelessWidget {
   const TrustBadge(this.record, {super.key, this.short = false});
 
@@ -247,9 +248,11 @@ class TrustBadge extends StatelessWidget {
     if (r == null) return const SizedBox.shrink();
     // Nothing sent through it arrives any more, whatever its trust was.
     if (r.removedByPeer) {
-      final name = r.shownName;
+      final name = pairingName(r, const <Contact>[]);
       return EBadge(short || name.isEmpty ? l.trustRemovedShort : l.trustRemovedBy(name), icon: EpicGlyphs.keysChanged, tone: BadgeTone.risk);
     }
+    // The check after a long gap got no answer: this says more than the trust it had.
+    if (r.notAnswering && !r.ended && !r.state.isPending) return EBadge(l.trustNotAnswering, icon: Icons.cloud_off_outlined, tone: BadgeTone.warn);
     return switch (r.state) {
       PairingState.verified => EBadge(l.trustVerified, icon: EpicGlyphs.verified, tone: BadgeTone.ok),
       PairingState.paired => EBadge(short ? l.trustPairedShort : l.trustPaired, icon: EpicGlyphs.paired, tone: BadgeTone.warn),
@@ -259,6 +262,28 @@ class TrustBadge extends StatelessWidget {
       PairingState.pendingInvite || PairingState.pendingReply => const SizedBox.shrink(),
     };
   }
+}
+
+/// The No payments badge: the mark and the words, for a contact's page, the Check the code head
+/// row and the pairing result.
+class NoPaymentsBadge extends StatelessWidget {
+  const NoPaymentsBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      EBadge(_l10n(context).contactNoPayments, icon: EpicGlyphs.noPayments, tone: BadgeTone.neutral);
+}
+
+/// The bare No payments mark of a list row, after the trust badge: 16 px, dim, no words and no
+/// tooltip; a screen reader reads the words.
+class NoPaymentsMark extends StatelessWidget {
+  const NoPaymentsMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: _l10n(context).contactNoPayments,
+    child: ExcludeSemantics(child: Icon(EpicGlyphs.noPayments, size: 16, color: context.tokens.dim)),
+  );
 }
 
 /// "Waiting": a request sent or a code answered for the contact, not finished yet.
@@ -283,20 +308,6 @@ class SealedBadge extends StatelessWidget {
     final l = _l10n(context);
     final n = name;
     return EBadge(n == null ? l.trustSealed : l.trustSealedFor(n), icon: EpicGlyphs.sealed);
-  }
-}
-
-/// The "Name chosen by them" chip: the name came from the other side and is not checked.
-class ClaimedNameBadge extends StatelessWidget {
-  const ClaimedNameBadge({super.key, this.long = false});
-
-  final bool long;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = _l10n(context);
-    // The long one is a sentence: it wraps in a narrow sheet rather than lose its end.
-    return EBadge(long ? l.pairNameClaimed : l.pairNameClaimedShort, icon: Icons.person_outline, wrap: long);
   }
 }
 

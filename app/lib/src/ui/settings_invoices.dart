@@ -12,7 +12,7 @@ import '../contacts.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../pairing_providers.dart';
-import '../pairing_text.dart' show sameNamedContact;
+import '../pairing_text.dart' show peerLabel, sameNamedContact;
 import '../wallet_service.dart';
 import 'common.dart';
 import 'pairing/pair_check.dart';
@@ -90,8 +90,20 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
     ref.read(noticeProvider.notifier).show(l.pairSavedAs(to.name), level: NoticeLevel.success);
   }
 
+  /// The core tells the contact first, waiting up to 10 s for the relay: the row says it is
+  /// working until the pairing is gone.
   Future<void> _remove(PairingRecord r, String name) async {
-    if (await confirmRemovePairing(context, name)) await pairingCall(ref, (api) => api.removePairing(r.id));
+    if (!await confirmRemovePairing(context, name) || !mounted) return;
+    final l = context.l10n;
+    final notices = ref.read(noticeProvider.notifier);
+    setState(() => _busy.add(r.id));
+    try {
+      await pairingCall(ref, (api) => api.removePairing(r.id));
+    } catch (error) {
+      notices.show(describeError(l, error), level: NoticeLevel.error);
+    } finally {
+      if (mounted) setState(() => _busy.remove(r.id));
+    }
   }
 
   @override
@@ -162,7 +174,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
   Widget _row(AppLocalizations l, WalletTokens t, PairingRecord r, List<Contact> contacts, bool paused) {
     final theme = Theme.of(context);
     final contact = r.contactId == null ? null : contacts.where((c) => c.id == r.contactId).firstOrNull;
-    final name = contact?.name ?? r.shownName;
+    final name = contact?.name ?? peerLabel(l, r);
     final verified = r.state == PairingState.verified;
     final orphan = contact == null;
     // A contact of the name it chose comes first: a re-pair's key check starts there.
@@ -216,6 +228,8 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
               PopupMenuButton<String>(
                 key: invoiceSettingsMenuKey(r.id),
                 tooltip: l.contactMore,
+                enabled: !_busy.contains(r.id),
+                icon: _busy.contains(r.id) ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
                 onSelected: (v) => switch (v) {
                   'named' when suggested != null => _attachTo(r, suggested),
                   'new' => _attach(r, asNew: true),

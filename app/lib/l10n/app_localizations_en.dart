@@ -1128,14 +1128,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeNoticeRepeated => 'Already accepted. No second payment.';
-
-  @override
-  String homeNoticeRepeatedFrom(String who) {
-    return '$who’s payment was already accepted.';
-  }
-
-  @override
   String get homeNoticeDelayed => 'Cannot reach the node. The payment waits.';
 
   @override
@@ -1339,6 +1331,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String homeSyncedAtBlock(String height) {
     return 'Synced at block $height';
+  }
+
+  @override
+  String contactsStaleOpened(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Last opened $days days ago. Checking paired contacts.',
+      one: 'Last opened $days day ago. Checking paired contacts.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1992,6 +1995,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunSecuring => 'Securing your wallet…';
+
+  @override
+  String get workStoppingRecheck => 'Stopping the recheck…';
+
+  @override
+  String get workTellingDevices => 'Telling linked devices…';
+
+  @override
+  String get workRemovingFiles => 'Removing wallet files…';
+
+  @override
+  String get workClearingKeys => 'Clearing keys…';
+
+  @override
+  String get workChecking => 'Checking…';
+
+  @override
+  String get workOpening => 'Opening wallet…';
+
+  @override
+  String get workCreating => 'Creating wallet…';
+
+  @override
+  String get workRestoring => 'Restoring wallet…';
+
+  @override
+  String get workStarting => 'Starting…';
 
   @override
   String get firstRunTryAgain => 'Try again';
@@ -4096,6 +4126,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get contactTakesNoPayments => 'Takes no payments';
+
+  @override
+  String get contactNoPayments => 'No payments';
+
+  @override
+  String contactNoPaymentsNamed(String name) {
+    return '$name takes no payments.';
+  }
+
+  @override
+  String get linkNoPaymentsTitle => 'Takes no payments';
+
+  @override
   String get contactsSendAction => 'Send';
 
   @override
@@ -4887,7 +4931,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'Delivered to $payer’s Epicbox server. Nothing is paid until they approve it.';
+    return 'Delivered over Epicbox. Nothing is paid until $payer approves it.';
   }
 
   @override
@@ -13197,17 +13241,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Part of this code was too long and was ignored.';
 
   @override
-  String get payeeNameLabel => 'Name from the recipient (not verified)';
+  String get payeeNameLabel => 'Name from the recipient';
 
   @override
-  String get payeeNoteLabel => 'Message from the recipient (not verified)';
-
-  @override
-  String get payeeUnverifiedTitle => 'Not verified';
-
-  @override
-  String get payeeUnverifiedHint =>
-      'The name and the note are written into the code by whoever made it. Nobody checks them. Check the address and the amount, not the name.';
+  String get payeeNoteLabel => 'Message from the recipient';
 
   @override
   String get sendNoteFromCodeHelper => 'From the code. They see it too.';
@@ -13754,14 +13791,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pairIncomingTitle(String name) {
-    return 'Pair with $name?';
+    return 'Pair request from $name';
   }
 
   @override
-  String get pairNameClaimed => 'Name chosen by them · not checked yet';
-
-  @override
-  String get pairNameClaimedShort => 'Name chosen by them';
+  String get pairVerifiedService => 'Verified BT Labs service';
 
   @override
   String pairCallsThemselves(String name) {
@@ -14318,28 +14352,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqPaidWaitingBody =>
-      'Your part is done. The exchange finalizes and posts; this closes on its own.';
+      'Your part is done. The other side finalizes and posts it; this closes on its own.';
 
   @override
   String get reqTlPaid => 'Paid';
 
   @override
-  String reqTlDelivered(String name) {
-    return 'Delivered to $name’s Epicbox server';
-  }
+  String get reqTlDelivered => 'Delivered over Epicbox';
 
   @override
-  String reqTlAnswerDelivered(String name) {
-    return 'Answer delivered to $name’s server';
-  }
+  String get reqTlAnswerDelivered => 'Answer delivered over Epicbox';
 
   @override
   String reqTlPosted(String name) {
     return 'Posted by $name';
   }
-
-  @override
-  String get reqTlPostedHint => 'Usually within minutes';
 
   @override
   String get reqTlConfirming => 'Confirming';
@@ -14408,7 +14435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqReceivedWaitingBody =>
-      'Nothing to do. The exchange posts it; confirmations follow.';
+      'Nothing to do. The sender posts it; confirmations follow.';
 
   @override
   String get reqNewTitle => 'New invoice';
@@ -14612,9 +14639,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairUnnamedInvite => 'Open invite';
 
   @override
-  String get pairSeenAsMissing => 'Enter the name they will see.';
-
-  @override
   String get pairSeenAsTooLong => 'Use a shorter name.';
 
   @override
@@ -14733,6 +14757,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String noticeOutboxStuck(String name) {
     return 'Cannot reach $name yet. Retrying.';
+  }
+
+  @override
+  String noticeRelayMoveRefused(String name, String host) {
+    return '$name asks to move to relay $host. It is not in your Epicbox server list, so the move was not made.';
   }
 
   @override
@@ -17562,6 +17591,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The PIN can no longer open this wallet. Your coins are safe: tap Forgot PIN and restore the wallet from its recovery phrase.';
 
   @override
+  String get errorKeystoreRefused =>
+      'The phone did not release the wallet key. Unlock the phone with its own PIN or fingerprint, then try again.';
+
+  @override
+  String get unlockTryAgain => 'Try again';
+
+  @override
   String get settingsUsePassphrase => 'Use a passphrase';
 
   @override
@@ -18524,6 +18560,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mailboxKeepWaiting => 'Keep waiting';
 
   @override
+  String get linkPayeeLead => 'The payee';
+
+  @override
+  String get linkPayeeMid => 'the payee';
+
+  @override
+  String get linkResendBody =>
+      'The waiting payment is cancelled and Send opens with the same amount. Check the address, then send it again.';
+
+  @override
+  String receiptTellSent(Object name) {
+    return 'Tell $name it’s sent';
+  }
+
+  @override
+  String receiptTellPosted(Object name) {
+    return 'Tell $name it went to the network';
+  }
+
+  @override
+  String receiptTold(Object name) {
+    return '$name was told';
+  }
+
+  @override
+  String receiptSeesSent(Object name, Object id, Object amount, Object time) {
+    return '$name will see: request $id, $amount, sent $time. Nothing else goes with it: no address and no transaction id.';
+  }
+
+  @override
+  String receiptSeesPosted(Object name, Object id, Object amount, Object time) {
+    return '$name will see: request $id, $amount, it went to the network at $time. Nothing else goes with it: no address and no transaction id.';
+  }
+
+  @override
+  String receiptNotSent(Object name) {
+    return 'Could not tell $name just now. Try again.';
+  }
+
+  @override
+  String get receiptHintTitle => 'Receipt';
+
+  @override
   String get mailboxResent => 'Cancelled and sent by Epicbox.';
 
   @override
@@ -18803,6 +18882,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairOtherWalletBody => 'Nothing was stored.';
 
   @override
+  String get pairKindDiffersTitle => 'This answer does not match the invite.';
+
+  @override
+  String get pairKindDiffersBody =>
+      'It names another kind of contact than the invite. Nothing was stored. Pair again.';
+
+  @override
   String pairNotProvenBody(String name) {
     return 'No Epic Cash payment with $name yet, so a request cannot be sent.';
   }
@@ -18837,6 +18923,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustEnded => 'Ended';
+
+  @override
+  String get trustNotAnswering => 'Not answering';
+
+  @override
+  String get contactNotAnsweringBody =>
+      'Invoices and payments may not reach them.';
 
   @override
   String get pairRequestPair => 'Pair';
@@ -18918,10 +19011,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'It opens once a wallet that uses it is unlocked.';
 
   @override
-  String get pairSeenAsAskTitle => 'Name others see';
-
-  @override
-  String get pairSeenAsHint => 'Your name';
+  String get pairSeenAsHint => 'Optional';
 
   @override
   String devicesNameWithCode(String name, String code) {
@@ -20180,4 +20270,202 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbUnlockUsePhrase => 'Enter recovery phrase';
+
+  @override
+  String get pairSeenAsNone => 'They see no name';
+
+  @override
+  String get pairSeenAsAdd => 'Add name';
+
+  @override
+  String get pairSeenAsOptional => 'Leave empty to pair without a name.';
+
+  @override
+  String get pairUnnamed => 'Unnamed wallet';
+
+  @override
+  String pairDefaultLabel(int n) {
+    return 'Contact $n';
+  }
+
+  @override
+  String get linkNotALink => 'Not a payment link';
+
+  @override
+  String get linkMadeForMainnet => 'Made for mainnet';
+
+  @override
+  String get linkMadeForFloonet => 'Made for floonet';
+
+  @override
+  String get linkChanged => 'This link was changed after it was made.';
+
+  @override
+  String linkExpired(String date) {
+    return 'This link expired on $date';
+  }
+
+  @override
+  String get linkForOther => 'Made for someone else';
+
+  @override
+  String get linkPaidTitle => 'Already paid';
+
+  @override
+  String linkPaidBefore(String date) {
+    return 'You paid this request on $date';
+  }
+
+  @override
+  String get linkPayAgain => 'Pay again';
+
+  @override
+  String linkTrustListed(String name, String directory) {
+    return '$name · via $directory';
+  }
+
+  @override
+  String linkTrustListedBy(String directory) {
+    return 'Via $directory';
+  }
+
+  @override
+  String get linkTrustDirectory => 'From a service you paired with';
+
+  @override
+  String get linkTrustOther => 'Not from a service you paired with';
+
+  @override
+  String linkTrustChanged(String name, String date) {
+    return '$name now gets paid to a different wallet than when you paid on $date. Pay only if they told you.';
+  }
+
+  @override
+  String linkTrustChangedNoName(String date) {
+    return 'This payee now gets paid to a different wallet than when you paid on $date. Pay only if they told you.';
+  }
+
+  @override
+  String linkCodeLabel(String name) {
+    return 'Pictures for $name';
+  }
+
+  @override
+  String get linkCodeLabelPlain => 'Pictures';
+
+  @override
+  String get linkAmountEdited => 'Not the amount requested';
+
+  @override
+  String get linkChangedConfirmTitle => 'Check before paying';
+
+  @override
+  String dirWaitingFor(String label) {
+    return 'Waiting for $label…';
+  }
+
+  @override
+  String get dirCodeTitle => 'Check the code';
+
+  @override
+  String dirCodeLead(String label) {
+    return '$label shows four pictures. Compare them with these.';
+  }
+
+  @override
+  String get dirCodeLabel => 'The four pictures';
+
+  @override
+  String dirJoin(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Pay me via $label',
+      'other': 'Pay me as $name',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotNow => 'Not now';
+
+  @override
+  String dirJoinTitle(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Pay me via $label?',
+      'other': 'Pay me as $name?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinBody(String name, String label, String host) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none':
+          'People who use $label can pay you there. Payments come through $host',
+      'other':
+          'People who use $label can pay you as $name. Payments come through $host',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoinInfo(String label) {
+    return '$label gets one payment address and one code, both made only for it. It cannot see your balance, move coins or read payments. Payments arrive while Epic Cash is open. Leave any time in Contacts › $label.';
+  }
+
+  @override
+  String dirJoinedNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Pay me via $label: on',
+      'other': 'Pay me as $name: on',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirLeftNotice(String name, String label) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Pay me via $label: off',
+      'other': 'Pay me as $name: off',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dirJoined(String name, String label, String date) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'none': 'Pay me via $label · since $date',
+      'other': 'Pay me as $name · since $date',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dirNotListed => 'Off';
+
+  @override
+  String dirNotListedBody(String label) {
+    return '$label removed your name.';
+  }
+
+  @override
+  String get dirNotJoined => 'Off';
+
+  @override
+  String get dirJoinAgain => 'Turn on again';
+
+  @override
+  String get dirListingCode => 'Pictures for your name';
+
+  @override
+  String dirListingCodeInfo(String label) {
+    return 'Four pictures made from the wallet your name pays. $label can show the same four to compare.';
+  }
+
+  @override
+  String get dirLeave => 'Leave';
+
+  @override
+  String dirRemoveTooTitle(String label) {
+    return 'Remove $label too?';
+  }
 }

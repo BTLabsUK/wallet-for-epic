@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../amount.dart' show exactEpic;
+import '../../../directory/pins.dart' show LinkPaymentRec;
+import '../../../directory/receipts.dart';
+import '../../../trust/policy.dart' show MailboxSendStage, mailboxSendStage;
+import '../transfer/send_screen.dart' show SendArgs;
+import 'receipt_line.dart';
 import '../../../cancel_choice.dart';
 import '../../../cancel_final.dart' show CancelResult;
 import '../../../connection_grace.dart' show connectionGraceProvider;
@@ -19,11 +25,12 @@ import '../../data/clock.dart';
 import '../../data/invoice_state.dart' show PayState, deskInvoicesProvider;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairingSlateProvider;
-import '../pairing/pair_screens.dart' show deskAttachPairing, deskPutPairingInContacts, deskSuggestedContact;
+import '../pairing/add_to_contacts_button.dart' show DeskAddToContactsButton;
+import '../pairing/pair_screens.dart' show deskAttachPairing, deskSuggestedContact;
 import '../../desk_l10n.dart';
 import '../../../levels/level_features.dart' show TimelineStyle, TxActionSet;
 import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
-import '../../../trust/contact_trust.dart' show mailboxResendOffer, relationshipOf, trustAddressOf;
+import '../../../trust/contact_trust.dart' show MailboxResendOffer, mailboxResendOffer, relationshipOf, trustAddressOf;
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart';
 import '../../widgets/server_row.dart' show digitsText;
@@ -246,6 +253,39 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     showEToast(context, l.mailboxResent, tone: ETone.ok);
   }
 
+  /// Cancel and send by Epicbox for a payment made from a payment link nobody answered: one
+  /// confirm, the ordinary cancel, then Send opens with the amount, to the payee's saved contact
+  /// address when there is one, else empty.
+  Future<void> _resendLink(LinkPaymentRec rec, String name) async {
+    final l = context.l10n;
+    final ok = await showEDialog<bool>(
+      context,
+      builder: (ctx) => EDialog(
+        title: l.mailboxResendTitle,
+        description: l.linkResendBody,
+        icon: EIcons.send,
+        actions: [
+          EButton(label: l.mailboxKeepWaiting, onPressed: () => Navigator.of(ctx).pop(false)),
+          EButton.primary(key: deskMailboxResendConfirmKey, label: l.mailboxResendAction, onPressed: () => Navigator.of(ctx).pop(true)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final address = contactEpicboxFor(rec, (ref.read(deskProvider.select((s) => s.contacts)) ?? const <Contact>[]).map((c) => c.epicbox));
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(deskProvider.notifier).cancelTx(widget.tx.id, spendBack: false);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _cancelling = false);
+      showEToast(context, deskErrorText(e, l), tone: ETone.risk);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _cancelling = false);
+    ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(recipient: address, amount: exactEpic(rec.amount)));
+  }
+
   Future<void> _cancel() async {
     final choice = await showCancelTxDialog(context, widget.tx) ?? CancelChoice.keep;
     if (!choice.cancels || !mounted) return;
@@ -344,11 +384,23 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ref.watch(deskClockProvider)(),
           )
         : null;
+    // A payment made from a payment link: its payee's silent rows and the optional receipt.
+    final linkRec = t.slateId.isEmpty ? null : ref.watch(linkPaymentProvider(t.slateId));
+    final linkName = linkRec == null ? null : linkPayeeName(ref.watch(directoryReceiptsProvider), linkRec);
+    final linkWaiting = linkRec != null && mailboxName == null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered;
+    final linkOffer = linkWaiting
+        ? switch (mailboxSendStage(t.created, ref.watch(deskClockProvider)())) {
+            MailboxSendStage.waiting => null,
+            final stage => MailboxResendOffer(stage: stage, resend: true),
+          }
+        : null;
+    final linkPosted = t.state == TxState.posted || t.state == TxState.confirming || t.state == TxState.confirmed;
+    final linkReceipt = linkRec != null && mailboxName == null && !t.incoming && (linkWaiting || linkPosted);
     final finalizable = fullActions && !t.fromBackup && !t.incoming && !t.isInvoice && t.method == TxMethod.file && t.state == TxState.waitingRecipient && mailboxName == null;
     // The node refused it: broadcast it again at once; the app also does by itself.
     final repostable = fullActions && !t.fromBackup && !t.isInvoice && t.notPosted;
     final sendAgain = fullActions && t.undelivered;
-    // A payment to a paired contact's request, or a withdrawal from a paired exchange: the
+    // A payment to a paired contact's request, or a withdrawal from a paired contact: the
     // contact's own steps.
     final paid = !t.incoming ? ref.watch(deskInvoicesProvider)?.invoiceOfTx(t.id) : null;
     final paidTo = paid?.pairingId;
@@ -399,6 +451,24 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 size: EBtnSize.sm,
                 busy: _cancelling,
                 onPressed: _cancelling ? null : () => _resend(mailboxName!, resendAddress),
+              ),
+      if (linkOffer != null && linkRec != null)
+        linkOffer.resendPrimary
+            ? EButton.primary(
+                key: deskTxResendKey,
+                label: l.mailboxResendTitle,
+                icon: EIcons.send,
+                size: EBtnSize.sm,
+                busy: _cancelling,
+                onPressed: _cancelling ? null : () => _resendLink(linkRec, linkName ?? l.linkPayeeMid),
+              )
+            : EButton(
+                key: deskTxResendKey,
+                label: l.mailboxResendTitle,
+                icon: EIcons.send,
+                size: EBtnSize.sm,
+                busy: _cancelling,
+                onPressed: _cancelling ? null : () => _resendLink(linkRec, linkName ?? l.linkPayeeMid),
               ),
       if (sendAgain)
         EButton.primary(
@@ -467,7 +537,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                           // The name sits in its own style: split the sentence at a marker.
                           for (final (i, part) in (t.incoming ? l.deskTxHeadFrom('\u0001') : l.deskTxHeadTo('\u0001')).split('\u0001').indexed) ...[
                             if (i > 0)
-                              // A withdrawal is from the paired exchange, by name.
+                              // A withdrawal is from the paired contact, by name.
                               withdrawal != null && contactName.isNotEmpty
                                   ? TextSpan(text: contactName, style: TextStyle(color: c.text))
                                   : mailboxName != null
@@ -519,6 +589,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                           ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
                           : mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered
                           ? l.deskTxStatusWaitingFor(mailboxName)
+                          : linkOffer != null
+                          ? (linkOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
+                          : linkWaiting && linkName != null
+                          ? l.deskTxStatusWaitingFor(linkName)
                           : _now(l, t),
                       style: ts.body,
                     ),
@@ -526,6 +600,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                     if (resendOffer?.gone ?? false) ...[
                       SizedBox(height: Sp.x1),
                       Text(l.mailboxNeverPickedUp(mailboxName!), key: const ValueKey('tx-mailbox-gone'), style: ts.small),
+                    ],
+                    if (linkOffer?.gone ?? false) ...[
+                      SizedBox(height: Sp.x1),
+                      Text(l.mailboxNeverPickedUp(linkName ?? l.linkPayeeLead), key: const ValueKey('tx-link-gone'), style: ts.small),
                     ],
                     if (t.otherWallet && !t.fromBackup && t.receivedOn == null) ...[
                       SizedBox(height: Sp.x1),
@@ -549,7 +627,12 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         // Waiting for a paired contact's answer: its keys changed meanwhile, or its relay is
         // silent.
         if (mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && mailboxPairing != null) ..._mailboxNotices(l, mailboxName, mailboxPairing),
-        // A withdrawal from a paired exchange, not yet posted by it.
+        // The optional receipt for the payee of a payment link.
+        if (linkReceipt) ...[
+          SizedBox(height: Sp.x3),
+          DeskReceiptLine(slateId: t.slateId, posted: linkPosted),
+        ],
+        // A withdrawal from a paired contact, not yet posted by it.
         if (withdrawal != null && !onChain) ...[
           SizedBox(height: Sp.x3),
           ENotice(title: l.reqReceivedWaiting(contactName), text: l.reqReceivedWaitingBody, tone: ETone.info),
@@ -602,7 +685,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ),
         EFacts(labelWidth: 96.u, [
           (l.deskTxFactDate, Text(dateTimeOf(l, t))),
-          // A withdrawal names the paired exchange, never its address (RFC C-21).
+          // A withdrawal names the paired contact, never its address (RFC C-21).
           if (withdrawal != null)
             (l.deskTxFactFrom, _PairedFrom(pairingId: withdrawal.pairingId, name: contactName))
           // Through the pairing: the contact, never the mailbox as an address (DESIGN 1.3).
@@ -787,8 +870,8 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     final done = t.state == TxState.confirmed || state == PayState.completed;
     return [
       _Step(l.reqTlPaid, _S.done, ''),
-      _Step(l.reqTlDelivered(name), delivered ? _S.done : _S.now, '', sub: delivered ? null : l.reqRelayRetrying),
-      _Step(l.reqTlPosted(name), posted ? _S.done : (delivered ? _S.now : _S.todo), '', sub: !posted && delivered ? l.reqTlPostedHint : null),
+      _Step(l.reqTlDelivered, delivered ? _S.done : _S.now, '', sub: delivered ? null : l.reqRelayRetrying),
+      _Step(l.reqTlPosted(name), posted ? _S.done : (delivered ? _S.now : _S.todo), ''),
       _Step(
         done ? l.reqTlConfirmed : l.reqTlConfirming,
         done ? _S.done : (inBlock ? _S.now : _S.todo),
@@ -798,14 +881,14 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     ];
   }
 
-  /// A withdrawal from a paired exchange (RFC 12.5): the answer delivered to its relay, Posted
+  /// A withdrawal from a paired contact (RFC 12.5): the answer delivered over Epicbox, Posted
   /// by it, the confirmations.
   List<_Step> _withdrawalSteps(AppLocalizations l, Tx t, String name) {
     final inBlock = t.state == TxState.confirming || t.state == TxState.confirmed;
     final done = t.state == TxState.confirmed;
     return [
-      _Step(l.reqTlAnswerDelivered(name), _S.done, ''),
-      _Step(l.reqTlPosted(name), inBlock ? _S.done : _S.now, '', sub: inBlock ? null : l.reqTlPostedHint),
+      _Step(l.reqTlAnswerDelivered, _S.done, ''),
+      _Step(l.reqTlPosted(name), inBlock ? _S.done : _S.now, ''),
       _Step(
         done ? l.reqTlConfirmed : l.reqTlConfirming,
         done ? _S.done : (inBlock ? _S.now : _S.todo),
@@ -1061,8 +1144,8 @@ Future<CancelChoice?> showCancelTxDialog(BuildContext context, Tx t) => showEDia
   },
 );
 
-/// "From" on a withdrawal: the paired exchange by name; not in the contacts yet, Save as a
-/// new contact and Add to a contact, as Settings › Invoices offers them.
+/// "From" on a withdrawal: the paired contact by name; not in the contacts yet, Add to
+/// contacts, as Settings › Invoices offers it.
 class _PairedFrom extends ConsumerWidget {
   const _PairedFrom({required this.pairingId, required this.name});
 
@@ -1087,8 +1170,7 @@ class _PairedFrom extends ConsumerWidget {
             children: [
               if (deskSuggestedContact(ref, r) case final c?)
                 EButton.primary(label: l.pairAddToNamed(c.name), size: EBtnSize.sm, onPressed: () => deskAttachPairing(context, ref, r, c)),
-              EButton(label: l.pairSaveNewContact, size: EBtnSize.sm, onPressed: () => deskPutPairingInContacts(context, ref, r, asNew: true)),
-              EButton(label: l.pairAddToAContact, size: EBtnSize.sm, onPressed: () => deskPutPairingInContacts(context, ref, r, asNew: false)),
+              DeskAddToContactsButton(record: r),
             ],
           ),
         ],
