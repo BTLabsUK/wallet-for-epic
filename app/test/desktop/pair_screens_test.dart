@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairRequestsProvider, deskPairingsProvider, deskSeenAsProvider;
+import 'package:epic_wallet/src/desktop/screens/pairing/desk_allow_row.dart' show deskMatchedAllowKey;
 import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -16,7 +17,9 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/invite_links.dart' show invitePageProvider;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/pairing_fake.dart';
-import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter, unnamedPeerName;
+import 'package:epic_wallet/src/models.dart' show PairingInvitePreview, PairingParty;
+import 'package:epic_wallet/src/pairing_text.dart' show InviteSource, pairReplyFallbackAfter, relayHostOf, unnamedPeerName;
+import 'package:epic_wallet/src/ui/key_picture.dart' show KeyPictureView;
 import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show PairingEndReason, PairingState;
 import 'package:flutter/material.dart';
@@ -24,7 +27,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import '../support/experimental.dart';
 
 final _l = englishStrings;
 late ProviderContainer _c;
@@ -58,7 +60,6 @@ Future<void> _open(WidgetTester tester, Widget screen, {NetworkMode? mode, bool 
   addTearDown(_c.dispose);
   await tester.runAsync(() async {
     await _c.read(deskProvider.notifier).refresh();
-    await deskExperimentalOn(_c);
   });
   final n = _c.read(deskProvider.notifier);
   if (mode != null) {
@@ -178,6 +179,14 @@ void main() {
     await tester.tap(find.byKey(deskCheckMatchKey));
     await _real(tester);
     expect((await tester.runAsync(() => _pairing.pairing(answered.id)))!.state, PairingState.verified);
+    // The result is where Allow invoices is: off, with its line, until the payer turns it on.
+    expect(find.byKey(deskMatchedAllowKey), findsOneWidget);
+    expect(tester.widget<ESwitch>(find.byKey(deskMatchedAllowKey)).value, isFalse);
+    expect(find.text(_l.sasAllowOffLine('Anna')), findsOneWidget);
+    await tester.tap(find.byKey(deskMatchedAllowKey));
+    await _real(tester);
+    expect((await tester.runAsync(() => _pairing.pairing(answered.id)))!.allowInvoices, isTrue);
+    expect(find.text(_l.sasAllowInvoicesHintDesktop('Anna')), findsOneWidget);
   });
 
   testWidgets('the wait, relay slow: Your answer with Copy and the confirmation field; the confirmation pasted opens the words', (tester) async {
@@ -240,6 +249,19 @@ void main() {
     await _real(tester);
   });
 
+  testWidgets('an automated peer: the check leads with the service wording', (tester) async {
+    await _open(tester, const DeskPairScreen());
+    _pairing.seedPaired(id: 'p-bot', name: 'Tipbot', state: PairingState.paired, peerProfile: 3);
+    _c.invalidate(deskPairingsProvider);
+    await _real(tester);
+    unawaited(showDeskCheckWordsFor(tester.element(find.byKey(deskPairEnterKey)), 'p-bot'));
+    await _real(tester);
+    expect(find.text(_l.sasLeadExchange('Tipbot')), findsOneWidget);
+    expect(find.text(_l.sasLead('Tipbot')), findsNothing);
+    Navigator.of(tester.element(find.byKey(deskCheckMatchKey))).pop();
+    await _real(tester);
+  });
+
   testWidgets('They do not match ends the pairing, kept, with the notice', (tester) async {
     await _open(tester, const DeskPairScreen());
     _pairing.seedPaired(id: 'p-ola', name: 'Ola', state: PairingState.paired);
@@ -267,6 +289,52 @@ void main() {
     await _real(tester);
     expect((await tester.runAsync(() => _pairing.pairing(answered.id)))!.state, PairingState.verified);
     expect(find.byKey(deskCheckMatchKey), findsNothing);
+  });
+
+  // The wait is open with the provider's records read before the confirm; the confirm's event
+  // only marks them for a new read, so the dialog must ask the wallet, not the provider.
+  Future<String> openWaitAfterAnswer(WidgetTester tester, {required bool request}) async {
+    await _open(
+      tester,
+      Builder(builder: (context) => TextButton(onPressed: () {}, child: const Text('host'))),
+    );
+    final String id;
+    if (request) {
+      final q = _pairing.receiveRequest(from: _anna, name: 'Anna')!;
+      final preview = await tester.runAsync(() => _pairing.openRequest(q.id));
+      id = (await tester.runAsync(() => _pairing.acceptInvite(token: preview!.token, name: 'Alex')))!.id;
+    } else {
+      final preview = await tester.runAsync(() => _pairing.openInvite(_pairing.inviteLinkFrom(name: 'Anna')));
+      id = (await tester.runAsync(() => _pairing.acceptInvite(token: preview!.token, name: 'Alex')))!.id;
+    }
+    _c.invalidate(deskPairingsProvider);
+    await tester.runAsync(() => _c.read(deskPairingsProvider.future));
+    unawaited(showEDialog<void>(tester.element(find.text('host')), dismissible: false, builder: (_) => DeskPairWaitingDialog(pairingId: id, name: 'Anna')));
+    await _real(tester);
+    expect(find.byKey(deskWaitingCloseKey), findsOneWidget);
+    expect(_c.read(deskPairingsProvider).value!.singleWhere((r) => r.id == id).state, PairingState.pendingReply);
+    return id;
+  }
+
+  testWidgets('the wait, a request confirmed: the records still old at the confirm, Paired with a toast, no words', (tester) async {
+    final id = await openWaitAfterAnswer(tester, request: true);
+    _pairing.confirmAnswer(id);
+    await _real(tester);
+    expect((await tester.runAsync(() => _pairing.pairing(id)))!.state, PairingState.verified);
+    expect(find.byKey(deskCheckMatchKey), findsNothing);
+    expect(find.text(_l.sasDialogTitle('Anna')), findsNothing);
+    expect(find.byKey(deskWaitingCloseKey), findsNothing);
+    expect(find.text(_l.pairPairedWith('Anna')), findsOneWidget);
+  });
+
+  testWidgets('the wait, a code confirmed: not Verified, so the words open and no toast', (tester) async {
+    final id = await openWaitAfterAnswer(tester, request: false);
+    _pairing.confirmAnswer(id);
+    await _real(tester);
+    expect((await tester.runAsync(() => _pairing.pairing(id)))!.state, PairingState.paired);
+    expect(find.text(_l.sasDialogTitle('Anna')), findsOneWidget);
+    expect(find.byKey(deskCheckMatchKey), findsOneWidget);
+    expect(find.text(_l.pairPairedWith('Anna')), findsNothing);
   });
 
   testWidgets('the contact pane: a proven peer gets the request dialog; Send request sends; Waiting with Show my invite and Cancel', (tester) async {
@@ -323,6 +391,75 @@ void main() {
     await tester.tap(find.byKey(deskRequestsNotNowKey));
     await _real(tester);
     expect((await tester.runAsync(_pairing.requests))!.where((r) => r.fromAddress == piotr.epicbox), isEmpty);
+  });
+
+  group('Pair with …? body', () {
+    Widget opener(PairingInvitePreview preview, InviteSource? source) => Consumer(
+      builder: (context, ref, _) => Center(child: TextButton(onPressed: () => showDeskIncoming(context, ref, preview, source: source), child: const Text('open'))),
+    );
+    String? value(WidgetTester tester, Key key) {
+      final at = find.byKey(key);
+      if (at.evaluate().isEmpty) return null;
+      return tester.widgetList<Text>(find.descendant(of: at, matching: find.byType(Text), matchRoot: true)).map((t) => t.data).join();
+    }
+
+    testWidgets('a pasted invite: the sealed line, Server, Source and the time left; no key, the initials', (tester) async {
+      await _open(tester, const DeskPairScreen());
+      _pairing.clock = DateTime.now;
+      await _paste(tester, _l.pairInviteMessage(_pairing.inviteLinkFrom(name: 'Anna')));
+      expect(find.text(_l.pairIncomingBody('Anna')), findsOneWidget);
+      for (final label in [_l.pairIncomingServer, _l.pairIncomingSource, _l.pairExpiresIn]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(value(tester, deskIncomingServerKey), relayHostOf(_pairing.homeRelay));
+      expect(value(tester, deskIncomingSourceKey), _l.pairIncomingSourcePasted);
+      expect(value(tester, deskIncomingExpiresKey), _l.pairDurDays(6, 22));
+      expect(find.byType(KeyPictureView), findsNothing);
+      expect(find.byType(DeskPairAvatar), findsOneWidget);
+      expect(find.byKey(deskIncomingPairKey), findsOneWidget);
+      expect(find.byKey(deskIncomingNotNowKey), findsOneWidget);
+    });
+
+    testWidgets('a scanned shop invite with a key: the key picture, the server without its port', (tester) async {
+      final preview = PairingInvitePreview(
+        token: 't1',
+        name: 'Pairing Demo Shop',
+        expiresAt: DateTime.now().add(const Duration(hours: 2, minutes: 30, seconds: 20)),
+        kind: PairingParty.shop,
+        homeRelay: 'relay.example.com:443',
+        inviteKey: Uint8List.fromList(List.generate(32, (i) => i * 7)),
+      );
+      await _open(tester, opener(preview, InviteSource.scanned));
+      await tester.tap(find.text('open'));
+      await _real(tester);
+      expect(find.byType(KeyPictureView), findsOneWidget);
+      expect(find.byType(DeskPairAvatar), findsNothing);
+      expect(value(tester, deskIncomingServerKey), 'relay.example.com');
+      expect(value(tester, deskIncomingSourceKey), _l.pairIncomingSourceScanned);
+      expect(value(tester, deskIncomingExpiresKey), _l.pairDurHours(2, 30));
+    });
+
+    testWidgets('a request to this wallet: the request line and Sent to your Epicbox address', (tester) async {
+      final preview = PairingInvitePreview(token: 't2', name: 'Piotr', expiresAt: DateTime.now().add(const Duration(days: 1, hours: 3, minutes: 30)), homeRelay: 'epicbox.example.org', fromAddress: 'es${'p' * 50}@epicbox.epiccash.com');
+      await _open(tester, opener(preview, null));
+      await tester.tap(find.text('open'));
+      await _real(tester);
+      expect(find.text(_l.pairIncomingBodyRequest('Piotr')), findsOneWidget);
+      expect(find.text(_l.pairIncomingBody('Piotr')), findsNothing);
+      expect(value(tester, deskIncomingSourceKey), _l.pairIncomingSourceRequest);
+      expect(value(tester, deskIncomingServerKey), 'epicbox.example.org');
+    });
+
+    testWidgets('no server in the invite and no known source: those rows are left out', (tester) async {
+      final preview = PairingInvitePreview(token: 't3', name: 'Bob', expiresAt: DateTime.now().add(const Duration(minutes: 30, seconds: 30)));
+      await _open(tester, opener(preview, null));
+      await tester.tap(find.text('open'));
+      await _real(tester);
+      expect(find.byKey(deskIncomingServerKey), findsNothing);
+      expect(find.byKey(deskIncomingSourceKey), findsNothing);
+      expect(find.text(_l.pairIncomingServer), findsNothing);
+      expect(value(tester, deskIncomingExpiresKey), _l.pairDurMinutes(30));
+    });
   });
 }
 

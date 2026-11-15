@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:convert' show utf8;
+import 'dart:io' show File;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../epic1.dart' show PaymentMode, looksLikeEpictx;
+import '../../../slate_files.dart' show maxSlateFileBytes;
 import '../../data/files.dart';
 import '../../data/invoice_state.dart' show RequestFile;
-import '../../data/pairing_state.dart' show deskInvoicesOnProvider;
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../epic1/epic1_files.dart' show openDeskEpictx, showEpic1ModeDialog;
 import '../invoices/review_screen.dart' show RequestFileReview;
+import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import 'file_panels.dart';
-import 'send_code.dart' show showExperimentalOffDialog;
+import 'qr_payment.dart';
 
 /// Argument of the Import route: [done] opens on the saved response file, [error] on a
 /// refused file.
@@ -66,6 +72,8 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   /// The wallet's own reason, under a failed signing.
   DeskError? _detail;
   Tx? _tx;
+  // The paired contact a sealed file came from; a plain file names none, whatever it claims.
+  String? _sender;
 
   /// A payment request read from the file, under review (DESIGN §3.3).
   RequestFile? _request;
@@ -93,14 +101,41 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     final files = ref.read(deskFilesProvider);
     final path = files == null ? 'invoice_0042.slate' : await files.pickSlate(title: context.l10n.deskImpPickTitle);
     if (path == null || !mounted) return;
+    if (files != null && await _otherMode(path)) return;
     final api = ref.read(deskApiProvider);
     if (await _isRequest(() => api.readRequestFile(path))) return;
     await _receive(() => api.receiveFile(path), mock: files == null);
   }
 
-  /// A payment request opens its Review; with Invoices off (Settings › Advanced) a dialog says
-  /// they are experimental. True when the file was one. Any other file, or one that cannot be
-  /// read, goes on to signing, which says why.
+  /// A file the payment mode in use does not open: in epic1 mode a `.epictx` goes on to its
+  /// flow and a classic file gets the mode line; in classic mode a `.epictx` gets the mode line.
+  /// True when the file was handled here.
+  Future<bool> _otherMode(String path) async {
+    final String text;
+    try {
+      final file = File(path);
+      if (await file.length() > maxSlateFileBytes) return false;
+      text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+    } on Object {
+      return false;
+    }
+    if (!mounted) return false;
+    final epictx = path.toLowerCase().endsWith('.epictx') || looksLikeEpictx(text);
+    final epic1Mode = ref.read(deskPaymentModeProvider) == PaymentMode.epic1;
+    if (epic1Mode && epictx) {
+      await openDeskEpictx(context, ref, text);
+    } else if (epic1Mode) {
+      await showEpic1ModeDialog(context, ref, context.l10n.deskE1ModeClassicFile);
+    } else if (epictx) {
+      await showEpic1ModeDialog(context, ref, context.l10n.deskE1ModeEpic1File);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  /// A payment request opens its Review. True when the file was one. Any other file, or one
+  /// that cannot be read, goes on to signing, which says why.
   Future<bool> _isRequest(Future<RequestFile?> Function() read, {bool pasted = false}) async {
     final RequestFile? request;
     try {
@@ -109,10 +144,6 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
       return false;
     }
     if (request == null || !mounted) return false;
-    if (!ref.read(deskInvoicesOnProvider)) {
-      showExperimentalOffDialog(context, invoices: true);
-      return true;
-    }
     setState(() {
       _pasted = pasted;
       _detail = null;
@@ -140,6 +171,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
       if (!mounted) return;
       setState(() {
         _tx = r.tx;
+        _sender = r.sender;
         _response = mock ? 'f0e1d2c3.response' : r.response;
       });
     } on DeskError catch (e) {
@@ -156,9 +188,29 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     }
   }
 
+  /// Scan QR: a sender's payment or an invoice as an animated code, or the text pasted in its
+  /// place, read as pasted text. A scanned payment's reply is shown as a QR code at once.
+  Future<void> _scan() async {
+    final l = context.l10n;
+    final got = await deskScanSlate(context, ref, title: l.qrScanPayment, hint: l.deskQrAimPayment, notSlate: (l) => l.qrScanNotPayment);
+    if (got == null || !mounted) return;
+    final (text, scanned) = switch (got) {
+      DeskScanned(:final value) => (value, true),
+      DeskPasted(:final text) => (text, false),
+    };
+    final api = ref.read(deskApiProvider);
+    if (await _isRequest(() => api.readRequestText(text), pasted: true)) return;
+    await _receive(() => api.receiveText(text), pasted: true);
+    final response = _response;
+    if (scanned && response != null && deskQrShowsFile(response) && mounted) {
+      await showDeskSlateQr(context, kind: DeskQrKind.reply, path: response);
+    }
+  }
+
   void _again() => setState(() {
     _response = null;
     _tx = null;
+    _sender = null;
     _request = null;
     _answered = false;
   });
@@ -230,10 +282,22 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
                     SizedBox(height: Sp.x3),
                     Row(children: [Text(l.deskImpAmount, style: ts.small), EMoney(_tx!.amount)]),
                   ],
+                  if (_tx != null && !_answered) ...[
+                    SizedBox(height: Sp.x2),
+                    Row(
+                      children: [
+                        Text(l.deskImpFrom, style: ts.small),
+                        SizedBox(width: Sp.x2),
+                        Flexible(child: Text(_sender ?? l.deskTxUnknownSender, key: const ValueKey('imp-sender'), style: _sender == null ? ts.bodyDim : ts.strong, overflow: TextOverflow.ellipsis)),
+                      ],
+                    ),
+                  ],
                 ],
               ),
               actions: [
                 EButton.primary(label: paid ? l.deskImpOpenAnother : l.deskImpAnother, icon: EIcons.fileUp, onPressed: _again),
+                if (deskQrShowsFile(_response!))
+                  DeskShowQrButton(key: const ValueKey('imp-show-qr'), kind: _answered ? DeskQrKind.paid : DeskQrKind.reply, path: _response),
                 EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _tx?.id)),
               ],
             )
@@ -249,13 +313,16 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
                 ],
               ),
             )
-          else
+          else ...[
             EDropZone(
               title: l.deskImpChoose,
               text: l.deskImpChooseText,
               buttonLabel: l.deskFinChooseFile,
               onPick: _pick,
             ),
+            SizedBox(height: Sp.x3),
+            DeskScanRow(text: l.deskQrScanImport, button: DeskQrScanButton(key: const ValueKey('imp-scan'), onScan: _scan)),
+          ],
         ],
       ),
     );

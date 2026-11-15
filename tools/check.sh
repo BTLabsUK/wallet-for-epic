@@ -2,12 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # Repository gate. Two modes:
 #   tools/check.sh           fast, the default (a branch before review, main after a merge):
-#                            version, install contract, LEPIC at the pin, no hosts, workflows,
-#                            the plain-Dart core, flutter analyze, and only the Flutter tests the
-#                            change reaches (tools/t affected); the bot's tests only when bot/
-#                            changed; the release tools' own tests (tools/rel, the nightly, sbom,
-#                            test order, check-workflow, tools/t, the incremental publisher, the
-#                            screens feedback service) only when tools/ changed.
+#                            version, install contract, UI targets, LEPIC at the pin, no hosts, workflows,
+#                            the plain-Dart core, flutter analyze, and only the Flutter tests of
+#                            what really changed (tools/t affected); the bot's tests only when bot/
+#                            changed; the smaller release-tool tests (the nightly, sbom, test order,
+#                            check-workflow, tools/t, the incremental publisher, the screens
+#                            feedback service) only when tools/ changed; tools/rel's own suite
+#                            (tools/rellib/tests) only when a file it runs or reads
+#                            changed: tools/rel, tools/env.sh, tools/rellib/, tools/signer/,
+#                            tools/releases/, tools/release-files.py, tools/publish-update-json.sh,
+#                            tools/push-github.sh, release/, app/assets/config/app-config.toml.
 #   tools/check.sh --full    everything: the whole flutter test suite, the integration tests and
 #                            the web build and LEPIC's golden-vector replay too. Once per release candidate: tools/rel's source
 #                            gate runs it, or the nightly, or the release lead on the candidate.
@@ -15,26 +19,38 @@
 #                            (tools/rellib/green.py; tools/t full ran both passes, with and
 #                            without Tor), which G2 reuses for that content; without one G2 runs
 #                            first in the release run.
-#                            Between releases nobody else runs --full.
+#   tools/check.sh --full --cached
+#                            --full with tools/t's per-file result cache (tools/t full without
+#                            --no-cache); the rest runs as in --full. For a fast first look at a
+#                            G2 rerun (tools/rellib/steps/source-check.sh). It NEVER writes a green
+#                            record: a cached run is not evidence; the uncached --full is.
+#   In both full modes the step "release tools (tools/)" is skipped when the newest green record
+#   (${WFE_GREEN_DIR:-/tmp/epic-build/green}) whose sha is an ancestor of HEAD has no diff to HEAD
+#   under tools/ release/ app/assets/config/app-config.toml .github/workflows/ (what those tests
+#   read): the same tools tree passed at that commit, so the green record this run writes stays
+#   valid. No such record, or any diff: the step runs.
 #   tools/check.sh --list    print the mode, the rule and the tests the fast mode would run; run
 #                            nothing.
 # Which Flutter tests the fast mode runs is tools/t's selection (tools/tlib/select.py,
 # docs/TESTING.md): the change is every file that differs from the merge base with main
-# (committed, staged, unstaged and untracked); the tests whose import closure holds a changed file
-# run, plus a fixed set of sentinels. CHECK_BASE=<ref> compares with another ref.
-# Usage: tools/check.sh [--full | --list]   (from anywhere inside the main checkout or a worktree)
+# (committed, staged, unstaged and untracked); the tests that directly import a changed file or
+# name a changed string key run, plus a fixed set of sentinels, at most 40 for any change. The
+# import closure is not walked (tools/t affected --closure; the full run covers the rest). CHECK_BASE=<ref> compares with another ref.
+# Usage: tools/check.sh [--full [--cached] | --list]   (from anywhere inside the main checkout or a worktree)
 set -euo pipefail
 started_epoch="$(date +%s)"
 root="$(git rev-parse --show-toplevel)"
 . "$(cd "$(dirname "$0")" && pwd)/env.sh"
 
-mode=fast
+mode=fast cached=0
 case "${1:-}" in
   "") ;;
-  --full) mode=full ;;
+  --full) mode=full
+    case "${2:-}" in "") ;; --cached) cached=1 ;; *) mode=bad ;; esac ;;
   --list) mode=list ;;
-  *) echo "usage: tools/check.sh [--full | --list]" >&2; exit 64 ;;
+  *) mode=bad ;;
 esac
+[[ $mode == bad || ( $# -gt 1 && $cached == 0 ) ]] && { echo "usage: tools/check.sh [--full [--cached] | --list]" >&2; exit 64; }
 
 # Each step prints its time when it ends, one line (`== bot: ok 4s`; the name is the title up to
 # " ("), so the nightly's log and the audit have per-step times.
@@ -79,12 +95,16 @@ bot_changed=0
 grep -q '^bot/' <<<"$changed" && bot_changed=1
 tools_changed=0
 grep -q '^tools/' <<<"$changed" && tools_changed=1
+# What tools/rellib/tests runs or reads (checked against the tests): not lepic.rev, the vector
+# scripts or the other tools.
+rel_changed=0
+grep -qE '^(tools/(rel|env\.sh|release-files\.py|publish-update-json\.sh|push-github\.sh)$|tools/(rellib|signer|releases)/|release/|app/assets/config/app-config\.toml$)' <<<"$changed" && rel_changed=1
 
 if [[ $mode == full ]]; then
-  echo "check mode: FULL (whole flutter test suite, integration tests, bot, release tools, web build)"
+  echo "check mode: FULL$( ((cached)) && echo ' CACHED') (whole flutter test suite, integration tests, bot, release tools, web build)"
 else
   echo "check mode: fast (--full runs everything: once per release candidate, by tools/rel)"
-  echo "rule: tools/t affected (the tests whose imports reach the change, plus the sentinels)$([[ $bot_changed == 1 ]] && echo '; bot/ changed: bot tests run')$([[ $tools_changed == 1 ]] && echo '; tools/ changed: release tool tests run')"
+  echo "rule: tools/t affected (the tests that directly import the change or name a changed key, plus the sentinels, at most 40)$([[ $bot_changed == 1 ]] && echo '; bot/ changed: bot tests run')$([[ $tools_changed == 1 ]] && echo '; tools/ changed: small tool tests run (nightly, sbom, tlib ...)')$([[ $rel_changed == 1 ]] && echo '; tools/rel inputs changed: tools/rellib/tests run (rule: tools/rel, env.sh, rellib/, signer/, releases/, release-files.py, publish-update-json.sh, push-github.sh, release/, app-config.toml)')"
   "$root/tools/t" affected --list --base "$base_ref"
 fi
 [[ $mode == list ]] && exit 0
@@ -94,6 +114,9 @@ step "version (https://docs.btlabs.uk/developers/releases/)"
 
 step "install contract (docs/install-contract.md)"
 "$root/tools/check-install-contract.sh" || step_failed $?
+
+step "UI targets (tools/ui-targets)"
+"$root/tools/ui-targets" check || step_failed $?
 
 step "no hosts in code (docs/settings-file.md)"
 "$root/tools/check-no-hosts.sh" || step_failed $?
@@ -120,11 +143,34 @@ if [[ $mode == full || $bot_changed == 1 ]]; then
   (cd "$root/bot" || exit; uvx ruff check .; r=$?; uv run pytest -q || r=$?; exit $r) || step_failed $?
 fi
 
+# Newest green record whose sha is an ancestor of HEAD, if nothing under the paths the release
+# tools' tests read differs from it (working tree and untracked files included): prints its short sha.
+release_tools_green() {
+  local dir="${WFE_GREEN_DIR:-$HOME/epic-build/green}" f sha
+  local paths=(tools release app/assets/config/app-config.toml .github/workflows)
+  for f in $(ls -t "$dir"/*.json 2>/dev/null); do
+    sha="$(sed -n 's/.*"sha": *"\([0-9a-f]\{7,40\}\)".*/\1/p' "$f" | head -1)"
+    [[ -n $sha ]] && git -C "$root" merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
+    # the newest ancestor decides; an older one is not looked at
+    git -C "$root" diff --quiet "$sha" -- "${paths[@]}" || return 1
+    [[ -z "$(git -C "$root" ls-files --others --exclude-standard -- "${paths[@]}")" ]] || return 1
+    git -C "$root" rev-parse --short "$sha"
+    return 0
+  done
+  return 1
+}
+
 if [[ $mode == full || $tools_changed == 1 ]]; then
   step "release tools (tools/)"
+  if [[ $mode == full ]] && green_sha="$(release_tools_green)"; then
+    echo "skip: release tools unchanged since green $green_sha"
+  else
   # tools/rel's own tests (docs/RELEASING.md), then the single-file ones, each as its file says.
-  (cd "$root" && python3 -m unittest discover -s tools/rellib/tests) || step_failed $?
+  if [[ $mode == full || $rel_changed == 1 ]]; then
+    (cd "$root" && python3 -m unittest discover -s tools/rellib/tests) || step_failed $?
+  fi
   (cd "$root" && python3 -m unittest discover -s tools/tlib/tests) || step_failed $?
+  (cd "$root" && python3 -m unittest discover -s tools/signer/tests) || step_failed $?
   (cd "$root" && python3 -m unittest tools/nightly/test_nightly.py tools/test_sbom.py tools/test_flutter_test_order.py \
     tools/test_check_workflow.py tools/publish/test_buildcheck.py) || step_failed $?
   # Says "skip:" and passes without git-filter-repo, gitleaks or trufflehog.
@@ -133,6 +179,7 @@ if [[ $mode == full || $tools_changed == 1 ]]; then
     (cd "$root" && node --test tools/screens-feedback/feedback.test.mjs) || step_failed $?
   else
     echo "skip: node is not installed (tools/screens-feedback/feedback.test.mjs)"
+  fi
   fi
 fi
 
@@ -156,8 +203,13 @@ step "flutter analyze"
 
 if [[ $mode == full ]]; then
   step "flutter test (all)"
-  # Every test file, slowest first, never from the result cache (green files still fill it).
-  "$root/tools/t" full --no-cache || step_failed $?
+  # Every test file, slowest first, never from the result cache (green files still fill it);
+  # only --cached reads it.
+  if (( cached )); then
+    "$root/tools/t" full || step_failed $?
+  else
+    "$root/tools/t" full --no-cache || step_failed $?
+  fi
 
   step "integration tests on LEPIC (Linux, offline)"
   # One run per file: a second app start in one `flutter test` run fails on Linux now and then.
@@ -201,7 +253,9 @@ fi
 
 check_end
 printf '\ncheck passed (%s)\n' "$mode"
-if [[ $mode == full ]]; then
+if (( cached )); then
+  echo "cached run: no green record written (a cached run is not evidence)"
+elif [[ $mode == full ]]; then
   # For tools/rel's G2 (docs/RELEASING.md, "Reused results"); never fails the check.
   python3 "$root/tools/rellib/green.py" record --root "$root" --started "$started_epoch" || true
 fi

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'scan/incoming_link.dart' show incomingLinkProvider;
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
-import 'connection_grace.dart';
+import 'announcements/announcements_service.dart' show announcementsProvider;
 import 'connection_state.dart';
 import 'l10n.dart';
-import 'node_failover.dart' show NodeFailover;
 import 'node_failover_phone.dart';
 import 'price.dart' show priceProvider;
 import 'levels/level_providers.dart' show effectiveAdvancedProvider;
@@ -17,16 +17,20 @@ import 'levels/relay_switch_providers.dart' show relayDrainWatchProvider, relayS
 import 'providers.dart';
 import 'restore_scan.dart';
 import 'secret_store.dart' show PlatformBiometricStore;
+import 'settings_file/host_settings.dart' show appConfig;
 import 'settings.dart';
 import 'ui/settings_file_notices.dart';
 import 'ui/common.dart';
+import 'ui/kit/kit_tokens.dart' show Kit;
 import 'ui/more_below.dart';
 import 'ui/launch_screen.dart';
 import 'ui/phone_frame.dart';
-import 'ui/status.dart' show serverHost;
 import 'ui/theme/advanced.dart';
 import 'ui/theme/tokens.dart';
 import 'updater.dart';
+
+/// The web preview build (tool/build_preview.sh): shows the Demo label.
+const bool _demoLabel = bool.fromEnvironment('WFE_WEB_FAKE');
 
 /// Root widget. Expects a `ProviderScope` above it.
 class WalletApp extends ConsumerStatefulWidget {
@@ -67,46 +71,19 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     // Alive for the app's life: a node that read offline is asked again when the network
     // returns and on resume.
     ref.listenManual(nodeRecheckProvider, (_, _) {});
-    // Alive for the app's life: a node that stops answering is left for the next working one
-    // of the list for this session, and the notice says so wherever the user is.
+    // Alive for the app's life: a node that stops answering is left for the best working one
+    // of the list for this session; the status card names the node in use.
     ref.listenManual(nodeFailoverWatchProvider, (_, _) {});
-    // Item 11: during the connection grace after start and resume the notice waits, and shows
-    // once the grace is over if that node is still the one in use.
-    void sayFailover(NodeFailover now) {
-      final context = _navigator.currentContext;
-      if (context == null) return;
-      ref
-          .read(noticeProvider.notifier)
-          .show(
-            context.l10n.nodeFailoverSwitched(serverHost(now.inUse)),
-            level: NoticeLevel.info,
-          );
-    }
-    NodeFailover? heldFailover;
-    ref.listenManual(nodeFailoverProvider, (before, now) {
-      if (now == null || now == before) {
-        if (now == null) heldFailover = null;
-        return;
-      }
-      if (ref.read(connectionGraceProvider)) {
-        heldFailover = now;
-        return;
-      }
-      sayFailover(now);
-    });
-    ref.listenManual<bool>(connectionGraceProvider, (_, grace) {
-      final held = heldFailover;
-      if (grace || held == null) return;
-      heldFailover = null;
-      if (ref.read(nodeFailoverProvider) == held) sayFailover(held);
-    });
     // A wallet rebuilt from its phrase finishes its scan from block 0 by itself, after every
     // unlock (restore_scan.dart); Home shows where it stands.
     ref.listenManual(restoreScanProvider, (_, _) {});
     // Alive for the app's life: at every level an Epicbox relay down for a while is offered a
-    // one-tap move (never made by itself), and an address left behind is read for 30 days.
+    // one-tap move (never made by itself), and an address left behind is read for 7 days.
     ref.listenManual(relaySwitchProvider, (_, _) {});
     ref.listenManual(relayDrainWatchProvider, (_, _) {});
+    // Alive for the app's life: BT Labs' signed announcements, fetched on schedule while the
+    // switch in Settings › Advanced is on (announcements/announcements_service.dart).
+    ref.listenManual(announcementsProvider, (_, _) {});
   }
 
   @override
@@ -123,6 +100,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     }
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused:
+        // Hidden comes before paused: the first one counts.
+        _hiddenAt ??= ref.read(clockProvider)();
         // A download Android's network cut stops meanwhile carries on at the return, and so
         // does a scan.
         ref.read(updateProvider.notifier).paused();
@@ -139,15 +118,17 @@ class _WalletAppState extends ConsumerState<WalletApp> {
       case AppLifecycleState.resumed:
         _awayTimer?.cancel();
         _awayTimer = null;
+        final longAway = _awayLong();
         // An update that waited for the install permission carries on, lock or no lock.
         unawaited(ref.read(updateProvider.notifier).resumed());
-        _resumeScan();
+        // First: the scan's first request must not go out on a connection the system cut.
         ref.read(nodeFailoverWatchProvider.notifier).resumed();
+        _resumeScan();
         ref.read(relaySwitchProvider.notifier).resumed();
         if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).resumed();
         if (ref.read(autoLockHoldProvider) > 0) {
           _leftAt = null;
-          _drainPayments();
+          _drainPayments(longAway);
           return;
         }
         if (_timedOut()) {
@@ -158,8 +139,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
             _lock();
           }
         } else {
-          _drainPayments();
-          _wakeListener();
+          _drainPayments(longAway);
+          _wakeListener(longAway);
           // Only after the app was away: a system dialog (inactive) is not an opening.
           if (_leftAt != null) _checkForUpdate();
         }
@@ -183,19 +164,35 @@ class _WalletAppState extends ConsumerState<WalletApp> {
   }
 
   /// Payments that reached the payments address while the app was away are finalized on
-  /// return, beside the listener. The provider also drains when a wallet opens.
-  void _drainPayments() {
+  /// return, unless the listener is connected and took them as they came. The provider also
+  /// drains when a wallet opens.
+  void _drainPayments(bool longAway) {
     if (ref.read(sessionProvider) == null) return;
-    unawaited(ref.read(paymentsDrainProvider.notifier).drain());
+    unawaited(ref.read(paymentsDrainProvider.notifier).drainOnResume(afterLongAway: longAway));
+  }
+
+  /// When the app went to the background, until it comes back.
+  DateTime? _hiddenAt;
+
+  /// Whether the app was in the background for `epicbox.resume_reconnect_after_s` or longer;
+  /// reads and clears [_hiddenAt].
+  bool _awayLong() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    if (hiddenAt == null) return false;
+    return ref.read(clockProvider)().difference(hiddenAt) >= appConfig.resumeReconnectAfter;
   }
 
   /// An Epicbox listener that dropped while the app was away reconnects now, not after
   /// LEPIC's backoff (`ListenerNotifier.wake`), and a node that read offline is asked again
-  /// now, not at the next minute's refresh.
-  void _wakeListener() {
+  /// now, not at the next minute's refresh. After a long absence ([longAway]) a connected
+  /// listener reconnects too: its socket may be dead without the state saying so.
+  void _wakeListener(bool longAway) {
     unawaited(ref.read(nodeRecheckProvider.notifier).recheck('resume'));
+    // The contacts' push sessions start again: the sockets may have gone with the background.
+    if (ref.read(sessionProvider) != null) unawaited(ref.read(epicboxMuxProvider)?.startContacts() ?? Future<void>.value());
     if (!ref.exists(listenerProvider)) return;
-    unawaited(ref.read(listenerProvider.notifier).wake('resume'));
+    unawaited(ref.read(listenerProvider.notifier).wake('resume', stale: longAway));
   }
 
   /// Opening the app again without an unlock looks for an update, as start and unlock do
@@ -285,19 +282,81 @@ class _WalletAppState extends ConsumerState<WalletApp> {
             usePin: l.biometricPromptUsePin,
           );
         }
-        return PhoneFrame(
+        final framed = PhoneFrame(
+          child: _BottomGap(
           child: SettingsFileNotices(
             child: AdvancedOptions(
               prefs: ref.watch(effectiveAdvancedProvider),
               child: child!,
             ),
           ),
+          ),
+        );
+        // The web preview is a demo and says so on every screen (WFE_WEB_FAKE is never set in
+        // a real build, so this branch is removed from it).
+        if (!_demoLabel) return framed;
+        return Stack(
+          children: [
+            framed,
+            Positioned(
+              top: 4,
+              right: 6,
+              child: SafeArea(
+                child: IgnorePointer(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Semantics(
+                      label: 'Demo',
+                      child: ExcludeSemantics(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xCC000000),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            child: Text(
+                              'Demo',
+                              style: TextStyle(color: Color(0xFFFFFFFF), fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
       themeMode: themeMode,
       theme: buildWalletTheme(protocolLight, Brightness.light),
       darkTheme: buildWalletTheme(protocolDark, Brightness.dark),
       home: const LaunchScreen(),
+    );
+  }
+}
+
+/// Keeps [Kit.gutter] between the screen's bottom edge and whatever a page stands on it (a
+/// button, a sheet's last row, the tab bar) where the system gives no bottom inset (a phone
+/// with no gesture bar, the web preview, a desktop window): the frames' `.foot` never sits on
+/// the edge. A real inset larger than that is kept as it is; the keyboard's inset is not touched.
+class _BottomGap extends StatelessWidget {
+  const _BottomGap({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.viewPadding.bottom >= Kit.gutter) return child;
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.viewInsets.bottom > 0 ? media.padding : media.padding.copyWith(bottom: math.max(media.padding.bottom, Kit.gutter)),
+        viewPadding: media.viewPadding.copyWith(bottom: Kit.gutter),
+      ),
+      child: child,
     );
   }
 }

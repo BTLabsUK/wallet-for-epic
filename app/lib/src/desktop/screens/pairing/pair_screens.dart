@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../../../contact_label.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,27 +26,33 @@ import '../../../models.dart'
         PairingEventKind,
         PairingFailure,
         PairingInvitePreview,
-        PairingParty,
         PairingRecord,
         PairingState,
+        SealMode,
         WalletError,
         epicboxKey,
         pairingFailureOf;
 import '../../../pairing_api.dart';
 import '../../../pairing_text.dart';
+import '../../../boosts.dart' show boostRelays;
+import '../../../trust_ids.dart';
 import '../../../ui/key_picture.dart';
 import '../../../ui/pairing/invite_links.dart';
 import '../../../name_service/name_service.dart';
-import '../../../trust/policy.dart' show featureNameService, mayOfferPair;
+import '../../../trust/policy.dart' show featureNameService, mayOfferPair, statedAutomated;
 import '../../../ui/pairing/pairing_notices.dart' show pairingWordsOnScreen;
-import '../../../ui/pairing/pairing_parts.dart' show NoPaymentsBadge, WordTileSize, WordTiles;
+import '../../../ui/pairing/pairing_parts.dart' show NoPaymentsBadge, PairTimeLeft, WordTileSize, WordTiles;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/name_service_state.dart';
 import '../../data/pairing_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../devices/link_flow.dart' show showDeskLinkDevice;
+import '../scan/desk_scan.dart';
+import '../scan/desk_scan_text.dart';
+import 'desk_allow_row.dart';
 import 'name_service_dialogs.dart';
+import '../wallet/contact_label_menu.dart' show ContactLabelField;
 import 'add_to_contacts_button.dart' show DeskAddToContactsButton;
 import '../transfer/contact_picker.dart' show showContactPicker;
 
@@ -52,6 +60,7 @@ import '../transfer/contact_picker.dart' show showContactPicker;
 const Key deskPairEnterKey = ValueKey('desk-pair-enter');
 const Key deskPairGoKey = ValueKey('desk-pair-go');
 const Key deskPairPasteKey = ValueKey('desk-pair-paste');
+const Key deskPairScanKey = ValueKey('desk-pair-scan');
 const Key deskPairCopyInviteKey = ValueKey('desk-pair-copy-invite');
 const Key deskPairChangeNameKey = ValueKey('desk-pair-change-name');
 const Key deskPairNameKey = ValueKey('desk-pair-name');
@@ -61,12 +70,16 @@ const Key deskPairConfirmationKey = ValueKey('desk-pair-confirmation');
 const Key deskPairCheckWordsKey = ValueKey('desk-pair-check-words');
 const Key deskIncomingPairKey = ValueKey('desk-incoming-pair');
 const Key deskIncomingNotNowKey = ValueKey('desk-incoming-not-now');
+const Key deskIncomingServerKey = ValueKey('desk-incoming-server');
+const Key deskIncomingSourceKey = ValueKey('desk-incoming-source');
+const Key deskIncomingExpiresKey = ValueKey('desk-incoming-expires');
 const Key deskWaitingCancelKey = ValueKey('desk-waiting-cancel');
 const Key deskWaitingCloseKey = ValueKey('desk-waiting-close');
 const Key deskWaitingAnswerKey = ValueKey('desk-waiting-answer');
 const Key deskWaitingCopyKey = ValueKey('desk-waiting-copy');
 const Key deskWaitingFinishKey = ValueKey('desk-waiting-finish');
 const Key deskWaitingFinishGoKey = ValueKey('desk-waiting-finish-go');
+const Key deskWaitingScanKey = ValueKey('desk-waiting-scan');
 const Key deskConfirmCopyKey = ValueKey('desk-confirm-copy');
 const Key deskConfirmCheckKey = ValueKey('desk-confirm-check');
 const Key deskCheckMatchKey = ValueKey('desk-check-match');
@@ -74,6 +87,7 @@ const Key deskCheckNoMatchKey = ValueKey('desk-check-no-match');
 const Key deskCheckLaterKey = ValueKey('desk-check-later');
 const Key deskSavedNotNowKey = ValueKey('desk-saved-not-now');
 const Key deskSavedAddToNamedKey = ValueKey('desk-saved-add-to-named');
+const Key deskSavedAddKey = ValueKey('desk-saved-add');
 const Key deskWay1SendKey = ValueKey('desk-way1-send');
 const Key deskWay1ShowInviteKey = ValueKey('desk-way1-show-invite');
 const Key deskRequestsPairKey = ValueKey('desk-requests-pair');
@@ -131,7 +145,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
   String? _inviteError;
   String? _enterError;
   bool _busy = false;
-  Timer? _collect;
+  void Function()? _unboost;
   StreamSubscription<PairingEvent>? _events;
 
   /// Pairings answered while this page is up: the status under the invite follows them.
@@ -148,9 +162,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
     super.initState();
     pairingWordsOnScreen.add(_onScreen);
     final api = ref.read(deskPairingApiProvider);
-    if (ref.read(deskPairNetProvider) == DeskPairNet.online) {
-      _collect = Timer.periodic(const Duration(seconds: 10), (_) => api.collect().ignore());
-    }
+    if (ref.read(deskPairNetProvider) == DeskPairNet.online) _unboost = boostRelays(ref.read(deskApiProvider).boosts, const Duration(seconds: 10));
     _events = api.events().listen(_onEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) => _makeInvite());
   }
@@ -158,7 +170,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
   @override
   void dispose() {
     pairingWordsOnScreen.remove(_onScreen);
-    _collect?.cancel();
+    _unboost?.call();
     _events?.cancel();
     _enter.dispose();
     super.dispose();
@@ -229,6 +241,15 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
     setState(() => _enterError = null);
   }
 
+  /// Scan: the code the camera (or the dialog's paste) gave fills the field as Paste does.
+  Future<void> _scanEnter() async {
+    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrHint);
+    final text = r?.scanText;
+    if (!mounted || text == null || text.isEmpty) return;
+    _enter.text = text;
+    setState(() => _enterError = null);
+  }
+
   bool get _ready => _enter.text.trim().isNotEmpty;
 
   Future<void> _go() async {
@@ -259,7 +280,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
           });
         }
       } else {
-        await deskOpenPairingText(context, ref, text, contact: _contact);
+        await deskOpenPairingText(context, ref, text, contact: _contact, source: InviteSource.pasted);
       }
       _enter.clear();
     } catch (error) {
@@ -293,12 +314,12 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
                     dimension: 176.u,
                     child: Center(child: _inviteError != null ? Text(_inviteError!, style: ts.bodyDim, textAlign: TextAlign.center) : const ESpinner()),
                   )
-                : Semantics(label: l.pairCodeLabel, image: true, child: EQr(deskPairingInviteText(invite, invitePage: ref.watch(invitePageProvider)), size: 176.u)),
+                : Semantics(label: l.pairCodeLabel, image: true, child: EQr(deskPairingInviteText(invite, invitePage: ref.watch(invitePageProvider)), size: 176.u, epic1: true)),
           ),
           SizedBox(height: Sp.x3),
           Text(contact == null ? l.pairCodeCaption : l.pairCodeCaptionFor(contact.name), style: ts.bodyDim, textAlign: TextAlign.center),
           SizedBox(height: Sp.x3),
-          Center(child: EButton.primary(key: deskPairCopyInviteKey, label: l.pairCopyLink, icon: EIcons.copy, size: EBtnSize.sm, onPressed: invite == null ? null : _copyInvite)),
+          Center(child: EButton.primary(key: deskPairCopyInviteKey, semanticsId: TrustIds.pairScreenCopy, label: l.pairCopyLink, icon: EIcons.copy, size: EBtnSize.sm, onPressed: invite == null ? null : _copyInvite)),
           SizedBox(height: Sp.x2),
           Text(l.pairStandingFootnote, style: ts.small, textAlign: TextAlign.center),
           if (net == DeskPairNet.epicboxOff) ...[SizedBox(height: Sp.x2), Text(l.pairEpicboxOffLine, style: ts.small, textAlign: TextAlign.center)],
@@ -308,7 +329,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
             children: [
               Flexible(child: Text(seenAs.isEmpty ? l.pairSeenAsNone : l.pairSeenAsLine(seenAs), style: ts.small, overflow: TextOverflow.ellipsis)),
               SizedBox(width: Sp.x2),
-              EButton.ghost(key: deskPairChangeNameKey, label: seenAs.isEmpty ? l.pairSeenAsAdd : l.pairChange, size: EBtnSize.inline, onPressed: _changeName),
+              EButton.ghost(key: deskPairChangeNameKey, semanticsId: TrustIds.pairScreenChange, label: seenAs.isEmpty ? l.pairSeenAsAdd : l.pairChange, size: EBtnSize.inline, onPressed: _changeName),
             ],
           ),
           if (_confirmFor != null && _confirmLink != null) ...[
@@ -333,6 +354,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
           children: [
             EInput(
               key: deskPairEnterKey,
+              semanticsId: TrustIds.pairScreenEnter,
               controller: _enter,
               maxLines: 3,
               invalid: _enterError != null,
@@ -346,9 +368,11 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
               alignment: WrapAlignment.end,
               children: [
                 EButton.ghost(key: deskPairPasteKey, label: l.commonPaste, icon: EIcons.paste, onPressed: _pasteEnter),
-                EButton.primary(key: deskPairGoKey, label: l.pairTitle, size: EBtnSize.sm, busy: _busy, onPressed: _ready ? _go : null),
+                DeskScanButton(key: deskPairScanKey, onScan: _scanEnter, size: EBtnSize.sm),
+                EButton.primary(key: deskPairGoKey, semanticsId: TrustIds.pairScreenGo, label: l.pairTitle, size: EBtnSize.sm, busy: _busy, onPressed: _ready ? _go : null),
               ],
             ),
+            const DeskNoCameraLine(),
           ],
         ),
       ),
@@ -499,11 +523,11 @@ class _NameDialogState extends State<_NameDialog> {
         label: l.pairSeenAsField,
         help: l.pairSeenAsOptional,
         error: _error,
-        child: EInput(key: deskPairNameKey, controller: _text, hint: l.pairSeenAsHint, autofocus: true, onChanged: (_) => setState(() => _error = null), onSubmitted: (_) => _save()),
+        child: EInput(key: deskPairNameKey, semanticsId: TrustIds.pairNameField, controller: _text, hint: l.pairSeenAsHint, autofocus: true, onChanged: (_) => setState(() => _error = null), onSubmitted: (_) => _save()),
       ),
       actions: [
         EButton(label: l.commonCancel, onPressed: () => Navigator.pop(context)),
-        EButton.primary(key: deskPairNameSaveKey, label: l.commonSave, onPressed: _save),
+        EButton.primary(key: deskPairNameSaveKey, semanticsId: TrustIds.pairNameSave, label: l.commonSave, onPressed: _save),
       ],
     );
   }
@@ -518,8 +542,9 @@ Future<void> copyToClipboard(BuildContext context, String text, String toast) as
 /// Opens [pasted]: an invite asks "Pair with Anna?"; an answer opens the confirmation to
 /// copy, then the words; a confirmation opens the words (a request ends Verified with a
 /// toast). Anything else is "Not a pairing invite". An answer or confirmation of a pairing
-/// that finished already (the relay was faster) only says so.
-Future<void> deskOpenPairingText(BuildContext context, WidgetRef ref, String pasted, {Contact? contact}) async {
+/// that finished already (the relay was faster) only says so. [source] is how the invite
+/// came, for Pair with Anna?'s Source line.
+Future<void> deskOpenPairingText(BuildContext context, WidgetRef ref, String pasted, {Contact? contact, InviteSource? source}) async {
   // A device link is Link a device's, not a pairing's; a page link carries the invite in its
   // fragment.
   final invite = parseInvite(pasted);
@@ -554,7 +579,7 @@ Future<void> deskOpenPairingText(BuildContext context, WidgetRef ref, String pas
     switch (kind) {
       case PairingLinkKind.invite:
         final preview = await api.openInvite(text);
-        if (context.mounted) await showDeskIncoming(context, ref, preview, contact: contact);
+        if (context.mounted) await showDeskIncoming(context, ref, preview, contact: contact, source: source);
       case PairingLinkKind.reply:
         final r = await deskPairingCall(ref, (a) => a.openReply(text));
         if (already(r)) return;
@@ -623,18 +648,21 @@ class DeskConfirmationDialog extends ConsumerWidget {
 }
 
 /// "Pair with Anna?" as a dialog, in two forms (from a contact, by invite). Pair answers and
-/// opens the wait for the confirmation.
-Future<void> showDeskIncoming(BuildContext context, WidgetRef ref, PairingInvitePreview p, {Contact? contact}) async {
-  final answered = await showEDialog<PairingRecord>(context, builder: (_) => _IncomingDialog(preview: p, contact: contact));
+/// opens the wait for the confirmation. Below the inviter, what the invite itself says: the
+/// server it came by, how it came ([source]; a request is always by Epicbox) and how long it
+/// stays open.
+Future<void> showDeskIncoming(BuildContext context, WidgetRef ref, PairingInvitePreview p, {Contact? contact, InviteSource? source}) async {
+  final answered = await showEDialog<PairingRecord>(context, builder: (_) => _IncomingDialog(preview: p, contact: contact, source: source));
   if (answered == null || !context.mounted) return;
   await showEDialog<void>(context, dismissible: false, builder: (_) => DeskPairWaitingDialog(pairingId: answered.id, name: p.name));
 }
 
 class _IncomingDialog extends ConsumerStatefulWidget {
-  const _IncomingDialog({required this.preview, this.contact});
+  const _IncomingDialog({required this.preview, this.contact, this.source});
 
   final PairingInvitePreview preview;
   final Contact? contact;
+  final InviteSource? source;
 
   @override
   ConsumerState<_IncomingDialog> createState() => _IncomingDialogState();
@@ -682,6 +710,9 @@ class _IncomingDialogState extends ConsumerState<_IncomingDialog> {
     final btlabs = sender == null && key != null ? btLabsKeyOf(key) : null;
     final name = sender?.name ?? btlabs?.name ?? p.name;
     final noName = sender == null && btlabs == null && isUnnamed(p.name);
+    final shown = noName ? l.commonUnknown : name;
+    final server = relayHostOf(p.homeRelay);
+    final source = inviteSourceText(l, widget.source, request: p.isRequest);
     return EDialog(
       title: l.pairIncomingTitle(noName ? l.commonUnknown : name),
       titleTrailing: btlabs != null ? VerifiedCheck(label: l.pairVerifiedService, colour: context.dc.ok, size: 18.u) : null,
@@ -702,12 +733,20 @@ class _IncomingDialogState extends ConsumerState<_IncomingDialog> {
             ],
           ),
           if (p.fromAddress case final from?) ...[SizedBox(height: Sp.x3), Text(from, style: ts.mono())],
+          SizedBox(height: Sp.x4),
+          Text(p.isRequest ? l.pairIncomingBodyRequest(shown) : l.pairIncomingBody(shown), style: ts.bodyDim),
+          SizedBox(height: Sp.x3),
+          EFacts([
+            if (server.isNotEmpty) (l.pairIncomingServer, Text(server, key: deskIncomingServerKey, style: ts.mono())),
+            if (source != null) (l.pairIncomingSource, Text(source, key: deskIncomingSourceKey)),
+            (l.pairExpiresIn, PairTimeLeft(key: deskIncomingExpiresKey, until: p.expiresAt, style: ts.body)),
+          ]),
           if (_error != null) ...[SizedBox(height: Sp.x3), ENotice(title: _error!, tone: ETone.warn)],
         ],
       ),
       actions: [
         EButton(key: deskIncomingNotNowKey, label: l.pairNotNow, onPressed: _busy ? null : () => Navigator.pop(context)),
-        EButton.primary(key: deskIncomingPairKey, label: l.pairTitle, busy: _busy, onPressed: _pair),
+        EButton.primary(key: deskIncomingPairKey, semanticsId: TrustIds.pairIncomingPair, label: l.pairTitle, busy: _busy, onPressed: _pair),
       ],
     );
   }
@@ -727,7 +766,7 @@ class DeskPairWaitingDialog extends ConsumerStatefulWidget {
 }
 
 class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
-  Timer? _collect;
+  void Function()? _unboost;
   Timer? _slow;
   bool _late = false;
   bool _done = false;
@@ -746,14 +785,14 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
     deskPairingStepsOnScreen.add(widget.pairingId);
     final api = ref.read(deskPairingApiProvider);
     if (ref.read(deskPairNetProvider) == DeskPairNet.online) {
-      _collect = Timer.periodic(const Duration(seconds: 5), (_) => api.collect().ignore());
+      _unboost = boostRelays(ref.read(deskApiProvider).boosts, const Duration(seconds: 10));
       _slow = Timer(pairReplyFallbackAfter, () => mounted ? setState(() => _late = true) : null);
     } else {
       _late = true;
     }
     _events = api.events().listen((e) {
       if (e.pairingId != widget.pairingId || !mounted || _done) return;
-      if (e.kind == PairingEventKind.confirmed) _finished();
+      if (e.kind == PairingEventKind.confirmed) unawaited(_finished());
       if (e.kind == PairingEventKind.failed && e.failure != null) {
         _done = true;
         Navigator.pop(context);
@@ -775,7 +814,7 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
   void dispose() {
     deskPairingStepsOnScreen.remove(widget.pairingId);
     pairingWordsOnScreen.remove(_onScreen);
-    _collect?.cancel();
+    _unboost?.call();
     _slow?.cancel();
     _events?.cancel();
     _finish.dispose();
@@ -787,12 +826,22 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
     return known.isEmpty ? widget.name : known;
   }
 
-  void _finished() {
+  /// The confirm is in. The provider's records are read again by a pairing event, so they may
+  /// still be the old ones here: the wallet is asked for this pairing, and the words open
+  /// whenever it cannot be seen Verified.
+  Future<void> _finished() async {
     _done = true;
     final host = Navigator.of(context).context;
-    final record = ref.read(deskPairingByIdProvider(widget.pairingId));
+    final api = ref.read(deskPairingApiProvider);
     final l = context.l10n;
     final name = _name;
+    PairingRecord? record;
+    try {
+      record = await api.pairing(widget.pairingId);
+    } on Object {
+      // Not read: the words are the safe way on.
+    }
+    if (!mounted) return;
     Navigator.pop(context);
     if (record != null && record.state == PairingState.verified) {
       if (host.mounted) showEToast(host, l.pairPairedWith(name), tone: ETone.ok);
@@ -811,6 +860,14 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
   Future<void> _pasteFinish() async {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
     if (!mounted || text.isEmpty) return;
+    _finish.text = text;
+    await _openFinish();
+  }
+
+  Future<void> _scanFinish() async {
+    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrHint);
+    final text = r?.scanText;
+    if (!mounted || text == null || text.isEmpty) return;
     _finish.text = text;
     await _openFinish();
   }
@@ -897,10 +954,13 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
                         SizedBox(width: Sp.x2),
                         EButton.ghost(label: l.commonPaste, icon: EIcons.paste, onPressed: _pasteFinish),
                         SizedBox(width: Sp.x2),
+                        DeskScanButton(key: deskWaitingScanKey, onScan: _scanFinish, size: EBtnSize.sm),
+                        SizedBox(width: Sp.x2),
                         EButton(key: deskWaitingFinishGoKey, label: l.pairTitle, size: EBtnSize.sm, onPressed: _openFinish),
                       ],
                     ),
                   ),
+                  const DeskNoCameraLine(),
                 ],
               ),
             ),
@@ -908,7 +968,7 @@ class _DeskPairWaitingDialogState extends ConsumerState<DeskPairWaitingDialog> {
         ],
       ),
       actions: [
-        EButton(key: deskWaitingCloseKey, label: l.commonClose, onPressed: () => Navigator.pop(context)),
+        EButton(key: deskWaitingCloseKey, semanticsId: TrustIds.pairWaitingClose, label: l.commonClose, onPressed: () => Navigator.pop(context)),
         EButton(key: deskWaitingCancelKey, label: l.commonCancel, kind: EBtnKind.danger, onPressed: _cancel),
       ],
     );
@@ -955,7 +1015,7 @@ Future<void> showDeskPairWithContact(BuildContext context, WidgetRef ref, Contac
       icon: EIcons.trusted,
       actions: [
         EButton(key: deskWay1ShowInviteKey, label: l.pairShowMyCodeInstead, onPressed: () => Navigator.pop(ctx, false)),
-        EButton.primary(key: deskWay1SendKey, label: l.pairSendRequest, autofocus: true, onPressed: () => Navigator.pop(ctx, true)),
+        EButton.primary(key: deskWay1SendKey, semanticsId: TrustIds.pairRequestSend, label: l.pairSendRequest, autofocus: true, onPressed: () => Navigator.pop(ctx, true)),
       ],
     ),
   );
@@ -1032,7 +1092,7 @@ class _RequestsDialog extends ConsumerWidget {
                     SizedBox(width: Sp.x2),
                     EButton(key: deskRequestsNotNowKey, label: l.pairNotNow, size: EBtnSize.sm, onPressed: () => deskPairingCall(ref, (api) => api.dismissRequest(r.id))),
                     SizedBox(width: Sp.x2),
-                    EButton.primary(key: deskRequestsPairKey, label: l.pairRequestPair, size: EBtnSize.sm, onPressed: () => _pair(context, ref, r, contact)),
+                    EButton.primary(key: deskRequestsPairKey, semanticsId: TrustIds.pairRequestsPair, label: l.pairRequestPair, size: EBtnSize.sm, onPressed: () => _pair(context, ref, r, contact)),
                   ],
                 );
               },
@@ -1056,7 +1116,7 @@ Future<bool> deskConfirmRemovePairing(BuildContext context, String name) async {
       icon: EIcons.trash,
       actions: [
         EButton(label: l.contactKeep, onPressed: () => Navigator.pop(ctx, false)),
-        EButton(key: deskConfirmRemovePairingKey, label: l.contactRemove, kind: EBtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),
+        EButton(key: deskConfirmRemovePairingKey, semanticsId: TrustIds.pairContactRemoveok, label: l.contactRemove, kind: EBtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),
       ],
     ),
   );
@@ -1083,9 +1143,10 @@ Future<bool> deskPutPairingInContacts(BuildContext context, WidgetRef ref, Pairi
 Future<bool> _deskSaveAsNewContact(BuildContext context, WidgetRef ref, PairingRecord r) async {
   final l = context.l10n;
   // The form owns its field: it is disposed with the dialog, after the close animation.
-  final saved = await showEDialog<String>(context, builder: (_) => _SaveContactDialog(record: r, defaultName: l.pairDefaultLabel((ref.read(deskProvider).contacts?.length ?? 0) + 1)));
-  if (saved == null || saved.isEmpty || !context.mounted) return false;
-  final contactId = await ref.read(deskProvider.notifier).saveContact(Contact(id: '', name: saved));
+  final form = await showEDialog<(String, ContactLabel)>(context, builder: (_) => _SaveContactDialog(record: r, defaultName: l.pairDefaultLabel((ref.read(deskProvider).contacts?.length ?? 0) + 1)));
+  if (form == null || form.$1.isEmpty || !context.mounted) return false;
+  final saved = form.$1;
+  final contactId = await ref.read(deskProvider.notifier).saveContact(Contact(id: '', name: saved, label: form.$2));
   final attached = await deskPairingCall(ref, (api) => api.attach(r.id, contactId));
   await deskWriteProvenAddress(ref, attached);
   if (context.mounted) showEToast(context, l.pairSavedAs(saved), tone: ETone.ok);
@@ -1113,7 +1174,7 @@ Future<bool> deskAttachPairingTo(BuildContext context, WidgetRef ref, PairingRec
         icon: EIcons.alert,
         actions: [
           EButton(label: l.commonCancel, onPressed: () => Navigator.pop(ctx, false)),
-          EButton.primary(key: deskOtherAddressNewKey, label: l.pairSaveNewContact, onPressed: () => Navigator.pop(ctx, true)),
+          EButton.primary(key: deskOtherAddressNewKey, semanticsId: TrustIds.pairSavedNew, label: l.pairSaveNewContact, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -1142,6 +1203,7 @@ class _SaveContactDialog extends StatefulWidget {
 
 class _SaveContactDialogState extends State<_SaveContactDialog> {
   late final _text = TextEditingController(text: isUnnamed(widget.record.name) ? widget.defaultName : widget.record.shownName);
+  var _label = ContactLabel.wallet;
 
   @override
   void dispose() {
@@ -1165,11 +1227,13 @@ class _SaveContactDialogState extends State<_SaveContactDialog> {
             SizedBox(height: Sp.x3),
             EField(label: l.deskConFieldAddress, child: Text(a, style: context.ts.mono())),
           ],
+          SizedBox(height: Sp.x3),
+          EField(label: l.deskConLabelTitle, child: ContactLabelField(value: _label, onChanged: (v) => setState(() => _label = v))),
         ],
       ),
       actions: [
         EButton(label: l.commonCancel, onPressed: () => Navigator.pop(context)),
-        EButton.primary(label: l.deskConSave, onPressed: () => Navigator.pop(context, _text.text.trim())),
+        EButton.primary(semanticsId: TrustIds.pairSavedSave, label: l.deskConSave, onPressed: () => Navigator.pop(context, (_text.text.trim(), _label))),
       ],
     );
   }
@@ -1233,7 +1297,6 @@ class _CheckDialog extends ConsumerStatefulWidget {
 
 class _CheckDialogState extends ConsumerState<_CheckDialog> {
   bool _busy = false;
-  bool _allow = false;
 
   /// The name service's wait as the service first answered; null while asking.
   HelloStep? _began;
@@ -1310,7 +1373,6 @@ class _CheckDialogState extends ConsumerState<_CheckDialog> {
           await nameService.dismiss(widget.pairingId);
         }
       }
-      if (r != null && check == PairingCheck.match && _allow) await deskPairingCall(ref, (api) => api.setAllowInvoices(r.id, true));
       if (r != null && check == PairingCheck.match) await deskWriteProvenAddress(ref, r);
       if (!mounted) return;
       final host = Navigator.of(context).context;
@@ -1332,7 +1394,12 @@ class _CheckDialogState extends ConsumerState<_CheckDialog> {
         await showEDialog<void>(host, builder: (_) => DeskPairedSaveDialog(pairingId: r.id, verified: true));
         return;
       }
-      if (host.mounted) showEToast(host, l.sasMatchedTitle(name), text: l.sasMatchedBody(name), tone: ETone.ok);
+      if (!host.mounted) return;
+      if (r != null && check == PairingCheck.match && !ref.read(paymentRefusalsProvider).refusesPayments(pairingId: r.id)) {
+        await showEDialog<void>(host, builder: (_) => DeskMatchedResult(pairingId: r.id));
+      } else {
+        showEToast(host, l.sasMatchedTitle(name), tone: ETone.ok);
+      }
     } catch (error) {
       if (mounted) showEToast(context, deskErrorText(error, l), tone: ETone.risk);
     } finally {
@@ -1356,7 +1423,7 @@ class _CheckDialogState extends ConsumerState<_CheckDialog> {
         return DeskNameServiceCodeCheck(
           label: name,
           serviceKey: serviceKey,
-          noPayments: helloEntry!.noPayments,
+          noPayments: ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: r.id),
           busy: _busy,
           onLater: () => Navigator.pop(context),
           onMatch: () => _answer(PairingCheck.match),
@@ -1370,8 +1437,7 @@ class _CheckDialogState extends ConsumerState<_CheckDialog> {
         return DeskNameServiceWaiting(label: name, onCancel: () => _nameService?.cancelHello(widget.pairingId));
       }
     }
-    final lead = r.kind != PairingParty.person ? l.sasLeadExchange(name) : l.sasLead(name);
-    final offersInvoices = !widget.recheck && (r.asksInvoices || r.caps.issuesInvoices) && r.state == PairingState.paired;
+    final lead = statedAutomated(r.peerProfile) ? l.sasLeadExchange(name) : l.sasLead(name);
     return EDialog(
       title: l.sasDialogTitle(name),
       icon: EIcons.trusted,
@@ -1385,25 +1451,12 @@ class _CheckDialogState extends ConsumerState<_CheckDialog> {
           Text(lead, style: ts.bodyDim),
           SizedBox(height: Sp.x4),
           WordTiles(words: r.sas, label: l.sasWordsLabel, size: WordTileSize.check),
-          if (offersInvoices) ...[
-            SizedBox(height: Sp.x4),
-            ESetGroup(
-              gap: false,
-              rows: [
-                ESetRow(
-                  title: l.contactAllowInvoices,
-                  text: l.sasAllowAfterMatch,
-                  control: ESwitch(value: _allow, semanticLabel: l.contactAllowInvoices, onChanged: _busy ? null : (v) => setState(() => _allow = v)),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
       actions: [
         EButton(key: deskCheckLaterKey, label: l.pairBack, onPressed: _busy ? null : () => Navigator.pop(context)),
         EButton(key: deskCheckNoMatchKey, label: l.sasNoMatch, onPressed: _busy ? null : () => _answer(PairingCheck.mismatch)),
-        EButton.primary(key: deskCheckMatchKey, label: l.sasMatch, busy: _busy, onPressed: () => _answer(PairingCheck.match)),
+        EButton.primary(key: deskCheckMatchKey, semanticsId: TrustIds.pairCheckMatch, label: l.sasMatch, busy: _busy, onPressed: () => _answer(PairingCheck.match)),
       ],
     );
   }
@@ -1434,6 +1487,7 @@ class DeskPairedSaveDialog extends ConsumerWidget {
     }
     final name = ref.watch(deskPairingNameProvider(pairingId));
     final suggested = r == null ? null : deskSuggestedContact(ref, r);
+    final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: pairingId);
     return EDialog(
       title: verified ? l.sasMatchedTitle(name) : l.sasSkippedTitle(name),
       tone: verified ? ETone.ok : ETone.warn,
@@ -1444,19 +1498,28 @@ class DeskPairedSaveDialog extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(verified ? l.sasMatchedBody(name) : l.sasSkippedBody(name), style: ts.bodyDim),
-          if (ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: pairingId)) ...[
+          if (!verified || !noPayments) Text(verified ? l.sasMatchedBody(name) : l.sasSkippedBody(name), style: ts.bodyDim),
+          if (verified && !noPayments) ...[
+            SizedBox(height: Sp.x3),
+            DeskAllowGroup(pairingId: pairingId),
+          ],
+          if (noPayments) ...[
             SizedBox(height: Sp.x3),
             Align(alignment: AlignmentDirectional.centerStart, child: const NoPaymentsBadge()),
+          ],
+          if (r != null && statedAutomated(r.peerProfile)) ...[
+            SizedBox(height: Sp.x3),
+            Text(l.pairIsService, style: ts.bodyDim),
           ],
           SizedBox(height: Sp.x4),
           Text(l.pairSaveContactTitle(name), style: ts.label),
         ],
       ),
       actions: [
-        // With a contact to offer, the × is Not now: the choices keep one line.
+        // With a contact to offer, the × is Not now: the choices keep one line. Add to contacts
+        // is keyed: saving a new contact brings the offer, and its save must run on.
         if (suggested == null) EButton(key: deskSavedNotNowKey, label: l.pairNotNow, onPressed: () => Navigator.pop(context)),
-        if (r != null) DeskAddToContactsButton(record: r, primary: suggested == null, size: EBtnSize.md, onSaved: () => Navigator.pop(context)),
+        if (r != null) DeskAddToContactsButton(key: deskSavedAddKey, record: r, primary: suggested == null, size: EBtnSize.md, onSaved: () => Navigator.pop(context)),
         if (suggested != null) ...[
           EButton.primary(
             key: deskSavedAddToNamedKey,
@@ -1468,6 +1531,87 @@ class DeskPairedSaveDialog extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The seal and Allow invoices rows of a verified pairing, each writing its own change: the
+/// result after the words match, in [DeskMatchedResult] and in [DeskPairedSaveDialog].
+class DeskAllowGroup extends ConsumerStatefulWidget {
+  const DeskAllowGroup({super.key, required this.pairingId});
+
+  final String pairingId;
+
+  @override
+  ConsumerState<DeskAllowGroup> createState() => _DeskAllowGroupState();
+}
+
+class _DeskAllowGroupState extends ConsumerState<DeskAllowGroup> {
+  DeskBusyRow? _busy;
+
+  Future<void> _run(DeskBusyRow row, Future<Object?> Function(PairingApi api) call) async {
+    if (_busy != null) return;
+    setState(() => _busy = row);
+    try {
+      await deskPairingCall(ref, call);
+    } catch (error) {
+      if (mounted) showEToast(context, deskErrorText(error, context.l10n), tone: ETone.risk);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final r = ref.watch(deskPairingByIdProvider(widget.pairingId));
+    if (r == null) return const SizedBox.shrink();
+    final name = ref.watch(deskPairingNameProvider(widget.pairingId));
+    return DeskMatchedGroup(
+      name: name,
+      seal: r.seal != SealMode.off,
+      onSeal: _busy != null ? null : (v) => _run(DeskBusyRow.seal, (api) => api.setSeal(r.id, v)),
+      allow: r.allowInvoices,
+      offLine: l.sasAllowOffLine(name),
+      onLine: l.sasAllowInvoicesHintDesktop(name),
+      onAllow: _busy != null ? null : (v) => _run(DeskBusyRow.allow, (api) => api.setAllowInvoices(r.id, v)),
+      busy: _busy,
+    );
+  }
+}
+
+/// The result of a words check that matched, for a pairing already in a contact (or a
+/// recheck): the verified title, the line, and the Allow invoices row, off until the payer
+/// turns it on. The phone shows the same on its result screen.
+class DeskMatchedResult extends ConsumerWidget {
+  const DeskMatchedResult({super.key, required this.pairingId});
+
+  final String pairingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final ts = context.ts;
+    final r = ref.watch(deskPairingByIdProvider(pairingId));
+    final name = ref.watch(deskPairingNameProvider(pairingId));
+    return EDialog(
+      title: l.sasMatchedTitle(name),
+      tone: ETone.ok,
+      icon: EIcons.trusted,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l.sasMatchedBody(name), style: ts.bodyDim),
+          if (r != null && statedAutomated(r.peerProfile)) ...[
+            SizedBox(height: Sp.x1),
+            Text(l.pairIsService, style: ts.bodyDim),
+          ],
+          SizedBox(height: Sp.x4),
+          DeskAllowGroup(pairingId: pairingId),
+        ],
+      ),
+      actions: [EButton.primary(key: deskMatchedDoneKey, semanticsId: TrustIds.pairResultDone, label: l.commonDone, onPressed: () => Navigator.of(context).pop())],
     );
   }
 }

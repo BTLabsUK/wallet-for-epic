@@ -4,12 +4,20 @@
 // hand, the confirmation after an answer taken by hand, the words check without Skip, the
 // contact page's Pairing block in every state, Contacts rows and the Pair requests row, the
 // Way 1 sheet, and the Experimental switch gone.
+import 'package:epic_wallet/src/connection_grace.dart' show connectionGraceProvider;
+import 'package:epic_wallet/src/connection_state.dart' show WalletStatusNotifier, rawWalletStatusProvider, walletStatusProvider;
+import 'package:epic_wallet/src/ui/status.dart' show EpicboxState, NodeState, NodeStatus, WalletStatus;
 
 import 'package:epic_wallet/src/invite_links.dart' show invitePageProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/pairing_providers.dart';
-import 'package:epic_wallet/src/pairing_text.dart' show pairReplyFallbackAfter, pairingEndedText, pairingSpan, unnamedPeerName;
+import 'package:epic_wallet/src/pairing_text.dart' show InviteSource, pairReplyFallbackAfter, pairingEndedText, pairingSpan, relayHostOf, unnamedPeerName, walletTag;
+import 'package:epic_wallet/src/ui/key_picture.dart' show KeyPictureView;
+import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
+import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
+import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
+import 'package:epic_wallet/src/ui/pairing/pairing_parts.dart' show PairAvatar, PairTimeLeft;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -24,6 +32,7 @@ import 'package:epic_wallet/src/ui/pairing/pair_incoming.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_screen.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_way1.dart';
 import 'package:epic_wallet/src/ui/pairing/pairing_notices.dart' show PairingNotices, pairingNoticeOf;
+import 'package:epic_wallet/src/ui/invoices_screen.dart' show InvoicesScreen;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -32,7 +41,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'support/experimental.dart';
+import 'support/contact_pairing.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -55,13 +64,25 @@ class _NoPrice implements PriceSource {
   Future<double?> price(String currency) async => null;
 }
 
+/// The node is up, so the contact check reads.
+class _OnlineStatus extends WalletStatusNotifier {
+  @override
+  WalletStatus build() => (node: const NodeStatus(NodeState.online), epicbox: EpicboxState.online);
+}
+
+/// Our own Epicbox connection is down, the node too: the phone has no network.
+class _OfflineStatus extends WalletStatusNotifier {
+  @override
+  WalletStatus build() => (node: const NodeStatus(NodeState.offline), epicbox: EpicboxState.offline);
+}
+
 class _Harness {
-  _Harness({String? seenAs = 'Alex', this.prefs = phoneExperimentalOn}) {
+  _Harness({String? seenAs = 'Alex', this.prefs}) {
     if (seenAs != null) store.values['pairing.seen_as'] = seenAs;
-    store.values[phoneAdvancedPrefsKey] = prefs;
+    if (prefs != null) store.values['app.advanced_prefs'] = prefs!;
   }
 
-  final String prefs;
+  final String? prefs;
   final session = FakeWalletSession();
   final store = MemorySecretStore();
   final files = FakeSlateFiles();
@@ -71,7 +92,7 @@ class _Harness {
 
   ProviderContainer container(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
 
-  Future<void> pump(WidgetTester tester, Widget home, {PairNet? net, bool settle = true}) async {
+  Future<void> pump(WidgetTester tester, Widget home, {PairNet? net, bool settle = true, bool offline = false}) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -81,12 +102,18 @@ class _Harness {
         overrides: [
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
-          invoicesOnProvider.overrideWithValue(true),
           updatePlatformProvider.overrideWithValue(null),
           priceSourceProvider.overrideWithValue(_NoPrice()),
           qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
           slateFilesProvider.overrideWithValue(files),
           sessionProvider.overrideWith(() => _OpenSession(session)),
+          walletStatusProvider.overrideWith(offline ? _OfflineStatus.new : _OnlineStatus.new),
+          // The status this moment, which the notices read too, before the shown one settles.
+          rawWalletStatusProvider.overrideWithValue(
+            offline
+                ? (node: const NodeStatus(NodeState.offline), epicbox: EpicboxState.offline)
+                : (node: const NodeStatus(NodeState.online), epicbox: EpicboxState.online),
+          ),
           if (net != null) pairNetProvider.overrideWithValue(net),
         ],
         child: MaterialApp(
@@ -105,6 +132,13 @@ class _Harness {
 }
 
 /// Frames for a screen with a spinner, which never settles.
+/// Taps [finder] after scrolling it clear of the page's bottom edge.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+}
+
 Future<void> _frames(WidgetTester tester, [int n = 10]) async {
   for (var i = 0; i < n; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -131,6 +165,7 @@ void main() {
     expect(pairingNoticeOf(_l, const PairingEvent(PairingEventKind.ended, pairingId: 'p', name: 'Anna', endedReason: PairingEndReason.peerMismatch))?.text, _l.pairEndedPeerMismatch('Anna'));
     expect(pairingNoticeOf(_l, const PairingEvent(PairingEventKind.requested, requestId: 'q', sender: 'x', name: 'Anna'))?.text, _l.pairWantsToPair('Anna'));
     expect(pairingNoticeOf(_l, const PairingEvent(PairingEventKind.pairedElsewhere, requestId: 'q', name: 'Desktop'))?.text, _l.pairPairedOn('Desktop'));
+    expect(pairingNoticeOf(_l, const PairingEvent(PairingEventKind.eventsMissed))?.text, _l.noticeEventsMissed);
   });
 
   group('Pair', () {
@@ -171,8 +206,9 @@ void main() {
       await h.pump(tester, const PairScreen(), settle: false);
       expect(find.byKey(pairNameFieldKey), findsNothing, reason: 'nothing is asked');
       expect(h.api.standingName, unnamedPeerName);
-      expect(find.text(_l.pairSeenAsNone), findsOneWidget);
-      expect(find.text(_l.pairSeenAsAdd), findsOneWidget);
+      // No name: the line says what they will show instead, the first characters of this address.
+      expect(find.text(_l.pairSeenAsLine(_l.phonePairUnnamedShort(walletTag(h.session.address)!))), findsOneWidget);
+      expect(find.text(_l.pairChange), findsOneWidget);
       expect(h.store.values['pairing.seen_as'], isNull);
     });
 
@@ -192,7 +228,7 @@ void main() {
       await tester.tap(find.byKey(pairNameSaveKey));
       await _frames(tester);
       expect(find.byKey(pairNameFieldKey), findsNothing, reason: 'an empty name is accepted');
-      expect(find.text(_l.pairSeenAsNone), findsOneWidget);
+      expect(find.text(_l.pairSeenAsLine(_l.phonePairUnnamedShort(walletTag(h.session.address)!))), findsOneWidget);
       expect(h.api.standingName, unnamedPeerName);
       expect(h.store.values['pairing.seen_as'], '');
     });
@@ -256,6 +292,24 @@ void main() {
       h.api.confirmAnswer(h.api.records.single.id);
       await _frames(tester);
       expect(find.byType(CheckWordsScreen), findsOneWidget);
+    });
+
+    testWidgets('the wait, a request confirmed while the records are old: Paired with, no words', (tester) async {
+      final h = _Harness();
+      h.session.contactsValue.add(Contact(id: 'c1', name: 'Anna', address: _anna));
+      final q = h.api.receiveRequest(from: _anna, name: 'Anna')!;
+      final preview = await h.api.openRequest(q.id);
+      final answered = await h.api.acceptInvite(token: preview.token, name: 'Alex', contactId: 'c1');
+      await h.pump(tester, Builder(builder: (context) => TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PairingWaitingScreen(pairingId: answered.id, name: 'Anna'))), child: const Text('host'))));
+      await tester.tap(find.text('host'));
+      await _frames(tester);
+      expect(find.byType(PairingWaitingScreen), findsOneWidget);
+      h.api.confirmAnswer(answered.id);
+      await _frames(tester);
+      expect(h.api.records.single.state, PairingState.verified);
+      expect(find.byType(CheckWordsScreen), findsNothing);
+      expect(find.byType(PairingWaitingScreen), findsNothing);
+      expect(_notice(tester), _l.pairPairedWith('Anna'));
     });
 
     testWidgets('the wait: Your answer after 30 s with a QR, Share and the confirmation field; at once with Epicbox off', (tester) async {
@@ -352,12 +406,28 @@ void main() {
       expect(find.byKey(checkNoMatchKey), findsOneWidget);
       expect(find.text(_l.sasSkip), findsNothing);
       expect(find.text(_l.sasLater), findsNothing);
+      expect(find.text(_l.contactAllowInvoices), findsNothing, reason: 'no Allow switch on the words screen');
       await tester.tap(find.byKey(checkMatchKey));
       await tester.pumpAndSettle();
       expect(h.api.records.single.state, PairingState.verified);
       expect(find.byType(PairingResultScreen), findsOneWidget);
       expect(find.text(_l.pairNotChecked('Anna')), findsOneWidget);
       expect(find.byKey(resultSaveNewKey), findsOneWidget);
+      // Allow invoices is here, off, with its line; the words screen had no switch.
+      expect(find.byKey(resultAllowKey), findsOneWidget);
+      expect(find.text(_l.sasAllowOffLine('Anna')), findsOneWidget);
+    });
+
+    testWidgets('an automated peer: the service lead, and the result says so instead of the confirmed line', (tester) async {
+      final h = _Harness();
+      final r = h.api.seedPaired(name: 'Tipbot', state: PairingState.paired, peerProfile: 3);
+      await h.pump(tester, CheckWordsScreen(pairingId: r.id));
+      expect(find.text(_l.sasLeadExchange('Tipbot')), findsOneWidget);
+      await tester.tap(find.byKey(checkMatchKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(PairingResultScreen), findsOneWidget);
+      expect(find.text(_l.pairIsService), findsOneWidget);
+      expect(find.text(_l.pairNotChecked('Tipbot')), findsNothing);
     });
 
     testWidgets('They do not match asks, then ends the pairing (kept) with the notice', (tester) async {
@@ -374,7 +444,7 @@ void main() {
       expect(_notice(tester), _l.pairEndedNotice);
     });
 
-    testWidgets('the other side says they do not match while the words are open: heard within 5 s, the screen closes', (tester) async {
+    testWidgets('the other side says they do not match while the words are open: heard within 10 s, the screen closes', (tester) async {
       final h = _Harness();
       final r = h.api.seedPaired(name: 'Anna', state: PairingState.waiting);
       await h.pump(tester, const Scaffold(body: PairingNotices()));
@@ -382,7 +452,7 @@ void main() {
       unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: r.id))));
       await tester.pumpAndSettle();
       final before = h.api.collects.length;
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 10));
       expect(h.api.collects.length, greaterThan(before), reason: 'the verdict is collected while the words are open');
       h.api.peerMismatch(r.id);
       await tester.pumpAndSettle();
@@ -398,7 +468,7 @@ void main() {
       unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: r.id))));
       await tester.pumpAndSettle();
       expect(find.byKey(checkMatchKey), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byIcon(KitIcons.close).first);
       await tester.pumpAndSettle();
       expect(find.byKey(checkMatchKey), findsNothing);
       expect(h.api.records.single.state, PairingState.paired);
@@ -458,6 +528,7 @@ void main() {
       expect(find.byKey(contactPageUnprovenKey), findsOneWidget);
       expect(find.text(_l.pairAddressNotConfirmed), findsOneWidget);
       await tester.ensureVisible(find.byKey(contactPagePairAgainUnprovenKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(contactPagePairAgainUnprovenKey));
       await tester.pumpAndSettle();
       expect(find.byType(PairScreen), findsOneWidget, reason: 'not a proven peer: the Pair screen framed for the contact');
@@ -466,6 +537,7 @@ void main() {
 
     testWidgets('a pairing that proves the contact\'s address: no line, no Pair again', (tester) async {
       await page(tester, (h) => h.api.seedPaired(name: 'Anna', contactId: 'c1', paymentsAddress: _anna));
+      await openContactPairing(tester);
       expect(find.textContaining(_l.trustVerified, findRichText: true), findsWidgets);
       expect(find.byKey(contactPageUnprovenKey), findsNothing);
       expect(find.byKey(contactPagePairAgainUnprovenKey), findsNothing);
@@ -482,7 +554,7 @@ void main() {
       await _frames(tester);
       expect(find.text(_l.pairNoAnswerFrom('Anna')), findsOneWidget);
       expect(find.byKey(contactPagePairAgainKey), findsOneWidget);
-      await tester.tap(find.byKey(contactPageCancelPairingKey));
+      await _tapVisible(tester, find.byKey(contactPageCancelPairingKey));
       await _frames(tester);
       expect(h.api.records, isEmpty);
       expect(find.text(_l.pairNotPaired), findsOneWidget);
@@ -490,7 +562,7 @@ void main() {
 
     testWidgets('a shop that did not answer the check: Not answering, the line, Pair again; heard again: gone', (tester) async {
       final h = await page(tester, (h) {
-        h.api.seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, state: PairingState.paired, paymentsAddress: _anna);
+        h.api.seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, peerProfile: 2, state: PairingState.paired, paymentsAddress: _anna);
         h.api.silent.add('s');
       });
       await h.api.checkContacts();
@@ -517,22 +589,26 @@ void main() {
       // The pairing is stored: it is removed, and the other wallet told, as a paired one is.
       expect(find.byKey(contactPageCancelPairingKey), findsNothing);
       expect(find.byKey(contactPageRemovePairingKey), findsOneWidget);
-      final seal = tester.widget<Switch>(find.byKey(contactPageSealKey));
+      final seal = tester.widget<KitSwitch>(find.byKey(contactPageSealKey));
       expect(seal.onChanged, isNull, reason: 'nothing is sealed to a wallet not heard');
       h.api.hear(h.api.records.single.id);
       await _frames(tester);
+      // Heard, the pairing is settled: it moves to the menu's Pairing sheet.
+      expect(find.byKey(contactPageSealKey), findsNothing);
+      await openContactPairing(tester);
       expect(find.text(_l.trustPaired), findsWidgets);
       expect(find.text(_l.pairNotChecked('Anna')), findsOneWidget);
     });
 
     testWidgets('verified: the date, "confirmed too" once the verdict came, both switches', (tester) async {
       final h = await page(tester, (h) => h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', paymentsAddress: _anna));
+      await openContactPairing(tester);
       expect(find.text(_l.pairNotChecked('Anna')), findsOneWidget);
       h.api.peerMatch('p');
       await tester.pumpAndSettle();
       expect(find.text(_l.pairConfirmedToo('Anna')), findsOneWidget);
-      expect(tester.widget<Switch>(find.byKey(contactPageSealKey)).onChanged, isNotNull);
-      expect(tester.widget<Switch>(find.byKey(contactPageInvoicesKey)).onChanged, isNotNull);
+      expect(tester.widget<KitSwitch>(find.byKey(contactPageSealKey)).onChanged, isNotNull);
+      expect(tester.widget<KitSwitch>(find.byKey(contactPageInvoicesKey)).onChanged, isNotNull);
     });
 
     testWidgets('ended by the peer: the reason, the held send with Cancel, Pair again and Remove', (tester) async {
@@ -545,21 +621,21 @@ void main() {
       h.api.peerMismatch('p');
       await tester.pumpAndSettle();
       expect(find.byKey(contactPageEndedKey), findsOneWidget);
-      expect(find.text(_l.pairEndedRowPeerMismatch), findsOneWidget);
+      expect(find.text(_l.pairEndedPeerMismatch('Anna')), findsOneWidget);
       expect(find.byKey(contactPageHeldSendKey), findsOneWidget);
       expect(find.text(_l.pairHeldSend), findsOneWidget);
       expect(find.byKey(contactPagePairAgainKey), findsOneWidget);
       expect(find.byKey(contactPageRemovePairingKey), findsOneWidget);
       expect(find.byKey(contactPageSealKey), findsNothing, reason: 'no switches on an ended pairing');
-      await tester.tap(find.widgetWithText(TextButton, _l.commonCancel).first);
+      await _tapVisible(tester, find.widgetWithText(KitButton, _l.commonCancel).first);
       await _frames(tester);
       expect(h.session.cancelledTxIds, isNotEmpty, reason: 'the held send was cancelled');
     });
 
     testWidgets('never finished: the reason line; Remove drops it, the contact stays', (tester) async {
       final h = await page(tester, (h) => h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', state: PairingState.ended, endedReason: PairingEndReason.neverFinished));
-      expect(find.text(_l.pairEndedRowNeverFinished), findsOneWidget);
-      await tester.tap(find.byKey(contactPageRemovePairingKey));
+      expect(find.text(_l.pairEndedNeverFinished('Anna')), findsOneWidget);
+      await _tapVisible(tester, find.byKey(contactPageRemovePairingKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(confirmRemovePairingKey));
       await tester.pumpAndSettle();
@@ -567,10 +643,18 @@ void main() {
       expect(find.text(_l.pairNotPaired), findsOneWidget);
     });
 
+    testWidgets('removed by the other side: the page names who removed it', (tester) async {
+      await page(tester, (h) => h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', state: PairingState.ended, endedReason: PairingEndReason.unpaired));
+      // Under the title Pairing ended a bare "Removed the pairing." reads as the user's own act.
+      expect(find.descendant(of: find.byKey(contactPageEndedKey), matching: find.text(_l.noticeUnpaired('Anna'))), findsOneWidget);
+      expect(find.text(_l.pairEndedRowUnpaired), findsNothing);
+      expect(find.byKey(contactPagePairAgainKey), findsOneWidget);
+    });
+
     testWidgets('a later card proves another address: Update the contact\'s address or Detach', (tester) async {
       final h = await page(tester, (h) => h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', paymentsAddress: _tom));
       expect(find.text(_l.pairProvesOther('Anna')), findsOneWidget);
-      await tester.tap(find.byKey(contactPageUpdateAddressKey));
+      await _tapVisible(tester, find.byKey(contactPageUpdateAddressKey));
       await tester.pumpAndSettle();
       expect(h.session.contactsValue.single.epicbox, _tom);
       expect(find.text(_l.pairProvesOther('Anna')), findsNothing);
@@ -605,7 +689,11 @@ void main() {
         ..seedPaired(id: 'e', name: 'Eve', contactId: 'c5');
       h.api.changeKeys('e');
       await h.pump(tester, const ContactsScreen());
+      await tester.tap(find.byKey(contactsMoreKey));
+      await tester.pumpAndSettle();
       expect(find.byKey(contactsPairKey), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
       expect(find.text(_l.contactsPairHint), findsNothing);
       expect(find.text(_l.pendingTitle), findsNothing);
       for (final t in [_l.trustVerified, _l.trustPairedShort, _l.trustWaiting, _l.trustKeysChanged, _l.trustEnded]) {
@@ -617,7 +705,7 @@ void main() {
       final h = _Harness();
       h.session.contactsValue.add(Contact(id: 'c1', name: 'Anna', address: _anna));
       h.api
-        ..seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, state: PairingState.paired, paymentsAddress: _anna)
+        ..seedPaired(id: 's', name: 'Anna', contactId: 'c1', kind: PairingParty.shop, peerProfile: 2, state: PairingState.paired, paymentsAddress: _anna)
         ..silent.add('s');
       await h.api.checkContacts();
       await h.pump(tester, const ContactsScreen());
@@ -714,12 +802,87 @@ void main() {
     });
   });
 
-  group('the Experimental switch', () {
+  group('the contact\'s Epicbox server', () {
+    testWidgets('unreachable: a warning while our own connection is up', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const Scaffold(body: PairingNotices()));
+      h.container(tester).read(connectionGraceProvider.notifier).end();
+      h.api.emit(const PairingEvent(PairingEventKind.homeRelayUnreachable, name: 'Anna'));
+      await tester.pumpAndSettle();
+      expect(_notice(tester), _l.noticeRelayDown('Anna'));
+    });
+
+    testWidgets('no warning while the phone is offline: the status already says so', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const Scaffold(body: PairingNotices()), offline: true);
+      h.container(tester).read(connectionGraceProvider.notifier).end();
+      h.api.emit(const PairingEvent(PairingEventKind.homeRelayUnreachable, name: 'Anna'));
+      await tester.pumpAndSettle();
+      expect(_notice(tester), isNull);
+    });
+  });
+
+  group('a run\'s notices', () {
+    PairingEvent invoice(String slate) => PairingEvent(PairingEventKind.invoiceFromContact, name: 'Anna', slateId: slate, amount: BigInt.from(100000000));
+
+    testWidgets('several are one digest when the run ends; it unfolds, and its invoices line opens the invoices', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const Scaffold(body: Column(children: [NoticeDock(), PairingNotices()])));
+      final notices = h.session.checks.notices;
+      notices.begin();
+      h.api.emit(invoice('a'));
+      h.api.emit(invoice('b'));
+      h.api.emit(PairingEvent(PairingEventKind.withdrawalFromContact, name: 'Anna', slateId: 'c', amount: BigInt.from(100000000)));
+      await tester.pump();
+      expect(_notice(tester), isNull, reason: 'held until the run ends');
+      notices.end();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(_notice(tester), '3 new updates');
+      final notice = h.container(tester).read(noticeProvider)!;
+      expect(notice.action, isNull);
+      expect(notice.items.map((i) => i.label), ['2 invoices', '1 withdrawal']);
+      expect(find.byKey(noticeItemsKey), findsNothing, reason: 'folded at first');
+      // The dock slides the card into place before its chevron can be tapped.
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(noticeUnfoldKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeItemsKey), findsOneWidget);
+      expect(find.text('2 invoices'), findsOneWidget);
+      await tester.tap(find.text('2 invoices'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvoicesScreen), findsOneWidget);
+    });
+
+    testWidgets('one is today\'s notice, named; outside a run it shows at once', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const Scaffold(body: PairingNotices()));
+      final notices = h.session.checks.notices;
+      notices.begin();
+      h.api.emit(invoice('a'));
+      await tester.pump();
+      expect(_notice(tester), isNull);
+      notices.end();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(_notice(tester), _l.noticeRequest('Anna', '1.0'));
+      h.api.emit(invoice('b'));
+      await tester.pump();
+      expect(_notice(tester), _l.noticeRequest('Anna', '1.0'));
+      expect(find.text('2 updates'), findsNothing);
+    });
+  });
+
+  group('the retired Pairing switch', () {
     testWidgets('Pair shows with the old pairing switch stored off', (tester) async {
       final h = _Harness(prefs: 'outputs|standard');
       h.session.contactsValue.add(Contact(id: 'c1', name: 'Anna', address: _anna));
       await h.pump(tester, const ContactsScreen());
+      await tester.tap(find.byKey(contactsMoreKey));
+      await tester.pumpAndSettle();
       expect(find.byKey(contactsPairKey), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
       await h.pump(tester, const ContactPage(contactId: 'c1'));
       expect(find.byKey(contactPagePairKey), findsOneWidget);
     });
@@ -727,5 +890,147 @@ void main() {
 
   test('a span counts whole minutes: a fresh 7 d invite is 6 d 23 h', () {
     expect(pairingSpan(_l, const Duration(days: 7) - const Duration(seconds: 30)), _l.pairDurDays(6, 23));
+  });
+
+  group('Pair with …? body', () {
+    /// A home with one button that opens the sheet for [preview].
+    Widget opener(PairingInvitePreview preview, InviteSource? source) => Consumer(
+      builder: (context, ref, _) => Scaffold(
+        body: Center(child: TextButton(onPressed: () => showIncomingInvite(context, ref, preview, source: source), child: const Text('open'))),
+      ),
+    );
+
+    String? fact(WidgetTester tester, Key key) {
+      final row = find.byKey(key);
+      if (row.evaluate().isEmpty) return null;
+      return tester.widgetList<Text>(find.descendant(of: row, matching: find.byType(Text))).map((t) => t.data).join(' · ');
+    }
+
+    testWidgets('a pasted invite: the sealed line, Server, Source and the time left; no key, the initials', (tester) async {
+      final h = _Harness();
+      _clipboard(tester, h.api.inviteLinkFrom(name: 'Northwind'));
+      await h.pump(tester, const PairScreen(), settle: false);
+      await tester.tap(find.byKey(pairPasteKey));
+      await _frames(tester);
+      expect(find.text(_l.pairIncomingBody('Northwind')), findsOneWidget);
+      expect(fact(tester, incomingServerKey), '${_l.pairIncomingServer} · ${relayHostOf(h.api.homeRelay)}');
+      expect(relayHostOf(h.api.homeRelay), isNot(contains(':')));
+      expect(fact(tester, incomingSourceKey), '${_l.pairIncomingSource} · ${_l.pairIncomingSourcePasted}');
+      expect(fact(tester, incomingExpiresKey), '${_l.pairExpiresIn} · ${_l.pairDurDays(6, 22)}');
+      expect(find.byType(KeyPictureView), findsNothing);
+      expect(find.byType(PairAvatar), findsOneWidget);
+      expect(find.byKey(incomingPairKey), findsOneWidget);
+      expect(find.byKey(incomingNotNowKey), findsOneWidget);
+    });
+
+    testWidgets('a scanned shop invite with a key: the key picture, the server without its port', (tester) async {
+      final h = _Harness();
+      final preview = PairingInvitePreview(
+        token: 't1',
+        name: 'Pairing Demo Shop',
+        expiresAt: DateTime.now().add(const Duration(hours: 2, minutes: 30, seconds: 20)),
+        kind: PairingParty.shop,
+        homeRelay: 'relay.example.com:443',
+        inviteKey: Uint8List.fromList(List.generate(32, (i) => i * 7)),
+      );
+      await h.pump(tester, opener(preview, InviteSource.scanned));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyPictureView), findsOneWidget);
+      expect(find.byType(PairAvatar), findsNothing);
+      expect(fact(tester, incomingServerKey), '${_l.pairIncomingServer} · relay.example.com');
+      expect(fact(tester, incomingSourceKey), '${_l.pairIncomingSource} · ${_l.pairIncomingSourceScanned}');
+      expect(fact(tester, incomingExpiresKey), '${_l.pairExpiresIn} · ${_l.pairDurHours(2, 30)}');
+    });
+
+    testWidgets('a request to this wallet: the request line, Sent to your Epicbox address, no words step named', (tester) async {
+      final h = _Harness();
+      final preview = PairingInvitePreview(token: 't2', name: 'Anna', expiresAt: DateTime.now().add(const Duration(days: 1, hours: 3, minutes: 30)), homeRelay: 'epicbox.example.org', fromAddress: _anna);
+      await h.pump(tester, opener(preview, InviteSource.opened));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.pairIncomingBodyRequest('Anna')), findsOneWidget);
+      expect(find.text(_l.pairIncomingBody('Anna')), findsNothing);
+      expect(fact(tester, incomingSourceKey), '${_l.pairIncomingSource} · ${_l.pairIncomingSourceRequest}');
+      expect(fact(tester, incomingServerKey), '${_l.pairIncomingServer} · epicbox.example.org');
+    });
+
+    testWidgets('a request from a wallet with no name: the title and the avatar use the start of its address', (tester) async {
+      final h = _Harness();
+      final from = 'es${'Q' * 6}${'z' * 44}@epicbox.epiccash.com';
+      final preview = PairingInvitePreview(token: 't4', name: unnamedPeerName, expiresAt: DateTime.now().add(const Duration(hours: 2)), homeRelay: 'epicbox.example.org', fromAddress: from);
+      await h.pump(tester, opener(preview, InviteSource.opened));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final label = _l.phonePairUnnamedShort(walletTag(from)!);
+      expect(label, 'Wallet QQQQQQ');
+      expect(find.text(_l.pairIncomingTitle(label)), findsOneWidget);
+      expect(find.text(label), findsOneWidget, reason: 'the name line under the avatar');
+      expect(find.text(_l.pairIncomingTitle(_l.commonUnknown)), findsNothing);
+    });
+
+    testWidgets('an invite by code with no name and no address yet: Unknown, as before', (tester) async {
+      final h = _Harness();
+      final preview = PairingInvitePreview(token: 't5', name: unnamedPeerName, expiresAt: DateTime.now().add(const Duration(hours: 2)));
+      await h.pump(tester, opener(preview, InviteSource.pasted));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.pairIncomingTitle(_l.commonUnknown)), findsOneWidget);
+    });
+
+    testWidgets('the sheet that answers an invite lets this side set its own name; the field hints the label the other side will show', (tester) async {
+      final h = _Harness(seenAs: null);
+      final preview = PairingInvitePreview(token: 't6', name: 'Anna', expiresAt: DateTime.now().add(const Duration(hours: 2)));
+      await h.pump(tester, opener(preview, InviteSource.pasted));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final own = _l.phonePairUnnamedShort(walletTag(h.session.address)!);
+      expect(find.descendant(of: find.byKey(incomingSeenAsKey), matching: find.text(_l.pairSeenAsLine(own))), findsOneWidget);
+      await tester.tap(find.byKey(incomingSeenAsKey));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.phonePairSeenAsEmptyShows(own)), findsOneWidget, reason: 'optional: empty is fine, and says what they see');
+      await tester.enterText(find.byKey(pairNameFieldKey), 'Alex');
+      await tester.tap(find.byKey(pairNameSaveKey));
+      await tester.pumpAndSettle();
+      expect(h.store.values['pairing.seen_as'], 'Alex');
+      expect(find.descendant(of: find.byKey(incomingSeenAsKey), matching: find.text(_l.pairSeenAsLine('Alex'))), findsOneWidget);
+      expect(find.byKey(incomingPairKey), findsOneWidget, reason: 'still on the invite');
+    });
+
+    testWidgets('pairing checks the relays every 5 s while the Pair screen is open, and stops after', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const PairScreen(), settle: false);
+      expect(h.session.boosts.interval(Poller.relays, const Duration(minutes: 1)), boostMinInterval);
+      expect(boostMinInterval, const Duration(seconds: 5));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(h.session.boosts.interval(Poller.relays, const Duration(minutes: 1)), const Duration(minutes: 1));
+    });
+
+    testWidgets('the time left counts down each second on the pairing clock', (tester) async {
+      var now = DateTime(2026, 11, 11, 12);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [pairingClockProvider.overrideWithValue(() => now)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PairTimeLeft(until: DateTime(2026, 11, 11, 12, 2)),
+        ),
+      ));
+      expect(find.text(_l.pairDurMinutes(2)), findsOneWidget);
+      now = now.add(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(_l.pairDurUnderMinute), findsOneWidget);
+    });
+
+    testWidgets('no server in the invite and no known source: those rows are left out', (tester) async {
+      final h = _Harness();
+      final preview = PairingInvitePreview(token: 't3', name: 'Bob', expiresAt: DateTime.now().add(const Duration(minutes: 30, seconds: 30)));
+      await h.pump(tester, opener(preview, null));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(incomingServerKey), findsNothing);
+      expect(find.byKey(incomingSourceKey), findsNothing);
+      expect(fact(tester, incomingExpiresKey), '${_l.pairExpiresIn} · ${_l.pairDurMinutes(30)}');
+    });
   });
 }

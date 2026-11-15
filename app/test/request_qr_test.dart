@@ -14,9 +14,12 @@ import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart';
 import 'package:epic_wallet/src/ui/invoice_review_screen.dart';
+import 'package:epic_wallet/src/ui/kit/kit_button.dart';
+import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/ui/qr_scan_screen.dart' show qrCompleteFor, qrPostedFor;
 import 'package:epic_wallet/src/ui/qr_show_screen.dart';
+import 'package:epic_wallet/src/ui/receive_code.dart' show requestQrCardKey;
 import 'package:epic_wallet/src/ui/request_qr_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
@@ -25,7 +28,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/experimental.dart';
 import 'support/send_pin.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
@@ -55,8 +57,7 @@ class _Mainnet extends WalletConfigNotifier {
 const String _requestJson = '{"id":"req-qr-1","sta":"I1"}';
 
 class _Harness {
-  _Harness({bool invoicesOn = false}) {
-    if (invoicesOn) store.values[phoneAdvancedPrefsKey] = phoneExperimentalOn;
+  _Harness() {
     allowPinCheck(session, service);
   }
 
@@ -167,43 +168,57 @@ class _Entry extends ConsumerWidget {
   );
 }
 
+/// Types [amount] on the Ask page's keypad.
+Future<void> _type(WidgetTester tester, String amount) async {
+  for (final c in amount.split('')) {
+    await tester.tap(find.descendant(of: find.byType(KitKeypad), matching: find.text(c)));
+    await tester.pump();
+  }
+}
+
+/// Writes [message] in the note sheet and closes it.
+Future<void> _note(WidgetTester tester, String message) async {
+  await tester.tap(find.text(_l.phonePayAddNote));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(requestMessageKey), message);
+  await tester.tap(find.text(_l.commonDone));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('whoever asks', () {
     testWidgets('the entry opens the form that shows the request as a QR', (tester) async {
-      final h = _Harness(invoicesOn: true);
+      final h = _Harness();
       await h.pump(tester, const _Entry());
       await tester.tap(find.text('entry'));
       await tester.pumpAndSettle();
       expect(find.byType(InvoiceRequestScreen), findsOneWidget);
-      expect(find.descendant(of: find.byKey(requestPayerKey), matching: find.text(_l.reqToQr)), findsOneWidget);
+      expect(find.descendant(of: find.byKey(requestPayerKey), matching: find.text(_l.phoneRecvFromAnyone)), findsOneWidget);
       expect(find.byKey(requestShowQrKey), findsOneWidget);
       expect(find.byKey(requestSaveFileKey), findsNothing);
     });
 
     testWidgets('makes the request, shows its code, finishes on the payer\'s answer and shows the receipt', (tester) async {
-      final h = _Harness(invoicesOn: true);
+      final h = _Harness();
       await h.pump(tester, const InvoiceRequestScreen(asQr: true));
-      await tester.enterText(find.byKey(requestAmountKey), '12.5');
-      await tester.enterText(find.byKey(requestMessageKey), 'Table 4');
-      await tester.pump();
-      expect(find.text(_l.reqQrSummary(epicExact(_l, _epic(12.5)))), findsOneWidget);
+      await _type(tester, '12.5');
+      await _note(tester, 'Table 4');
+      expect(find.text(_l.phoneRecvAskFor(epicExact(_l, _epic(12.5)))), findsOneWidget);
       await tester.tap(find.byKey(requestShowQrKey));
       await tester.pumpAndSettle();
 
-      // The code opens by itself, hidden until shown.
-      expect(find.byType(QrShowScreen), findsOneWidget);
-      expect(find.text(_l.qrShowTitleRequest), findsOneWidget);
-      expect(find.text(_l.qrStatusRequestHidden), findsOneWidget);
-      final request = tester.widget<RequestQrScreen>(find.byType(RequestQrScreen, skipOffstage: false));
+      // Gap-1: the code stands on the page, never hidden, with Waiting to be paid; no code
+      // screen opens on top.
+      expect(find.byType(QrShowScreen), findsNothing);
+      expect(find.byKey(requestQrCardKey), findsOneWidget);
+      expect(find.text(_l.phoneRecvWaitingPaid), findsOneWidget);
+      final request = tester.widget<RequestQrScreen>(find.byType(RequestQrScreen));
       expect(request.amount, _epic(12.5));
       expect(h.session.issuedRequests.single.message, 'Table 4');
 
-      await h.showCode(tester);
-      expect(find.text(_l.qrStatusRequestShowing), findsOneWidget);
-
       // The payer pays it (another wallet; the same fake core here) and shows the answer.
       final paid = await h.session.payRequestFile(slateJson: request.slate.json, amount: _epic(12.5));
-      await tester.tap(find.byKey(qrNextButtonKey));
+      await tester.tap(find.byKey(requestQrScanKey));
       await h.cameraUp(tester);
       await h.scan(tester, paid.json);
       await h.finished(tester);
@@ -219,20 +234,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(requestShowQrKey), findsOneWidget);
       // The note stays for the next payer; the amount starts empty.
-      expect(tester.widget<TextField>(find.byKey(requestMessageKey)).controller!.text, 'Table 4');
-      expect(tester.widget<TextField>(find.byKey(requestAmountKey)).controller!.text, isEmpty);
+      expect(find.text('Table 4'), findsOneWidget);
+      expect(tester.widget<KitButton>(find.byKey(requestShowQrKey)).onPressed, isNull);
     });
 
     testWidgets('an answer to another request is refused on the request screen; nothing is finished', (tester) async {
-      final h = _Harness(invoicesOn: true);
+      final h = _Harness();
       final other = await h.session.pairing.requestFile(amount: _epic(3));
       final otherAnswer = await h.session.payRequestFile(slateJson: other.json, amount: _epic(3));
       await h.pump(tester, const InvoiceRequestScreen(asQr: true));
-      await tester.enterText(find.byKey(requestAmountKey), '5');
-      await tester.pump();
+      await _type(tester, '5');
       await tester.tap(find.byKey(requestShowQrKey));
-      await tester.pumpAndSettle();
-      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(requestQrScanKey));
       await h.cameraUp(tester);
@@ -248,7 +260,6 @@ void main() {
     testWidgets('a scanned request needs no switch: Review, PIN, then the answer QR opens by itself', (tester) async {
       final h = _Harness()..knowRequest();
       await h.pump(tester, const SlateFileScreen(file: SlateFile(name: scannedSlateName, json: _requestJson), pasted: true, scanned: true));
-      expect(find.text(_l.expInvoicesOffTitle), findsNothing);
       expect(find.text(_l.reqFromQrTitle), findsOneWidget);
       expect(find.text(_l.reqFromQrWarn), findsOneWidget);
       expect(find.text(_l.reqQrMessageLabel), findsOneWidget);
@@ -261,7 +272,7 @@ void main() {
       expect(h.session.paidRequestFiles['req-qr-1']!.amount, _epic(12.5));
       expect(find.byType(QrShowScreen), findsOneWidget);
       expect(find.text(_l.qrStatusPaidHidden), findsOneWidget);
-      expect(find.text(_l.qrShowSubPaid(epicExact(_l, _epic(12.5)))), findsOneWidget);
+      expect(find.text(_l.phoneQrTitleReceive), findsOneWidget);
 
       await h.showCode(tester);
       expect(find.text(_l.qrStatusPaidShowing), findsOneWidget, reason: 'signed is not posted: it waits for whoever asked');

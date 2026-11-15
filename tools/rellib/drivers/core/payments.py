@@ -24,32 +24,33 @@ from .desktop import (NAV_ACTIVITY, NAV_RECEIVE, NAV_SEND, SEND_AMOUNT, SEND_ANO
                       SEND_REVIEW, SEND_REVIEW_TITLE, SEND_TO)
 from .driver import Expect, either, shows
 from .faults import ProductFault
+from . import targets as tg
 from .targets import T
 
 METHODS = ("epicbox", "http", "tor", "file")
 
-# Settings › Payments › Methods: the switches (a button of the same name opens each one's details)
+# Settings › Transactions › Methods: the switches (a button of the same name opens each one's details)
 PAY_SWITCH = {
-    "http": T("tx.pay.http", role="toggle", keys=("methodDirectHttp",), names=("Link · HTTP",), match="exact"),
-    "tor": T("tx.pay.tor", role="toggle", keys=("methodDirectTor",), names=("Link · Tor",), match="exact"),
-    "file": T("tx.pay.file", role="toggle", keys=("methodDirectFile", "advTransactionFiles"),
-              names=("Direct · File Transfer",), match="exact"),
+    "http": T("tx.pay.http"),
+    "tor": T("tx.pay.tor"),
+    "file": T("tx.pay.file"),
 }
 # the method a transaction's detail (Activity, Deep end) names, by transport
-METHOD_LABEL = {"epicbox": "Epicbox", "http": "Link · HTTP", "tor": "Link · Tor", "file": "Direct · File Transfer"}
+METHOD_KEYS = {"epicbox": "methodEpicbox", "http": "methodDirectHttp", "tor": "methodDirectTor", "file": "methodDirectFile"}
+METHOD_LABEL = {m: tg.copy(None, k) for m, k in METHOD_KEYS.items()}
 
 HTTP_ADDRESS_RX = re.compile(r"^https?://[\w.:\[\]-]+/?$")
 ONION_RX = re.compile(r"^(?:https?://)?([a-z2-7]{56})(?:\.onion)?/?$")
 
-SEND_PAY_FILE = T("tx.send.payfile", keys=("sendPayByFile",), names=("Pay with a file",), match="exact")
-FILE_READY = T("tx.send.fileready", role="text", keys=("deskSendFileReadyTitle",), names=("Transaction file ready",),
-               match="starts")
-RECV_OPEN = T("tx.recv.open", keys=("deskRecvOpen",), names=("Open",), match="exact")
-FILES_OPENED = T("tx.recv.files", role="text", keys=("deskTfResults",), names=("Files opened",), match="starts")
+SEND_PAY_FILE = T("tx.send.payfile")
+FILE_READY = T("tx.send.fileready")
+RECV_OPEN = T("tx.recv.open")
+FILES_OPENED = T("tx.recv.files")
 # Send with an onion while Link · Tor is off: "Link · Tor is off in Settings › Transactions." › Turn on Link · Tor
-SEND_TURN_ON = T("tx.send.turnon", keys=("sendTurnOnMethod",), names=("Turn on Link · Tor",), match="exact")
-TX_METHOD = T("tx.detail.method", role="text", keys=("deskTxFactMethod",), names=("Method",), match="starts")
-TX_ROW_RX = re.compile(r"^(sent|received) ", re.I)
+SEND_TURN_ON = T("tx.send.turnon")
+TX_METHOD = T("tx.detail.method")
+TX_SENT, TX_RECEIVED = tg.copy(None, "txStatusSent").lower(), tg.copy(None, "txStatusReceived").lower()
+TX_ROW_RX = re.compile(r"^(%s|%s) " % (TX_SENT, TX_RECEIVED), re.I)
 
 TOR_WAIT_S = 180   # Review enabled for an onion while the sender's Tor starts ("Tor starts when you send")
 ONION_WAIT_S = 240  # the onion service's first start (Tor bootstrap and descriptor upload)
@@ -63,7 +64,7 @@ class Payments:
     # ---- receiving
 
     def enable_receive(self, method):
-        """Turns [method] on for receiving (Settings › Payments) and returns its address as a sender
+        """Turns [method] on for receiving (Settings › Transactions) and returns its address as a sender
         types it: the Epicbox address, http://127.0.0.1:<port>, the onion; None for file."""
         if method not in METHODS:
             raise ValueError("unknown method %s" % method)
@@ -200,17 +201,20 @@ class Payments:
 
     # ---- history
 
-    def history_method(self, amount_text, incoming, timeout=60):
+    def history_method(self, amount_text, incoming, timeout=60, rows=1):
         """The method the newest Activity row of [amount_text] EPIC (sent, or received when [incoming])
-        names in its detail, read from the Deep end's Method fact; None when no such row shows."""
+        names in its detail, read from the Deep end's Method fact; None when no such row shows, or fewer
+        than the [rows] the wallet's data holds: the newest is not on the list yet, and the one on top
+        is an earlier payment's."""
         d = self.d
         self.ui.nav(NAV_ACTIVITY)
-        word = "received" if incoming else "sent"
+        word = TX_RECEIVED if incoming else TX_SENT
         amt = re.escape(amount_text) + "0*"  # the row may show 4 decimals (0.0100)
 
         def row(dd, tree):
-            return next((n for n in tree if n.name and TX_ROW_RX.match(n.name) and n.name.lower().startswith(word)
-                         and re.search(r"\b%s\b" % amt, n.name)), None)
+            found = [n for n in tree if n.name and TX_ROW_RX.match(n.name) and n.name.lower().startswith(word)
+                     and re.search(r"\b%s\b" % amt, n.name)]
+            return found[0] if len(found) >= max(rows, 1) else None
         r = d.wait(Expect("an Activity row: %s %s" % (word, amount_text), row), timeout)
         if not r:
             return None

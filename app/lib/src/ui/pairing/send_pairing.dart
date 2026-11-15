@@ -2,8 +2,11 @@
 /// What Send shows under the recipient for a saved contact: "Send via" with the
 /// kinds of address the contact has, when it has several (a kind whose method is off in
 /// Settings › Transactions shows disabled, with the reason); for a paired contact its trust and
-/// whether the payment is sealed, and for Epicbox the switch to send through its mailbox.
+/// whether the payment is sealed, and for Epicbox the selector between its paired address and
+/// its public one.
 library;
+
+export '../../pairing_file_seal.dart' show sealQuietFor;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,22 +14,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../contacts.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
+import '../../pairing_text.dart' show sendRoutePairedLineOf, sendRoutePublicLineOf, sendRouteReasonText, sendRouteServerDownText;
 import '../../payment_prefs.dart';
 import '../../settings.dart';
-import '../../trust/trust_providers.dart' show mailboxRouteOffered;
+import '../../trust/policy.dart' show MailboxDefault;
+import '../../trust/trust_providers.dart' show mailboxDefaultFor;
+import '../../trust_ids.dart';
 import '../../wallet_service.dart';
 import '../badge.dart';
+import '../kit/kit_button.dart';
+import '../kit/kit_icons.dart';
+import '../kit/kit_tokens.dart';
 import '../method_names.dart';
 import '../net_block.dart' show methodOffReason;
 import '../status_icons.dart' show EpicGlyphs;
 import '../theme/tokens.dart';
 import 'pairing_parts.dart';
 
-/// The key of the mailbox switch, for tests.
-const Key sendViaMailboxKey = ValueKey('send-via-mailbox');
+/// The key of the address selector (paired address | public address), for tests.
+const Key sendRouteKey = ValueKey('send-pairing-route');
 
 /// The key of the "Send via" segments, for tests.
 const Key sendViaKey = ValueKey('send-via');
+
+/// The key of the amber line under the address selector, for tests.
+const Key sendRouteWarnKey = ValueKey('send-pairing-route-warn');
 
 /// The pairing a send to [address] would be sealed for, or null: the paired contact the
 /// address belongs to. [watch] false reads once, outside a build.
@@ -44,9 +56,6 @@ PairingRecord? sendPairingFor(WidgetRef ref, String address, {bool watch = true}
   if (paired != null && epicboxKey(paired) != epicboxKey(address)) return null;
   return p;
 }
-
-/// How long without a sealed message from a contact before Send says so.
-const Duration sealQuietFor = Duration(days: 90);
 
 class SendPairingLine extends ConsumerWidget {
   const SendPairingLine({
@@ -66,9 +75,12 @@ class SendPairingLine extends ConsumerWidget {
   /// The recipient as typed or picked.
   final String address;
 
-  /// The Epicbox method is chosen: the mailbox switch shows.
+  /// The Epicbox method is chosen: the address selector shows.
   final bool epicbox;
-  final bool viaMailbox;
+
+  /// The user's pick on the address selector (true: the paired address); null follows the
+  /// rule's default.
+  final bool? viaMailbox;
   final ValueChanged<bool> onViaMailbox;
 
   /// Another of the contact's addresses was chosen under Send via.
@@ -81,20 +93,32 @@ class SendPairingLine extends ConsumerWidget {
     final contact = contactFor(ref.watch(contactsProvider).value ?? const <Contact>[], address);
     if (contact == null) return const SizedBox.shrink();
     final pairing = sendPairingFor(ref, address);
-    final kinds = contact.kinds;
+    final kinds = contact.methodKinds;
     final current = parseRecipient(address).kind;
     // The phone sends to an http(s) address whatever its stored Link · HTTP switch says.
     final prefs = (ref.watch(appSettingsProvider).value?.payments ?? PaymentPrefs.defaults).copyWith(linkHttp: true);
-    // Hidden while the contact's key answers as another wallet app (trust policy): the plain
-    // route is used then.
-    final mailbox = pairing != null && epicbox && pairing.seals && ref.watch(pairNetProvider) == PairNet.online && mailboxRouteOffered(ref, contact, pairing);
+    // The rule (trust policy) says whether the paired address is offered and which address the
+    // selector starts on; the user's tap overrides it until the recipient changes.
+    final d = pairing == null ? const MailboxDefault.hidden() : mailboxDefaultFor(ref, contact, pairing);
+    // The paired address and the public one are the same address (same key, same server):
+    // nothing to choose between, so one row, with the line of the route in use.
+    final paired = pairing?.paymentsAddress;
+    final same = pairing != null && paired != null && contact.epicbox != null && epicboxKey(paired) == epicboxKey(contact.epicbox!) && sameEpicboxServer(contact.epicbox, pairing.homeRelay);
+    final offered = pairing != null && epicbox && d.offered;
+    final mailbox = offered && !same;
+    final on = viaMailbox ?? d.on;
+    final line = pairing == null ? null : on ? sendRoutePairedLineOf(l, pairing) : sendRoutePublicLineOf(l, contact.name);
+    // Amber: why the rule picked the public address (gone once the user picks the paired one),
+    // or the server both addresses use not answering (on either option).
+    final warn = pairing == null ? null : !on && viaMailbox == null ? sendRouteReasonText(l, contact.name, pairing, d) : sendRouteServerDownText(l, pairing, d);
+    final small = KitType.rowSub;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showVia && kinds.length > 1) ...[
-            Text(l.sendVia, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: t.dim)),
+            Text(l.sendVia, style: KitType.groupLabel.copyWith(color: t.dim)),
             const SizedBox(height: 4),
             SegmentedButton<RecipientKind>(
               key: sendViaKey,
@@ -103,8 +127,8 @@ class SendPairingLine extends ConsumerWidget {
                   ButtonSegment(
                     value: k,
                     label: Text(recipientMethodWord(l, k)),
-                    enabled: prefs.offers(MethodKind.ofRecipient(k)),
-                    tooltip: prefs.offers(MethodKind.ofRecipient(k)) ? null : methodOffReason(l, MethodKind.ofRecipient(k)),
+                    enabled: prefs.offers(MethodKind.ofRecipient(k)!),
+                    tooltip: prefs.offers(MethodKind.ofRecipient(k)!) ? null : methodOffReason(l, MethodKind.ofRecipient(k)!),
                   ),
               ],
               selected: {if (kinds.contains(current)) current else kinds.first},
@@ -119,23 +143,32 @@ class SendPairingLine extends ConsumerWidget {
               runSpacing: 4,
               children: [
                 TrustBadge(pairing),
-                if (pairing.seals && (!epicbox || viaMailbox)) SealedBadge(name: contact.name),
+                if (pairing.seals && (!epicbox || (offered && on))) SealedBadge(name: contact.name),
               ],
             ),
-          if (mailbox) ...[
+          if (offered) ...[
             const SizedBox(height: 8),
-            PairCard(
-              children: [
-                PairSwitchRow(
-                  switchKey: sendViaMailboxKey,
-                  label: l.sendViaMailbox(contact.name),
-                  info: '',
-                  hint: l.sendViaMailboxHint(pairing.homeRelay),
-                  value: viaMailbox,
-                  onChanged: onViaMailbox,
-                ),
-              ],
-            ),
+            // Selected is neutral (the theme's segmented button), never gold.
+            if (mailbox)
+              SegmentedButton<bool>(
+                key: sendRouteKey,
+                expandedInsets: EdgeInsets.zero,
+                segments: [
+                  ButtonSegment(value: true, label: TrustId(TrustIds.sendRoutePaired, child: Text(l.sendRoutePaired))),
+                  ButtonSegment(value: false, label: TrustId(TrustIds.sendRoutePublic, child: Text(l.sendRoutePublic))),
+                ],
+                selected: {on},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => onViaMailbox(s.first),
+              ),
+            if (line != null) ...[
+              const SizedBox(height: 6),
+              Text(line, style: small.copyWith(color: t.dim)),
+            ],
+            if (warn != null) ...[
+              const SizedBox(height: 4),
+              Text(warn, key: sendRouteWarnKey, style: small.copyWith(color: t.warn)),
+            ],
           ],
         ],
       ),
@@ -163,18 +196,17 @@ class PairingRecipientCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final theme = Theme.of(context);
     return Container(
       key: sendPairingCardKey,
       padding: EdgeInsetsDirectional.fromSTEB(12, 10, onClear == null ? 12 : 0, 10),
       decoration: BoxDecoration(
-        color: t.surface,
-        border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(t.radiusSmall),
+        color: t.group,
+        border: Border.all(color: t.hair),
+        borderRadius: BorderRadius.circular(Kit.rGroup),
       ),
       child: Row(
         children: [
-          PairAvatar(name: name, kind: pairing.kind, size: 40),
+          PairAvatar(name: name, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -185,12 +217,12 @@ class PairingRecipientCard extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(name, style: theme.textTheme.titleSmall?.copyWith(color: t.text)),
+                    Text(name, style: KitType.rowTitle.copyWith(color: t.text)),
                     TrustBadge(pairing, short: true),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(l.sendRecipientPairing(name), style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+                Text(l.sendRecipientPairing(name, l.sendRoutePairedInline), style: KitType.rowSub.copyWith(color: t.dim)),
               ],
             ),
           ),
@@ -198,7 +230,7 @@ class PairingRecipientCard extends StatelessWidget {
             IconButton(
               key: sendPairingClearKey,
               tooltip: l.sendClearRecipient,
-              icon: Icon(Icons.close, color: t.dim),
+              icon: TrustId(TrustIds.sendClear, child: Icon(KitIcons.close, color: t.dim)),
               onPressed: clear,
             ),
         ],
@@ -219,11 +251,10 @@ class PairReadoutRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final theme = Theme.of(context);
     return Semantics(
       container: true,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: Kit.rowSettings),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
           child: Row(
@@ -235,8 +266,8 @@ class PairReadoutRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(label, style: theme.textTheme.bodyLarge?.copyWith(color: t.text)),
-                    Text(hint, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+                    Text(label, style: KitType.rowTitle.copyWith(color: t.text)),
+                    Text(hint, style: KitType.rowSub.copyWith(color: t.dim)),
                   ],
                 ),
               ),
@@ -248,8 +279,8 @@ class PairReadoutRow extends StatelessWidget {
   }
 }
 
-/// Under the pairing recipient: the Sealed badge and the mailbox readout ("Send through Anna's
-/// mailbox", "Sealed. Delivered via …", or "Paused while Epicbox is off"). When the pairing
+/// Under the pairing recipient: the Sealed badge and the readout of the paired address (its name,
+/// "Made when you paired. Delivered via …", or "Paused while Epicbox is off"). When the pairing
 /// can no longer take a payment (keys changed meanwhile, or a card that does not open sealed
 /// messages), a warn notice with Check the words instead.
 class SendPairingMailbox extends ConsumerWidget {
@@ -270,7 +301,7 @@ class SendPairingMailbox extends ConsumerWidget {
         title: changed ? l.contactKeysChangedTitle(name) : l.contactSendNoSealed(name),
         body: changed ? l.contactKeysChangedBody : null,
         actions: [
-          if (changed) OutlinedButton(key: sendPairingCheckKey, onPressed: onCheck, child: Text(l.noticeCheckWords)),
+          if (changed) KitButton(key: sendPairingCheckKey, label: l.noticeCheckWords, small: true, expand: false, semanticsId: TrustIds.pairflowSendCheck, onPressed: onCheck),
         ],
       );
     }
@@ -284,8 +315,8 @@ class SendPairingMailbox extends ConsumerWidget {
           key: sendPairingReadoutKey,
           children: [
             PairReadoutRow(
-              label: l.sendViaMailbox(name),
-              hint: paused ? l.contactPausedEpicboxOff : l.sendViaMailboxHint(pairing.homeRelay),
+              label: l.sendRoutePaired,
+              hint: paused ? l.contactPausedEpicboxOff : sendRoutePairedLineOf(l, pairing),
               paused: paused,
             ),
           ],

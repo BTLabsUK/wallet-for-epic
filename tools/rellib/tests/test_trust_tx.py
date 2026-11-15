@@ -3,6 +3,7 @@
 what the sweeps send, when a payment phase is done already, the payment check on fake wallet data,
 the invoice check, the pairing words, the method a history detail names, the transaction file found by its slate, the stand-in portal's
 refusal of paths outside the sandbox, and REL_TRUST_UNTIL on the TX lane's phases."""
+import pathlib
 import decimal
 import os
 import sys
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.join(DRV, "linux"))
 
 from core import lane as core_lane  # noqa: E402
 from core import txchecks as tx  # noqa: E402
-from core.faults import HarnessFault  # noqa: E402
+from core.faults import HarnessFault, ProductFault  # noqa: E402
 from core import linking as lk  # noqa: E402
 from core.pairing import invite_link, words_in  # noqa: E402
 from core.payments import METHOD_LABEL, ONION_RX, file_for, method_of  # noqa: E402
@@ -75,7 +76,7 @@ class MoneyTest(unittest.TestCase):
         self.assertEqual(led.sent(), D("0.1"))
         doc = led.doc("5.0", "4.95")
         self.assertEqual(doc["p_sent_total"], "0.10")
-        self.assertEqual(doc["p_spendable_before"], "5.0")
+        self.assertEqual(doc["p_total_before"], "5.0")
 
     def test_returned_counts_every_coin_p_sent(self):
         class Lane:
@@ -390,7 +391,7 @@ class RecipesTest(unittest.TestCase):
     def test_file_for_by_slate(self):
         with tempfile.TemporaryDirectory() as d:
             for n in ("abcdef12.tx", "abcdef12-1.tx", "abcdef12.response", "ffff0000.tx"):
-                open(os.path.join(d, n), "w").close()
+                pathlib.Path(os.path.join(d, n)).touch()
             os.utime(os.path.join(d, "abcdef12.tx"), (time.time() - 60,) * 2)
             self.assertEqual(os.path.basename(file_for([d], "ABCDEF12-3456-7890", wait_s=0)), "abcdef12-1.tx")
             self.assertEqual(os.path.basename(file_for([d], "abcdef1234567890", ".response", wait_s=0)), "abcdef12.response")
@@ -432,6 +433,148 @@ class UntilTest(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, {"REL_TRUST_UNTIL": "fund", "REL_RUN_KIND": "release"}):
             with self.assertRaises(core_lane.UntilRefused):
                 core_lane.until_phase(tx_lane.PHASES)
+
+
+class PartsTest(unittest.TestCase):
+    def test_each_part_pays_only_what_it_needs(self):
+        from linux import tx_lane
+        all_ = list(tx_lane.METHODS)
+        self.assertEqual(tx_lane.methods_for("payments", all_), all_)
+        self.assertEqual(tx_lane.methods_for("pairing", all_), ["epicbox"])
+        self.assertEqual(tx_lane.methods_for("linking", all_), [])
+        self.assertEqual(tx_lane.methods_for(None, all_), all_)
+
+    def test_each_part_requires_its_checks_and_the_coins_back(self):
+        from linux import tx_lane
+        got = {part: tx_lane.required_for(part, tx_lane.methods_for(part, list(tx_lane.METHODS))) for part in tx_lane.PARTS}
+        self.assertEqual(got["payments"], ["tx_%s_ok" % m for m in tx_lane.METHODS] + ["returned_ok"])
+        self.assertEqual(got["pairing"], list(tx_lane.PAIR_CHECKS) + ["returned_ok"])
+        self.assertEqual(got["linking"], list(tx_lane.LINK_CHECKS) + ["returned_ok"])
+        whole = tx_lane.required_for(None, list(tx_lane.METHODS))
+        self.assertEqual(sorted(whole), sorted(set(got["payments"] + got["pairing"] + got["linking"])))
+
+    def state_lane(self, totals):
+        from linux import tx_lane
+        lane = object.__new__(tx_lane.TxLane)
+        lane.log, lane.skipped, lane.state, lane.opened = (lambda s: None), [], None, []
+        lane.w = {k: unittest.mock.Mock(secrets={"password": "pw-" + k}, p=unittest.mock.Mock(running=False)) for k in "ab"}
+        lane.p = unittest.mock.Mock()
+        lane.skip_phase = lambda name, why: lane.skipped.append(name)
+        lane.run_phase = lambda name, fn: fn()
+        lane._open_one = lane.opened.append
+        left = iter(totals)
+        return tx_lane, lane, unittest.mock.patch.object(tx, "digest", lambda *a: {"balance": {"total": next(left)}})
+
+    def test_a_rebuild_reopens_only_the_wallets_whose_app_runs(self):
+        from linux import tx_lane
+        lane = object.__new__(tx_lane.TxLane)
+        lane.log, lane.retried, lane.details, lane.state = (lambda s: None), set(), {}, None
+        lane.p = unittest.mock.Mock()
+        lane.w = {k: unittest.mock.Mock(secrets={"password": "pw"}, p=unittest.mock.Mock(running=r))
+                  for k, r in (("a", "candidate"), ("b", None))}
+        calls = []
+
+        def phase():
+            calls.append(1)
+            if len(calls) == 1:
+                raise tx_lane.core_lane.HarnessGone("ui", "the keyring daemon is gone")
+            return "ok"
+        with unittest.mock.patch.object(tx_lane.hold, "guard", lambda lane_, name, fn: fn), \
+                unittest.mock.patch.object(tx_lane.portal_stub, "ensure"):
+            self.assertEqual(lane._phase("reopen", phase), "ok")
+        lane.w["a"].ui.open_wallet.assert_called_once()
+        lane.w["b"].ui.open_wallet.assert_not_called()
+
+    def test_a_wallet_not_open_yet_leaves_the_pair_parkable(self):
+        from linux import tx_lane
+        pair = object.__new__(tx_lane.PairPlatform)
+        a = unittest.mock.Mock(sb="a", running="candidate", surface=unittest.mock.Mock())
+        a.alive.return_value = True
+        b = unittest.mock.Mock(sb="b", running=None, surface=None)
+        pair.pair = {"a": a, "b": b}
+        with unittest.mock.patch.object(tx_lane.sandbox, "services_alive", lambda sb: True):
+            self.assertTrue(pair.alive())
+            a.alive.return_value = False
+            self.assertFalse(pair.alive())
+        with unittest.mock.patch.object(tx_lane.sandbox, "services_alive", lambda sb: sb != "b"):
+            a.alive.return_value = True
+            self.assertFalse(pair.alive())
+
+    def test_the_state_is_kept_only_when_the_wallets_are_empty(self):
+        tx_lane, lane, digest_ = self.state_lane([0, tx.nano(tx.DUST)])
+        with digest_, unittest.mock.patch.object(tx_lane.st, "save") as save:
+            lane._keep_state()
+        save.assert_not_called()
+        self.assertEqual(lane.skipped, ["state-save"])
+
+    def test_dust_does_not_stop_the_state_and_saving_reopens_the_wallets(self):
+        tx_lane, lane, digest_ = self.state_lane([tx.nano(tx.DUST) - 1, 0])
+        with digest_, unittest.mock.patch.object(tx_lane.st, "save", return_value="/state") as save:
+            lane._keep_state()
+        self.assertEqual(lane.state, "/state")
+        self.assertEqual(save.call_args.args[1], {"a.password": "pw-a", "b.password": "pw-b"})
+        self.assertEqual(save.call_args.kwargs["family"], tx_lane.LANE)
+        self.assertEqual(len(lane.opened), 2)
+
+    def load_fails(self, fault):
+        tx_lane, lane, _ = self.state_lane([])
+        saved = unittest.mock.Mock(folder="/state", payload="/state/payload")
+        saved.secrets.return_value = {}
+        lane.p.restore_state.side_effect = fault
+        lane.state = saved.folder
+        with unittest.mock.patch.object(tx_lane.st, "retire") as retire:
+            with self.assertRaises(type(fault)):
+                lane._load_state(saved)
+        return lane, retire
+
+    def test_a_state_that_will_not_load_is_moved_aside(self):
+        lane, retire = self.load_fails(ProductFault("state-load", "the wallet does not open"))
+        retire.assert_called_once()
+        self.assertIsNone(lane.state)
+
+    def test_a_harness_fault_while_loading_keeps_the_state(self):
+        lane, retire = self.load_fails(HarnessFault("state-load", "the keyring went"))
+        retire.assert_not_called()
+        self.assertEqual(lane.state, "/state")
+
+    def ended(self, phases):
+        """A lane started from its saved state that ran phases, then a fault: is the state retired?"""
+        tx_lane, lane, _ = self.state_lane([])
+        lane.state, lane.spent, lane.results = "/state", False, {}
+        lane._p_balance = lambda: None
+
+        def walk():
+            for name in phases:
+                with unittest.mock.patch.object(tx_lane.hold, "guard", lambda lane_, name, fn: fn):
+                    lane._phase(name, lambda: None)
+            raise HarnessFault("x", "no row")
+        lane._lane = walk
+        with unittest.mock.patch.object(tx_lane.st, "retire") as retire, self.assertRaises(HarnessFault):
+            lane._main()
+        return retire
+
+    def test_a_fault_before_any_coin_moved_keeps_the_state(self):
+        self.ended(["state-load", "addresses"]).assert_not_called()
+
+    def test_a_fault_after_a_phase_that_may_send_retires_the_state(self):
+        self.ended(["state-load", "addresses", "fund"]).assert_called_once()
+
+    def test_fresh_starts_from_the_phrases(self):
+        tx_lane, lane, _ = self.state_lane([])
+        lane.part = "pairing"
+        with unittest.mock.patch.dict(os.environ, {"REL_TRUST_FRESH": "the state is bad"}), \
+                unittest.mock.patch.object(tx_lane.st, "pick") as pick:
+            self.assertIsNone(lane._saved())
+        pick.assert_not_called()
+
+    def test_retire_moves_it_out_of_reach(self):
+        from core import state as st
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "linux-tx-tor", "26.11.2")
+            os.makedirs(folder)
+            st.retire(folder, log=lambda s: None)
+            self.assertFalse(os.path.exists(folder))
+            self.assertEqual(len(os.listdir(os.path.join(d, "linux-tx-tor", ".trash"))), 1)
 
 
 if __name__ == "__main__":

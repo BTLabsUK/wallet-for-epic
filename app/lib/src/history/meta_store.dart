@@ -16,10 +16,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../name_service/pins.dart' show LinkPaymentRec, ListingPin;
+import '../contact_label.dart';
 import '../log.dart';
 import '../recipient.dart';
 import '../sealed_file.dart';
 import '../wallet_service.dart';
+import 'domain_check_book.dart';
+import 'relay_move_book.dart';
 
 const String metaFileName = 'wfe_meta.json';
 
@@ -126,7 +129,8 @@ void _put(Map<String, Object?> out, String key, Object? value) {
 
 /// A contact as the file keeps it. [address] is the first of its addresses (Epicbox, Tor,
 /// HTTP), as the old core wrote it; a contact with several also writes [epicbox], [http] and
-/// [tor]. A record with none of them reads [address] by its shape.
+/// [tor]. A record with none of them reads [address] by its shape. An epic1 link is never
+/// [address] (older builds would take it for an Epicbox one): it has its own key, `epic1`.
 class ContactRec {
   /// [address] goes into the field of its kind, as for [Contact].
   ContactRec({
@@ -136,7 +140,9 @@ class ContactRec {
     String? epicbox,
     String? http,
     String? tor,
+    this.epic1,
     this.note,
+    this.label,
   }) : epicbox = epicbox ?? _kindOf(address, RecipientKind.epicbox),
        http = http ?? _kindOf(address, RecipientKind.http),
        tor = tor ?? _kindOf(address, RecipientKind.tor);
@@ -158,7 +164,9 @@ class ContactRec {
       epicbox: byKind ? epicbox : (kind == RecipientKind.epicbox ? address : null),
       http: byKind ? http : (kind == RecipientKind.http ? address : null),
       tor: byKind ? tor : (kind == RecipientKind.tor ? address : null),
+      epic1: _optStr(m['epic1'], 'contact epic1 link'),
       note: _optStr(m['note'], 'contact note'),
+      label: ContactLabel.fromStored(m['label']).stored,
     );
   }
 
@@ -167,7 +175,13 @@ class ContactRec {
   String? epicbox;
   String? http;
   String? tor;
+
+  /// An epic1 link, `epic:epic1…?epicbox=…`.
+  String? epic1;
   String? note;
+
+  /// `exchange`, `vendor` or `service`; null for the default (a wallet).
+  String? label;
 
   String get address => epicbox ?? tor ?? http ?? '';
 
@@ -179,7 +193,9 @@ class ContactRec {
       _put(out, 'http', http);
       _put(out, 'tor', tor);
     }
+    _put(out, 'epic1', epic1);
     _put(out, 'note', note);
+    _put(out, 'label', label);
     return out;
   }
 }
@@ -686,13 +702,21 @@ class Meta {
     Map<String, ListingPin>? nameServicePins,
     Map<String, int>? paidRequests,
     Map<String, LinkPaymentRec>? linkPayments,
-  }) : manual = SplayTreeMap.of(manual ?? const {}),
+    Map<String, String>? epic1Payments,
+    Iterable<String>? plainResends,
+    RelayMoveBook? relayMoves,
+    DomainCheckBook? domainChecks,
+  }) : relayMoves = relayMoves ?? RelayMoveBook(),
+       domainChecks = domainChecks ?? DomainCheckBook(),
+       manual = SplayTreeMap.of(manual ?? const {}),
        favourites = SplayTreeSet.of(favourites ?? const []),
        seededContacts = SplayTreeSet.of(seededContacts ?? const []),
        seededAddresses = SplayTreeMap.of(seededAddresses ?? const {}),
        nameServicePins = SplayTreeMap.of(nameServicePins ?? const {}),
        paidRequests = SplayTreeMap.of(paidRequests ?? const {}),
        linkPayments = SplayTreeMap.of(linkPayments ?? const {}),
+       epic1Payments = SplayTreeMap.of(epic1Payments ?? const {}),
+       plainResends = SplayTreeSet.of(plainResends ?? const []),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
        issuedInvoices = SplayTreeMap.of(issuedInvoices ?? const {}),
        notes = SplayTreeMap.of(notes ?? const {}),
@@ -778,7 +802,27 @@ class Meta {
           ),
         );
       }),
+      epic1Payments: map('epic1_payments').map((k, v) => MapEntry(k, _str(v, 'epic1 payment'))),
+      plainResends: [for (final s in (m['plain_resends'] as List? ?? const [])) _str(s, 'plain resend')],
+      relayMoves: _relayMoves(m['relay_moves']),
+      domainChecks: _domainChecks(m['domain_checks']),
     );
+  }
+
+  static RelayMoveBook _relayMoves(Object? json) {
+    try {
+      return RelayMoveBook.fromJson(json);
+    } on FormatException catch (e) {
+      _bad(e.message);
+    }
+  }
+
+  static DomainCheckBook _domainChecks(Object? json) {
+    try {
+      return DomainCheckBook.fromJson(json);
+    } on FormatException catch (e) {
+      _bad(e.message);
+    }
   }
 
   /// Heights as map keys, in numeric order as the old core's `BTreeMap<u64, _>` writes them.
@@ -848,6 +892,23 @@ class Meta {
   /// history file.
   final SplayTreeMap<String, LinkPaymentRec> linkPayments;
 
+  /// epic1 exchanges by slate id: how each went (`Epic1Via.stored`: a link or an in-person
+  /// code), which LEPIC lists as file sends. Written only when not empty, and not part of a
+  /// history file.
+  final SplayTreeMap<String, String> epic1Payments;
+
+  /// Slate ids of sealed payments whose slate was also handed over plain (`PairingApi.plainSlate`):
+  /// those show no Sealed mark. Written only when not empty, and not part of a history file.
+  final SplayTreeSet<String> plainResends;
+
+  /// Contacts' relay moves this wallet made, showed or refused (`relay_moves.dart`), under one
+  /// versioned key. Written only when not empty, and not part of a history file.
+  final RelayMoveBook relayMoves;
+
+  /// The last domain check of each paired contact (`domain_check.dart`), under one versioned
+  /// key. Written only when not empty, and not part of a history file.
+  final DomainCheckBook domainChecks;
+
   /// The block time at [height], when cached and known.
   int? blockTime(BigInt height) {
     final t = blockTimes['$height'];
@@ -898,6 +959,10 @@ class Meta {
     if (linkPayments.isNotEmpty) {
       out['link_payments'] = {for (final e in linkPayments.entries) e.key: e.value.toJson()};
     }
+    if (epic1Payments.isNotEmpty) out['epic1_payments'] = {...epic1Payments};
+    if (plainResends.isNotEmpty) out['plain_resends'] = [...plainResends];
+    if (!relayMoves.isEmpty) out['relay_moves'] = relayMoves.toJson();
+    if (!domainChecks.isEmpty) out['domain_checks'] = domainChecks.toJson();
     return out;
   }
 
@@ -928,6 +993,10 @@ bool mergePlainMeta(Meta into, Meta plain) {
   maps(into.nameServicePins, plain.nameServicePins);
   maps(into.paidRequests, plain.paidRequests);
   maps(into.linkPayments, plain.linkPayments);
+  maps(into.epic1Payments, plain.epic1Payments);
+  into.plainResends.addAll(plain.plainResends);
+  into.relayMoves.addAll(plain.relayMoves);
+  into.domainChecks.addAll(plain.domainChecks);
   into.lastActivity ??= plain.lastActivity;
   into.favourites.addAll(plain.favourites);
   into.seededContacts.addAll(plain.seededContacts);

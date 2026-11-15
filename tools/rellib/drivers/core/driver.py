@@ -10,10 +10,7 @@ expected state shows. When it does not:
   3. the target itself not found: the known-trouble rules (TROUBLE) are tried in order, each
      logged: a known dialog, a scan overlay (waited out or closed), a folded section (expanded),
      the page scrolled, a stale picker (left and opened again by the recipe's `reopen`);
-  4. still not found: recover.pick() asks the model which node it is;
-  5. an unknown screen in the way: recover.advance() asks the model for the control that gets past
-     it (never on a secret screen).
-Every recovery is logged; the model's are listed in proof.json. If none works the step raises
+Every recovery is logged and listed in proof.json. If none works the step raises
 HarnessFault with one line naming what was tried and a screenshot. If the app's process is gone
 while its platform is alive, that is the product's fault (ProductFault): the app quit by itself;
 when the surface itself went away (the display, the session), HarnessGone.
@@ -36,11 +33,11 @@ import os
 import re
 import time
 
-from . import breaks
 from . import freeze
+from . import hold
 from . import record
 from . import targets as tg
-from .faults import HarnessFault, HarnessGone, ProductFault
+from .faults import HarnessFault, HarnessGone, ProductFault, StepReached
 
 SLOW = float(os.environ.get("REL_TRUST_SLOW") or "1")
 
@@ -92,12 +89,14 @@ class Goal:
         return self.name
 
 
-# A scan or sync covering the page (English: the lanes run the apps in English). Waited out, then closed.
-OVERLAY = re.compile(r"^(scanning|syncing|catching up|restoring|checking the chain|updating the wallet)\b", re.I)
+# A scan or sync covering the page. Waited out, then closed.
+# "Scanning from January 2025" and "Scanning starts ..." are lines on the restore page, no overlay.
+OVERLAY_KEYS = ("deskSlotScanning", "scanProgress", "netStatusSyncing", "lvShellStateCatchingUp", "workRestoring",
+                "deskOnbRestoreRestoring", "deskNodeLineKernelsBare")
 OVERLAY_ROLES = ("dialog", "other", "text")
-OVERLAY_CLOSE = ("close", "hide", "run in background", "continue in background")
+OVERLAY_CLOSE_KEYS = ("commonClose", "deskOvHide")
 # A folded section's control, by its first line (or an expandable state the platform reports)
-FOLD_NAMES = ("show more", "more", "more options", "show all", "advanced", "view", "expand", "show details")
+FOLD_KEYS = ("deskTxMore", "deskSetFrameAdvanced", "deskSetRowView", "msgCheckShowDetails")
 
 
 class _Watched:
@@ -117,7 +116,7 @@ class _Watched:
 
         def call(*a, **kw):
             try:
-                return attr(*a, **kw)
+                return hold.call("s%x" % id(self._s), k, attr, a, kw)
             except freeze.Frozen as e:
                 raise self._d._frozen(e.detail, e.evidence) from None
         return call
@@ -127,14 +126,13 @@ class Driver:
     TROUBLE = ("dialog", "overlay", "folded", "scroll", "stale")
 
     def __init__(self, surface, labels, recover, *, out, log, poll=0.4):
-        surface = breaks.wrap(surface)
         self.s = _Watched(self, surface)
         self.labels, self.rec, self.out, self.log, self.poll = labels, recover, out, log, poll
         self.obstacles = []   # [(Target to press when it shows, why)]: tours, toasts, notices a step may meet
         self.shots = 0
         self.step = "start"
         self.trail = []       # the last steps, for the failure line
-        self.hushed = 0       # inside hush(): no shot, no dump, no model (words being typed)
+        self.hushed = 0       # inside hush(): no shot, no dump (words being typed)
         self.by_label = set() # target ids this build matched by label only: it gives them no id
         self.tried = []       # the recoveries tried in the current step, for the failure line and the bundle
         self.not_folds = set()  # names a recipe knows are not folded sections (Settings' own sections)
@@ -143,9 +141,7 @@ class Driver:
         self.last_tree = []   # the newest tree read (a frozen app's screen is judged by it, not read again)
         self.checked = 0      # when alive_check last ran in full (a step's end and a wait loop share it)
         self._unfolded = set()
-        bind = getattr(recover, "bind", None)
-        if bind:
-            bind(self)
+        self.stop_at = (os.environ.get("REL_TRUST_PROBE") or "").strip() or None  # the step a probe ends at
 
     # ---- reading
 
@@ -162,14 +158,8 @@ class Driver:
             return self.last_tree
 
     def find_in(self, target, tree):
-        """By id or label; else the name the AI fallback picked for it earlier in this run, so the
-        step's own check (and later steps) see the recovered control too."""
-        hits = tg.find(target, tree, self.labels)
-        known = getattr(self.rec, "learned", {}).get(target.id) if not hits else None
-        if known:
-            ok = tg.COMPATIBLE.get(target.role, {target.role})
-            hits = [n for n in tree if n.name == known and n.role in ok]
-        return hits
+        """By id or label."""
+        return tg.find(target, tree, self.labels)
 
     def texts(self, target):
         return [p for p in tg.patterns(target, self.labels)]
@@ -183,7 +173,7 @@ class Driver:
     @contextlib.contextmanager
     def hush(self):
         """While a secret is typed or on screen in a shape the guards may miss (the first words of a
-        phrase): no screenshot, no tree dump and no model call, a failure line only."""
+        phrase): no screenshot, no tree dump, a failure line only."""
         self.hushed += 1
         try:
             yield self
@@ -193,7 +183,7 @@ class Driver:
     def shot(self, name, tree=None):
         """A screenshot, never of a secret screen (the phrase or a password shown). [tree]: the screen as
         last read, for an app that cannot be read now (frozen)."""
-        from .recover import secret_screen
+        from .secret import secret_screen
         if self.hushed:
             return None
         try:
@@ -213,13 +203,14 @@ class Driver:
     def dump(self, name, tree):
         """The tree as text next to the shots: a password screen's without the field's value
         (Node.brief), never a phrase screen's."""
-        from .recover import phrase_screen
+        from .secret import phrase_screen
         if self.hushed or phrase_screen(tree):
             return
         with open(os.path.join(self.out, "tree-%03d-%s.txt" % (self.shots, name)), "w") as f:
             f.write("\n".join(n.brief() for n in tree))
 
-    def harness(self, what):
+    def harness(self, what, route=None):
+        """The driver cannot do its step. [route]: how a probe gets back here, kept with the fault."""
         tree = []
         try:
             tree = self.s.tree()
@@ -227,7 +218,9 @@ class Driver:
             pass
         shot = self.shot("fail-" + self.step)
         self.dump("fail-" + self.step, tree)
-        raise self._tag(HarnessFault(self.step, what + " (after: %s)" % " → ".join(self.trail[-4:]), shot))
+        fault = HarnessFault(self.step, what + " (after: %s)" % " → ".join(self.trail[-4:]), shot)
+        fault.route = route
+        raise self._tag(fault)
 
     def _tag(self, fault):
         """The recoveries this step tried go with its fault (the lane's bundle lists them)."""
@@ -290,9 +283,18 @@ class Driver:
 
     def _reached(self):
         self._tick()
-        hook = getattr(self.rec, "reached", None)
-        if hook:
-            hook(self.step)
+        self.reached(self.step)
+
+    def reached(self, step):
+        """Step [step] passed: a probe sent to it ends here."""
+        if step == self.stop_at:
+            self.log("PROBE reached %s" % step)
+            self.shot("probe-" + step)
+            raise StepReached(step)
+
+    def has_control(self, target):
+        """False when this build's strings know none of [target]'s keys: a release from before that control."""
+        return self.labels is None or not target.keys or any(self.labels.text(k) for k in target.keys)
 
     # ---- waiting
 
@@ -319,29 +321,13 @@ class Driver:
             time.sleep(self.poll)
 
     def must(self, expect, timeout=30, *, step=None, goal=None):
-        """wait(), then an AI advance past an unknown screen, then a HarnessFault."""
+        """wait(), then a HarnessFault."""
         if step:
             self._begin(step)
         r = self.wait(expect, timeout)
         if r:
             self._reached()
             return r
-        for _ in range(0 if self.hushed else 3):
-            tree = self.tree()
-            n = self.rec.advance(goal or str(expect), tree, step=self.step)
-            if n is None:
-                # the loop may have scrolled or expanded its way there and answered "done"
-                r = expect.test(self, self.tree())
-                if r:
-                    self._reached()
-                    return r
-                break
-            self.s.press(n)
-            self.tried.append("model advance: %s" % n.brief())
-            r = self.wait(expect, timeout)
-            if r:
-                self._reached()
-                return r
         self.harness("never reached: %s%s" % (expect, self._tried_text()))
 
     def _tried_text(self):
@@ -357,6 +343,7 @@ class Driver:
         if goal.done(self.tree()):
             self.log("SKIP %s: already done" % goal.name)
             record.emit("step.end", step=goal.name, state="skipped")
+            self.reached(goal.name)
             return "skipped"
         goal.do()
         self.step = goal.name
@@ -371,13 +358,15 @@ class Driver:
 
     def overlay(self, tree):
         """A scan or sync overlay covering the page, or None."""
-        return next((n for n in tree if n.role in OVERLAY_ROLES and OVERLAY.match(n.name.strip())), None)
+        rx = re.compile(r"^(%s)\b" % "|".join(tg.regex(self.labels, k).split(r"\ \(")[0].rstrip("…") for k in OVERLAY_KEYS), re.I)
+        return next((n for n in tree if n.role in OVERLAY_ROLES and rx.match(n.name.strip())), None)
 
     def untangle(self, target, timeout=3):
         """The known-trouble rules, in TROUBLE's order, until `target` shows: the node, or None. Each rule
         that acted is logged and kept in `tried`."""
         for rule in self.TROUBLE:
-            did = getattr(self, "_trouble_" + rule)(target)
+            with hold.searching():
+                did = getattr(self, "_trouble_" + rule)(target)
             if not did:
                 continue
             self.tried.append("%s (%s)" % (rule, did))
@@ -407,7 +396,7 @@ class Driver:
         if self.wait(Expect("%s gone" % what, lambda d, tree: not d.overlay(tree)), self.overlay_wait, dismiss=False):
             return "waited out %r" % what
         close = [n for n in self.tree() if n.role in ("button", "link")
-                 and n.name.split("\n")[0].strip().lower() in OVERLAY_CLOSE]
+                 and n.name.split("\n")[0].strip().lower() in {tg.copy(self.labels, k).lower() for k in OVERLAY_CLOSE_KEYS}]
         if close:
             self._act(self.s.press, close[0])
             time.sleep(self.poll)
@@ -416,10 +405,11 @@ class Driver:
 
     def _trouble_folded(self, target):
         pressed = []
+        fold_names = {tg.copy(self.labels, k).lower() for k in FOLD_KEYS}
         for n in self.tree():
             first = n.name.split("\n")[0].strip().lower()
             folded = ("expandable" in n.states and "expanded" not in n.states) or \
-                (n.role in ("button", "row", "other", "link") and first in FOLD_NAMES)
+                (n.role in ("button", "row", "other", "link") and first in fold_names)
             key = (self.step, n.role, first)
             if not folded or first in self.not_folds or key in self._unfolded or "expanded" in n.states:
                 continue
@@ -454,13 +444,6 @@ class Driver:
             did = self._trouble_overlay(target)
             self.tried.append("overlay (%s)" % did)
             self.log("step %s: known trouble overlay: %s" % (self.step, did))
-        if target is not None and breaks.dialog(target.id):
-            names = {"More information", self.labels.text("deskKitInfoLabel")}
-            info = [n for n in self.tree() if n.role == "button" and n.name in names]
-            if info:
-                self.log("BREAK: a dialog the recipe does not know opened before %s" % target)
-                self._act(self.s.press, info[0])
-                time.sleep(1.5)
 
     def _act(self, fn, node, *args):
         """A surface action; its own error (no way to reach the control) becomes this step's harness line."""
@@ -475,7 +458,8 @@ class Driver:
             if hits:
                 self.log("obstacle %s (%s): pressed %s" % (t, why, hits[0].brief()))
                 try:
-                    self.s.press(hits[0])
+                    with hold.searching():
+                        self.s.press(hits[0])
                 except RuntimeError as e:  # the next read shows whether it went
                     self.log("obstacle %s: %s" % (t, e))
                 time.sleep(self.poll)
@@ -485,7 +469,7 @@ class Driver:
     # ---- acting
 
     def locate(self, target, timeout=20):
-        """The node for `target`: by id/label within `timeout`, else the model's pick; HarnessFault when none."""
+        """The node for `target`: by id/label within `timeout`; HarnessFault when none."""
         n = self.wait(shows(target), timeout)
         if n:
             self._note_label(target, n)
@@ -493,27 +477,9 @@ class Driver:
         n = self.untangle(target)
         if n:
             return n
-        for _ in range(0 if self.hushed else 2):
-            tree = self.tree()
-            n = self.rec.pick(target, tree, step=self.step, texts=self.texts(target))
-            if n:
-                self.tried.append("model pick")
-                return n
-            past = self.rec.advance("the screen with %s" % target, tree, step=self.step)  # a dialog in the way
-            if past is None:
-                n = next(iter(self.find_in(target, self.tree())), None)  # the loop may have got there itself
-                if n:
-                    return n
-                break
-            self.tried.append("model advance: %s" % past.brief())
-            self._act(self.s.press, past)
-            n = self.wait(shows(target), 10)
-            if n:
-                return n
-        if not self.hushed:
-            self.tried.append("model pick")
-        self.harness("%s not on screen (looked for %s %s%s)" % (target, target.role, self.texts(target) or "no text",
-                                                                self._tried_text()))
+        by_id = self.labels is not None and self.labels.ids_only
+        self.harness("%s not on screen (looked for %s%s)" % (target, "the id" if by_id else "%s %s" % (target.role, self.texts(target) or "no text"),
+                                                             self._tried_text()))
 
     def _note_label(self, target, node):
         """A target found by its label: once per lane into by-label.txt, so a build whose ids do not
@@ -572,6 +538,7 @@ class Driver:
         node = self.locate(target, timeout)
         if ("checked" in node.states) == on:
             self.log("SKIP %s: already %s" % (step, "on" if on else "off"))
+            self.reached(step)
             return node
         self._act(self.s.press, node)
         r = self.wait(Expect("%s %s" % (target, "on" if on else "off"),

@@ -1,20 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../connection_grace.dart' show connectionGraceProvider;
+import '../../../contact_epic1.dart';
+import '../../../contact_label.dart';
+import '../../../history/domain_check_book.dart' show DomainStatus;
 import '../../../name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import '../../../trust/policy.dart' show statedAutomated;
 import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
-import '../../../recipient.dart' show RecipientKind, parseRecipient;
+import '../../../recipient.dart' show RecipientKind, epic1AddressOnly, parseRecipient;
+import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../app/shell.dart' show deskRouteShown;
 import '../../app/tour.dart';
 import '../../../l10n.dart' show AppLocalizations, localDayMonth;
 import '../../widgets/kit.dart';
-import '../../../models.dart' show KeysChoice, PairRequest, PairingEndReason, PairingRecord, PairingState, SealMode, contactKinds, pairingVouchesFor;
-import '../../../pairing_text.dart' show pairingEndedRowText, peerLabel;
+import '../scan/desk_scan.dart';
+import '../scan/desk_scan_text.dart';
+import '../../../models.dart' show KeysChoice, PairRequest, PairingEndReason, PairingRecord, PairingState, RelayMoveState, SealMode, contactKinds, keyCheckOpenFor, pairingVouchesFor;
+import '../../../relay_moves.dart' show relayLabelOf;
+import '../../../pairing_text.dart' show pairingEndedRowText, pairingEndedText, peerLabel;
 import '../../../ui/method_names.dart' show recipientMethodWord;
 import '../../../ui/pairing/pairing_parts.dart' show NoPaymentsBadge, NoPaymentsMark, PairPendingBadge, TrustBadge;
 import '../../data/name_service_state.dart' show deskNameServices;
@@ -22,6 +32,9 @@ import '../../data/pairing_state.dart';
 import '../pairing/name_service_dialogs.dart' show DeskNameServiceBlock;
 import '../pairing/add_to_contacts_button.dart' show DeskAddToContactsButton;
 import '../pairing/pair_screens.dart';
+import '../pairing/relay_move_dialog.dart' show deskAcceptRelayMove, deskRefuseRelayMove;
+import '../transfer/contact_picker.dart' show contactClassicOnly;
+import 'contact_label_menu.dart';
 import 'contact_trust_line.dart';
 import 'contacts_transfer.dart';
 import 'tx_display.dart';
@@ -130,7 +143,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         padding: EdgeInsets.zero,
         head: Padding(
           padding: EdgeInsetsDirectional.only(end: Sp.x3),
-          child: ESearch(controller: _query, enabled: false, hint: l.deskConSearchHint, label: l.deskConSearchLabel, clearLabel: l.deskConClearSearch),
+          child: ESearch(semanticsId: TrustIds.pairContactsSearch, controller: _query, enabled: false, hint: l.deskConSearchHint, label: l.deskConSearchLabel, clearLabel: l.deskConClearSearch),
         ),
         child: Semantics(
           liveRegion: true,
@@ -166,7 +179,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       return EPage(
         title: l.deskConTitle,
         width: EPageWidth.full,
-        actions: [EButton(label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: null), const ContactsMoreButton()],
+        actions: [EButton(semanticsId: TrustIds.contactsAdd, label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: null), const ContactsMoreButton()],
         child: split
             ? PanelRow(
                 sideFirst: true,
@@ -229,6 +242,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             },
           },
           child: ESearch(
+            semanticsId: TrustIds.pairContactsSearch,
             controller: _query,
             hint: l.deskConSearchHint,
             label: l.deskConSearchLabel,
@@ -319,6 +333,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           if ((ref.watch(deskPairRequestsProvider).value ?? const <PairRequest>[]).isNotEmpty)
             EButton.ghost(
               key: deskContactsRequestsKey,
+              semanticsId: TrustIds.pairRequestsRow,
               label: l.pairRequestsRow((ref.watch(deskPairRequestsProvider).value ?? const <PairRequest>[]).length),
               icon: EIcons.trusted,
               onPressed: () => showDeskPairRequests(context, ref),
@@ -327,8 +342,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         ],
         // Already on the new contact form: nothing more to add from here.
         compactBar
-            ? EIconButton(icon: EIcons.userPlus, label: l.deskConAdd, onPressed: _adding ? null : _add)
-            : EButton(label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: _adding ? null : _add),
+            ? EIconButton(semanticsId: TrustIds.contactsAdd, icon: EIcons.userPlus, label: l.deskConAdd, onPressed: _adding ? null : _add)
+            : EButton(semanticsId: TrustIds.contactsAdd, label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: _adding ? null : _add),
         const ContactsMoreButton(),
       ],
       child: split
@@ -426,7 +441,7 @@ class _Empty extends ConsumerWidget {
             spacing: Sp.x2,
             runSpacing: Sp.x2,
             children: [
-              EButton.primary(label: l.deskConAdd, icon: EIcons.userPlus, onPressed: onAdd),
+              EButton.primary(semanticsId: TrustIds.contactsAdd, label: l.deskConAdd, icon: EIcons.userPlus, onPressed: onAdd),
               EButton.ghost(label: l.deskConSendToAddress, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.send)),
             ],
           ),
@@ -438,15 +453,19 @@ class _Empty extends ConsumerWidget {
 
 /// The contact's picture (the mock draws a placeholder), else its initials.
 class _Pic extends StatelessWidget {
-  const _Pic({required this.name, required this.picture, required this.size});
+  const _Pic({required this.name, required this.picture, required this.size, this.label, this.onLabelTap});
 
   final String name;
   final bool picture;
   final double size;
 
+  /// Null where the avatar is no stored contact's yet (the add form): no mark.
+  final ContactLabel? label;
+  final VoidCallback? onLabelTap;
+
   @override
   Widget build(BuildContext context) {
-    if (!DeskFeatures.contactPictures || !picture) return EAvatar(name, size: size);
+    if (!DeskFeatures.contactPictures || !picture) return EAvatar(name, size: size, label: label, onLabelTap: onLabelTap);
     final c = context.dc;
     return ExcludeSemantics(
       child: Container(
@@ -608,7 +627,7 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final x = widget.contact;
-    return Semantics(
+    return TrustId(TrustIds.pairContactRow, child: Semantics(
       button: true,
       selected: widget.selected,
       label: x.name,
@@ -624,13 +643,13 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
             decoration: BoxDecoration(color: widget.selected ? c.s3 : (_hover ? c.hover : null), borderRadius: BorderRadius.circular(Rad.sm)),
             child: Row(
               children: [
-                _Pic(name: x.name, picture: x.hasPicture, size: 40.u),
+                _Pic(name: x.name, picture: x.hasPicture, size: 40.u, label: x.label.listMark),
                 SizedBox(width: 14.u),
                 Expanded(
                   child: EAddressLines(
                     full: true,
                     name: x.name,
-                    address: x.address,
+                    address: x.address.isEmpty ? (x.epic1 ?? '') : x.address,
                     addresses: x.addresses,
                     note: x.note,
                     nameTrailing: Row(
@@ -660,7 +679,7 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -691,6 +710,8 @@ class _ContactDetail extends ConsumerWidget {
     final last = mine.isEmpty ? x.lastUsed : mine.first.created;
     final pairing = pairs ? ref.watch(deskContactPairingProvider(x.id)) : null;
     final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: pairing?.id, address: x.epicbox);
+    // epic1 mode: a contact whose pairing takes no epic1 payments is paid in classic mode only.
+    final classicOnly = contactClassicOnly(ref, x);
     // The service's entry, when the user took a name from it: shown beside the header badges.
     final service = pairing == null ? null : ref.watch(deskNameServices.nameServiceOfPairing(pairing.id));
     // The addresses card: last for a contact that takes no payments, else above Pairing.
@@ -744,13 +765,24 @@ class _ContactDetail extends ConsumerWidget {
       children: [
         Row(
           children: [
-            _Pic(name: x.name, picture: x.hasPicture, size: 56.u),
+            ContactLabelMenu(
+              current: x.label,
+              onPicked: (picked) {
+                if (picked == x.label) return;
+                // The contact as it stands: every other field is kept.
+                ref.read(deskProvider.notifier).saveContact(x.copyWith(label: picked)).then<void>((_) {}, onError: (Object e) {
+                  if (context.mounted) showEToast(context, deskErrorText(e, l), tone: ETone.risk);
+                });
+              },
+              builder: (context, open) => _Pic(name: x.name, picture: x.hasPicture, size: 56.u, label: x.label, onLabelTap: open),
+            ),
             SizedBox(width: Sp.x4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(header: true, child: Text(x.name, style: ts.h2)),
+                  if (classicOnly) Text(l.deskE1ClassicOnly, key: const ValueKey('e1-contact-classic-only'), style: ts.small.copyWith(color: c.dim)),
                   SizedBox(height: Sp.x1),
                   Wrap(
                     spacing: Sp.x2,
@@ -759,6 +791,22 @@ class _ContactDetail extends ConsumerWidget {
                     children: [
                       if (pairing != null && pairingVouchesFor(pairing, x.epicbox)) TrustBadge(pairing),
                       if (noPayments) const NoPaymentsBadge(),
+                      // Only a proven domain is shown here; claimed or refused is in the pairing's details.
+                      if (pairing != null && pairingVouchesFor(pairing, x.epicbox) && pairing.domainStatus == DomainStatus.proven)
+                        if (pairing.peerDomain case final domain?)
+                          Semantics(
+                            key: deskContactHeaderDomainKey,
+                            label: '$domain, ${l.contactDomainVerified}',
+                            excludeSemantics: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(EIcons.web, size: 14.u, color: c.dim),
+                                SizedBox(width: Sp.x1),
+                                Text(domain, style: ts.small),
+                              ],
+                            ),
+                          ),
                       if (service case final e? when e.joined && e.joinedAt != null)
                         Text(
                           l.nsJoined(e.payAsArg, x.name, MaterialLocalizations.of(context).formatMediumDate(e.joinedAt!.toLocal())),
@@ -820,7 +868,19 @@ class _ContactDetail extends ConsumerWidget {
             children: [
               // A contact with no address is paid through its pairing, while it can take one.
               // The primary of a row of peers: soft gold, not a filled block (Pairing UX plan 4.2).
-              if (!noPayments)
+              if (!noPayments && classicOnly)
+                ETip(
+                  l.deskE1ClassicTip,
+                  child: EButton(
+                    key: const ValueKey('contact-send'),
+                    kind: EBtnKind.primarySoft,
+                    label: l.deskConSend,
+                    icon: EIcons.send,
+                    size: EBtnSize.sm,
+                    onPressed: null,
+                  ),
+                )
+              else if (!noPayments)
               EButton(
                 key: const ValueKey('contact-send'),
                 kind: EBtnKind.primarySoft,
@@ -949,6 +1009,13 @@ class _AddrField {
   final FocusNode focus = FocusNode();
   RecipientKind? clash;
 
+  /// LEPIC's verdict on an epic1 text, and the text it was for.
+  String? epic1Text;
+  Epic1Check? epic1;
+
+  /// [epic1] when it is for [text], else null (not checked yet).
+  Epic1Check? epic1For(String text) => epic1Text == text ? epic1 : null;
+
   void dispose() {
     text.dispose();
     focus.dispose();
@@ -984,6 +1051,10 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
     _nameFocus.addListener(() {
       if (!_nameFocus.hasFocus && _name.text.trim().isNotEmpty) setState(() => _touched.add('name'));
     });
+    // A saved epic1 link shows its kind on opening, as a typed one does.
+    for (final f in _fields) {
+      _checkEpic1(f);
+    }
   }
 
   @override
@@ -1003,6 +1074,9 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   RecipientKind? _kindOf(_AddrField f) {
     final a = f.text.text.trim();
     if (a.isEmpty) return null;
+    if (parseRecipient(a).kind == RecipientKind.epic1) {
+      return f.epic1For(a) == Epic1Check.link ? RecipientKind.epic1 : null;
+    }
     final p = parseAddress(a, ref.read(deskApiProvider));
     final allowed = switch (p.kind) {
       AddressKind.tor => DeskFeatures.tor,
@@ -1017,8 +1091,16 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   String? _errorOf(_AddrField f) {
     final l = context.l10n;
     if (f.clash != null) return l.addrDuplicateType(_name.text.trim().isEmpty ? l.contactTitle : _name.text.trim(), recipientMethodWord(l, f.clash!));
-    if (f.text.text.trim().isEmpty) return null;
+    final text = f.text.text.trim();
+    if (text.isEmpty) return null;
     if (_kindOf(f) != null) return null;
+    final invalid = DeskFeatures.tor ? l.deskConErrAddressInvalid : l.contactsAddressInvalidAnyNoTor;
+    if (parseRecipient(text).kind == RecipientKind.epic1) {
+      // LEPIC's verdict once it is in; until then the shape's.
+      final verdict = f.epic1For(text);
+      if (verdict != null) return epic1CheckText(l, verdict, invalid: invalid);
+      return epic1AddressOnly(text) ? l.epic1AddressAlone : null;
+    }
     // The build without Tor takes no new onion address.
     if (!DeskFeatures.tor) return addressKindOf(f.text.text.trim()) == AddressKind.tor ? l.sendTorNotInVersion : l.contactsAddressInvalidAnyNoTor;
     return l.deskConErrAddressInvalid;
@@ -1041,6 +1123,27 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
       extra.disposeLater();
     }
     setState(() {});
+    _checkEpic1(f);
+  }
+
+  /// Has LEPIC read [f]'s epic1 text, once per text; then [_changed] again, so the kind,
+  /// the free field and the line under it follow its verdict.
+  Future<void> _checkEpic1(_AddrField f) async {
+    final text = f.text.text.trim();
+    if (parseRecipient(text).kind != RecipientKind.epic1 || f.epic1For(text) != null) return;
+    final verdict = await checkEpic1(ref.read(deskApiProvider).epic1, text);
+    if (!mounted || f.text.text.trim() != text || !_fields.contains(f)) return;
+    f.epic1Text = text;
+    f.epic1 = verdict;
+    _changed(f);
+  }
+
+  Future<void> _scan(_AddrField f) async {
+    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrHint);
+    final t = r?.scanText;
+    if (t == null || t.isEmpty || !mounted) return;
+    f.text.text = t;
+    _changed(f);
   }
 
   void _remove(_AddrField f) {
@@ -1069,11 +1172,16 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   Future<void> _save() async {
     setState(() => _tried = true);
     if (_nameError != null) return _nameFocus.requestFocus();
+    await Future.wait([for (final f in _fields) _checkEpic1(f)]);
+    if (!mounted) return;
     final filled = [for (final f in _fields) if (f.text.text.trim().isNotEmpty) f];
     if ((filled.isEmpty && !_addressOptional) || filled.any((f) => _errorOf(f) != null)) return;
     String? of(RecipientKind kind) {
       for (final f in filled) {
-        if (_kindOf(f) == kind) return parseAddress(f.text.text, ref.read(deskApiProvider)).canonical;
+        if (_kindOf(f) != kind) continue;
+        // An epic1 link is stored as typed, whitespace dropped.
+        if (kind == RecipientKind.epic1) return parseRecipient(f.text.text).address;
+        return parseAddress(f.text.text, ref.read(deskApiProvider)).canonical;
       }
       return null;
     }
@@ -1094,7 +1202,9 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
               epicbox: of(RecipientKind.epicbox),
               http: of(RecipientKind.http),
               tor: of(RecipientKind.tor),
+              epic1: of(RecipientKind.epic1),
               note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+              label: widget.contact?.label ?? ContactLabel.wallet,
               favourite: widget.contact?.favourite ?? false,
               lastUsed: widget.contact?.lastUsed,
               hasPicture: _picture,
@@ -1204,7 +1314,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
           runSpacing: Sp.x2,
           children: [
             EButton(label: l.commonCancel, tabStop: false, onPressed: () => widget.onDone(null)),
-            EButton.primary(label: l.deskConSave, icon: EIcons.check, busy: _saving, onPressed: _fields.any((f) => f.clash != null) ? null : _save),
+            EButton.primary(semanticsId: TrustIds.pairSavedSave, label: l.deskConSave, icon: EIcons.check, busy: _saving, onPressed: _fields.any((f) => f.clash != null) ? null : _save),
           ],
         ),
       ],
@@ -1216,16 +1326,19 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   Widget _addressField(AppLocalizations l, DeskColors c, _AddrField f, List<RecipientKind> free, bool missing) {
     final kind = _kindOf(f);
     final empty = f.text.text.trim().isEmpty;
-    final error = missing ? l.deskConErrAddressEmpty : (_tried || !f.focus.hasFocus ? _errorOf(f) : (f.clash != null ? _errorOf(f) : null));
-    // An empty field is labelled by the kind it takes first ("Epicbox address", as Edit contact
-    // labels a typed one); a further one's hint says it may stay empty, the first has none.
-    final shownKind = kind ?? (empty && free.isNotEmpty ? free.first : null);
-    final hint = empty && _fields.length > 1 && free.isNotEmpty ? l.addrDesktopThird(recipientMethodWord(l, free.first)) : null;
+    // LEPIC's line on an epic1 text shows as soon as it is in: a pasted address alone says so.
+    final epic1Said = f.epic1For(f.text.text.trim()) != null;
+    final error = missing
+        ? l.deskConErrAddressEmpty
+        : (_tried || !f.focus.hasFocus || epic1Said ? _errorOf(f) : (f.clash != null ? _errorOf(f) : null));
+    // Any kind fits a field, so it is labelled Address and its badge names the kind it holds; a
+    // further one's hint says it may stay empty, the first has none.
+    final hint = empty && _fields.length > 1 && free.isNotEmpty ? l.addrPasteAnother : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         EField(
-          label: shownKind == null ? l.addrField : l.addrFieldTyped(recipientMethodWord(l, shownKind)),
+          label: l.addrField,
           error: error,
           child: EInput(
             controller: f.text,
@@ -1235,7 +1348,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
             invalid: error != null,
             onChanged: (_) => _changed(f),
             trailing: kind == null
-                ? null
+                ? (empty ? DeskScanButton(onScan: () => _scan(f), size: EBtnSize.inline) : null)
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1245,6 +1358,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
                   ),
           ),
         ),
+        if (kind == null && empty) const DeskNoCameraLine(),
         if (f.clash != null) ...[
           SizedBox(height: Sp.x2),
           Wrap(
@@ -1300,6 +1414,14 @@ class DeskPairingBlock extends ConsumerStatefulWidget {
 class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // A claimed domain is checked when it is due; the lists read again if the status moved.
+    final p = widget.pairing;
+    if (p?.peerDomain != null) unawaited(ref.read(deskPairingApiProvider).checkDomain(p!.id));
+  }
+
   Future<void> _run(Future<void> Function() call) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -1335,7 +1457,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
               title: expired ? l.pairNoAnswerFrom(x.name) : l.pairWaitingFor(x.name),
               text: q.state == PairingState.pendingInvite ? l.pairRequestSent(localDayMonth(l, q.createdAt)) : l.pairPairingWith(x.name),
               control: expired
-                  ? EButton(key: deskContactPairAgainKey, label: l.pairAgain, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x))
+                  ? EButton(key: deskContactPairAgainKey, semanticsId: TrustIds.pairContactPair, label: l.pairAgain, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x))
                   : EButton(key: deskContactShowInviteKey, label: l.pairShowMyCode, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
             ),
           ],
@@ -1379,7 +1501,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
           key: deskContactEndedKey,
           gap: false,
           rows: [
-            ESetRow(title: l.pairEndedShort, text: pairingEndedRowText(l, p.endedReason ?? PairingEndReason.neverFinished)),
+            ESetRow(title: l.pairEndedShort, text: pairingEndedText(l, p.endedReason ?? PairingEndReason.neverFinished, name)),
             for (final t in held)
               ESetRow(
                 key: deskContactHeldSendKey,
@@ -1399,9 +1521,10 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
           spacing: Sp.x2,
           runSpacing: Sp.x2,
           children: [
-            EButton(key: deskContactPairAgainKey, label: l.pairAgain, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
+            EButton(key: deskContactPairAgainKey, semanticsId: TrustIds.pairContactPair, label: l.pairAgain, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
             EButton(
               key: deskContactRemovePairingKey,
+              semanticsId: TrustIds.pairContactRemove,
               label: l.contactRemovePairing,
               kind: EBtnKind.danger,
               size: EBtnSize.sm,
@@ -1421,6 +1544,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
     final waiting = p.state == PairingState.waiting;
     final paused = ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff;
     final locked = _busy || paused || changed || waiting;
+    final keyCheckOpen = keyCheckOpenFor(ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[], p);
     final back = ref.watch(deskKeysBackProvider).contains(p.id);
     final provesOther = p.paymentsAddress != null && x.epicbox != null && !pairingVouchesFor(p, x.epicbox);
     // A pairing made before addresses were proven: nothing confirms the contact's address.
@@ -1430,12 +1554,40 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
         ? l.contactKeysChangedStatus
         : waiting
             ? l.pairAnsweredNotHeard
-            : (verified && p.peerVerifiedAt != null)
-                ? l.pairConfirmedToo(name)
-                : l.pairNotChecked(name);
+            : statedAutomated(p.peerProfile)
+                ? l.pairIsService
+                : (verified && p.peerVerifiedAt != null)
+                    ? l.pairConfirmedToo(name)
+                    : l.pairNotChecked(name);
+    // A relay move (`relay_moves.dart`): asked and open as a notice; refused, not followed or
+    // made in the last 30 days as a quiet line on the relay row.
+    final asked = p.requestedRelay;
+    final moveShown = asked == null ? null : relayLabelOf(asked);
+    final moveOpen = asked != null && !paused && (p.relayMove == RelayMoveState.ask || p.relayMove == RelayMoveState.open);
+    final moveLine = paused
+        ? null
+        : switch (p.relayMove) {
+            RelayMoveState.refused when moveShown != null => l.contactMoveRefused(moveShown),
+            RelayMoveState.notPublic when moveShown != null => l.contactMoveNotPublic(moveShown),
+            _ => p.movedAt == null ? null : l.contactMovedOn(localDayMonth(l, p.movedAt!)),
+          };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (moveOpen) ...[
+          ENotice(
+            key: deskContactMoveAskedKey,
+            title: l.contactMoveAsked(moveShown!),
+            text: l.relayMoveBody(name, moveShown),
+            tone: ETone.info,
+            icon: EIcons.epicbox,
+            actions: [
+              EButton.primary(key: deskContactMoveAcceptKey, label: l.relayMoveAccept, size: EBtnSize.sm, onPressed: _busy ? null : () => _run(() => deskAcceptRelayMove(ref, p, asked))),
+              EButton(key: deskContactMoveRefuseKey, label: l.relayMoveRefuse, size: EBtnSize.sm, onPressed: _busy ? null : () => _run(() => deskRefuseRelayMove(ref, p, asked))),
+            ],
+          ),
+          SizedBox(height: Sp.x4),
+        ],
         if (changed) ...[
           ENotice(
             title: l.contactKeysChangedTitle(name),
@@ -1443,7 +1595,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             tone: ETone.warn,
             actionsBelow: true,
             actions: [
-              EButton.primary(label: l.pairCheckWords, size: EBtnSize.sm, onPressed: () => showDeskCheckWords(context, ref, p.id, recheck: true)),
+              EButton.primary(semanticsId: TrustIds.pairContactCheck, label: l.pairCheckWords, size: EBtnSize.sm, onPressed: () => showDeskCheckWords(context, ref, p.id, recheck: true)),
               EButton(label: l.contactKeepOldKeys, size: EBtnSize.sm, onPressed: () => _run(() => deskPairingCall(ref, (api) => api.resolveKeysChanged(p.id, KeysChoice.keepOld)))),
               EButton(label: l.contactUseNewKeys, size: EBtnSize.sm, onPressed: () => _run(() => deskPairingCall(ref, (api) => api.resolveKeysChanged(p.id, KeysChoice.useNew)))),
             ],
@@ -1470,7 +1622,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             title: l.trustNotAnswering,
             text: l.contactNotAnsweringBody,
             tone: ETone.warn,
-            actions: [EButton.primary(key: deskContactPairAgainKey, label: l.pairAgain, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x))],
+            actions: [EButton.primary(key: deskContactPairAgainKey, semanticsId: TrustIds.pairContactPair, label: l.pairAgain, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x))],
           ),
           SizedBox(height: Sp.x4),
         ],
@@ -1488,7 +1640,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
                 size: EBtnSize.sm,
                 onPressed: () => _run(() async {
                   await ref.read(deskProvider.notifier).saveContact(
-                    Contact(id: x.id, name: x.name, epicbox: p.paymentsAddress, http: x.http, tor: x.tor, note: x.note, favourite: x.favourite, lastUsed: x.lastUsed, hasPicture: x.hasPicture),
+                    Contact(id: x.id, name: x.name, epicbox: p.paymentsAddress, http: x.http, tor: x.tor, epic1: x.epic1, note: x.note, label: x.label, favourite: x.favourite, lastUsed: x.lastUsed, hasPicture: x.hasPicture),
                   );
                 }),
               ),
@@ -1514,7 +1666,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
               title: statusTitle,
               text: verified && p.verifiedAt != null ? metaLine([l.contactWordsChecked(localDayMonth(l, p.verifiedAt!)), statusLine]) : statusLine,
               control: !changed && p.sas.isNotEmpty && (waiting || p.state == PairingState.paired)
-                  ? EButton(key: deskContactCheckKey, label: l.pairCheckWords, size: EBtnSize.sm, onPressed: () => showDeskCheckWords(context, ref, p.id, recheck: !waiting))
+                  ? EButton(key: deskContactCheckKey, semanticsId: TrustIds.pairContactCheck, label: l.pairCheckWords, size: EBtnSize.sm, onPressed: () => showDeskCheckWords(context, ref, p.id, recheck: !waiting))
                   : null,
             ),
             // A contact that takes no payments has nothing to seal or invoice.
@@ -1522,22 +1674,23 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             ESetRow(
               title: l.contactSealPayments,
               text: changed ? l.contactPausedUntilChecked : (waiting ? l.pairWaitingFor(name) : null),
-              hint: l.contactSealInfo(name),
+              hint: l.contactSealTip(name),
               control: ESwitch(
                 value: !changed && !waiting && p.seal != SealMode.off,
                 semanticLabel: l.contactSealPayments,
                 onChanged: locked ? null : (v) => _run(() => deskPairingCall(ref, (api) => api.setSeal(p.id, v))),
               ),
             ),
-            if (!noPayments && ref.watch(deskInvoicesOnProvider))
+            if (!noPayments)
               ESetRow(
                 title: l.contactAllowInvoices,
-                text: changed ? l.contactPausedUntilChecked : (verified ? null : l.contactCheckWordsFirst),
+                text: changed ? l.contactPausedUntilChecked : (keyCheckOpen ? l.contactAllowFinishCheck : (verified ? null : l.contactCheckWordsFirst)),
                 hint: l.contactAllowInfoDesktop(name),
                 control: ESwitch(
+                  semanticsId: TrustIds.pairCheckAllow,
                   value: verified && p.allowInvoices,
                   semanticLabel: l.contactAllowInvoices,
-                  onChanged: locked || !verified
+                  onChanged: locked || !verified || keyCheckOpen
                       ? null
                       : (v) => _run(() async {
                           final declined = await deskPairingCall(ref, (api) => api.setAllowInvoices(p.id, v));
@@ -1547,13 +1700,31 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
                         }),
                 ),
               ),
-            ESetRow(title: paused ? l.contactPausedEpicboxOff : l.contactDeliveredVia(p.homeRelay)),
+            ESetRow(
+              key: deskContactRelayKey,
+              title: paused ? l.contactPausedEpicboxOff : l.contactDeliveredVia(p.homeRelay),
+              text: moveLine,
+              control: !paused && asked != null && p.relayMove == RelayMoveState.refused
+                  ? EButton(key: deskContactMoveAcceptKey, label: l.relayMoveAccept, size: EBtnSize.sm, onPressed: _busy ? null : () => _run(() => deskAcceptRelayMove(ref, p, asked)))
+                  : null,
+            ),
+            if (p.peerDomain != null)
+              ESetRow(
+                key: deskContactDomainKey,
+                title: '${l.contactDomain}: ${p.peerDomain}',
+                text: switch (p.domainStatus) {
+                  DomainStatus.proven => l.contactDomainVerified,
+                  DomainStatus.refused => l.contactDomainRefused,
+                  _ => l.contactDomainNotVerified,
+                },
+              ),
             if (unproven)
               ESetRow(
                 key: deskContactUnprovenKey,
                 title: l.pairAddressNotConfirmed,
                 control: EButton(
                   key: deskContactPairAgainUnprovenKey,
+                  semanticsId: TrustIds.pairContactPair,
                   label: l.pairAgain,
                   icon: EIcons.trusted,
                   size: EBtnSize.sm,
@@ -1568,10 +1739,11 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
           runSpacing: Sp.x2,
           children: [
             if (verified && p.caps.paysInvoices && ref.watch(deskInvoicesShownProvider))
-              EButton(label: l.deskInvIssueAction, icon: EIcons.request, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.invoiceIssue, p.id)),
+              EButton(semanticsId: TrustIds.invContactIssue, label: l.deskInvIssueAction, icon: EIcons.request, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.invoiceIssue, p.id)),
             if (waiting) EButton(key: deskContactShowInviteKey, label: l.pairShowMyCode, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
             EButton(
               key: deskContactRemovePairingKey,
+              semanticsId: TrustIds.pairContactRemove,
               label: l.contactRemovePairing,
               kind: EBtnKind.danger,
               size: EBtnSize.sm,
@@ -1602,6 +1774,14 @@ const Key deskContactUnprovenKey = ValueKey('desk-contact-unproven');
 const Key deskContactPairAgainUnprovenKey = ValueKey('desk-contact-pair-again-unproven');
 const Key deskContactUpdateAddressKey = ValueKey('desk-contact-update-address');
 const Key deskContactDetachKey = ValueKey('desk-contact-detach');
+const Key deskContactMoveAskedKey = ValueKey('desk-contact-move-asked');
+const Key deskContactMoveAcceptKey = ValueKey('desk-contact-move-accept');
+const Key deskContactMoveRefuseKey = ValueKey('desk-contact-move-refuse');
+const Key deskContactRelayKey = ValueKey('desk-contact-relay');
+const Key deskContactDomainKey = ValueKey('desk-contact-domain');
+
+/// A proven domain under the contact's name.
+const Key deskContactHeaderDomainKey = ValueKey('desk-contact-header-domain');
 
 /// The Contacts header's Pair (secondary, glyph and label), and its key.
 const Key deskContactsPairKey = ValueKey('desk-contacts-pair');
@@ -1659,7 +1839,7 @@ class _ContactMoreMenu extends StatelessWidget {
               backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.s3 : null),
             ),
             leadingIcon: Icon(icon, size: Ctl.iconSm, color: risk ? c.risk : c.dim),
-            child: Text(label, style: risk ? ts.body.copyWith(color: c.risk) : ts.body),
+            child: TrustId(key == deskPairingRemoveKey ? TrustIds.pairContactRemove : null, child: Text(label, style: risk ? ts.body.copyWith(color: c.risk) : ts.body)),
           ),
       ],
       builder: (context, controller, _) => CallbackShortcuts(
@@ -1675,8 +1855,6 @@ class _ContactMoreMenu extends StatelessWidget {
     );
   }
 }
-const Key deskPairHintKey = ValueKey('desk-pair-hint');
-const Key deskPairLearnKey = ValueKey('desk-pair-learn');
 
 /// Pair in the Contacts header.
 class DeskContactsPairButton extends ConsumerWidget {
@@ -1685,6 +1863,6 @@ class DeskContactsPairButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    return EButton(key: deskContactsPairKey, label: l.pairTitle, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pair));
+    return EButton(key: deskContactsPairKey, semanticsId: TrustIds.pairContactsPair, label: l.pairTitle, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.pair));
   }
 }

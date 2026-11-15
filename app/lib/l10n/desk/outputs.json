@@ -689,8 +689,8 @@
   "@deskOutWhatOne": {
     "description": "Bold part of the 'nothing to consolidate' text."
   },
-  "deskOutDefaultsMoved": "The strategy and Split change for sends are set in Settings › Payments.",
-  "deskOutDefaultsOpen": "Open Payments",
+  "deskOutDefaultsMoved": "The strategy and Split change for sends are set in Settings › Transactions.",
+  "deskOutDefaultsOpen": "Open Transactions",
   "@deskOutDefaultsMoved": {
     "description": "One line on Outputs, under the management cards, shown while Advanced › Send options is on: where the defaults for sends went."
   },
@@ -700,9 +700,5 @@
   "deskOutNoteWaitingRecipient": "waiting for the recipient",
   "@deskOutNoteWaitingRecipient": {
     "description": "Small grey note after the status 'Waiting for the response' on an output of a send. Lower case."
-  },
-  "deskOutFilterWaiting": "Waiting",
-  "@deskOutFilterWaiting": {
-    "description": "Outputs filter: outputs awaiting finalization, which are in no balance figure and not in All."
   }
 }

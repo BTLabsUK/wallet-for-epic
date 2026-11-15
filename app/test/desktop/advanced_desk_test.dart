@@ -13,7 +13,6 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/net_mode_view.dart' show deskOfflinePeersProvider;
 import 'package:epic_wallet/src/desktop/screens/invoices/invoices_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
-import 'package:epic_wallet/src/desktop/screens/wallet/overview_screen.dart';
 import 'package:epic_wallet/src/desktop/data/files.dart' show DeskFiles, PickedSlate, deskFilesProvider;
 import 'package:epic_wallet/src/desktop/data/history_files.dart' show MockDeskHistoryFiles, deskHistoryFilesProvider;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_advanced.dart' show advModeConfirmKey;
@@ -167,7 +166,7 @@ void main() {
       await _settle(tester);
       expect(find.text(_l.lastKnownCaption), findsWidgets);
       expect(find.byKey(const ValueKey('overview-offline')), findsOneWidget);
-      expect(find.text(_l.deskOvAvailable), findsOneWidget, reason: 'the last known balance stays');
+      expect(find.text(_l.deskOvBalance), findsOneWidget, reason: 'the last known balance stays');
     });
 
     testWidgets('Tor only without Tor: Node and Epicbox read Waiting for Tor', (tester) async {
@@ -287,7 +286,12 @@ void main() {
       expect(find.byKey(tourKey('receive-files')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-files-offline-node')), findsOneWidget);
       expect(find.text(_l.netOfflineNodeHint), findsOneWidget);
-      for (final button in tester.widgetList<EButton>(find.descendant(of: find.byKey(tourKey('receive-files')), matching: find.byType(EButton)))) {
+      // Scan QR follows the camera (none in a test), not the network mode.
+      final scan = find.descendant(of: find.byKey(const ValueKey('rx-files-scan')), matching: find.byType(EButton));
+      final buttons = find.descendant(of: find.byKey(tourKey('receive-files')), matching: find.byType(EButton));
+      expect(buttons, findsWidgets);
+      for (final button in tester.widgetList<EButton>(buttons)) {
+        if (tester.widgetList<EButton>(scan).contains(button)) continue;
         expect(button.onPressed, isNotNull, reason: button.label);
       }
     });
@@ -478,8 +482,7 @@ void main() {
     });
 
     testWidgets('with Advanced off every step’s targets exist on its page; the Advanced step switches nothing on', (tester) async {
-      // Invoices (Experimental) on, for the tour's Invoices step.
-      await _open(tester, DeskRoute.overview, advanced: AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true));
+      await _open(tester, DeskRoute.overview);
       final nav = _container.read(deskNavProvider.notifier);
       final before = _advanced;
       for (final step in tourStepsFor(invoices: true)) {
@@ -493,31 +496,33 @@ void main() {
     });
   });
 
-  group('experimental', () {
-    testWidgets('off by default: no Invoices in the sidebar, an invoice place reads as Overview', (tester) async {
+  group('invoices', () {
+    testWidgets('on for everyone: Invoices in the sidebar and its page, no switch', (tester) async {
       await _open(tester, DeskRoute.invoices);
-      expect(_advanced.invoicesOn, isFalse);
-      expect(find.byType(InvoicesScreen), findsNothing);
-      expect(find.byType(OverviewScreen), findsOneWidget);
-      expect(find.text('Invoices'), findsNothing);
-    });
-
-    testWidgets('on: Invoices in the sidebar and its page', (tester) async {
-      await _open(tester, DeskRoute.invoices, advanced: AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true));
       expect(find.byType(InvoicesScreen), findsOneWidget);
     });
 
-    testWidgets('Invoices has its switch; Pairing has none (always on)', (tester) async {
+    testWidgets('Settings › Advanced has no Invoices or Pairing switch and no Experiments group', (tester) async {
       await _open(tester, DeskRoute.settingsAdvanced);
-      expect(find.byKey(const ValueKey('adv-exp-rule')), findsNothing);
+      expect(find.byKey(const ValueKey('adv-invoices')), findsNothing);
       expect(find.byKey(const ValueKey('adv-pairing')), findsNothing);
-      final row = find.byKey(const ValueKey('adv-invoices'));
-      await tester.ensureVisible(row);
-      await tester.tap(find.descendant(of: row, matching: find.byType(ESwitch)));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await _settle(tester);
-      expect(_advanced.invoicesOn, isTrue);
-      expect(_advanced.pairingOn, isTrue);
+      expect(find.text('Experiments'), findsNothing);
     });
+  });
+
+  testWidgets('Settings › Advanced: Announcements is its title, the info icon and the switch; the hint opens on tap', (tester) async {
+    await _open(tester, DeskRoute.settingsAdvanced);
+    final group = find.byKey(const ValueKey('adv-announcements'));
+    final row = find.byKey(const ValueKey('adv-announcements-row'));
+    expect(row, findsOneWidget);
+    expect(find.descendant(of: group, matching: find.text(_l.deskSetGrpAnnouncements)), findsOneWidget, reason: 'a group title only');
+    expect(tester.widget<ESetRow>(row).text, isNull, reason: 'no line under the title');
+    expect(find.text(_l.announcementsHint), findsNothing);
+    expect(find.textContaining('between releases'), findsNothing);
+    final info = find.descendant(of: row, matching: find.byType(EInfoHint));
+    await tester.ensureVisible(info);
+    await tester.tap(info);
+    await _settle(tester);
+    expect(find.text(_l.announcementsHint), findsOneWidget);
   });
 }

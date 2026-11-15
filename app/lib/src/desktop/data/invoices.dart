@@ -100,6 +100,7 @@ class IssuedRequest {
     this.answeredAt,
     this.lateReplyRefused = false,
     this.byFile = false,
+    this.inPerson = false,
   });
 
   final String slateId;
@@ -126,6 +127,10 @@ class IssuedRequest {
   /// Saved as a payment file for anyone (DESIGN §3.2): no payer, the answer comes as a file.
   final bool byFile;
 
+  /// Made as an in-person code (the core files it as a request for anyone, so [byFile] is
+  /// also set); the exchange's own record tells which it was.
+  final bool inPerson;
+
   bool get withdrawable => state == RequestState.waiting;
 
   IssuedRequest copyWith({RequestState? state, int? confirmations, DateTime? answeredAt, bool? lateReplyRefused}) => IssuedRequest(
@@ -142,6 +147,7 @@ class IssuedRequest {
     answeredAt: answeredAt ?? this.answeredAt,
     lateReplyRefused: lateReplyRefused ?? this.lateReplyRefused,
     byFile: byFile,
+    inPerson: inPerson,
   );
 }
 
@@ -518,12 +524,16 @@ enum InvoiceProblem {
 
 /// An invoice call's failure. [message] is English, for logs; screens word [problem].
 class InvoiceError extends DeskError {
-  const InvoiceError(this.problem, String message, {this.cause}) : super(message, wrongPassword: problem == InvoiceProblem.wrongPassword);
+  const InvoiceError(this.problem, String message, {this.cause, this.source}) : super(message, wrongPassword: problem == InvoiceProblem.wrongPassword);
 
   final InvoiceProblem problem;
 
   /// The wallet's error kind behind [problem], for logs.
   final String? cause;
+
+  /// The wallet's error behind [problem], for a screen that words it more exactly than
+  /// [problem] can (a pairing failure, the network mode).
+  final Object? source;
 }
 
 /// What kind of failure [e] is, for the log: never its message, which may name an address.

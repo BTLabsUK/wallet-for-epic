@@ -35,7 +35,7 @@
   "deskConTxSent": "Отправлено",
   "deskConErrName": "Дайте контакту имя.",
   "deskConErrAddressEmpty": "Добавьте адрес.",
-  "deskConErrAddressInvalid": "Недействительный адрес. Используйте адрес Epicbox (es5x…@сервер), адрес ссылки (https://…) или onion-адрес (….onion).",
+  "deskConErrAddressInvalid": "Недействительный адрес. Используйте адрес Epicbox (es5x…@сервер), адрес ссылки (https://…), onion-адрес (….onion) или ссылку epic1 (epic:epic1…).",
   "deskConAddPicture": "Добавить фото",
   "deskConChangePicture": "Сменить фото",
   "deskConRemovePicture": "Удалить",
@@ -49,5 +49,12 @@
   "deskConKeep": "Оставить",
   "deskConDeleteAction": "Удалить контакт",
   "deskConPickForPairing": "Сопряжение будет добавлено к выбранному контакту.",
-  "deskConExportDo": "Экспортировать"
+  "deskConExportDo": "Экспортировать",
+  "deskConLabelTitle": "Метка",
+  "deskConLabelWallet": "Просто кошелёк",
+  "deskConLabelExchange": "Биржа",
+  "deskConLabelVendor": "Продавец",
+  "deskConLabelService": "Сервис",
+  "deskConLabelDefault": "По умолчанию",
+  "deskConLabelCurrent": "Метка: {name}"
 }

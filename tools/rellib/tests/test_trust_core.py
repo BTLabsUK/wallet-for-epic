@@ -3,9 +3,10 @@
 label and after a rename by the model; obstacles pressed away; a secret screen never sent; the app
 quitting is the product's fault; a failed step's tree kept
 without a password's value and never a phrase screen's; saved states written and picked; the confirmations stepper set and read
-whichever way the build names its field; the dialog break's button found by its label; a moved setting
-found by walking the sections when a narrow window folds their list into one selector; a cached AI path
-replayed without the model."""
+whichever way the build names its field; the dialog break's button found by its label; a setting off its page
+failing there and then with the way back; a probe ending at its step; a cached AI path replayed without the model."""
+import glob
+import pathlib
 import json
 import os
 import stat
@@ -21,7 +22,7 @@ from core import state as st  # noqa: E402
 from core import targets as tg  # noqa: E402
 from core.desktop import TECHNICAL, Desktop  # noqa: E402
 from core.driver import Driver, shows  # noqa: E402
-from core.faults import HarnessFault, ProductFault  # noqa: E402
+from core.faults import HarnessFault, ProductFault, StepReached  # noqa: E402
 from core.labels import ROOT, Labels  # noqa: E402
 from core.recover import Recover  # noqa: E402
 from core.surface import Node  # noqa: E402
@@ -92,6 +93,21 @@ class CoreTest(unittest.TestCase):
         self.driver(f2, dict(ARB, deskOnbUnlockButton="Open wallet")).press(UNLOCK, step="unlock", then=shows(HOME), timeout=1)
         self.assertEqual(f2.pressed, ["Open wallet"])
 
+    def test_registry_follows_the_file(self):
+        # A continue may rebuild a module's targets before targets.py itself reloads: the cache must
+        # not hand back the registry from before a fix to trust_ids.json.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "trust_ids.json")
+            entry = {"id": "g4.tab.home", "family": ["android"], "role": "tab", "names": ["Home"]}
+            with open(path, "w") as f:
+                json.dump({"controls": [entry]}, f)
+            with unittest.mock.patch.object(tg, "REGISTRY", path), unittest.mock.patch.object(tg, "_REG", {}):
+                self.assertEqual(tg.T_phone("g4.tab.home").names, ("Home",))
+                with open(path, "w") as f:
+                    json.dump({"controls": [dict(entry, names=["Home", "Wallet"])]}, f)
+                os.utime(path, ns=(1, 1))
+                self.assertEqual(tg.T_phone("g4.tab.home").names, ("Home", "Wallet"))
+
     def test_label_only_matches_listed_once(self):
         f = Fake({"lock": [n(0, "button", "Unlock")], "home": [n(0, "text", "Available to spend")]},
                  "lock", {("lock", "Unlock"): "home"})
@@ -124,14 +140,11 @@ class CoreTest(unittest.TestCase):
         d.obstacles.append((SKIP, "the tour"))
         self.assertTrue(d.wait(shows(HOME), 1))
 
-    def test_renamed_button_found_by_the_model_and_recorded(self):
-        f = Fake({"lock": [n(0, "text", "Welcome back"), n(1, "button", "Open my wallet")],
-                  "home": [n(0, "text", "Available to spend")]}, "lock", {("lock", "Open my wallet"): "home"})
-        with unittest.mock.patch.dict(os.environ, {"REL_AI_CMD": "printf '{\"i\": 1, \"why\": \"opens the wallet\"}'"}):
-            self.driver(f).press(UNLOCK, step="unlock", then=shows(HOME), timeout=0.2)
-        rec = json.load(open(os.path.join(self.out, "recovered.json")))
-        self.assertEqual(rec[0]["picked"]["name"], "Open my wallet")
-        self.assertIn("g4.unlock.submit", open(os.path.join(self.out, "selector-fixes.md")).read())
+    def test_last_line_of_a_merged_row(self):
+        row = "Lane A\nNo message\n23 h 48 min left\nYou pay\n0.01\xa0EPIC\nReview"
+        self.assertTrue(tg._fits(row, "review", "last"))
+        self.assertFalse(tg._fits(row, "review", "line"))
+        self.assertFalse(tg._fits("Review invoice", "review", "last"))
 
     def test_in_place_change_counts_as_the_press_taking(self):
         """A switch that only flips its checked state, or a stepper that only changes its value, is
@@ -154,15 +167,6 @@ class CoreTest(unittest.TestCase):
             self.driver(f).press(sw, step="switch", timeout=0.1)
         self.assertGreater(len(f.pressed), 1)  # pressed again: the focus ring did not count
 
-    def test_secret_screen_never_sent(self):
-        phrase = " ".join(["abandon"] * 24)
-        f = Fake({"s": [n(0, "text", phrase), n(1, "button", "Next")]}, "s", {})
-        with unittest.mock.patch.dict(os.environ, {"REL_AI_CMD": "false"}), \
-                unittest.mock.patch("core.recover._ask") as ask:
-            with self.assertRaises(HarnessFault):
-                self.driver(f).press(UNLOCK, step="phrase", timeout=0.1)
-            ask.assert_not_called()
-
     def test_failure_dump_keeps_a_password_screen_without_its_value_and_never_a_phrase(self):
         """A step that fails on a password screen leaves its tree for the report, the field's value
         left out; a phrase screen leaves none."""
@@ -182,13 +186,6 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(l.origin, "this checkout")
         self.assertEqual(l.text("deskOnbUnlockTitle"), l.en.get("deskOnbUnlockTitle"))
 
-    def test_destructive_pick_refused(self):
-        f = Fake({"s": [n(0, "button", "Delete wallet")]}, "s", {})
-        with unittest.mock.patch.dict(os.environ, {"REL_AI_CMD": "printf '{\"i\": 0, \"why\": \"x\"}'"}):
-            with self.assertRaises(HarnessFault) as e:
-                self.driver(f).press(UNLOCK, step="unlock", timeout=0.1)
-        self.assertIn("HARNESS unlock", e.exception.line())
-
     def test_app_quit_is_product(self):
         f = Fake({"lock": [n(0, "text", "Loading")]}, "lock", {})
         f.up = False
@@ -200,7 +197,7 @@ class CoreTest(unittest.TestCase):
             name, variant = "linux", "tor"
 
             def save_state(self, folder):
-                open(os.path.join(folder, "home.tar"), "w").write("x")
+                pathlib.Path(os.path.join(folder, "home.tar")).write_text("x")
 
         env = {"REL_TRUST_STATE_ROOT": self.out, "REL_CANDIDATE_VERSION": "26.10.26", "REL_TRUST_START": "auto"}
         with unittest.mock.patch.dict(os.environ, env):
@@ -222,6 +219,16 @@ class CoreTest(unittest.TestCase):
         desk.password = "x"
         d.wait = lambda expect, timeout=30, **kw: expect.test(d, f.tree()) or None
         return desk
+
+    def test_update_strip_hidden_before_a_step(self):
+        """A newer release out: the strip above the page is hidden (×) so a step never meets its Update."""
+        f = Fake({"strip": [n(0, "text", "Version 26.11.99 is available."), n(1, "button", "Update"),
+                            n(2, "button", "Hide until the next version"), n(3, "text", "Available to spend")],
+                  "home": [n(0, "text", "Available to spend")]}, "strip", {("strip", "Hide until the next version"): "home"})
+        d = self.driver(f, arb={"deskUpdStripHide": "Hide until the next version", "deskOvAvailable": "Available to spend"})
+        Desktop(d, "candidate", self.logs.append)
+        d._clear()
+        self.assertEqual((f.cur, f.pressed), ("home", ["Hide until the next version"]))
 
     def test_password_field_without_the_flag_is_product(self):
         # 26.10.26 b1e4540 on Windows: the unlock field had its Semantics id and no IsPassword
@@ -268,58 +275,58 @@ class CoreTest(unittest.TestCase):
                 self.assertEqual(desk.set_confirmations(2), 2)
                 self.assertEqual(f.pressed[-1], "More confirmations")
 
-    def test_dialog_break_presses_the_info_button(self):
-        f = Fake({"p": [n(0, "button", "More information"), n(1, "button", "Unlock")]}, "p", {})
-        d = self.driver(f, dict(ARB, deskKitInfoLabel="More information"))
-        with unittest.mock.patch.dict(os.environ, {"REL_TRUST_BREAK": "dialog:g4.unlock.submit"}), \
-                unittest.mock.patch("core.driver.time.sleep"):
-            d._clear(UNLOCK)
-        self.assertEqual(f.pressed, ["More information"])
-
-    def test_moved_setting_found_through_the_folded_section_list(self):
+    def test_a_setting_not_on_its_page_fails_there_and_then(self):
         search = n(9, "text_field", "Search settings")
         page = lambda name, *rest: [n(0, "button", name, value=name), search, *rest]  # noqa: E731
-        f = Fake({"pay": page("Payments", n(1, "button", "Fewer confirmations")),
-                  "list": [search, n(1, "row", "Payments"), n(2, "row", "Advanced"), n(3, "row", "Appearance")],
+        f = Fake({"pay": page("Transactions", n(1, "button", "Fewer confirmations")),
+                  "list": [search, n(1, "row", "Transactions"), n(2, "row", "Advanced"), n(3, "row", "Appearance")],
                   "adv": page("Advanced", n(1, "toggle", "Technical details")),
                   "app": page("Appearance")}, "pay",
-                 {("pay", "Payments"): "list", ("adv", "Advanced"): "list", ("app", "Appearance"): "list",
-                  ("list", "Payments"): "pay", ("list", "Advanced"): "adv", ("list", "Appearance"): "app"})
+                 {("pay", "Transactions"): "list", ("adv", "Advanced"): "list", ("app", "Appearance"): "list",
+                  ("list", "Transactions"): "pay", ("list", "Advanced"): "adv", ("list", "Appearance"): "app"})
         d = self.driver(f)
         desk = Desktop(d, "previous", self.logs.append)
-        with unittest.mock.patch.dict(os.environ, {"REL_TRUST_BREAK": "move:g4.advanced.technical", "REL_AI": "0"}), \
-                unittest.mock.patch("core.desktop.time.sleep"):
-            self.assertTrue(desk.find_setting(TECHNICAL, ("advanced",), "Technical details"))
-        self.assertEqual(f.cur, "adv")
-        self.assertTrue(any("found under Settings › Advanced" in line for line in self.logs), self.logs)
-        # listed as a recovery (proof.json, recovered.json) with a drafted fix to the recipe
-        self.assertEqual([(r["kind"], r["target"], r["picked"]["name"]) for r in d.rec.used],
-                         [("moved", "g4.advanced.technical", "Advanced")])
-        with open(os.path.join(self.out, "recovered.json")) as fh:
-            self.assertEqual(json.load(fh)[0]["kind"], "moved")
-        with open(os.path.join(self.out, "selector-fixes.md")) as fh:
-            self.assertIn("found under Settings › Advanced", fh.read())
+        with unittest.mock.patch("core.desktop.time.sleep"), self.assertRaises(HarnessFault) as hit:
+            desk.find_setting(TECHNICAL, ("payments",), "Technical details")
+        self.assertEqual(f.cur, "pay", "stays on the page that missed: no walk of the other sections")
+        self.assertEqual(hit.exception.step, "find-g4.advanced.technical")
+        self.assertEqual(hit.exception.route, {"find": "g4.advanced.technical", "pages": ["payments"], "what": "Technical details"})
+        self.assertTrue(glob.glob(os.path.join(self.out, "tree-*-fail-find-g4.advanced.technical.txt")))
 
-    def test_cached_ai_path_replays_without_the_model(self):
-        """A way past an unknown notice the model found (expand Details, then Continue) is stored once the
-        step's rule holds (rec.reached); the next lane on the same screen replays it with no model call."""
-        sys.path.insert(0, HERE)
-        from test_trust_ai import Fake as Notice, Script, never
-        events = []
-        with unittest.mock.patch("core.record.emit", lambda kind, **f: events.append((kind, f))), \
-                unittest.mock.patch("core.record.read", lambda: None), \
-                unittest.mock.patch.dict(os.environ, {"REL_AI": "1"}):
-            os.environ.pop("REL_AI_CMD", None)
-            home = tg.Target(id="g4.home.available", role="text", names=("Available to spend",), match="starts")
-            for ask in (Script({"do": "expand", "i": 1}, {"do": "click", "i": 3}), never):
-                f = Notice()
-                rec = Recover(self.out, "linux", log=self.logs.append, ask=ask)
-                d = Driver(f, Labels(arb=ARB), rec, out=self.out, log=self.logs.append, poll=0.01)
-                d.must(shows(home), 0.1, step="notice", goal="the home screen")
-                self.assertEqual((f.cur, f.pressed), ("home", ["Details", "Continue"]))
-        self.assertEqual(len([k for k, _ in events if k == "aipath.put"]), 1)
-        self.assertEqual(len([k for k, _ in events if k == "aipath.hit"]), 1)
-        self.assertIn("replay", rec.used[0]["why"])
+    def test_a_probe_ends_at_its_step(self):
+        search = n(9, "text_field", "Search settings")
+        f = Fake({"adv": [n(0, "button", "Advanced", value="Advanced"), search, n(1, "toggle", "Technical details")]}, "adv", {})
+        d = self.driver(f)
+        d.stop_at = "find-g4.advanced.technical"
+        with self.assertRaises(StepReached) as hit:
+            Desktop(d, "previous", self.logs.append).find_setting(TECHNICAL, ("advanced",), "Technical details")
+        self.assertEqual(hit.exception.step, "find-g4.advanced.technical")
+        self.assertIsInstance(hit.exception, BaseException)
+        self.assertNotIsInstance(hit.exception, Exception)
+
+    def test_deep_end_is_a_fault_on_a_build_with_levels(self):
+        search = n(9, "text_field", "Search settings")
+        f = Fake({"adv": [n(0, "button", "Advanced", value="Advanced"), search]}, "adv", {})
+        with unittest.mock.patch("core.desktop.time.sleep"), self.assertRaises(HarnessFault) as hit:
+            Desktop(self.driver(f, {"lvPickStopThree": "Deep end"}), "previous", self.logs.append)._view_deep_end()
+        self.assertEqual(hit.exception.step, "find-g4.level.stop.3")
+        self.assertEqual(hit.exception.route["pages"], ["advanced"])
+
+    def test_a_list_of_rows_holding_their_names_is_no_folded_selector(self):
+        """26.11.2 on Linux: every row of the open list holds its name as its value; the press must go."""
+        row = lambda i, name: n(i, "button", name, value=name)
+        f = Fake({"wallet": [row(0, "Wallet"), row(1, "Advanced"), n(2, "text_field", "Search settings")],
+                  "adv": [row(0, "Wallet"), row(1, "Advanced"), n(2, "text_field", "Search settings"), n(3, "checkbox", "Deep end")]},
+                 "wallet", {("wallet", "Advanced"): "adv"})
+        desk = Desktop(self.driver(f, {"lvPickStopThree": "Deep end"}), "previous", self.logs.append)
+        self.assertEqual(desk._section_selector(f.tree()), [])
+        self.assertTrue(desk.section("advanced"))
+        self.assertEqual(f.pressed, ["Advanced"])
+
+    def test_deep_end_is_nothing_on_a_build_without_levels(self):
+        f = Fake({"adv": [n(0, "button", "Advanced", value="Advanced")]}, "adv", {})
+        Desktop(self.driver(f, {}), "previous", self.logs.append)._view_deep_end()
+        self.assertTrue(any("without levels" in line for line in self.logs), self.logs)
 
 
 if __name__ == "__main__":

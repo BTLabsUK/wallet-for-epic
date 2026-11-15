@@ -7,7 +7,6 @@
 library;
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,19 +17,27 @@ import '../../errors.dart';
 import '../../key_picture.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
-import 'pair_screen.dart' show seenAsForWire;
+import '../../providers.dart' show sessionProvider;
+import 'pair_screen.dart' show editSeenAs, ownWalletLabel, seenAsForWire, seenAsLine;
 import '../../pairing_text.dart';
 import '../../slate_files.dart';
 import '../../tor_build.dart';
 import '../../updater.dart' show updateProvider;
 import '../../wallet_service.dart';
-import '../app_dialog.dart';
 import '../common.dart';
 import '../address_view.dart' show ShortAddressText;
 import '../key_picture.dart';
-import '../phone_sheet.dart';
-import '../theme/brand.dart';
+import '../kit/kit_button.dart';
+import '../kit/kit_chip.dart';
+import '../kit/kit_group.dart';
+import '../kit/kit_icons.dart';
+import '../kit/kit_row.dart';
+import '../kit/kit_sheet.dart';
+import '../kit/kit_support.dart' show kitId;
+import '../kit/kit_tokens.dart';
 import '../theme/tokens.dart';
+import '../../trust_ids.dart';
+import 'pair_flow.dart';
 import 'invite_links.dart';
 import 'pair_check.dart';
 import 'pairing_clip_offer.dart';
@@ -40,6 +47,10 @@ import 'pairing_parts.dart';
 /// Keys for tests.
 const Key incomingPairKey = ValueKey('incoming-pair');
 const Key incomingNotNowKey = ValueKey('incoming-not-now');
+const Key incomingServerKey = ValueKey('incoming-server');
+const Key incomingSourceKey = ValueKey('incoming-source');
+const Key incomingSeenAsKey = ValueKey('incoming-seen-as');
+const Key incomingExpiresKey = ValueKey('incoming-expires');
 const Key waitingCancelKey = ValueKey('waiting-cancel');
 const Key waitingAnswerBoxKey = ValueKey('waiting-answer-box');
 const Key waitingShareKey = ValueKey('waiting-share');
@@ -52,7 +63,8 @@ const Key finishScreenCheckKey = ValueKey('finish-check');
 /// sheet, the finish code to send, the words check, or the notice that says why not.
 /// [contact] is the address-book contact the pairing attaches to, when known. With [replace]
 /// the screen that opens takes the place of the current one. Text without a pairing link,
-/// or an older in-person card, is "Not a pairing code".
+/// or an older in-person card, is "Not a pairing code". [source] is how the text came, for the
+/// pair request's Source row; [byCamera] alone counts as scanned.
 Future<void> openPairingLink(
   BuildContext context,
   WidgetRef ref,
@@ -60,7 +72,9 @@ Future<void> openPairingLink(
   Contact? contact,
   bool replace = false,
   bool byCamera = false,
+  InviteSource? source,
 }) async {
+  source ??= byCamera ? InviteSource.scanned : null;
   // A page link carries the invite in its fragment; a message holds the bare text among words.
   final bare = parseInvite(pasted)?.invite ?? pasted;
   final kind = pairingLinkKind(bare);
@@ -97,7 +111,7 @@ Future<void> openPairingLink(
     switch (kind) {
       case PairingLinkKind.invite:
         final preview = await api.openInvite(text);
-        if (context.mounted) await showIncomingInvite(context, ref, preview, contact: contact, replace: replace);
+        if (context.mounted) await showIncomingInvite(context, ref, preview, contact: contact, replace: replace, source: source);
       case PairingLinkKind.reply:
         // Their answer came by hand: the finish code goes back the same way, then the words.
         final record = await pairingCall(ref, (a) => a.openReply(text));
@@ -124,19 +138,18 @@ Future<void> openPairingLink(
 }
 
 /// "Pair with Anna?" for [preview]. Pair answers it and opens the wait for the confirm.
+/// [source] is how the invite came (see [InviteSource]).
 Future<void> showIncomingInvite(
   BuildContext context,
   WidgetRef ref,
   PairingInvitePreview preview, {
   Contact? contact,
   bool replace = false,
+  InviteSource? source,
 }) async {
-  final answered = await showPhoneSheet<PairingRecord>(
+  final answered = await showKitSheet<PairingRecord>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => IncomingInviteSheet(preview: preview, contact: contact),
+    builder: (_) => IncomingInviteSheet(preview: preview, contact: contact, source: source),
   );
   if (answered == null || !context.mounted) return;
   final screen = PairingWaitingScreen(pairingId: answered.id, name: preview.name);
@@ -147,13 +160,17 @@ Future<void> showIncomingInvite(
 /// The sheet, in two forms: from a contact (the request's sender is in Contacts: avatar, "In
 /// your contacts", the sender address) or by code (the name alone, no chip). When the invite
 /// has a key, its key picture takes the avatar's place; a BT Labs service shows its listed
-/// name and a green check after it instead of the claimed name. Pair · Not now;
-/// no name field, no invoice switch, no expiry row. Pops with the answered record.
+/// name and a green check after it instead of the claimed name. Under it what pairing does,
+/// then the facts the invite really carries: its server, how it came, the time it has left.
+/// Pair · Not now; no name field, no invoice switch. Pops with the answered record.
 class IncomingInviteSheet extends ConsumerStatefulWidget {
-  const IncomingInviteSheet({super.key, required this.preview, this.contact});
+  const IncomingInviteSheet({super.key, required this.preview, this.contact, this.source});
 
   final PairingInvitePreview preview;
   final Contact? contact;
+
+  /// How the invite came; null shows no Source row (a request has its own).
+  final InviteSource? source;
 
   @override
   ConsumerState<IncomingInviteSheet> createState() => _IncomingInviteSheetState();
@@ -204,7 +221,6 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final theme = Theme.of(context);
     final p = widget.preview;
     final sender = p.isRequest ? _sender() : null;
     // A key on the BT Labs list is a service of ours: its listed name replaces the claimed one.
@@ -212,86 +228,93 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
     final btlabs = sender == null && key != null ? btLabsKeyOf(key) : null;
     final name = sender?.name ?? btlabs?.name ?? p.name;
     final noName = sender == null && btlabs == null && isUnnamed(p.name);
-    // The keyboard too: a modal sheet is not lifted by it on edge-to-edge Android.
-    final media = MediaQuery.of(context);
-    final foot = math.max(media.padding.bottom, media.viewInsets.bottom);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + foot),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (key != null)
-                KeyPictureView(picture: KeyPicture.of(key), size: 72, framed: true)
-              else
-                PairAvatar(name: noName ? l.pairUnnamed : name, kind: p.kind, size: 72),
-              // 24, less the bracket offset on a key picture: about 18 from bracket to text.
-              SizedBox(width: key != null ? 24 - KeyPictureView.frameOffsetOf(72) + 1 : 24),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            ..._titleSpans(l.pairIncomingTitle('\u0000'), noName ? l.commonUnknown : name),
-                            if (btlabs != null) ...[
-                              const TextSpan(text: ' '),
-                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: VerifiedCheck(label: l.pairVerifiedService, colour: t.ok)),
-                            ],
-                          ],
-                        ),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                    if (sender != null) ...[
-                      const SizedBox(height: 6),
-                      EBadge(l.pairInContacts, icon: Icons.person_outline, tone: BadgeTone.ok),
-                    ],
-                  ],
-                ),
-              ),
+    // No name at all: the start of the sender's address when a request carries it, else Unknown.
+    final tag = walletTag(p.fromAddress);
+    final unnamedLabel = tag == null ? l.commonUnknown : l.phonePairUnnamedShort(tag);
+    final shown = noName ? unnamedLabel : name;
+    final seenAs = ref.watch(pairingSeenAsProvider).value ?? '';
+    final ownLabel = ownWalletLabel(l, ref);
+    final host = relayHostOf(p.homeRelay);
+    final source = inviteSourceText(l, widget.source, request: p.isRequest);
+    return kitId(
+      TrustIds.pairflowInviteSheet,
+      KitSheet(
+        title: l.pairIncomingTitle(shown),
+        primary: KitButton(key: incomingPairKey, label: l.pairTitle, semanticsId: TrustIds.pairflowInvitePair, onPressed: _busy ? null : _pair),
+        secondary: KitButton(
+          key: incomingNotNowKey,
+          label: l.pairNotNow,
+          kind: KitButtonKind.quiet,
+          semanticsId: TrustIds.pairflowInviteNotNow,
+          onPressed: _busy ? null : () => Navigator.pop(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: key != null
+                  ? KeyPictureView(picture: KeyPicture.of(key), size: 72, framed: true)
+                  : PairAvatar(name: noName ? unnamedLabel : name, size: 72),
+            ),
+            const PairGap(10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(child: Text(shown, textAlign: TextAlign.center, style: KitType.rowTitle.copyWith(color: t.text), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                if (btlabs != null) ...[
+                  const SizedBox(width: 6),
+                  VerifiedCheck(label: l.pairVerifiedService, colour: t.ok),
+                ],
+              ],
+            ),
+            if (sender != null) ...[
+              const PairGap(8),
+              Center(child: KitChip(l.pairInContacts, icon: KitIcons.contact, info: true)),
             ],
-          ),
-          if (p.fromAddress case final from?) ...[
-            const SizedBox(height: 12),
-            ShortAddressText(from, style: const TextStyle(fontSize: 13)),
+            if (p.fromAddress case final from?) ...[
+              const PairGap(8),
+              Center(child: ShortAddressText(from, style: KitType.rowSub.copyWith(color: t.dim))),
+            ],
+            const PairGap(14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(p.isRequest ? l.pairIncomingBodyRequest(shown) : l.pairIncomingBody(shown), style: KitType.body.copyWith(color: t.dim)),
+            ),
+            const PairGap(14),
+            KitGroup(
+              onSheet: true,
+              dividerInset: Kit.dividerInsetPlain,
+              children: [
+                if (host.isNotEmpty)
+                  KitRow(
+                    key: incomingServerKey,
+                    title: l.pairIncomingServer,
+                    size: KitRowSize.sheet,
+                    trailing: Flexible(child: Text(host, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.text), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ),
+                KitRow(
+                  key: incomingSeenAsKey,
+                  title: seenAsLine(l, seenAs, ownLabel),
+                  value: seenAs.isEmpty && ownLabel == null ? l.pairSeenAsAdd : l.pairChange,
+                  chevron: true,
+                  size: KitRowSize.sheet,
+                  semanticsId: TrustIds.pairflowInviteNameRow,
+                  onTap: _busy ? null : () => editSeenAs(context, ref),
+                ),
+                if (source != null) KitRow(key: incomingSourceKey, title: l.pairIncomingSource, size: KitRowSize.sheet, value: source),
+                KitRow(
+                  key: incomingExpiresKey,
+                  title: l.pairExpiresIn,
+                  size: KitRowSize.sheet,
+                  trailing: PairTimeLeft(until: p.expiresAt, style: KitType.rowSub.copyWith(color: t.text)),
+                ),
+              ],
+            ),
           ],
-          const SizedBox(height: 20),
-          // The primary over the secondary, as every foot on the phone.
-          FilledButton(
-            key: incomingPairKey,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: _busy ? null : _pair,
-            child: _busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l.pairTitle),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            key: incomingNotNowKey,
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: _busy ? null : () => Navigator.pop(context),
-            child: Text(l.pairNotNow),
-          ),
-          SizedBox(height: t.radiusSmall),
-        ],
+        ),
       ),
     );
   }
-}
-
-/// The sheet title with [name] set in bold: [template] is the localised title formatted with a
-/// NUL in the name's place, so any language puts the name where its grammar wants it.
-List<TextSpan> _titleSpans(String template, String name) {
-  final at = template.indexOf('\u0000');
-  if (at < 0) return [TextSpan(text: template.replaceAll('\u0000', name))];
-  return [
-    if (at > 0) TextSpan(text: template.substring(0, at), style: const TextStyle(fontWeight: FontWeight.w400)),
-    TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w700)),
-    if (at + 1 < template.length) TextSpan(text: template.substring(at + 1), style: const TextStyle(fontWeight: FontWeight.w400)),
-  ];
 }
 
 /// The answerer's wait for the confirm (RFC 7.3, 8.2): "Pairing with Anna…", Cancel,
@@ -313,7 +336,7 @@ class PairingWaitingScreen extends ConsumerStatefulWidget {
 }
 
 class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
-  PairingCollector? _collector;
+  void Function()? _unboost;
   Timer? _slow;
   bool _late = false;
   bool _left = false;
@@ -333,7 +356,7 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     pairingStepsOnScreen[widget.pairingId] = () => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
     final api = ref.read(pairingApiProvider);
     if (ref.read(pairNetProvider) == PairNet.online) {
-      _collector = PairingCollector(api, every: const Duration(seconds: 5))..start();
+      _unboost = boostRelays(ref.read(sessionProvider)?.boosts, boostMinInterval);
       _slow = Timer(pairReplyFallbackAfter, () => mounted ? setState(() => _late = true) : null);
     } else {
       _late = true;
@@ -341,7 +364,7 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     _events = api.events().listen((e) {
       if (e.pairingId != widget.pairingId || !mounted || _left) return;
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-      if (e.kind == PairingEventKind.confirmed) _finished();
+      if (e.kind == PairingEventKind.confirmed) unawaited(_finished());
       if (e.kind == PairingEventKind.failed && e.failure != null) {
         _left = true;
         Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PairingOutcomeScreen(failure: e.failure!, name: e.name)));
@@ -362,10 +385,20 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     }
   }
 
-  /// The confirm is in: a request ends Verified (no words), a code opens the words.
-  void _finished() {
+  /// The confirm is in: a request ends Verified (no words), a code opens the words. The
+  /// provider's records are read again by a pairing event, so they may still be the old ones
+  /// here: the wallet is asked for this pairing, and the words open whenever it cannot be seen
+  /// Verified.
+  Future<void> _finished() async {
     _left = true;
-    final record = ref.read(pairingByIdProvider(widget.pairingId));
+    final api = ref.read(pairingApiProvider);
+    PairingRecord? record;
+    try {
+      record = await api.pairing(widget.pairingId);
+    } on Object {
+      // Not read: the words are the safe way on.
+    }
+    if (!mounted) return;
     final nav = Navigator.of(context);
     if (record != null && record.state == PairingState.verified) {
       ref.read(noticeProvider.notifier).show(context.l10n.pairPairedWith(_name), level: NoticeLevel.success);
@@ -384,7 +417,7 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
   void dispose() {
     pairingWordsOnScreen.remove(_onScreen);
     pairingStepsOnScreen.remove(widget.pairingId);
-    _collector?.stop();
+    _unboost?.call();
     _slow?.cancel();
     _events?.cancel();
     _finish.dispose();
@@ -432,7 +465,6 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final theme = Theme.of(context);
     final record = ref.watch(pairingByIdProvider(widget.pairingId));
     final loaded = ref.watch(pairingsProvider).hasValue;
     // Nothing to wait for any more (the confirm came another way, or the pairing was
@@ -458,109 +490,126 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     final byHand = _late || (record?.relayDown ?? false) || net != PairNet.online;
     final canShare = ref.watch(slateFilesProvider).canShareText;
     final link = _link;
-    return SlotScaffold(
-      appBar: AppBar(title: Text(l.pairWaitingTitleShort)),
-      body: ScreenBody(
-        bottom: OutlinedButton(
-          key: waitingCancelKey,
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: t.risk),
-          onPressed: _cancel,
-          child: Text(l.commonCancel),
-        ),
-        children: [
-          const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Row(
-              children: [
-                const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(l.pairPairingWith(name), style: theme.textTheme.titleLarge)),
-              ],
-            ),
+    return PairFlowPage(
+      title: l.pairWaitingTitleShort,
+      leadingId: TrustIds.pairflowWaitingClose,
+      bottom: KitButton(
+        key: waitingCancelKey,
+        label: l.commonCancel,
+        kind: KitButtonKind.quiet,
+        semanticsId: TrustIds.pairflowWaitingCancel,
+        onPressed: _cancel,
+      ),
+      children: [
+        const PairGap(10),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Row(
+            children: [
+              const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(l.pairPairingWith(name), style: KitType.sheetTitle.copyWith(color: t.text))),
+            ],
           ),
-          if (byHand) ...[
-            const SizedBox(height: 20),
-            PairCard(
-              key: waitingAnswerBoxKey,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(l.pairByHandYourAnswer, style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 6),
-                      PairSmallPrint(l.pairYourAnswerBody),
-                      if (link != null) ...[
-                        const SizedBox(height: 12),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(color: protocolLight.surface, borderRadius: BorderRadius.circular(t.radiusSmall)),
-                            child: MarkedQr(data: link, size: 180),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton.icon(
+        ),
+        if (byHand) ...[
+          const PairGap(18),
+          PairCard(
+            key: waitingAnswerBoxKey,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(l.pairByHandYourAnswer, style: KitType.rowTitle.copyWith(color: t.text)),
+                    const PairGap(6),
+                    PairSmallPrint(l.pairYourAnswerBody),
+                    if (link != null) ...[
+                      const PairGap(14),
+                      PairQr(data: link, size: 180, label: l.pairByHandYourAnswer),
+                      const PairGap(14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: KitButton(
                               key: waitingShareKey,
-                              icon: Icon(canShare ? Icons.ios_share : Icons.copy, size: 18),
-                              label: Text(canShare ? l.commonShare : l.commonCopy),
+                              label: canShare ? l.commonShare : l.commonCopy,
+                              icon: canShare ? KitIcons.share : KitIcons.copy,
+                              small: true,
+                              semanticsId: TrustIds.pairflowWaitingShare,
                               onPressed: () => _share(copy: !canShare),
                             ),
-                            if (canShare) OutlinedButton.icon(icon: const Icon(Icons.copy, size: 18), label: Text(l.commonCopy), onPressed: () => _share(copy: true)),
+                          ),
+                          if (canShare) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: KitButton(
+                                label: l.commonCopy,
+                                icon: KitIcons.copy,
+                                small: true,
+                                kind: KitButtonKind.quiet,
+                                semanticsId: TrustIds.pairflowWaitingCopy,
+                                onPressed: () => _share(copy: true),
+                              ),
+                            ),
                           ],
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      TextField(
-                        key: waitingFinishFieldKey,
-                        controller: _finish,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        minLines: 1,
-                        maxLines: 3,
-                        onSubmitted: (_) => _openFinish(),
-                        decoration: InputDecoration(
-                          labelText: l.pairPasteFinishField,
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(tooltip: l.pairPaste, icon: const Icon(Icons.content_paste), onPressed: _pasteFinish),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: OutlinedButton(key: waitingFinishGoKey, onPressed: _openFinish, child: Text(l.pairTitle)),
+                        ],
                       ),
                     ],
-                  ),
+                    const PairGap(16),
+                    PairField(
+                      key: waitingFinishFieldKey,
+                      controller: _finish,
+                      label: l.pairPasteFinishField,
+                      maxLines: 3,
+                      semanticsId: TrustIds.pairflowWaitingFinishField,
+                      onSubmitted: (_) => _openFinish(),
+                    ),
+                    const PairGap(8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: KitButton(
+                            label: l.pairPaste,
+                            icon: KitIcons.paste,
+                            small: true,
+                            kind: KitButtonKind.quiet,
+                            semanticsId: TrustIds.pairflowWaitingPaste,
+                            onPressed: _pasteFinish,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: KitButton(key: waitingFinishGoKey, label: l.pairTitle, small: true, semanticsId: TrustIds.pairflowWaitingFinishGo, onPressed: _openFinish),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
 /// Asks before cancelling the pairing with [name]; true to cancel.
-Future<bool> confirmCancelPairing(BuildContext context, String name) async {
+Future<bool> confirmCancelPairing(BuildContext context, String name) {
   final l = context.l10n;
-  return confirmAppDialog(
+  return confirmPairSheet(
     context,
     title: l.pairCancelPairingTitle,
-    icon: Icons.link_off,
-    tone: DialogTone.risk,
-    description: l.pairCancelPairingBody(name),
-    cancelLabel: l.contactKeep,
-    confirmLabel: l.pairCancelPairing,
-    risk: true,
+    body: l.pairCancelPairingBody(name),
+    action: l.pairCancelPairing,
+    cancel: l.contactKeep,
+    risky: true,
+    sheetId: TrustIds.pairflowCancelSheet,
+    actionId: TrustIds.pairflowCancelConfirm,
+    cancelId: TrustIds.pairflowCancelKeep,
   );
 }
 
@@ -611,42 +660,44 @@ class _FinishCodeScreenState extends ConsumerState<FinishCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final t = context.tokens;
     final name = ref.watch(pairingNameProvider(widget.pairingId));
     final link = _link;
     final canShare = ref.watch(slateFilesProvider).canShareText;
     final record = ref.watch(pairingByIdProvider(widget.pairingId));
-    return SlotScaffold(
-      appBar: AppBar(title: Text(l.pairWaitingTitleShort)),
-      body: ScreenBody(
-        bottom: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FilledButton.icon(
-              key: finishScreenShareKey,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              icon: Icon(canShare ? Icons.ios_share : Icons.copy, size: 18),
-              label: Text(canShare ? l.commonShare : l.commonCopy),
-              onPressed: link == null ? null : () => _share(copy: !canShare),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              key: finishScreenCheckKey,
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: record == null || record.sas.isEmpty ? null : _check,
-              child: Text(l.pairCheckWords),
-            ),
-          ],
-        ),
+    return PairFlowPage(
+      title: l.pairWaitingTitleShort,
+      leadingId: TrustIds.pairflowFinishClose,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text(l.pairFinishCodeTitle, style: Theme.of(context).textTheme.titleLarge)),
-          const SizedBox(height: 8),
-          PairLead(l.pairFinishCodeBody(name)),
-          const SizedBox(height: 16),
-          if (_error != null) ErrorText(_error!),
-          if (link != null) ShareBox(text: l.pairFinishLinkMessage(link)),
+          KitButton(
+            key: finishScreenShareKey,
+            label: canShare ? l.commonShare : l.commonCopy,
+            icon: canShare ? KitIcons.share : KitIcons.copy,
+            semanticsId: TrustIds.pairflowFinishScreenShare,
+            onPressed: link == null ? null : () => _share(copy: !canShare),
+          ),
+          const PairGap(10),
+          KitButton(
+            key: finishScreenCheckKey,
+            label: l.pairCheckWords,
+            kind: KitButtonKind.quiet,
+            semanticsId: TrustIds.pairflowFinishScreenCheck,
+            onPressed: record == null || record.sas.isEmpty ? null : _check,
+          ),
         ],
       ),
+      children: [
+        const PairGap(10),
+        Semantics(header: true, child: Text(l.pairFinishCodeTitle, style: KitType.sheetTitle.copyWith(color: t.text))),
+        const PairGap(8),
+        PairLead(l.pairFinishCodeBody(name)),
+        const PairGap(16),
+        if (_error != null) PairEdgeNotice(tone: BadgeTone.risk, title: _error!),
+        if (link != null) ShareBox(text: l.pairFinishLinkMessage(link)),
+      ],
     );
   }
 }
@@ -668,47 +719,38 @@ class PairingOutcomeScreen extends ConsumerWidget {
       PairingFailure.cancelled || PairingFailure.newerVersion || PairingFailure.crossed => BadgeTone.info,
       _ => BadgeTone.warn,
     };
-    final close = FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      onPressed: () => Navigator.pop(context),
-      child: Text(l.pairClosed),
-    );
+    final close = KitButton(label: l.pairClosed, semanticsId: TrustIds.pairflowOutcomeClose, onPressed: () => Navigator.pop(context));
     // No in-app updates in the build without Tor: Close alone.
     final Widget bottom = failure == PairingFailure.newerVersion && inAppUpdates
         ? Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              KitButton(
+                label: l.pairCheckForUpdates,
+                semanticsId: TrustIds.pairflowOutcomeUpdate,
                 onPressed: () {
                   ref.read(updateProvider.notifier).check();
                   ref.read(noticeProvider.notifier).show(l.updateChecking, level: NoticeLevel.info);
                 },
-                child: Text(l.pairCheckForUpdates),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => Navigator.pop(context),
-                child: Text(l.pairClosed),
-              ),
+              const PairGap(10),
+              KitButton(label: l.pairClosed, kind: KitButtonKind.quiet, semanticsId: TrustIds.pairflowOutcomeClose, onPressed: () => Navigator.pop(context)),
             ],
           )
         : close;
-    return SlotScaffold(
-      appBar: AppBar(title: Text(l.pairWaitingTitleShort)),
-      body: ScreenBody(
-        bottom: bottom,
-        children: [
-          SizedBox(height: MediaQuery.sizeOf(context).height * 0.18),
-          PairEdgeNotice(
-            tone: tone,
-            title: pairingFailureText(l, failure, name: name),
-            body: pairingFailureBody(l, failure, name: name, file: file),
-          ),
-        ],
-      ),
+    return PairFlowPage(
+      title: l.pairWaitingTitleShort,
+      leadingId: TrustIds.pairflowOutcomeBack,
+      bottom: bottom,
+      children: [
+        SizedBox(height: MediaQuery.sizeOf(context).height * 0.14),
+        PairEdgeNotice(
+          tone: tone,
+          title: pairingFailureText(l, failure, name: name),
+          body: pairingFailureBody(l, failure, name: name, file: file),
+        ),
+      ],
     );
   }
 }

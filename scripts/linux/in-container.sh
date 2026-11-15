@@ -37,6 +37,8 @@ fi
 echo "== flutter build linux --release -t $target"
 cd /work/app
 flutter pub get
+# The bundle with Tor takes the one fetched on the host (app/linux/CMakeLists.txt).
+[[ ${#notor[@]} -eq 0 ]] && export WFE_TOR_BUNDLE=/work/tor-bundle
 flutter build linux --release -t "$target" ${WFE_BUILD_ID:+--dart-define=WFE_BUILD_ID="$WFE_BUILD_ID"} \
   ${WFE_BUILD_TAG:+--dart-define=WFE_BUILD_TAG="$WFE_BUILD_TAG"} ${notor[@]+"${notor[@]}"} "$@"
 
@@ -50,21 +52,16 @@ if [[ -s /work/node-bin/epic ]]; then
   mkdir -p "$appdir/usr/bin/bin"
   install -m 755 /work/node-bin/epic "$appdir/usr/bin/bin/epic"
 fi
-# Tor (lib/src/tor_location.dart) runs <exe dir>/bin/tor-bundle/tor; its licence goes with it.
-if [[ -x /work/tor-bundle/tor ]]; then
-  mkdir -p "$appdir/usr/bin/bin/tor-bundle"
-  cp -a /work/tor-bundle/. "$appdir/usr/bin/bin/tor-bundle/"
-  echo "tor bundle: $(cat /work/tor-bundle/VERSION)"
-fi
 cat > "$appdir/AppRun" <<'RUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 exec "$HERE/usr/bin/btwallet" "$@"
 RUN
 chmod +x "$appdir/AppRun"
-# %u and the MimeType: a browser hands epiccash:// invite links to the app once a desktop
-# integrator (appimaged, AppImageLauncher, Gear Lever) installed this file; the app reads the link
-# from its arguments, and a second start passes it to the running window.
+# %u and the MimeType: a browser hands epic: and epiccash: links to the app once this file is
+# installed, by a desktop integrator (appimaged, AppImageLauncher, Gear Lever); without one the
+# app writes an entry of its own on start (lib/src/desktop/data/desk_link_handler.dart). The app
+# reads the link from its arguments, and a second start passes it to the running window.
 cat > "$appdir/uk.btlabs.epiccash.desktop.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
@@ -74,7 +71,7 @@ Icon=epic-cash-desktop
 StartupWMClass=uk.btlabs.epiccash.desktop
 Categories=Finance;Utility;
 Terminal=false
-MimeType=x-scheme-handler/epiccash;
+MimeType=x-scheme-handler/epic;x-scheme-handler/epiccash;
 DESK
 # The launcher icon (app/linux/icons, from the brand master): the hicolor set for desktops that
 # integrate the AppImage, and the 512 px one at the root, where appimagetool looks for it.

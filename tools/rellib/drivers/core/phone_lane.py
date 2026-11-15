@@ -14,9 +14,9 @@ sys.path.append(os.path.join(os.path.dirname(CORE), "linux"))  # p_funder only; 
 
 from core import checks  # noqa: E402
 from core.driver import Driver  # noqa: E402
-from core.faults import HarnessFault  # noqa: E402
+from core.faults import LaneStopped  # noqa: E402
 from core.labels import Labels  # noqa: E402
-from core.lane import Lane  # noqa: E402
+from core.lane import Lane, fail_closed as lane_fail_closed  # noqa: E402
 from core.phone import Phone  # noqa: E402
 
 
@@ -58,20 +58,7 @@ def keep_secrets(out, secrets, log):
 
 def fail_closed(platform, reason):
     """The entry script could not start the lane: result.txt and a proof.json with every required check false."""
-    e = os.environ
-    out = os.path.abspath(e.get("REL_OUT") or ".")
-    os.makedirs(out, exist_ok=True)
-    f = HarnessFault("start", reason)
-    req = required(e.get("REL_FUNDS", "1") == "1")
-    proof = {"platform": platform, "variant": e.get("REL_VARIANT", "tor"),
-             "previous": e.get("REL_PREVIOUS_VERSION"), "candidate": e.get("REL_CANDIDATE_VERSION"),
-             "checks": {c: False for c in req}, "details": {c: "not performed: %s" % reason for c in req},
-             "fault": {"kind": f.kind, "step": f.step, "what": f.what, "shot": None, "line": f.line()}}
-    with open(os.path.join(out, "proof.json"), "w") as fh:
-        json.dump(proof, fh, indent=1)
-    with open(os.path.join(out, "result.txt"), "w") as fh:
-        fh.write(f.line() + "\n")
-    return 2
+    return lane_fail_closed(platform, reason, required(os.environ.get("REL_FUNDS", "1") == "1"))
 
 
 def run(make_platform, proof_extra, not_checked=None):
@@ -105,25 +92,16 @@ def run(make_platform, proof_extra, not_checked=None):
             paid.append(amount)
         return ok, out_
     funder.send = counted
-    returned = []  # the sends back to P that the wallet's data shows confirmed (send_ok is unset without REL_FUNDS)
-    send_to_p = checks._send_to_p
-
-    def tracked(lane_, d0, amount=None, **kw):
-        ok, why = send_to_p(lane_, d0, amount, **kw)
-        returned.append(ok)
-        return ok, why
-    checks._send_to_p = tracked
-
     def recipe_for(lane, which, surface):
         d = Driver(surface, Labels.for_build(which), lane.rec, out=lane.out, log=lane.log)
         return Phone(d, which, lane.log)
 
     def stopped(sig, _frame):  # a runner's timeout: the device and stand-ins still go
-        raise HarnessFault(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
+        raise LaneStopped(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
     signal.signal(signal.SIGTERM, stopped)
     lane = Lane(plat, recipe_for, checks, out=out, log=log, required=required(funds), funds=funds, p=funder)
     rc = lane.main()
-    if paid and not any(returned):
+    if paid and not any(lane.returned):
         if getattr(lane, "mode", None) == "seed":  # the lane's own wallet: its phrase is in the seed store, nothing written here
             log("funds left on the lane's seed wallet: sent back by the next run, no secrets written")
         else:

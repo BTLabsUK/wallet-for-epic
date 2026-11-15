@@ -8,7 +8,7 @@
         replaces the files of every slot it has a file for (see keep); a slot it leaves out
         (a platform out of its scope) keeps the earlier record's files. --github adds
         the Mirror link (only once the GitHub Release exists and is public);
-        a SHA256SUMS.sig in <dir> adds the signature check to every Before you install.
+        a SHA256SUMS.sig in <dir> adds the signature check to Verify downloads.
     tools/releases/build.py keep <version> < names
         Of the file names on stdin (the server's downloads/), print the ones the folder keeps
         once <version> is live: per slot, <version>'s files when it has any, else the newest
@@ -98,10 +98,20 @@ PLATFORMS = [
     ('linux', 'Linux', 'Desktop', 'x86_64, AppImage', False),
     ('android', 'Android', 'Mobile', 'Android 7 or newer, arm64', False),
     ('macos', 'macOS', 'Desktop', 'macOS 12 or newer, Apple silicon', True),
-    ('ios', 'iOS', 'Mobile', 'iPhone and iPad, iOS 15 or newer, sideloaded', True),
+    ('ios', 'iOS', 'Mobile', 'iPhone and iPad, iOS 15 or newer', True),
 ]
 APP = 'BT Wallet'
 PLAT = {p[0]: p for p in PLATFORMS}
+
+# The app stores, on their platform's row: (the line above the store's name, its name, its icon,
+# the listing's URL). Without a URL the badge is plain text marked Coming soon; with one it links.
+STORES = {
+    'android': ('Get it on', 'Google Play', '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.609 1.814 13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893 2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198 2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658 16.802 8.99l-2.303 2.303-8.635-8.635z"/></svg>', 'https://play.google.com/store/apps/details?id=uk.btlabs.btwallet'),
+    'ios': ('Download on the', 'App Store', None, None),
+}
+# Platforms the page offers only through their store: their files stay recorded (and on the
+# server while keep says so) but the page shows no download, version, size or install steps.
+STORE_ONLY = {'ios'}
 
 # A release mirrored on GitHub gets a Mirror link when its record says "github": true
 # (build.py add --github): the BTLabsUK Release, which tools/rel adds when release.toml
@@ -116,7 +126,10 @@ MINISIGN_PUBKEY = 'RWQ+swweZiIFJfbre/aOhYqQ1+82BHFnw8gF6ETbhCp5b7RB6RuMEVtP'
 # --print-certs). Signer certificate SHA-256, CN=BT Labs Epic Wallet, O=BT Labs.
 ANDROID_CERT_SHA256 = '59e4c290f3922d8e7d3b189eb98e7002dc50754c52d612ea91e82386390ec0aa'
 
+VERIFY_KEYS = ('windows', 'macos', 'linux', 'android')
+
 ICONS = {
+    'shield': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 3.1 8 7.5 9.5 4.4-1.5 7.5-5 7.5-9.5V6z"/><path d="m8.8 12 2.4 2.4 4.2-4.6"/></svg>',
     'windows': '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.3 10.4 4.3v7.2H3zm0 13.4 7.4 1V12.5H3zM11.2 4.2 21 2.8v8.7h-9.8zm0 8.3H21v8.7l-9.8-1.4z"/></svg>',
     'linux': '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M12 2.6c-2.3 0-3.6 1.8-3.6 4 0 1 .2 1.7.5 2.4-1 1.3-2.4 3.4-2.8 5.5-.1.7-.1 1.4 0 2-.8.4-1.6.9-1.6 1.8 0 .8 1.2 1.1 2.6 1.4.8.2 1.8.9 2.7.9.7 0 1.2-.3 1.5-.6h1.4c.3.3.8.6 1.5.6.9 0 1.9-.7 2.7-.9 1.4-.3 2.6-.6 2.6-1.4 0-.9-.8-1.4-1.6-1.8.1-.6.1-1.3 0-2-.4-2.1-1.8-4.2-2.8-5.5.3-.7.5-1.4.5-2.4 0-2.2-1.3-4-3.6-4Z"/><path fill="currentColor" d="M10.6 7.4a.8.9 0 1 0 0 1.8.8.9 0 1 0 0-1.8Zm2.8 0a.8.9 0 1 0 0 1.8.8.9 0 1 0 0-1.8Z"/><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M10.3 10.2 12 11.2l1.7-1"/></svg>',
     'android': '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 17a8 8 0 0 1 16 0zM6.9 9.9 5 6.7M17.1 9.9 19 6.7"/><circle cx="9" cy="13.8" r="1" fill="currentColor"/><circle cx="15" cy="13.8" r="1" fill="currentColor"/></svg>',
@@ -150,9 +163,8 @@ BEFORE = {
         '<code>--appimage-extract-and-run</code>.</p>',
         'sha256sum {file}'),
     'android': (
-        '<p>The APK is signed with BT LABS\' release key. Certificate SHA-256: '
-        '<code class="fp" translate="no">' + ANDROID_CERT_SHA256 + '</code>. '
-        '<code>apksigner verify --print-certs {file}</code> prints it; Android itself refuses an update whose key differs.</p>'
+        '<p>The APK is signed with BT LABS\' release key; Android refuses an update signed with a different key. '
+        'To check the download, see <a href="#verify-android">Verify downloads</a>.</p>'
         '<p>Android asks to allow installs from this source (the browser or the file manager) the first time.</p>',
         'sha256sum {file}'),
     'ios': (
@@ -334,7 +346,7 @@ def file_row(e):
         f'<span class="fn" translate="no">{esc(e["name"])}</span>'
         f'<span class="fs">{esc(e["version"])} · {mb(e["size"])}&nbsp;MB</span></a>'
         f'<span class="sha"><span class="sha-k">SHA-256</span>'
-        f'<code data-copy translate="no">{e["sha256"]}</code></span>'
+        f'<code data-copy="SHA-256" translate="no">{e["sha256"]}</code></span>'
         + ('<span class="sha-n">Not in the signed SHA256SUMS: added after it was signed.</span>' if e.get('unlisted') else '')
         + '</li>'
     )
@@ -351,10 +363,36 @@ def notor_of(g):
     return None
 
 
+def store_line(key):
+    """The platform's app store badge, if it has a store."""
+    if key not in STORES:
+        return ''
+    lead, name, icon, url = STORES[key]
+    inner = (f'{icon or ICONS["macos"]}<span class="st-t"><span class="st-l">{esc(lead)}</span>'
+             f'<span class="st-n">{esc(name)}</span></span>')
+    if url:
+        return f'<p class="store-line"><a class="store" href="{esc(url)}">{inner}</a></p>'
+    return f'<p class="store-line"><span class="store">{inner}</span><span class="pill">Coming soon</span></p>'
+
+
+def checksum_line(key, heading, p):
+    """The primary file's SHA-256 as one line under the platform's version: the first and last
+    eight characters, the whole value (with the file's name) in a small panel on hover and focus,
+    and the platform's Verify link. page.js turns the short value into a copy button that copies
+    data-value; without it the line is plain text and Files and checksums has the whole value."""
+    sha = p['sha256']
+    return (f'<p class="sum"><span class="sha-k">SHA-256</span><span class="sum-h">'
+            f'<code class="sum-v" data-copy="SHA-256" data-value="{sha}" data-name="{esc(p["name"])}" translate="no">{sha[:8]}…{sha[-8:]}</code>'
+            f'<span class="sum-full"><span class="sum-fn" translate="no">{esc(p["name"])}</span>'
+            f'<span class="sum-fv" translate="no">{sha[:32]}<wbr>{sha[32:]}</span></span></span>'
+            f'<a class="sum-verify" href="#verify{"-" + key if key in VERIFY_KEYS else ""}">Verify<span class="vh"> the {esc(heading)} download</span></a></p>')
+
+
 def platform_row(key, g, latest):
-    """One platform: name and requirement, the primary download with its size, the version without
-    Tor beside it, then two folds: the install guide (Before you install) and every file with its
-    checksum. The visitor's own platform is marked by page.js, never moved."""
+    """One platform: name, requirement, version and the primary file's checksum line; the primary
+    download with its size, the version without Tor beside it; then two folds: the install guide
+    (Before you install) and every file with its checksum. The visitor's own platform is marked by
+    page.js, never moved."""
     _, heading, kind, req, preview = PLAT.get(key, (key, 'Other files', '', '', False))
     p = g['primary']
     nt = notor_of(g)
@@ -366,10 +404,11 @@ def platform_row(key, g, latest):
     out = [f'<li class="row" data-plat="{key}" id="dl-{key}"{" data-preview" if preview else ""}'
            + (f' data-version="{esc(p["version"])}" data-date="{p["date"]}" data-when="{human_date(p["date"])}"' if own else '') + '>',
            f'<div class="r-main"><span class="ico">{icon}</span><div class="r-name"><h3>{esc(heading)}'
-           + (' <span class="pill">Preview</span>' if preview else '') + '</h3>'
+           + (' <span class="pill">Preview</span>' if preview and p else '') + '</h3>'
            f'<p class="req">{esc(req)}</p>'
            + (f'<p class="req r-ver">Version <span translate="no">{esc(p["version"])}</span> · '
               f'<time datetime="{p["date"]}">{human_date(p["date"])}</time></p>' if p else '')
+           + (checksum_line(key, heading, p) if p else '')
            + '</div>']
     if p:
         out.append(f'<div class="r-get"><a class="btn primary" href="downloads/{esc(p["name"])}" download '
@@ -377,16 +416,21 @@ def platform_row(key, g, latest):
                    f'<span>Download<span class="vh"> {APP} for {esc(heading)}</span>'
                    f'<small>{esc(p["label"])} · {esc(p["version"])} · {mb(p["size"])}&nbsp;MB</small></span></a>'
                    + (f'<a class="alt" href="downloads/{esc(nt["name"])}" download>Without Tor · {esc(nt["version"])} · {mb(nt["size"])}&nbsp;MB</a>' if nt else '')
-                   + '</div>')
-    out.append('</div><div class="r-folds">')
+                   + store_line(key) + '</div>')
+    elif key in STORES:
+        out.append(f'<div class="r-get">{store_line(key)}</div>')
+    out.append('</div>')
+    folds = []
     if key in BEFORE and p:
         text, cmd = BEFORE[key]
-        out.append(f'<details class="fold" data-before="{key}" id="before-{key}"><summary>Install guide</summary>'
+        folds.append(f'<details class="fold" data-before="{key}" id="before-{key}"><summary>Install guide</summary>'
                    f'<div class="bt">{text.format(file=esc(p["name"]), **mac_bundle(p["name"]))}</div></details>')
     if g['files']:
-        out.append(f'<details class="fold files"><summary>Files and checksums<span class="cnt">{len(g["files"])}</span></summary>'
+        folds.append(f'<details class="fold files"><summary>Files and checksums<span class="cnt">{len(g["files"])}</span></summary>'
                    '<ul class="fl-list">' + ''.join(file_row(e) for e in g['files']) + '</ul></details>')
-    out.append('</div></li>')
+    if folds:
+        out.append('<div class="r-folds">' + '\n'.join(folds) + '</div>')
+    out.append('</li>')
     return '\n'.join(out)
 
 
@@ -405,36 +449,80 @@ def platforms(g, latest):
     return '\n'.join(out)
 
 
-def sig_check(r):
-    """The signature check of SHA256SUMS, for a release published with SHA256SUMS.sig."""
-    if not r.get('sig'):
-        return ''
-    cmd = f'minisign -Vm SHA256SUMS -x SHA256SUMS.sig -P {MINISIGN_PUBKEY}'
-    return ('<p>Check the checksums themselves: download <a href="downloads/SHA256SUMS.sig" download>SHA256SUMS.sig</a> '
-            'too and check its signature with BT LABS\' release key.</p>'
-            f'<p class="verify"><span>Signature</span><code data-copy translate="no">{esc(cmd)}</code></p>')
+# Verify downloads: what each platform's primary file is called in its one plain line, and the
+# shell its command runs in (the label of the command inside For advanced users).
+VERIFY_WORDS = {
+    'windows': ('installer', 'tool', 'Command Prompt'),
+    'macos': ('disk image', 'tool', 'Terminal'),
+    'linux': ('AppImage', 'tool', 'Terminal'),
+    'android': ('APK', 'app', 'Termux'),
+}
+
+
+def cmd_block(label, cmd, what='command'):
+    return (f'<div class="verify"><span>{esc(label)}</span>'
+            f'<code data-copy="{what}" translate="no">{esc(cmd)}</code></div>')
+
+
+def sums_check(r, late):
+    """The end of every For advanced users fold: SHA256SUMS, and the check of its signature for a
+    release published with SHA256SUMS.sig."""
+    out = [f'<p><a href="downloads/SHA256SUMS" download translate="no">SHA256SUMS</a> lists the SHA-256 of '
+           f'{"the other files" if late else "every file"}.'
+           + (' Its signature, <a href="downloads/SHA256SUMS.sig" download translate="no">SHA256SUMS.sig</a>, '
+              'is checked with BT LABS\' release key:' if r.get('sig') else '') + '</p>']
+    if r.get('sig'):
+        out.append(cmd_block('Signature', f'minisign -Vm SHA256SUMS -x SHA256SUMS.sig -P {MINISIGN_PUBKEY}'))
+    if late:
+        out.append('<p>' + ' and '.join(f'<span translate="no">{esc(e["name"])}</span>' for e in late)
+                   + ' came after SHA256SUMS was signed and are not in it: compare them with the SHA-256 '
+                     'shown with each file.</p>')
+    return ''.join(out)
+
+
+def verify_advanced(key, p):
+    """What a platform's For advanced users fold holds before the SHA256SUMS part: the command
+    that prints the file's SHA-256; for Android the Termux command, apksigner and the signing
+    certificate's fingerprint (ANDROID_CERT_SHA256, the only copy in this file)."""
+    thing, _, shell = VERIFY_WORDS[key]
+    if key == 'android':
+        return ('<p>On the phone, in Termux: run <code>termux-setup-storage</code> once, then the command. It prints '
+                'the APK\'s SHA-256; the browser\'s downloads are in <code>~/storage/downloads/</code>.</p>'
+                + cmd_block(shell, f'sha256sum ~/storage/downloads/{p["name"]}')
+                + '<p>Installs from Google Play are verified by Play. The APK here is signed with BT LABS\' release key: '
+                  'on a computer, <code>apksigner</code> prints the signing certificate, and its SHA-256 digest is '
+                  'the one below.</p>'
+                + cmd_block('Computer', f'apksigner verify --print-certs {p["name"]}')
+                + cmd_block('Certificate SHA-256', ANDROID_CERT_SHA256, 'fingerprint'))
+    return (f'<p>The command prints the {thing}\'s SHA-256. Run it in the folder with the download.</p>'
+            + cmd_block(shell, BEFORE[key][1].format(file=p['name'])))
+
+
+def verify_card(key, p, tail):
+    """One platform: its name, one plain step (the file into a checksum tool, the result against
+    the value on the platform's card, which the step links to), and everything else folded under
+    For advanced users. The card's own Verify link leads here (#verify-<key>)."""
+    heading = PLAT[key][1]
+    thing, tool, _ = VERIFY_WORDS[key]
+    return (f'<div class="step-card v-card" id="verify-{key}"><h3><span class="ico sm">{ICONS[key]}</span>{esc(heading)}</h3>'
+            f'<p class="v-step">Open the {thing} in any SHA-256 checksum {tool} and compare the result with '
+            f'<a href="#dl-{key}">the value above<span class="vh">, on the {esc(heading)} download</span></a>.</p>'
+            f'<details class="fold v-adv"><summary>For advanced users<span class="vh">: {esc(heading)}</span></summary>'
+            f'<div class="bt">{verify_advanced(key, p)}{tail}</div></details></div>')
 
 
 def verify(g, latest):
-    """How to check a download: SHA256SUMS, one command per system for its primary file, the
-    signature when the release has one. Folded: there for whoever wants it, out of everyone's way."""
-    cmds = []
-    for key in ('windows', 'macos', 'linux', 'android'):
-        if key in g and g[key]['primary'] and key in BEFORE:
-            cmd = BEFORE[key][1].format(file=g[key]['primary']['name'])
-            cmds.append(f'<p class="verify"><span>{esc(PLAT[key][1])}</span><code data-copy translate="no">{esc(cmd)}</code></p>')
+    """How to check a download: per platform one plain step, then a closed For advanced users
+    fold with the commands, the Android certificate and the signed SHA256SUMS."""
     late = [e for gg in g.values() for e in gg['files'] if e.get('unlisted')]
-    late_note = ('<p>' + ' and '.join(f'<span translate="no">{esc(e["name"])}</span>' for e in late)
-                 + ' came after SHA256SUMS was signed and are not in it: compare them with the SHA-256 under '
-                 'Files and checksums.</p>') if late else ''
-    return f'''<details class="fold verify-fold" id="verify"><summary>Verify a download</summary>
-  <div class="bt">
-    <p>Every file's SHA-256 is under Files and checksums; <a href="downloads/SHA256SUMS" download translate="no">SHA256SUMS</a> lists {'the others' if late else 'them all'}. Compare it with the file's own:</p>
-    {late_note}
-    {''.join(cmds)}
-    {sig_check(latest)}
-  </div>
-</details>'''
+    tail = sums_check(latest, late)
+    cards = [verify_card(key, g[key]['primary'], tail) for key in VERIFY_KEYS
+             if key in g and g[key]['primary'] and key in BEFORE]
+    return f'''<section class="wrap verify-sec" id="verify" aria-labelledby="verify-h">
+  <div class="sh"><h2 id="verify-h"><span class="k-n" aria-hidden="true">[02]</span>Verify downloads</h2></div>
+  <p class="v-intro">Each download above shows its SHA-256 in short; selecting it shows the whole value and copies it. A downloaded file that gives the same value arrived unchanged.</p>
+  <div class="step-cards v-cards">{''.join(cards)}</div>
+</section>'''
 
 
 def mirror(r):
@@ -484,7 +572,7 @@ def notes(latest, log):
                       + '</ul></details>')
     full = f'<a href="changelog/#v{esc(ver)}">All {len(items)} changes</a>' if more > 0 else f'<a href="changelog/#v{esc(ver)}">The full entry</a>'
     return f'''<section class="wrap notes" id="notes" aria-labelledby="notes-h">
-  <div class="sh"><h2 id="notes-h"><span class="k-n" aria-hidden="true">[02]</span>What's new in <span translate="no">{esc(ver)}</span></h2><p class="sl"><time datetime="{latest['date']}">{human_date(latest['date'])}</time></p></div>
+  <div class="sh"><h2 id="notes-h"><span class="k-n" aria-hidden="true">[03]</span>What's new in <span translate="no">{esc(ver)}</span></h2><p class="sl"><time datetime="{latest['date']}">{human_date(latest['date'])}</time></p></div>
   <div class="notes-in">
     <div class="n-main">
       {'<ul class="n-list">' + lis + '</ul>' if lis else ''}
@@ -499,12 +587,13 @@ def notes(latest, log):
 
 
 def phones(g):
-    """Short install steps for the phones: no store, so the APK and the IPA."""
+    """Short install steps for the phones that have a download: the APK (and the IPA while iOS is
+    not store-only)."""
     cards = []
     if 'android' in g and g['android']['primary']:
         cards.append(f'''<div class="step-card"><h3><span class="ico sm">{ICONS['android']}</span>Android</h3>
       <ol class="steps"><li>Download the APK on the phone.</li><li>Open it. Android asks once to allow installs from the browser or the file manager.</li><li>Updates install from inside the app.</li></ol>
-      <p class="s-note">Signed with BT LABS' release key; the install guide has its fingerprint.</p></div>''')
+      <p class="s-note">Signed with BT LABS' release key; the certificate fingerprint is under <a href="#verify-android">Verify downloads</a>.</p></div>''')
     if 'ios' in g and g['ios']['primary']:
         cards.append(f'''<div class="step-card"><h3><span class="ico sm">{ICONS['ios']}</span>iPhone and iPad <span class="pill">Preview</span></h3>
       <ol class="steps"><li>Download the IPA on a computer.</li><li>Sign and install it with an Apple ID through AltStore or Sideloadly.</li><li>With a free Apple ID, install it again every 7 days. The wallet stays on the phone.</li></ol>
@@ -554,8 +643,10 @@ def footer(up=''):
 def hero(latest, g, plat_line):
     """One download: page.js points the big button at the primary file of the platform the browser
     reports and fills its name, size and requirement; without it (or on an unknown system) the
-    button leads to the platform list. Under it the version and date, the other platforms as
-    small links, and the app itself: the desktop Overview and the phone's Home from the release
+    button leads to the platform list. Under it the version and date, a row of links (the
+    platform's Install guide and build without Tor once page.js knows it, and Verify downloads:
+    the page's one entry to the Verify section besides each card's own link), the other platforms
+    as small links, and the app itself: the desktop Overview and the phone's Home from the release
     screen catalog, dark and light (the Day look shows the light pair)."""
     shot = ('<img class="on-dark-img" src="img/{d}.webp" width="{w}" height="{h}" alt="{alt}" decoding="async"{eager}>'
             '<img class="on-light-img" src="img/{d}-light.webp" width="{w}" height="{h}" alt="{alt}" decoding="async" loading="lazy">')
@@ -574,7 +665,7 @@ def hero(latest, g, plat_line):
     <div class="get">
       <a class="btn primary big" id="hero-dl" href="#latest"><span class="b-ico" id="hero-dl-ico">{ICONS['down']}</span><span class="b-text"><span id="hero-dl-text">Choose your platform</span><small id="hero-dl-sub">{esc(plat_line)}</small></span></a>
       <p class="get-meta"><span id="hero-req"></span><span id="hero-ver" translate="no">{esc(latest['version'])}</span> · <time id="hero-date" datetime="{latest['date']}">{human_date(latest['date'])}</time> · <a href="#notes">What's new</a></p>
-      <p class="get-alt" id="hero-alt" hidden><a id="hero-before" href="#latest">Install guide</a><a id="hero-notor" href="#latest" hidden download>Without Tor</a><a href="#verify">Verify</a></p>
+      <p class="get-alt" id="hero-alt"><a id="hero-before" href="#latest" hidden>Install guide</a><a id="hero-notor" href="#latest" hidden download>Without Tor</a><a class="get-verify" href="#verify">{ICONS['shield']}Verify downloads</a></p>
     </div>
     <div class="also"><p id="also-h">All platforms</p><ul aria-labelledby="also-h">{chips}</ul></div>
   </div>
@@ -593,8 +684,11 @@ def render(out_dir):
     assert rels, 'no release recorded: run add first'
     latest = rels[0]
     g = group(rels)
-    plat_names = [PLAT[k][1] for k in g if k in PLAT and not PLAT[k][4]]
-    previews = [PLAT[k][1] for k in g if k in PLAT and PLAT[k][4]]
+    for k in STORE_ONLY:
+        g[k] = {'primary': None, 'files': []}
+    g = {k: g[k] for k in [p[0] for p in PLATFORMS] + ['other'] if k in g}
+    plat_names = [PLAT[k][1] for k in g if k in PLAT and g[k]['primary'] and not PLAT[k][4]]
+    previews = [PLAT[k][1] for k in g if k in PLAT and g[k]['primary'] and PLAT[k][4]]
     plat_line = ', '.join(plat_names) + ('; ' + ' and '.join(previews) + ' preview' if previews else '')
     sizes = [e['size'] for gg in g.values() if gg['primary'] for e in [gg['primary']]]
 
@@ -630,14 +724,15 @@ def render(out_dir):
 </dl>
 
 <section class="wrap latest" id="latest" aria-labelledby="latest-h">
-  <div class="sh"><h2 id="latest-h"><span class="k-n" aria-hidden="true">[01]</span>All platforms</h2><p class="sl"><a href="#verify">Verify a download</a></p></div>
+  <div class="sh"><h2 id="latest-h"><span class="k-n" aria-hidden="true">[01]</span>All platforms</h2></div>
 {platforms(g, latest)}
 {phones(g)}
   <div class="small-print">
     <p><b>Without Tor</b>: the same app with Tor left out, for places where Tor is unwanted or blocked. It cannot send to Tor addresses and updates itself like the normal app. Installing either over the other keeps the wallets.</p>
-    {verify(g, latest)}
   </div>
 </section>
+
+{verify(g, latest)}
 
 {notes(latest, changelog(out_dir))}
 </main>

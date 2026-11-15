@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The trust policy on the desktop: the contact details' compatibility line (a line, never a
-// badge), and a mailbox send unanswered for 24 hours and 7 days with Cancel and send by Epicbox
+// badge), and a mailbox send unanswered for 24 hours and 7 days with Cancel and send to their public Epicbox address
 // (one confirm, then the ordinary cancel and an ordinary Epicbox send to the contact's address).
 
 import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
@@ -18,7 +18,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import '../support/experimental.dart';
 
 final _l = englishStrings;
 final DateTime _now = DateTime(2026, 11, 1, 12);
@@ -83,7 +82,6 @@ Future<Contact> _open(WidgetTester tester, Widget Function(Contact anna) screen,
   addTearDown(_c.dispose);
   await tester.runAsync(() async {
     await _c.read(deskProvider.notifier).refresh();
-    await deskExperimentalOn(_c);
   });
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -142,7 +140,7 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('after 24 hours: Not answered yet, Cancel and send by Epicbox first; the confirm, then cancel and send', (tester) async {
+    testWidgets('after 24 hours: Not answered yet, Cancel and send to their public Epicbox address first; the confirm, then cancel and send', (tester) async {
       final anna = await _open(tester, (_) => _detail(_mailboxSend(_ago(const Duration(hours: 30)))));
       expect(find.text(_l.mailboxNotAnswered), findsOneWidget);
       expect(find.byKey(const ValueKey('tx-mailbox-gone')), findsNothing);

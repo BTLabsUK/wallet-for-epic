@@ -8,7 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # YY.MM.patch, and the build number derived from it (YY*1000000 + MM*10000 + patch*100 +
 # rebuild), which Android uses as versionCode. Set it only with `tools/version.sh set`, at release
 # time; `tools/version.sh check` fails when anything else disagrees with it.
-version: 26.11.3+26110300
+version: 26.11.4+26110400
 
 environment:
   sdk: ^3.13.4
@@ -62,6 +62,9 @@ dependencies:
   # FilePickerLinuxOptions.parentWindow, so the portal's chooser opens above the app
   # (lib/src/desktop/data/file_dialogs.dart). The version file_picker 13.1.0 locks.
   file_picker_linux: 2.0.1
+  # The Linux keyring check talks to the Secret Service over D-Bus (lib/src/desktop/keyring_check.dart).
+  # The version the lock already holds (file_picker_linux takes 0.8).
+  dbus: 0.8.0
   # Dropping transaction files on Receive's Transaction files card (desktop only; the card does
   # not listen for drops on Android or the web). 0.8.0: 0.7.1 with an Android part that leaves
   # Kotlin to AGP's built-in Kotlin (no Kotlin Gradle Plugin warning). Later ones need dbus 0.7
@@ -72,6 +75,12 @@ dependencies:
   # by zxing-cpp. Free code only, no Google ML Kit or Play services. Hidden where unsupported.
   camera: 0.12.2
   flutter_zxing: 3.1.0
+  # The same on the desktops (Linux, macOS, Windows; lib/src/camera/desktop_qr_camera.dart):
+  # camera_desktop 2.0.0, vendored with our patches (packages/camera_desktop/README.md).
+  camera_desktop:
+    path: packages/camera_desktop
+  # Its types (frames, events, settings) for desktop_qr_camera.dart; already resolved through camera.
+  camera_platform_interface: 2.15.0
   # Full brightness while a payment QR code shows (the window's brightness, never the system
   # setting; lib/src/screen_brightness.dart).
   screen_brightness: 2.1.11
@@ -136,15 +145,20 @@ flutter:
     - assets/fonts/OFL-NotoSansThai.txt
     - assets/fonts/OFL-NotoSansSC.txt
     - assets/fonts/OFL-Geist.txt
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/LICENSE-Lucide.txt
     # Word lists for the password estimate, from zxcvbn-ts (MIT; NOTICE.txt has the notices).
     - assets/passwords/
     # Tor's licence; the tor binary itself ships beside the app (tools/fetch-tor.sh).
     - assets/licenses/tor.txt
     - assets/licenses/tor-source.txt
     - assets/licenses/status-icons.txt
+    # Every package's licence text, generated: python3 tool/licences/gen_licences.py --text (no UI).
+    - assets/licenses/third_party.txt
     # The BT Wallet wordmark ("BT WALLET for Epic Cash", outlined), cut from the brand kit's row
     # lockups; BrandWordmark (lib/src/ui/theme/brand.dart) picks the dark or light one.
     - assets/brand/
+    - assets/routes/
     # Help illustrations (settings design); drawn in the theme colours by HelpArt.
     - assets/help/
     # Language flags (lipis/flag-icons, MIT; the licence is registered with the fonts', see
@@ -157,7 +171,29 @@ flutter:
     # settings.toml, and the read-only app configuration.
     - assets/config/settings.default.toml
     - assets/config/app-config.toml
+    # Service files, one per service (docs/services.md). The folder stays when it holds none.
+    - assets/services/
+    # The app's icon, drawn into the tray's icon with its status mark (lib/src/desktop/app/tray/).
+    - linux/icons/hicolor/16x16/apps/epic-cash-desktop.png
+    - linux/icons/hicolor/24x24/apps/epic-cash-desktop.png
+    - linux/icons/hicolor/32x32/apps/epic-cash-desktop.png
+    - linux/icons/hicolor/48x48/apps/epic-cash-desktop.png
+    - linux/icons/hicolor/64x64/apps/epic-cash-desktop.png
   fonts:
+    # The phone's body face (KitType, the phone theme): Inter 4.1, OFL, Latin and Cyrillic subsets
+    # (tool/fonts_subset.py inter). tnum and cv11 are on in the styles (ui/theme/fonts.dart).
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+    # The phone's icons (ui/kit/kit_icons.dart): Lucide 1.72.0, ISC, the icons named in
+    # tool/lucide_icons.txt (tool/fonts_subset.py lucide).
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/Lucide.ttf
     # Display only: the balance, screen titles and section heads. Body text is the platform font.
     - family: Montserrat
       fonts:

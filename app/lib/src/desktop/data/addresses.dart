@@ -7,7 +7,6 @@ import '../../recipient.dart' show RecipientKind, httpAddressComplete, parseReci
 import '../../scan/scan_router.dart';
 import 'api.dart' show DeskWalletApi;
 import 'http_address.dart';
-import 'models.dart' show TxMethod;
 
 enum AddressKind { epicbox, http, tor, none }
 
@@ -37,14 +36,6 @@ ParsedAddress parseAddress(String text, DeskWalletApi api) => _parse(text, api);
 /// The kind of [text] by its shape alone (no checksum): what a saved contact's address is.
 AddressKind addressKindOf(String text) => _parse(text, null).kind;
 
-/// The Send method for an address kind; null for [AddressKind.none].
-TxMethod? methodForKind(AddressKind k) => switch (k) {
-  AddressKind.epicbox => TxMethod.epicbox,
-  AddressKind.http => TxMethod.http,
-  AddressKind.tor => TxMethod.tor,
-  AddressKind.none => null,
-};
-
 ParsedAddress _parse(String text, DeskWalletApi? api) {
   final r = parseRecipient(text);
   switch (r.kind) {
@@ -62,6 +53,9 @@ ParsedAddress _parse(String text, DeskWalletApi? api) {
         r.address,
         complete: named && httpAddressProblem(r.address) == null,
       );
+    case RecipientKind.epic1:
+      // An epic1 link is no address a method pays; the contact form checks it with LEPIC.
+      return ParsedAddress(AddressKind.none, r.address, complete: false);
     case RecipientKind.epicbox:
       if (!_epicboxShape.hasMatch(r.address)) {
         return ParsedAddress(AddressKind.none, r.address, complete: false);
@@ -77,6 +71,7 @@ AddressCheck deskScanCheck(DeskWalletApi api) => (to) => switch (to.kind) {
       : (api.epicboxAddressOtherChain(to.address) ? AddressVerdict.otherChain : AddressVerdict.invalid),
   RecipientKind.tor => api.isOnionAddress(to.address) ? AddressVerdict.valid : AddressVerdict.invalid,
   RecipientKind.http => httpAddressComplete(to.address) ? AddressVerdict.valid : AddressVerdict.invalid,
+  RecipientKind.epic1 => AddressVerdict.invalid,
 };
 
 /// What a pasted or linked [text] is, checked against [api].

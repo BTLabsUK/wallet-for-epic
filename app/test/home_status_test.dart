@@ -4,6 +4,10 @@ import 'dart:math' as math;
 
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/levels/level_providers.dart' show currentLevelProvider;
+import 'package:epic_wallet/src/levels/wallet_level.dart';
+import 'package:epic_wallet/src/message_checks.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
@@ -13,10 +17,11 @@ import 'package:epic_wallet/src/relay_directory.dart' as dir;
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart' show networkModeProvider;
 import 'package:epic_wallet/src/ui/home_status.dart';
+import 'package:epic_wallet/src/ui/message_check_panel.dart' show messageCheckRowKey;
 import 'package:epic_wallet/src/ui/receive_screen.dart'
     show ReceiveTab, receiveTabProvider;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart' show ServerListSheet;
-import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey, networkSectionKey;
+import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeChangeKey, networkModeMarkKey, networkModeRowKey, networkSectionKey;
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
@@ -171,6 +176,7 @@ Future<void> _pump(
   double width = 412,
   double scale = 1,
   AdvancedPrefs advanced = AdvancedPrefs.none,
+  MessageChecks? checks,
 }) async {
   final t = tip ?? AsyncData(_tip);
   tester.view.physicalSize = Size(width * 3, 2400);
@@ -195,9 +201,13 @@ Future<void> _pump(
           MemorySecretStore({'app.network': 'mainnet'}),
         ),
         phoneTorProvider.overrideWith(() => _Tor(tor)),
+        nodeSettleProvider.overrideWithValue(Duration.zero),
         networkModeProvider.overrideWithValue(advanced.networkMode),
         dir.relayDirectoryProvider.overrideWithValue(_Directory()),
         priceSourceProvider.overrideWithValue(_Price()),
+        // Deep end: the footer is on the connections sheet (Shallow has it on the Epicbox sheet).
+        if (checks != null) currentLevelProvider.overrideWithValue(WalletLevel.everything),
+        if (checks != null) messageCheckProvider.overrideWith((ref) => messageCheckStream(checks)),
       ],
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
@@ -307,7 +317,7 @@ void main() {
       expect(_dot(tester, torIconKey), t.faint);
       expect(find.byKey(directIconKey), findsOneWidget);
       expect(_label(tester, directIconKey), 'Link, Off');
-      expect(_hint(tester, directIconKey), contains('Turn on in Settings\u00a0›\u00a0Transactions'));
+      expect(_hint(tester, directIconKey), contains('Turn on in Settings\u00a0›\u00a0Payments'));
       expect(_label(tester, nodeStatusKey), isNot(contains('Tor')));
     });
 
@@ -434,7 +444,7 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
       expect(
         _tip_(tester, epicboxStatusKey),
-        'Off. Turn on in Settings\u00a0›\u00a0Transactions.',
+        'Off. Turn on in Settings\u00a0›\u00a0Payments.',
       );
     });
 
@@ -595,12 +605,13 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byKey(directIconKey)),
       );
-      expect(container.read(shellTabProvider), ShellTab.wallet);
+      expect(container.read(shellFlowProvider), isNull);
       await tester.tap(find.byKey(directIconKey));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text(_label(tester, directIconKey))));
       await tester.pumpAndSettle();
-      expect(container.read(shellTabProvider), ShellTab.receive);
+      // No shell here to take the request: Receive is asked for.
+      expect(container.read(shellFlowProvider), ShellFlow.receive);
       expect(container.read(receiveTabProvider), ReceiveTab.direct);
     });
   });
@@ -610,74 +621,79 @@ void main() {
     const kill = AdvancedPrefs(networkMode: NetworkMode.killSwitch);
     const torOnly = AdvancedPrefs(networkMode: NetworkMode.torOnly);
 
-    testWidgets('Normal: the icons, no mode mark', (tester) async {
+    testWidgets('Normal: the icons, no mode line in the sheet', (tester) async {
       await _pump(tester);
-      expect(find.byKey(netModeStatusKey), findsNothing);
+      expect(find.byKey(networkModeMarkKey), findsNothing);
       expect(find.byKey(nodeStatusKey), findsOneWidget);
       expect(find.byKey(epicboxStatusKey), findsOneWidget);
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(connectionsSheetKey), findsOneWidget);
+      expect(find.byKey(networkModeMarkKey), findsNothing);
     });
 
-    testWidgets('Node only: the mark leads the strip, Epicbox and Link read Off (Node only), the node stays on', (
+    testWidgets('Node only: the strip is the icons alone, Epicbox and Link read Off (Node only), the node stays on; the sheet names the mode', (
       tester,
     ) async {
       await _pump(tester, advanced: nodeOnly, tor: _torOff);
-      expect(find.byKey(netModeStatusKey), findsOneWidget);
-      expect(
-        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text(_l.advModeNodeOnly)),
-        findsOneWidget,
-      );
-      expect(_label(tester, netModeStatusKey), 'Network mode: Node only. Opens the Network section.');
-      // The mark comes before the first icon.
-      expect(
-        tester.getTopLeft(find.byKey(netModeStatusKey)).dx,
-        lessThan(tester.getTopLeft(find.byKey(nodeStatusKey)).dx),
-      );
+      expect(find.byKey(networkModeMarkKey), findsNothing);
       expect(_label(tester, nodeStatusKey), 'Node, Synced');
       expect(_label(tester, epicboxStatusKey), 'Epicbox, Off (Node only)');
       expect(_label(tester, directIconKey), 'Link, Off (Node only)');
       // Calm: faint with a slash, no problem colour.
       expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
       expect(_tip_(tester, epicboxStatusKey), 'Turned off by the network mode. Change it in Settings\u00a0›\u00a0Network & privacy.');
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      final line = find.descendant(of: find.byKey(connectionsSheetKey), matching: find.byKey(networkModeMarkKey));
+      expect(line, findsOneWidget);
+      expect(find.descendant(of: line, matching: find.text('Network mode: Node only')), findsOneWidget);
+      expect(_label(tester, networkModeMarkKey), 'Network mode: Node only');
+      expect(_hint(tester, networkModeMarkKey), 'Only the node in use. Epicbox, Link, updates and price are off.');
+      expect(find.descendant(of: line, matching: find.text(_l.netMarkChange)), findsOneWidget);
+      // Quiet: one line under the title, above the first service row.
+      expect(tester.getRect(line).height, lessThanOrEqualTo(40));
+      expect(tester.getRect(line).bottom, lessThanOrEqualTo(tester.getTopLeft(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text('Node, Synced'))).dy));
     });
 
     testWidgets('Kill switch: every service reads Off (Kill switch); a tap opens the Network section', (
       tester,
     ) async {
       await _pump(tester, advanced: kill, tor: _torOff);
-      expect(
-        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text(_l.advModeKillSwitch)),
-        findsOneWidget,
-      );
       expect(_label(tester, nodeStatusKey), 'Node, Off (Kill switch)');
       expect(_label(tester, epicboxStatusKey), 'Epicbox, Off (Kill switch)');
       expect(_label(tester, directIconKey), 'Link, Off (Kill switch)');
       await tester.tap(find.byKey(epicboxStatusKey));
       await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(networkModeMarkKey), matching: find.text('Network mode: Kill switch')), findsOneWidget);
       await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text('Epicbox, Off (Kill switch)')));
       await tester.pumpAndSettle();
       expect(find.byKey(networkSectionKey), findsOneWidget);
       expect(find.byKey(networkModeRowKey(NetworkMode.killSwitch)), findsOneWidget);
     });
 
-    testWidgets('the mark opens the Network section too', (tester) async {
+    testWidgets("the sheet's Change link closes the sheet and opens the Network section", (tester) async {
       await _pump(tester, advanced: nodeOnly, tor: _torOff);
-      await tester.tap(find.byKey(netModeStatusKey));
+      await tester.tap(find.byKey(nodeStatusKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(networkModeChangeKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(connectionsSheetKey), findsNothing);
       expect(find.byKey(networkSectionKey), findsOneWidget);
     });
 
-    testWidgets('Tor only without Tor: the mark, and the node and Epicbox wait for Tor', (
+    testWidgets('Tor only without Tor: the node and Epicbox wait for Tor; the sheet names the mode and says so', (
       tester,
     ) async {
       await _pump(tester, advanced: torOnly, tor: _torStarting);
-      expect(
-        find.descendant(of: find.byKey(netModeStatusKey), matching: find.text(_l.advModeTorOnly)),
-        findsOneWidget,
-      );
       expect(_label(tester, nodeStatusKey), contains('Waiting for Tor'));
       expect(_label(tester, epicboxStatusKey), contains('Waiting for Tor'));
       // Tor's own icon stays: it is how the user sees Tor start.
       expect(find.byKey(torIconKey), findsOneWidget);
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(networkModeMarkKey), matching: find.text(_l.netMarkRowLabel(_l.advModeTorOnly))), findsOneWidget);
+      expect(_hint(tester, networkModeMarkKey), 'Waiting for Tor. Nothing connects until it is ready.');
     }, skip: !torBuilt);
 
     testWidgets('Kill switch keeps the last balance, marks the caption, and shows no fiat value', (
@@ -693,7 +709,7 @@ void main() {
       expect(find.byKey(balanceFigureKey), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(balanceCaptionKey)).data,
-        'Available to spend · last known',
+        'Balance · last known',
       );
       expect(find.byKey(fiatValueKey), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -701,7 +717,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(balanceCaptionKey)).data,
-        'Available to spend',
+        'Balance',
       );
     });
   });
@@ -893,5 +909,100 @@ void main() {
         expect(figure.height, greaterThan(0));
       });
     }
+  });
+
+  group('message checks on the connections sheet footer', () {
+    final delay = appConfig.checkShowAfter;
+    final lines = {
+      '3 messages read': const CheckOutcome(messages: 3),
+      '1 pairing did not complete': const CheckOutcome(failed: 1),
+      '2 messages left for the next check': const CheckOutcome(held: 2),
+      '3 messages turned away': const CheckOutcome(rejected: 1, dropped: 2),
+      '1 message could not be read': const CheckOutcome(unreadable: 1),
+      'More messages wait for the next check': const CheckOutcome(capped: 1),
+    };
+
+    Future<void> openSheet(WidgetTester tester, MessageChecks checks) async {
+      await _pump(tester, checks: checks);
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(connectionsSheetKey), findsOneWidget);
+    }
+
+    Finder inSheet(String text) => find.descendant(of: find.byKey(connectionsSheetKey), matching: find.textContaining(text));
+
+    // The stream's event and the digest's zero timer need a frame or two to land.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    MessageChecks make() {
+      final c = MessageChecks(showAfter: delay, digestGrace: Duration.zero);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    testWidgets('no check yet: the footer says nothing', (tester) async {
+      await openSheet(tester, make());
+      for (final t in ['Checking messages', 'Checked', 'messages', 'could not be read', 'More messages']) {
+        expect(inSheet(t), findsNothing, reason: t);
+      }
+    });
+
+    testWidgets('"Checking messages" shows only after notices.check_show_after_ms, then "Checked just now" replaces it', (tester) async {
+      final checks = make();
+      await openSheet(tester, checks);
+      final done = Completer<int>();
+      final run = checks.run(CheckSource.collect, () => done.future, outcomeOf: (_) => const CheckOutcome());
+      await tester.pump(delay - const Duration(milliseconds: 100));
+      expect(inSheet('Checking messages'), findsNothing, reason: 'a quick check never shows');
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(inSheet('Checking messages'), findsOneWidget);
+      expect(inSheet('Checked just now'), findsNothing);
+      done.complete(1);
+      await run;
+      await settle(tester);
+      expect(inSheet('Checking messages'), findsNothing);
+      expect(inSheet('Checked just now'), findsOneWidget);
+    });
+
+    testWidgets('a failed check says so', (tester) async {
+      final checks = make();
+      await openSheet(tester, checks);
+      await expectLater(checks.run<int>(CheckSource.collect, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome()), throwsStateError);
+      await settle(tester);
+      expect(inSheet('The last message check failed'), findsOneWidget);
+      expect(inSheet('Checked just now'), findsNothing);
+    });
+
+    for (final MapEntry(key: line, value: outcome) in lines.entries) {
+      testWidgets('"$line" shows for a report that has it and no other outcome line does', (tester) async {
+        final checks = make();
+        await openSheet(tester, checks);
+        await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => outcome);
+        await settle(tester);
+        expect(inSheet('Checked just now'), findsOneWidget);
+        await tester.ensureVisible(find.byKey(messageCheckRowKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(messageCheckRowKey));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(inSheet(line), findsOneWidget);
+        for (final other in lines.keys.where((k) => k != line)) {
+          expect(inSheet(other), findsNothing, reason: other);
+        }
+      });
+    }
+
+    testWidgets('buffered and received counts add no line', (tester) async {
+      final checks = make();
+      await openSheet(tester, checks);
+      await checks.run(CheckSource.drain, () async => 1, outcomeOf: (_) => const CheckOutcome(received: 4, buffered: 2));
+      await settle(tester);
+      expect(inSheet('Checked just now'), findsOneWidget);
+      for (final other in lines.keys) {
+        expect(inSheet(other), findsNothing, reason: other);
+      }
+    });
   });
 }

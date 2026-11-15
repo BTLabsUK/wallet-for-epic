@@ -7,19 +7,19 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
-import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/data/invoice_scheduler.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/models.dart' show OutputWord, Tx, TxState;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
-import 'package:epic_wallet/src/network_gate.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/watch_mode.dart' show postingFor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
+
+import '../support/no_boosts.dart';
 
 const _password = 'test-pass-1234';
 const _shop = 'esShopKey@epicbox.example';
@@ -42,6 +42,7 @@ lepic.TransactionDetails _tx({
   bool releasable = false,
   int createdAtMs = 1790000000000,
 }) => lepic.TransactionDetails(
+  relayCancellable: false,
   txId: txId,
   direction: direction,
   status: status,
@@ -61,11 +62,12 @@ lepic.TransactionDetails _tx({
   outputCommits: const [],
   spentCommits: const [],
   unverified: false,
+  coinbase: false,
 );
 
 /// LEPIC's wallet in memory: a paired shop, its invoices, transactions and a summary. Fails any
 /// other call.
-class _Wallet implements lepic.EpicWallet {
+class _Wallet with NoBoosts implements lepic.EpicWallet {
   final List<lepic.ContactInvoiceView> waiting = [];
   final List<lepic.TransactionDetails> stored = [];
   final StreamController<lepic.WalletEvent> events$ = StreamController<lepic.WalletEvent>.broadcast();
@@ -104,6 +106,8 @@ class _Wallet implements lepic.EpicWallet {
   @override
   Future<List<lepic.ContactView>> contacts() async => const [
     lepic.ContactView(
+      peerProfile: 0,
+      peerCaps: 7,
       contactId: _shopContact,
       label: 'Shop',
       state: lepic.PairingState.verified,
@@ -137,6 +141,8 @@ class _Wallet implements lepic.EpicWallet {
   void lock() {}
   @override
   void dispose() {}
+  @override
+  bool nativeDirectInUse() => false;
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('reached LEPIC: ${invocation.memberName}');
 
@@ -183,6 +189,9 @@ class _Wallet implements lepic.EpicWallet {
   Future<bool> checkPassword({required String password}) async => password == _password;
 
   @override
+  Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
+
+  @override
   Future<lepic.ContactCollectReport> contactsCollect({
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
@@ -190,13 +199,13 @@ class _Wallet implements lepic.EpicWallet {
   }) async {
     invoiceDrains++;
     if (drainError != null) throw _lepicError(drainError!);
-    return const lepic.ContactCollectReport(mailboxes: 1, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
+    return const lepic.ContactCollectReport(capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 1, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
   }
 
   @override
   Future<lepic.InboxReport> drainEpicbox() async {
     paymentDrains++;
-    return const lepic.InboxReport(received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
+    return const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
   }
 
   @override
@@ -234,7 +243,7 @@ class _Wallet implements lepic.EpicWallet {
       ),
     );
     contactOf[9] = invoice.contactId;
-    return lepic.PaidInvoice(txId: 9, slateId: slateId, amount: amount, fee: BigInt.from(100));
+    return lepic.PaidInvoice(txId: 9, slateId: slateId, amount: amount, fee: BigInt.from(100), format: lepic.SlateWire.native);
   }
 
   /// Outputs: [lockedBy] coins locked by the payment with that tx id.
@@ -337,6 +346,7 @@ void main() {
     test('an unpaid request waits for its payer; once finished it is posted', () {
       core.TxEntry issued(lepic.TxStatus status, {String? kernel}) => lepicTxEntry(
         lepic.TransactionDetails(
+          relayCancellable: false,
           txId: 12,
           direction: lepic.TxDirection.incoming,
           status: status,
@@ -355,6 +365,7 @@ void main() {
           outputCommits: const [],
           spentCommits: const [],
           unverified: false,
+          coinbase: false,
         ),
       );
       Tx desk(core.TxEntry e) => deskTx(e, tip: 100, minConf: 3, fallbackId: -1);
@@ -447,8 +458,6 @@ void main() {
         nodePoll: const Duration(hours: 1),
         paymentsEvery: const Duration(milliseconds: 40),
       );
-      // Invoices (Experimental) on: the wallet's default settings have it off.
-      NetGate.setExperimental(AdvancedPrefs.none.withExperimental(AdvancedFeature.invoices, true));
       await wallet.createWallet(name: 'Main', password: _password);
       expect(await wallet.unlock(_password), isTrue);
       await _settle();
@@ -556,11 +565,14 @@ void main() {
       expect(row.isInvoice, isTrue);
     });
 
-    test('Invoices off: the scheduler opens no contact mailbox', () async {
-      NetGate.setExperimental(AdvancedPrefs.none);
+    test('nothing awaits a payer: neither the scheduler nor the check drains the payments address', () async {
       await wallet.sync();
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(lepicWallet.invoiceDrains, 0);
+      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the shell\'s collect');
+      expect(lepicWallet.paymentDrains, 0);
+      await wallet.checkInvoices();
+      expect(lepicWallet.invoiceDrains, greaterThan(0), reason: 'the check collects the contacts\' mailboxes');
+      expect(lepicWallet.paymentDrains, 0, reason: 'no issued invoice waits and the listener stays the user\'s choice');
     });
 
     test('the scheduler drains the payments address while open, stops on lock, and opens no contact mailbox', () async {

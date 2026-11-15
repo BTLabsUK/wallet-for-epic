@@ -16,13 +16,18 @@ import queue
 from . import evidence
 from . import failures as known
 from . import guards
+from . import repeats
 from . import serverlogs
 from . import window as win
 from .load import LoadSampler
-from .run import SETTLED, now_iso, read_json, write_json
+from .run import SETTLED, Busy, now_iso, read_json, write_json
 
 # Exit codes (stable; agents read them).
 EXIT_OK, EXIT_WAITING, EXIT_FAILED, EXIT_PREFLIGHT, EXIT_DENIED, EXIT_USAGE, EXIT_BUSY = 0, 10, 20, 30, 40, 64, 75
+
+STALE_INPUTS = "inputs changed since it ran"
+STALE_BYTES = "not applicable any more: a build it depends on ran again since (new bytes)"
+
 
 def sha256_file(path):
     h = hashlib.sha256()
@@ -70,6 +75,7 @@ class Engine:
     def __init__(self, run, pipeline, hosts, repo, *, relmsg=None, dry=False, echo=None, failures=None, runner=None):
         self.run = run
         self.runner = runner or RUNNER
+        self._repeated = {}  # step id -> seconds of an attempt that repeated a failed one, for its metrics line
         self.pipeline = pipeline
         self.hosts = hosts
         self.repo = repo
@@ -113,6 +119,7 @@ class Engine:
             "REL_PREVIOUS_REF": prev.get("ref", ""), "REL_PREVIOUS_EXTRA": prev.get("extra", ""),
             "REL_NODE": net.get("node", ""), "REL_EPICBOX": net.get("epicbox", ""),
             "REL_DRY_RUN": "1" if self.dry else "0",
+            "REL_FOLLOW_UP": "1" if i.get("follow_up") else "0",
             "REL_MANIFEST_DAYS": str(self.pipeline.manifest_days()),
         }
         signer = self.hosts["host"].get("signer", {})
@@ -134,6 +141,19 @@ class Engine:
                         "REL_CANDIDATE_DIR": self.run.files, "REL_CANDIDATE_EXTRA": self.run.extra,
                         "REL_CANDIDATE_SRC": i.get("src", ""), "REL_CANDIDATE_VERSION": i["version"]})
         return env
+
+    def stale_why(self, step, st):
+        """Why a done result no longer holds: STALE_INPUTS, STALE_BYTES, or None. Every start, resume
+        and run asks the same question."""
+        if st["status"] != "done" or st.get("dry") or step.publish:
+            return None
+        if st.get("input_hash") and st["input_hash"] != self.input_hash(step):
+            return STALE_INPUTS
+        if st.get("inputs_digest") and st["inputs_digest"] != self.inputs_digest(step):
+            # Evidence tied to the artefacts: a build it depends on ran again, so what this step
+            # proved (G3, a trust proof, signing, the gate) is about other bytes.
+            return STALE_BYTES
+        return None
 
     def input_hash(self, step):
         h = hashlib.sha256()
@@ -197,9 +217,6 @@ class Engine:
 
     def refusal(self, step):
         """Why this step must not start (guards.py), or None. Every start, resume, retry and run passes here."""
-        why = guards.trust_break_refusal(self.info)
-        if why:
-            return why
         if step.base == "source" or step.kind in ("gate",) or step.publish or step.base.startswith("publish"):
             return guards.never_ship_refusal(self.info, self.repo)
         return None
@@ -253,29 +270,36 @@ class Engine:
     def execute(self, step, infra_try=0):
         """Runs one step to an end state; returns its status dict. A failure whose cause is the
         machine (window.cause_of: a signal, no proof.json, an ssh drop, no build slot) runs once
-        more by itself ([concurrency] infra_retries); a product or harness failure never does."""
+        more by itself ([concurrency] infra_retries), unless it is the same failure as the last
+        one (repeats.py); a product or harness failure never does."""
         from . import builtins
         st = self.run.status(step.id)
         attempt = st.get("attempts", 0) + 1
+        lane = self.lane_fields(step, attempt)
         why = self.refusal(step)
         if why:
-            with open(self.attempt_log(step, attempt), "a", encoding="utf-8") as f:
+            log = self.attempt_log(step, attempt)
+            with open(log, "a", encoding="utf-8") as f:
                 f.write(f"tools/rel: refused: {why}\n")
             self.echo(f"✗ {step.id}  refused: {why}")
-            return self.run.set_status(step.id, status="failed", attempts=attempt, note=f"refused: {why}",
-                                       cause="check: refused", ended=now_iso(),
-                                       attempt_causes=(st.get("attempt_causes") or []) + ["check: refused"])
+            self.run.event(step.id, "start", host=step.host, attempt=attempt, dry=self.dry or None)
+            self.tdb("attempt.start", **lane)
+            st = self.run.set_status(step.id, status="failed", attempts=attempt, note=f"refused: {why}",
+                                     cause="check: refused", ended=now_iso(),
+                                     attempt_causes=(st.get("attempt_causes") or []) + ["check: refused"])
+            self.close_attempt(step, lane, st, log, 0)
+            return st
         started = time.time()
         log = self.attempt_log(step, attempt)
         driver, changed_from = self.pin_driver(step, st, attempt)
+        carry = repeats.attempt_env(self, step, st)
         self.run.set_status(step.id, status="running", attempts=attempt, started=now_iso(), ended=None,
                             note=None, hint=None, rc=None, cause=None, infra_try=infra_try or None, flaky=None, failed_before=None, recovered=None,
+                            stopped=None, fresh=None, **repeats.forced(st, attempt),
                             **(driver or {}), driver_changed=True if changed_from else None)
         self.run.event(step.id, "start", host=step.host, attempt=attempt, dry=self.dry or None,
-                       infra_try=infra_try or None)
+                       infra_try=infra_try or None, forced=st.get("fresh"))
         self.load.step_started(step.id)
-        lane = dict(lane=step.id, n=attempt, platform=step.platforms[0] if len(step.platforms) == 1 else None,
-                    variant=getattr(step, "variant", None))
         self.tdb("attempt.start", **lane)
         if self.relmsg:
             self.relmsg.step(step.id, "running", label=step.title, platform=(step.platforms[0] if len(step.platforms) == 1 else None))
@@ -292,7 +316,7 @@ class Engine:
                 elif step.kind == "handoff":
                     result = self.exec_handoff(step, log)
                 else:
-                    result = self.exec_command(step, log)
+                    result = self.exec_command(step, log, carry)
             except Exception as e:  # a bug or an environment problem: the step failed, the run is kept
                 with open(log, "a", encoding="utf-8") as f:
                     f.write(f"\ntools/rel: {type(e).__name__}: {e}\n")
@@ -307,10 +331,15 @@ class Engine:
         if result["status"] == "failed":
             result["cause"] = win.cause_of(step, dict(result, exception=exception), log)
             result["attempt_causes"] = (st.get("attempt_causes") or []) + [result["cause"]]
+            fail = repeats.failure(self, step, attempt, result, dur, started,
+                                   (driver or {}).get("driver") or evidence.driver_record(self.runner))
+            fails = (st.get("failures") or []) + ([fail] if fail else [])
+            if fail:
+                result["failures"] = fails
             # Never a publish step: what reaches the outside world retries only where pipeline.toml
             # says so (`retries`), after a person looked.
             will_retry = (result["cause"].startswith("infra:") and infra_try < self.policy.infra_retries
-                          and not self.dry and not step.publish)
+                          and not self.dry and not step.publish and not repeats.same_twice(fails))
             hits = known.match(self.failures, step.base, log)
             if hits:
                 result["hint"] = " | ".join(h for _, h in hits)
@@ -323,12 +352,17 @@ class Engine:
         if result["status"] in ("done", "failed", "skipped"):
             result["ended"] = now_iso()
             result["duration_s"] = dur
+            counted, repeat = repeats.tally(st, result, dur)
+            result.update(counted)
+            if repeat:
+                self._repeated[step.id] = dur
         if changed_from:
             result["note"] = ((result.get("note") or "").rstrip() + "; drivers changed between attempts ("
                               f"{evidence.driver_label(changed_from)} → {evidence.driver_label(driver['driver'])})").lstrip("; ")
         if result["status"] == "done":
             earlier = st.get("attempt_causes") or []
             # Passed after a failed attempt in this run (a warn_only failure is not a pass).
+            result["warned"] = result.get("warned") or None   # a pass clears an earlier attempt's warning
             result["flaky"] = True if earlier and not result.get("warned") else None
             result["failed_before"] = list(earlier) if result["flaky"] else None
             result["input_hash"] = self.input_hash(step)
@@ -338,10 +372,7 @@ class Engine:
             if rkey:
                 result["reuse_key"] = rkey
         st = self.run.set_status(step.id, **result)
-        self.tdb_end(step, lane, st, log)
-        self.run.event(step.id, "end", status=st["status"], duration_s=dur, rc=st.get("rc"), bytes=st.get("bytes"),
-                       note=st.get("note"), hint=st.get("hint"), cause=st.get("cause"))
-        self.metric(step, st, dur, self.load.step_ended(step.id), infra_try=infra_try)
+        self.close_attempt(step, lane, st, log, dur, self.load.step_ended(step.id), infra_try)
         icon = {"done": "✓", "failed": "✗", "waiting": "⏸", "held": "✋", "closed": "✋", "skipped": "⏭"}.get(st["status"], "?")
         self.echo(f"{icon} {step.id}  {st['status']}  {dur:.0f}s" + (f"  {st['note']}" if st.get("note") else "")
                   + (f"  [{st['cause']}]" if st.get("cause") else ""))
@@ -360,22 +391,71 @@ class Engine:
             if st["status"] == "done" and not st.get("warned") and not self.dry:
                 self.forward_messages(step)
             if st["status"] == "failed":
+                no = repeats.verdict(self, step, st, manual=True)
                 self.relmsg.alert(f"{step.id} failed", step=step.id, log=log, detail=self.server_logs(step, st, log),
-                                  expects=st.get("hint") or "retry, skip or abort? (tools/rel retry|skip|debug)",
+                                  expects=st.get("hint") or (no and no["line"]) or "retry, skip or abort? (tools/rel retry|skip|debug)",
                                   key=f"{self.info['run_id']}/{step.id}/{attempt}")
         return st
+
+    @staticmethod
+    def lane_fields(step, attempt):
+        return dict(lane=step.id, n=attempt, platform=step.platforms[0] if len(step.platforms) == 1 else None,
+                    variant=getattr(step, "variant", None))
+
+    def close_attempt(self, step, lane, st, log, dur, load=None, infra_try=0):
+        """Every attempt of every run ends here: the journal, metrics.jsonl and tests.db get the same
+        record, and a failed attempt (a warned one too) one bug with its class."""
+        self.tdb_end(step, lane, st, log)
+        self.run.event(step.id, "end", status=st["status"], duration_s=dur, rc=st.get("rc"), bytes=st.get("bytes"),
+                       note=st.get("note"), hint=st.get("hint"), cause=st.get("cause"), warned=st.get("warned") or None,
+                       failed_at=(st.get("failures") or [{}])[-1].get("step") if st["status"] == "failed" else None,
+                       attempts=st.get("attempts"), repeats=st.get("repeats"), seconds_repeated=st.get("seconds_repeated"),
+                       repeats_forced=len(st.get("forced") or []) or None)
+        if st["status"] == "failed" or st.get("warned"):
+            self.record_bug(step, lane, st, log)
+        self.metric(step, st, dur, load, infra_try=infra_try)
+
+    def record_skip(self, step, reason):
+        """A step skipped by hand (tools/rel skip): the same record as an attempt that ended, in
+        metrics.jsonl and tests.db; the caller has written the journal."""
+        st = self.run.status(step.id)
+        lane = self.lane_fields(step, (st.get("attempts") or 0) + 1)
+        self.tdb("attempt.start", **lane)
+        self.tdb("attempt.end", state="skipped", note=reason, **lane)
+        self.metric(step, st, 0)
 
     def tdb_end(self, step, lane, st, log):
         try:
             from .testdb import client
             cause = st.get("cause")
-            cls = client.cause_class(cause)
-            self.tdb("attempt.end", state={"done": "ok"}.get(st["status"], st["status"]), rc=st.get("rc"), cause=cause,
+            cls = client.attempt_class(cause) if st["status"] == "failed" or st.get("warned") else None
+            state = "warned" if st.get("warned") else {"done": "ok"}.get(st["status"], st["status"])
+            self.tdb("attempt.end", state=state, rc=st.get("rc"), cause=cause,
                      cause_class=cls, note=st.get("note"), log_path=log, out_dir=os.path.join(self.run.step_dir(step.id), "out"),
                      **lane)
             if st["status"] == "failed":
                 self.tdb("failure", step=step.id, cause=cause, cause_class=cls, what=st.get("note") or cause, **lane)
         except Exception:  # noqa: BLE001
+            pass
+
+    def record_bug(self, step, lane, st, log):
+        """One line per failed attempt: the journal, tests.db's bugs table and the ledger file ([ledger]
+        path in pipeline.toml, under the repo's private docs). Never raises."""
+        from .testdb import client
+        rec = dict(step=step.id, cause_class=client.attempt_class(st.get("cause")), cause=st.get("cause"),
+                   note=st.get("note"), warned=bool(st.get("warned")), log_path=log, commit=self.info.get("commit"),
+                   version=self.info.get("version"))
+        self.run.event(step.id, "bug", n=lane["n"], **{k: rec[k] for k in ("cause_class", "cause", "warned")})
+        self.tdb("bug", **rec, **lane)
+        rel = self.pipeline.ledger.get("path")
+        if self.dry or not rel:
+            return
+        path = os.path.join(self.repo, rel)
+        try:
+            if os.path.isdir(os.path.dirname(path)):
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(dict(rec, ts=now_iso(), run=self.info["run_id"], n=lane["n"])) + "\n")
+        except OSError:
             pass
 
     def server_logs(self, step, st, log):
@@ -454,9 +534,12 @@ class Engine:
                 "started": st.get("started"), "ended": st.get("ended"), "reused": bool(st.get("reused_from")) or None,
                 "attempt": st.get("attempts"), "bytes": st.get("bytes"), "dry": self.dry or None,
                 "test": self.info.get("test") or None, "cause": st.get("cause"), "infra_try": infra_try or None,
+                "commit": self.info.get("commit"), "warned": st.get("warned") or None,
                 "waited_s": st.get("waited_s"), "max_heavy": self.policy.max_heavy,
                 "flaky": st.get("flaky") or None, "driver_changed": st.get("driver_changed") or None,
-                "recovered": len(st["recovered"]) if st.get("recovered") else None}
+                "recovered": len(st["recovered"]) if st.get("recovered") else None,
+                "repeated_s": self._repeated.pop(step.id, None),
+                "forced": 1 if (st.get("forced") or [{}])[-1].get("attempt") == st.get("attempts") else None}
         line.update(load or {})
         emu = read_json(os.path.join(self.run.step_dir(step.id), "out", "emulator.json"))
         if isinstance(emu, dict):
@@ -477,10 +560,12 @@ class Engine:
 
     # ---- executors ----
 
-    def command_line(self, step):
-        """-> (argv, cwd, env) exactly as the step runs (also what `rel debug` prints)."""
+    def command_line(self, step, overlay=None):
+        """-> (argv, cwd, env) exactly as the step runs (also what `rel debug` prints). overlay: what
+        this one attempt or probe adds (repeats.py)."""
         env = dict(self.base_env(step))
         env.update(step.env)
+        env.update(overlay or {})
         script = "set -euo pipefail\n" + step.run
         argv = ["bash", "-c", script]
         if step.heavy:
@@ -510,8 +595,43 @@ class Engine:
         sync_down = f"rsync -a {shlex.quote(alias + ':' + run + '/')} {shlex.quote(run + '/')}"
         return ["bash", "-c", f"set -euo pipefail; {sync_up}; ssh {shlex.quote(alias)} {shlex.quote(remote)}; {sync_down}"]
 
-    def exec_command(self, step, log):
-        argv, cwd, env = self.command_line(step)
+    @staticmethod
+    def spawn_env(env):
+        """The process environment of a step: this one's, less what only tools/rel may ask of a lane."""
+        full = {k: v for k, v in os.environ.items() if k not in repeats.PRIVATE}
+        full.update(env)
+        full["LEPIC_NO_CACHE"] = "1"  # release builds come from source, never the prebuilt cache
+        return full
+
+    @staticmethod
+    def spawn(argv, cwd, env, log, timeout, held=None):
+        """Runs argv with its output in log. -> its exit code, None when it hit timeout. held() says the
+        step is parked for a person: that time does not count against timeout."""
+        with open(log, "ab") as f:
+            p = subprocess.Popen(argv, cwd=cwd, env=env, stdout=f, stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL, start_new_session=True)
+            left = timeout
+            try:
+                while held is not None:
+                    try:
+                        return p.wait(timeout=2 if left is None else min(2, left))
+                    except subprocess.TimeoutExpired:
+                        if not held() and left is not None:
+                            left -= 2
+                            if left <= 0:
+                                raise
+                return p.wait(timeout=left)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGTERM)
+                try:
+                    p.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait()
+                return None
+
+    def exec_command(self, step, log, carry=None):
+        argv, cwd, env = self.command_line(step, carry)
         stage = os.path.join(self.run.step_dir(step.id), "out")
         os.makedirs(stage, exist_ok=True)
         with open(log, "a", encoding="utf-8") as f:
@@ -527,39 +647,133 @@ class Engine:
             return {"status": "done", "note": "dry run", "dry": True}
         if not os.path.isdir(cwd):
             return {"status": "failed", "note": f"working dir {cwd} does not exist"}
-        if step.driven:
+        gated = repeats.gated(step)
+        if gated:
+            left = repeats.end_park(stage)
+            if left:
+                self.run.event(step.id, "park-ended", name=left.get("step"), phase=left.get("phase"))
+                self.echo(f"{step.id}: the lane still parked at {left.get('step')} is ended: this attempt takes its rig")
+        if step.proof_kept:
             # A proof from an earlier attempt never counts for this one.
             old = os.path.join(stage, "proof.json")
             if os.path.exists(old):
                 os.replace(old, os.path.join(stage, f"proof.before-{os.path.basename(log)[:-4]}.json"))
-        full_env = {k: v for k, v in os.environ.items()}
-        full_env.update(env)
-        full_env["LEPIC_NO_CACHE"] = "1"  # release builds come from source, never the prebuilt cache
-        with open(log, "ab") as f:
-            p = subprocess.Popen(argv, cwd=cwd, env=full_env, stdout=f, stderr=subprocess.STDOUT,
-                                 stdin=subprocess.DEVNULL, start_new_session=True)
-            try:
-                rc = p.wait(timeout=step.timeout)
-            except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGTERM)
-                try:
-                    p.wait(timeout=30)
-                except subprocess.TimeoutExpired:
-                    os.killpg(p.pid, signal.SIGKILL)
-                    p.wait()
-                return {"status": "failed", "rc": None, "timed_out": True,
-                        "note": f"timed out after {step.timeout:.0f}s (its hard limit)"}
+        kw = {}
+        if gated:
+            repeats.clear_park(stage)
+            kw["held"] = self.park_watch(step, stage)
+        rc = self.spawn(argv, cwd, self.spawn_env(env), log, step.timeout, **kw)
+        if kw:
+            kw["held"]()  # an answer the lane gave just before it ended goes on the record too
+            self.after_park(step, stage)
+        if rc is None:
+            return {"status": "failed", "rc": None, "timed_out": True,
+                    "note": f"timed out after {step.timeout:.0f}s (its hard limit)"}
         if step.driven:
             self.stamp_driver(step, stage)
             return self._check_proof(step, rc)
+        if step.env.get("REL_TRUST_PAIR"):
+            return self.pair_result(step, stage, rc)
         if rc != 0:
             return {"status": "failed", "rc": rc, "note": f"exit {rc}"}
         return self.collect(step, stage)
 
+    def park_watch(self, step, stage):
+        """What spawn asks while a lane runs: is it parked at a fault? Tells the run when that changes. A
+        parked lane goes on by itself on the fix: once a newer clean commit changes the drivers, the
+        runner asks it to continue (repeats.fix_landed), as tools/rel go would. Nobody has to say so."""
+        start = evidence.driver_record(self.runner)
+        seen = {"start": start, "base": start, "look": 0.0, "asked": None}
+
+        def held():
+            park = repeats.parked(stage)
+            at = (park or {}).get("n")
+            if at != seen.get("n"):
+                seen["n"] = at
+                if park:
+                    seen["asked"] = None  # a new park: an ask left over from the last one is answered or void
+                went = [c["driver"] for c in repeats.continues(stage) if c.get("driver")]
+                seen["base"] = went[-1] if went else seen["start"]  # the drivers the lane runs now
+                if park:
+                    line = (f"PARKED {step.id} at {park['step']}: {park['what']}. The app is up. Commit the fix to the "
+                            f"drivers: the lane goes on by itself (or tools/rel go {step.id}; --stop ends it)")
+                    self.run.set_status(step.id, parked={k: park.get(k) for k in ("step", "what", "phase", "at", "n")})
+                    self.run.event(step.id, "parked", name=park["step"], what=park["what"], phase=park.get("phase"))
+                    self.park_doing(step, "waits", f"parked at {park['step']} since {now_iso()}: the fix's commit "
+                                                   "continues it", seen["base"].get("commit"))
+                    self.echo(f"⏸ {line}")
+                    if self.relmsg:
+                        self.relmsg.step(step.id, "failed", note=line)
+                else:
+                    self.run.set_status(step.id, parked=None)
+                    self.run.event(step.id, "unparked")
+            if park or seen["asked"]:
+                self.auto_continue(step, stage, park, seen)
+            return bool(park)
+        return held
+
+    AUTO_LOOK_S = 10  # how often a parked lane's runner looks for the fix's commit
+
+    def auto_continue(self, step, stage, park, seen):
+        """A parked lane, once the fix is committed: asked to go on, its answer put on the record."""
+        if seen["asked"]:
+            token, now, park = seen["asked"]
+            answer = repeats.park_answer(stage, token)
+            if answer is None:
+                return
+            seen["asked"] = None
+            if not answer.get("ok"):
+                self.run.event(step.id, "auto-continue-failed", name=park["step"], note=answer.get("note"),
+                               driver=evidence.driver_label(now))
+                self.echo(f"⏸ {step.id}: the drivers on {evidence.driver_label(now)} do not load "
+                          f"({answer.get('note')}); still parked at {park['step']}")
+                return
+            seen["base"] = now
+            self.run.event(step.id, "continue", name=park["step"], driver=evidence.driver_label(now),
+                           acts=answer.get("acts"), automatic=True, parked_at=park.get("at"))
+            self.park_doing(step, "continuing", f"going on from {park['step']} on the fix", now.get("commit"))
+            self.echo(f"▶ {step.id}: continued at {park['step']} on {evidence.driver_label(now)} "
+                      f"({answer.get('acts')} actions replayed), parked {repeats.since(park.get('at'))}")
+            return
+        t = time.monotonic()
+        if t - seen["look"] < self.AUTO_LOOK_S:
+            return
+        seen["look"] = t
+        if os.path.exists(os.path.join(stage, repeats.ASK)):
+            return  # tools/rel go asked already: its answer is its own
+        now = repeats.fix_landed(self.runner, seen["base"])
+        if now is None:
+            return
+        seen["base"] = now  # this commit is asked once; a fix that does not load waits for the next one
+        seen["asked"] = (repeats.ask_park(stage, now), now, park)
+        self.run.event(step.id, "auto-continue", name=park["step"], driver=evidence.driver_label(now),
+                       parked_at=park.get("at"))
+        self.echo(f"↻ {step.id}: the fix {evidence.driver_label(now)} is committed: continuing at {park['step']}")
+
+    def park_doing(self, step, state, note, commit):
+        mark = {"state": state, "note": note, "commit": commit, "at": now_iso(), "by": "rel"}
+        self.run.set_status(step.id, doing=mark)
+        self.run.event(step.id, "doing", state=state, note=note, commit=commit, by="rel")
+
+    def after_park(self, step, stage):
+        """The driver a continued lane ended on is the driver its proof names."""
+        done = repeats.continues(stage)
+        st = self.run.status(step.id)
+        fields = {"parked": None} if st.get("parked") else {}
+        if done:
+            fields["continues"] = (st.get("continues") or []) + done
+            for rec in done:
+                self.run.event(step.id, "continued", name=rec.get("step"), phase=rec.get("phase"), acts=rec.get("acts"),
+                               parked_s=rec.get("parked_s"), driver=evidence.driver_label(rec.get("driver") or {}))
+            last = done[-1].get("driver")
+            if last:
+                fields["driver"] = last
+                fields["drivers"] = (st.get("drivers") or []) + [dict(last, attempt=st.get("attempts"))]
+        if fields:
+            self.run.set_status(step.id, **fields)
+
     def _dry_proof(self, step, cwd, env, log):
-        full_env = dict(os.environ)
-        full_env.update(env)
-        full_env["LEPIC_NO_CACHE"] = "1"
+        full_env = self.spawn_env(env)
         argv = ["bash", "-c", "set -euo pipefail\n" + step.run]
         if not os.path.isdir(cwd):
             cwd = self.repo  # no release worktree in a dry run: the driver from this checkout
@@ -615,6 +829,16 @@ class Engine:
             res["recovered"] = [r.get("step") for r in proof["recovered"]] if proof.get("recovered") else None
         return res
 
+    def pair_result(self, step, stage, rc):
+        """A night's trust pair runs two published releases: it proves the update kit, never this run's
+        version. Its note says which pair, so no record reads it as the candidate's update proof."""
+        proof = read_json(os.path.join(stage, "proof.json")) or {}
+        pair = f"{proof.get('previous') or '?'} → {proof.get('candidate') or '?'}"
+        what = f"published pair {pair}: checks the update kit, not proof for {self.info['version']}"
+        res = {"status": "done" if rc == 0 else "failed", "rc": rc, "proven": False, "release_proof": False}
+        res["note"] = what if rc == 0 else f"exit {rc}; {what}"
+        return res
+
     def collect(self, step, stage):
         outs, total, missing = {}, 0, []
         for rel in step.outputs:
@@ -641,11 +865,26 @@ class Engine:
     def exec_handoff(self, step, log):
         """Writes a job for the Apple builder (job.toml, a git bundle of the commit, the files it
         needs) and waits for its results; done when every expected result is there and its
-        SHA256SUMS (when sent) agrees. Never blocks: a missing result = waiting."""
+        SHA256SUMS (when sent) agrees. Never blocks: a missing result = waiting.
+        With run.json handoff_from (tools/rel start --apple-results DIR) the results are already in
+        DIR: no job is written or sent, the expected results are copied from there."""
         hdir = os.path.join(self.run.path, "handoff", step.id)
         job, results = os.path.join(hdir, "job"), os.path.join(hdir, "results")
         os.makedirs(results, exist_ok=True)
         staging = self.hosts["host"].get("apple", {}).get("staging", "")
+        given = self.info.get("handoff_from")
+        if given:
+            staging = ""
+            with open(log, "a", encoding="utf-8") as f:
+                for r in step.results:
+                    src, dest = os.path.join(given, r), os.path.join(results, r)
+                    if os.path.isfile(src) and not os.path.islink(src) and not os.path.exists(dest):
+                        shutil.copy2(src, dest)
+                        f.write(f"result from {src}\n")
+            missing = [r for r in step.results if not os.path.isfile(os.path.join(results, r))]
+            if missing:
+                return {"status": "waiting", "note": f"results from {given}: missing {', '.join(missing)}"}
+            return {"status": "done", "note": f"results from {given} (no job sent)"}
         with open(log, "a", encoding="utf-8") as f:
             if not os.path.exists(os.path.join(job, "job.toml")):
                 os.makedirs(job, exist_ok=True)
@@ -711,11 +950,24 @@ class Engine:
         finally:
             self.tdb("run.end", state={EXIT_OK: "ok", EXIT_WAITING: "waiting"}.get(code, "failed"),
                      note="exit %s" % code)
+            for r in list(running.values()):
+                self.run.release_lane(r[1])
             if window:
                 window.close()
             self._window = None
             self.load.stop()
             self.overlap_metrics()
+
+    def execute_alone(self, step):
+        """One step outside drive (the gate), with the same run.start and run.end around it."""
+        self.tdb("run.start", run_kind=self.info.get("kind"), version=self.info.get("version"))
+        st = None
+        try:
+            st = self.execute(step)
+            return st
+        finally:
+            self.tdb("run.end", state="waiting" if st and st["status"] == "waiting" else
+                     "ok" if st and st["status"] == "done" else "failed", note=f"{step.id}: {st and st['status']}")
 
     def external_suite(self):
         """A full suite running in a build-slot slot outside this run, or None (asked at most once
@@ -726,9 +978,11 @@ class Engine:
             self._status_cache = (time.time(), text)
         return self.policy.external_suite(text)
 
-    def may_start(self, s, running, now):
-        """None when s may start now, else why it waits ([concurrency], tools/rellib/window.py)."""
-        why = self.policy.why_not(s, [r[2] for r in running.values()])
+    def may_start(self, s, running, now, elsewhere=()):
+        """None when s may start now, else why it waits ([concurrency], tools/rellib/window.py).
+        elsewhere: what other tools/rel processes run, which the cap and `apart` count too."""
+        others = [r[2] for r in running.values()] + list(elsewhere)
+        why = self.policy.why_not(s, others, [x for x in others if self.run.status(x.id).get("parked")])
         if why is None and self.policy.guards_external(s) and not self.dry:
             ext = self.external_suite()
             if ext:
@@ -741,26 +995,36 @@ class Engine:
     def _drive(self, steps, lanes_busy, running, stop, stop_on_fail, selected):
         while True:
             statuses = {s.id: self.run.status(s.id)["status"] for s in self.run.steps}
-            deferred_external = False
+            deferred_external = False  # something outside this drive holds a step: look again by the clock
             if not stop:
                 for s in steps:
                     if s.id in running or statuses[s.id] not in ("pending", "failed", "waiting", "held", "closed"):
                         continue
                     if statuses[s.id] == "failed" and not self.run.status(s.id).get("retry"):
                         continue
+                    if statuses[s.id] == "failed" and self.repeat_stopped(s):
+                        continue
                     if not self.ready(s, statuses) or s.lane in lanes_busy:
                         continue
                     if self.run.status(s.id).get("polled") == id(self):
                         continue  # a waiting step is asked once per drive
                     now = time.time()
-                    why = self.may_start(s, running, now)
+                    with self.run.short("admit"):
+                        elsewhere = self.run.elsewhere()
+                        why = self.may_start(s, running, now, elsewhere)
+                        if not why:
+                            try:
+                                self.run.claim_lane(s.lane, s.id)
+                            except Busy as e:
+                                why = str(e)
                     if why:
                         prev = self._deferred.get(s.id)
                         if not prev or prev[0] != why:
                             self._deferred[s.id] = (why, prev[1] if prev else now)
                             self.run.event(s.id, "deferred", reason=why)
                             self.echo(f"… {s.id}  waits: {why}")
-                        deferred_external = deferred_external or why.startswith("a full test suite")
+                        deferred_external = (deferred_external or why.startswith("a full test suite")
+                                             or bool(elsewhere) or why.startswith("another tools/rel"))
                         continue
                     waited = self._deferred.pop(s.id, (None, now))[1]
                     self.run.set_status(s.id, retry=False, waited_s=round(now - waited, 1) or None)
@@ -770,9 +1034,11 @@ class Engine:
                     if self._window:
                         self._window.beat()
                     th.start()
+            if not deferred_external and not stop:
+                deferred_external = self.running_elsewhere(steps, statuses)
             if not running:
                 if deferred_external:
-                    time.sleep(self.policy.poll)  # only a suite outside the run holds it: look again
+                    time.sleep(self.policy.poll)  # only something outside this drive holds it: look again
                     continue
                 break
             try:
@@ -784,6 +1050,7 @@ class Engine:
                 self._window.beat()
             th.join()
             lanes_busy.discard(lane)
+            self.run.release_lane(lane)
             if st["status"] == "waiting" or st["status"] in ("held", "closed"):
                 self.run.set_status(sid, polled=id(self))
             if st["status"] == "failed" and stop_on_fail:
@@ -793,11 +1060,57 @@ class Engine:
                 self.run.set_status(s.id, polled=None)
         return self.exit_code(selected)
 
+    def running_elsewhere(self, steps, statuses):
+        """One of these steps runs in another tools/rel: this drive stays for what comes after it."""
+        waiting = [s for s in steps if statuses[s.id] == "running"]
+        if not waiting:
+            return False
+        with self.run.short("admit"):
+            return any(self.run.lane_user(s.lane) == s.id for s in waiting)
+
+    def repeat_stopped(self, step):
+        """True when repeats.py refuses this failed step an automatic attempt. Only it stays behind."""
+        no = repeats.verdict(self, step)
+        if not no:
+            return False
+        self.run.set_status(step.id, retry=False, stopped=no["line"])
+        self.run.event(step.id, "repeat-refused", rule=no["rule"], line=no["line"])
+        self.echo(f"✋ {step.id}  {no['line']}")
+        if self.relmsg:
+            self.relmsg.step(step.id, "failed", note=no["line"])
+        return True
+
+    def probe(self, step, fail):
+        """tools/rel probe: step's lane in a folder of its own, up to fail's step and no further. Its
+        status changes only by the record in `probes`; its proof.json and attempts stay."""
+        probes = self.run.status(step.id).get("probes") or []
+        n = len(probes) + 1
+        folder = os.path.join(self.run.step_dir(step.id), f"probe-{n}")
+        stage = os.path.join(folder, "out")
+        os.makedirs(stage, exist_ok=True)
+        log = os.path.join(folder, "probe.log")
+        argv, cwd, env = self.command_line(step, repeats.probe_env(self.run, step, fail, stage))
+        driver = evidence.driver_record(self.runner)
+        self.run.event(step.id, "probe-start", n=n, name=fail["step"], phase=fail.get("phase"),
+                       driver=evidence.driver_label(driver))
+        self.echo(f"▶ {step.id}  probe {n}: {fail['step']} on {evidence.driver_label(driver)}; log {log}")
+        started = time.time()
+        rc = self.spawn(argv, cwd, self.spawn_env(env), log, step.timeout)
+        proof = read_json(os.path.join(stage, "proof.json"))
+        rec = repeats.probe_record(self, step, fail, n, rc, round(time.time() - started, 1), driver,
+                                   proof if isinstance(proof, dict) else {}, log)
+        self.run.set_status(step.id, probes=probes + [rec])
+        self.run.event(step.id, "probe", **{("name" if k == "step" else k): v for k, v in rec.items()
+                                            if k not in ("log", "driver", "target")},
+                       driver=evidence.driver_label(driver))
+        return rec
+
     def _worker(self, step):
         try:
             st = self.execute(step)
         except Exception as e:  # never lose the queue entry
-            st = self.run.set_status(step.id, status="failed", note=f"tools/rel: {e}")
+            st = self.run.set_status(step.id, status="failed", note=f"tools/rel: {e}", cause="error", ended=now_iso())
+            self.close_attempt(step, self.lane_fields(step, st.get("attempts", 0)), st, None, 0)
         self._q.put((step.id, st))
 
     def exit_code(self, selected):

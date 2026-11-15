@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Windows desktop app as a core Surface, over the rig agent (agent.ps1) in epicrig's session 0.
 
-Reading: UI Automation's tree of the app's FLUTTERVIEW (roles, names, values, states, rects, and
-the AutomationId the engine sets from a Semantics identifier as Node.id; builds before the app's ids
-have none, and core/targets.py falls back to role + label).
+Reading: UI Automation's tree of the app's FLUTTERVIEW (roles, names, values, states, rects). The
+tree comes through MSAA: the engine is built without FLUTTER_ENGINE_USE_UIA, so a Semantics identifier
+never reaches AutomationId, Node.id stays empty on every build and core/targets.py goes by role + label.
 Pressing: MSAA's default action on the node (UIA's own Invoke and SetFocus fail in a session without
 a desktop); a node with none is clicked at the centre of its UIA rect, with a posted mouse message.
 Both paths are logged. Typing: posted WM_CHAR after a click in the field; a secret goes to the rig as
@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from core import freeze  # noqa: E402
+from core import targets as tg  # noqa: E402
 from core.faults import HarnessFault, HarnessGone  # noqa: E402
 from core.surface import Node  # noqa: E402
 
@@ -35,7 +36,6 @@ ROLE = {
 VK = {"escape": 0x1B, "back": 0x1B, "enter": 0x0D, "tab": 0x09, "page_down": 0x22, "page_up": 0x21, "space": 0x20,
       "end": 0x23, "ctrl_enter": 0x0D, "shift_tab": 0x09}
 EYE = re.compile(r"(?i)^(show|hide)\b[^(]*\(")
-SEARCH_HINTS = ("Search settings",)
 ERASE_SECRET = 64   # a password field's text is not readable: this many backspaces clear it
 
 
@@ -131,7 +131,7 @@ class WinSurface:
         """REL_TRUST_TREES=<file>: every read of a Settings page (the screens with the settings search field,
         never a secret screen) as one block of lines, to see how the engine exposes a page over time."""
         path = os.environ.get("REL_TRUST_TREES")
-        if not path or not any(n.role == "text_field" and n.name.split("\n")[0] in SEARCH_HINTS for n in nodes):
+        if not path or not any(n.role == "text_field" and n.name.split("\n")[0] == tg.copy(None, "deskSetSearchHint") for n in nodes):
             return
         with open(path, "a") as f:
             f.write("---- %s\n%s\n" % (time.strftime("%H:%M:%S"), "\n".join(n.brief() for n in nodes)))
@@ -215,6 +215,11 @@ class WinSurface:
         # MSAA's default action is a no-op on a check box or switch, and a press the driver sees did nothing
         # and repeats is clicked instead; never a node outside the view, which only its default action reaches
         if node.ref.get("click"):
+            # a long list's rows below its clip are in the view but take no click, only their default action
+            r = self._call("ui_at", idx=node.ref["idx"], name=node.ref["name"], what="press")
+            if r.get("ok") and not self._unchanged(node, 6):
+                self.pressed["msaa"] = self.pressed.get("msaa", 0) + 1
+                return
             return self._click(node)
         key = (node.role, node.name)
         again = self.last_press == (key, int(time.time() // 30))
@@ -247,11 +252,14 @@ class WinSurface:
     def _signature(nodes):
         return [(n.role, n.name, n.value, tuple(sorted(n.states))) for n in nodes]
 
-    def _unchanged(self, node):
+    def _unchanged(self, node, wait=0.8):
         """True when the screen reads the same just after a default action: some controls take none."""
-        before = self._signature(self.tree_nodes)
-        time.sleep(0.8)
-        return self._signature(self.tree()) == before
+        before, end = self._signature(self.tree_nodes), time.time() + wait
+        while True:
+            same = self._signature(self.tree()) == before
+            if not same or time.time() >= end:
+                return same
+            time.sleep(0.1)
 
     def set_text(self, node, text, secret=False):
         """Click into the field (a field outside the view: its default action, which focuses it), clear

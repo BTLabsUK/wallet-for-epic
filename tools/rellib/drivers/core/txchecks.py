@@ -22,7 +22,7 @@ import time
 from . import checks
 from . import hermetic
 from . import walletdata as wd
-from .checks import CAP_SEND, FEE_MAX, P_ADDR, POLL_S, pay_to
+from .checks import CAP_SEND, FEE_MAX, KICK_AFTER_S, P_ADDR, POLL_S, kick, pay_to
 from .faults import HarnessFault, InfraFault, ProductFault
 from .payments import METHODS, method_of
 from .walletdata import num
@@ -33,7 +33,6 @@ AMOUNT = D("0.01")         # each payment A -> B
 CAP_RUN = D("0.1")         # out of P per run, every lane phase included
 DUST = FEE_MAX             # a balance below this is not worth a send (its fee would eat it)
 PAY_WAIT_S = {"epicbox": 900, "http": 600, "tor": 900, "file": 600}
-KICK_AFTER_S = 180         # a send to P unanswered this long: P's listener kicked once (the service's kick)
 LOCK_WAIT_S = 600          # returned_ok: the sweeps' posted sends confirmed (their coins no longer locked)
 SPEND_WAIT_S = 1800        # A's change and B's receipts confirmed (10 blocks and some)
 CHECKS = ["tx_%s_ok" % m for m in METHODS] + ["returned_ok"]
@@ -132,9 +131,9 @@ class Ledger:
              "cap_run": f(self.cap_run), "cap_send": f(self.cap_send)}
         # P's info: EPIC text
         if p_before is not None:
-            d["p_spendable_before"] = str(p_before)
+            d["p_total_before"] = str(p_before)
         if p_after is not None:
-            d["p_spendable_after"] = str(p_after)
+            d["p_total_after"] = str(p_after)
         d["p_fees"] = {s[:8]: (f(a) if a is not None else None) for s, a in self.p_fees.items()}
         d["p_fees_total"] = f(self.p_fee())
         # what P's balance should have moved by from this run: back - what left P - P's own fees. P is
@@ -272,17 +271,6 @@ def wait_for(lane, w, what, ok, timeout, poll=POLL_S):
         time.sleep(poll)
 
 
-def kick(lane, p, what):
-    """The service's kick: P's listener started again when it has been silent KICK_AFTER_S (at most once
-    per 5 min). -> whether it was; False from a service without the op."""
-    try:
-        r = p.kick(what)
-    except Exception as e:  # noqa: BLE001 — an older service: no kick, the wait goes on
-        r = {"ok": False, "note": str(e)}
-    lane.log("%s: P's listener kicked: %s" % (what, r))
-    return bool(r.get("restarted"))
-
-
 def wait_p(lane, p, w, what, ok, timeout, step):
     """wait_for on an answer from P (a send to P, or P's finalize): after KICK_AFTER_S P's listener is
     kicked once and the wait goes on; no answer in [timeout] is P's (InfraFault), never the app's."""
@@ -316,24 +304,24 @@ def fund_to(address, relay):
     return pay_to(address, relay)
 
 
-def fund(lane, methods):
-    """P pays A what [methods] need (fund_plan), each send waited for in A's data, then A spendable for
-    the first payment. -> what P sent ([EPIC])."""
-    a = lane.w["a"]
+def fund(lane, methods, key="a"):
+    """P pays wallet [key] what [methods] need (fund_plan), each send waited for in its data, then it
+    is spendable for the first payment. -> what P sent ([EPIC])."""
+    a, name = lane.w[key], key.upper()
     d0 = digest(lane, a, "fund")
     plan = fund_plan(held(d0), len(methods))
     if not plan:
-        lane.log("fund: A's spendable %s covers %d payments" % (num(spendable(d0)), len(methods)))
+        lane.log("fund: %s's spendable %s covers %d payments" % (name, num(spendable(d0)), len(methods)))
         return []
     p = checks._p_ready(lane)
     for amount in plan:
         lane.ledger.charge(amount)
         before = digest(lane, a, "fund")
-        with p.exchange("fund A"):
+        with p.exchange("fund " + name):
             relay = checks._relay_with_p(lane, p)
-            to = fund_to(lane.address["a"]["epicbox"], relay)
+            to = fund_to(lane.address[key]["epicbox"], relay)
             ok, out = p.send(to, amount)
-            lane.log("P -> A %s EPIC: %s (%s)" % (amount, "sent" if ok else "FAILED", out))
+            lane.log("P -> %s %s EPIC: %s (%s)" % (name, amount, "sent" if ok else "FAILED", out))
             if not ok:
                 lane.ledger.p_sent.pop()
                 raise HarnessFault("fund", "P send failed: %s" % out)
@@ -342,7 +330,7 @@ def fund(lane, methods):
         try:
             wait_for(lane, a, "fund", lambda d: bool(mine(d)), 900)
         except ProductFault as e:
-            unanswered(lane, p, amount, "fund: A did not answer")
+            unanswered(lane, p, amount, "fund: %s did not answer" % name)
             wrong = wrong_relay(to, getattr(a, "listening", lambda: None)())
             if wrong:
                 raise HarnessFault("fund", "%s: %s" % (e.what, wrong))
@@ -354,15 +342,15 @@ def fund(lane, methods):
             if p.finalized():
                 break
             if not kicked and time.time() - start >= KICK_AFTER_S:
-                kick(lane, p, "fund: A answered, P has not finalized")
+                kick(lane, p, "fund: %s answered, P has not finalized" % name)
                 kicked = True
             if time.time() - start >= 900:
-                raise InfraFault("fund", "P sent %s EPIC, A answered, P did not finalize it in 900 s (P's node or "
-                                 "listener)" % amount, sub="p")
+                raise InfraFault("fund", "P sent %s EPIC, %s answered, P did not finalize it in 900 s (P's node or "
+                                 "listener)" % (amount, name), sub="p")
             time.sleep(POLL_S)
     wait_for(lane, a, "fund spendable", lambda d: spendable(d) >= nano(per_pay()), SPEND_WAIT_S)
-    lane.details["fund"] = "P -> A %s EPIC in %d sends (A's spendable was %s, %d payments left)" % (
-        "+".join(format(x, "f") for x in plan), len(plan), num(spendable(d0)), len(methods))
+    lane.details["fund" if key == "a" else "fund_" + key] = "P -> %s %s EPIC in %d sends (its spendable was %s, %d payments left)" % (
+        name, "+".join(format(x, "f") for x in plan), len(plan), num(spendable(d0)), len(methods))
     return plan
 
 
@@ -445,6 +433,11 @@ def invoice(lane, amount, names, check="pair_invoice_ok"):
     (lane.ok if res else lane.fail)(check, why)
 
 
+def carry(lane, k, d):
+    """What wallet [k] held at sweep-start, from its data [d]; a phase run again keeps the first reading."""
+    lane.ledger.carried.setdefault(k, D((d.get("balance") or {}).get("total") or 0) / NANO)
+
+
 def sweep(lane, keys, tag, settle=True):
     """Every coin of the wallets [keys] to P (sweep_plan), each send waited for until P posted it.
     settle: first wait until the wallet's balance is all spendable (its receipts and change confirmed).
@@ -454,8 +447,8 @@ def sweep(lane, keys, tag, settle=True):
     for k in keys:
         w = lane.w[k]
         d = digest(lane, w, tag)
-        if tag == "sweep-start":  # a phase run again keeps the first reading
-            lane.ledger.carried.setdefault(k, D((d.get("balance") or {}).get("total") or 0) / NANO)
+        if tag == "sweep-start":
+            carry(lane, k, d)
         if settle and ((d.get("balance") or {}).get("total") or 0) >= nano(DUST):
             d = wait_for(lane, w, "%s %s settled" % (tag, k.upper()),
                          lambda x: ((x.get("balance") or {}).get("total") or 0) == spendable(x), SPEND_WAIT_S)

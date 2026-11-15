@@ -78,6 +78,10 @@ def render(text, ctx, where=""):
 
 # ---- pipeline ----------------------------------------------------------------------------------
 
+def is_night(spec):
+    return spec.get("when") == "night"
+
+
 class Pipeline:
     def __init__(self, data, path="pipeline.toml"):
         self.path = path
@@ -92,6 +96,8 @@ class Pipeline:
         self.sign = data.get("sign", {})
         self.health = data.get("health", {})  # per-lane health (tools/rellib/health.py)
         self.serverlogs = data.get("serverlogs", {})  # server-side lines for a failed lane (tools/rellib/serverlogs.py)
+        self.night = data.get("night", {})  # where `tools/rel start --night` keeps its runs
+        self.ledger = data.get("ledger", {})  # the bug ledger file (Engine.record_bug)
         if not self.steps:
             raise ConfigError(f"{path}: no [step.*] tables")
         c = self.concurrency
@@ -131,6 +137,13 @@ class Pipeline:
                 if p not in PLATFORMS:
                     raise ConfigError(f"{path}: step {name}: unknown platform {p}")
             parse_duration(s.get("timeout"))
+            when = s.get("when", [])
+            if isinstance(when, str) and when != "night":
+                raise ConfigError(f"{path}: step {name}: when = {when!r}: \"night\" or a list of scope switches")
+            if not is_night(s):
+                for n in s.get("needs", []):
+                    if is_night(self.steps[n.split("@")[0]]):
+                        raise ConfigError(f"{path}: step {name} is in the release but needs night step {n}")
             for v in s.get("variants", []):
                 if v not in VARIANTS:
                     raise ConfigError(f"{path}: step {name}: unknown variant {v}")
@@ -183,6 +196,23 @@ class Pipeline:
     def state_root(self, override=None):
         return expand(override or os.environ.get("REL_STATE_ROOT") or self.defaults.get("state_root", "/tmp/epic-build/rel"))
 
+    def night_root(self):
+        """Where night runs live: their own run folders, and lanes/<sha>.json beside them."""
+        return expand(os.environ.get("REL_NIGHT_ROOT") or self.night.get("state_root", "/tmp/epic-build/nightly/rel"))
+
+    def stage_steps(self, stage):
+        """The step names of a stage. release: every step without `when = "night"`. night: the night
+        steps and what they need (scope, preflight, source, G2)."""
+        if stage == "release":
+            return {n for n, s in self.steps.items() if not is_night(s)}
+        names, todo = set(), [n for n, s in self.steps.items() if is_night(s)]
+        while todo:
+            n = todo.pop()
+            if n not in names:
+                names.add(n)
+                todo.extend(d.split("@")[0] for d in self.steps[n].get("needs", []))
+        return names
+
 
 # ---- hosts -------------------------------------------------------------------------------------
 
@@ -208,7 +238,7 @@ DEFAULT_SCOPE = {
     "platforms": {p: True for p in PLATFORMS},
     "variants": {v: True for v in VARIANTS},
     "stores": {"play": False, "play_promote": ""},
-    "publish": {"target": "live", "manifests": True, "notes": "", "github": True},
+    "publish": {"target": "live", "manifests": True, "notes": "", "github": True, "gate_note": ""},
     "apple": {"signed": True},
     "skip": {},
     "proof": {"previous_dir": "", "previous_version": "", "previous_ref": "", "waive": {}},
@@ -310,8 +340,10 @@ def load_scope(path=None, version=None, only=None, skip_platform=None, no_varian
     return scope
 
 
-def validate_scope(scope, pipeline, version_at_commit=None, previous_version=None, base_steps=None):
-    """Refuses a scope that makes no sense, with one message per problem. Returns warnings."""
+def validate_scope(scope, pipeline, version_at_commit=None, previous_version=None, base_steps=None, carried=None):
+    """Refuses a scope that makes no sense, with one message per problem. Returns warnings.
+    carried: the platforms a follow-up run carries from the published run it adds to."""
+    carried = list(carried or [])
     errs, warns = [], []
     v = scope["version"]
     if not v:
@@ -360,7 +392,7 @@ def validate_scope(scope, pipeline, version_at_commit=None, previous_version=Non
         errs.append("Apple ad hoc ios needs the notor variant (the one unsigned ipa is the build without Tor): "
                     "keep notor or leave ios out")
     if scope["publish"]["manifests"]:
-        if not scope["platforms"].get("android"):
+        if not scope["platforms"].get("android") and "android" not in carried:
             errs.append("publish.manifests needs android in scope (app/tool/release_android.sh builds the manifest "
                         "from the APKs): add android or set publish.manifests = false (then no app is offered the update)")
         elif not all(scope["variants"].values()):
@@ -372,6 +404,8 @@ def validate_scope(scope, pipeline, version_at_commit=None, previous_version=Non
     notes = scope["publish"].get("notes", "")
     if "\t" in notes or "\r" in notes:
         errs.append("publish.notes: no tabs or carriage returns")
+    if any(c in scope["publish"].get("gate_note", "") for c in "\t\r\n"):
+        errs.append("publish.gate_note: one line, no tabs")
     steps = pipeline.steps
     for name, reason in scope["skip"].items():
         if name not in steps:
@@ -395,7 +429,7 @@ def validate_scope(scope, pipeline, version_at_commit=None, previous_version=Non
             errs.append(f"[proof.waive] {p}: not in scope, nothing to waive")
         elif not str(reason).strip():
             errs.append(f"[proof.waive] {p}: give a reason")
-    left = [p for p in ("windows", "linux", "macos") if not scope["platforms"].get(p)]
+    left = [p for p in ("windows", "linux", "macos") if not scope["platforms"].get(p) and p not in carried]
     if left and scope["publish"].get("manifests"):
         warns.append(f"{', '.join(left)} out of scope: the update manifests keep those systems' live entries, "
                      "and the releases page, SHA256SUMS and the server keep their newest files")

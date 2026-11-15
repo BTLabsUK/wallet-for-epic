@@ -7,7 +7,8 @@ library;
 import '../../advanced.dart';
 import '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, cutEpic, displayDecimals, epicFor, exactDecimals, exactEpic, normalizeAmountText;
 import '../../amount.dart' as shared show parseEpic;
-import '../../models.dart' show DeviceEnding;
+import '../../contact_label.dart';
+import '../../models.dart' show DeviceEnding, Epic1Via;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -77,6 +78,7 @@ class Balance {
     this.immature = 0,
     this.minConfirmations = defaultMinimumConfirmations,
     this.reportedTotal,
+    this.held = 0,
   });
 
   final int spendable;
@@ -88,6 +90,10 @@ class Balance {
 
   /// Mining rewards below their lock height.
   final int immature;
+
+  /// Of [locked], the coins this wallet holds back for a linked device's payment: spendable to
+  /// the core, so in the balance ([figure]), not in [spendable].
+  final int held;
 
   /// Confirmations a coin needs to count as [spendable]: the count LEPIC worked this balance
   /// out with. Sends ask for the same, so they can spend exactly [spendable].
@@ -102,6 +108,14 @@ class Balance {
   /// inputs spent confirms it, so nothing counts twice. Without the core's figure, the same
   /// sum of the parts.
   int get total => reportedTotal ?? spendable + awaitingConfirmation + locked + immature;
+
+  /// The wallet's balance, Overview's big figure (as the phone's Wallet figure): [spendable],
+  /// plus [awaitingConfirmation] (payments and this wallet's own change in a block, confirming),
+  /// plus [held] for a linked device, plus [ownChange], the change of its own sends not in a
+  /// block yet ([ownChangeOffChain]), never more than [awaitingFinalization]. A send takes it
+  /// down by what it pays and its fee, never by the coins it holds until its change confirms,
+  /// and holding coins for a linked device never takes it down. Send spends [spendable] only.
+  int figure(int ownChange) => spendable + awaitingConfirmation + held + ownChange.clamp(0, awaitingFinalization);
 }
 
 enum TxDirection { received, sent }
@@ -123,9 +137,6 @@ enum TxMethod { epicbox, http, tor, file }
 
 /// Who started a transaction: the sender ([payment]) or the receiver with a request ([invoice]).
 enum TxFlow { payment, invoice }
-
-/// Confirmations before a mining reward can be spent.
-const int coinbaseMaturity = 1440;
 
 enum OutputStatus { unconfirmed, confirming, unspent, immature, locked, spent }
 
@@ -287,8 +298,11 @@ class Tx {
     this.proofSender,
     this.proofSignature,
     this.coinbase = false,
+    this.lockHeight,
     this.otherWallet = false,
     this.unverified = false,
+    this.epic1Via,
+    this.sealed = false,
     this.foundByScan = false,
     this.foundDuring,
     this.datedByBlock = true,
@@ -311,6 +325,7 @@ class Tx {
     this.manualEditedAt,
     this.senderPosted = false,
     this.senderCancelled = false,
+    this.receiverDeclined = false,
     this.pairingId,
     this.blockWait = BlockWait.none,
     this.credited = 0,
@@ -398,8 +413,13 @@ class Tx {
   final String? proofSender;
   final String? proofSignature;
 
-  /// A mining reward: spendable only after [coinbaseMaturity] confirmations.
+  /// A mining reward: spendable only from [lockHeight].
   final bool coinbase;
+
+  /// A mining reward's first spendable height, from its output (the core adds the network's
+  /// maturity to the block that mined it); null for any other row, and for a reward whose
+  /// output is not read yet.
+  final int? lockHeight;
 
   /// Coins another wallet using this recovery phrase spent (a send) or received: the chain shows
   /// it and this wallet has no record. Confirmed, no counterparty, and for a send no fee known.
@@ -408,6 +428,17 @@ class Tx {
   /// An [otherWallet] send only the node's answers show so far (no completed scan has covered
   /// its blocks yet); LEPIC clears it after the next one.
   final bool unverified;
+
+  /// How an epic1 exchange carried it (a link or an in-person code); null for any other row.
+  /// [method] is then [TxMethod.file], as LEPIC lists it.
+  final Epic1Via? epic1Via;
+
+  /// Sealed so that only the two wallets in it could read its slates (the core's
+  /// `TxEntry.sealed`): the "Sealed with epic1" mark in epic1 mode.
+  final bool sealed;
+
+  /// Sent or received as a slate file: [TxMethod.file] and no epic1 exchange.
+  bool get byFile => method == TxMethod.file && epic1Via == null;
 
   /// A received output a scan found with no transaction record (another copy of the seed).
   final bool foundByScan;
@@ -451,6 +482,10 @@ class Tx {
   /// (the core's `senderCancelled`): still waiting and cleared by itself (sender_cancel.dart),
   /// or already cleared. Reads "Cancelled by the sender".
   final bool senderCancelled;
+
+  /// An outgoing payment whose receiver refused it unanswered (the core's `receiverDeclined`):
+  /// the core cancelled it. Reads "Declined by the receiver".
+  final bool receiverDeclined;
 
   /// Why a payment past its watch window is still not in a block (watch_mode.dart), for the
   /// note in its details.
@@ -523,6 +558,8 @@ class Tx {
       coinbase: coinbase,
       otherWallet: otherWallet,
       unverified: unverified,
+      epic1Via: epic1Via,
+      sealed: sealed,
       foundByScan: foundByScan,
       foundDuring: foundDuring,
       datedByBlock: datedByBlock,
@@ -545,6 +582,7 @@ class Tx {
       manualEditedAt: manual.isEmpty ? null : (editedAtUnix == null ? manualEditedAt : DateTime.fromMillisecondsSinceEpoch(editedAtUnix * 1000)),
       senderPosted: senderPosted,
       senderCancelled: senderCancelled,
+      receiverDeclined: receiverDeclined,
       pairingId: pairingId,
       blockWait: blockWait,
       credited: credited,
@@ -582,8 +620,11 @@ class Tx {
     proofSender: proofSender,
     proofSignature: proofSignature,
     coinbase: coinbase,
+    lockHeight: lockHeight,
     otherWallet: otherWallet,
     unverified: unverified,
+    epic1Via: epic1Via,
+    sealed: sealed,
     foundByScan: foundByScan,
     foundDuring: foundDuring,
     datedByBlock: datedByBlock,
@@ -606,6 +647,7 @@ class Tx {
     manualEditedAt: manualEditedAt,
     senderPosted: senderPosted,
       senderCancelled: senderCancelled,
+      receiverDeclined: receiverDeclined,
     pairingId: pairingId,
     blockWait: blockWait,
     credited: credited,
@@ -615,7 +657,18 @@ class Tx {
     receivedOn: receivedOn,
   );
 
-  bool get immature => coinbase && state != TxState.cancelled && confirmations > 0 && confirmations < coinbaseMaturity;
+  /// A mining reward in a block the chain has not reached [lockHeight] for.
+  bool get immature => coinbase && state != TxState.cancelled && confirmations > 0 && lockHeight != null && _tip < lockHeight!;
+
+  /// Blocks until an [immature] reward can be spent; 0 for any other row.
+  int get blocksToMature => immature ? lockHeight! - _tip : 0;
+
+  /// Confirmations a reward needs before it can be spent (the network's maturity); null where
+  /// the row has no [lockHeight] or no block.
+  int? get maturity => lockHeight == null || height == null ? null : lockHeight! - height!;
+
+  /// The chain's height this row was counted at: its block plus the confirmations since.
+  int get _tip => (height ?? 0) + confirmations - 1;
 
   bool get incoming => direction == TxDirection.received;
   bool get pending => state == TxState.waitingRecipient || state == TxState.posted || state == TxState.confirming;
@@ -644,13 +697,16 @@ class Contact {
     String? epicbox,
     String? http,
     String? tor,
+    String? epic1,
     this.note,
+    this.label = ContactLabel.wallet,
     this.favourite = false,
     this.lastUsed,
     this.hasPicture = false,
   }) : epicbox = _blank(epicbox) ?? _ofKind(address, RecipientKind.epicbox),
        http = _blank(http) ?? _ofKind(address, RecipientKind.http),
-       tor = _blank(tor) ?? _ofKind(address, RecipientKind.tor);
+       tor = _blank(tor) ?? _ofKind(address, RecipientKind.tor),
+       epic1 = _blank(epic1) ?? _ofKind(address, RecipientKind.epic1);
 
   static String? _blank(String? s) => s == null || s.trim().isEmpty ? null : s;
 
@@ -662,6 +718,9 @@ class Contact {
   final String id;
   final String name;
   final String? note;
+
+  /// The user's label; display only.
+  final ContactLabel label;
   final bool favourite;
   final DateTime? lastUsed;
 
@@ -677,32 +736,43 @@ class Contact {
   /// `<56 characters>.onion`.
   final String? tor;
 
+  /// An epic1 link, `epic:epic1…?epicbox=…`, paid in epic1 mode only.
+  final String? epic1;
 
-  /// The address Send uses when nothing else says: Epicbox, else Tor, else HTTP.
+  /// The address classic Send uses when nothing else says: Epicbox, else Tor, else HTTP.
   String get address => epicbox ?? tor ?? http ?? '';
 
-  /// Every address, Epicbox, HTTP, Tor.
-  List<String> get addresses => [?epicbox, ?http, ?tor];
+  /// Every address, Epicbox, HTTP, Tor, the epic1 link last.
+  List<String> get addresses => [?epicbox, ?http, ?tor, ?epic1];
 
   String? addressOf(RecipientKind kind) => switch (kind) {
     RecipientKind.epicbox => epicbox,
     RecipientKind.http => http,
     RecipientKind.tor => tor,
+    RecipientKind.epic1 => epic1,
   };
 
-  /// The kinds this contact has an address of, Epicbox, HTTP, Tor.
+  /// The kinds this contact has an address of, Epicbox, HTTP, Tor, epic1.
   List<RecipientKind> get kinds => [
-    for (final k in const [RecipientKind.epicbox, RecipientKind.http, RecipientKind.tor])
+    for (final k in const [RecipientKind.epicbox, RecipientKind.http, RecipientKind.tor, RecipientKind.epic1])
       if (addressOf(k) != null) k,
   ];
 
-  Contact copyWith({bool? favourite, DateTime? lastUsed}) => Contact(
+  /// [kinds] without the epic1 link: the addresses a method pays (Send outside epic1 mode).
+  List<RecipientKind> get methodKinds => [
+    for (final k in kinds)
+      if (k != RecipientKind.epic1) k,
+  ];
+
+  Contact copyWith({bool? favourite, DateTime? lastUsed, ContactLabel? label}) => Contact(
     id: id,
     name: name,
     epicbox: epicbox,
     http: http,
     tor: tor,
+    epic1: epic1,
     note: note,
+    label: label ?? this.label,
     favourite: favourite ?? this.favourite,
     lastUsed: lastUsed ?? this.lastUsed,
     hasPicture: hasPicture,
@@ -1457,7 +1527,7 @@ class DeskSettings {
 /// What Send hands over.
 @immutable
 class SendRequest {
-  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId});
+  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId, this.sealFor});
 
   final TxMethod method;
   final int amount;
@@ -1465,6 +1535,9 @@ class SendRequest {
   /// An Epicbox send through the mailbox of this pairing (RFC 9.1): a contact with no
   /// address, [to] null.
   final String? pairingId;
+
+  /// A file send sealed for this pairing (RFC 9.2): only that contact's wallet opens it.
+  final String? sealFor;
 
   /// Address or URL; null for a file send.
   final String? to;
@@ -1496,9 +1569,12 @@ final class SendDone extends SendResult {
 
 /// A file send: the slate to give the recipient.
 final class SendFileReady extends SendResult {
-  const SendFileReady(this.tx, this.fileName);
+  const SendFileReady(this.tx, this.fileName, {this.sealedFor});
   final Tx tx;
   final String fileName;
+
+  /// The pairing the file is sealed for; null for a plain file.
+  final String? sealedFor;
 }
 
 final class SendFailed extends SendResult {
@@ -1521,9 +1597,13 @@ final class SendFailed extends SendResult {
 /// A signed transaction file: the payment and where its response was written.
 @immutable
 class ReceivedFile {
-  const ReceivedFile(this.tx, this.response);
+  const ReceivedFile(this.tx, this.response, {this.sender});
 
   final Tx tx;
+
+  /// The paired contact a sealed file came from, by name; null for a plain file, whatever
+  /// address it claims.
+  final String? sender;
 
   /// Beside the picked file, or in the app's files folder when that folder is read-only.
   final String response;

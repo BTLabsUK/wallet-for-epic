@@ -11,25 +11,27 @@ import 'dart:ui' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../advanced.dart' show NetworkModeRestricted;
+import '../../contact_check.dart' show contactsInFlight;
 import '../../log.dart';
+import '../../name_service/payment_refusals.dart' show PairingRefusals, PaymentRefusals;
+import '../../notice_digest.dart' show NoticeDigest;
 import '../../models.dart' show PairRequest, PairingEndReason, PairingEvent, PairingEventKind, PairingRecord, PairingSlate, PairingState, contactPairingOf, epicboxKey;
 import '../../pairing_api.dart';
 import '../../l10n.dart' show AppLocalizations;
-import '../../pairing_providers.dart' show dismissStrangers, requestPassOnProvider;
+import '../../pairing_providers.dart' show dismissStrangers, repostWaitingSends, requestPassOnProvider;
 import '../../pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../trust/policy.dart';
+import 'desk_levels.dart' show deskLevelUiProvider;
 import 'invoices.dart' show deskFailureKind;
 import 'models.dart' show Contact, Tx, TxDirection, TxState;
 import 'state.dart';
 
-/// Invoices are on (Settings › Advanced › Experimental; off by default).
-final deskInvoicesOnProvider = Provider<bool>((ref) => ref.watch(deskProvider.select((s) => s.settings.advanced.invoicesOn)));
 
 /// The invoices show: the wallet takes them and Invoices is on. Off, the Invoices page,
 /// Settings › Invoices, Requests on Activity and every invoice block are hidden.
 final deskInvoicesShownProvider = Provider<bool>(
-  (ref) => ref.watch(deskInvoicesOnProvider) && ref.watch(deskApiProvider).supportsInvoices,
+  (ref) => ref.watch(deskLevelUiProvider).invoicesPage && ref.watch(deskApiProvider).supportsInvoices,
 );
 
 /// The open wallet's pairing; [NoPairing] while locked. Follows the unlock and the reopen a
@@ -39,7 +41,6 @@ final deskPairingApiProvider = Provider<PairingApi>((ref) {
   ref.watch(deskProvider.select((s) => s.session));
   final api = ref.watch(deskApiProvider).pairing;
   api.setConnectionServers(ref.watch(hostSettingsProvider.select((s) => s.pairingServers)));
-  ref.listen(hostSettingsProvider.select((s) => s.epicboxServers.map((e) => e.label).toList().join(',')), (_, _) => unawaited(api.followRelayMoves().catchError((Object _) {})));
   return api;
 });
 
@@ -55,6 +56,12 @@ final deskPairNetProvider = Provider<DeskPairNet>((ref) {
   return s.payments.epicbox ? DeskPairNet.online : DeskPairNet.epicboxOff;
 });
 
+/// The contacts something is in flight with, as the ids the foreground check reads
+/// ([contactsInFlight]): pairings in progress and contacts LEPIC marks as awaiting.
+final deskContactsInFlightProvider = Provider<List<String>>((ref) {
+  return contactsInFlight(ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[]);
+});
+
 /// Every pairing, newest first; reloads on every pairing event.
 final deskPairingsProvider = AsyncNotifierProvider<DeskPairings, List<PairingRecord>>(DeskPairings.new);
 
@@ -63,6 +70,15 @@ class DeskPairings extends AsyncNotifier<List<PairingRecord>> {
   Future<List<PairingRecord>> build() async {
     final api = ref.watch(deskPairingApiProvider);
     if (!api.supported) return const [];
+    // A payment through a contact starting or finishing changes `awaiting`, with no pairing event.
+    ref.watch(
+      deskProvider.select(
+        (s) => [
+          for (final t in s.txs ?? const <Tx>[])
+            if (t.pairingId != null) '${t.id}:${t.state.name}',
+        ].join(','),
+      ),
+    );
     final sub = api.events().listen((_) => ref.invalidateSelf());
     ref.onDispose(sub.cancel);
     return api.pairings();
@@ -77,6 +93,10 @@ class DeskPairings extends AsyncNotifier<List<PairingRecord>> {
     }
   }
 }
+
+/// [PairingRefusals] over the open wallet's pairings, for [paymentRefusalsProvider]; none while
+/// they load.
+final deskPairingRefusalsProvider = Provider<PaymentRefusals>((ref) => PairingRefusals(ref.watch(deskPairingsProvider).value ?? const []));
 
 /// The Epicbox keys of the desktop's address book, or null while it is unknown: not loaded
 /// yet ([contacts] null) or [closed] (the shared book has no key for this wallet yet).
@@ -166,6 +186,13 @@ final deskContactPendingProvider = Provider.family<PairingRecord?, String>(
 
 final deskPairingEventsProvider = StreamProvider<PairingEvent>((ref) => ref.watch(deskPairingApiProvider).events());
 
+/// The digests of the open wallet's runs ([NoticeBatch]); the shell shows each as one toast.
+final deskNoticeDigestsProvider = StreamProvider<NoticeDigest>((ref) {
+  // Follows the unlock and the reopen, as the pairing does.
+  ref.watch(deskPairingApiProvider);
+  return ref.watch(deskApiProvider).messageChecks?.notices.digests ?? const Stream.empty();
+});
+
 /// The sealed sends through the pairing [pairingId] still waiting for the recipient: after a
 /// mismatch they are held, never finalized, and each offers Cancel.
 final deskHeldSendsProvider = Provider.family<List<Tx>, String>((ref, pairingId) => [
@@ -182,7 +209,14 @@ class DeskKeysBack extends Notifier<Set<String>> {
   Set<String> build() {
     final sub = ref.watch(deskPairingApiProvider).events().listen((e) {
       final id = e.pairingId;
-      if (e.kind == PairingEventKind.keysRestored && id != null) state = {...state, id};
+      if (e.kind == PairingEventKind.keysRestored && id != null) {
+        state = {...state, id};
+        final keys = [
+          for (final t in ref.read(deskProvider.select((s) => s.txs)) ?? const <Tx>[])
+            if (t.pairingId == id && t.direction == TxDirection.sent && t.state == TxState.waitingRecipient) t.key,
+        ];
+        if (keys.isNotEmpty) unawaited(repostWaitingSends(ref.read(deskPairingApiProvider), keys));
+      }
     });
     ref.onDispose(sub.cancel);
     return const {};
@@ -272,6 +306,7 @@ final deskContactRelationshipProvider = Provider.family<Relationship, String>((r
     },
     hasEpicboxAddress: hasAddress,
     peerFeatures: p.peerFeatures,
+    peerProfile: p.peerProfile,
   );
 });
 
@@ -314,7 +349,9 @@ Future<void> deskWriteProvenAddress(WidgetRef ref, PairingRecord r) async {
         epicbox: address,
         http: contact.http,
         tor: contact.tor,
+        epic1: contact.epic1,
         note: contact.note,
+        label: contact.label,
         favourite: contact.favourite,
         lastUsed: contact.lastUsed,
         hasPicture: contact.hasPicture,

@@ -47,7 +47,7 @@ void main() {
         expect(topic.title, 'Cancelling a payment');
         // The two ways first, named as their buttons are, then the three cases.
         expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.twoWays, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests]);
-        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Move coins back, or unlock them', 'Sending', 'Receiving', 'Invoices (experimental)']);
+        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Move coins back, or unlock them', 'Sending', 'Receiving', 'Invoices']);
         // Every other block has no anchor; a heading is never a list.
         for (final b in topic.body) {
           expect(b.anchor.isNotEmpty, b.kind == HelpBlockKind.h, reason: b.text);
@@ -117,10 +117,15 @@ void main() {
       expect(tester.getRect(find.text('Receiving')).top, inInclusiveRange(0, screen));
     });
 
-    testWidgets('the phone Help lists the topic under When something goes wrong', (tester) async {
+    testWidgets('the phone Help lists the topic under When something is wrong', (tester) async {
       await _pump(tester, const HelpScreen());
       final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable));
-      await tester.scrollUntilVisible(find.text('Cancelling a payment'), 300, scrollable: list.last);
+      await tester.scrollUntilVisible(find.text('When something is wrong'), 300, scrollable: list.first);
+      await tester.ensureVisible(find.text('When something is wrong'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('When something is wrong'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Cancelling a payment'), 300, scrollable: list.first);
       expect(find.text('Cancelling a payment'), findsOneWidget);
     });
   });

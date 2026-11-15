@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+import '../contact_label.dart';
 import '../contact_store.dart';
 import '../name_service/pins.dart';
 import '../name_service/link_payments.dart' show LinkPaymentRecords;
@@ -18,10 +19,12 @@ import '../recipient.dart';
 import '../sealed_file.dart';
 import '../seed_contacts.dart';
 import '../wallet_service.dart';
+import 'domain_check_book.dart';
 import 'export.dart';
 import 'name_service_pins.dart';
 import 'merge.dart';
 import 'meta_store.dart';
+import 'relay_move_book.dart';
 
 /// Public fingerprint of a wallet's seed, as the old core writes it in a history file: SHA-256
 /// of the text of its Epicbox key (the part of [epicboxAddress] before `@`), first 16 bytes.
@@ -49,7 +52,9 @@ Contact _contact(ContactRec c) => Contact(
   epicbox: c.epicbox,
   http: c.http,
   tor: c.tor,
+  epic1: c.epic1,
   note: c.note,
+  label: ContactLabel.fromStored(c.label),
 );
 
 Contact _fromShared(ContactFields c) => Contact(
@@ -58,7 +63,9 @@ Contact _fromShared(ContactFields c) => Contact(
   epicbox: c.epicbox,
   http: c.http,
   tor: c.tor,
+  epic1: c.epic1,
   note: c.note,
+  label: c.label,
 );
 
 ContactRec _recOf(ContactFields c) => ContactRec(
@@ -67,8 +74,12 @@ ContactRec _recOf(ContactFields c) => ContactRec(
   epicbox: c.epicbox,
   http: c.http,
   tor: c.tor,
+  epic1: c.epic1,
   note: c.note,
+  label: c.label.stored,
 );
+
+bool _sameLink(String a, String b) => a.trim().toLowerCase() == b.trim().toLowerCase();
 
 String? _trimmed(String? s) {
   final t = s?.trim();
@@ -83,25 +94,45 @@ final AddressChecks shapeAddressChecks = AddressChecks(
 );
 
 /// [c]'s addresses, trimmed.
-List<String> _addressesOf(String? epicbox, String? http, String? tor) => [
-  for (final a in [epicbox, http, tor]) ?_trimmed(a),
+List<String> _addressesOf(String? epicbox, String? http, String? tor, [String? epic1]) => [
+  for (final a in [epicbox, http, tor, epic1]) ?_trimmed(a),
 ];
 
 /// The same wallet's address: an Epicbox key at any relay, anything else in any case.
 String _addressKey(String a) => a.trim().toLowerCase().split('@').first;
 
 bool _sharesAddress(ContactRec c, ContactFields e) {
-  final theirs = {for (final a in _addressesOf(c.epicbox, c.http, c.tor)) _addressKey(a)};
-  return _addressesOf(e.epicbox, e.http, e.tor).any((a) => theirs.contains(_addressKey(a)));
+  final theirs = {for (final a in _addressesOf(c.epicbox, c.http, c.tor, c.epic1)) _addressKey(a)};
+  return _addressesOf(e.epicbox, e.http, e.tor, e.epic1).any((a) => theirs.contains(_addressKey(a)));
 }
 
 /// Brings a backup's [theirs] into [book] by the contacts file's rules ([planGuiContacts]):
 /// nothing saved is changed, a contact holding one of the addresses gains the kinds and the
 /// note it lacks, a new one keeps the backup's id when it is free. A contact without an address
-/// (a pairing's) comes in by its id, which the pairing names. Returns the contacts added or
-/// given something.
-int mergeBackupContacts(List<ContactFields> book, Iterable<ContactRec> theirs, AddressChecks checks) {
+/// (a pairing's) comes in by its id, which the pairing names; one with an epic1 link gives it
+/// to the contact of that id when that one has none, and otherwise comes in as the contacts
+/// file's rows do, so a different link is kept beside the saved one. An entry the app put in from
+/// [stock] and the user never edited holds nothing of theirs: the backup's copy of that
+/// contact (its name, note and label) replaces it. Returns the contacts added or given something.
+int mergeBackupContacts(
+  List<ContactFields> book,
+  Iterable<ContactRec> theirs,
+  AddressChecks checks, {
+  Iterable<SeedContact> stock = const [],
+}) {
   var n = 0;
+  for (var i = 0; i < book.length; i++) {
+    final e = book[i];
+    final box = e.epicbox;
+    if (box == null || e.http != null || e.tor != null || e.epic1 != null) continue;
+    if (!stock.any((s) => s.name == e.name && s.note == e.note && _addressKey(s.address) == _addressKey(box))) continue;
+    final from = theirs.where((c) => c.name.trim().isNotEmpty && _sharesAddress(c, e)).firstOrNull;
+    if (from == null) continue;
+    final next = ContactFields(id: e.id, name: from.name.trim(), epicbox: box, note: _trimmed(from.note), label: ContactLabel.fromStored(from.label));
+    if (next == e) continue;
+    book[i] = next;
+    n++;
+  }
   final withAddress = <ContactRec>[];
   for (final c in theirs) {
     if (c.name.trim().isEmpty) continue;
@@ -109,14 +140,28 @@ int mergeBackupContacts(List<ContactFields> book, Iterable<ContactRec> theirs, A
       withAddress.add(c);
       continue;
     }
-    if (c.id.isEmpty || book.any((e) => e.id == c.id)) continue;
-    book.add(ContactFields(id: c.id, name: c.name.trim(), note: _trimmed(c.note)));
+    final link = _trimmed(c.epic1);
+    final i = c.id.isEmpty ? -1 : book.indexWhere((e) => e.id == c.id);
+    if (link != null && checks.epic1(link)) {
+      // A pairing's contact that gained a link: the link joins it, or, for another link, comes
+      // in beside it.
+      final have = i < 0 ? null : book[i].epic1;
+      if (i >= 0 && have == null) {
+        book[i] = book[i].copyWith(epic1: link);
+        n++;
+      } else if (have == null || !_sameLink(have, link)) {
+        withAddress.add(c);
+      }
+      continue;
+    }
+    if (c.id.isEmpty || i >= 0) continue;
+    book.add(ContactFields(id: c.id, name: c.name.trim(), note: _trimmed(c.note), label: ContactLabel.fromStored(c.label)));
     n++;
   }
   final plan = planGuiContacts(
     [
       for (final c in withAddress)
-        GuiContactRow(name: c.name, externalOne: c.epicbox, externalTwo: c.http, onion: c.tor, note: c.note),
+        GuiContactRow(name: c.name, externalOne: c.epicbox, externalTwo: c.http, onion: c.tor, epic1: c.epic1, note: c.note, label: ContactLabel.fromStored(c.label)),
     ],
     book,
     checks,
@@ -148,7 +193,7 @@ Set<String> _favouritesIn(HistoryPayload payload, List<ContactFields> book) => {
 };
 
 ContactFields _fieldsOfRec(ContactRec c) =>
-    ContactFields(id: c.id, name: c.name, epicbox: c.epicbox, http: c.http, tor: c.tor, note: c.note);
+    ContactFields(id: c.id, name: c.name, epicbox: c.epicbox, http: c.http, tor: c.tor, epic1: c.epic1, note: c.note, label: ContactLabel.fromStored(c.label));
 
 class WalletHistory {
   /// With [contacts], the address book is that store, shared by every wallet on the device
@@ -315,12 +360,14 @@ class WalletHistory {
   }
 
   /// Adds (empty `id`) or replaces a contact. It needs a name and at least one address; each
-  /// address is kept in its kind's field ([Contact.epicbox], [Contact.http], [Contact.tor]).
+  /// address is kept in its kind's field ([Contact.epicbox], [Contact.http], [Contact.tor],
+  /// [Contact.epic1]).
   Future<Contact> saveContact(Contact contact) async {
     final name = contact.name.trim();
     final epicbox = _trimmed(contact.epicbox);
     final http = _trimmed(contact.http);
     final tor = _trimmed(contact.tor);
+    final epic1 = _trimmed(contact.epic1);
     if (name.isEmpty) throw _invalid('the contact needs a name');
     // No address: a contact a pairing pays (RFC 0002, the mailbox is never an address).
     // Whether an address is valid is each screen's check, with the core's validators. Nothing
@@ -336,7 +383,9 @@ class WalletHistory {
             epicbox: epicbox,
             http: http,
             tor: tor,
+            epic1: epic1,
             note: _trimmed(contact.note),
+            label: contact.label,
           ),
         ),
       );
@@ -347,7 +396,9 @@ class WalletHistory {
       epicbox: epicbox,
       http: http,
       tor: tor,
+      epic1: epic1,
       note: _trimmed(contact.note),
+      label: contact.label.stored,
     );
     await _store.update((m) {
       final i = m.contacts.indexWhere((c) => c.id == rec.id);
@@ -424,9 +475,34 @@ class WalletHistory {
   Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
       _store.update((m) => m.recordLinkPayment(request, paidAt, txId: txId));
 
+  /// Saves how the epic1 exchanges of [slateIds] went ([Meta.epic1Payments]); keeps a mark
+  /// already there.
+  Future<void> recordEpic1(Iterable<String> slateIds, Epic1Via via) async {
+    final add = {for (final id in slateIds) if (!meta.epic1Payments.containsKey(id)) id};
+    if (add.isEmpty) return;
+    await _store.update((m) {
+      for (final id in add) {
+        m.epic1Payments.putIfAbsent(id, () => via.stored);
+      }
+    });
+  }
+
+  /// Records that the slate of the sealed payment [slateId] was handed over plain
+  /// ([Meta.plainResends]).
+  Future<void> recordPlainResend(String slateId) async {
+    if (meta.plainResends.contains(slateId)) return;
+    await _store.update((m) => m.plainResends.add(slateId));
+  }
+
   /// The records of payments made from links, over this wallet's meta file; [onChange] runs
   /// after a change.
   LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => MetaLinkPayments(_store, onChange: onChange);
+
+  /// The contacts' relay moves, over this wallet's meta file ([Meta.relayMoves]).
+  MoveLog relayMoveLog() => MetaMoveLog(_store);
+
+  /// The contacts' domain checks, over this wallet's meta file ([Meta.domainChecks]).
+  DomainCheckLog domainCheckLog() => MetaDomainCheckLog(_store);
 
   /// Ids of the contacts this wallet starred ([Meta.favourites]).
   Set<String> favourites() => {...meta.favourites};
@@ -566,7 +642,7 @@ class WalletHistory {
     final shared = _shared;
     if (shared == null || !report.applied) return report;
     // The file's contacts go to the shared address book, by the same rule.
-    final added = await shared.update((list) => mergeBackupContacts(list, payload.contacts, addressChecks));
+    final added = await shared.update((list) => mergeBackupContacts(list, payload.contacts, addressChecks, stock: bundledSeedContacts));
     final stars = _favouritesIn(payload, shared.list());
     final starred = stars.isEmpty
         ? 0
@@ -764,7 +840,7 @@ class WalletHistory {
     // [importPayload] adds them there.
     if (_shared == null) {
       final book = [for (final c in m.contacts) _fieldsOfRec(c)];
-      contactsAdded = mergeBackupContacts(book, payload.contacts, checks);
+      contactsAdded = mergeBackupContacts(book, payload.contacts, checks, stock: bundledSeedContacts);
       m.contacts
         ..clear()
         ..addAll([for (final c in book) _recOf(c)]);
@@ -930,4 +1006,37 @@ class WalletHistory {
   /// the confirmations its balance counts with.
   String csv(List<TxEntry> live, BigInt? tip, {int target = confirmationsTarget}) =>
       historyCsv(transactions(live), tip, target: target);
+}
+
+/// [DomainCheckLog] over the meta file of the open wallet.
+class MetaDomainCheckLog implements DomainCheckLog {
+  MetaDomainCheckLog(this.store);
+
+  final MetaStore store;
+
+  @override
+  DomainCheckBook get book => store.snapshot.domainChecks;
+
+  @override
+  Future<void> record(String id, DomainCheckRec rec) => store.update((m) => m.domainChecks.checks[id] = rec);
+}
+
+/// [MoveLog] over the meta file of the open wallet.
+class MetaMoveLog implements MoveLog {
+  MetaMoveLog(this.store);
+
+  final MetaStore store;
+
+  @override
+  RelayMoveBook get book => store.snapshot.relayMoves;
+
+  @override
+  Future<void> recordMove(String id, String from, String to, DateTime at) =>
+      store.update((m) => m.relayMoves.recordMove(id, from, to, at.millisecondsSinceEpoch));
+
+  @override
+  Future<void> markShown(String id, String relay) => store.update((m) => m.relayMoves.shown.add(relayMoveKey(id, relay)));
+
+  @override
+  Future<void> refuse(String id, String relay) => store.update((m) => m.relayMoves.refused.add(relayMoveKey(id, relay)));
 }

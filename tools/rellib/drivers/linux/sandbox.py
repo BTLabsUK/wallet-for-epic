@@ -12,6 +12,7 @@ gnome-keyring and the AT-SPI bus switched on, with HOME and the XDG dirs under o
 The app is never started unless HOME, the XDG dirs and DISPLAY are the sandbox's: a failed env
 step once started a release on the real display with the real HOME.
 """
+import pathlib
 import fcntl
 import os
 import pwd
@@ -58,6 +59,13 @@ def _alive(pid):
         return False
 
 
+def services_alive(sb):
+    """Xvfb, the dbus session and the keyring daemon all running. The keyring counts too: gnome-keyring
+    can abort on a GLib assertion (seen 2026-11-07: "assertion 'client' failed"), and nothing in the
+    sandbox starts it again, so the app shows "No keyring found" until the sandbox is rebuilt."""
+    return all(_alive(_pid(sb, name)) for name in ("xvfb", "dbus", "keyring"))
+
+
 def _runtime(sb):
     """The sandbox's XDG_RUNTIME_DIR: a short folder of its own outside the sandbox, because the
     sockets in it (dbus, at-spi, the app's atk-bridge server) must fit the 108-byte unix socket
@@ -70,7 +78,7 @@ def _runtime(sb):
 
 def _pid(sb, name):
     try:
-        return int(open(_p(sb, "pids", name)).read().strip())
+        return int(pathlib.Path(_p(sb, "pids", name)).read_text().strip())
     except (OSError, ValueError):
         return None
 
@@ -89,7 +97,7 @@ def _free_display(start=140):
 
 def _lock_pid(n):
     try:
-        return int(open("/tmp/.X%d-lock" % n).read().strip())
+        return int(pathlib.Path("/tmp/.X%d-lock" % n).read_text().strip())
     except (OSError, ValueError):
         return None
 
@@ -148,6 +156,7 @@ def base_env(sb):
         "GDK_BACKEND": "x11",
         "NO_AT_BRIDGE": "0",
         "GTK_A11Y": "atspi",
+        "WFE_TRUST_IDS": "1",     # the app's ids in the labels, read back by atspi.py
         "LIBGL_ALWAYS_SOFTWARE": "1",
         "TMPDIR": _p(sb, "tmp"),
     }
@@ -186,7 +195,8 @@ def start(sb, size="1400x950x24"):
         k, _, v = line.partition("=")
         if k == "GNOME_KEYRING_CONTROL":
             env[k] = v
-    kp = subprocess.run(["pgrep", "-n", "-f", "gnome-keyring-daemon"], capture_output=True, text=True).stdout.split()
+    # every daemon on the machine, not the newest: a sandbox started a moment later may own that one
+    kp = subprocess.run(["pgrep", "-f", "gnome-keyring-daemon"], capture_output=True, text=True).stdout.split()
     for p in kp:
         if _env_of(p).get("XDG_RUNTIME_DIR") == env["XDG_RUNTIME_DIR"]:
             _save_pid(sb, "keyring", p)
@@ -203,7 +213,7 @@ def start(sb, size="1400x950x24"):
 
 def _env_of(pid):
     try:
-        raw = open("/proc/%s/environ" % pid, "rb").read().split(b"\0")
+        raw = pathlib.Path("/proc/%s/environ" % pid).read_bytes().split(b"\0")
     except OSError:
         return {}
     out = {}
@@ -229,7 +239,7 @@ def guard(sb, env):
     if not m or int(m.group(1)) < 100:
         raise SystemExit("refusing: DISPLAY %r is not a sandbox display" % disp)
     try:
-        lock_pid = int(open("/tmp/.X%s-lock" % m.group(1)).read().strip())
+        lock_pid = int(pathlib.Path("/tmp/.X%s-lock" % m.group(1)).read_text().strip())
     except (OSError, ValueError):
         lock_pid = None
     if lock_pid != _pid(sb, "xvfb"):

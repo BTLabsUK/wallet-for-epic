@@ -9,12 +9,13 @@
 #include <memory>
 #include <string>
 
+#include "tray.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
-  // WM_COPYDATA's dwData for an epiccash:// link a second start hands over (main.cpp).
+  // WM_COPYDATA's dwData for a link a second start hands over (main.cpp).
   static constexpr ULONG_PTR kLinkCopyDataId = 0x45504943;  // "EPIC"
   // The longest link taken, as the Dart side (lib/src/scan/incoming_link.dart).
   static constexpr size_t kMaxLinkChars = 4096;
@@ -42,6 +43,9 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> link_channel_;
   std::string pending_link_;
   void DeliverLink(const std::string& link);
+
+  // epic_wallet/tray: the notification-area icon.
+  Tray tray_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

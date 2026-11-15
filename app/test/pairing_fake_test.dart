@@ -4,6 +4,7 @@
 // goes through (Waiting until heard, Paired, Verified, Ended with its reason), the request
 // filter, the mismatch hold, crossed invites, the attach rules, and the backup.
 import 'package:epic_wallet/src/pairing_fake.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show repostWaitingSends, waitingSendKeys;
 import 'package:epic_wallet/src/trust/policy.dart' show featureStatusNotices;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,17 +107,25 @@ void main() {
     });
 
     test('the other side: the invite read, answered, and confirmed as paired', () async {
-      final link = api.inviteLinkFrom(name: 'Northwind', kind: PairingParty.exchange, asksInvoices: true);
+      final link = api.inviteLinkFrom(name: 'Northwind', kind: PairingParty.exchange);
       final preview = await api.openInvite(link);
-      expect((preview.name, preview.kind, preview.asksInvoices, preview.isRequest), ('Northwind', PairingParty.exchange, true, false));
-      final answered = await api.acceptInvite(token: preview.token, name: 'Alex', allowInvoices: true);
+      expect((preview.name, preview.kind, preview.isRequest), ('Northwind', PairingParty.exchange, false));
+      final answered = await api.acceptInvite(token: preview.token, name: 'Alex');
       expect(answered.state, PairingState.pendingReply);
       api.confirmAnswer(answered.id);
       final paired = (await api.pairing(answered.id))!;
       expect((paired.state, paired.peerHeardAt), (PairingState.paired, now));
       final verified = await api.checkWords(answered.id, PairingCheck.match);
-      expect(verified!.allowInvoices, isTrue, reason: 'the user turned it on when answering');
+      expect(verified!.allowInvoices, isFalse, reason: 'never on unless the payer turns it on after the match');
       await expectLater(api.acceptInvite(token: preview.token, name: 'Alex'), _failure(PairingFailure.invalid));
+    });
+
+    test('a newer pairing still checking keys marks the contact page: its Allow switch waits', () {
+      final old = PairingRecord(id: 'old', state: PairingState.verified, way: PairingWay.link, inviter: true, createdAt: now, contactId: 'c1');
+      PairingRecord fresh(String contact) => PairingRecord(id: 'new', state: PairingState.paired, way: PairingWay.link, inviter: false, createdAt: now, contactId: contact, checksKeys: true);
+      expect(keyCheckOpenFor([old, fresh('c1')], old), isTrue);
+      expect(keyCheckOpenFor([old], old), isFalse);
+      expect(keyCheckOpenFor([old, fresh('c2')], old), isFalse);
     });
 
     test('by hand: the answer opened here always has a confirmation to send back', () async {
@@ -323,6 +332,17 @@ void main() {
       await api.setAllowInvoices(anna.id, false);
       expect(await parked('i2'), 0);
     });
+
+    test('an invoice to a contact whose card does not pay invoices is refused by that reason', () async {
+      final shop = api.seedPaired(
+        name: 'Shop',
+        kind: PairingParty.shop,
+        paymentsAddress: _tom,
+        caps: PairingCaps.fromBits(13),
+      );
+      await expectLater(api.requestPayment(id: shop.id, amount: BigInt.one), _failure(PairingFailure.refusesInvoices));
+      expect(api.calls, isNot(contains('request')));
+    });
   });
 
   group('attach', () {
@@ -370,6 +390,39 @@ void main() {
     expect(restored.peerHeardAt, isNotNull);
   });
 
+  test('a backup restore checks every restored pairing once, whatever its kind or profile', () async {
+    api.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', peerVerifiedAt: now);
+    api.seedPaired(id: 'p2', name: 'Shop', kind: PairingParty.shop, peerProfile: 2, contactId: 'c2');
+    api.seedPaired(id: 'p3', name: 'Closed', contactId: 'c3', peerProfile: 3);
+    final other = FakeWalletSession().pairing;
+    expect(other.importBackup(api.exportBackup()), 3);
+    expect(other.checked, ['p1', 'p2', 'p3']);
+    expect((await other.pairing('p3'))!.peerProfile, 3);
+    // A routine check keeps its own choice: the contacts whose card says automated.
+    other.checked.clear();
+    await other.checkContacts();
+    expect(other.checked, ['p2', 'p3']);
+  });
+
+  test('an old backup that names a shop or exchange kind, or one this build does not know, still restores', () async {
+    final other = FakeWalletSession().pairing;
+    final restored = other.importBackup({
+      'records': [
+        {'id': 'old-shop', 'state': 'verified', 'name': 'Shop', 'kind': 'shop', 'contact_id': 'c1'},
+        {'id': 'old-ex', 'state': 'paired', 'name': 'Exchange', 'kind': 'exchange', 'contact_id': 'c2'},
+        {'id': 'old-new', 'state': 'paired', 'name': 'Future', 'kind': 'robot', 'contact_id': 'c3'},
+      ],
+    });
+    expect(restored, 3);
+    for (final id in ['old-shop', 'old-ex', 'old-new']) {
+      expect(await other.pairing(id), isNotNull);
+    }
+    // The kind decides nothing: none of them is automated, so a routine check skips them.
+    other.checked.clear();
+    await other.checkContacts();
+    expect(other.checked, isEmpty);
+  });
+
   group('which pairing a contact uses', () {
     PairingRecord rec(String id, {required DateTime created, DateTime? heard, PairingState state = PairingState.verified, bool checking = false, String? contact = 'anna', PairingEndReason? ended}) =>
         PairingRecord(id: id, state: state, way: PairingWay.link, inviter: false, createdAt: created, lastSealedIn: heard ?? created, contactId: contact, checksKeys: checking, endedReason: ended);
@@ -407,5 +460,37 @@ void main() {
     expect(await api.pairings(), isEmpty);
     expect(await api.requests(), isEmpty);
     expect(const NoPairing().supported, isFalse);
+  });
+
+  group('repost when keys come back', () {
+    TxEntry send(String slate, String pairing, {TxStatus status = TxStatus.awaitingRecipient, TxKind kind = TxKind.sent}) =>
+        fakeTx(id: slate.hashCode & 0xffff, slateId: slate, kind: kind, status: status, pairingId: pairing);
+
+    test('keys back reposts waiting sends for that contact only', () async {
+      final txs = [send('a1', 'A'), send('a2', 'A'), send('b1', 'B')];
+      final keys = waitingSendKeys(txs, 'A');
+      await repostWaitingSends(api, keys);
+
+      expect(api.calls.where((c) => c.startsWith('repost:')), ['repost:s:a1', 'repost:s:a2']);
+    });
+
+    test('answered, cancelled and confirmed sends are not reposted', () {
+      final txs = [
+        send('c1', 'A', status: TxStatus.cancelled),
+        send('c2', 'A', status: TxStatus.awaitingConfirmation),
+        send('c3', 'A', status: TxStatus.confirmed),
+        send('c4', 'A', kind: TxKind.sentCancelled, status: TxStatus.cancelled),
+        send('c5', 'A', kind: TxKind.received),
+      ];
+      expect(waitingSendKeys(txs, 'A'), isEmpty);
+    });
+
+    test('a failed repost is skipped and the rest go on', () async {
+      api.enabled = false;
+      await repostWaitingSends(api, ['s:x']);
+      api.enabled = true;
+      await repostWaitingSends(api, ['s:y']);
+      expect(api.calls.where((c) => c.startsWith('repost:')), ['repost:s:y']);
+    });
   });
 }

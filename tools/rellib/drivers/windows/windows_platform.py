@@ -16,6 +16,7 @@ on a rig yet; off unless REL_HERMETIC_WINDOWS=1, windows_env); for a server that
 agent (agent.ps1). The stand-ins' ports are fixed when the agent has to be started again, so the
 servers the wallet was given stay valid.
 """
+import hashlib
 import json
 import os
 import re
@@ -35,7 +36,6 @@ sys.path.insert(0, os.path.join(DRIVERS, "linux"))
 import facts  # noqa: E402
 import nodehealth  # noqa: E402
 import seed  # noqa: E402
-from core import breaks  # noqa: E402
 from core import checks  # noqa: E402
 from core import hermetic  # noqa: E402
 from core import walletdata as wd  # noqa: E402
@@ -45,7 +45,10 @@ from rig import Rig, RigDead, RigError, candidate_sessions, describe, health, ta
 from uia import WinSurface  # noqa: E402
 
 AGENT_IDLE_MIN = 90
+LEFT_UP = "left-up"     # in a run folder: its lane failed and left the app up on purpose
 SSH_TRIES = 3   # the first try and two retries in place
+HEALTH_S = 60   # the rig health check's limit: a sick rig ends the run on it
+RUN_NAME = re.compile(r"^[A-Za-z0-9.?+-]+$")
 APP_LANGUAGE = '{"language":"en"}'   # the desk.settings the rig user's store starts with (store_init)
 
 
@@ -58,8 +61,6 @@ def retry_ssh(rig, log, step=lambda: "rig"):
         def run(*a, **kw):
             for n in range(1, SSH_TRIES + 1):
                 try:
-                    if breaks.ssh_timeout(step()):
-                        raise subprocess.TimeoutExpired("ssh (REL_TRUST_BREAK)", 0)
                     return inner(*a, **kw)
                 except subprocess.TimeoutExpired:
                     if n == SSH_TRIES:
@@ -102,15 +103,20 @@ class WindowsPlatform(Platform):
         self.custom_node = self.custom_relay = None
         self.lan_before = None
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        self.name_run = "%s-%s-to-%s-%s" % (self.variant, self.prev_ver or "?", self.cand_ver or "?", stamp)
-        work_root = e.get("REL_WORK") or os.path.join(os.path.expanduser("~"), ".cache", "rel-trust-windows")
-        self.work = os.path.join(work_root, self.name_run)
+        # no "?" for a missing version: the name is a folder on the rig, and a create run has no previous
+        self.name_run = "%s-%s-to-%s-%s" % (self.variant, self.prev_ver or "none", self.cand_ver or "none", stamp)
+        self.work_root = e.get("REL_WORK") or os.path.join(os.path.expanduser("~"), ".cache", "rel-trust-windows")
+        self.work = os.path.join(self.work_root, self.name_run)
         self.rig = None
         self.surface = None
         self.running = None     # 'previous' | 'candidate' while an app runs
         self.exe = None         # the installed app's exe
         self.entry = None
         self.ports = {}
+        self.session = None     # the rig session a resume must use: the store opens for that user alone
+        self.left_agent = None  # a resume: the digest of the agent script the failed attempt left running
+        self.agent_reused = False   # that agent answered, so its stand-ins and the app are still up
+        self.point_saved = False
         self.hermetic = None    # core/hermetic.py plan(), from prepare
         self.step = "rig"       # the rig op in hand, for an InfraFault's step
 
@@ -131,12 +137,12 @@ class WindowsPlatform(Platform):
     def prepare(self):
         prev = None if self.create else self.setup_exe(self.prev_dir, self.prev_ver)
         cand = self.setup_exe(self.cand_dir, self.cand_ver)
-        self.hermetic = hermetic.plan(checks.P_ADDR, env=windows_env())
-        self.log("hermetic: %s" % self.hermetic["reason"])
-        self._pick_servers()
         os.makedirs(self.work, mode=0o700, exist_ok=True)
         self.log("previous %s, candidate %s" % (os.path.basename(prev) if prev else "none (create)", os.path.basename(cand)))
         self._healthy_rig(prev, cand)
+        self.hermetic = hermetic.plan(checks.P_ADDR, env=windows_env())
+        self.log("hermetic: %s" % self.hermetic["reason"])
+        self._pick_servers()
         self._servers()
         self.surface = WinSurface(self.rig, self.log, secret_dir=self.work, app_log=self.data + "\\logs\\wfe.log")
 
@@ -154,8 +160,11 @@ class WindowsPlatform(Platform):
             self.custom_relay = plan["relay"]
         if plan.get("node") and plan.get("relay"):
             return
-        r = self.rig.call("standins", node=self.node, relay=self.relay,
-                          node_port=self.ports.get("node", 0), relay_port=self.ports.get("relay", 0))
+        if self.agent_reused and self.ports:   # the agent holds them: asking again would bind the same ports twice
+            r = {"ok": True, "node": self.ports["node"], "relay": self.ports["relay"]}
+        else:
+            r = self.rig.call("standins", node=self.node, relay=self.relay,
+                              node_port=self.ports.get("node", 0), relay_port=self.ports.get("relay", 0))
         if not r.get("ok"):
             raise HarnessFault("recover" if again else "prepare", "stand-ins on the rig: %s" % (r.get("error") or "")[:160])
         # the agent starts both; the one for a local server is not given to the app
@@ -186,13 +195,13 @@ class WindowsPlatform(Platform):
             self.node = "https://" + self.node
 
     def _healthy_rig(self, prev, cand):
-        """The variant's rig session, or the next healthy one when it is dead (rig.candidate_sessions)."""
-        sessions = candidate_sessions(self.variant)
+        """The first thing a run does with the rig: the variant's rig session, or the next healthy one when it
+        is dead (rig.candidate_sessions); a rig that does not say it is healthy ends the run here as infra."""
+        sessions = candidate_sessions(self.variant) if self.session is None else [self.session]
         try:
-            report = health(self.host, sessions)
-        except (RigError, OSError, ValueError, subprocess.SubprocessError) as e:  # an unanswered health check never blocks the run
-            self.log("rig health not read (%s): trying rig session %d as configured" % (e, sessions[0]))
-            report = {}
+            report = health(self.host, sessions, timeout=HEALTH_S)
+        except (RigError, OSError, ValueError, subprocess.SubprocessError) as e:
+            raise InfraFault("prepare", "the rig health check on %s did not answer: %s" % (self.host, e), sub="rig")
         dead = []
         for k in sessions:
             probs = report.get(k, (None, []))[1]
@@ -209,10 +218,12 @@ class WindowsPlatform(Platform):
                 if prev:
                     self.rig.put(prev, self.rig.run + "\\prev-setup.exe")
                 self.rig.put(cand, self.rig.run + "\\cand-setup.exe")
-                waiting = self.rig.busy()
-                if waiting:
-                    self.log("the rig queue has %d job(s) before ours" % waiting)
-                self.rig.start_agent(idle_min=AGENT_IDLE_MIN, wait_s=1800 if waiting else 420, waiting=waiting)
+                self.agent_reused = self._agent_left_up()
+                if not self.agent_reused:
+                    waiting = self.rig.busy()
+                    if waiting:
+                        self.log("the rig queue has %d job(s) before ours" % waiting)
+                    self.rig.start_agent(idle_min=AGENT_IDLE_MIN, wait_s=1800 if waiting else 420, waiting=waiting)
             except RigDead as e:
                 dead.append((k, [str(e)]))
                 self.log("DEAD %s" % e)
@@ -225,6 +236,17 @@ class WindowsPlatform(Platform):
         if not self.rig:
             raise InfraFault("prepare", "no healthy Windows rig: %s" % " | ".join(describe(k, p) for k, p in dead), sub="rig")
         self.log("rig session %d (%s), run folder %s" % (self.rig.session, task_name(self.rig.session), self.rig.run))
+
+    def _agent_left_up(self):
+        """A resume in the failed attempt's folder: its agent when it still answers. One running an older
+        agent.ps1 is ended (and the app with it), so a fix to the script takes effect."""
+        if self.session is None or not self.rig.attach_agent():
+            return False
+        if self.left_agent != agent_script():
+            self.log("the agent the failed attempt left up runs an older script: ending it")
+            self.rig.detach_agent()
+            return False
+        return True
 
     def _alert_dead(self, dead, used):
         """One message to the owner naming the dead rig(s) (REL_OUT/notice.json: the release tool forwards it)."""
@@ -281,11 +303,12 @@ class WindowsPlatform(Platform):
 
     def _clear_leftover(self, e):
         """An install of this run's own earlier attempt (under <runs>\\<variant>-<prev>-to-<cand>-<time>, a crashed run's
-        folder) is uninstalled; any other install is not ours and stays: an InfraFault (leftover)."""
+        folder), or one a failed lane left up on purpose (its run folder has the left-up mark), is uninstalled;
+        any other install is not ours and stays: an InfraFault (leftover)."""
         text = "%s already has %s installed (%s at %s): left alone" % (
             self.rig.user, e.get("name") or "BT Wallet", e.get("version"), e.get("location"))
         prefix = "-".join(self.name_run.split("-")[:-2])   # variant-prev-to-cand, without the date and time
-        if not run_folder_of(e.get("location"), self.rig.base + "\\runs\\", prefix):
+        if not run_folder_of(e.get("location"), self.rig.base + "\\runs\\", prefix) and not self._left_up(e.get("location")):
             raise InfraFault("install", text, sub="leftover")
         self.log("leftover install of an earlier attempt of this run (%s at %s): uninstalling it" % (e.get("version"), e.get("location")))
         r = self._call("uninstall_leftover", timeout=300, prefix=prefix)
@@ -294,6 +317,11 @@ class WindowsPlatform(Platform):
             raise InfraFault("install", "%s; uninstalling it failed: %s" % (text, (r.get("error") or "exit %s" % r.get("exit"))[:160]), sub="leftover")
         self.log("leftover install removed")
         return None
+
+    def _left_up(self, location):
+        """`location` is in a run folder whose lane failed and left its app up for the next attempt."""
+        m = re.match(r"(?i)^%s[^\\]+\\" % re.escape(self.rig.base + "\\runs\\"), str(location or ""))
+        return bool(m) and self.rig.text(m.group(0) + LEFT_UP) is not None
 
     def _procs(self):
         return self._call("procs").get("procs") or []
@@ -321,7 +349,6 @@ class WindowsPlatform(Platform):
             if not r.get("ok") and self._procs():
                 raise HarnessFault("stop", "the app did not quit after its window was closed: %s" % (r.get("error") or "")[:120])
         self.running = None
-        time.sleep(2)
 
     def update(self):
         if self.running:
@@ -361,10 +388,74 @@ class WindowsPlatform(Platform):
                 self.rig.start_agent(idle_min=AGENT_IDLE_MIN, wait_s=1800 if self.rig.busy() else 420)
             except RigError as e:
                 raise HarnessFault("recover", "the rig agent could not be started again: %s" % e)
+            self.agent_reused = False
             self._servers(again=True)
         which = self.running
         if which:
             self.start(which)
+
+    # ---- resume (core/lane.py): in the failed attempt's rig folder and rig user, its stand-in ports in the
+    # wallet's settings. Possible from the moment the rig has the run: a lane that failed on the driver left the
+    # app and its agent up (shutdown), one that failed another way uninstalled the app, whose data folder stays.
+
+    def resume_dir(self):
+        return os.path.join(self.work_root, ".resume-%s" % self.variant)
+
+    def resume_handle(self):
+        if self.rig is None:
+            return None
+        return {"session": self.rig.session, "run": self.name_run, "ports": dict(self.ports), "agent": agent_script()}
+
+    def resume_from(self, handle):
+        h = handle or {}
+        run, prefix = str(h.get("run") or ""), "-".join(self.name_run.split("-")[:-2])
+        if not RUN_NAME.match(run) or "-".join(run.split("-")[:-2]) != prefix:
+            return False, "the failed attempt's run %r is not an earlier attempt of %s" % (run, prefix)
+        if not isinstance(h.get("session"), int):
+            return False, "the failed attempt names no rig session"
+        self.name_run, self.session = run, h["session"]
+        self.work = os.path.join(self.work_root, run)
+        self.ports = {k: int(v) for k, v in (h.get("ports") or {}).items() if v}
+        self.left_agent = h.get("agent")
+        return True, "rig session %d, run folder %s, stand-in ports %s" % (self.session, run, self.ports or "none")
+
+    def resume_install(self):
+        """The previous release ready to open on the failed attempt's data folder: the app left up is closed
+        and its install kept; Setup runs again when shutdown took it away. The store is the wallet's by now, so
+        never _init_store here."""
+        if self.agent_reused:
+            self._call("close", wait_s=60, timeout=90)
+            self._call("stop_all")
+        e = self._call("entry").get("entry")
+        if e and str(e.get("location") or "").lower().startswith((self.rig.run + "\\").lower()):
+            self.entry, self.exe = e, installed_exe(e)
+            self.log("the failed attempt's install is still there: %s at %s" % (e.get("version"), e.get("location")))
+        else:
+            self._install("previous", "prev-setup.exe")
+        self.running = None
+
+    def _point(self):
+        return self.rig.run + "\\point"
+
+    def _copy_tree(self, frm, to, step):
+        r = self._call("copy_tree", timeout=300, **{"from": frm, "to": to})
+        if not r.get("ok"):
+            raise HarnessFault(step, "the app's data folder was not copied: %s" % (r.get("error") or "")[:160])
+
+    def save_point(self):
+        if self.running:
+            self.stop()
+        self._copy_tree(self.data, self._point(), "resume-point")
+        self.point_saved = True
+        self.log("the closed app's data folder kept in %s" % self._point())
+        return True
+
+    def load_point(self):
+        self._install("previous", "prev-setup.exe")
+        self._copy_tree(self._point(), self.data, "point-load")
+        self.point_saved = True   # still on the rig: a resumed attempt that fails can be resumed too
+        self.running = None
+        self.log("the data folder from before the update is back in %s" % self.data)
 
     # ---- data
 
@@ -420,54 +511,6 @@ class WindowsPlatform(Platform):
     def fits(self, meta):
         return False, "no saved states on Windows yet"
 
-    # ---- break tests (core/breaks.py)
-
-    def break_kill(self):
-        """The rig agent quits: the app, the stand-ins and the session's agent go, as when the rig's job dies."""
-        self.rig.call("quit", timeout=60)
-
-    def break_freeze(self, on):
-        script = ("Add-Type -Namespace N -Name S -MemberDefinition '[DllImport(\"ntdll.dll\")] public static extern int NtSuspendProcess(IntPtr h); "
-                  "[DllImport(\"ntdll.dll\")] public static extern int NtResumeProcess(IntPtr h);'; "
-                  "Get-Process btwallet, epic_wallet -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%s\\*' } | "
-                  "ForEach-Object { [N.S]::%s($_.Handle) | Out-Null }" % (self.rig.run, "NtSuspendProcess" if on else "NtResumeProcess"))
-        self.rig.as_owner(script)
-
-    def break_lose_node(self):
-        """The custom node's line goes from the closed previous release's settings.toml (written back by
-        the agent, as the rig's user)."""
-        path = self.data + "\\" + facts.SETTINGS_TOML
-        text = self.rig.text(path)
-        if text is None:
-            raise HarnessFault("break", "lose-node needs the previous release's settings.toml")
-        lines = text.splitlines(keepends=True)
-        kept = [ln for ln in lines if self.custom_node not in ln]
-        if len(kept) == len(lines):
-            raise HarnessFault("break", "lose-node: %s is not in settings.toml" % self.custom_node)
-        r = self._call("write_file", file=path, text="".join(kept))
-        if not r.get("ok"):
-            raise HarnessFault("break", "lose-node: writing settings.toml: %s" % (r.get("error") or "")[:120])
-        self.log("BREAK: the custom node %s removed from the closed wallet's settings.toml" % self.custom_node)
-
-    def break_lose_balance(self):
-        files = self._files().listing()
-        dbs = [f for f in files if re.fullmatch(r"wallets/[^/]+/%s/%s" % (re.escape(facts.STORE_DIR), re.escape(facts.STORE_PLAIN)), f)]
-        if len(dbs) != 1:
-            raise HarnessFault("break", "lose-balance needs one plain %s (found %d)" % (facts.STORE_PLAIN, len(dbs)))
-        import sqlite3
-        remote = self.data + "\\" + dbs[0].replace("/", "\\")
-        local = self.rig.fetch_db(remote, os.path.join(self.work, "db"), "break")
-        c = sqlite3.connect(local)
-        try:
-            n = c.execute("delete from outputs").rowcount
-            c.commit()
-            c.execute("pragma wal_checkpoint(truncate)")
-        finally:
-            c.close()
-        self.rig.put(local, self.rig.run + "\\break-wallet.sqlite3")
-        self._call("put_db", **{"from": self.rig.run + "\\break-wallet.sqlite3", "to": remote})
-        self.log("BREAK: %d outputs deleted from the closed wallet's database" % n)
-
     # ---- end
 
     def logs(self):
@@ -476,7 +519,8 @@ class WindowsPlatform(Platform):
     def shutdown(self):
         if self.rig is None:
             return
-        for op, kw in (("close", {"wait_s": 60}), ("stop_all", {}), ("uninstall", {})):
+        ops = () if self.keep_up else (("close", {"wait_s": 60}), ("stop_all", {}), ("uninstall", {}))
+        for op, kw in ops:
             try:
                 r = self.rig.call(op, timeout=200, **kw)
                 self.log("rig %s: %s" % (op, {k: v for k, v in r.items() if k != "entry"}))
@@ -492,9 +536,25 @@ class WindowsPlatform(Platform):
             self.rig.pwsh("Remove-Item -LiteralPath '%s\\secret' -Recurse -Force -ErrorAction SilentlyContinue" % self.rig.run, check=False)
         except Exception as e:  # noqa: BLE001
             self.log("secret folder not removed: %s" % e)
+        if self.keep_up:
+            self._leave_up()
+            return
         self.rig.quit_agent()
         self.rig.close()
         self.log("rig: app uninstalled, agent stopped; the wallet's data folder stays in %s\\home" % self.rig.run)
+
+    def _leave_up(self):
+        """The app stays on the failing page for the next attempt, a probe or a person; its agent ends after
+        AGENT_IDLE_MIN idle minutes, or at the next lane's stop_orphans, which also clears the install (LEFT_UP)."""
+        r = self.rig.call("write_file", file=self.rig.run + "\\" + LEFT_UP, text=self.name_run)
+        self.rig.close()
+        self.log("rig: app and agent left up in rig session %d for %d idle minutes%s; run folder %s" % (
+            self.rig.session, AGENT_IDLE_MIN, "" if r.get("ok") else " (no left-up mark: %s)" % r.get("error"), self.rig.run))
+
+
+def agent_script():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent.ps1"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:16]
 
 
 def run_folder_of(location, runs, prefix):

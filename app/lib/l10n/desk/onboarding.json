@@ -124,7 +124,7 @@
   "@deskOnbCreateCreating": {
     "description": "Title of the new-wallet progress page while it works."
   },
-  "deskOnbCreateTestLead": "A wallet on {network}, a test network.",
+  "deskOnbCreateTestLead": "A wallet on the {network}.",
   "@deskOnbCreateTestLead": {
     "description": "Line under the progress title when a test network is selected (development builds only). {network} is the network's name.",
     "placeholders": {
@@ -188,10 +188,6 @@
   "deskOnbCreateShowQr": "Show QR",
   "@deskOnbCreateShowQr": {
     "description": "Button that shows the recovery phrase as a QR code."
-  },
-  "deskOnbCreateHideQr": "Hide QR code",
-  "@deskOnbCreateHideQr": {
-    "description": "Button that hides the recovery phrase QR code."
   },
   "deskOnbCreateQrWarn": "Anyone who scans this code can take the coins",
   "@deskOnbCreateQrWarn": {

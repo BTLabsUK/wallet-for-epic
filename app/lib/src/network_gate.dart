@@ -108,11 +108,6 @@ bool torSwitchDisabled(NetworkMode mode) => netModeOf(mode) == NetworkMode.killS
 /// Whether Tor only waits for its tor now: nothing may reach a relay before tor carries it.
 bool get torOnlyWaiting => NetGate.torOnly && !TorSwitch.carried;
 
-/// Throws [NetBlocked] (Tor only) for [what] while [torOnlyWaiting].
-void checkTorReady(String what) {
-  if (torOnlyWaiting) throw NetBlocked(NetworkMode.torOnly, what);
-}
-
 /// A network action refused by the mode: [what] is for the log, [mode] says why (Node only,
 /// Kill switch, or Tor only refusing a clearnet connection). [epicboxOff]: the Epicbox switch
 /// refused an Epicbox action (the mode is then whatever it is); [methodOff] names the method
@@ -249,24 +244,19 @@ abstract final class NetGate {
 
   static bool get torOnly => mode == NetworkMode.torOnly;
 
-  /// The experimental switches (Settings › Advanced › Experimental), for the wallet adapters:
-  /// off, nothing collects the pairing or contact mailboxes ([pairing]) or invoices from
-  /// them ([invoices]). The phone's settings and the desktop's store set them at launch, before a
-  /// wallet opens, and on every change; on until then, so a core test without settings pairs.
-  static bool _invoices = true;
+  /// Linked devices, for the wallet adapters. The phone's settings and the desktop's store set
+  /// it at launch, before a wallet opens, and on every change; on until then, so a core test
+  /// without settings pairs.
   static bool _linkedDevices = true;
 
   /// Pairing is on for everyone; the stored switch value is ignored.
   static bool get pairing => true;
-
-  static bool get invoices => _invoices;
 
   /// Linked devices: their private pairings are collected and posted to ([linkedDevices]), with
   /// the contact mailboxes left alone while [pairing] is off.
   static bool get linkedDevices => _linkedDevices;
 
   static void setExperimental(AdvancedPrefs prefs) {
-    _invoices = prefs.invoicesOn;
     _linkedDevices = prefs.linkedDevicesOn;
   }
 

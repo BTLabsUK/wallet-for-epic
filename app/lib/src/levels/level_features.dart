@@ -37,9 +37,6 @@ enum AdvancedPageKind {
 
 /// How invoices are present.
 enum InvoicePresence {
-  /// No invoices.
-  off,
-
   /// The engine runs and an incoming invoice notice works; no invoice screens are offered.
   quiet,
 
@@ -72,30 +69,30 @@ enum ActivityChips {
 /// (level 1), or the tiles with every balance that is not spendable.
 enum BalancePresentation { figure, tiles }
 
-/// [prefs] as [level] shows them. Level 1 hides every shown feature, keeps the pairing and
-/// invoices engine on (the listener runs, invoices are quiet), keeps the network mode (Tor only
-/// must survive) and forces node failover on; levels 2 and 3 are the stored prefs.
+/// [prefs] as [level] shows them. Level 1 hides every shown feature and keeps the pairing and
+/// invoices engine on (the listener runs, invoices are quiet); the network mode (Tor only must
+/// survive) and node failover stay as stored, since Network & privacy shows both at every
+/// level. Levels 2 and 3 are the stored prefs.
 AdvancedPrefs effectiveAdvanced(WalletLevel level, AdvancedPrefs prefs) {
   if (level != WalletLevel.justSendReceive) return prefs;
   return AdvancedPrefs(
     features: {
       AdvancedFeature.pairing,
-      AdvancedFeature.invoices,
       AdvancedFeature.linkedDevices,
     },
     networkMode: prefs.networkMode,
-    nodeFailover: true,
+    nodeFailover: prefs.nodeFailover,
   );
 }
 
-/// The prefs after the user picks [to]. Level 3 turns on every non-experimental feature;
-/// experimental features, the network mode and node failover are untouched. Levels 1 and 2
+/// The prefs after the user picks [to]. Level 3 turns on every feature with a switch;
+/// retired features, the network mode and node failover are untouched. Levels 1 and 2
 /// never switch off what the user turned on. Only an explicit pick calls this, never launch
 /// or migration.
 AdvancedPrefs levelPreset(WalletLevel to, AdvancedPrefs prefs) {
   if (to != WalletLevel.everything) return prefs;
   return AdvancedPrefs(
-    features: {...prefs.features, ...AdvancedFeature.values.where((f) => !experimentalFeatures.contains(f))},
+    features: {...prefs.features, ...AdvancedFeature.values.where((f) => !retiredFeatures.contains(f))},
     networkMode: prefs.networkMode,
     nodeFailover: prefs.nodeFailover,
   );
@@ -114,7 +111,6 @@ class LevelFeatures {
     required this.statusIcons,
     required this.serverNames,
     required this.serverSettings,
-    required this.transactionsSettings,
     required this.advancedPage,
     required this.pairingListener,
     required this.pairingSetupScreens,
@@ -154,17 +150,12 @@ class LevelFeatures {
       methodStrip: !one,
       statusIcons: one ? const {StatusIcon.network, StatusIcon.epicbox} : StatusIcon.values.toSet(),
       serverNames: !one,
-      serverSettings: !one,
-      transactionsSettings: !one,
+      serverSettings: true,
       advancedPage: one ? AdvancedPageKind.changeLevelOnly : AdvancedPageKind.full,
       pairingListener: true,
       pairingSetupScreens: !one,
       incomingPairingPrompt: true,
-      invoices: one
-          ? InvoicePresence.quiet
-          : prefs.invoicesOn
-              ? InvoicePresence.shown
-              : InvoicePresence.off,
+      invoices: one ? InvoicePresence.quiet : InvoicePresence.shown,
       // Every level (item 10): an experiment, shown to all.
       linkedDevices: true,
       timeline: switch (level) {
@@ -219,16 +210,13 @@ class LevelFeatures {
   /// Host names are shown anywhere.
   final bool serverNames;
 
-  /// Settings › Privacy & network (node, Epicbox, Tor, modes, kill switch).
+  /// Settings › Network & privacy (node, Epicbox, failover, modes, status site): every level.
   final bool serverSettings;
-
-  /// Settings › Transactions (method switches, default method, confirmations).
-  final bool transactionsSettings;
 
   /// What Settings › Advanced holds.
   final AdvancedPageKind advancedPage;
 
-  /// The pairing mailbox is collected while a wallet is open, even with Experimental off.
+  /// The pairing mailbox is collected while a wallet is open.
   final bool pairingListener;
 
   /// Pair flows and paired-contact management.
@@ -279,7 +267,7 @@ class LevelFeatures {
   /// Link · HTTP / Link · Tor.
   final bool linkPayments;
 
-  /// The node is never shown and failover is forced on.
+  /// The node is never shown by name; failover follows its switch on Network & privacy.
   final bool nodeAutomatic;
 
   /// A relay down for [relaySwitchAfter] is offered a one-tap switch to the next healthy one, at
@@ -305,7 +293,6 @@ class LevelFeatures {
       other.statusIcons.containsAll(statusIcons) &&
       other.serverNames == serverNames &&
       other.serverSettings == serverSettings &&
-      other.transactionsSettings == transactionsSettings &&
       other.advancedPage == advancedPage &&
       other.pairingListener == pairingListener &&
       other.pairingSetupScreens == pairingSetupScreens &&
@@ -338,7 +325,6 @@ class LevelFeatures {
     methodStrip,
     serverNames,
     serverSettings,
-    transactionsSettings,
     advancedPage,
     pairingListener,
     pairingSetupScreens,

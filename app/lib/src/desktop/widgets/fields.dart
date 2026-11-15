@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/routes.dart' show deskNoLock;
 import '../desk_l10n.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
@@ -13,6 +14,7 @@ import 'selectable.dart';
 import 'tip.dart';
 import '../../text_join.dart';
 import '../../trust_ids.dart' show TrustId;
+import '../../ui/theme/epic1_mark.dart';
 
 /// Label, control, then help or error. [aside] sits at the label's right (e.g. "Available …").
 class EField extends StatelessWidget {
@@ -44,6 +46,8 @@ class EField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The web demo asks for no wallet password: its field and label go away.
+    if (deskNoLock && child is EPasswordInput && (child as EPasswordInput).wallet) return const SizedBox.shrink();
     final c = context.dc;
     final ts = context.ts;
     return Column(
@@ -61,7 +65,7 @@ class EField extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(label, style: ts.label),
+                Epic1Text(label, style: ts.label),
                 if (optional) ...[
                   SizedBox(width: Sp.x2),
                   Text(context.l10n.deskKitOptional, style: ts.small.copyWith(color: c.faint)),
@@ -357,6 +361,7 @@ class ESearch extends StatefulWidget {
     this.autofocus = false,
     this.width,
     this.clearKey,
+    this.semanticsId,
   });
 
   final TextEditingController controller;
@@ -373,6 +378,9 @@ class ESearch extends StatefulWidget {
   /// Null fills the parent; [double.nan] takes the standard width, [standardWidth].
   final double? width;
   final Key? clearKey;
+
+  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  final String? semanticsId;
 
   static double get standardWidth => 260.u;
 
@@ -413,6 +421,7 @@ class _ESearchState extends State<ESearch> {
   @override
   Widget build(BuildContext context) {
     final field = EInput(
+      semanticsId: widget.semanticsId,
       controller: widget.controller,
       line: true,
       enabled: widget.enabled,
@@ -446,6 +455,7 @@ class EPasswordInput extends StatefulWidget {
     this.semanticLabel,
     this.semanticsId,
     this.textInputAction,
+    this.wallet = true,
   });
 
   final TextEditingController? controller;
@@ -459,6 +469,11 @@ class EPasswordInput extends StatefulWidget {
   /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
   final TextInputAction? textInputAction;
+  /// A field for the wallet's own password. The web demo draws none of these (a node secret
+  /// is not one, so it passes false).
+  final bool wallet;
+
+  bool get _hidden => deskNoLock && wallet;
 
   @override
   State<EPasswordInput> createState() => _EPasswordInputState();
@@ -467,6 +482,13 @@ class EPasswordInput extends StatefulWidget {
 class _EPasswordInputState extends State<EPasswordInput> {
   bool _show = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // The web demo asks for no password: the field is not drawn and the mock takes this one.
+    if (widget._hidden && (widget.controller?.text.isEmpty ?? false)) widget.controller!.text = 'demo';
+  }
+
   void _toggle() => setState(() => _show = !_show);
 
   /// Alt+F8 is the Windows sign-in key; GNOME takes it (resize window), so other systems use
@@ -474,7 +496,7 @@ class _EPasswordInputState extends State<EPasswordInput> {
   static bool get _windows => defaultTargetPlatform == TargetPlatform.windows;
 
   @override
-  Widget build(BuildContext context) => CallbackShortcuts(
+  Widget build(BuildContext context) => widget._hidden ? const SizedBox.shrink() : CallbackShortcuts(
     bindings: {
       _windows ? const SingleActivator(LogicalKeyboardKey.f8, alt: true) : const SingleActivator(LogicalKeyboardKey.keyP, control: true, shift: true): _toggle,
     },

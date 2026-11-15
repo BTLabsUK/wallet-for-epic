@@ -88,7 +88,7 @@ void main() {
     expect(settings[BackupKey.v], 2);
     expect(settings[BackupKey.from], 'mobile');
     expect(settings[BackupKey.servers], {BackupKey.node: nodes, BackupKey.epicbox: boxes});
-    expect(settings[BackupKey.online], {BackupKey.statusSite: false, BackupKey.updateCheck: true, BackupKey.price: false});
+    expect(settings[BackupKey.online], {BackupKey.statusSite: false, BackupKey.updateCheck: true, BackupKey.price: false, BackupKey.announcements: true});
     expect(settings.keys, isNot(contains('push')));
     expect((settings[BackupKey.advanced] as Map)['networkMode'], 'torOnly', reason: 'the mode travels with the other switches');
 
@@ -127,7 +127,7 @@ void main() {
     expect(networkModeIn(file.settings), NetworkMode.torOnly, reason: 'restored into settings.toml');
     expect(File('${dir.path}/settings.toml').readAsStringSync(), contains('mode = "tor_only"'));
     // Linked devices is this phone's own choice, on by default; a file never sets it.
-    expect(s.advanced.features, {AdvancedFeature.outputs, AdvancedFeature.pairing, AdvancedFeature.linkedDevices});
+    expect(s.advanced.features, {AdvancedFeature.outputs, AdvancedFeature.linkedDevices});
     expect(s.payments, PaymentPrefs.phoneDefaults.copyWith(linkTor: true, defaultMethod: MethodKind.directQr));
     expect(await fresh.read(pairingSeenAsProvider.future), 'Alice');
     expect(moves, [('https://node.net.invalid:3413', 'box.stack.invalid:8443')], reason: 'the new first servers move the wallet live');

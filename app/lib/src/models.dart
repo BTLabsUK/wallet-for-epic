@@ -9,6 +9,8 @@ import 'dart:typed_data';
 
 import 'package:characters/characters.dart';
 
+import 'contact_label.dart';
+import 'history/domain_check_book.dart' show DomainStatus;
 import 'recipient.dart';
 
 /// Why a payment was cancelled.
@@ -31,6 +33,22 @@ enum CancelReason {
   failed,
 }
 
+/// What the Epicbox relay answered to a cancel told to it (`relayCancelTransaction`). The
+/// payment stays as it was here until the app cancels it locally as well.
+enum RelayCancel {
+  /// The relay took the cancel and tells the other party.
+  cancelled,
+
+  /// The relay does not know the payment, or this address is not one of its parties.
+  notFound,
+
+  /// The payment never had a relay id: nothing to tell.
+  noRelayId,
+
+  /// This relay cannot cancel payments.
+  unsupported,
+}
+
 /// Which Epic chain the wallet talks to. Selects consensus parameters and default ports.
 enum Chain { mainnet, floonet, usernet }
 
@@ -46,6 +64,9 @@ class Contact {
   final String name;
   final String? note;
 
+  /// The user's label for this contact; display only, never sent anywhere.
+  final ContactLabel label;
+
   /// `<key>@<relay>`.
   final String? epicbox;
 
@@ -54,6 +75,10 @@ class Contact {
 
   /// `<56 characters>.onion`.
   final String? tor;
+
+  /// An epic1 link, `epic:epic1…?epicbox=…` (`tepic1` on the test network), paid in epic1 mode
+  /// only. Never a bare epic1 address: that alone cannot be paid.
+  final String? epic1;
 
   // No pairing here: the address book is shared by every wallet on the device, a pairing is
   // one wallet's. The wallet's pairing record names its contact ([PairingRecord.contactId]).
@@ -65,10 +90,13 @@ class Contact {
     String? epicbox,
     String? http,
     String? tor,
+    String? epic1,
     this.note,
+    this.label = ContactLabel.wallet,
   }) : epicbox = _blank(epicbox) ?? _ofKind(address, RecipientKind.epicbox),
        http = _blank(http) ?? _ofKind(address, RecipientKind.http),
-       tor = _blank(tor) ?? _ofKind(address, RecipientKind.tor);
+       tor = _blank(tor) ?? _ofKind(address, RecipientKind.tor),
+       epic1 = _blank(epic1) ?? _ofKind(address, RecipientKind.epic1);
 
   static String? _blank(String? s) => s == null || s.trim().isEmpty ? null : s;
 
@@ -77,18 +105,19 @@ class Contact {
     return parseRecipient(address!).kind == kind ? address : null;
   }
 
-  /// The address Send uses when nothing else says: Epicbox, else Tor, else HTTP; empty when
-  /// the contact has none.
+  /// The address classic Send uses when nothing else says: Epicbox, else Tor, else HTTP; empty
+  /// when the contact has none of them (the epic1 link is epic1 mode's).
   String get address => epicbox ?? tor ?? http ?? '';
 
-  /// Every address, in [contactKinds] order.
-  List<String> get addresses => [?epicbox, ?http, ?tor];
+  /// Every address, in [contactKinds] order, the epic1 link last.
+  List<String> get addresses => [?epicbox, ?http, ?tor, ?epic1];
 
   /// The address of [kind], or null.
   String? addressOf(RecipientKind kind) => switch (kind) {
     RecipientKind.epicbox => epicbox,
     RecipientKind.http => http,
     RecipientKind.tor => tor,
+    RecipientKind.epic1 => epic1,
   };
 
   /// The kinds this contact has an address of, in [contactKinds] order.
@@ -97,14 +126,22 @@ class Contact {
       if (addressOf(k) != null) k,
   ];
 
+  /// [kinds] without the epic1 link: the addresses a method pays (Send outside epic1 mode).
+  List<RecipientKind> get methodKinds => [
+    for (final k in kinds)
+      if (k != RecipientKind.epic1) k,
+  ];
+
   /// This contact with the address of [kind] set to [value]; null removes it.
   Contact withAddress(RecipientKind kind, String? value) => Contact(
     id: id,
     name: name,
     note: note,
+    label: label,
     epicbox: kind == RecipientKind.epicbox ? value : epicbox,
     http: kind == RecipientKind.http ? value : http,
     tor: kind == RecipientKind.tor ? value : tor,
+    epic1: kind == RecipientKind.epic1 ? value : epic1,
   );
 
   /// This contact with another id, name or note; [clearNote] removes the note.
@@ -113,17 +150,20 @@ class Contact {
     String? name,
     String? note,
     bool clearNote = false,
+    ContactLabel? label,
   }) => Contact(
     id: id ?? this.id,
     name: name ?? this.name,
     note: clearNote ? null : note ?? this.note,
+    label: label ?? this.label,
     epicbox: epicbox,
     http: http,
     tor: tor,
+    epic1: epic1,
   );
 
   @override
-  int get hashCode => Object.hash(id, name, note, epicbox, http, tor);
+  int get hashCode => Object.hash(id, name, note, label, epicbox, http, tor, epic1);
 
   @override
   bool operator ==(Object other) =>
@@ -133,17 +173,20 @@ class Contact {
           id == other.id &&
           name == other.name &&
           note == other.note &&
+          label == other.label &&
           epicbox == other.epicbox &&
           http == other.http &&
-          tor == other.tor;
+          tor == other.tor &&
+          epic1 == other.epic1;
 }
 
 /// The kinds of contact address in the order a contact lists them: Epicbox, Link · HTTP,
-/// Link · Tor.
+/// Link · Tor, epic1 link.
 const List<RecipientKind> contactKinds = [
   RecipientKind.epicbox,
   RecipientKind.http,
   RecipientKind.tor,
+  RecipientKind.epic1,
 ];
 
 /// `amount` is the amount to send, as requested; `fee` comes on top of it.
@@ -1183,6 +1226,9 @@ class ScanResult {
   final int deleted;
 }
 
+/// How a slate travelled or was written: JSON, or a sealed native `lepic.v1` slate.
+enum SlateFormat { legacy, native }
+
 /// A transaction slate travelling between two wallets as JSON.
 class Slate {
   final String slateId;
@@ -1208,18 +1254,25 @@ class ReceivedSlate extends Slate {
   /// nothing changed in the wallet. Show it as already answered, not as a second payment.
   final bool repeated;
 
+  /// How the answer was written: `native` when the slate came as a native one.
+  final SlateFormat format;
+
   const ReceivedSlate({
     required super.slateId,
     required super.json,
     this.repeated = false,
+    this.format = SlateFormat.legacy,
   });
 
   @override
-  int get hashCode => super.hashCode ^ repeated.hashCode;
+  int get hashCode => super.hashCode ^ repeated.hashCode ^ format.hashCode;
 
   @override
   bool operator ==(Object other) =>
-      super == other && other is ReceivedSlate && repeated == other.repeated;
+      super == other &&
+      other is ReceivedSlate &&
+      repeated == other.repeated &&
+      format == other.format;
 }
 
 /// Which side of the money a slate message's author is on.
@@ -1424,6 +1477,26 @@ enum DeviceEnding {
   return (amount: sent.isNegative ? BigInt.zero : sent, outgoing: true);
 }
 
+/// The epic1 way a transaction went: a link paid, or an in-person code.
+enum Epic1Via {
+  link('link'),
+  inPerson('in_person');
+
+  const Epic1Via(this.stored);
+
+  /// The value kept in the history archive.
+  final String stored;
+
+  static Epic1Via? fromStored(String? s) => values.where((v) => v.stored == s).firstOrNull;
+}
+
+/// Whether a payment was sealed, so that only the two wallets in it could read its slates: it
+/// went through an epic1 link ([Epic1Via.link]), or LEPIC links it to a pairing ([pairingId],
+/// written only where LEPIC sealed the slate) and its slate was never handed over plain
+/// ([sentPlain]). An in-person code is not sealed.
+bool txSealed({Epic1Via? epic1Via, String? pairingId, bool sentPlain = false}) =>
+    !sentPlain && (epic1Via == Epic1Via.link || (pairingId != null && epic1Via != Epic1Via.inPerson));
+
 /// One transaction: epic-wallet's log merged with the app's history archive.
 class TxEntry {
   /// Stable across restores: `s:<slate>`, else `k:<kernel>`, else `c:<commit>`, else `l:<id>`.
@@ -1457,6 +1530,10 @@ class TxEntry {
 
   /// The linked device that made this send, for a row of [TxOrigin.linkedDevice]; null else.
   final String? deviceName;
+
+  /// A mining reward's output lock height, read from the output once known; null for other
+  /// kinds, and until the output is read. Spendable from the block at this height on.
+  final BigInt? rewardLockHeight;
 
   /// For a row of [TxOrigin.linkedDevice] that did not go through (status cancelled): how it
   /// ended. Null for a payment under way or confirmed.
@@ -1515,6 +1592,11 @@ class TxEntry {
   /// of blocks after it was finalized: `release_stuck_send(key)` unlocks its funds.
   final bool releasable;
 
+  /// True when the Epicbox relay still holds this payment under an id, so a cancel can be
+  /// told to the relay and through it to the other party (`relayCancelTransaction`): it has a
+  /// relay id and is not finalized or posted.
+  final bool relayCancellable;
+
   /// When this wallet finalized the send (unix seconds), if it did.
   final int? finalizedAtUnix;
 
@@ -1543,6 +1625,10 @@ class TxEntry {
   /// and drops it once the payment confirms. [senderCancelled] says when to show it.
   final int? senderReportedCancelledAtUnix;
 
+  /// When the receiver of this send refused it unanswered (unix seconds); null otherwise. The
+  /// core cancelled the send then. [receiverDeclined] says when to show it.
+  final int? receiverDeclinedAtUnix;
+
   /// The pairing this payment was exchanged with (sealed to or from it, through its mailbox
   /// or as a sealed file), as LEPIC links it; null for any other row. The row and its details
   /// name the contact by it, as a mailbox payment has no address.
@@ -1558,6 +1644,17 @@ class TxEntry {
   /// A [TxOrigin.otherWallet] send that only the node's answers show so far: no completed scan
   /// has covered its blocks yet (LEPIC clears it after the next one). False for every other row.
   final bool unverified;
+
+  /// How an epic1 exchange carried this row (a link or an in-person code), when the app
+  /// recorded one; null for every other row. LEPIC lists these as file sends.
+  final Epic1Via? epic1Via;
+
+  /// The slate of this sealed payment was also handed over plain, to a contact that could not
+  /// open sealed text (`PairingApi.plainSlate`, recorded in [Meta.plainResends]).
+  final bool sentPlain;
+
+  /// Sealed between the two wallets in it: [txSealed].
+  bool get sealed => txSealed(epic1Via: epic1Via, pairingId: pairingId, sentPlain: sentPlain);
 
   const TxEntry({
     required this.key,
@@ -1580,6 +1677,7 @@ class TxEntry {
     required this.outputCommits,
     this.counterparty,
     this.deviceName,
+    this.rewardLockHeight,
     this.deviceEnding,
     this.deviceWhy,
     this.transport,
@@ -1595,6 +1693,7 @@ class TxEntry {
     this.posting = false,
     this.statusDetail,
     required this.releasable,
+    this.relayCancellable = false,
     this.finalizedAtUnix,
     this.cancelReason,
     this.flow = TxFlow.payment,
@@ -1602,10 +1701,13 @@ class TxEntry {
     this.datedByBlock = true,
     this.senderReportedPostedAtUnix,
     this.senderReportedCancelledAtUnix,
+    this.receiverDeclinedAtUnix,
     this.pairingId,
     this.origin = TxOrigin.thisWallet,
     this.spentCommits = const [],
     this.unverified = false,
+    this.epic1Via,
+    this.sentPlain = false,
   });
 
   /// This row as one the linked device [name] received (Linked devices).
@@ -1630,6 +1732,7 @@ class TxEntry {
     outputCommits: outputCommits,
     counterparty: counterparty,
     deviceName: name,
+    rewardLockHeight: rewardLockHeight,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
     transport: transport,
@@ -1645,6 +1748,7 @@ class TxEntry {
     posting: posting,
     statusDetail: statusDetail,
     releasable: releasable,
+    relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -1652,10 +1756,13 @@ class TxEntry {
     datedByBlock: datedByBlock,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
+    epic1Via: epic1Via,
+    sentPlain: sentPlain,
   );
 
   /// This row as one sent through the pairing [pairing] (the fakes mark their mailbox sends so).
@@ -1680,6 +1787,7 @@ class TxEntry {
     outputCommits: outputCommits,
     counterparty: counterparty,
     deviceName: deviceName,
+    rewardLockHeight: rewardLockHeight,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
     transport: transport,
@@ -1695,6 +1803,7 @@ class TxEntry {
     posting: posting,
     statusDetail: statusDetail,
     releasable: releasable,
+    relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -1702,10 +1811,68 @@ class TxEntry {
     datedByBlock: datedByBlock,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
     pairingId: pairing,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
+    epic1Via: epic1Via,
+    sentPlain: sentPlain,
+  );
+
+  /// This mining reward with its output's lock [height] known.
+  TxEntry withRewardLockHeight(BigInt? height) => TxEntry(
+    key: key,
+    id: id,
+    slateId: slateId,
+    kind: kind,
+    status: status,
+    source: source,
+    createdAtUnix: createdAtUnix,
+    timeUnix: timeUnix,
+    confirmed: confirmed,
+    blockHeight: blockHeight,
+    blockTimeUnix: blockTimeUnix,
+    amountCredited: amountCredited,
+    amountDebited: amountDebited,
+    fee: fee,
+    numInputs: numInputs,
+    numOutputs: numOutputs,
+    kernelExcess: kernelExcess,
+    outputCommits: outputCommits,
+    counterparty: counterparty,
+    deviceName: deviceName,
+    rewardLockHeight: height,
+    deviceEnding: deviceEnding,
+    deviceWhy: deviceWhy,
+    transport: transport,
+    note: note,
+    label: label,
+    manualFields: manualFields,
+    manualEditedAtUnix: manualEditedAtUnix,
+    messages: messages,
+    ttlCutoffHeight: ttlCutoffHeight,
+    cancellable: cancellable,
+    repostable: repostable,
+    undelivered: undelivered,
+    posting: posting,
+    statusDetail: statusDetail,
+    releasable: releasable,
+    relayCancellable: relayCancellable,
+    finalizedAtUnix: finalizedAtUnix,
+    cancelReason: cancelReason,
+    flow: flow,
+    foundDuring: foundDuring,
+    datedByBlock: datedByBlock,
+    senderReportedPostedAtUnix: senderReportedPostedAtUnix,
+    senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    pairingId: pairingId,
+    origin: origin,
+    spentCommits: spentCommits,
+    unverified: unverified,
+    epic1Via: epic1Via,
+    sentPlain: sentPlain,
   );
 
   /// A request this wallet sent: an invoice it issued, paid or not. LEPIC keeps it as an
@@ -1744,6 +1911,7 @@ class TxEntry {
       outputCommits.hashCode ^
       counterparty.hashCode ^
       deviceName.hashCode ^
+      rewardLockHeight.hashCode ^
       deviceEnding.hashCode ^
       deviceWhy.hashCode ^
       transport.hashCode ^
@@ -1759,6 +1927,7 @@ class TxEntry {
       posting.hashCode ^
       statusDetail.hashCode ^
       releasable.hashCode ^
+      relayCancellable.hashCode ^
       finalizedAtUnix.hashCode ^
       cancelReason.hashCode ^
       flow.hashCode ^
@@ -1766,10 +1935,13 @@ class TxEntry {
       datedByBlock.hashCode ^
       senderReportedPostedAtUnix.hashCode ^
       senderReportedCancelledAtUnix.hashCode ^
+      receiverDeclinedAtUnix.hashCode ^
       pairingId.hashCode ^
       origin.hashCode ^
       Object.hashAll(spentCommits) ^
-      unverified.hashCode;
+      unverified.hashCode ^
+      epic1Via.hashCode ^
+      sentPlain.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1796,6 +1968,7 @@ class TxEntry {
           outputCommits == other.outputCommits &&
           counterparty == other.counterparty &&
           deviceName == other.deviceName &&
+          rewardLockHeight == other.rewardLockHeight &&
           deviceEnding == other.deviceEnding &&
           deviceWhy == other.deviceWhy &&
           transport == other.transport &&
@@ -1812,6 +1985,7 @@ class TxEntry {
           posting == other.posting &&
           statusDetail == other.statusDetail &&
           releasable == other.releasable &&
+          relayCancellable == other.relayCancellable &&
           finalizedAtUnix == other.finalizedAtUnix &&
           cancelReason == other.cancelReason &&
           flow == other.flow &&
@@ -1819,10 +1993,13 @@ class TxEntry {
           datedByBlock == other.datedByBlock &&
           senderReportedPostedAtUnix == other.senderReportedPostedAtUnix &&
           senderReportedCancelledAtUnix == other.senderReportedCancelledAtUnix &&
+          receiverDeclinedAtUnix == other.receiverDeclinedAtUnix &&
           pairingId == other.pairingId &&
           origin == other.origin &&
           _listEquals(spentCommits, other.spentCommits) &&
-          unverified == other.unverified;
+          unverified == other.unverified &&
+          epic1Via == other.epic1Via &&
+          sentPlain == other.sentPlain;
 }
 
 /// [tx] is "to be posted elsewhere": a send finalized and not posted ([TxEntry.repostable]:
@@ -1875,6 +2052,13 @@ bool senderCancelled(TxEntry tx) =>
     tx.status != TxStatus.confirmed &&
     !tx.confirmed &&
     tx.blockHeight == null;
+
+/// Whether [tx] is a send this wallet made whose receiver refused it unanswered. The core
+/// cancelled it then. Reads "Declined by the receiver".
+bool receiverDeclined(TxEntry tx) =>
+    tx.receiverDeclinedAtUnix != null &&
+    !tx.isRequest &&
+    (tx.kind == TxKind.sent || tx.kind == TxKind.sentCancelled);
 
 /// [senderCancelled] and still waiting for its sender here: the app releases it by itself
 /// (sender_cancel.dart), and Cancel is offered at once, without [receiveCancelHold].
@@ -2213,6 +2397,10 @@ enum WalletErrorKind {
   /// side, a payment its payer cancelled and spent back. It is ended.
   peerInputsSpent,
 
+  /// A send or an answer the relay refused because the other party cancelled the payment
+  /// there. LEPIC cancelled it here as well: nothing is left to do with it.
+  cancelledOnRelay,
+
   /// The core in this build cannot do it: an older LEPIC, or a call this kind of wallet does
   /// not take (a PIN wallet's password). Nothing was changed.
   unsupported,
@@ -2225,6 +2413,51 @@ enum WalletErrorKind {
   /// beside the database does not match). Nothing was changed or set aside; Recover with the
   /// phrase stays open.
   wrongKey,
+
+  /// epic1 (`epic1.dart`). The link names no relay this wallet can reach. Nothing was stored.
+  epic1CannotPay,
+
+  /// Every relay of the link was tried and none took the payment. It is stored with its inputs
+  /// locked; the screen offers "Cancel and unlock".
+  epic1NoMoreRelays,
+
+  /// All 32 printed links are in use: one must be retired before another is made.
+  printedLinksFull,
+
+  /// The wallet's own Epicbox server is on this device (loopback): no link can name it.
+  ownRelayLocal,
+
+  /// A link or payment message that is too long or holds unsupported characters.
+  epic1MessageInvalid,
+
+  /// The payment or answer was completed already.
+  epic1Finalized,
+
+  /// The link or code is for another network.
+  epic1WrongNetwork,
+
+  /// No such epic1 payment or in-person code: it expired or never was (LEPIC's epic1NotFound
+  /// and inPersonNotFound).
+  codeExpired,
+
+  /// The text is not an epic1 link.
+  notAnEpic1Link,
+
+  /// A relay given for a link is not `host` or `host:port`.
+  epic1RelayInvalid,
+
+  /// Another Epic wallet's saved transaction record opened as a payment file.
+  savedTransaction,
+
+  /// A newer build of the app wrote the wallet's records: this one opens none of it.
+  walletTooNew,
+
+  /// Flow kinds, never shown: a post to a relay the user has not confirmed, an in-person code
+  /// that names no reply mailbox (the answer is shown back), an animated QR code still missing
+  /// parts (keep scanning).
+  relayNotConfirmed,
+  inPersonNoMailbox,
+  urCodeIncomplete,
   io,
   other,
 }
@@ -2272,6 +2505,20 @@ class StoreMigrationProgress {
 /// The key part of an epicbox address, before `@`. Services are matched on it alone: the
 /// relay checks the signature with the key, never the domain, so the domain proves nothing.
 String epicboxKey(String address) => address.trim().split('@').first;
+
+/// The server of an epicbox address (`key@host[:port]`) or of a bare relay (`host[:port]`):
+/// the host alone, lowercased. '' for an empty value.
+String epicboxServer(String addressOrRelay) {
+  final a = addressOrRelay.trim();
+  final at = a.indexOf('@');
+  return (at < 0 ? a : a.substring(at + 1)).split(':').first.toLowerCase();
+}
+
+/// Whether [address] (a contact's public epicbox address) lives on [relay] (a pairing's home
+/// relay): Send's server-down rule, which keeps the paired address when the public one is no
+/// better.
+bool sameEpicboxServer(String? address, String relay) =>
+    address != null && relay.isNotEmpty && epicboxServer(address) == epicboxServer(relay);
 
 /// The longest an invoice may stay open; the default is 24 h. One that asks for more
 /// is dropped.
@@ -2383,6 +2630,11 @@ class PaidInvoice {
   /// From the `posted` receipt.
   final String? kernelExcess;
 
+  /// How the reply to the invoice was sealed for the contact; `legacy` where it is not known.
+  /// Only the payment itself reports it: it is not stored, so a reopened record says `legacy`,
+  /// and it is left out of `==`.
+  final SlateFormat format;
+
   const PaidInvoice({
     required this.slateId,
     required this.senderAddress,
@@ -2393,6 +2645,7 @@ class PaidInvoice {
     this.kernelExcess,
     this.pairingId,
     this.reference,
+    this.format = SlateFormat.legacy,
   });
 
   PaidInvoice withStatus(InvoiceStatus status, {String? kernelExcess}) =>
@@ -2406,6 +2659,7 @@ class PaidInvoice {
         status: status,
         txId: txId,
         kernelExcess: kernelExcess ?? this.kernelExcess,
+        format: format,
       );
 
   @override
@@ -2473,6 +2727,10 @@ enum InvoiceEventKind {
   /// Only from its sender. The app releases the payment if it is still waiting
   /// (sender_cancel.dart); the node is asked first, so one already on the network stays.
   paymentCancelled,
+
+  /// Not an invoice: the receiver of a send this wallet made refused it unanswered. The core
+  /// cancelled the send itself; the list is refreshed. Nothing is forwarded.
+  paymentDeclined,
 }
 
 class InvoiceEvent {
@@ -2835,6 +3093,10 @@ class WalletSummary {
   /// False when the refresh against the node failed and the numbers come from the local DB.
   final bool validatedWithNode;
 
+  /// Of [locked], the coins this wallet holds back for a linked device's payment: spendable to
+  /// the core, so in the balance (`walletFigure`), not in [spendable]. Null: none held.
+  final BigInt? held;
+
   const WalletSummary({
     required this.lastConfirmedHeight,
     required this.minimumConfirmations,
@@ -2845,6 +3107,7 @@ class WalletSummary {
     required this.immature,
     required this.locked,
     required this.validatedWithNode,
+    this.held,
   });
 
   WalletSummary copyWith({BigInt? minimumConfirmations}) => WalletSummary(
@@ -2857,6 +3120,7 @@ class WalletSummary {
     immature: immature,
     locked: locked,
     validatedWithNode: validatedWithNode,
+    held: held,
   );
 
   @override
@@ -2869,7 +3133,8 @@ class WalletSummary {
       awaitingFinalization.hashCode ^
       immature.hashCode ^
       locked.hashCode ^
-      validatedWithNode.hashCode;
+      validatedWithNode.hashCode ^
+      held.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2884,7 +3149,8 @@ class WalletSummary {
           awaitingFinalization == other.awaitingFinalization &&
           immature == other.immature &&
           locked == other.locked &&
-          validatedWithNode == other.validatedWithNode;
+          validatedWithNode == other.validatedWithNode &&
+          held == other.held;
 }
 
 /// Confirmations before an output counts as spendable, until a balance says otherwise: the
@@ -2956,6 +3222,7 @@ enum PairingEndReason {
 }
 
 /// What the other side's card says it is (card tag 03).
+@Deprecated('Kept so stores, backups and linked-device payloads still read; the card profile (peerProfile) says automated and no payments, and nothing is decided by this.')
 enum PairingParty { person, shop, exchange }
 
 /// Seal payments for a contact (RFC 7.6, 9.3).
@@ -3055,7 +3322,6 @@ class PairingRecord {
     this.sas = const [],
     this.verifiedAt,
     this.allowInvoices = false,
-    this.asksInvoices = false,
     this.seal = SealMode.on,
     this.homeRelay = '',
     this.contactId,
@@ -3067,12 +3333,22 @@ class PairingRecord {
     this.peerHeardAt,
     this.peerVerifiedAt,
     this.peerFeatures = 0,
+    this.nativeSlates = false,
+    this.peerProfile = 0,
     this.endedReason,
     this.endedAt,
     this.relayDown = false,
     this.notAnswering = false,
     this.otherDevice = false,
     this.checksKeys = false,
+    this.requestedRelay,
+    this.peerEncKey,
+    this.peerDomain,
+    this.peerDomainAttestation,
+    this.domainStatus,
+    this.relayMove = RelayMoveState.none,
+    this.movedAt,
+    this.awaiting = false,
   });
 
   /// The record's local id: never sent, never a key.
@@ -3102,9 +3378,6 @@ class PairingRecord {
   /// record (RFC 11.1).
   final bool allowInvoices;
 
-  /// The invite asked to allow invoices (an exchange's): preselected, effective only once the
-  /// words match.
-  final bool asksInvoices;
   final SealMode seal;
 
   /// The relay the contact delivers through ("Delivered via"), `domain[:port]`.
@@ -3143,6 +3416,16 @@ class PairingRecord {
   /// reads them through the trust policy only.
   final int peerFeatures;
 
+  /// New payments to this contact go as epic1 slates: the epic1 switch is in use, the contact
+  /// said it takes them, and the pairing is not private. False: in epic1 mode the contact is
+  /// "Classic only".
+  final bool nativeSlates;
+
+  /// The profile word of the contact's card (tag `0x80`, 0 when absent): what the contact says
+  /// about itself. Decoded from the stored card on every read, never stored by the app. Read
+  /// through the trust policy only (`statedNoPayments`, `statedAutomated`).
+  final int peerProfile;
+
   /// Set once the pairing ended; the state is then [PairingState.ended].
   final PairingEndReason? endedReason;
   final DateTime? endedAt;
@@ -3161,6 +3444,36 @@ class PairingRecord {
   /// A new pairing added to a contact that has one already, still checking whether that old
   /// pairing's keys are back (RFC 7.8): the contact keeps using the old one meanwhile.
   final bool checksKeys;
+
+  /// The relay the contact asked to move to and this wallet has not followed yet, `host[:port]`.
+  /// Kept by the core from the stored card, so it outlasts a restart.
+  final String? requestedRelay;
+
+  /// The contact's encryption key (32 bytes), null until known. What `isDomainBacked` reads.
+  final Uint8List? peerEncKey;
+
+  /// The domain the contact claims in this pairing, normalised (lower case, no trailing dot),
+  /// null when it claims none. Unverified until [domainStatus] says proven.
+  final String? peerDomain;
+
+  /// The claim's attestation as the core stored it (the signed extension value): what a new
+  /// check of a changed claim is told apart by.
+  final Uint8List? peerDomainAttestation;
+
+  /// Where the claim of [peerDomain] stands (`domain_check.dart`); null when there is no claim.
+  /// What `isDomainBacked` reads.
+  final DomainStatus? domainStatus;
+
+  /// Where [requestedRelay] stands under the move rules (`relay_moves.dart`).
+  final RelayMoveState relayMove;
+
+  /// When this wallet moved the contact to [homeRelay], within the last 30 days; null otherwise.
+  final DateTime? movedAt;
+
+  /// Something is under way with this contact: a message waiting to go out, a payment not yet
+  /// finished, or an invoice from it waiting for an answer (`ContactView.awaiting`). The
+  /// foreground check reads only these between its full checks.
+  final bool awaiting;
 
   /// The other side removed this pairing and said so (RFC 7.6): nothing sent through it
   /// arrives any more. Kept, with its history, until the user removes it here too.
@@ -3222,8 +3535,19 @@ class PairingRecord {
     DateTime? peerVerifiedAt,
     bool clearPeerVerified = false,
     int? peerFeatures,
+    bool? nativeSlates,
+    int? peerProfile,
     PairingEndReason? endedReason,
     DateTime? endedAt,
+    String? requestedRelay,
+    bool clearRequestedRelay = false,
+    Uint8List? peerEncKey,
+    String? peerDomain,
+    Uint8List? peerDomainAttestation,
+    DomainStatus? domainStatus,
+    RelayMoveState? relayMove,
+    DateTime? movedAt,
+    bool? awaiting,
   }) => PairingRecord(
     id: id,
     state: state ?? this.state,
@@ -3237,7 +3561,6 @@ class PairingRecord {
     sas: sas ?? this.sas,
     verifiedAt: clearVerified ? null : verifiedAt ?? this.verifiedAt,
     allowInvoices: allowInvoices ?? this.allowInvoices,
-    asksInvoices: asksInvoices,
     seal: seal ?? this.seal,
     homeRelay: homeRelay ?? this.homeRelay,
     contactId: clearContact ? null : contactId ?? this.contactId,
@@ -3249,13 +3572,41 @@ class PairingRecord {
     peerHeardAt: peerHeardAt ?? this.peerHeardAt,
     peerVerifiedAt: clearPeerVerified ? null : peerVerifiedAt ?? this.peerVerifiedAt,
     peerFeatures: peerFeatures ?? this.peerFeatures,
+    nativeSlates: nativeSlates ?? this.nativeSlates,
+    peerProfile: peerProfile ?? this.peerProfile,
     endedReason: endedReason ?? this.endedReason,
     endedAt: endedAt ?? this.endedAt,
     relayDown: relayDown ?? this.relayDown,
     notAnswering: notAnswering ?? this.notAnswering,
     otherDevice: otherDevice ?? this.otherDevice,
     checksKeys: checksKeys,
+    requestedRelay: clearRequestedRelay ? null : requestedRelay ?? this.requestedRelay,
+    peerEncKey: peerEncKey ?? this.peerEncKey,
+    peerDomain: peerDomain ?? this.peerDomain,
+    peerDomainAttestation: peerDomainAttestation ?? this.peerDomainAttestation,
+    domainStatus: domainStatus ?? this.domainStatus,
+    relayMove: relayMove ?? this.relayMove,
+    movedAt: movedAt ?? this.movedAt,
+    awaiting: awaiting ?? this.awaiting,
   );
+}
+
+/// Where a contact's asked-for relay move stands (`relay_moves.dart`).
+enum RelayMoveState {
+  /// No move waiting.
+  none,
+
+  /// A domain-backed contact asked and the request was never shown: the dialog or sheet shows it once.
+  ask,
+
+  /// Shown and closed without a choice: Accept and Refuse wait on the contact page.
+  open,
+
+  /// The user refused it: a quiet line with Accept on the contact page.
+  refused,
+
+  /// The relay is not a public DNS name: not followed, a quiet line on the contact page.
+  notPublic,
 }
 
 /// A request to pair that came to this wallet's Epicbox address (Way 1), as the core keeps it
@@ -3324,6 +3675,14 @@ PairingRecord? contactPairingOf(Iterable<PairingRecord> pairings, String contact
   return best;
 }
 
+/// Whether a newer pairing of [p]'s contact is still checking whether [p]'s keys are back
+/// ([PairingRecord.checksKeys]): invoices arrive on that one, while the contact page shows [p].
+bool keyCheckOpenFor(Iterable<PairingRecord> pairings, PairingRecord p) {
+  final contactId = p.contactId;
+  if (contactId == null) return false;
+  return pairings.any((r) => r.id != p.id && r.contactId == contactId && r.checksKeys && !r.ended);
+}
+
 /// Whether the pairing [r] vouches for a contact whose Epicbox address is [epicbox] (every
 /// contact alike, never one by name): a contact holds one Epicbox address, and "Verified" is
 /// only ever about it. True for a contact with none, or with the address the pairing delivered
@@ -3355,7 +3714,6 @@ class PairingInvitePreview {
     required this.name,
     required this.expiresAt,
     this.kind = PairingParty.person,
-    this.asksInvoices = false,
     this.homeRelay = '',
     this.wordsAvailable = true,
     this.fromAddress,
@@ -3371,8 +3729,6 @@ class PairingInvitePreview {
   final DateTime expiresAt;
   final PairingParty kind;
 
-  /// The invite asks the user to allow the inviter's invoices (an exchange's, RFC 12.2).
-  final bool asksInvoices;
   final String homeRelay;
 
   /// The relay the answer goes to is reachable now; false sends the answer by hand.
@@ -3476,6 +3832,9 @@ enum PairingFailure {
 
   /// The other wallet has not been heard yet: a sealed send or invoice must wait.
   waiting,
+
+  /// The contact's card says its wallet does not pay invoices: none was sent.
+  refusesInvoices,
 }
 
 /// The [PairingFailure] behind [error], or null for any other error.
@@ -3533,6 +3892,9 @@ enum PairingEventKind {
   /// A message has not reached the contact's relay for a day.
   outboxStuck,
 
+  /// Wallet events were dropped before the app read them: lists must be read again.
+  eventsMissed,
+
   /// A second wallet answered an invite that was already used (C-15).
   secondReply,
 
@@ -3576,10 +3938,6 @@ enum PairingEventKind {
   /// This device answered the request [PairingEvent.requestId] (the first Pair wins): the
   /// linked device hides its copy. Shown nowhere.
   requestAnswered,
-
-  /// A contact asked to move to the relay [PairingEvent.relay], which is not in the Epicbox
-  /// server list: the move was not made.
-  relayMoveRefused,
 }
 
 class PairingEvent {
@@ -3594,7 +3952,6 @@ class PairingEvent {
     this.requestId,
     this.sender,
     this.endedReason,
-    this.relay,
   });
 
   final PairingEventKind kind;
@@ -3609,9 +3966,6 @@ class PairingEvent {
   /// For [PairingEventKind.ended].
   final PairingEndReason? endedReason;
 
-  /// For [PairingEventKind.relayMoveRefused]: the relay asked for, `host` or `host:port`.
-  final String? relay;
-
   /// The contact's name as the app shows it (its label, else its claimed name).
   final String name;
   final PairingFailure? failure;
@@ -3620,7 +3974,7 @@ class PairingEvent {
   final int count;
 
   @override
-  int get hashCode => Object.hash(kind, pairingId, name, failure, slateId, amount, count, requestId, sender, endedReason, relay);
+  int get hashCode => Object.hash(kind, pairingId, name, failure, slateId, amount, count, requestId, sender, endedReason);
 
   @override
   bool operator ==(Object other) =>
@@ -3634,8 +3988,7 @@ class PairingEvent {
       count == other.count &&
       requestId == other.requestId &&
       sender == other.sender &&
-      endedReason == other.endedReason &&
-      relay == other.relay;
+      endedReason == other.endedReason;
 }
 
 /// A notice that came over Epicbox for a slate this wallet holds nothing of
@@ -3653,19 +4006,6 @@ class UnmatchedNotice {
 
   /// The notice itself, to pass on unchanged.
   final String notice;
-}
-
-/// A second answer to an invite already used, kept only to show it (C-15): nothing is stored.
-class PairingStray {
-  const PairingStray({required this.id, required this.inviteId, required this.name});
-
-  final String id;
-
-  /// The pairing that took the invite.
-  final String inviteId;
-
-  /// The name the second answer claimed.
-  final String name;
 }
 
 /// What a slate that came through a pairing was for (RFC 3.3, TLV `04`).

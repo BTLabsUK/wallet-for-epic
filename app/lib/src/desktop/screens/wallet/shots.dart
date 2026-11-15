@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../data/mock_hosts.dart';
+import 'dart:async' show Completer, unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show Uint8List;
@@ -11,15 +12,22 @@ import '../../../contact_store.dart' show ContactFields;
 import '../../../contacts_file.dart' show encodeContactsFile;
 import '../../app/shots.dart';
 import '../../../levels/level_providers.dart' show walletLevelProvider;
+import '../../../message_checks.dart';
 import '../../../levels/wallet_level.dart';
 import '../../data/desk_levels.dart' show deskLevelControlProvider;
 import '../../data/history_files.dart';
 import '../../data/mock_wallet.dart';
-import '../../../models.dart' show PairingState;
+import '../../../models.dart' show PairingEvent, PairingEventKind, PairingState;
 import '../../data/pairing_state.dart' show deskPairingsProvider;
 import '../../widgets/kit.dart';
 import '../settings/backup.dart' show historyBackupProvider;
 import 'activity_screen.dart';
+import '../../../contact_label.dart';
+import '../../../ui/contact_label_mark.dart' show contactLabelMarkKey;
+import '../pairing/add_to_contacts_button.dart' show deskAddToContactsKey, deskAddToContactsNewKey;
+import '../pairing/relay_move_dialog.dart' show DeskRelayMoveDialog;
+import '../../../pairing_api.dart' show KeptMessage;
+import '../../../pairing_fake.dart' show FakePairing;
 import 'contacts_screen.dart';
 import 'contacts_transfer.dart' show deskExportContacts, deskImportContacts;
 import 'outputs_dialogs.dart';
@@ -60,12 +68,77 @@ Future<void> _click(Key key) async {
     e.visitChildren(visit);
   }
   WidgetsBinding.instance.rootElement!.visitChildren(visit);
-  (found?.onPressed as VoidCallback?)?.call();
+  final cb = found is EInkWell ? found.onTap : found?.onPressed as VoidCallback?;
+  cb?.call();
   await Future<void>.delayed(const Duration(milliseconds: 250));
 }
 
 /// Opens the status popover of [jump] (`node`, `epicbox`, `http`, `tor`).
+/// An exchange, a service and a vendor among the mock's contacts, for the label shots.
+Future<void> _labelled(ProviderContainer c) async {
+  final api = c.read(deskApiProvider);
+  final all = await api.contacts();
+  for (final (id, label) in [('c3', ContactLabel.exchange), ('c2', ContactLabel.service), ('c5', ContactLabel.vendor)]) {
+    await api.saveContact(all.firstWhere((x) => x.id == id).copyWith(label: label));
+  }
+}
+
+/// Taps the widget with [key] that answers to a tap (the label mark), after a frame.
+Future<void> _tapKey(Key key) async {
+  dynamic found;
+  void visit(Element e) {
+    if (found != null) return;
+    if (e.widget.key == key) {
+      found = e.widget;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+  WidgetsBinding.instance.rootElement!.visitChildren(visit);
+  (found?.onTap as VoidCallback?)?.call();
+  await Future<void>.delayed(const Duration(milliseconds: 250));
+}
+
 Future<void> Function(ProviderContainer, BuildContext) _status(String jump) => (c, _) => _click(ValueKey('bar-status-$jump'));
+
+/// Checks of the mock's that show at once.
+MessageChecks _checks(ProviderContainer c) => mockBehind(c.read(deskApiProvider))!.messageChecks = MessageChecks(showAfter: Duration.zero, digestGrace: Duration.zero);
+
+/// A message check that does not end.
+Future<void> _checkRunning(ProviderContainer c) async {
+  unawaited(_checks(c).run(CheckSource.collect, () => Completer<int>().future, outcomeOf: (_) => const CheckOutcome()));
+}
+
+/// A check that read three messages and held, refused or could not read others.
+Future<void> _checkEnded(ProviderContainer c) async {
+  await _checks(c).run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 3, held: 2, rejected: 1, unreadable: 1, capped: 1));
+}
+
+/// [_checkEnded] with the unread message kept: a payment file from Anna this wallet's version
+/// could not read.
+Future<void> _checkKept(ProviderContainer c) async {
+  final api = mockBehind(c.read(deskApiProvider));
+  if (api != null) {
+    api.pairing.seedPaired(id: 'p-kept-anna', name: 'Anna', paymentsAddress: 'esAnnaKey4XbP2qWnR7tLmV9cJs3dF8hK1gZoE6yUiN5aTrB0wCe@$mockBox');
+    api.pairing.keptList
+      ..clear()
+      ..add(KeptMessage(id: 'q-7f3a9c2e', contactId: 'p-kept-anna', code: 'undecodable_slate', firstSeen: DateTime(2026, 11, 10, 18, 42), attempts: 3, size: 1184));
+    c.invalidate(deskPairingsProvider);
+  }
+  await _checkEnded(c);
+}
+
+/// Several notices of one check: the toast that counts them.
+Future<void> _digest(ProviderContainer c, BuildContext _) async {
+  final mock = mockBehind(c.read(deskApiProvider))!;
+  final batch = (mock.messageChecks ?? _checks(c)).notices..begin();
+  for (final (i, kind) in [PairingEventKind.invoiceFromContact, PairingEventKind.invoiceFromContact, PairingEventKind.withdrawalFromContact].indexed) {
+    mock.pairing.emit(PairingEvent(kind, name: 'Anna', slateId: 'digest-$i'));
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+  batch.end();
+  await Future<void>.delayed(const Duration(milliseconds: 100));
+}
 
 /// Clicks a button inside the open popover (a shot's [DeskShot.after]).
 Future<void> Function(ProviderContainer, BuildContext) _inPopover(String key) => (c, _) => _click(ValueKey(key));
@@ -121,12 +194,49 @@ Future<void> _unsavedPairings(ProviderContainer c) async {
   c.invalidate(deskPairingsProvider);
 }
 
+/// Anna's card says automated and takes no payments (profile 3): her details show the service
+/// wording and no Send.
+Future<void> _servicePairing(ProviderContainer c) async {
+  final api = c.read(deskApiProvider);
+  if (api is! MockDeskWallet) return;
+  api.pairing.updateProfile(mockAnnaPairing, 3);
+  c.invalidate(deskPairingsProvider);
+}
+
 /// Anna's or the pool's contact deleted: their payments show Add to contacts.
 Future<void> _forgetAnna(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c1');
 Future<void> _forgetPool(ProviderContainer c, BuildContext _) => c.read(deskProvider.notifier).deleteContact('c2');
 
 /// Screenshot tour entries of this group (see app/shots.dart). Ids match the Electron
 /// reference shots.
+
+/// The relay Anna moves to in the relay-move shots.
+const _movedRelay = 'box.northwind.example';
+
+/// Anna as a domain-backed contact asking to move to [_movedRelay]; [shown] closes the dialog
+/// without a choice, [refused] refuses it.
+Future<void> Function(ProviderContainer) _annaAsks({bool shown = false, bool refused = false}) => (c) async {
+  final api = c.read(deskApiProvider);
+  if (api is! MockDeskWallet) return;
+  final r = (await api.pairing.pairing(mockAnnaPairing))!;
+  api.pairing.seed(r.copyWith(peerEncKey: FakePairing.serviceKey));
+  await api.pairing.askRelayMove(mockAnnaPairing, _movedRelay);
+  if (shown) await api.pairing.markRelayMoveShown(mockAnnaPairing, _movedRelay);
+  if (refused) await api.pairing.refuseRelayMove(mockAnnaPairing, _movedRelay);
+  c.invalidate(deskPairingsProvider);
+};
+
+/// Anna, not domain-backed, moved to [_movedRelay] on her own: dated for 30 days.
+Future<void> _annaMoved(ProviderContainer c) async {
+  final api = c.read(deskApiProvider);
+  if (api is! MockDeskWallet) return;
+  await api.pairing.askRelayMove(mockAnnaPairing, _movedRelay);
+  c.invalidate(deskPairingsProvider);
+}
+
+/// [_annaMoved] for the Send shot of a contact that moved.
+const Future<void> Function(ProviderContainer) annaMovedForShots = _annaMoved;
+
 final List<DeskShot> walletShots = [
   // Wallet levels: Overview, Activity and the payment detail at Shallow and Deeper.
   DeskShot(id: '10-overview-l1', title: 'Overview, Shallow', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive)),
@@ -142,6 +252,23 @@ final List<DeskShot> walletShots = [
   DeskShot(id: '10s-status-epicbox-l1-switch', title: 'Epicbox status popover, Shallow, Switch server open', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: _status('epicbox'), after: _inPopover('status-switch-epicbox')),
   DeskShot(id: '10s-status-node', title: 'Node status popover', route: DeskRoute.overview, prepare: _status('node')),
   DeskShot(id: '10s-status-epicbox', title: 'Epicbox status popover', route: DeskRoute.overview, prepare: _status('epicbox')),
+  DeskShot(id: '10s-status-epicbox-checking', title: 'Epicbox status popover, a message check running', route: DeskRoute.overview, before: _checkRunning, prepare: _status('epicbox')),
+  DeskShot(id: '10s-status-epicbox-held', title: 'Epicbox status popover, messages held, refused and kept unread', route: DeskRoute.overview, before: _checkEnded, prepare: _status('epicbox')),
+  DeskShot(id: '10s-status-epicbox-held-open', title: 'Epicbox status popover, the check unfolded', route: DeskRoute.overview, before: _checkKept, prepare: _status('epicbox'), after: _inPopover('desk-message-check-row')),
+  DeskShot(
+    id: '10s-status-epicbox-kept',
+    title: 'Messages not read: what each is, why, Try again and Remove',
+    route: DeskRoute.overview,
+    before: _checkKept,
+    prepare: _status('epicbox'),
+    after: (c, ctx) async {
+      await _click(const ValueKey('desk-message-check-row'));
+      await _tapKey(const ValueKey('desk-message-check-kept'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    },
+  ),
+  DeskShot(id: '10s-notice-digest', title: 'One toast for several notices of a check', route: DeskRoute.overview, before: (c) async => _checks(c), prepare: _digest),
+  DeskShot(id: '10s-notice-digest-open', title: 'The toast unfolded: one line per kind', route: DeskRoute.overview, before: (c) async => _checks(c), prepare: _digest, after: (c, _) => _click(toastUnfoldKey)),
   DeskShot(id: '10s-status-http', title: 'Link · HTTP status popover', route: DeskRoute.overview, prepare: _status('http')),
   DeskShot(id: '10s-status-tor', title: 'Tor status popover', route: DeskRoute.overview, prepare: _status('tor')),
   const DeskShot(id: '10-overview', title: 'Overview', route: DeskRoute.overview),
@@ -329,6 +456,38 @@ final List<DeskShot> walletShots = [
     title: 'Contacts, one selected',
     route: DeskRoute.contacts,
     arg: ContactsArgs(selectedId: 'c1'),
+  ),
+  DeskShot(
+    id: '21m-dlg-relay-move',
+    title: 'A domain-backed contact moved relay: the request, Accept or Refuse',
+    route: DeskRoute.contacts,
+    arg: const ContactsArgs(selectedId: 'c1'),
+    before: _annaAsks(),
+    opensDialog: true,
+    dialog: (c) => showEDialog<bool>(c, builder: (_) => const DeskRelayMoveDialog(name: 'Anna Kowalska', relay: _movedRelay)),
+  ),
+  DeskShot(id: '21m-contact-relay-move-open', title: 'Contacts, a relay move closed without a choice: the request with Accept and Refuse', route: DeskRoute.contacts, arg: const ContactsArgs(selectedId: 'c1'), before: _annaAsks(shown: true)),
+  DeskShot(id: '21m-contact-relay-move-refused', title: 'Contacts, a refused relay move: the quiet line with Accept', route: DeskRoute.contacts, arg: const ContactsArgs(selectedId: 'c1'), before: _annaAsks(shown: true, refused: true)),
+  DeskShot(id: '21m-contact-relay-moved', title: 'Contacts, a contact that moved relay on its own: Moved here on', route: DeskRoute.contacts, arg: const ContactsArgs(selectedId: 'c1'), before: _annaMoved),
+  DeskShot(id: '21f-contacts-pairing-service', title: 'Contacts, a paired service selected: no payments', route: DeskRoute.contacts, arg: const ContactsArgs(selectedId: 'c1'), before: _servicePairing),
+  DeskShot(id: '21g-contact-labels-list', title: 'Contacts, labelled contacts marked on the avatar', route: DeskRoute.contacts, before: _labelled),
+  DeskShot(id: '21g-contact-label-details', title: 'Contacts, an exchange selected: its label mark on the avatar', route: DeskRoute.contacts, arg: const ContactsArgs(selectedId: 'c3'), before: _labelled),
+  DeskShot(
+    id: '21g-contact-label-menu',
+    title: 'Contacts, the label menu open from the mark',
+    route: DeskRoute.contacts,
+    arg: const ContactsArgs(selectedId: 'c3'),
+    before: _labelled,
+    prepare: (c, _) => _tapKey(contactLabelMarkKey),
+  ),
+  DeskShot(
+    id: '21g-pairing-save-label',
+    title: 'Save in your contacts, with the Label row',
+    route: DeskRoute.contacts,
+    before: _unsavedPairings,
+    prepare: (c, _) => _click(deskAddToContactsKey),
+    after: (c, _) => _click(deskAddToContactsNewKey),
+    opensDialog: true,
   ),
   const DeskShot(id: '21d-contacts-loading', title: 'Contacts, loading', route: DeskRoute.contacts, arg: ContactsArgs(loading: true)),
   DeskShot(id: '21f-contacts-pairing-unsaved', title: 'Contacts, pairings not in contacts: Add to contacts, Cancel', route: DeskRoute.contacts, before: _unsavedPairings),

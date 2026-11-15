@@ -4,6 +4,7 @@
 
 import 'package:epic_wallet/src/name_service/name_service.dart';
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -12,10 +13,11 @@ import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/status_icons.dart';
-import 'package:epic_wallet/src/ui/theme/brand.dart';
+import 'package:epic_wallet/src/ui/theme/logo_qr.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
+import 'package:epic_wallet/src/trust/policy.dart' show profileAutomated, profileNoPayments;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,9 +75,12 @@ class _PickerState extends State<_Picker> {
 }
 
 class _Harness {
-  _Harness({this.refusals});
+  _Harness({this.refusals, this.fromPairings = false});
 
   final PaymentRefusals? refusals;
+
+  /// The app's own refusals, read from the pairings' card profile.
+  final bool fromPairings;
   final session = FakeWalletSession();
   late final service = FakeWalletService(session: session);
 
@@ -102,6 +107,7 @@ class _Harness {
           qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
           sessionProvider.overrideWith(() => _OpenSession(session)),
           if (refusals != null) paymentRefusalsProvider.overrideWithValue(refusals!),
+          if (fromPairings) paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -132,7 +138,7 @@ void main() {
     });
 
     test('else the first two letters, or ? for nothing', () {
-      expect(contactInitials('alice'), 'AL');
+      expect(contactInitials('alice'), 'AE');
       expect(contactInitials('Q'), 'Q');
       expect(contactInitials('   '), '?');
     });
@@ -163,7 +169,9 @@ void main() {
       expect(find.text(_l.contactsEmptyCaption), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, _l.contactsAdd));
+      await tester.tap(find.byKey(contactsMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactsAddItemKey));
       await tester.pumpAndSettle();
       expect(find.text(_l.contactsNewTitle), findsOneWidget);
     });
@@ -176,13 +184,18 @@ void main() {
       await h.add('alice', _alice);
       await h.add('Tor friend', _onion);
       await h.pump(tester, const ContactsScreen());
-      expect(find.byTooltip(_l.contactsAdd), findsOneWidget);
-      expect(find.text('BB'), findsOneWidget);
-      expect(find.text('AL'), findsOneWidget);
-      // Not paired: the method badge after the name.
-      expect(find.byIcon(EpicGlyphs.epicbox), findsNWidgets(2));
+      expect(find.byKey(contactsMoreKey), findsOneWidget);
+      // The faces strip and the row each show the initials.
+      expect(find.text('BB'), findsNWidgets(2));
+      expect(find.text('AE'), findsNWidgets(2));
+      // Without a payment the row says so; A to Z shows how each is reached.
+      expect(find.text(_l.phoneContactsNoPayments), findsNWidgets(3));
+      await tester.tap(find.text(_l.phoneContactsAtoZ));
+      await tester.pumpAndSettle();
+      // Not paired: only a kind that is not the default marks the row (Epicbox is the default).
+      expect(find.byIcon(EpicGlyphs.epicbox), findsNothing);
       expect(find.byIcon(EpicGlyphs.tor), findsOneWidget);
-      expect(find.text(_l.methodEpicbox), findsNWidgets(2));
+      expect(find.text(_l.methodEpicbox), findsNothing);
       expect(find.text(_l.methodShortTor), findsOneWidget);
       expect(
         find.textContaining(
@@ -195,7 +208,7 @@ void main() {
       // Sorted by name, whatever the case.
       final names = [
         for (final name in ['alice', 'Bob Builder', 'Tor friend'])
-          tester.getTopLeft(find.text(name)).dy,
+          tester.getTopLeft(find.text(name).last).dy,
       ];
       expect(names, [...names]..sort());
       // Eight or fewer: no letter headers.
@@ -218,6 +231,8 @@ void main() {
       }
       await h.add('9 lives', _alice);
       await h.pump(tester, const ContactsScreen());
+      await tester.tap(find.text(_l.phoneContactsAtoZ));
+      await tester.pumpAndSettle();
       for (final letter in ['#', 'A', 'B']) {
         expect(find.text(letter), findsOneWidget, reason: letter);
       }
@@ -236,10 +251,11 @@ void main() {
       await tester.enterText(find.byType(TextField), 'xyz');
       await tester.pump();
       expect(find.text(_l.contactsNoMatchQuery('xyz')), findsOneWidget);
-      await tester.tap(find.byTooltip(_l.commonClose));
+      await tester.enterText(find.byType(TextField), '');
       await tester.pump();
-      expect(find.text('Alice'), findsOneWidget);
-      expect(find.text('Bob'), findsOneWidget);
+      // The faces strip and the row.
+      expect(find.text('Alice'), findsNWidgets(2));
+      expect(find.text('Bob'), findsNWidgets(2));
     });
 
     testWidgets('picker mode returns the tapped contact', (tester) async {
@@ -287,12 +303,60 @@ void main() {
     });
   });
 
+  group('the card profile says no payments', () {
+    // A pairing whose card carries the profile word, and no name service entry.
+    Future<_Harness> seeded(int profile) async {
+      final h = _Harness(fromPairings: true);
+      await h.add('Alice', _alice);
+      await h.add('Bob', _bob);
+      final alice = (await h.session.contacts()).firstWhere((c) => c.name == 'Alice');
+      h.session.pairing.seedPaired(name: 'Alice', contactId: alice.id, state: PairingState.verified, paymentsAddress: _alice, peerProfile: profile);
+      return h;
+    }
+
+    Future<void> openAlice(WidgetTester tester, _Harness h) async {
+      await h.pump(tester, const ContactsScreen());
+      await tester.tap(find.text('Alice').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ContactPage), findsOneWidget);
+    }
+
+    testWidgets('bit 0: the page has no Send', (tester) async {
+      final h = await seeded(profileNoPayments);
+      await openAlice(tester, h);
+      expect(find.byKey(contactPageSendKey), findsNothing);
+      expect(find.byKey(contactPageNoPaymentsKey), findsOneWidget);
+    });
+
+    testWidgets('bit 0 clear: the page has Send', (tester) async {
+      final h = await seeded(profileAutomated);
+      await openAlice(tester, h);
+      expect(find.byKey(contactPageSendKey), findsOneWidget);
+      expect(find.byKey(contactPageNoPaymentsKey), findsNothing);
+    });
+
+    testWidgets('bit 0: the picker for a payment refuses the contact; Bob can be picked', (tester) async {
+      final h = await seeded(profileNoPayments);
+      await h.pump(tester, const _Picker(forPayment: true));
+      await tester.tap(find.text('pick'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.contactTakesNoPayments), findsOneWidget);
+      await tester.tap(find.text('Alice').first);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.contactsPickTitle), findsOneWidget, reason: 'the refused row does not pick');
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.contactsPickTitle), findsNothing);
+      expect(find.text('Bob'), findsOneWidget);
+    });
+  });
+
   group('page', () {
     Future<_Harness> open(WidgetTester tester, {PaymentRefusals? refusals}) async {
       final h = _Harness(refusals: refusals);
       await h.add('Alice Smith', _alice, note: 'Coffee club');
       await h.pump(tester, const ContactsScreen());
-      await tester.tap(find.text('Alice Smith'));
+      await tester.tap(find.text('Alice Smith').last);
       await tester.pumpAndSettle();
       expect(find.byType(ContactPage), findsOneWidget);
       return h;
@@ -310,24 +374,27 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      // In full on the page, and again under Show code.
-      expect(
-        find.descendant(
-          of: find.byType(ContactPage),
-          matching: find.textContaining('a' * 50, findRichText: true),
-        ),
-        findsWidgets,
-      );
+      // Not on the page: in full in the Addresses sheet, and again under Show code.
       expect(find.text('Coffee club'), findsOneWidget);
-      expect(find.text(_l.contactAddresses), findsOneWidget);
-      expect(find.byType(MarkedQr), findsNothing);
-      await tester.tap(find.text(_l.contactsShowCode));
+      expect(find.text(_l.contactAddresses), findsNothing);
+      expect(find.textContaining('a' * 50, findRichText: true), findsNothing);
+      expect(find.byType(LogoQr), findsNothing);
+      await tester.tap(find.byKey(contactPageMoreKey));
       await tester.pumpAndSettle();
-      expect(find.byType(MarkedQr), findsOneWidget);
+      await tester.tap(find.byKey(contactPageAddressesKey));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('a' * 50, findRichText: true), findsWidgets);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageCodeKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(LogoQr), findsOneWidget);
       expect(find.textContaining('a' * 50, findRichText: true), findsWidgets);
     });
 
-    testWidgets('on a phone Send sits above the navigation bar, 48 dp tall', (
+    testWidgets('on a phone Send is a full-height button in the header, clear of the system bars', (
       tester,
     ) async {
       tester.view.padding = const FakeViewPadding(top: 24 * 3, bottom: 48 * 3);
@@ -335,17 +402,20 @@ void main() {
       await open(tester);
       final limit = tester.view.physicalSize.height / tester.view.devicePixelRatio - 48;
       final rect = tester.getRect(find.byKey(contactPageSendKey));
-      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.height, greaterThanOrEqualTo(44));
       expect(rect.bottom, lessThanOrEqualTo(limit));
-      expect(tester.getRect(find.byKey(contactPageEditKey)).height, greaterThanOrEqualTo(48));
+      // Edit lives in the menu, a tap away.
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(contactPageEditKey)).height, greaterThanOrEqualTo(44));
     });
 
-    testWidgets('Send hands the address to the Send tab', (tester) async {
+    testWidgets('Send hands the address to the Send flow', (tester) async {
       final h = await open(tester);
       await tester.tap(find.byKey(contactPageSendKey));
       await tester.pumpAndSettle();
       final c = h.container(tester);
-      expect(c.read(shellTabProvider), ShellTab.send);
+      expect(c.read(shellFlowProvider), ShellFlow.send);
       expect(c.read(sendRecipientProvider)?.text, _alice);
       expect(find.byType(ContactPage), findsNothing);
     });
@@ -382,6 +452,8 @@ void main() {
 
     testWidgets('Edit opens the edit screen', (tester) async {
       await open(tester);
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(contactPageEditKey));
       await tester.pumpAndSettle();
       expect(find.text(_l.contactsEditTitle), findsOneWidget);

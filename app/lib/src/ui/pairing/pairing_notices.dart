@@ -11,26 +11,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
 import '../../connection_grace.dart';
+import '../../connection_state.dart' show rawWalletStatusProvider, walletStatusProvider;
+import '../status.dart' show EpicboxState, NodeState;
+import '../../contact_check.dart';
 import '../../contacts.dart';
-import '../../name_service/name_service_model.dart' show NameServiceEntry;
+import '../../epicbox_mux.dart';
 import '../../name_service/name_service_service.dart' show NameServiceSyncTrigger;
+import '../../notice_digest.dart';
+import '../../notice_digest_text.dart';
 import '../../name_service/phone_name_service.dart' show nameServiceProvider;
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
 import '../../pairing_text.dart';
-import '../../providers.dart' show homeProvider, pendingInvoicesProvider, sessionProvider;
+import '../../relay_moves.dart' show relayMoveToAsk;
+import '../../providers.dart' show epicboxMuxProvider, homeProvider, noticeDigestProvider, paymentsDrainProvider, pendingInvoicesProvider, sessionProvider;
+import '../../settings_file/host_settings.dart' show appConfig;
 import '../../scan/scan_checks.dart' show CodeOrigin;
+import '../../trust/profile_watch.dart';
 import '../../wallet_service.dart';
 import '../common.dart';
 import '../contact_page.dart';
+import '../history_screen.dart';
 import '../invoices_screen.dart';
-import '../levels/shell_pairing.dart' show offerPairRequest;
 import '../scan_route.dart' show showPairingSheet;
 import '../tx_details_screen.dart';
 import 'invite_links.dart';
 import 'pair_check.dart';
 import 'pair_incoming.dart' show openPairingLink;
 import 'pair_way1.dart' show PairRequestsScreen;
+import 'relay_move_sheet.dart' show askPhoneRelayMove;
 
 /// Screens and dialogs that show a pairing's words, or open them on its next answer, add a
 /// test here while they are up: the "answered" and "paired" notices for an event one of them
@@ -47,6 +56,14 @@ String pairingContactNoticeTag(String pairingId) => 'pairing-contact:$pairingId'
 
 /// The tag of a withdrawal's notice: its transaction page closes it when it opens.
 String pairingSlateNoticeTag(String slateId) => 'pairing-slate:$slateId';
+
+/// How a digest counts the routine news of a contact; null for a notice that always shows alone.
+HeldKind? heldKindOf(PairingEventKind kind) => switch (kind) {
+  PairingEventKind.invoiceFromContact => HeldKind.invoice,
+  PairingEventKind.withdrawalFromContact => HeldKind.withdrawal,
+  PairingEventKind.requestWithdrawn => HeldKind.withdrawn,
+  _ => null,
+};
 
 /// Whether [e] is an answer a screen already turns into the words check, or news an open page
 /// already shows.
@@ -86,13 +103,14 @@ final Set<String> _noAnswerSaid = {};
     PairingEventKind.withdrawalFromContact => (text: l.noticeWithdrawal(epic(e.amount), name), level: NoticeLevel.success),
     PairingEventKind.homeRelayUnreachable => (text: l.noticeRelayDown(name), level: NoticeLevel.warning),
     PairingEventKind.outboxStuck => (text: l.noticeOutboxStuck(name), level: NoticeLevel.warning),
-    PairingEventKind.relayMoveRefused => (text: l.noticeRelayMoveRefused(name, e.relay ?? ''), level: NoticeLevel.warning),
-    PairingEventKind.sealedUnopenable => (text: l.openSealedOtherTitle, level: NoticeLevel.warning),
+    // Named when the contact is known; the general line when it is not.
+    PairingEventKind.sealedUnopenable => (text: name.trim().isEmpty ? l.openSealedOtherTitle : l.noticeSealedUnopenable(name), level: NoticeLevel.warning),
     PairingEventKind.secondReply => (text: l.pairSecondReplyTitle(name), level: NoticeLevel.warning),
     PairingEventKind.duplicateRequests => (text: l.reqTwoSame(name, e.count, epic(e.amount)), level: NoticeLevel.warning),
     PairingEventKind.tooManyRequests => (text: l.noticeTooMany(name), level: NoticeLevel.warning),
     PairingEventKind.requestWithdrawn => (text: l.noticeWithdrew(name), level: NoticeLevel.info),
     PairingEventKind.unpaired => (text: l.noticeUnpaired(name), level: NoticeLevel.warning),
+    PairingEventKind.eventsMissed => (text: l.noticeEventsMissed, level: NoticeLevel.info),
     // The payment's row, the contact page and the tracker move on by themselves.
     PairingEventKind.contactUpdated ||
     PairingEventKind.addressUpdated ||
@@ -115,30 +133,62 @@ class PairingNotices extends ConsumerStatefulWidget {
 
 class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBindingObserver {
   /// The foreground tick of RFC 8.4: the mailboxes of contacts with something pending.
-  static const _tick = Duration(seconds: 45);
-  Timer? _timer;
-  StreamSubscription<NameServiceEntry>? _lateSub;
+  ContactCheck? _check;
 
-  void _collect(PairingCollectTrigger trigger) {
-    final api = ref.read(pairingApiProvider);
-    if (api.supported) api.collect(trigger: trigger).ignore();
-    // The name services' payloads and listing drains go with every collect.
+  /// The push sessions to the relays: the check rests while they are live.
+  late final MuxLive _mux = MuxLive(
+    relays: () => muxRelaysOf(ref.read(pairingsProvider).value ?? const <PairingRecord>[]),
+  );
+  late final PeerProfileWatch _profiles = PeerProfileWatch(ref.read(pairingClockProvider));
+
+  /// A service's relay move sheet is up: the next waits until it closes.
+  bool _askingMove = false;
+
+  /// What a collect reads besides the contacts: the name services' payloads and listing drains.
+  Future<void> _sync(PairingCollectTrigger trigger) async {
     final sync = trigger == PairingCollectTrigger.open ? NameServiceSyncTrigger.resume : NameServiceSyncTrigger.tick;
-    unawaited(ref.read(nameServiceProvider)?.sync(sync) ?? Future<void>.value());
+    await ref.read(nameServiceProvider)?.sync(sync);
+  }
+
+  /// The check of every contact, for an open or a resume.
+  Future<void> _open() async {
+    final check = _check;
+    if (check != null) return check.checkAll(PairingCollectTrigger.open);
+    final api = ref.read(pairingApiProvider);
+    if (api.supported) await api.collect(trigger: PairingCollectTrigger.open);
+    await _sync(PairingCollectTrigger.open);
   }
 
   void _startTick() {
-    _timer?.cancel();
-    _timer = Timer.periodic(_tick, (_) => _collect(PairingCollectTrigger.foreground));
+    final boosts = ref.read(sessionProvider)?.boosts;
+    if (boosts == null) return;
+    _check ??= ContactCheck(
+      boosts: boosts,
+      collect: (trigger, {only}) async {
+        final api = ref.read(pairingApiProvider);
+        return api.supported ? collectCounting(api, trigger, only: only) : 0;
+      },
+      sync: _sync,
+      inFlight: () => ref.read(contactsInFlightProvider),
+      idleChecks: appConfig.contactsIdleChecks,
+      inFlightEvery: appConfig.contactsInFlightCheck,
+      // Locked: the tick reads nothing. The node down: the check of every contact waits, pairing
+      // does not need the node.
+      paused: () => ref.read(sessionProvider) == null,
+      idlePaused: () => ref.read(walletStatusProvider).node.state == NodeState.offline,
+      live: () => _mux.live,
+    );
+    _mux.check = _check;
+    _check!.start();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _collect(PairingCollectTrigger.open);
       _startTick();
+      _open().ignore();
     } else if (state == AppLifecycleState.paused) {
-      _timer?.cancel();
+      _check?.stop();
     }
   }
 
@@ -148,17 +198,15 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     if (!mounted) return;
     // A core without pairing: the sheet that says so, never the pairing calls.
     if (!ref.read(pairingSupportedProvider)) return showPairingSheet(context, link.invite, origin: CodeOrigin.link);
-    // Just send and receive: a notice with See request, not the sheet over the screen.
-    if (await offerPairRequest(context, ref, link.invite) || !mounted) return;
-    await openPairingLink(context, ref, link.invite);
+    await openPairingLink(context, ref, link.invite, source: InviteSource.opened);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unregisterInviteHandler(InviteKind.pair, _pairInvite);
-    _timer?.cancel();
-    _lateSub?.cancel();
+    _check?.stop();
+    _mux.dispose();
     super.dispose();
   }
 
@@ -169,23 +217,60 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     WidgetsBinding.instance.addObserver(this);
     registerInviteHandler(InviteKind.pair, _pairInvite);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _collect(PairingCollectTrigger.open);
+      if (mounted) _open().ignore();
     });
     _startTick();
     ref.listenManual<AsyncValue<PairingEvent>>(pairingEventsProvider, (_, next) {
       final e = next.value;
-      if (e != null && mounted) unawaited(_show(e));
+      if (e == null || !mounted) return;
+      // A pairing moved: the next check of every contact is the first wait away, or runs at
+      // once while the push sessions are live.
+      _check?.pairingEvent();
+      unawaited(_show(e));
+    });
+    // Something is in flight with another contact: its check runs within the in-flight interval.
+    ref.listenManual(contactsInFlightProvider, (_, _) => _check?.inFlightChanged());
+    ref.listenManual(epicboxMuxProvider, (_, mux) => _mux.bind(mux), fireImmediately: true);
+    // Unlocked, or the node back: the check of every contact runs at once.
+    ref.listenManual(sessionProvider, (_, _) => _check?.wake());
+    ref.listenManual(walletStatusProvider.select((s) => s.node.state), (_, _) => _check?.wake());
+    // A payment reached the payments address (the drain on open and resume).
+    ref.listenManual(paymentsDrainProvider, (_, next) {
+      if (next != null && (next.received > 0 || next.finalized > 0)) _check?.reset();
+    });
+    // Reloading keeps the last value: a digest shows once.
+    ref.listenManual<AsyncValue<NoticeDigest>>(noticeDigestProvider, (_, next) {
+      final digest = next.value;
+      if (digest != null && !next.isLoading && mounted) _showDigest(digest);
     });
     // A contact whose keys came back docks the notice on its page, whenever that opens.
     ref.listenManual(keysBackProvider, (_, _) {});
-    // A hello that comes after the words step: the contact takes no payments, said once.
-    ref.listenManual(nameServiceProvider, (_, next) {
-      _lateSub?.cancel();
-      _lateSub = next?.lateNoPayments.listen((e) {
-        if (!mounted) return;
-        ref.read(noticeProvider.notifier).show(context.l10n.contactNoPaymentsNamed(e.label), level: NoticeLevel.info);
-      });
+    // A paired contact that starts or stops taking payments, said once a day per direction.
+    ref.listenManual(pairingsProvider, (_, next) {
+      final records = next.value;
+      if (records == null || !mounted) return;
+      _mux.relaysChanged();
+      for (final c in _profiles.update(records)) {
+        final l = context.l10n;
+        final name = pairingName(c.record, ref.read(contactsProvider).value ?? const <Contact>[], l: l);
+        ref.read(noticeProvider.notifier).show(c.takesPayments ? l.contactTakesPaymentsAgain(name) : l.contactNoPaymentsNamed(name), level: NoticeLevel.info);
+      }
+      // A service asks to move to another relay: the sheet, once.
+      final move = relayMoveToAsk(records);
+      if (move != null) unawaited(_askMove(move));
     }, fireImmediately: true);
+  }
+
+  Future<void> _askMove(PairingRecord p) async {
+    if (_askingMove) return;
+    _askingMove = true;
+    try {
+      // Out of initState (the listener fires at once): the sheet needs a built context.
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) await askPhoneRelayMove(context, ref, p);
+    } finally {
+      _askingMove = false;
+    }
   }
 
   Future<void> _show(PairingEvent e) async {
@@ -194,11 +279,14 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     // transactions.
     if (e.kind == PairingEventKind.withdrawalFromContact ||
         e.kind == PairingEventKind.requestWithdrawn ||
-        e.kind == PairingEventKind.paymentFinalized) {
+        e.kind == PairingEventKind.paymentFinalized ||
+        e.kind == PairingEventKind.eventsMissed) {
       ref.invalidate(homeProvider);
     }
     // A request from a contact: an open Invoices screen lists it now.
-    if (e.kind == PairingEventKind.invoiceFromContact || e.kind == PairingEventKind.requestWithdrawn) {
+    if (e.kind == PairingEventKind.invoiceFromContact ||
+        e.kind == PairingEventKind.requestWithdrawn ||
+        e.kind == PairingEventKind.eventsMissed) {
       ref.read(pendingInvoicesProvider.notifier).reload().ignore();
     }
     // A request to pair: the list reads it again (and dismisses a stranger's once the address
@@ -227,6 +315,12 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     // Item 11: no server warning during the connection grace after start and resume; the
     // contact's page still says it.
     if (event.kind == PairingEventKind.homeRelayUnreachable && ref.read(connectionGraceProvider)) return;
+    // Nor while our own Epicbox connection is down (no network, say): the status at the top
+    // already says so, and the contact's server is not the one to blame.
+    if (event.kind == PairingEventKind.homeRelayUnreachable &&
+        (ref.read(walletStatusProvider).epicbox != EpicboxState.online || ref.read(rawWalletStatusProvider).epicbox != EpicboxState.online)) {
+      return;
+    }
     final id = event.pairingId;
     // An answer or a confirm gives the record its words: the list read before the event does
     // not have them yet, and the action would be missing.
@@ -249,7 +343,6 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
       PairingEventKind.keysChanged ||
       PairingEventKind.keysRestored ||
       PairingEventKind.homeRelayUnreachable ||
-      PairingEventKind.relayMoveRefused ||
       PairingEventKind.heard ||
       PairingEventKind.peerVerified ||
       PairingEventKind.ended ||
@@ -272,13 +365,37 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
       PairingEventKind.withdrawalFromContact when event.slateId != null => pairingSlateNoticeTag(event.slateId!),
       _ => null,
     };
+    final notices = ref.read(noticeProvider.notifier);
     // Old keys not checked is news the user must not miss: it stays until closed.
-    ref.read(noticeProvider.notifier).show(
+    void show() => notices.show(
       notice.text,
       level: notice.level,
       action: action,
       tag: tag,
       persistent: event.kind == PairingEventKind.keyCheckRefused,
+    );
+    final held = heldKindOf(event.kind);
+    if (held == null) return show();
+    raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(held, slateId: event.slateId, named: true, show: show));
+  }
+
+  /// The result of a run with several notices: one line that counts them, unfolding into one
+  /// line per kind, each opening the place that lists what it counts.
+  void _showDigest(NoticeDigest digest) {
+    final l = context.l10n;
+    final nav = Navigator.of(context);
+    Widget placeOf(DigestPlace place) => switch (place) {
+      DigestPlace.invoices => const InvoicesScreen(),
+      DigestPlace.sentInvoices => const InvoicesScreen(segment: InvoicesSegment.sent),
+      DigestPlace.activity => const HistoryScreen(),
+    };
+    ref.read(noticeProvider.notifier).show(
+      noticeDigestText(l, digest),
+      level: NoticeLevel.info,
+      items: [
+        for (final item in noticeDigestItems(l, digest))
+          NoticeAction(item.text, () => nav.push<void>(MaterialPageRoute<void>(builder: (_) => placeOf(item.place)))),
+      ],
     );
   }
 

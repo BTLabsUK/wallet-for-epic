@@ -9,14 +9,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../scan/scan_checks.dart' show CodeOrigin;
 import '../../../scan/scan_router.dart';
 import '../../../scan/scan_text.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
-import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 
 export '../../../scan/scan_checks.dart' show CodeOrigin;
 
@@ -30,6 +28,8 @@ class SendCode {
     this.label,
     this.problems = const {},
     this.noteFilled = false,
+    this.noteRequired = false,
+    this.minimum,
   });
 
   /// A payment request; [address] is the one To got (the code's own or its Direct one).
@@ -41,6 +41,8 @@ class SendCode {
     label: r.label,
     problems: r.problems,
     noteFilled: noteFilled,
+    noteRequired: r.noteRequired,
+    minimum: r.minimum?.toInt(),
   );
 
   final CodeOrigin origin;
@@ -57,8 +59,14 @@ class SendCode {
   /// Message got [note] (it fits a slate's message).
   final bool noteFilled;
 
-  /// A plain `epic:<address>` (or an address from a link) is an address for the UI: no banner.
-  bool get banner => amount != null || note != null || label != null || problems.isNotEmpty;
+  /// The code asks for a message: Send warns while Message is empty and lets the user send.
+  final bool noteRequired;
+
+  /// The least the payee says it takes, in nanoepic; null when the code has none.
+  final int? minimum;
+
+  /// A banner shows only when the app dropped parts of the code.
+  bool get banner => problems.isNotEmpty;
 }
 
 /// The review's origin tag.
@@ -86,62 +94,11 @@ class CodeBanner extends StatelessWidget {
       liveRegion: true,
       child: ENotice(
         key: const ValueKey('send-code-banner'),
-        title: l.sendRequestTitle,
-        text: problems.isEmpty ? l.sendRequestCheck : problems.join('\n'),
-        // Parts the app dropped make it a warning; a clean request only informs (as the phone).
-        tone: problems.isEmpty ? ETone.info : ETone.warn,
+        title: problems.join('\n'),
+        // Only the parts the app dropped from the code; a plain send has no title of its own.
+        tone: ETone.warn,
         icon: codeOriginIcon(code.origin),
         actions: [EIconButton(key: const ValueKey('send-code-dismiss'), icon: EIcons.close, label: l.sendRequestDismiss, size: EBtnSize.inline, onPressed: onDismiss)],
-      ),
-    );
-  }
-}
-
-/// The payee's own words from a code: a well ([DeskColors.well], the phone's PayeeClaims has
-/// the same), captioned, plain text, never a contact's name style. Nothing when both are
-/// absent.
-class EPayeeClaims extends StatelessWidget {
-  const EPayeeClaims({super.key, this.label, this.note});
-
-  /// The payee's name from the code; null when absent or a saved contact has the same name.
-  final String? label;
-  final String? note;
-
-  bool get isEmpty => label == null && note == null;
-
-  /// [label] unless the contact paid has the same name (trimmed, any case).
-  static String? labelBeside(String? label, String? contactName) =>
-      label != null && contactName != null && label.trim().toLowerCase() == contactName.trim().toLowerCase() ? null : label;
-
-  @override
-  Widget build(BuildContext context) {
-    if (isEmpty) return const SizedBox.shrink();
-    final c = context.dc;
-    final ts = context.ts;
-    final l = context.l10n;
-    final lines = [
-      if (label case final name?) (const ValueKey('send-code-label'), l.payeeNameLabel, name),
-      if (note case final text?) (const ValueKey('send-code-note'), l.payeeNoteLabel, text),
-    ];
-    return Container(
-      key: const ValueKey('send-code-claims'),
-      width: double.infinity,
-      padding: EdgeInsets.all(Sp.x3),
-      decoration: c.well,
-      child: Semantics(
-        container: true,
-        label: lines.map((x) => '${x.$2}: ${x.$3}').join('. '),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, (key, caption, value)) in lines.indexed) ...[
-              if (i > 0) SizedBox(height: Sp.x2),
-              ExcludeSemantics(child: Text(caption, style: ts.caption.copyWith(color: c.dim))),
-              SizedBox(height: 4.u),
-              ExcludeSemantics(child: Text(value, key: key, style: ts.body.copyWith(color: c.text))),
-            ],
-          ],
-        ),
       ),
     );
   }
@@ -207,28 +164,3 @@ void showCodeDialog(BuildContext context, {required IconData icon, required Stri
   );
 }
 
-/// An invoice while Invoices in Settings › Advanced › Experimental is off: says so, Open
-/// Advanced goes there.
-void showExperimentalOffDialog(BuildContext context, {bool invoices = true}) => unawaited(
-  showEDialog<void>(
-    context,
-    builder: (ctx) => EDialog(
-      key: const ValueKey('experimental-off'),
-      title: ctx.l10n.expInvoicesOffTitle,
-      description: ctx.l10n.expInvoicesOffBody,
-      icon: EIcons.invoice,
-      actions: [
-        EButton(label: ctx.l10n.commonClose, onPressed: () => Navigator.of(ctx).pop()),
-        EButton.primary(
-          key: const ValueKey('experimental-off-open'),
-          label: ctx.l10n.expOpenAdvanced,
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            // Scrolled to the switches, not the top of Advanced.
-            ProviderScope.containerOf(context, listen: false).read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.experimental);
-          },
-        ),
-      ],
-    ),
-  ),
-);

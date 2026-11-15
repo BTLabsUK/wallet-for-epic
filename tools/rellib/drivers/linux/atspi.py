@@ -42,10 +42,22 @@ KEYS = {"escape": "Escape", "back": "Escape", "enter": "Return", "tab": "Tab", "
         "page_down": "Next", "page_up": "Prior", "space": "space", "ctrl_enter": "ctrl+Return", "end": "End"}
 CALL_S = 45       # one AT-SPI call; Flutter's tree read takes a few seconds on a busy host
 TAB_LIMIT = 60    # focus steps tried to reach a control with no action
-ENABLE_WAIT_S = 10  # a control with no action is read again this long: a disabled button (a form still
-                    # working out its fee) has neither action nor focus until it is enabled
+ENABLE_WAIT_S = 45  # a control with no action is read again this long: a disabled button (a form still
+                    # working out its fee) has neither action nor focus until it is enabled; Send's fee
+                    # estimate over Tor held Review for more than 10 s (26.11.4 run-2)
 SECRET_FOCUS_S = 8  # a secret field that does not take focus at once is asked again this long (never set_text)
 DESTRUCTIVE = re.compile(r"(?i)delete|remove|forget|reset|erase|wipe|replace|restore|unlink|clear|send|pay")
+
+
+# The app's id: on Linux it comes in the label (lib/src/trust_ids.dart, WFE_TRUST_IDS), as AT-SPI has no
+# field for it. Merged nodes hold several, the first is the node's, as `identifier` is on other systems.
+MARK = re.compile("\u27e6([^\u27e7]+)\u27e7\\n?")
+
+
+def _marked(name):
+    """A node's name -> (its id or None, the name without the marks)."""
+    ids = MARK.findall(name or "")
+    return (ids[0] if ids else None), MARK.sub("", name or "").strip()
 
 
 class AtspiSurface:
@@ -84,7 +96,8 @@ class AtspiSurface:
         self.proc = None
 
     def display_alive(self):
-        return sandbox._alive(sandbox._pid(self.sb, "xvfb")) and sandbox._alive(sandbox._pid(self.sb, "dbus"))
+        """The display, the bus and the keyring daemon behind the app: one gone is HarnessGone."""
+        return sandbox.services_alive(self.sb)
 
     def _call(self, req, timeout=CALL_S, once=False):
         """One request; a worker that hangs or dies is started again and asked once more. The display
@@ -99,7 +112,7 @@ class AtspiSurface:
         for attempt in range(2):
             if not self.display_alive():
                 self._stop()
-                raise HarnessGone("ui", "the sandbox's Xvfb or dbus is gone")
+                raise HarnessGone("ui", "the sandbox's Xvfb, dbus or keyring daemon is gone")
             with self.lock:
                 if self.proc is None or self.proc.poll() is not None:
                     self._start()
@@ -127,7 +140,7 @@ class AtspiSurface:
                     continue
                 return json.loads(ans[0])
         if not self.display_alive():
-            raise HarnessGone("ui", "the sandbox's Xvfb or dbus is gone")
+            raise HarnessGone("ui", "the sandbox's Xvfb, dbus or keyring daemon is gone")
         # the display is up: a rebuild would kill an app that may be busy (a first-start migration)
         raise HarnessFault("ui", "AT-SPI stopped answering (%s twice in %d s)" % (req.get("op"), timeout))
 
@@ -217,7 +230,8 @@ class AtspiSurface:
             if role == "text_field":
                 st.add("editable")
             name = raw["name"] or (raw["desc"] if role == "text_field" else "")
-            out.append(Node(i=len(out), role=role, name=name, id=raw.get("id"), value=raw.get("value"),
+            tid, name = _marked(name)
+            out.append(Node(i=len(out), role=role, name=name, id=raw.get("id") or tid, value=raw.get("value"),
                             states=frozenset(st), actions=tuple(raw["actions"]), ref=raw))
         return out
 
@@ -384,5 +398,5 @@ class AtspiSurface:
 
     def _xdo(self, *args, inp=None):
         if not self.display_alive():
-            raise HarnessGone("ui", "the sandbox's Xvfb or dbus is gone")
+            raise HarnessGone("ui", "the sandbox's Xvfb, dbus or keyring daemon is gone")
         return subprocess.run(["xdotool", *args], input=inp, text=True, capture_output=True, timeout=20, env=self._env())

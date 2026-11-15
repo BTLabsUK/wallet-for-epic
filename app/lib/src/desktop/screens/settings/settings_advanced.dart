@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /// Settings › Advanced: the view (Shallow, Deeper, Deep end), the switches that show more of
-/// the wallet, each explained behind its ⓘ, and the experiments (Invoices). What a switch turns
+/// the wallet, each explained behind its ⓘ. What a switch turns
 /// on appears where it belongs (the sidebar, Send, a transaction's details). The network mode
 /// is on Network & privacy (`settings_privacy.dart`).
 library;
@@ -9,17 +9,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../advanced.dart';
+import '../../../announcements/announcements_service.dart' show announcementsOffered;
 import '../../../trust_ids.dart';
 import '../../../ui/network_mode_text.dart';
 import '../../app/tour.dart' show TourTarget;
 import '../../../levels/wallet_level.dart';
 import '../../../log.dart';
+import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../data/desk_levels.dart' show deskLevelControlProvider, deskLevelProvider;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../../widgets/more_options.dart' show moreOptionsRevealProvider;
 import '../onboarding/depth_dial.dart' show DeskDepthPicker, showDepthHelp;
-import 'prefs.dart' show SettingsJump;
 import 'setting_ids.dart';
 import 'settings_frame.dart';
 
@@ -35,9 +36,6 @@ AdvancedPrefs advancedOf(WidgetRef ref) =>
 bool advancedHas(WidgetRef ref, AdvancedFeature feature, {bool keep = false}) =>
     keep || advancedOf(ref).has(feature);
 
-/// Opens Settings › Advanced (a line elsewhere that names it links here).
-void openAdvanced(WidgetRef ref) => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsAdvanced);
-
 /// A feature's name as the Advanced page shows it.
 String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) {
   AdvancedFeature.outputs => l.deskSetAdvOutputs,
@@ -51,7 +49,7 @@ String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) 
   // Phone only; never on the desktop's list.
   AdvancedFeature.transactionFiles => l.advTransactionFiles,
   AdvancedFeature.pairing => l.expPairing,
-  AdvancedFeature.invoices => l.expInvoices,
+  AdvancedFeature.invoices => l.invoicesTitle,
   AdvancedFeature.linkedDevices => l.expLinkedDevices,
 };
 
@@ -73,11 +71,9 @@ class SettingsAdvancedScreen extends ConsumerWidget {
             id: 'advanced-top',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: const [_ViewGroup(), _ShowsGroup()],
+              children: const [_ViewGroup(), _ShowsGroup(), _AnnouncementsGroup()],
             ),
           ),
-          // An "experimental" dialog's Open Advanced lands here.
-          const JumpSection(section: SettingsJump.experimental, child: _ExperimentalGroup()),
         ],
       ),
     );
@@ -170,7 +166,11 @@ class _ShowsGroup extends ConsumerWidget {
       hint: hint,
       hintTitle: advancedFeatureName(l, f),
       control: ESwitch(
-        semanticsId: f == AdvancedFeature.technicalDetails ? TrustIds.advancedTechnicalDetails : null,
+        semanticsId: switch (f) {
+          AdvancedFeature.technicalDetails => TrustIds.advancedTechnical,
+          AdvancedFeature.pairing => TrustIds.pairAdvPairing,
+          _ => null,
+        },
         value: adv.has(f),
         semanticLabel: advancedFeatureName(l, f),
         onChanged: (v) => set(f, v),
@@ -213,38 +213,34 @@ class _ShowsGroup extends ConsumerWidget {
   }
 }
 
-/// Advanced › Experiments: Invoices, off by default, Deep end's. Linked devices shows at every
-/// view and has no switch (item 10).
-class _ExperimentalGroup extends ConsumerWidget {
-  const _ExperimentalGroup();
+/// Advanced › Announcements: one switch, in every view (no level gate), so anyone can turn the
+/// messages off. Shown only when the build has a feed (`[announcements] feed`).
+class _AnnouncementsGroup extends ConsumerWidget {
+  const _AnnouncementsGroup();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final host = ref.watch(hostSettingsProvider);
+    if (!announcementsOffered(host)) return const SizedBox.shrink();
     final l = context.l10n;
-    final s = ref.watch(deskProvider.select((s) => s.settings));
-    final deep = ref.watch(deskLevelProvider) == WalletLevel.everything;
-    final adv = s.advanced;
-    final n = ref.read(deskProvider.notifier);
-    final invoices = ESetRow(
-      key: ValueKey('adv-${AdvancedFeature.invoices.name}'),
-      anchor: SetId.xInvoices,
-      advancedBy: deep ? null : advancedByView(l, 3),
-      title: advancedFeatureName(l, AdvancedFeature.invoices),
-      badge: EBadge(l.deskSetFrameExperiment),
-      hint: l.expInvoicesHint,
-      hintTitle: advancedFeatureName(l, AdvancedFeature.invoices),
-      control: ESwitch(
-        value: adv.invoicesOn,
-        semanticLabel: advancedFeatureName(l, AdvancedFeature.invoices),
-        onChanged: (v) => n.saveSettings(s.copyWith(advanced: adv.withExperimental(AdvancedFeature.invoices, v))),
-      ),
-    );
     return ESetGroup(
-      key: const ValueKey('adv-experimental'),
-      title: l.deskSetAdvExperiments,
-      rows: [if (deep) invoices],
-      hidden: [if (!deep) invoices],
-      revealKey: 'adv-experiments',
+      key: const ValueKey('adv-announcements'),
+      title: l.deskSetGrpAnnouncements,
+      rows: [
+        ESetRow(
+          key: const ValueKey('adv-announcements-row'),
+          anchor: SetId.announcements,
+          title: l.announcementsTitle,
+          hint: l.announcementsHint,
+          hintTitle: l.announcementsTitle,
+          control: ESwitch(
+            semanticsId: TrustIds.advancedAnnouncements,
+            value: host.announcementsEnabled,
+            semanticLabel: l.announcementsTitle,
+            onChanged: (v) => ref.read(hostSettingsProvider.notifier).set('online.announcements', v),
+          ),
+        ),
+      ],
     );
   }
 }

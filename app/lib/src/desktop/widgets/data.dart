@@ -4,11 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart' show QrImage;
 
 import '../desk_l10n.dart';
-import '../../ui/pairing/pairing_parts.dart' show PairAvatar;
-import '../../ui/theme/brand.dart' show MarkedQr;
+import '../../ui/contact_label_mark.dart' show AvatarLabelMark;
+import '../../ui/contact_page.dart' show contactInitials;
+import '../../ui/theme/brand.dart' show GlyphTile;
+import '../../ui/theme/tokens.dart' show WalletTokensOf;
+import '../../ui/theme/logo_qr.dart';
 import '../../amount.dart' show AmountSurface, epicFor, epicUnit, exactDecimals;
+import '../../contact_label.dart';
 import '../../initials.dart';
 import '../../text_join.dart' show noBreakSpace, withUnit;
 import '../../trust_ids.dart' show TrustId;
@@ -20,12 +25,18 @@ import 'buttons.dart';
 import 'selectable.dart';
 import 'tip.dart';
 
-/// A contact's or wallet's initials in the phone's avatar tile ([PairAvatar]: the gold corner
-/// brackets, the grid, gold initials), the one standard on both apps.
+/// A contact's or wallet's initials in the corner-ticked tile ([GlyphTile]: the gold corner
+/// brackets, the grid, gold initials), with the label mark ([AvatarLabelMark]). The
+/// phone's avatars use the frames' plain tile since the redesign; desktop keeps this one.
 class EAvatar extends StatelessWidget {
-  const EAvatar(this.name, {super.key, this._size});
+  const EAvatar(this.name, {super.key, this._size, this.label, this.onLabelTap});
 
   final String name;
+
+  /// The user's label for the contact: a mark on the avatar's corner (see [AvatarLabelMark]);
+  /// null for no mark.
+  final ContactLabel? label;
+  final VoidCallback? onLabelTap;
   final double? _size;
   double get size => _size ?? 32.u;
 
@@ -36,7 +47,27 @@ class EAvatar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: PairAvatar(name: name, size: size));
+  Widget build(BuildContext context) {
+    final tapped = onLabelTap != null;
+    final t = context.tokens;
+    final tile = GlyphTile(
+      size: size,
+      child: Text(
+        contactInitials(name),
+        style: TextStyle(fontFamily: t.headFamily, fontSize: size * 0.35, fontWeight: FontWeight.w600, color: t.accentText),
+      ),
+    );
+    final avatar = AvatarLabelMark(
+      avatar: tile,
+      size: size,
+      label: label,
+      onTap: onLabelTap,
+      hit: 32.u,
+      tip: (message, child) => ETip(message, onClick: false, excludeFromSemantics: true, child: child),
+    );
+    // The mark carries its own name; the tile alone is decoration.
+    return (label == null || label == ContactLabel.wallet) && !tapped ? ExcludeSemantics(child: avatar) : avatar;
+  }
 }
 
 /// Confirmation ring: an arc for the count out of [needed], a check when done, a dashed
@@ -185,12 +216,20 @@ String _decimalsPad(AppLocalizations l, String text, int decimals) {
   return missing > 0 ? '0' * missing : '';
 }
 
-/// A QR code with the Epic mark, on white, with the accent glow.
+/// A [LogoQr] on white, with the accent glow: the BT Wallet mark in its centre, or the epic1
+/// mark when [epic1] (links, in-person codes, pairing and device invites).
 class EQr extends StatelessWidget {
-  const EQr(this.data, {super.key, this._size});
+  const EQr(this.data, {super.key, this._size, this.epic1 = false}) : image = null;
+
+  /// One frame of an animated code, already encoded (`QrFrames`).
+  const EQr.frame(QrImage this.image, {super.key, this._size, this.epic1 = false}) : data = '';
 
   final String data;
+  final QrImage? image;
   final double? _size;
+
+  /// The code is an epic1 one: the epic1 mark instead of the BT Wallet mark.
+  final bool epic1;
   double get size => _size ?? 216.u;
 
   @override
@@ -208,7 +247,10 @@ class EQr extends StatelessWidget {
           BoxShadow(color: c.glow, blurRadius: 40.u, spreadRadius: -6.u),
         ],
       ),
-      child: MarkedQr(data: data, size: size - 28.u),
+      child: switch (image) {
+        final image? => LogoQrImage(image: image, size: size - 28.u, logo: epic1 ? QrLogo.epic1Block : QrLogo.bt),
+        null => LogoQr(data: data, size: size - 28.u, logo: epic1 ? QrLogo.epic1Block : QrLogo.bt),
+      },
     );
   }
 }
@@ -714,7 +756,8 @@ class _ENavItemState extends State<ENavItem> {
       margin: const EdgeInsets.only(bottom: 2),
       padding: EdgeInsets.symmetric(horizontal: widget.compact ? 0 : Sp.x3, vertical: wrapped ? math.max(0.0, (40.u - line) / 2) : 0),
       decoration: BoxDecoration(
-        color: sel ? c.s3 : (_hover ? c.hover : Colors.transparent),
+        // Light: the selected item is a brand-tinted pill; dark keeps the neutral step.
+        color: sel ? (c.tint.a == 0 ? c.s3 : c.tint) : (_hover ? c.hover : Colors.transparent),
         borderRadius: BorderRadius.circular(Rad.sm),
       ),
       child: Row(

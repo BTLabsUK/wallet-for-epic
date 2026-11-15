@@ -43,6 +43,12 @@ class Step:
         return self.proof or self.env.get("REL_TRUST_MODE") == "flow"
 
     @property
+    def proof_kept(self):
+        """Its proof.json is set aside before each attempt (proof.before-attempt-N.json): a driven lane, or a
+        night's trust pair, whose rerun resumes from it. A refused start must not write over it."""
+        return self.driven or bool(self.env.get("REL_TRUST_PAIR"))
+
+    @property
     def phase(self):
         return "publish" if self.publish else "build"
 
@@ -63,7 +69,8 @@ def _in_scope(spec, scope):
         pls = [pl] if isinstance(pl, str) else pl
         if not any(scope["platforms"].get(p) for p in pls):
             return False
-    for w in spec.get("when", []):
+    when = spec.get("when", [])
+    for w in [] if isinstance(when, str) else when:  # the string form names the stage: build_graph
         if not _switch(scope, w):
             return False
     for w in spec.get("unless", []):
@@ -105,11 +112,13 @@ def lane_of(spec, host):
     return host
 
 
-def build_graph(pipeline, scope, ctx):
-    """-> ordered list of Step (topological, pipeline order among equals)."""
+def build_graph(pipeline, scope, ctx, stage="release"):
+    """-> ordered list of Step (topological, pipeline order among equals). stage: release, or night
+    (Pipeline.stage_steps says which steps each one has)."""
     instances = {}
+    wanted = pipeline.stage_steps(stage)
     for name, spec in pipeline.steps.items():
-        if not _in_scope(spec, scope):
+        if name not in wanted or not _in_scope(spec, scope):
             continue
         instances[name] = variants_for(spec, scope, pipeline)
     steps = []

@@ -12,7 +12,8 @@
 ///  "sendStrategy": "smallest", "splitChange": true, "fiat": "usd", "showFiat": true,
 ///  "tor": false, "seenAs": "Alice",
 ///  "servers": {"node": ["https://...", ...], "epicbox": ["host", "host:port", ...]},
-///  "online": {"status_site": true, "update_check": true, "price": true},
+///  "online": {"status_site": true, "update_check": true, "price": true,
+///             "announcements": true},
 ///  "desktop": {"invoiceExpiry": 86400, "seedsDeleted": ["btlabs"], "epicboxAutostart": true}}
 /// ```
 ///
@@ -80,6 +81,7 @@ abstract final class BackupKey {
   static const statusSite = 'status_site';
   static const updateCheck = 'update_check';
   static const price = 'price';
+  static const announcements = 'announcements';
 
   // In [desktop].
   static const invoiceExpiry = 'invoiceExpiry';
@@ -115,6 +117,7 @@ abstract final class BackupItem {
   static const statusSite = 'online.status_site';
   static const updateCheck = 'online.update_check';
   static const price = 'online.price';
+  static const announcements = 'online.announcements';
   static const invoiceExpiry = 'desktop.invoiceExpiry';
   static const seedsDeleted = 'desktop.seedsDeleted';
   static const epicboxAutostart = 'desktop.epicboxAutostart';
@@ -367,8 +370,8 @@ BackupSettingsPlan _plan(
           final own = platformOnlyFeatures[here]!;
           features = {...features.difference(own).difference(platformOnlyFeatures[from]!), ...m.features.intersection(own)};
         }
-        // Linked devices is always on (item 10): no choice, so never in the file's list.
-        Set<AdvancedFeature> shown(Set<AdvancedFeature> f) => f.where((x) => x != AdvancedFeature.linkedDevices).toSet();
+        // Retired values are no choice, so never in the file's list.
+        Set<AdvancedFeature> shown(Set<AdvancedFeature> f) => f.difference(retiredFeatures);
         decide(BackupItem.features, _names(shown(m.features)), _names(shown(d.features)), _names(shown(features)));
       }
       // An older file's `offline` is Node only (networkModeNamed).
@@ -453,6 +456,7 @@ BackupSettingsPlan _plan(
         (BackupKey.statusSite, BackupItem.statusSite),
         (BackupKey.updateCheck, BackupItem.updateCheck),
         (BackupKey.price, BackupItem.price),
+        (BackupKey.announcements, BackupItem.announcements),
       ]) {
         if (!fileOnline.containsKey(key) || !mineOnline.containsKey(key)) continue;
         final value = fileOnline[key];
@@ -468,7 +472,7 @@ BackupSettingsPlan _plan(
         }
       }
       for (final k in fileOnline.keys) {
-        if (!const {BackupKey.statusSite, BackupKey.updateCheck, BackupKey.price}.contains(k)) skipped.add('${BackupKey.online}.$k');
+        if (!const {BackupKey.statusSite, BackupKey.updateCheck, BackupKey.price, BackupKey.announcements}.contains(k)) skipped.add('${BackupKey.online}.$k');
       }
     }
   }
@@ -578,6 +582,7 @@ Map<String, Object?> backupHostSettings(HostSettings s) => {
     BackupKey.statusSite: s.statusEnabled,
     BackupKey.updateCheck: s.updatesCheck,
     BackupKey.price: s.priceEnabled,
+    BackupKey.announcements: s.announcementsEnabled,
   },
 };
 
@@ -593,8 +598,10 @@ AdvancedPrefs advancedFromBackup(AdvancedPrefs current, Map<String, Object?> val
       features: {
         for (final n in features)
           for (final f in AdvancedFeature.values)
-            if (f.name == n && f != AdvancedFeature.linkedDevices) f,
-        // Always on, never from a file.
+            if (f.name == n && !retiredFeatures.contains(f)) f,
+        // Ignored here and kept for an older version; never from a file.
+        ...current.features.intersection(retiredFeatures),
+        // Always on.
         AdvancedFeature.linkedDevices,
       },
       networkMode: next.networkMode,

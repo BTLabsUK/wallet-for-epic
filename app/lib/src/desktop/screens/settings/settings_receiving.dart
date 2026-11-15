@@ -29,6 +29,8 @@ import 'prefs.dart';
 import 'search/settings_sections.dart' show setJoinReasons;
 import 'setting_ids.dart';
 import 'settings_frame.dart';
+import '../epic1/epic1_settings.dart';
+import '../../../epic1.dart' show PaymentMode;
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
 import 'settings_http.dart';
 import '../../../settings_file/status_site.dart' show statusSiteHost;
@@ -45,7 +47,7 @@ ETone epicboxTone(ServiceHealth h) => switch (h) {
   ServiceHealth.off => ETone.neutral,
 };
 
-/// Settings › Payments (once Transactions; one switch per method 26.10.16): how payments
+/// Settings › Transactions (once Payments; one switch per method 26.10.16): how payments
 /// are made, then Sending and Receiving (Confirmations). Payment methods grouped by family (Epicbox; Link › HTTP, Tor; Direct › File
 /// Transfer), each one switch, at least one on; what Send starts on and, with Advanced › Send
 /// options, its defaults. Each method's receiving details sit under its own switch, shown
@@ -59,6 +61,13 @@ const Key deskTorRelayCaptionKey = ValueKey('tor-relay-caption');
 /// Link · Tor's state under its switch, for tests.
 const Key deskTorPayLineKey = ValueKey('st-torPay-line');
 
+/// The test drivers' stable names for the method switches (`TrustIds`, lib/src/trust_ids.dart).
+const _offerId = {
+  MethodKind.linkHttp: TrustIds.txPayHttp,
+  MethodKind.linkTor: TrustIds.txPayTor,
+  MethodKind.directFile: TrustIds.txPayFile,
+};
+
 class SettingsReceivingScreen extends ConsumerStatefulWidget {
   const SettingsReceivingScreen({super.key, this.arg});
 
@@ -69,7 +78,6 @@ class SettingsReceivingScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScreen> {
-  bool _switching = false;
   final Set<TxMethod> _busy = {};
 
   @override
@@ -144,31 +152,6 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       if (mounted) showEToast(context, on ? l.deskSetRecvMethodOnFailed(methodLabel(l, m)) : l.deskSetRecvMethodOffFailed(methodLabel(l, m)), text: deskErrorText(e, l), tone: ETone.risk);
     } finally {
       if (mounted) setState(() => _busy.remove(m));
-    }
-  }
-
-  Future<void> _switch(String domain) async {
-    final l = context.l10n;
-    setState(() => _switching = true);
-    try {
-      await ref.read(deskProvider.notifier).useEpicbox(domain);
-    } on Object catch (e) {
-      if (mounted) showEToast(context, l.deskSetRecvServerNotChanged, text: deskErrorText(e, l), tone: ETone.risk);
-    } finally {
-      if (mounted) setState(() => _switching = false);
-    }
-  }
-
-  /// Add's test: a WebSocket handshake with the relay, through Tor while the Tor switch covers
-  /// the app's connections, as the wallet's Epicbox connection goes. Null when it answered.
-  Future<String?> _test(String value) async {
-    final l = context.l10n;
-    final relay = EpicboxRelay.parse(value);
-    if (relay == null) return l.slNotAnAddress;
-    try {
-      return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
-    } on ProbeNotRun {
-      return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
     }
   }
 
@@ -308,7 +291,8 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       MethodKind.epicbox => l.deskSetTxEpicboxHint,
       MethodKind.linkHttp => DeskFeatures.tor ? l.deskSetTxDirectHint('${s.httpPort}') : l.deskNoTorSetTxDirectHint('${s.httpPort}'),
       MethodKind.linkTor => l.deskSetTxTorPayHint,
-      MethodKind.directQr => '',
+      // Not listed here: on this computer QR rides on File Transfer's Show QR and Scan QR.
+      MethodKind.directQr => l.deskSetTxQrHint,
       MethodKind.directFile => l.deskSetTxFileHint,
     };
     final busy = (m == MethodKind.linkHttp && _busy.contains(TxMethod.http)) || (m == MethodKind.linkTor && _busy.contains(TxMethod.tor));
@@ -329,6 +313,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
             ? Center(child: Semantics(label: l.deskSetRecvSwitching(full), child: ESpinner(size: 18.u)))
             : ESwitch(
                 key: ValueKey('st-offer-${m.name}'),
+                semanticsId: _offerId[m],
                 value: p.offers(m),
                 semanticLabel: full,
                 onChanged: locked ? null : (v) => _setMethod(m, v),
@@ -551,6 +536,12 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     final httpLine = methodStateLine(l, TxMethod.http, status, s, reachClosed: ref.watch(deskHttpReachClosedProvider));
     final torPay = _torPay(s);
 
+    // Today's Epicbox server picker: under the Epicbox method, or the epic1 group's server.
+    final serverPanel = EpicboxServerPicker(
+      status: status,
+      openInitially: widget.arg == ReceivingShot.comboOpen,
+      shot: widget.arg == ReceivingShot.picked ? ServerPanelShot(pick: shippedHostSettings.epicboxServers.elementAtOrNull(1)?.label ?? relayLabel(box)) : null,
+    );
     // Each method's receiving rows, under its switch while it is on.
     final details = <MethodKind, (SettingsJump, List<Widget>)>{
       MethodKind.epicbox: (SettingsJump.epicbox, [
@@ -564,24 +555,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
             ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state) : ebLine,
             anchor: SetId.epicboxRecv,
             notice: status.epicboxHealth == ServiceHealth.down ? const EpicboxDownNotice(sentence: false) : null,
-            picker: SetAnchor(id: SetId.epicboxServer, child: ServerListPanel(
-              kind: ServerKind.relay,
-              label: l.deskSetRecvEpicboxServer,
-              value: relayLabel(box),
-              fieldText: relayLabel(box),
-              fieldSub: box.operator,
-              tone: epicboxTone(status.epicboxHealth),
-              servers: relayPanelRows([...boxes, if (!boxes.any((b) => relayLabel(b) == relayLabel(box))) box], defaultHost: EpicboxRelay.parse(shippedHostSettings.epicboxUse)?.label ?? shippedHostSettings.epicboxUse),
-              source: relaySource(boxes, inUse: relayLabel(box)),
-              listNote: st.settings.useStatusSite ? l.deskSetRecvListNote(statusSiteHost) : null,
-              busy: _switching,
-              busyLabel: l.deskSetRecvSwitchingServer,
-              openInitially: widget.arg == ReceivingShot.comboOpen,
-              shot: widget.arg == ReceivingShot.picked ? ServerPanelShot(pick: shippedHostSettings.epicboxServers.elementAtOrNull(1)?.label ?? relayLabel(box)) : null,
-              onChoose: _switch,
-              onTest: _test,
-            ),
-            ),
+            picker: SetAnchor(id: SetId.epicboxServer, child: serverPanel),
           ),
           _autostart(TxMethod.epicbox, s.epicboxAutostart, (v) => _saveAutostart(s.copyWith(epicboxAutostart: v)), anchor: SetId.epicboxStart),
           // While Tor is off: where the relay would not see this computer's address.
@@ -627,9 +601,22 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _methodsGroup(s.payments, s, details, torPay),
-          _sendGroup(s.payments),
+          // epic1 mode: the epic1 group (its server and printed codes) in place of the methods
+          // and the default send method.
+          if (ref.watch(deskPaymentModeProvider) == PaymentMode.epic1)
+            Epic1SettingsGroup(
+              server: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [serverPanel, SizedBox(height: Sp.x2), EStateLine(ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state) : ebLine)],
+              ),
+              serverHint: status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint,
+            )
+          else ...[
+            _methodsGroup(s.payments, s, details, torPay),
+            _sendGroup(s.payments),
+          ],
           const JumpSection(section: SettingsJump.confirmations, child: ReceivingGroup()),
+          const Epic1ExperimentalGroup(),
         ],
       ),
     );
@@ -732,8 +719,9 @@ class ReceivingGroup extends ConsumerWidget {
                 label: l.deskSetAdvConfirmations,
                 fewerLabel: l.deskSetAdvConfirmationsFewer,
                 moreLabel: l.deskSetAdvConfirmationsMore,
-                fewerId: TrustIds.paymentsConfirmationsFewer,
-                moreId: TrustIds.paymentsConfirmationsMore,
+                valueId: TrustIds.confirmationsValue,
+                fewerId: TrustIds.confirmationsFewer,
+                moreId: TrustIds.confirmationsMore,
                 onChanged: set,
               ),
             ],
@@ -743,6 +731,76 @@ class ReceivingGroup extends ConsumerWidget {
               : null,
         ),
       ],
+    );
+  }
+}
+
+/// The Epicbox server picker: the Epicbox row's of Transactions, the epic1 group's server and
+/// the Shallow Network & privacy page's. [status] is the one shown (the tour lays its states over the real one); null takes
+/// the wallet's. Nothing while the server list or the status loads.
+class EpicboxServerPicker extends ConsumerStatefulWidget {
+  const EpicboxServerPicker({super.key, this.status, this.openInitially = false, this.shot});
+
+  final ServiceStatus? status;
+  final bool openInitially;
+  final ServerPanelShot? shot;
+
+  @override
+  ConsumerState<EpicboxServerPicker> createState() => _EpicboxServerPickerState();
+}
+
+class _EpicboxServerPickerState extends ConsumerState<EpicboxServerPicker> {
+  bool _switching = false;
+
+  Future<void> _switch(String domain) async {
+    final l = context.l10n;
+    setState(() => _switching = true);
+    try {
+      await ref.read(deskProvider.notifier).useEpicbox(domain);
+    } on Object catch (e) {
+      if (mounted) showEToast(context, l.deskSetRecvServerNotChanged, text: deskErrorText(e, l), tone: ETone.risk);
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  /// Add's test: a WebSocket handshake with the relay, through Tor while the Tor switch covers
+  /// the app's connections, as the wallet's Epicbox connection goes. Null when it answered.
+  Future<String?> _test(String value) async {
+    final l = context.l10n;
+    final relay = EpicboxRelay.parse(value);
+    if (relay == null) return l.slNotAnAddress;
+    try {
+      return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
+    } on ProbeNotRun {
+      return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final st = ref.watch(deskProvider);
+    final boxes = st.epicboxes;
+    final status = widget.status ?? st.status;
+    if (boxes == null || status == null) return const SizedBox.shrink();
+    final box = status.epicbox;
+    return ServerListPanel(
+      kind: ServerKind.relay,
+      label: l.deskSetRecvEpicboxServer,
+      value: relayLabel(box),
+      fieldText: relayLabel(box),
+      fieldSub: box.operator,
+      tone: epicboxTone(status.epicboxHealth),
+      servers: relayPanelRows([...boxes, if (!boxes.any((b) => relayLabel(b) == relayLabel(box))) box], defaultHost: EpicboxRelay.parse(shippedHostSettings.epicboxUse)?.label ?? shippedHostSettings.epicboxUse),
+      source: relaySource(boxes, inUse: relayLabel(box)),
+      listNote: st.settings.useStatusSite ? l.deskSetRecvListNote(statusSiteHost) : null,
+      busy: _switching,
+      busyLabel: l.deskSetRecvSwitchingServer,
+      openInitially: widget.openInitially,
+      shot: widget.shot,
+      onChoose: _switch,
+      onTest: _test,
     );
   }
 }

@@ -76,13 +76,15 @@ void main() {
   }, skip: _withTor);
 
   test('hidden by the view or a switch: listed apart, with what shows them', () {
-    // Shallow: Payments and Network & privacy are Deeper's.
+    // Shallow: Transactions and Network & privacy show at every view; Advanced's Outputs row is Deeper's.
     final r = find('tor', view: shallow);
-    expect(r.shown, isEmpty);
-    final pay = r.hidden.firstWhere((h) => h.entry.id == SetId.torPay);
-    expect(pay.reasons, ['Deeper view']);
-    expect(pay.level, 2);
-    expect(pay.features, isEmpty);
+    expect(ids(r.shown), containsAll([SetId.netMode, SetId.torPay]));
+    final out = find('outputs', view: shallow);
+    expect(ids(out.shown), isNot(contains(SetId.advOutputs)));
+    final adv = out.hidden.firstWhere((h) => h.entry.id == SetId.advOutputs);
+    expect(adv.reasons, ['Deeper view']);
+    expect(adv.level, 2);
+    expect(adv.features, isEmpty);
     // Deeper without the Logs switch: the logs rows want Advanced › Logs.
     final logs = find('log level', view: const SetView(2, {})).hidden.single;
     expect(logs.entry.id, SetId.logLevel);
@@ -150,9 +152,10 @@ void main() {
     final f = settingsFallback(en, shallow, DeskRoute.settingsNode);
     expect(f.route, DeskRoute.settingsAppearance);
     expect(f.notice, 'Node shows in the Deeper view.');
-    final inv = settingsFallback(en, const SetView(3, {}), DeskRoute.settingsInvoices);
+    final inv = settingsFallback(en, const SetView(2, {}), DeskRoute.settingsInvoices);
     expect(inv.route, DeskRoute.settingsAccount);
-    expect(inv.notice, 'Invoices shows with Advanced › Invoices.');
+    expect(inv.notice, 'Invoices shows in the Deep end view.');
+    expect(settingsFallback(en, const SetView(3, {}), DeskRoute.settingsInvoices), (route: DeskRoute.settingsInvoices, notice: null));
     expect(settingsFallback(en, all, DeskRoute.settingsNode), (route: DeskRoute.settingsNode, notice: null));
   });
 }

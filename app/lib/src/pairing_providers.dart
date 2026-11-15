@@ -10,8 +10,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'advanced.dart' show NetworkMode;
+import 'contact_check.dart' show contactsInFlight;
 import 'contacts.dart';
-import 'levels/level_providers.dart' show effectiveAdvancedProvider;
+import 'log.dart' show logWarn;
+import 'name_service/payment_refusals.dart' show PairingRefusals, PaymentRefusals;
 import 'pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import 'providers.dart';
 import 'settings.dart';
@@ -21,16 +23,9 @@ import 'wallet_service.dart';
 
 export 'pairing_text.dart' show pairingName;
 
-/// Invoices are on (Settings › Advanced › Experimental; off by default): the invoice screens,
-/// requests, notices and Settings › Invoices.
-final invoicesOnProvider = Provider<bool>(
-  (ref) => ref.watch(effectiveAdvancedProvider).invoicesOn,
-);
-
-/// The open wallet when it handles invoices and Invoices is on, else null: every invoice
-/// provider, screen and notice reads it, so Invoices off shows and checks nothing.
+/// The open wallet when it handles invoices, else null: every invoice provider, screen and
+/// notice reads it. What arrives is each contact's Allow invoices, in LEPIC.
 final invoiceSessionProvider = Provider<WalletSession?>((ref) {
-  if (!ref.watch(invoicesOnProvider)) return null;
   final session = ref.watch(sessionProvider);
   return session != null && session.supportsInvoices ? session : null;
 });
@@ -43,8 +38,6 @@ final pairingApiProvider = Provider<PairingApi>((ref) {
   final session = ref.watch(sessionProvider);
   final api = session?.pairing ?? const NoPairing();
   api.setConnectionServers(ref.watch(hostSettingsProvider.select((s) => s.pairingServers)));
-  // A host added to the Epicbox list lets a move a contact asked for earlier go through.
-  ref.listen(hostSettingsProvider.select((s) => s.epicboxServers.map((e) => e.label).toList().join(',')), (_, _) => unawaited(api.followRelayMoves().catchError((Object _) {})));
   return api;
 });
 
@@ -72,6 +65,15 @@ class PairingsNotifier extends AsyncNotifier<List<PairingRecord>> {
   Future<List<PairingRecord>> build() async {
     final api = ref.watch(pairingApiProvider);
     if (!api.supported) return const [];
+    // A payment through a contact starting or finishing changes `awaiting`, with no pairing event.
+    ref.watch(
+      homeProvider.select(
+        (h) => [
+          for (final t in h.value?.transactions ?? const <TxEntry>[])
+            if (t.pairingId != null) '${t.key}:${t.status.name}',
+        ].join(','),
+      ),
+    );
     final sub = api.events().listen((_) => ref.invalidateSelf());
     ref.onDispose(sub.cancel);
     return api.pairings();
@@ -87,6 +89,10 @@ class PairingsNotifier extends AsyncNotifier<List<PairingRecord>> {
     }
   }
 }
+
+/// [PairingRefusals] over the open wallet's pairings, for [paymentRefusalsProvider]; none while
+/// they load.
+final pairingRefusalsProvider = Provider<PaymentRefusals>((ref) => PairingRefusals(ref.watch(pairingsProvider).value ?? const []));
 
 /// The requests to pair that came to this wallet's address, from contacts only, newest first;
 /// reloads on every pairing event and when the address book loads. A request from someone not
@@ -231,10 +237,11 @@ final contactPendingPairingProvider = Provider.family<PairingRecord?, String>(
   (ref, contactId) => ref.watch(pendingPairingsProvider).where((r) => r.contactId == contactId).firstOrNull,
 );
 
-/// Second answers to used codes.
-final pairingStraysProvider = FutureProvider<List<PairingStray>>((ref) {
-  ref.watch(pairingsProvider);
-  return ref.watch(pairingApiProvider).strays();
+/// The contacts something is in flight with, as the ids the foreground check reads
+/// ([contactsInFlight]): pairings in progress and contacts LEPIC marks as awaiting. Empty
+/// while the wallet is locked.
+final contactsInFlightProvider = Provider<List<String>>((ref) {
+  return contactsInFlight(ref.watch(pairingsProvider).value ?? const <PairingRecord>[]);
 });
 
 /// The pairing events of the open wallet, for the notices.
@@ -247,6 +254,25 @@ final heldSendsProvider = Provider.family<List<TxEntry>, String>((ref, pairingId
     if (tx.pairingId == pairingId && tx.status == TxStatus.awaitingRecipient && tx.cancellable) tx,
 ]);
 
+/// The keys of the sends through the pairing [pairingId] still waiting for the recipient:
+/// outgoing, awaitingRecipient; answered, cancelled and confirmed ones are not in it.
+List<String> waitingSendKeys(Iterable<TxEntry> txs, String pairingId) => [
+  for (final t in txs)
+    if (t.pairingId == pairingId && t.kind == TxKind.sent && t.status == TxStatus.awaitingRecipient) t.key,
+];
+
+/// Posts each of [txKeys] again to the contact's new mailbox once its keys came back (RFC 10.5).
+/// A failure is logged and never shown: the 24 h card still applies.
+Future<void> repostWaitingSends(PairingApi api, Iterable<String> txKeys) async {
+  for (final key in txKeys) {
+    try {
+      await api.repostViaMailbox(key);
+    } on Object catch (e) {
+      logWarn('pairing', 'repost of a waiting send failed: ${e.runtimeType}');
+    }
+  }
+}
+
 /// The pairings whose keys a re-pair found again this session (RFC 7.8): their contact page
 /// docks "keys are back" until OK. [PairingNotices] keeps it listening.
 final keysBackProvider = NotifierProvider<KeysBack, Set<String>>(KeysBack.new);
@@ -256,7 +282,11 @@ class KeysBack extends Notifier<Set<String>> {
   Set<String> build() {
     final sub = ref.watch(pairingApiProvider).events().listen((e) {
       final id = e.pairingId;
-      if (e.kind == PairingEventKind.keysRestored && id != null) state = {...state, id};
+      if (e.kind == PairingEventKind.keysRestored && id != null) {
+        state = {...state, id};
+        final keys = waitingSendKeys(ref.read(homeProvider).value?.transactions ?? const <TxEntry>[], id);
+        if (keys.isNotEmpty) unawaited(repostWaitingSends(ref.read(pairingApiProvider), keys));
+      }
     });
     ref.onDispose(sub.cancel);
     return const {};
@@ -330,6 +360,7 @@ final contactRelationshipProvider = Provider.family<Relationship, String>((ref, 
     },
     hasEpicboxAddress: hasAddress,
     peerFeatures: p.peerFeatures,
+    peerProfile: p.peerProfile,
   );
 });
 
@@ -362,27 +393,6 @@ Future<void> writeProvenAddress(WidgetRef ref, PairingRecord r) async {
     await ref.read(contactsProvider.notifier).save(contact.withAddress(RecipientKind.epicbox, address));
   } on Object {
     // The page shows the pairing's address until then.
-  }
-}
-
-/// Opens the pairing mailboxes every [every] while something is pending, then not at all
-/// (RFC 8.2: every 10 s while the Pair screen is open, every 5 s while waiting). The screen
-/// that waits holds it; the timer stops with the screen.
-class PairingCollector {
-  PairingCollector(this._api, {this.every = const Duration(seconds: 10)});
-
-  final PairingApi _api;
-  final Duration every;
-  Timer? _timer;
-
-  void start() {
-    _timer ??= Timer.periodic(every, (_) => _api.collect().ignore());
-    _api.collect().ignore();
-  }
-
-  void stop() {
-    _timer?.cancel();
-    _timer = null;
   }
 }
 

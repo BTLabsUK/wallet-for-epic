@@ -35,7 +35,7 @@
   "deskConTxSent": "ส่ง",
   "deskConErrName": "ตั้งชื่อผู้ติดต่อ",
   "deskConErrAddressEmpty": "ใส่ที่อยู่",
-  "deskConErrAddressInvalid": "ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@เซิร์ฟเวอร์) ที่อยู่ลิงก์ (https://…) หรือที่อยู่ onion (….onion)",
+  "deskConErrAddressInvalid": "ที่อยู่ไม่ถูกต้อง ใช้ที่อยู่ Epicbox (es5x…@เซิร์ฟเวอร์) ที่อยู่ลิงก์ (https://…) ที่อยู่ onion (….onion) หรือลิงก์ epic1 (epic:epic1…)",
   "deskConAddPicture": "เพิ่มรูป",
   "deskConChangePicture": "เปลี่ยนรูป",
   "deskConRemovePicture": "ลบ",
@@ -49,5 +49,12 @@
   "deskConKeep": "เก็บไว้",
   "deskConDeleteAction": "ลบผู้ติดต่อ",
   "deskConPickForPairing": "การจับคู่จะเพิ่มไปยังผู้ติดต่อที่คุณเลือก",
-  "deskConExportDo": "ส่งออก"
+  "deskConExportDo": "ส่งออก",
+  "deskConLabelTitle": "ป้ายกำกับ",
+  "deskConLabelWallet": "แค่กระเป๋าเงิน",
+  "deskConLabelExchange": "ตลาดแลกเปลี่ยน",
+  "deskConLabelVendor": "ร้านค้า",
+  "deskConLabelService": "บริการ",
+  "deskConLabelDefault": "ค่าเริ่มต้น",
+  "deskConLabelCurrent": "ป้ายกำกับ: {name}"
 }

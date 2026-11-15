@@ -4,43 +4,62 @@
 /// to the next working node in the user's list for this session only. The chosen node stays
 /// saved; the next start opens on it, and a node the user picks becomes the chosen one.
 ///
+/// A node that answers but has fallen behind delays confirmations: on the desktop the wallet
+/// leaves it the same way, under the same rules, when the app's own Behind verdict
+/// ([failoverBehind]) has held for [nodeFailoverAfter] and another node of the list is ahead of
+/// it ([failoverAhead]). A node the user added or runs is never left for being behind.
+///
 /// Never in Node only or Kill switch (only the node in use), never away from a node on this computer, never while Tor is still
 /// starting (the node waits for Tor, it is not gone), and in Tor only only to a node reachable
 /// over Tor. Epicbox has no failover: another relay is another address.
 ///
-/// Pure Dart: the phone (`node_failover_phone.dart`) and the desktop
-/// (`desktop/data/desk_failover.dart`) watch their own status and call these.
+/// Pure Dart: the engine (`node_failover_engine.dart`) runs the rounds; the phone
+/// (`node_failover_phone.dart`) and the desktop feed it and call these.
 library;
-
-import 'dart:math' show min;
 
 import 'advanced.dart';
 import 'network_gate.dart';
+import 'node_failover_engine.dart' show FailoverScope, FailoverTimings;
+import 'node/local_node_state.dart' show syncedWithinBlocks;
 import 'server_list.dart';
 import 'tor_routes.dart';
 import 'settings_file/host_settings.dart' show appConfig;
 
-/// How long the node in use must have stopped answering before the wallet moves on to the
-/// next of the Node list (`node.failover_after_s`).
+/// How long the node in use may be behind before a node ahead of it is used
+/// (`node.failover_after_s`).
 Duration get nodeFailoverAfter => appConfig.nodeFailoverAfter;
 
-/// How long a node the wallet may move to has to answer a tip request (`node.failover_probe_s`).
+/// How long one tip ask of a node may take, direct (`node.failover_probe_s`).
 Duration get nodeFailoverProbe => appConfig.nodeFailoverProbe;
 
-/// The waits after the first retry while no other node answers either: each try asks the
-/// whole list, so a wallet with no network does not ask it every 30 s for hours.
-const List<Duration> nodeFailoverBackoff = [
-  Duration(minutes: 1),
-  Duration(minutes: 2),
-  Duration(minutes: 5),
-];
+/// How long one tip ask of [url] may take: over Tor while the switch is on and the node is not
+/// on this computer (`node.failover_tor_probe_s`), else direct (`node.failover_probe_s`).
+Duration nodeProbeBudget(String url, {required bool torOn}) =>
+    torOn && !isLocalNodeUrl(url) ? appConfig.nodeFailoverTorProbe : appConfig.nodeFailoverProbe;
 
-/// How long to wait before the next try after [failed] tries in a row found no node:
-/// [first] (`node.failover_after_s`) after one, then [nodeFailoverBackoff], its last at most.
-/// A new network, the app's return or the node's answer starts over.
-Duration failoverRetryAfter(int failed, Duration first) => failed <= 1
-    ? first
-    : nodeFailoverBackoff[min(failed - 1, nodeFailoverBackoff.length) - 1];
+/// The engine's waits, from the app config.
+FailoverTimings get failoverTimings => FailoverTimings(
+  probe: appConfig.nodeFailoverProbe,
+  torProbe: appConfig.nodeFailoverTorProbe,
+  prefer: appConfig.nodeFailoverPrefer,
+  retryMin: appConfig.nodeFailoverRetryMin,
+  retryMax: appConfig.nodeFailoverRetryMax,
+  behindAfter: appConfig.nodeFailoverAfter,
+);
+
+/// What a round may ask under [hold] in [mode]: nothing in Kill switch or while the node waits
+/// for Tor; only the node in use while held otherwise; the whole list when nothing holds.
+FailoverScope failoverScope(FailoverHold? hold, NetworkMode mode) {
+  if (netModeOf(mode) == NetworkMode.killSwitch || hold == FailoverHold.waitingForTor) return FailoverScope.none;
+  return hold == null ? FailoverScope.all : FailoverScope.inUseOnly;
+}
+
+/// Whether a node [blocksBehind] the network's tip counts as behind: the rail's word.
+bool failoverBehind(int? blocksBehind) => blocksBehind != null && blocksBehind > syncedWithinBlocks;
+
+/// Whether a node at [height] is ahead of the node in use at [current] by what makes that one
+/// behind: the other node's own answer, so a late monitor reading moves nobody.
+bool failoverAhead(int? height, int current) => height != null && current > 0 && height - current > syncedWithinBlocks;
 
 /// What is known of a node in the list before it is asked.
 enum FailoverHealth {
@@ -137,7 +156,7 @@ List<String> failoverCandidates({
 
 /// A node the wallet moved to for this session, instead of the [chosen] one.
 class NodeFailover {
-  const NodeFailover({required this.chosen, required this.inUse, this.at, this.syncing = false});
+  const NodeFailover({required this.chosen, required this.inUse, this.at, this.syncing = false, this.behind = false});
 
   /// The node the user chose: saved, used at the next start.
   final String chosen;
@@ -150,6 +169,9 @@ class NodeFailover {
 
   /// The chosen node is the user's own and syncing (the fallback answer), not down.
   final bool syncing;
+
+  /// The node left answered but was behind ("Node behind", not "Node not answering").
+  final bool behind;
 
   @override
   bool operator ==(Object other) => other is NodeFailover && other.chosen == chosen && other.inUse == inUse;

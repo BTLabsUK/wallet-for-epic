@@ -90,7 +90,7 @@ class _SettingsSecurityScreenState extends ConsumerState<SettingsSecurityScreen>
                 ),
               ),
               _AutoLockRow(open: widget.arg == SecurityShot.autoLockOpen),
-              ESetRow(
+              if (!deskNoLock) ESetRow(
                 anchor: SetId.password,
                 title: l.deskSetDlgPassword,
                 hint: l.deskSetAcctPasswordHint,

@@ -2,19 +2,21 @@
 // Send to a contact that has only a pairing, on the desktop (DESIGN 1.3): the picker lists it
 // with "Through Zoe's pairing", Send shows the pairing card and the mailbox readout, the review
 // names the contact through the pairing and no address, and the send goes through the mailbox.
+// A contact that moved relay in the last 30 days gives the date in the readout.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/contact_picker.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show englishStrings, localDayMonth;
 import 'package:epic_wallet/src/models.dart' show PairingState;
+import 'package:epic_wallet/src/name_service/payment_refusals.dart';
+import 'package:epic_wallet/src/trust/policy.dart' show PeerCompat;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/experimental.dart';
 
 final _l = englishStrings;
 
@@ -23,11 +25,24 @@ class _Wallet extends MockDeskWallet {
 
   final List<SendRequest> sent = [];
 
+  /// A send through a pairing fails (the mailbox did not take it).
+  bool failPairing = false;
+
   @override
   Future<SendResult> send(SendRequest request) {
     sent.add(request);
+    if (failPairing && request.pairingId != null) return Future.value(const SendFailed('No answer through the pairing.'));
     return super.send(request);
   }
+}
+
+/// Anna's pairing takes no payments.
+class _RefusesAnna implements PaymentRefusals {
+  @override
+  bool refusesPayments({String? pairingId, String? address}) => pairingId == mockAnnaPairing;
+
+  @override
+  String? refusedName({String? pairingId, String? address}) => refusesPayments(pairingId: pairingId, address: address) ? 'Anna' : null;
 }
 
 void main() {
@@ -50,7 +65,6 @@ void main() {
       await wallet.saveContact(Contact(id: 'cz', name: 'Zoe'));
       wallet.pairing.seedPaired(id: 'pz', name: 'Zoe', contactId: 'cz', relay: 'epicbox.epiccash.com');
       await container.read(deskProvider.notifier).refresh();
-      await deskExperimentalOn(container);
       await container.read(deskPairingsProvider.future);
     });
     await tester.pumpWidget(
@@ -65,14 +79,14 @@ void main() {
   testWidgets('the picker lists a contact with only a pairing, through its pairing', (tester) async {
     await pump(tester, const ContactPickerDialog(query: 'zo'));
     expect(find.text('Zoe'), findsOneWidget);
-    expect(find.text(_l.sendRecipientPairing('Zoe')), findsOneWidget);
+    expect(find.text(_l.sendRecipientPairing('Zoe', _l.sendRoutePairedInline)), findsOneWidget);
   });
 
   testWidgets('Send: the pairing card and readout; Link off; the review names Zoe, no address', (tester) async {
     await pump(tester, const SendScreen(arg: SendArgs(pairingTo: 'pz', amount: '1', epicboxHealth: ServiceHealth.ok)));
     expect(find.byKey(const ValueKey('send-picked-pairing')), findsOneWidget);
-    expect(find.text(_l.sendViaMailbox('Zoe')), findsOneWidget);
-    expect(find.text(_l.sendViaMailboxHint('epicbox.epiccash.com')), findsOneWidget);
+    expect(find.text(_l.sendRoutePaired), findsOneWidget);
+    expect(find.text(_l.sendRoutePairedLine('epicbox.epiccash.com')), findsOneWidget);
     expect(find.text(_l.deskSendToHint), findsNothing);
     await tester.tap(find.widgetWithText(EButton, _l.deskSendReview));
     await tester.pumpAndSettle();
@@ -96,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_l.contactSendKeysChanged), findsOneWidget);
     expect(find.byKey(const ValueKey('send-pairing-check')), findsOneWidget);
-    expect(find.text(_l.sendViaMailbox('Zoe')), findsNothing);
+    expect(find.text(_l.sendRoutePaired), findsNothing);
   });
 
   testWidgets('Epicbox off: the readout pauses and the review queues the payment', (tester) async {
@@ -115,5 +129,146 @@ void main() {
     await tester.pumpAndSettle();
     expect(wallet.sent.single.pairingId, 'pz');
     expect(find.byKey(const ValueKey('send-queued')), findsOneWidget);
+  });
+
+  testWidgets('a contact that moved: the readout gives the relay and the date', (tester) async {
+    await pump(tester, const SendScreen(arg: SendArgs(pairingTo: 'pz', amount: '1', epicboxHealth: ServiceHealth.ok)));
+    final p = (await tester.runAsync(() async {
+      await wallet.pairing.askRelayMove('pz', 'box.example.org');
+      return (await wallet.pairing.pairings()).firstWhere((p) => p.id == 'pz');
+    }))!;
+    container.invalidate(deskPairingsProvider);
+    await tester.pumpAndSettle();
+    expect(find.text(_l.sendRoutePairedMovedLine('box.example.org', localDayMonth(_l, p.movedAt!))), findsOneWidget);
+    expect(find.text(_l.sendRoutePairedLine('epicbox.epiccash.com')), findsNothing);
+  });
+
+  // A paired contact with an Epicbox address in To: the switch under To starts as the rule says
+  // and the send goes through the pairing while it is on.
+  group('mailbox first', () {
+    final selector = find.byKey(const ValueKey('send-pairing-route'));
+    final password = find.descendant(of: find.widgetWithText(EField, _l.deskSendPassword), matching: find.byType(TextField));
+
+    /// The mock's contact [id], as the state lists it (Anna 'c1' is paired and verified).
+    Future<Contact> contact(WidgetTester tester, String id) async {
+      await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
+      return container.read(deskProvider).contacts!.firstWhere((c) => c.id == id);
+    }
+
+    Future<void> sendOne(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(EButton, _l.deskSendReview));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.deskSendReviewTitle), findsOneWidget);
+      await tester.enterText(password, 'secret-pass');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(EButton, 'Send 1.0\u00a0EPIC'));
+      await tester.pumpAndSettle();
+    }
+
+    /// Whether the address selector has Paired address selected.
+    bool pairedOn(WidgetTester tester) => tester.widget<ESegmented<bool>>(find.descendant(of: selector, matching: find.byType(ESegmented<bool>))).value;
+
+    /// Picks Public address on the selector.
+    Future<void> pickPublic(WidgetTester tester) async {
+      await tester.tap(find.text(_l.sendRoutePublic));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('desktop defaults to the pairing for a paired contact with an address', (tester) async {
+      final anna = await contact(tester, 'c1');
+      await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      expect(find.byKey(const ValueKey('send-route-epicbox')), findsOneWidget);
+      expect(pairedOn(tester), isTrue);
+      expect(find.text(_l.sendRoutePaired), findsOneWidget);
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, mockAnnaPairing);
+      expect(wallet.sent.single.to, isNull);
+    });
+
+    testWidgets('Public address sends by Epicbox', (tester) async {
+      final anna = await contact(tester, 'c1');
+      await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      await pickPublic(tester);
+      expect(pairedOn(tester), isFalse);
+      expect(find.text(_l.sendRoutePublicLine(anna.name)), findsOneWidget);
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, isNull);
+      expect(wallet.sent.single.to, anna.address);
+    });
+
+    testWidgets('typed address of a paired contact defaults to the pairing too', (tester) async {
+      final anna = await contact(tester, 'c1');
+      await pump(tester, const SendScreen(arg: SendArgs(amount: '1', epicboxHealth: ServiceHealth.ok)));
+      expect(selector, findsNothing);
+      await tester.enterText(find.byType(EditableText).first, anna.address);
+      await tester.pumpAndSettle();
+      expect(pairedOn(tester), isTrue);
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, mockAnnaPairing);
+    });
+
+    testWidgets('a reason the rule knows starts on the public address, with its line', (tester) async {
+      final anna = await contact(tester, 'c1');
+      wallet.peerCompats[anna.address] = PeerCompat(lastMarkedAt: DateTime.now().subtract(const Duration(days: 40)), lastUnmarkedAt: DateTime.now().subtract(const Duration(days: 1)));
+      await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      expect(pairedOn(tester), isFalse);
+      expect(find.text(_l.sendRouteReasonOtherApp(anna.name)), findsOneWidget);
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, isNull);
+      expect(wallet.sent.single.to, anna.address);
+    });
+
+    testWidgets('no-payments contact is refused on the pairing route', (tester) async {
+      container.dispose();
+      container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet), paymentRefusalsProvider.overrideWithValue(_RefusesAnna())]);
+      final anna = await contact(tester, 'c1');
+      await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      expect(pairedOn(tester), isTrue);
+      await tester.tap(find.widgetWithText(EButton, _l.deskSendReview));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.contactNoPaymentsNamed('Anna')), findsOneWidget);
+      expect(find.text(_l.deskSendReviewTitle), findsNothing);
+      expect(wallet.sent, isEmpty);
+      // The public address is not refused: picked, the send goes by Epicbox.
+      await pickPublic(tester);
+      expect(find.text(_l.contactNoPaymentsNamed('Anna')), findsNothing);
+      await sendOne(tester);
+      expect(wallet.sent.single.to, anna.address);
+    });
+
+    testWidgets('failed pairing send offers the public Epicbox address', (tester) async {
+      wallet.failPairing = true;
+      final anna = await contact(tester, 'c1');
+      await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, mockAnnaPairing);
+      expect(find.text(_l.deskSendFailedTitle), findsOneWidget);
+      final fallback = find.byKey(const ValueKey('send-public-fallback'));
+      expect(fallback, findsOneWidget);
+      expect(find.text(_l.sendPublicFallback), findsOneWidget);
+      await tester.tap(fallback);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.deskSendReviewTitle), findsOneWidget);
+      await tester.enterText(password, 'secret-pass');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(EButton, 'Send 1.0\u00a0EPIC'));
+      await tester.pumpAndSettle();
+      expect(wallet.sent, hasLength(2));
+      expect(wallet.sent.last.pairingId, isNull);
+      expect(wallet.sent.last.to, anna.address);
+      expect(find.text(_l.deskSendFailedTitle), findsNothing);
+      expect(fallback, findsNothing);
+    });
+
+    testWidgets('unpaired contact shows no selector', (tester) async {
+      final pool = await contact(tester, 'c2');
+      await pump(tester, SendScreen(arg: SendArgs(contact: pool, amount: '1', epicboxHealth: ServiceHealth.ok)));
+      expect(find.byKey(const ValueKey('send-route-epicbox')), findsOneWidget);
+      expect(selector, findsNothing);
+      expect(find.text(_l.sendRoutePaired), findsNothing);
+      await sendOne(tester);
+      expect(wallet.sent.single.pairingId, isNull);
+      expect(wallet.sent.single.to, pool.address);
+    });
   });
 }

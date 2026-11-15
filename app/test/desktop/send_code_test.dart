@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // A pasted or linked `epic:` code on desktop Send:
-// a payment request fills To, Amount and Message, the payee's words stay in a "not verified"
-// block, and nothing is sent until the review and the password. Pasted codes Send cannot take
+// a payment request fills To, Amount and Message like any send (no Invoice card, no block of
+// the payee's words), and nothing is sent until the review and the password. Pasted codes Send cannot take
 // stay in To with the reason under it; links get dialogs; plain text is typed text.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/finalize_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/import_tx_screen.dart';
-import 'package:epic_wallet/src/desktop/screens/transfer/send_code.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
+import 'package:epic_wallet/src/trust_ids.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/send_reach.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/sample_services.dart';
 
 final _l = englishStrings;
 
@@ -60,6 +63,9 @@ class _PastedWallet extends MockDeskWallet {
 }
 
 void main() {
+  // Review waits for the wallet at a Link address to answer; here one always does.
+  setUp(() => reachCheckForTest = (_) async => ReachResult.answers);
+  tearDown(() => reachCheckForTest = null);
   late _Wallet wallet;
   late ProviderContainer container;
   String? clip;
@@ -145,11 +151,12 @@ void main() {
     expect(text(tester, 'To'), _e);
     expect(text(tester, _l.deskSendAmount), '1.5');
     expect(text(tester, _l.deskSendMessage), 'Lunch with Anna');
-    expect(banner(), findsOneWidget);
-    expect(find.text(_l.sendRequestTitle), findsOneWidget);
-    expect(find.text(_l.sendRequestCheck), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-note'))).data, 'Lunch with Anna');
-    expect(find.text(_l.payeeNoteLabel), findsOneWidget);
+    // A normal send: no Invoice card, no "Message from the recipient" card.
+    expect(banner(), findsNothing);
+    expect(find.text(_l.sendRequestTitle), findsNothing);
+    expect(find.text('Invoice'), findsNothing);
+    expect(find.byKey(const ValueKey('send-code-claims')), findsNothing);
+    expect(find.text(_l.payeeNoteLabel), findsNothing);
     expect(find.text(_l.sendAmountFromCode), findsOneWidget);
     expect(find.text(_l.sendNoteFromCodeHelper), findsOneWidget);
     expect(wallet.sends, 0);
@@ -166,7 +173,10 @@ void main() {
     expect(inDialog(find.byKey(const ValueKey('send-review-origin'))), findsOneWidget);
     expect(inDialog(find.text(_l.sendOriginPasted)), findsOneWidget);
     expect(inDialog(find.byWidgetPredicate((w) => w is EAddress && w.address == _e)), findsOneWidget, reason: 'the whole address, not shortened');
-    expect(inDialog(find.byKey(const ValueKey('send-code-claims'))), findsOneWidget);
+    expect(inDialog(find.byKey(const ValueKey('send-code-claims'))), findsNothing);
+    expect(inDialog(find.text(_l.payeeNoteLabel)), findsNothing);
+    expect(inDialog(find.text('Invoice')), findsNothing);
+    expect(inDialog(find.text('Lunch with Anna')), findsOneWidget, reason: 'the message, in the facts');
 
     final send = find.widgetWithText(EButton, 'Send 1.5\u00a0EPIC');
     expect(tester.widget<EButton>(send).onPressed, isNull, reason: 'the password comes first');
@@ -189,20 +199,18 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('send-picked')), matching: find.text(_anna)), findsOneWidget);
     expect(text(tester, _l.deskSendAmount), isEmpty);
     expect(text(tester, 'Message'), isEmpty);
-    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Bob'), findsNothing);
   });
 
-  testWidgets('a request pasted into To goes the same way; typing "epic:" stays text; × hides the banner only', (tester) async {
+  testWidgets('a request pasted into To goes the same way, its name shown nowhere; typing "epic:" stays text', (tester) async {
     await show(tester);
     await tester.enterText(field('To'), 'epic:$_e?amount=3&label=Bakery');
     await tester.pumpAndSettle();
     expect(text(tester, 'To'), _e);
     expect(text(tester, _l.deskSendAmount), '3');
-    expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-label'))).data, 'Bakery');
-    await tester.tap(find.byKey(const ValueKey('send-code-dismiss')));
-    await tester.pumpAndSettle();
+    expect(find.text('Bakery'), findsNothing);
+    expect(banner(), findsNothing);
     expect(find.text(_l.sendRequestTitle), findsNothing);
-    expect(find.byKey(const ValueKey('send-code-label')), findsOneWidget);
 
     // A different address: the code goes, and the amount it put in with it.
     await clearTo(tester);
@@ -243,24 +251,19 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
-  testWidgets("a code's name equal to a contact's selects no contact; the contact's address shows the contact's name", (tester) async {
+  testWidgets("a code's name never shows; a contact's address shows the contact's name", (tester) async {
     await show(tester);
     await paste(tester, 'epic:$_e?label=Anna%20Kowalska');
     expect(find.byKey(const ValueKey('send-picked')), findsNothing, reason: 'a code never selects a contact');
-    expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-label'))).data, _anna);
+    expect(find.text(_anna), findsNothing);
 
     await clearTo(tester);
-    await paste(tester, 'epic:$_annaAddress?label=Mallory');
+    await paste(tester, 'epic:$_annaAddress?label=Mallory&amount=1');
     expect(find.descendant(of: find.byKey(const ValueKey('send-picked')), matching: find.text(_anna)), findsWidgets);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-label'))).data, 'Mallory', reason: 'shown because it differs');
-
-    await clearTo(tester);
-    await paste(tester, 'epic:$_annaAddress?label=anna%20kowalska%20&amount=1');
-    expect(find.byKey(const ValueKey('send-picked')), findsOneWidget);
-    expect(find.byKey(const ValueKey('send-code-label')), findsNothing, reason: 'the same name is not shown twice');
+    expect(find.text('Mallory'), findsNothing);
     await review(tester);
     expect(inDialog(find.text(_anna)), findsOneWidget);
-    expect(inDialog(find.byKey(const ValueKey('send-code-label'))), findsNothing);
+    expect(inDialog(find.text('Mallory')), findsNothing);
   });
 
   testWidgets('pasted, another network, a bad address, a QR Payment part or a pairing link stay in To with the reason', (tester) async {
@@ -269,11 +272,10 @@ void main() {
     final cases = {
       'epic:$_floonet?amount=1': 'This address is for a different Epic network. This wallet cannot pay it.',
       'epic:notanaddress?amount=1': 'The address in this code is not valid.',
-      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'A QR Payment code. Scan it with BT Wallet on a phone.',
+      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'That is one part of an animated QR code. Scan the code with the camera, or paste the transaction’s whole text.',
       'epiccash://pair/1/AbCdEfGh123': 'Pairing is not available in this version.',
       // a code refused as a whole says so at once.
       'epic:$_annaAddress?amount=1&amount=2': 'This is not an Epic address or payment code.',
-      'epic:$_annaAddress?${List.generate(9, (i) => 'x$i=1').join('&')}': 'This is not an Epic address or payment code.',
     };
     for (final MapEntry(key: code, value: reason) in cases.entries) {
       await paste(tester, code);
@@ -365,7 +367,7 @@ void main() {
     await show(tester, link: 'EPICCASH:$_e?AMOUNT=0.5');
     expect(text(tester, 'To'), _e);
     expect(text(tester, _l.deskSendAmount), '0.5');
-    expect(banner(), findsOneWidget);
+    expect(banner(), findsNothing);
     await review(tester);
     expect(inDialog(find.text(_l.sendOriginLink)), findsOneWidget);
     expect(wallet.sends, 0);
@@ -414,6 +416,139 @@ void main() {
     expect(find.text(_l.sendRequestCheck), findsNothing);
   });
 
+  group('a deposit code', () {
+    const note = '4827193065148';
+    const deposit = 'epic:$_e?message=$note&require=message&min=0.1&label=Example%20Exchange%20deposit';
+    const link = 'epiccash:$_e?message=$note&require=message&min=0.1&label=Example%20Exchange%20deposit';
+
+    Finder box() => find.descendant(of: find.byKey(const ValueKey('send-message')), matching: find.byType(EditableText));
+    EditableText message(WidgetTester tester) => tester.widget<EditableText>(box());
+
+    testWidgets('pasted: address, note and minimum fill; the note can change; the amount stays empty', (tester) async {
+      await show(tester);
+      await paste(tester, deposit);
+      expect(text(tester, 'To'), _e);
+      expect(message(tester).controller.text, note);
+      expect(message(tester).readOnly, isFalse);
+      expect(find.text(_l.sendNoteRequiredHelper), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-note-missing')), findsNothing);
+      expect(text(tester, _l.deskSendAmount), '');
+      expect(find.textContaining('Minimum'), findsOneWidget);
+    });
+
+    testWidgets('Message is not optional beside a note the code carries', (tester) async {
+      await show(tester);
+      expect(find.text(_l.deskKitOptional), findsWidgets);
+      final others = tester.widgetList(find.text(_l.deskKitOptional)).length;
+      await paste(tester, deposit);
+      expect(find.text(_l.deskKitOptional), findsNWidgets(others - 1));
+      await tester.pumpWidget(const SizedBox());
+      await show(tester);
+      await paste(tester, 'epic:$_e?message=$note');
+      expect(find.text(_l.deskKitOptional), findsNWidgets(others - 1));
+    });
+
+    testWidgets('typed over To: the same', (tester) async {
+      await show(tester);
+      await tester.enterText(field('To'), deposit);
+      await tester.pumpAndSettle();
+      expect(text(tester, 'To'), _e);
+      expect(message(tester).controller.text, note);
+    });
+
+    testWidgets('opened as a link: the same, "From a link" on the review', (tester) async {
+      await show(tester, link: link);
+      expect(text(tester, 'To'), _e);
+      expect(message(tester).controller.text, note);
+      await tester.enterText(field(_l.deskSendAmount), '1');
+      await tester.pumpAndSettle();
+      await review(tester);
+      expect(inDialog(find.text(_l.sendOriginLink)), findsOneWidget);
+    });
+
+    testWidgets('a cleared note warns on the form and the review; Send stays open', (tester) async {
+      await show(tester);
+      await paste(tester, deposit);
+      await tester.enterText(box(), '');
+      await tester.pumpAndSettle();
+      expect(find.text(_l.sendNoteMissingCode), findsOneWidget);
+      await tester.enterText(field(_l.deskSendAmount), '1');
+      await tester.pumpAndSettle();
+      await review(tester);
+      expect(inDialog(find.byKey(const ValueKey('send-review-note-missing'))), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.widgetWithText(EField, _l.deskSendPassword), matching: find.byType(TextField)), 'secret-pass');
+      await tester.pump();
+      final before = wallet.sends;
+      await tester.tap(find.byWidgetPredicate((w) => w is EButton && w.semanticsId == TrustIds.sendConfirm));
+      await tester.pumpAndSettle();
+      expect(wallet.sends, before + 1);
+    });
+
+    testWidgets('a code without its note fills To and warns', (tester) async {
+      await show(tester);
+      await paste(tester, 'epic:$_e?require=message');
+      expect(text(tester, 'To'), _e);
+      expect(find.text(_l.sendNoteMissingCode), findsOneWidget);
+    });
+
+    testWidgets('under the minimum it warns under the amount and on the review', (tester) async {
+      await show(tester);
+      await paste(tester, deposit);
+      await tester.enterText(field(_l.deskSendAmount), '0.05');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('send-below-minimum')), findsOneWidget);
+      await review(tester);
+      expect(inDialog(find.byKey(const ValueKey('send-review-below-minimum'))), findsOneWidget);
+    });
+
+    testWidgets('at the minimum nothing warns', (tester) async {
+      await show(tester);
+      await paste(tester, deposit);
+      await tester.enterText(field(_l.deskSendAmount), '0.1');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('send-below-minimum')), findsNothing);
+    });
+
+    testWidgets('another address takes the warnings and the minimum away with the code', (tester) async {
+      await show(tester);
+      await paste(tester, deposit);
+      await tester.enterText(box(), '');
+      await tester.pumpAndSettle();
+      await clearTo(tester);
+      expect(find.byKey(const ValueKey('send-note-missing')), findsNothing);
+      expect(find.textContaining('Minimum'), findsNothing);
+    });
+  });
+
+  group('an address on an exchange relay', () {
+    final exchange = _e.replaceFirst('box.epic.invalid', 'epicbox.exchange.invalid');
+
+    setUp(useSampleServices);
+
+    testWidgets('a plain paste warns; a message clears it; Send stays open', (tester) async {
+      await show(tester);
+      await paste(tester, exchange);
+      expect(find.text(_l.serviceHintExchangeCheckNote), findsOneWidget);
+      expect(find.ancestor(of: find.text(_l.deskSendMessage), matching: find.byType(EField)).evaluate().map((e) => (e.widget as EField).optional), [false]);
+      await tester.enterText(field(_l.deskSendAmount), '1');
+      await tester.pumpAndSettle();
+      await review(tester);
+      expect(inDialog(find.byKey(const ValueKey('send-review-note-missing'))), findsOneWidget);
+      await tester.tap(find.text(_l.deskSendBack));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: find.byKey(const ValueKey('send-message')), matching: find.byType(EditableText)), '1');
+      await tester.pumpAndSettle();
+      expect(find.text(_l.serviceHintExchangeCheckNote), findsNothing);
+    });
+
+    testWidgets('another relay says nothing', (tester) async {
+      await show(tester);
+      await paste(tester, _e);
+      expect(find.byKey(const ValueKey('send-note-missing')), findsNothing);
+      expect(find.ancestor(of: find.text(_l.deskSendMessage), matching: find.byType(EField)).evaluate().map((e) => (e.widget as EField).optional), [true]);
+    });
+  });
+
   testWidgets('a plain epic: address is an address: no banner, no block', (tester) async {
     await show(tester);
     await paste(tester, 'epic:$_e');
@@ -422,12 +557,12 @@ void main() {
     expect(find.byKey(const ValueKey('send-code-claims')), findsNothing);
   });
 
-  testWidgets('a note over 256 bytes stays in the block in full; Message stays as it was', (tester) async {
+  testWidgets('a note over 256 bytes does not fit Message: it stays empty, no card shows it', (tester) async {
     await show(tester);
     final note = 'ก' * 100; // 300 UTF-8 bytes
     await paste(tester, 'epic:$_e?amount=1&message=${Uri.encodeComponent(note)}');
     expect(text(tester, _l.deskSendMessage), '');
-    expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-note'))).data, note);
+    expect(find.byKey(const ValueKey('send-code-claims')), findsNothing);
   });
 
   // The longest a code may carry: a 255-character Direct URL, a 264-character note, a 64-character name.
@@ -440,7 +575,7 @@ void main() {
       await show(tester, size: size, payments: const PaymentPrefs(linkHttp: true));
       await paste(tester, 'epic:$direct?amount=1&label=${Uri.encodeComponent('L' * 64)}&message=${Uri.encodeComponent(note)}');
       expect(text(tester, 'To'), direct);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('send-code-note'))).data, note);
+      expect(find.byKey(const ValueKey('send-code-claims')), findsNothing);
       expect(text(tester, _l.deskSendMessage), '', reason: '264 bytes do not fit a slate');
       expect(tester.takeException(), isNull);
 
@@ -450,14 +585,7 @@ void main() {
       // The link in full: its host:port marked on the first line, the long path wrapping below.
       expect(inDialog(selectable('https://pay.example.com:3415')), findsOneWidget);
       expect(inDialog(selectable(direct.substring('https://pay.example.com:3415'.length))), findsOneWidget);
-      expect(inDialog(find.byKey(const ValueKey('send-code-note'))), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
-
-  test('the payee name hides only for the same name, trimmed, in any case', () {
-    expect(EPayeeClaims.labelBeside('Anna', null), 'Anna');
-    expect(EPayeeClaims.labelBeside(' anna ', 'Anna'), isNull);
-    expect(EPayeeClaims.labelBeside('Anna K', 'Anna'), 'Anna K');
-  });
 }

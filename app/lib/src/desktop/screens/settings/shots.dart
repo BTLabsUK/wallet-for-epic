@@ -11,6 +11,8 @@ import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, Po
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../trust_ids.dart' show TrustId;
+
 import '../../desk_l10n.dart';
 
 import '../../app/app_dialogs.dart';
@@ -29,6 +31,7 @@ import 'dialogs.dart';
 import '../onboarding/local_node_step.dart' show showLocalNodeSetupDialog;
 import 'local_node_dialogs.dart';
 import 'prefs.dart';
+import '../wallet/overview_screen.dart' show OverviewShot;
 import 'report_problem.dart';
 import 'settings_node.dart';
 import 'settings_phrase.dart';
@@ -41,6 +44,8 @@ import '../transfer/send_screen.dart' show SendArgs;
 import '../../../wallet_service.dart' show FakeWalletSession;
 import '../../../help/help_content.dart' show HelpAnchor, HelpId;
 import 'help_pairing.dart' show HelpAt;
+import 'node_fit_check.dart' show NodeFitDialog;
+import '../../data/node_fit_facts.dart';
 import 'settings_about.dart' show AboutShot;
 import 'settings_help.dart' show HelpShot;
 import 'settings_security.dart' show SecurityShot;
@@ -200,6 +205,17 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) => showLocalNode(c, mockLocalNode(LocalNodePhase.syncing, overall: 0.12), FallbackConsent.accepted),
     dialog: (ctx) => showFallbackPickerDialog(ctx, current: defaultFallbackNodeUrl),
   ),
+  // The local node's fit check: one shot per verdict, the hours and disk set for the shot; 900 high
+  // so the whole dialog shows (at 800 the second question is under the fold).
+  for (final (id, title, hours, metered, free) in [
+    ('22c-node-fit-good', 'Local node fit check: good fit', 6.0, false, 118),
+    ('22d-node-fit-wait', 'Local node fit check: a wait each time', 1.5, false, 118),
+    ('22e-node-fit-public', 'Local node fit check: a public node fits better', 0.1, false, 118),
+    ('22f-node-fit-metered', 'Local node fit check: metered connection', 6.0, true, 118),
+    ('22g-node-fit-no-space', 'Local node fit check: not enough free space', 6.0, false, 6),
+  ])
+    DeskShot(id: id, title: title, route: DeskRoute.settingsNode, dialog: (c) => _fitCheck(c, hours: hours, metered: metered, freeGb: free), height: 900),
+  DeskShot(id: '22h-node-fit-help', title: 'Help: the fit check topic and its button', route: DeskRoute.settingsHelp, arg: const HelpAt.topic(HelpId.nodeFit), height: 1000),
   DeskShot(id: '22-node-local-dialog', title: 'Local node: the dialog from Settings', route: DeskRoute.settingsNode, dialog: (c) => showLocalNodeSetupDialog(c)),
   DeskShot(id: '22b-node-local-dialog-ports', title: 'Local node: the dialog with Advanced open (the ports)', route: DeskRoute.settingsNode, dialog: (c) => showLocalNodeSetupDialog(c, portsOpen: true)),
   DeskShot(
@@ -337,7 +353,25 @@ final List<DeskShot> settingsShots = [
     route: DeskRoute.settingsAbout,
     prepare: (c, _) async => c.read(deskUpdateProvider.notifier).showShot(DeskUpdateState(DeskUpdatePhase.failed, reason: deskStrings.deskDataUpdStatus(503), checkedAt: DateTime.now())),
   ),
-  DeskShot(id: '29d-slot-update', title: 'Sidebar: Update available', route: DeskRoute.overview, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
+  // The update strip above the page and the sidebar's slot: alone, over a problem notice, and
+  // after the strip was closed for this version (the slot stays).
+  DeskShot(id: '29d-slot-update', title: 'Update available: the strip and the sidebar slot', route: DeskRoute.overview, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
+  DeskShot(
+    id: '29h-strip-update-stacked',
+    title: 'Update available over a node problem',
+    route: DeskRoute.overview,
+    arg: OverviewShot.nodeDown,
+    prepare: (c, _) async => _update(c, DeskUpdatePhase.available),
+  ),
+  DeskShot(
+    id: '29i-strip-update-hidden',
+    title: 'Update strip closed: only the sidebar slot',
+    route: DeskRoute.overview,
+    prepare: (c, _) async {
+      _update(c, DeskUpdatePhase.available);
+      c.read(settingsPrefsProvider.notifier).hideUpdateStrip(mockUpdateVersion);
+    },
+  ),
   DeskShot(
     id: '29e-dlg-update-ready',
     title: 'The update is ready: Restart now or Later',
@@ -408,10 +442,6 @@ final List<DeskShot> settingsShots = [
     route: DeskRoute.overview,
     prepare: (c, _) async => c.read(deskTourProvider.notifier).open(at: deskTourSteps.length - 2),
   ),
-  // Settings › Advanced › Experimental: Pairing and Invoices on, then off (the default), and
-  // what off leaves: Contacts without Pair, a pairing link that says where to turn it on.
-  const DeskShot(id: '43k-advanced-experimental', title: 'Settings › Advanced › Experimental, Pairing and Invoices on', route: DeskRoute.settingsAdvanced, height: 1450),
-  const DeskShot(id: '43l-advanced-experimental-off', title: 'Settings › Advanced › Experimental, both off', route: DeskRoute.settingsAdvanced, height: 1450),
   // Advanced mode (Settings › Advanced; the network mode is on Network & privacy) and what the
   // network modes do to the screens.
   const DeskShot(id: '43-advanced', title: 'Settings › Advanced, everything off', route: DeskRoute.settingsAdvanced),
@@ -481,6 +511,12 @@ final List<DeskShot> settingsShots = [
     prepare: (c, _) async => c.read(moreOptionsRevealProvider.notifier).open('pay-sending'),
   ),
   DeskShot(id: '45d-settings-shallow', title: 'Settings in the Shallow view: the nav', route: DeskRoute.settingsAccount, before: _level(WalletLevel.justSendReceive)),
+  // Network & privacy in the Shallow view (the servers, the modes), wide and narrow, and the
+  // Overview's mode mark in the two modes that stop payments.
+  DeskShot(id: '45h-privacy-shallow', title: 'Network & privacy in the Shallow view', route: DeskRoute.settingsPrivacy, height: 1100, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '45i-privacy-shallow-narrow', title: 'Network & privacy in the Shallow view, a narrow window', route: DeskRoute.settingsPrivacy, width: 1000, height: 1100, before: _level(WalletLevel.justSendReceive)),
+  DeskShot(id: '45j-overview-shallow-node-only', title: 'Overview in the Shallow view, Node only: the mark', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: (c, _) => _networkMode(c, NetworkMode.nodeOnly)),
+  DeskShot(id: '45k-overview-shallow-kill-switch', title: 'Overview in the Shallow view, Kill switch: the mark', route: DeskRoute.overview, before: _level(WalletLevel.justSendReceive), prepare: (c, _) => _networkMode(c, NetworkMode.killSwitch)),
   DeskShot(
     id: '45e-rescan-start-open',
     title: 'Recheck balance: the scan start open (month or height, with Recheck from a height on)',
@@ -507,11 +543,16 @@ final List<DeskShot> settingsShots = [
 ];
 
 /// A tap at the middle of the widget with [key] under [context], as a pointer would make it.
-void tapShotKey(BuildContext context, Key key) {
+void tapShotKey(BuildContext context, Key key) => _tapShot(context, (w) => w.key == key);
+
+/// The same for the control marked [TrustId] [id] (a segment of an [ESegmented], a button).
+void tapShotTrustId(BuildContext context, String id) => _tapShot(context, (w) => w is TrustId && w.id == id);
+
+void _tapShot(BuildContext context, bool Function(Widget) match) {
   Element? found;
   void visit(Element e) {
     if (found != null) return;
-    if (e.widget.key == key) {
+    if (match(e.widget)) {
       found = e;
       return;
     }
@@ -586,8 +627,36 @@ final List<ImportConflict> _conflicts = [
   ImportConflict(key: 's:e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', field: ManualField.label, mine: 'Rent, October', theirs: 'Tom, rent', timeUnix: DateTime(2026, 10, 19, 8, 30).millisecondsSinceEpoch ~/ 1000, amount: BigInt.from(-4000000000)),
 ];
 
-/// Shots taken with Pairing and Invoices on (Settings › Advanced › Experimental); every other
-/// shot runs as a new install, with both off. The invoice shots are all in the invoice shots (invoices/shots.dart).
-const deskExperimentalShots = {
-  '43k-advanced-experimental',
-};
+/// The fit check with [hours] a day open lately, Windows' [metered] answer and [freeGb] free.
+Future<void> _fitCheck(BuildContext context, {required double hours, required bool metered, required int freeGb}) => showEDialog<bool>(
+  context,
+  builder: (_) => ProviderScope(
+    overrides: [nodeFitFactsProvider.overrideWithValue(_ShotFit(hours, metered)), deskNodeProvider.overrideWithValue(_ShotDisk(freeGb))],
+    child: const NodeFitDialog(),
+  ),
+);
+
+class _ShotFit extends NodeFitFacts {
+  const _ShotFit(this.hours, this.meter) : super(null);
+
+  final double hours;
+  final bool meter;
+
+  @override
+  Future<double?> hoursPerDay({DateTime? now}) async => hours;
+
+  @override
+  Future<bool?> metered() async => meter;
+}
+
+class _ShotDisk extends MockDeskNode {
+  _ShotDisk(this.freeGb);
+
+  final int freeGb;
+
+  @override
+  Future<LocalNodeFacts> facts() async {
+    final f = await super.facts();
+    return LocalNodeFacts(chainBytes: f.chainBytes, chainBytesMeasured: f.chainBytesMeasured, freeBytes: freeGb * 1000 * 1000 * 1000, minFreeBytes: f.minFreeBytes, firewallPrompt: f.firewallPrompt);
+  }
+}

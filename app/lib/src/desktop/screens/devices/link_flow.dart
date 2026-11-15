@@ -16,14 +16,18 @@ import '../../../devices/device_link_code.dart';
 import '../../../devices/device_model.dart' show LinkedDevice;
 import '../../../devices/device_service.dart';
 import '../../../devices/invite_links_api.dart';
+import '../../../trust_ids.dart';
 import '../../../ui/pairing/pairing_parts.dart' show WordTileSize, WordTiles;
 import '../../data/devices_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../scan/desk_scan.dart';
+import '../scan/desk_scan_text.dart';
 
 const Key deskLinkCodeKey = ValueKey('desk-link-code');
 const Key deskLinkCopyKey = ValueKey('desk-link-copy');
 const Key deskLinkPasteFieldKey = ValueKey('desk-link-paste-field');
+const Key deskLinkScanKey = ValueKey('desk-link-scan');
 const Key deskLinkGoKey = ValueKey('desk-link-go');
 const Key deskLinkCancelKey = ValueKey('desk-link-cancel');
 const Key deskLinkRetryKey = ValueKey('desk-link-retry');
@@ -172,6 +176,16 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
     });
   }
 
+  Future<void> _scanIn() async {
+    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrHint);
+    final text = r?.scanText;
+    if (text == null || text.isEmpty || !mounted) return;
+    setState(() {
+      _text.text = text;
+      _error = null;
+    });
+  }
+
   void _close() => Navigator.of(context).pop();
 
   /// "Linked" closes by itself after [linkDoneShown].
@@ -241,7 +255,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
                 onChanged: (t) => unawaited(_switch(t)),
                 segments: [
                   ESegment(_Tab.show, l.linkShow),
-                  ESegment(_Tab.paste, l.linkPaste),
+                  ESegment(_Tab.paste, l.linkPaste, semanticsId: TrustIds.linkTabPaste),
                 ],
               ),
             ),
@@ -287,7 +301,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
           children: [
             Icon(EIcons.okCircle, size: Ctl.icon, color: c.ok),
             SizedBox(width: Sp.x3),
-            Expanded(child: Text(l.linkDone(name), style: ts.strong)),
+            Expanded(child: TrustId(TrustIds.linkDone, child: Text(l.linkDone(name), style: ts.strong))),
           ],
         );
       case LinkPhase.failed:
@@ -319,7 +333,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(child: Semantics(label: l.linkPasteLabel, image: true, child: EQr(code, size: 200.u))),
+        Center(child: Semantics(label: l.linkPasteLabel, image: true, child: EQr(code, size: 200.u, epic1: true))),
         SizedBox(height: Sp.x4),
         Container(
           padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
@@ -330,7 +344,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
                 child: EMiddleEllipsis(code, key: deskLinkCodeKey, style: ts.mono(size: Fs.xs)),
               ),
               SizedBox(width: Sp.x2),
-              ECopyButton(key: deskLinkCopyKey, text: code, label: l.linkCopy, withLabel: true),
+              ECopyButton(key: deskLinkCopyKey, semanticsId: TrustIds.linkCopy, text: code, label: l.linkCopy, withLabel: true),
             ],
           ),
         ),
@@ -359,6 +373,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
           error: _error,
           child: EInput(
             key: deskLinkPasteFieldKey,
+            semanticsId: TrustIds.linkField,
             controller: _text,
             mono: true,
             invalid: _error != null,
@@ -366,9 +381,16 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
             semanticLabel: l.linkPasteLabel,
             onChanged: (_) => setState(() => _error = null),
             onSubmitted: (_) => _answer(),
-            trailing: EIconButton(icon: EIcons.paste, label: l.commonPaste, onPressed: _pasteFromClipboard),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EIconButton(icon: EIcons.paste, label: l.commonPaste, onPressed: _pasteFromClipboard),
+                DeskScanButton(key: deskLinkScanKey, onScan: _scanIn, size: EBtnSize.inline),
+              ],
+            ),
           ),
         ),
+        const DeskNoCameraLine(),
       ],
     );
   }
@@ -384,7 +406,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
       // Two devices at most: a refused link offers to replace the one linked.
       final linked = failure == LinkFailure.tooMany ? _service?.book.linked : null;
       return [
-        EButton(label: l.commonClose, size: EBtnSize.sm, onPressed: _close),
+        EButton(semanticsId: TrustIds.linkClose, label: l.commonClose, size: EBtnSize.sm, onPressed: _close),
         if (linked != null)
           EButton.primary(key: deskLinkReplaceKey, label: l.linkReplaceTitle(linked.name), size: EBtnSize.sm, onPressed: () => unawaited(_replace(linked)))
         else if (link.role == LinkRole.scans)
@@ -402,9 +424,9 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
       ];
     }
     return [
-      EButton(key: deskLinkCancelKey, label: l.commonCancel, size: EBtnSize.sm, onPressed: _close),
+      EButton(key: deskLinkCancelKey, semanticsId: TrustIds.linkCancel, label: l.commonCancel, size: EBtnSize.sm, onPressed: _close),
       if (link == null && (_tab == _Tab.paste || _confirming))
-        EButton.primary(key: deskLinkGoKey, label: l.linkGo, size: EBtnSize.sm, busy: _busy, onPressed: _answer),
+        EButton.primary(key: deskLinkGoKey, semanticsId: TrustIds.linkGo, label: l.linkGo, size: EBtnSize.sm, busy: _busy, onPressed: _answer),
     ];
   }
 }

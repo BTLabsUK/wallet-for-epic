@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../app_info.dart';
+import '../../contact_check.dart';
+import '../../epicbox_mux.dart' show MuxLive, muxRelaysOf;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -8,24 +10,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../pairing_text.dart' show InviteSource;
 import '../../settings.dart' show clockProvider;
+import '../../settings_file/host_settings.dart' show appConfig;
 import '../../stale_open.dart';
 import '../../trust_ids.dart';
 import '../desk_l10n.dart';
-import '../data/desk_node.dart' show nodeHost;
 import '../data/desk_update.dart' show deskAppVersion, deskUpdateAutoProvider, deskUpdateProvider;
 import '../../ui/notices.dart' show NoticeLevel;
-import '../../ui/pairing/pairing_notices.dart' show pairingEventOnScreen, pairingNoticeOf;
-import '../../models.dart' show PairingCollectTrigger, PairingEventKind;
+import '../../notice_digest.dart' show DigestPlace, HeldNotice, NoticeDigest, raiseNotice;
+import '../../notice_digest_text.dart';
+import '../../ui/pairing/pairing_notices.dart' show heldKindOf, pairingEventOnScreen, pairingNoticeOf;
+import '../../models.dart' show PairingCollectTrigger, PairingEventKind, PairingRecord;
 import '../data/devices_state.dart' show deskDeviceServiceProvider;
 import '../data/name_service_state.dart' show deskNameServiceProvider;
-import '../../name_service/name_service_model.dart' show NameServiceEntry;
 import '../../name_service/name_service_service.dart' show NameServiceSyncTrigger;
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
-import '../data/pairing_state.dart' show deskContactKeysOf, deskPairingCall, deskInvoicesShownProvider, deskKeysBackProvider, deskPairRequestsProvider, deskPairingApiProvider, deskPairingEventsProvider, deskPairsProvider;
+import '../../trust/profile_watch.dart';
+import '../data/pairing_state.dart' show deskPairingsProvider, deskPairingName, deskContactKeysOf, deskPairingCall, deskInvoicesShownProvider, deskKeysBackProvider, deskPairRequestsProvider, deskNoticeDigestsProvider, deskPairingApiProvider, deskPairingEventsProvider, deskPairsProvider, deskContactsInFlightProvider;
 import '../data/invoice_state.dart' show InvoiceNotice, InvoiceNoticeKind, deskInvoiceBadgeProvider, deskInvoiceNoticesProvider;
 import '../screens/invoices/proto_panel.dart' show ProtoButton;
 import '../screens/pairing/pair_screens.dart' show deskOpenPairingText, showDeskCheckWords, showDeskPairRequests;
+import '../screens/pairing/relay_move_dialog.dart' show deskAskRelayMove;
+import '../../relay_moves.dart' show relayMoveToAsk;
 import '../../ui/invite_link_gate.dart';
 import '../../scan/incoming_link.dart' show incomingLinkProvider, linkBusyProvider;
 import '../../scan/scan_checks.dart' show CodeOrigin;
@@ -36,6 +43,7 @@ import '../../models.dart' show PairingEvent, epicboxKey;
 import '../data/desk_errors.dart' show deskErrorText;
 import '../../levels/wallet_level.dart' show WalletLevel;
 import '../data/desk_levels.dart';
+import '../data/node_fit_facts.dart' show NodeFitFacts, nodeFitFactsProvider;
 import '../screens/settings/history_conflicts.dart' show showHistoryConflicts;
 import '../screens/settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../screens/settings/settings_frame.dart' show SettingsColumn, settingsTakeover;
@@ -49,6 +57,7 @@ import 'screens.dart';
 import 'close_guard.dart';
 import 'last_session_offer.dart';
 import 'now_slot.dart';
+import 'update_strip.dart' show DeskUpdateStrip;
 import 'old_app_offer.dart';
 import 'title_bar.dart' show showDeskShortcuts;
 import 'tour.dart';
@@ -97,11 +106,18 @@ class _DeskShellState extends ConsumerState<DeskShell> {
   /// Overview was left before the tour opened by itself.
   bool _tourMissed = false;
   Timer? _ownAsk;
+  Timer? _behindAsk;
 
   /// The foreground tick of RFC 8.4: the mailboxes of contacts with something pending.
-  Timer? _collectTimer;
+  ContactCheck? _contactCheck;
+
+  /// Push sessions to the relays (`epicbox_mux.dart`): while they are live the check rests.
+  late final MuxLive _mux = MuxLive(relays: () => muxRelaysOf(ref.read(deskPairingsProvider).value ?? const []));
 
   Timer? _linkRetry;
+
+  /// Adds the open time to the local count the node's fit check reads (this computer only).
+  Timer? _openCount;
 
   /// A payment link or code a browser opened (`epiccash://pay/1/…`): Send opens with it, read as
   /// a paste from a link. Over a dialog or the tour it waits, so nothing in progress is closed.
@@ -118,18 +134,23 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(code: link.text, codeOrigin: CodeOrigin.link));
   }
 
-  void _collect(PairingCollectTrigger trigger) {
+  /// What a collect reads besides the contacts. The listings are drained where the contacts'
+  /// mailboxes are read, never in the background.
+  Future<void> _sync(PairingCollectTrigger trigger) async {
+    final t = switch (trigger) {
+      PairingCollectTrigger.open => NameServiceSyncTrigger.open,
+      _ => NameServiceSyncTrigger.tick,
+    };
+    await ref.read(deskNameServiceProvider)?.sync(t);
+  }
+
+  /// The check of every contact, for an open or a resume.
+  Future<void> _open() async {
+    final check = _contactCheck;
+    if (check != null) return check.checkAll(PairingCollectTrigger.open);
     final api = ref.read(deskPairingApiProvider);
-    if (api.supported) api.collect(trigger: trigger).ignore();
-    // The listings are drained where the contacts' mailboxes are read, never in the background.
-    final dirs = ref.read(deskNameServiceProvider);
-    if (dirs != null) {
-      final t = switch (trigger) {
-        PairingCollectTrigger.open => NameServiceSyncTrigger.open,
-        _ => NameServiceSyncTrigger.tick,
-      };
-      unawaited(dirs.sync(t));
-    }
+    if (api.supported) await api.collect(trigger: PairingCollectTrigger.open);
+    await _sync(PairingCollectTrigger.open);
   }
 
   /// An incoming pair invite (a tapped link, a scheme open): the confirm dialog, never a
@@ -141,7 +162,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       showEToast(context, context.l10n.scanPairingUnavailable, tone: ETone.warn);
       return;
     }
-    await deskOpenPairingText(context, ref, link.invite);
+    await deskOpenPairingText(context, ref, link.invite, source: InviteSource.opened);
   }
 
   /// A request to pair: the list reads it again (and dismisses a stranger's once the address
@@ -181,10 +202,13 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     _ownAsk = Timer.periodic(ownAskBackEvery, (_) {
       if (mounted) unawaited(ref.read(deskFailoverWatchProvider.notifier).askOwn());
     });
+    _behindAsk = Timer.periodic(behindAskEvery, (_) {
+      if (mounted) unawaited(ref.read(deskFailoverWatchProvider.notifier).askBehind());
+    });
     HardwareKeyboard.instance.addHandler(_onKey);
     // The shell shows once the wallet is unlocked: every mailbox, then the tick.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _collect(PairingCollectTrigger.open);
+      if (mounted) _open().ignore();
       // A link that came before the unlock.
       if (mounted) _openLink();
       // After unlock, once: the last session froze or crashed, its log can be sent.
@@ -199,31 +223,69 @@ class _DeskShellState extends ConsumerState<DeskShell> {
         unawaited(deskPairingCall(ref, (api) => api.checkContacts()).then<void>((_) {}, onError: (Object _) {}));
       }
     });
-    _collectTimer = Timer.periodic(const Duration(seconds: 45), (_) => _collect(PairingCollectTrigger.foreground));
+    final boosts = ref.read(deskApiProvider).boosts;
+    if (boosts != null) {
+      _contactCheck = ContactCheck(
+        boosts: boosts,
+        collect: (trigger, {only}) async {
+          final api = ref.read(deskPairingApiProvider);
+          return api.supported ? collectCounting(api, trigger, only: only) : 0;
+        },
+        sync: _sync,
+        inFlight: () => ref.read(deskContactsInFlightProvider),
+        idleChecks: appConfig.contactsIdleChecks,
+        inFlightEvery: appConfig.contactsInFlightCheck,
+        // Locked: the tick reads nothing. The node down: the check of every contact waits, pairing
+        // does not need the node.
+        paused: () => ref.read(deskProvider).account == null,
+        idlePaused: () => ref.read(deskProvider).status?.nodeHealth == ServiceHealth.down,
+        live: () => _mux.live,
+      );
+      _mux
+        ..check = _contactCheck
+        ..bind(ref.read(deskApiProvider).mux);
+      _contactCheck!.start();
+    }
+    _openCount = Timer.periodic(NodeFitFacts.tick, (_) {
+      if (mounted) unawaited(ref.read(nodeFitFactsProvider).addOpen(NodeFitFacts.tick).catchError((Object _) {}));
+    });
     _maybeTour();
-    // A hello that comes after the words step: the contact takes no payments, said once.
-    ref.listenManual(deskNameServiceProvider, (_, next) {
-      _lateSub?.cancel();
-      _lateSub = next?.lateNoPayments.listen((e) {
-        if (mounted) showEToast(context, context.l10n.contactNoPaymentsNamed(e.label), tone: ETone.info);
-      });
+    // A paired contact that starts or stops taking payments, said once a day per direction.
+    ref.listenManual(deskPairingsProvider, (_, next) {
+      final records = next.value;
+      if (records == null || !mounted) return;
+      _mux
+        ..bind(ref.read(deskApiProvider).mux)
+        ..relaysChanged();
+      for (final c in _profiles.update(records)) {
+        final l = context.l10n;
+        final name = deskPairingName(c.record, ref.read(deskProvider).contacts, l: l);
+        showEToast(context, c.takesPayments ? l.contactTakesPaymentsAgain(name) : l.contactNoPaymentsNamed(name), tone: ETone.info);
+      }
+      // A domain-backed contact's relay move not shown yet: asked once, as a dialog.
+      final move = relayMoveToAsk(records);
+      if (move != null) unawaited(_askMove(move));
     }, fireImmediately: true);
     // Update checks from the first unlock on, for the rest of the run (once).
     if (ref.read(deskUpdateAutoProvider)) ref.read(deskUpdateProvider.notifier).schedule();
     // The clipboard is never read here: a pairing link is pasted on the Pair page by a press.
     _focus = AppLifecycleListener(
       onResume: () {
+        // First, so no request below goes out on a node connection the system cut: kept-open ones
+        // are dropped, and a node still not answering is asked again at once.
+        ref.read(deskFailoverWatchProvider.notifier).resumed();
         // The window came back to the front: the other devices are read at once.
         unawaited(ref.read(deskDeviceServiceProvider)?.sync(DeviceSyncTrigger.resume));
         unawaited(ref.read(deskNameServiceProvider)?.sync(NameServiceSyncTrigger.resume));
-        // A node failover that waits longer each time tries again soon.
-        ref.read(deskFailoverWatchProvider.notifier).resumed();
+        // The contacts' mailboxes too, as the phone does on resume (the shell exists only
+        // unlocked; the collect itself stays off in Node only, Kill switch and with Epicbox off).
+        if (mounted) _open().ignore();
       },
     );
   }
 
   AppLifecycleListener? _focus;
-  StreamSubscription<NameServiceEntry>? _lateSub;
+  late final PeerProfileWatch _profiles = PeerProfileWatch(ref.read(clockProvider));
 
   /// The hidden Settings place last answered with a fallback toast (once per place).
   DeskLocation? _fellBack;
@@ -297,6 +359,21 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     }
   }
 
+  bool _askingMove = false;
+
+  Future<void> _askMove(PairingRecord p) async {
+    if (_askingMove) return;
+    _askingMove = true;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) await deskAskRelayMove(context, ref, p);
+    } on Object catch (e) {
+      if (mounted) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.warn);
+    } finally {
+      _askingMove = false;
+    }
+  }
+
   @override
   void didUpdateWidget(DeskShell oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -309,10 +386,12 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _tourTimer?.cancel();
     _ownAsk?.cancel();
+    _behindAsk?.cancel();
     _linkRetry?.cancel();
-    _collectTimer?.cancel();
+    _contactCheck?.stop();
+    _mux.dispose();
+    _openCount?.cancel();
     _focus?.dispose();
-    _lateSub?.cancel();
     _settingsFocus.dispose();
     super.dispose();
   }
@@ -349,9 +428,18 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     });
     // What the pairing engine found (RFC 10.4), as a toast; the screens that wait open the
     // words check themselves, Pending invites keeps the rest.
+    // Unlocked, or the node back: the check of every contact runs at once.
+    ref.listen(deskProvider.select((s) => (s.account == null, s.status?.nodeHealth)), (_, _) {
+      _mux.bind(ref.read(deskApiProvider).mux);
+      _contactCheck?.wake();
+    });
+    // Something is in flight with another contact: its check runs within the in-flight interval.
+    ref.listen(deskContactsInFlightProvider, (_, _) => _contactCheck?.inFlightChanged());
     ref.listen(deskPairingEventsProvider, (_, next) {
       final e = next.value;
       if (e == null) return;
+      // A pairing moved: the next check of every contact is the first wait away.
+      _contactCheck?.pairingEvent();
       // A mailbox payment's answer was finalized: Activity shows it posted.
       if (e.kind == PairingEventKind.paymentFinalized) unawaited(ref.read(deskProvider.notifier).refresh());
       // A request to pair from someone not in Contacts is dropped unseen.
@@ -363,31 +451,38 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       final check = (e.kind == PairingEventKind.replied || e.kind == PairingEventKind.confirmed) && id != null
           ? (label: context.l10n.noticeCheckWords, run: () => unawaited(showDeskCheckWords(context, ref, id)))
           : null;
-      showEToast(
-        context,
-        n.text,
-        tone: switch (n.level) {
-          NoticeLevel.success => ETone.ok,
-          NoticeLevel.info => ETone.info,
-          NoticeLevel.warning => ETone.warn,
-          NoticeLevel.error => ETone.risk,
-        },
-        action: check,
-      );
+      void toast() {
+        if (!mounted) return;
+        showEToast(
+          context,
+          n.text,
+          tone: switch (n.level) {
+            NoticeLevel.success => ETone.ok,
+            NoticeLevel.info => ETone.info,
+            NoticeLevel.warning => ETone.warn,
+            NoticeLevel.error => ETone.risk,
+          },
+          action: check,
+        );
+      }
+      final held = heldKindOf(e.kind);
+      if (held == null) return toast();
+      raiseNotice(ref.read(deskApiProvider).messageChecks?.notices, HeldNotice(held, slateId: e.slateId, named: true, show: toast));
+    });
+    // The result of a run with several notices. Reloading keeps the last value: a digest shows
+    // once.
+    ref.listen(deskNoticeDigestsProvider, (_, next) {
+      final digest = next.value;
+      if (digest != null && !next.isLoading && mounted) _digestToast(context, ref, digest);
     });
     // Linked devices: the service lives while the shell is up (it reads the channel every 5 s,
     // minimized too).
     ref.watch(deskDeviceServiceProvider);
-    // Node failover moved the wallet to another node for this session: said wherever the
-    // user is, never asked.
+    // Node failover keeps the wallet on a node that answers while the shell shows; the rail
+    // names the node in use, nothing else is said.
     ref.listen(deskFailoverWatchProvider, (_, _) {});
     // A contact whose keys came back docks the notice on its page, whenever that opens.
     ref.listen(deskKeysBackProvider, (_, _) {});
-    ref.listen(deskFailoverProvider, (before, now) {
-      if (now != null && now != before && mounted) {
-        showEToast(context, context.l10n.deskNodeFailoverSwitched(nodeHost(now.inUse)), tone: ETone.info);
-      }
-    });
     // The old wallet's history differs from details the user typed: the same per-field
     // "Details differ" choice as a history backup, Mine until they say otherwise.
     ref.listen(deskProvider.select((s) => s.oldHistory), (_, next) {
@@ -417,7 +512,17 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     final linked = shown.route == DeskRoute.send && shown.arg is SendArgs && (shown.arg as SendArgs).code != null;
     final page = KeyedSubtree(key: linked ? ValueKey<SendArgs>(shown.arg! as SendArgs) : ValueKey<DeskRoute>(shown.route), child: deskScreen(shown));
     // The page's text is selectable and copyable (selectable.dart); the sidebar is not.
-    final main = Material(color: c.bg, child: DeskSelectable(child: page));
+    // The light backdrop sits under the page and stays put while the page scrolls.
+    // The update strip (update_strip.dart) sits above the page in every frame and pushes it down.
+    final main = Material(
+      color: c.bg,
+      child: DeskBackdrop(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [const DeskUpdateStrip(), Expanded(child: DeskSelectable(child: page))],
+        ),
+      ),
+    );
     final tour = ref.watch(deskTourProvider.select((t) => t.open));
     final tourStart = ref.watch(deskTourProvider.select((t) => t.start));
     final Widget frame;
@@ -501,6 +606,33 @@ void _invoiceToast(BuildContext context, InvoiceNotice n) {
     InvoiceNoticeKind.requestOnDevice => (l.devicesForwardedInvoice(n.who), ETone.neutral),
   };
   showEToast(context, text, tone: tone);
+}
+
+/// A digest as one toast that counts the updates and unfolds into one line per kind, each a
+/// way to the place that lists what it counts. It outlives a change of screen.
+void _digestToast(BuildContext context, WidgetRef ref, NoticeDigest digest) {
+  final l = context.l10n;
+  (DeskRoute, Object?) routeOf(DigestPlace place) => switch (place) {
+    DigestPlace.invoices => (DeskRoute.invoices, InvoicesTab.pay),
+    DigestPlace.sentInvoices => (DeskRoute.invoices, InvoicesTab.issue),
+    DigestPlace.activity => (DeskRoute.activity, null),
+  };
+  showEToast(
+    context,
+    noticeDigestText(l, digest),
+    tone: ETone.info,
+    stay: true,
+    items: [
+      for (final item in noticeDigestItems(l, digest))
+        (
+          label: item.text,
+          run: () {
+            final (route, arg) = routeOf(item.place);
+            ref.read(deskNavProvider.notifier).go(route, arg);
+          },
+        ),
+    ],
+  );
 }
 
 /// Back: an open dialog or the tour holds it (Esc closes those); then the screen's inner step
@@ -596,6 +728,7 @@ final deskLockingProvider = NotifierProvider<DeskLocking, bool>(DeskLocking.new)
 /// Lock: back to the unlock screen, the wallet closed. [then] is Unlock's argument (an
 /// `UnlockPick` to have another wallet selected).
 Future<void> lockWallet(WidgetRef ref, {Object? then}) async {
+  if (deskNoLock) return;
   if (ref.read(deskLockingProvider)) return;
   ref.read(deskLockingProvider.notifier).set(true);
   // A payment under way is never ended by the lock: the lock waits for it.
@@ -632,9 +765,10 @@ class _Sidebar extends ConsumerWidget {
     return Semantics(
       container: true,
       label: l.deskShellMainNav,
-      child: Container(
+      child: TrustId(TrustIds.nav, child: Container(
         width: compact ? Ctl.rail : Ctl.sidebar,
-        decoration: BoxDecoration(color: c.s1, border: Border(right: BorderSide(color: c.line))),
+        // Light: the white column stands off the warm page with a visible divider.
+        decoration: BoxDecoration(color: c.s1, border: Border(right: BorderSide(color: c.tint.a == 0 ? c.line : c.lineStrong))),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -672,7 +806,7 @@ class _Sidebar extends ConsumerWidget {
                     TourTarget(
                       id: 'nav-settings',
                       child: ENavItem(
-                        semanticsId: TrustIds.shellNavSettings,
+                        semanticsId: TrustIds.navSettings,
                         icon: EIcons.settings,
                         label: l.deskShellNavSettings,
                         selected: section == DeskSection.settings,
@@ -689,7 +823,7 @@ class _Sidebar extends ConsumerWidget {
             NowSlot(compact: compact),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -721,24 +855,27 @@ class _PhoneTopBar extends ConsumerWidget {
               onPressed: () => ref.read(deskNavProvider.notifier).go(deskSettingsHome(ref)),
             ),
           ),
-          locking
-              ? SizedBox.square(dimension: Ctl.sm, child: Center(child: ESpinner(size: Ctl.iconSm)))
-              : EIconButton(icon: EIcons.lock, label: context.l10n.deskShellLockWallet(deskKeys('L')), onPressed: () => lockWallet(ref)),
+          if (deskNoLock)
+            const SizedBox.shrink()
+          else if (locking)
+            SizedBox.square(dimension: Ctl.sm, child: Center(child: ESpinner(size: Ctl.iconSm)))
+          else
+            EIconButton(icon: EIcons.lock, label: context.l10n.deskShellLockWallet(deskKeys('L')), onPressed: () => lockWallet(ref)),
         ],
       ),
     );
   }
 }
 
-/// Whether [route] is shown: the pairing places need Pairing, the invoice places Invoices
-/// (Settings › Advanced › Experimental), and the level may hide the page ([deskLevelHides]).
+/// Whether [route] is shown: the pairing places need Pairing, the invoice places a wallet that
+/// takes invoices, and the level may hide the page ([deskLevelHides]).
 bool deskRouteShown(WidgetRef ref, DeskRoute route) {
   if (route == DeskRoute.outputs) return outputsShown(ref);
+  if (route == DeskRoute.invoices || route == DeskRoute.invoiceReview) return invoicesShown(ref);
   if (deskLevelHides(ref.watch(deskLevelUiProvider), route)) return false;
   return switch (route) {
     DeskRoute.pair => ref.watch(deskPairsProvider),
-    DeskRoute.invoices || DeskRoute.invoiceIssue || DeskRoute.invoiceReview || DeskRoute.settingsInvoices =>
-      ref.watch(deskInvoicesShownProvider),
+    DeskRoute.invoiceIssue || DeskRoute.settingsInvoices => ref.watch(deskInvoicesShownProvider),
     _ => true,
   };
 }
@@ -752,8 +889,10 @@ bool outputsShown(WidgetRef ref) =>
     (ref.watch(deskLevelUiProvider).level == WalletLevel.everything && advancedHas(ref, AdvancedFeature.outputs)) ||
     (ref.watch(deskProvider).txs?.any((t) => t.notPosted) ?? false);
 
-/// Invoices on the rail: Deep end with Invoices on and a wallet that takes them.
-bool invoicesShown(WidgetRef ref) => ref.watch(deskLevelUiProvider).invoicesPage && ref.watch(deskInvoicesShownProvider);
+/// Invoices on the rail: Deep end with a wallet that takes them, or an invoice to answer at any
+/// view (never hide what is in use: a contact's Allow invoices brings them at every view).
+bool invoicesShown(WidgetRef ref) =>
+    ref.watch(deskInvoicesShownProvider) || (ref.watch(deskApiProvider).supportsInvoices && ref.watch(deskInvoiceBadgeProvider) > 0);
 
 class _PhoneNav extends ConsumerWidget {
   const _PhoneNav({required this.section});

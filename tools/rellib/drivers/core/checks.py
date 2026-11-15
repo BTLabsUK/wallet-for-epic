@@ -12,7 +12,6 @@ lane.py calls, in this order:
     public(digest)                  the digest without anything secret (it goes into a saved state)
 
 A check that cannot be read says so in its detail ("NOT read: ..."); it is never passed by saying nothing.
-The wording of the details follows windows/trust.py, which this replaces.
 """
 import datetime
 import decimal
@@ -45,6 +44,7 @@ FEE_MAX = D("0.01")  # what the doctor allows for each payment's fee (0.003-0.00
 CREATE_CHECKS = ["create_ok"]
 P_ADDR = os.environ.get("REL_P_ADDR") or "esa57kJmWkZyX8fSkKPW2Gu12ENhFF6MXfdsrsY4gqVK58ZwzB4d@epicbox.stackwallet.com"
 POLL_S = 20
+KICK_AFTER_S = 180         # a send to P unanswered this long: P's listener kicked (the service's kick)
 FUND_WAIT_S = 1800
 
 MIGRATION_CHECKS = ["store_encrypted", "app_files_kept", "lan_nodes_kept", "contact_note_kept"]
@@ -55,6 +55,8 @@ WANT_SETTINGS = {"theme": "Light", "label": "Trust " + datetime.datetime.now().s
 RECEIVE = ("receive_ok", "receive_after_update")
 SEND = ("send_ok", "send_after_update")
 TOR = "tor_payment_ok"  # the Tor lanes' after-update legs went over Tor: never required (warns only)
+# A send its receiver refused unanswered: LEPIC cancels it, the app says so
+DECLINED = facts.label("txStatusReceiverDeclined", "Declined by the receiver")
 
 num = wd.num
 fmt = wd.fmt
@@ -225,9 +227,13 @@ def _pay(lane, address, amount, tag, what, count_dir="incoming", fallback=None):
             raise HarnessFault("fund", "P send failed: %s" % out)
         fault = HarnessFault if tag == "previous" else ProductFault
         end = time.time() + 900
+        kick_at = time.time() + KICK_AFTER_S
         last, posted = None, False
         while not posted:
             while time.time() < end:
+                if time.time() >= kick_at:  # P's listener can drop its subscription after a reconnect, silently
+                    kick_at = time.time() + 2 * KICK_AFTER_S
+                    kick(lane, p, "send back")
                 d = _digest(lane, tag)
                 new = [t for t in _txs(d) if t["direction"] == count_dir][n0:]
                 state = [(t["state"], num(t["credited"])) for t in new]
@@ -303,7 +309,7 @@ def _funded_at(lane, tx, d):
 
 def fund_before(lane, address):
     """P pays the previous release's wallet FUND_IN and the data shows it spendable, on every lane: the
-    update must keep a balance and a history (as v1). REL_FUNDS only adds the candidate's legs. A lane
+    update must keep a balance and a history. REL_FUNDS only adds the candidate's legs. A lane
     seed's wallet below TOPUP_BELOW gets the top-up in the same payment."""
     lane.address = address
     d0 = _digest(lane, "previous")
@@ -521,11 +527,11 @@ def _ui_read(lane, s0, s1):
             used.append(when)
     st, wrong = ui.get("set"), None
     if st and (st["read"] != st["to"] or st["back"] != st["from"] or st["refused"]):
-        wrong = "confirmations set in the candidate's Settings › Payments did not keep: %d → %d read back %s, back to %d read back %s%s" % (
+        wrong = "confirmations set in the candidate's Settings › Transactions did not keep: %d → %d read back %s, back to %d read back %s%s" % (
             st["from"], st["to"], st["read"], st["from"], st["back"], "; the app said it was not saved" if st["refused"] else "")
     note = ""
     if used:
-        note = "; confirmations read on the app's Settings › Payments page %s the update (the encrypted store's value is not in the LEPIC CLI's reports)" % " and ".join(used)
+        note = "; confirmations read on the app's Settings › Transactions page %s the update (the encrypted store's value is not in the LEPIC CLI's reports)" % " and ".join(used)
     if st and not wrong:
         note += "; in the candidate set to %d and back to %d through the stepper, each read back on the page opened again" % (st["to"], st["from"])
     return note, wrong
@@ -779,7 +785,32 @@ def _send_extra(lane):
         a -= part
 
 
+def _shows(lane, words):
+    """Whether the recipe's screen holds [words] anywhere (the Send page's card, a row's status)."""
+    try:
+        return any(words in (n.name or "") for n in lane.ui.d.tree())
+    except Exception:  # noqa: BLE001  the reason is a detail: the check's result stands without it
+        return False
+
+
+def kick(lane, p, what):
+    """The service's kick: P's listener started again when it has been silent KICK_AFTER_S (at most once
+    per 5 min). -> whether it was; False from a service without the op."""
+    try:
+        r = p.kick(what)
+    except Exception as e:  # noqa: BLE001 — an older service: no kick, the wait goes on
+        r = {"ok": False, "note": str(e)}
+    lane.log("%s: P's listener kicked: %s" % (what, r))
+    return bool(r.get("restarted"))
+
+
 def _send_to_p(lane, d0, amount=None, fallback=None):
+    ok, why = _send_it(lane, d0, amount, fallback)
+    lane.returned.append(ok)  # on the lane, not a wrapper round this: tools/rel continue reloads this module
+    return ok, why
+
+
+def _send_it(lane, d0, amount, fallback):
     """[amount] (EPIC, a Decimal) to P through the recipe's Send page, or everything (Max) when None; True
     when the data shows the payment posted and confirmed (and of that amount). [fallback](why) is called
     once at the first miss (see _again): a Send that did not go is tried again, a payment waited for."""
@@ -804,9 +835,13 @@ def _send_to_p(lane, d0, amount=None, fallback=None):
             lane.send_pending = None
             return False, "the Send did not go through: %s" % why
         end = time.time() + 900
+        kick_at = time.time() + KICK_AFTER_S
         last, posted = None, False
         while not posted:
             while time.time() < end:
+                if time.time() >= kick_at:  # P's listener can drop its subscription after a reconnect, silently
+                    kick_at = time.time() + 2 * KICK_AFTER_S
+                    kick(lane, p, "send back")
                 out = [t for t in _txs(_digest(lane, "candidate")) if t["direction"] == "outgoing"][n0:]
                 state = [(t["state"], num(t["debited"]), num(t["fee"] or 0)) for t in out]
                 if state != last:
@@ -815,6 +850,11 @@ def _send_to_p(lane, d0, amount=None, fallback=None):
                 if out and out[-1]["state"] in ("posted", "confirmed"):
                     posted = True  # P answered: the confirmation is waited for below
                     break
+                if out and re.search(r"cancel", out[-1]["state"] or "", re.I):
+                    # over: no wait, in the clear or not, posts a cancelled send
+                    lane.send_pending = None
+                    return False, "cancelled before it was posted, %s (wallet records %s)" % (
+                        "the app says %s" % DECLINED if _shows(lane, DECLINED) else "the app gives no reason", last)
                 time.sleep(POLL_S)
             if not posted:
                 if fallback is None:

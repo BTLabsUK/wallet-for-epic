@@ -2,6 +2,8 @@
 // Name service pairing on the fakes: the hello and the Check the code step, Join and Leave, the
 // name service's unlisted, and the payload routing between the devices and the name service services.
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -9,7 +11,6 @@ import 'package:epic_wallet/src/name_service/name_service.dart';
 import 'package:epic_wallet/src/name_service/phone_name_service.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
-import 'package:epic_wallet/src/pairing_providers.dart' show invoicesOnProvider;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -70,10 +71,11 @@ class _Rig {
       store: NameServiceStore(store, chain: Chain.mainnet, walletId: 'w1'),
       clock: clock.call,
       wait: wait,
-      poll: const Duration(seconds: 1),
+      onDrained: drained.add,
     );
   }
 
+  final drained = <PaymentsDrainReport>[];
   final session = FakeWalletSession();
   final store = MemorySecretStore();
   final clock = _Now();
@@ -119,6 +121,18 @@ void main() {
       expect(await rig.api.payloads(), isEmpty, reason: 'acknowledged once stored');
     });
 
+    test('the wait ends at its deadline when no read runs after it', () async {
+      final rig = _Rig(wait: const Duration(seconds: 2));
+      await rig.service.load();
+      final r = rig.paired();
+      expect(await rig.service.beginHello(r.id), HelloStep.waiting);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      rig.clock.now = rig.clock.now.add(const Duration(seconds: 3));
+      expect(rig.service.stepOf(r.id), HelloStep.waiting);
+      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      expect(rig.service.stepOf(r.id), HelloStep.words);
+    });
+
     test('a hello bound to other words is dropped: the words step follows the wait', () async {
       final rig = _Rig(wait: const Duration(seconds: 3));
       await rig.service.load();
@@ -129,7 +143,7 @@ void main() {
       expect(rig.service.book.byPairing(r.id), isNull);
       expect(await rig.api.payloads(), isEmpty, reason: 'acknowledged and dropped');
       rig.clock.now = rig.clock.now.add(const Duration(seconds: 4));
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await rig.service.sync(NameServiceSyncTrigger.tick);
       expect(rig.service.stepOf(r.id), HelloStep.words);
     });
 
@@ -169,69 +183,60 @@ void main() {
   group('contacts that take no payments', () {
     const address = 'esYeBkJwAuhPNdWBVhu6tk3nvgBfAi3FPfvkAefqGJtV5JFYGfJZ@epicbox.example.com';
 
-    test('the hello flag is stored; lookups answer by pairing and by address', () async {
+    test('the card profile refuses by pairing and by address; a hello changes nothing', () async {
       final rig = _Rig();
       await rig.service.load();
-      final r = rig.api.seedPaired(name: 'Shop', state: PairingState.paired, peerFeatures: _nameServiceBits, paymentsAddress: address);
       rig.api.clock = rig.clock.call;
-      rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, flags: nsHelloNoPayments);
-      await rig.service.beginHello(r.id);
-      await rig.service.readPayloads();
-      expect(rig.service.book.byPairing(r.id)?.noPayments, isTrue);
-      expect(rig.service.refusesPayments(pairingId: r.id), isTrue);
-      expect(rig.service.refusesPayments(address: address), isTrue);
-      expect(rig.service.refusesPayments(address: address.replaceFirst('epicbox.example.com', 'other.example.org')), isTrue,
-          reason: 'the key part matches, as the contact screens do');
-      expect(rig.service.refusesPayments(pairingId: 'nobody', address: 'esOther@epicbox.example.com'), isFalse);
-      expect(rig.service.refusesPayments(), isFalse);
-      // Kept in the app's own file and read back.
-      final again = NameService(
-        host: SessionNameServiceHost(rig.session, net: netMainnet, verifier: rig.verifier.call, online: () => true),
-        store: NameServiceStore(rig.store, chain: Chain.mainnet, walletId: 'w1'),
+      final r = rig.api.seedPaired(
+        name: 'Shop',
+        state: PairingState.paired,
+        peerFeatures: _nameServiceBits,
+        peerProfile: profileNoPayments,
+        paymentsAddress: address,
       );
-      await again.load();
-      expect(again.refusesPayments(address: address), isTrue);
-    });
-
-    test('a hello without the flag takes payments; an old file without it reads as false', () async {
-      final rig = _Rig();
-      await rig.service.load();
-      final r = rig.paired();
+      final other = rig.api.seedPaired(name: 'Anna', paymentsAddress: 'esOther@epicbox.example.com', peerProfile: profileAutomated);
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey);
       await rig.service.beginHello(r.id);
       await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isFalse);
-      final old = NameServiceEntry.fromJson({'dkey': _serviceKeyHex, 'pairing': 'p', 'handle': '00'});
-      expect(old?.noPayments, isFalse);
+      final refusals = PairingRefusals(await rig.api.pairings());
+      expect(refusals.refusesPayments(pairingId: r.id), isTrue);
+      expect(refusals.refusedName(pairingId: r.id), 'Shop');
+      expect(refusals.refusesPayments(address: address), isTrue);
+      expect(refusals.refusesPayments(address: address.replaceFirst('epicbox.example.com', 'other.example.org')), isTrue,
+          reason: 'the key part matches, as the contact screens do');
+      expect(refusals.refusesPayments(pairingId: other.id, address: 'esOther@epicbox.example.com'), isFalse);
+      expect(refusals.refusesPayments(), isFalse);
     });
 
-    test('a later valid hello updates the flag', () async {
+    test('a book saved with the old noPayments value still loads, and the value is ignored', () async {
       final rig = _Rig();
-      final r = await rig.verified();
-      expect(rig.service.refusesPayments(pairingId: r.id), isFalse);
-      rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, flags: nsHelloNoPayments, issued: 2);
-      await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isTrue);
-      rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, issued: 3);
-      await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isFalse);
+      final old = {
+        'v': 1,
+        'entries': [
+          {'dkey': _serviceKeyHex, 'pairing': 'p1', 'handle': '00', 'label': 'Shop', 'pinned': true, 'noPayments': true, 'payAs': '@alice_test'},
+        ],
+      };
+      await rig.store.write(NameServiceStore.keyFor(Chain.mainnet, 'w1'), jsonEncode(old));
+      await rig.service.load();
+      final e = rig.service.book.byPairing('p1');
+      expect(e?.pinned, isTrue);
+      expect(e?.payAs, '@alice_test');
+      expect(e!.toJson().containsKey('noPayments'), isFalse);
     });
 
     test('a replayed older hello, or one with the same issued, changes nothing', () async {
       final rig = _Rig();
       final r = await rig.verified();
-      rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, flags: nsHelloNoPayments, label: '@alice_test', issued: 5);
+      rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, label: '@alice_test', issued: 5);
       await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isTrue);
-      // The older hello (issued 1 from verified(), then 4) does not revert the flag or the name.
+      expect(rig.service.book.byPairing(r.id)?.payAs, '@alice_test');
+      // The older hello (issued 1 from verified(), then 4) does not revert the name.
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, issued: 4);
       await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isTrue);
       expect(rig.service.book.byPairing(r.id)?.payAs, '@alice_test');
       // The same issued with other content is ignored too.
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, label: '@bob', issued: 5);
       await rig.service.readPayloads();
-      expect(rig.service.refusesPayments(pairingId: r.id), isTrue);
       expect(rig.service.book.byPairing(r.id)?.payAs, '@alice_test');
       expect(rig.service.book.byPairing(r.id)?.issued, BigInt.from(5));
     });
@@ -335,6 +340,55 @@ void main() {
       await rig.service.sync(NameServiceSyncTrigger.tick);
       expect(rig.session.fakeListing.drains.map((d) => d.$2).toSet(), {1});
     });
+
+    /// Seventeen retired generations and the joined one: 18 live listings of one service.
+    Future<_Rig> eighteenListings() async {
+      final rig = _Rig();
+      await rig.verified();
+      for (var i = 0; i < 17; i++) {
+        await rig.service.join(_serviceKeyHex);
+        await rig.service.leave(_serviceKeyHex);
+      }
+      await rig.service.join(_serviceKeyHex);
+      rig.session.fakeListing.drains.clear();
+      rig.session.fakeListing.batches.clear();
+      return rig;
+    }
+
+    test('the drains go in batches of at most 16 listings, in order, one report each', () async {
+      final rig = await eighteenListings();
+      final keys = rig.session.fakeListing;
+      keys.reports[(_serviceKeyHex, 3)] = const PaymentsDrainReport(received: 2);
+      keys.reports[(_serviceKeyHex, 16)] = const PaymentsDrainReport(finalized: 1, bounced: 1);
+      await rig.service.sync(NameServiceSyncTrigger.tick);
+      expect(keys.batches.map((b) => b.length), [16, 2]);
+      expect([for (final b in keys.batches) for (final l in b) l.$2], [17, for (var g = 0; g < 17; g++) g]);
+      // The joined generation comes first, then the retired ones as the book lists them.
+      // A report with something in it reaches the host, in the order of the listings.
+      expect(rig.drained.map((r) => (r.received, r.finalized, r.bounced)), [(2, 0, 0), (0, 1, 1)]);
+    });
+
+    test('a failed listing is logged; the others of its batch still report', () async {
+      final rig = await eighteenListings();
+      final keys = rig.session.fakeListing;
+      keys.failures[(_serviceKeyHex, 3)] = const WalletError(kind: WalletErrorKind.transportFailed, message: 'cut off');
+      keys.reports[(_serviceKeyHex, 4)] = const PaymentsDrainReport(received: 1);
+      keys.reports[(_serviceKeyHex, 16)] = const PaymentsDrainReport(finalized: 1);
+      await rig.service.sync(NameServiceSyncTrigger.tick);
+      expect(keys.batches.map((b) => b.length), [16, 2], reason: 'one call for each batch, none repeated');
+      expect(rig.drained.map((r) => (r.received, r.finalized)), [(1, 0), (0, 1)]);
+    });
+
+    test('a batch that failed as a whole is logged and left for the next drain: the next batch goes on, nothing is retried', () async {
+      final rig = await eighteenListings();
+      final keys = rig.session.fakeListing;
+      keys.drainFailure = StateError('relay down');
+      keys.reports[(_serviceKeyHex, 16)] = const PaymentsDrainReport(received: 1);
+      await rig.service.sync(NameServiceSyncTrigger.tick);
+      expect(keys.batches.map((b) => b.length), [16, 2], reason: 'one call for each batch, none repeated');
+      expect(keys.drains.map((d) => d.$2), [15, 16], reason: 'only the second batch went through');
+      expect(rig.drained.single.received, 1);
+    });
   });
 
   group('payload routing', () {
@@ -385,7 +439,6 @@ void main() {
           overrides: [
             walletServiceProvider.overrideWithValue(FakeWalletService(session: rig.session)),
             secretStoreProvider.overrideWithValue(rig.store),
-            invoicesOnProvider.overrideWithValue(true),
             updatePlatformProvider.overrideWithValue(null),
             priceSourceProvider.overrideWithValue(_NoPrice()),
             qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
@@ -414,7 +467,8 @@ void main() {
       expect(find.text(_l.nsWaitingFor('Anna')), findsOneWidget);
       expect(find.byKey(nsWaitCancelKey), findsOneWidget);
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey);
-      await tester.pump(const Duration(seconds: 1));
+      unawaited(rig.service.sync(NameServiceSyncTrigger.tick));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text(_l.nsCodeLead('Anna')), findsOneWidget);
       expect(find.descendant(of: find.byKey(nsCodeKey), matching: find.byType(WordTiles)), findsOneWidget);
@@ -450,7 +504,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(_l.nsWaitingFor('Anna')), findsOneWidget);
       rig.api.nameServiceHello(answered.id, serviceKey: _serviceKey);
-      await tester.pump(const Duration(seconds: 1));
+      unawaited(rig.service.sync(NameServiceSyncTrigger.tick));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text(_l.nsCodeLead('Anna')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -475,7 +530,8 @@ void main() {
       await mount(tester, rig, CheckWordsScreen(pairingId: r.id));
       await tester.pump(const Duration(milliseconds: 100));
       rig.clock.now = rig.clock.now.add(const Duration(seconds: 31));
-      await tester.pump(const Duration(seconds: 1));
+      unawaited(rig.service.sync(NameServiceSyncTrigger.tick));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text(_l.sasLead('Anna')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -487,10 +543,14 @@ void main() {
       await mount(tester, rig, CheckWordsScreen(pairingId: r.id));
       await tester.pump(const Duration(milliseconds: 100));
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey);
-      await tester.pump(const Duration(seconds: 1));
+      unawaited(rig.service.sync(NameServiceSyncTrigger.tick));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.byKey(checkNoMatchKey));
+      // The sheet slides in; its action is pressed once it is in place.
       await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.byKey(checkStopKey));
       await tester.tap(find.byKey(checkStopKey));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
@@ -505,7 +565,8 @@ void main() {
       await mount(tester, rig, CheckWordsScreen(pairingId: r.id));
       await tester.pump(const Duration(milliseconds: 100));
       rig.api.nameServiceHello(r.id, serviceKey: _serviceKey, label: '@alice_test');
-      await tester.pump(const Duration(seconds: 1));
+      unawaited(rig.service.sync(NameServiceSyncTrigger.tick));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.byKey(checkMatchKey));
       await tester.pump(const Duration(milliseconds: 300));

@@ -11,7 +11,7 @@
   "@deskSetAdvOutputs": {
     "description": "Advanced switch: the Outputs page in the sidebar."
   },
-  "deskSetAdvOutputsHint": "Shows the Outputs page in the sidebar. It lists the coins the balance is made of, lets you split or consolidate them, and sets the defaults a send uses. A split or consolidation in progress keeps the page visible.",
+  "deskSetAdvOutputsHint": "Shows the Outputs page in the sidebar. It lists the coins the balance is made of and lets you split or consolidate them. A split or consolidation in progress keeps the page visible.",
   "@deskSetAdvOutputsHint": {
     "description": "Hover card of the Outputs switch."
   },
@@ -27,7 +27,7 @@
   "@deskSetAdvSendOptions": {
     "description": "Advanced switch: the Advanced fold on Send."
   },
-  "deskSetAdvSendOptionsHint": "Adds a fold to Send where one send can choose which outputs it spends, Smallest or All, and whether to split the change. The defaults stay on Outputs.",
+  "deskSetAdvSendOptionsHint": "Adds a fold to Send where one send can choose which outputs it spends, Smallest or All, and whether to split the change. The defaults are under Settings › Payments.",
   "@deskSetAdvSendOptionsHint": {
     "description": "Hover card of the Send options switch."
   },
@@ -51,7 +51,7 @@
   "@deskSetAdvBuiltInNode": {
     "description": "Advanced switch: the node on this computer."
   },
-  "deskSetAdvBuiltInNodeHint": "Lets this computer run its own node: the This computer option under Node, its sync panel, and Start node on Overview. The chain takes hours to sync and several gigabytes of disk. A node that is running keeps its rows.",
+  "deskSetAdvBuiltInNodeHint": "Lets this computer run its own node: the This computer option under Node, its sync panel, and Start node on Overview. The chain needs several gigabytes of disk and must sync first. A node that is running keeps its rows.",
   "@deskSetAdvBuiltInNodeHint": {
     "description": "Hover card of the Built-in node switch."
   },
@@ -92,14 +92,6 @@
   "@deskNetOfflineNoPeers": {
     "description": "Notice on Send in the Offline mode when the local node in use has no peers."
   },
-  "deskNetWaitingTorReason": "Waiting for Tor. Tor only is on in Advanced.",
-  "@deskNetWaitingTorReason": {
-    "description": "Why a network action is disabled in Tor only mode while Tor is not connected yet. One short line."
-  },
-  "deskNetOpenAdvanced": "Open Advanced",
-  "@deskNetOpenAdvanced": {
-    "description": "Link or small button that opens Settings › Advanced, next to a line that names the network mode."
-  },
   "deskNetSendFileHint": "File Transfer still works.",
   "@deskNetSendFileHint": {
     "description": "Second line of the notice on Send when the network mode holds Epicbox and Link sends."
@@ -112,7 +104,7 @@
   "@deskSetAdvNodeFailover": {
     "description": "Switch on Settings › Advanced, under the network modes: on by default."
   },
-  "deskSetAdvNodeFailoverHint": "When your node stops answering, the wallet uses the next working node in your list for this session.",
+  "deskSetAdvNodeFailoverHint": "When your node stops answering or falls behind, the wallet uses the next working node in your list for this session.",
   "@deskSetAdvNodeFailoverHint": {
     "description": "Hover card of the Node failover switch on Settings › Advanced."
   },
@@ -189,9 +181,5 @@
   "deskSetAdvViewLineThree": "Adds outputs, invoices, the local node and every Advanced switch.",
   "@deskSetAdvViewLineThree": {
     "description": "Advanced › View: the Deep end view’s one line. Facts only."
-  },
-  "deskSetAdvExperiments": "Experiments",
-  "@deskSetAdvExperiments": {
-    "description": "Advanced: heading of the experimental features (Invoices)."
   }
 }

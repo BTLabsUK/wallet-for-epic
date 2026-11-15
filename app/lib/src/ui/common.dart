@@ -8,10 +8,11 @@ import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, Po
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import '../address_format.dart' show displayCase;
 import '../address_format.dart' as address_format show shortAddress;
-import '../advanced.dart' show NetworkModeRestricted;
+import '../advanced.dart' show AdvancedFeature, NetworkModeRestricted;
 import '../amount.dart';
 import '../devices/device_ending.dart';
 import 'info_hint.dart' show InfoHint;
@@ -32,18 +33,22 @@ import 'home_screen.dart';
 import 'launch_screen.dart';
 import 'address_view.dart' show ShortAddressText;
 import 'method_names.dart' show methodKindOfTransport;
+import 'kit/kit_ground.dart' show KitGround;
+import 'kit/kit_tokens.dart' show Kit, KitType;
 import 'motion_switches.dart';
 import 'notices.dart';
 import 'badge.dart';
+import 'epic1/epic1_sealed.dart' show Epic1SealedBadge, phoneShowsSealed;
 import 'finished_not_posted.dart' show isPostElsewhere;
 import 'theme/brand.dart';
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
+import 'via.dart';
 import 'tx_label.dart';
 import 'tip.dart';
 import 'levels/payment_steps.dart' show paymentStepWord;
-import '../levels/level_providers.dart' show levelFeaturesProvider;
+import '../levels/level_providers.dart' show effectiveAdvancedProvider;
 
 export '../models.dart' show txAmount;
 export '../text_join.dart';
@@ -51,31 +56,52 @@ export '../text_join.dart';
 export 'badge.dart';
 export 'notices.dart';
 
-/// Replaces the whole navigation stack with the shell of the open wallet, on its Wallet tab.
+/// Replaces the whole navigation stack with the shell of the open wallet, on its Home tab.
 void goHome(BuildContext context) {
   ProviderScope.containerOf(
     context,
     listen: false,
-  ).read(shellTabProvider.notifier).go(ShellTab.wallet);
+  ).read(shellTabProvider.notifier).go(ShellTab.home);
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
     (_) => false,
   );
 }
 
-/// Shows [tab] of the wallet shell and closes every screen over it. With [recipient] (a
-/// scanned code, Send again), the Send form takes it as the recipient; with [pairingTo], the
-/// paired contact with no address, paid through its mailbox.
-void showShellTab(BuildContext context, ShellTab tab, {String? recipient, String? pairingTo}) {
+/// The name of the route that holds the Send flow over the shell.
+const sendFlowRouteName = 'send-flow';
+
+final Set<Object> _sendHolders = {};
+
+/// Send tells here whether it holds a payment that was sent or is being sent ([owner] is its
+/// state): such a Send is not closed by another flow opening over the shell.
+void sendHoldsPayment(Object owner, bool holds) => holds ? _sendHolders.add(owner) : _sendHolders.remove(owner);
+
+/// Closes every screen over the shell, except a Send route that holds a payment (sent or being
+/// sent): that one stays, and a request to open Send brings it forward instead of a new one.
+/// Returns whether such a Send route is left open.
+bool popToShell(NavigatorState navigator) {
+  navigator.popUntil((route) => route.isFirst || (_sendHolders.isNotEmpty && route.settings.name == sendFlowRouteName));
+  return _sendHolders.isNotEmpty;
+}
+
+/// Opens [flow] over the wallet shell and closes every screen over the shell first. With
+/// [recipient] (a scanned code, Send again), the Send form takes it as the recipient; with
+/// [pairingTo], the paired contact with no address, paid through its mailbox.
+void showShellFlow(BuildContext context, ShellFlow flow, {String? recipient, String? pairingTo}) {
   final container = ProviderScope.containerOf(context, listen: false);
   if (recipient != null) {
     container.read(sendRecipientProvider.notifier).hand(recipient);
   } else if (pairingTo != null) {
     container.read(sendRecipientProvider.notifier).handPairing(pairingTo);
   }
-  container.read(shellTabProvider.notifier).go(tab);
-  Navigator.of(context).popUntil((route) => route.isFirst);
+  container.read(shellFlowProvider.notifier).open(flow);
+  popToShell(Navigator.of(context));
 }
+
+/// The web preview build (tool/build_preview.sh) has no lock: a const of its define, false in
+/// every real build, so what it guards is removed from them.
+const bool previewNoLock = bool.fromEnvironment('WFE_WEB_FAKE');
 
 /// Closes the wallet and returns to the unlock screen. [reason] is manual unless the auto-lock
 /// locks it ([LockReason.timeout]), which lets the unlock screen start biometrics itself.
@@ -121,7 +147,7 @@ Future<void> copySecretText(BuildContext context, String text, String notice) as
 const double progressSlotHeight = 2;
 
 /// A 2 dp line under the app bar for a screen's own status, such as [SlotProgress]. It
-/// reserves no more, so nothing moves when work starts or ends. Notices dock under it
+/// is laid over the top edge and reserves nothing, so nothing moves when work starts or ends. Notices dock under it
 /// ([NoticeDock]).
 class ProgressSlot extends StatelessWidget {
   const ProgressSlot({super.key, this.idle});
@@ -161,8 +187,8 @@ class SlotProgress extends StatelessWidget {
 /// A [Scaffold] with a [ProgressSlot] under the app bar and the [NoticeDock] under that. With
 /// [centered], [body] sits in the middle of the space left (and scrolls when it does not fit);
 /// otherwise it starts right below the dock, which moves it down while a notice shows. [idle]
-/// is what the slot shows, such as a [SlotProgress]. With [glow], the screen gets the lit
-/// Protocol backdrop, its light at that point.
+/// is what the slot shows, such as a [SlotProgress]. Every phone page stands on the [KitGround]
+/// (the frames' glow and grid); under the home shell it keeps the shell's.
 class SlotScaffold extends StatefulWidget {
   const SlotScaffold({
     super.key,
@@ -170,7 +196,6 @@ class SlotScaffold extends StatefulWidget {
     required this.body,
     this.centered = false,
     this.idle,
-    this.glow,
     this.breathing = false,
     this.floatingActionButton,
     this.bottomNavigationBar,
@@ -180,9 +205,8 @@ class SlotScaffold extends StatefulWidget {
   final Widget body;
   final bool centered;
   final Widget? idle;
-  final Alignment? glow;
 
-  /// With [glow]: the light swells and fades slowly ([ProtocolBackdrop.breathing]).
+  /// The ground's light swells and fades slowly ([ProtocolBackdrop.breathing]).
   final bool breathing;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
@@ -201,28 +225,28 @@ class _SlotScaffoldState extends State<SlotScaffold> {
       appBar: widget.appBar,
       floatingActionButton: widget.floatingActionButton,
       bottomNavigationBar: widget.bottomNavigationBar,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      // The slot is a line laid over the top edge, not a row: the frames have no 2 dp above the
+      // content.
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          ProgressSlot(idle: widget.idle),
-          MeasureDock(meter: _dock, child: const NoticeDock()),
-          Expanded(
-            child: StillUnderDock(
-              meter: _dock,
-              child: widget.centered ? CenteredScroll(child: body) : body,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MeasureDock(meter: _dock, child: const NoticeDock()),
+              Expanded(
+                child: StillUnderDock(
+                  meter: _dock,
+                  child: widget.centered ? CenteredScroll(child: body) : body,
+                ),
+              ),
+            ],
           ),
+          Positioned(top: 0, left: 0, right: 0, child: ProgressSlot(idle: widget.idle)),
         ],
       ),
     );
-    final glow = widget.glow;
-    return glow == null
-        ? scaffold
-        : ProtocolBackdrop(
-            focus: glow,
-            breathing: widget.breathing,
-            child: scaffold,
-          );
+    return KitGround(breathing: widget.breathing, child: scaffold);
   }
 }
 
@@ -549,7 +573,7 @@ String shortAddress(String address, {String? ownServer, bool relay = true}) {
   }
   final at = text.indexOf('@');
   final key = at < 0 ? text : text.substring(0, at);
-  // Level 1 names no server ([LevelFeatures.serverNames]): the key alone ([relay] false).
+  // A row names no server unless Server details is on: the key alone ([relay] false).
   var server = at < 0 || !relay ? '' : text.substring(at);
   if (ownServer != null && server.isNotEmpty) {
     final host = server.substring(1).split(':').first.toLowerCase();
@@ -596,6 +620,29 @@ String? approxFiat(
     }
   }
   return approxText(localDigits(l, text));
+}
+
+/// The phone's value of [atomic]: `$1,327.13`, the currency's symbol before the figure (the code
+/// when it has none), with [approx] a leading `≈`. Cents always show. Null when there is no
+/// price or amounts are hidden. Bitcoin keeps its 8 decimals and its code.
+String? phoneFiat(
+  AppLocalizations l,
+  BigInt atomic,
+  ({bool hidden, double? price, String currency}) display, {
+  bool approx = false,
+}) {
+  final price = display.price;
+  if (price == null || display.hidden) return null;
+  final code = display.currency.toUpperCase();
+  final value = (atomic / atomicPerEpic * price).abs();
+  final String text;
+  if (code == 'BTC') {
+    text = fiatText(atomic, price, code);
+  } else {
+    text = NumberFormat.simpleCurrency(locale: 'en', name: code, decimalDigits: 2).format(value).replaceAll('\u00a0', noBreakSpace);
+  }
+  final figure = localDigits(l, text);
+  return approx ? approxText(figure) : figure;
 }
 
 // Dates.
@@ -728,7 +775,11 @@ String? _specialTitle(
   return null;
 }
 
-String _directionNoun(AppLocalizations l, TxEntry tx) => _outgoingKind(tx)
+/// What a row with no one to name is: an epic1 exchange by its method (epic1 link, In person),
+/// as the desktop's rows; else its direction.
+String _directionNoun(AppLocalizations l, TxEntry tx) => tx.epic1Via != null
+    ? MethodIcons.epic1Name(l, tx.epic1Via!)
+    : _outgoingKind(tx)
     ? l.txOutgoingPayment
     : tx.isRequest
     ? l.txPaymentRequest
@@ -776,6 +827,10 @@ enum TxPhase {
   /// A request this wallet sent that the payer has not paid ([TxEntry.awaitingPayer]).
   waitingPayer,
   confirming,
+
+  /// A mining reward on the chain whose output cannot be spent yet ([TxEntry.rewardLockHeight]
+  /// past [tip]): the desktop's Maturing.
+  maturing,
   completed,
   cancelled,
 
@@ -799,10 +854,31 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
                 tx.kind == TxKind.receivedCancelled) =>
       TxPhase.waitingSender,
     TxStatus.awaitingConfirmation => TxPhase.confirming,
+    // A reward is on the chain from its first block; it waits for its lock, not for a count.
+    TxStatus.confirmed when txMaturing(tx, tip) => TxPhase.maturing,
     TxStatus.confirmed when n != null && n < needed => TxPhase.confirming,
     TxStatus.confirmed => TxPhase.completed,
   };
 }
+
+/// Whether [tx] is a mining reward whose output's lock height is past [tip] (null tip: not
+/// known to be).
+bool txMaturing(TxEntry tx, BigInt? tip) =>
+    tx.kind == TxKind.coinbase &&
+    tip != null &&
+    tx.rewardLockHeight != null &&
+    tx.rewardLockHeight! > tip;
+
+/// Blocks a maturing reward still waits for, or null when it is not maturing.
+int? rewardBlocksLeft(TxEntry tx, BigInt? tip) =>
+    txMaturing(tx, tip) ? (tx.rewardLockHeight! - tip!).toInt() : null;
+
+/// Blocks a reward's output locks for, from the block that made it: the maturity the detail
+/// names; null until both heights are known.
+int? rewardMaturityOf(TxEntry tx) =>
+    tx.kind == TxKind.coinbase && tx.rewardLockHeight != null && tx.blockHeight != null
+        ? (tx.rewardLockHeight! - tx.blockHeight!).toInt()
+        : null;
 
 /// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …; `Waiting for Anna` for a
 /// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]),
@@ -853,11 +929,13 @@ String txStatusLabel(
     target ?? confirmationsTarget,
   ),
   // A completed row says which way the money went, as the desktop does.
+  TxPhase.maturing => l.outputsWordImmature,
   TxPhase.completed => _outgoingKind(tx) ? l.txStatusSent : l.txStatusReceived,
   // Another linked device's payment whose coins this device released: it may still send it.
   TxPhase.cancelled when tx.origin == TxOrigin.linkedDevice =>
     deviceEndingLabel(l, tx.deviceEnding ?? DeviceEnding.releasedHere, tx.deviceName ?? ''),
   TxPhase.cancelled when senderCancelled(tx) => l.txStatusSenderCancelled,
+  TxPhase.cancelled when receiverDeclined(tx) => l.txStatusReceiverDeclined,
   TxPhase.cancelled => l.txStatusCancelled,
   TxPhase.fromBackup => l.txStatusFromBackup,
 };
@@ -869,7 +947,9 @@ String txStatusLabel(
   return switch (phase) {
     TxPhase.completed => (Icons.check_circle_outline, t.ok),
     TxPhase.confirming => (Icons.timelapse, t.info),
-    // Waiting for the other side is work under way, so the in-progress blue.
+    // Waiting for the other side, or for a reward's lock, is work under way, so the
+    // in-progress blue.
+    TxPhase.maturing ||
     TxPhase.waitingRecipient ||
     TxPhase.waitingSender ||
     TxPhase.waitingPayer => (Icons.hourglass_empty, t.info),
@@ -879,8 +959,8 @@ String txStatusLabel(
 }
 
 /// The short method name a finished row shows after its status, as the desktop's
-/// Activity rows do: Epicbox, Link · HTTP, Link · Tor, Direct · File; a payment through a
-/// paired contact's [mailbox] went by Epicbox. Null for a reward, another wallet's or a
+/// Activity rows do: Epicbox, Link · HTTP, Link · Tor, Direct · File, or epic1 link and In person
+/// for an epic1 exchange; a payment through a paired contact's [mailbox] went by Epicbox. Null for a reward, another wallet's or a
 /// restored payment, and for a transport the app does not name.
 String? txRowMethod(AppLocalizations l, TxEntry tx, {String? mailbox}) {
   if (tx.kind == TxKind.coinbase ||
@@ -889,6 +969,7 @@ String? txRowMethod(AppLocalizations l, TxEntry tx, {String? mailbox}) {
     return null;
   }
   if (mailbox != null) return MethodIcons.shortName(l, MethodKind.epicbox);
+  if (tx.epic1Via case final via?) return MethodIcons.epic1Name(l, via);
   final kind = methodKindOfTransport(tx.transport);
   return kind == null ? null : MethodIcons.shortName(l, kind);
 }
@@ -930,6 +1011,7 @@ class TxStatusLine extends ConsumerWidget {
     final inProgress = reported ||
         switch (phase) {
           TxPhase.confirming ||
+          TxPhase.maturing ||
           TxPhase.waitingRecipient ||
           TxPhase.waitingSender ||
           TxPhase.waitingPayer => true,
@@ -965,7 +1047,6 @@ class TxStatusLine extends ConsumerWidget {
                     context.l10n,
                     tx,
                     tip,
-                    style: ref.watch(levelFeaturesProvider.select((f) => f.timeline)),
                     target: target,
                     now: now,
                     who: txPartyName(ref, tx),
@@ -983,6 +1064,10 @@ class TxStatusLine extends ConsumerWidget {
             style: base,
           ),
         ),
+        if (phoneShowsSealed(ref, tx)) ...[
+          const SizedBox(width: 6),
+          const Epic1SealedBadge(compact: true),
+        ],
         if (tx.manualFields.isNotEmpty) ...[
           const SizedBox(width: 6),
           ManualTag(editedAtUnix: tx.manualEditedAtUnix, compact: true),
@@ -1244,7 +1329,7 @@ class TxStatusChip extends ConsumerWidget {
       TxPhase.waitingRecipient ||
       TxPhase.waitingSender ||
       TxPhase.waitingPayer => BadgeTone.info,
-      TxPhase.confirming => BadgeTone.info,
+      TxPhase.confirming || TxPhase.maturing => BadgeTone.info,
       // Cancelled is over, not wrong: the same neutral badge as a completed payment.
       TxPhase.completed || TxPhase.fromBackup || TxPhase.cancelled => BadgeTone.neutral,
     };
@@ -1340,6 +1425,7 @@ TxEdgeKind txEdgeKind(TxPhase phase) => switch (phase) {
   TxPhase.waitingRecipient ||
   TxPhase.waitingSender ||
   TxPhase.waitingPayer ||
+  TxPhase.maturing ||
   TxPhase.completed ||
   TxPhase.cancelled ||
   TxPhase.fromBackup => TxEdgeKind.hairline,
@@ -1735,6 +1821,16 @@ Path txEdgePath(Rect rect, double radius, double start, double extent) {
   return part;
 }
 
+/// How [tx] travelled, for rows with no name and no address; null when that is not known.
+Via? _spokenVia(TxEntry tx) {
+  if (tx.counterparty != null) return null;
+  return switch (tx.epic1Via) {
+    Epic1Via.inPerson => Via.inPerson,
+    Epic1Via.link => Via.link,
+    null => viaOfTransport(tx.transport),
+  };
+}
+
 /// What a screen reader says for a payment row, as one sentence:
 /// "Received 10 EPIC from Alice, completed, Today, 10:01".
 /// [who] is the contact name or short address, [date] the row's date text. A [label] the user
@@ -1747,6 +1843,7 @@ String txSpokenLabel(
   required String status,
   required bool hidden,
   String? label,
+  bool sealed = false,
 }) {
   final amount = hidden
       ? l.txSpokenHiddenAmount
@@ -1766,7 +1863,16 @@ String txSpokenLabel(
   } else {
     final cancelled = tx.status == TxStatus.cancelled;
     final pending = !cancelled && isPending(tx);
+    // No name and no address: the path it took, when known ("via file").
+    final via = who == null ? _spokenVia(tx) : null;
+    final v = via == null ? '' : viaPhrase(l, via);
     what = switch ((out, who)) {
+      (true, null) when cancelled && via != null => l.txSpokenCancelledSendVia(amount, v),
+      (false, null) when cancelled && via != null => l.txSpokenCancelledReceiveVia(amount, v),
+      (true, null) when pending && via != null => l.txSpokenSendingVia(amount, v),
+      (false, null) when pending && via != null && !tx.awaitingPayer => l.txSpokenReceivingVia(amount, v),
+      (true, null) when !cancelled && !pending && via != null => l.txSpokenSentVia(amount, v),
+      (false, null) when !cancelled && !pending && !tx.awaitingPayer && via != null => l.txSpokenReceivedVia(amount, v),
       (true, null) when cancelled => l.txSpokenCancelledSend(amount),
       (true, final w?) when cancelled => l.txSpokenCancelledSendTo(amount, w),
       (false, null) when cancelled => l.txSpokenCancelledReceive(amount),
@@ -1792,8 +1898,13 @@ String txSpokenLabel(
   // English lower-cases the chip's word mid-sentence; other languages keep it, since German
   // nouns stay capitalised and Chinese has no case.
   // Only the first letter: a name in it keeps its case ("waiting for Anna").
-  final spokenStatus = l.localeName == 'en' && status.isNotEmpty ? status[0].toLowerCase() + status.substring(1) : status;
-  final sentence = l.txSpokenRow(what, spokenStatus, date);
+  // A finished row's chip says Sent or Received, which the sentence starts with already:
+  // "completed" there, so the word is not said twice.
+  final said = status == l.txStatusSent || status == l.txStatusReceived ? l.txStatusCompleted : status;
+  final spokenStatus = l.localeName == 'en' && said.isNotEmpty ? said[0].toLowerCase() + said.substring(1) : said;
+  final row = l.txSpokenRow(what, spokenStatus, date);
+  // The row's lock, said once after the rest.
+  final sentence = sealed ? l.deskE1SpokenSealed(row) : row;
   final named = label?.trim() ?? '';
   return named.isEmpty ? sentence : l.txSpokenLabelled(named, sentence);
 }
@@ -1817,8 +1928,8 @@ class TxTile extends ConsumerWidget {
         : approxFiat(l, amount, display, short: true);
     final theme = Theme.of(context);
     final name = txPartyName(ref, tx);
-    // Level 1 names no server: an address is its key alone.
-    final relay = ref.watch(levelFeaturesProvider.select((f) => f.serverNames));
+    // A row names no server unless Server details is on: an address is its key alone.
+    final relay = ref.watch(effectiveAdvancedProvider.select((a) => a.has(AdvancedFeature.serverDetails)));
     final title = txTitle(
       l,
       tx,
@@ -1871,7 +1982,6 @@ class TxTile extends ConsumerWidget {
                 l,
                 tx,
                 tip,
-                style: ref.watch(levelFeaturesProvider.select((f) => f.timeline)),
                 target: confirmationsTargetOf(ref),
                 now: now,
                 who: name,
@@ -1880,6 +1990,7 @@ class TxTile extends ConsumerWidget {
               ),
               hidden: display.hidden,
               label: tx.label,
+              sealed: phoneShowsSealed(ref, tx),
             ),
             onTap: open,
             // A long press labels the payment in place; the pen left the row. Screen
@@ -2049,12 +2160,16 @@ class BusyButton extends StatelessWidget {
     this.busy = false,
     this.busyLabel,
     this.semanticsId,
+    this.kit = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
   final String? busyLabel;
+
+  /// The phone's button: 52 tall, the kit's 16 px label (`.btn`).
+  final bool kit;
 
   /// The button's id for the drivers ([TrustId]).
   final String? semanticsId;
@@ -2063,7 +2178,9 @@ class BusyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FilledButton(
       onPressed: busy ? null : onPressed,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: kit
+          ? FilledButton.styleFrom(minimumSize: const Size.fromHeight(Kit.button), textStyle: KitType.button)
+          : FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       child: TrustId(semanticsId, child: busy
           ? Row(
               mainAxisSize: MainAxisSize.min,

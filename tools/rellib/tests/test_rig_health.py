@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Windows rig health (drivers/windows/rig.py): the judge on the facts rig-health.ps1 reads, the fallback
-order, the fail-fast pickup, the driver's move to a healthy rig with one alert, G1 preflight and the
+order, the fail-fast pickup, the platform's move to a healthy rig with one alert, G1 preflight and the
 nightly's `rigs`. No rig: the box's answers are canned (rig 1 and rig 5 as read on 2026-11-01)."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,8 +25,14 @@ def load(name, path):
     return mod
 
 
-import rig  # noqa: E402  (the module trust.py imports)
-wt = load("win_trust_rigs", os.path.join(WIN, "trust.py"))
+# drivers/android has a uia.py too: windows_platform gets the Windows one and leaves the name as it found it.
+_other_uia = sys.modules.pop("uia", None)
+import rig  # noqa: E402
+import windows_platform as wp  # noqa: E402
+sys.modules.pop("uia", None)
+if _other_uia is not None:
+    sys.modules["uia"] = _other_uia
+from core.faults import HarnessFault, InfraFault  # noqa: E402
 nightly = load("nightly_rigs", os.path.join(TOOLS, "nightly", "nightly.py"))
 from rellib import builtins  # noqa: E402
 
@@ -188,6 +195,16 @@ class OrphanTest(unittest.TestCase):
             self.stop(r, wait_s=60)
 
 
+class StopFileTest(unittest.TestCase):
+    def test_a_stop_file_left_for_an_earlier_agent_goes_before_the_next_starts(self):
+        r, seen = FakeRig(), []
+        r.pwsh = lambda script, *a, **kw: seen.append(script) or ""
+        r.put = r.lock_user = lambda *a: None
+        r.prepare()
+        self.assertIn("if (Test-Path -LiteralPath '%s\\stop') { Remove-Item -LiteralPath '%s\\stop'" % (r.run, r.run), seen[0])
+        self.assertTrue(seen[0].endswith("}"), "a last command that fails is pwsh's exit 1, and there mostly is no such file")
+
+
 class Clock:
     def __init__(self):
         self.t = 1000.0
@@ -237,11 +254,11 @@ class PickupTest(unittest.TestCase):
 
 class DriverFallbackTest(unittest.TestCase):
     def make_run(self):
-        r = object.__new__(wt.Run)
+        r = object.__new__(wp.WindowsPlatform)
         r.out = tempfile.mkdtemp()
-        r.work = r.out
-        r.variant, r.host, r.name = "notor", "box", "run"
-        r.details = {}
+        r.variant, r.host, r.name_run = "notor", "box", "run"
+        r.session = None
+        r.step, r.rig = "prepare", None
         r.logs = []
         r.log = r.logs.append
         return r
@@ -251,6 +268,7 @@ class DriverFallbackTest(unittest.TestCase):
 
         class R:
             def __init__(self, host, name, log, ctl, session=1):
+                self.host = host
                 self.session, self.run = session, "C:\\EpicRig%d\\trust\\runs\\run" % session
                 made.append(self)
 
@@ -259,6 +277,14 @@ class DriverFallbackTest(unittest.TestCase):
 
             def put(self, *a):
                 pass
+
+            get = ssh = put
+
+            def stop_orphans(self):
+                pass
+
+            def attach_agent(self):
+                return False
 
             def put_secret(self, *a):
                 return "secret"
@@ -278,9 +304,9 @@ class DriverFallbackTest(unittest.TestCase):
         r = self.make_run()
         R, made = self.fake_rig_class()
         report = {5: (RIG5, rig.judge(RIG5)), 1: (RIG1, [])}
-        with mock.patch.object(wt, "Rig", R), mock.patch.object(wt, "candidate_sessions", lambda v: [5, 1]), \
-                mock.patch.object(wt, "health", lambda host, s: report):
-            r.start_on_healthy_rig("prev", "cand", "pw")
+        with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [5, 1]), \
+                mock.patch.object(wp, "health", lambda host, s, **kw: report):
+            r._healthy_rig("prev", "cand")
         self.assertEqual(r.rig.session, 1)
         self.assertEqual([m.session for m in made], [1])
         notice = read_notice(r)
@@ -291,9 +317,9 @@ class DriverFallbackTest(unittest.TestCase):
     def test_no_pickup_moves_on(self):
         r = self.make_run()
         R, made = self.fake_rig_class(dead_on_pickup=(5,))
-        with mock.patch.object(wt, "Rig", R), mock.patch.object(wt, "candidate_sessions", lambda v: [5, 1]), \
-                mock.patch.object(wt, "health", lambda host, s: {5: (RIG5, []), 1: (RIG1, [])}):
-            r.start_on_healthy_rig("prev", "cand", "pw")
+        with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [5, 1]), \
+                mock.patch.object(wp, "health", lambda host, s, **kw: {5: (RIG5, []), 1: (RIG1, [])}):
+            r._healthy_rig("prev", "cand")
         self.assertEqual([m.session for m in made], [5, 1])
         self.assertEqual(r.rig.session, 1)
         self.assertTrue(os.path.isfile(os.path.join(r.out, "notice.json")))
@@ -301,32 +327,188 @@ class DriverFallbackTest(unittest.TestCase):
     def test_healthy_rig_no_alert(self):
         r = self.make_run()
         R, _ = self.fake_rig_class()
-        with mock.patch.object(wt, "Rig", R), mock.patch.object(wt, "candidate_sessions", lambda v: [1]), \
-                mock.patch.object(wt, "health", lambda host, s: {1: (RIG1, [])}):
-            r.start_on_healthy_rig("prev", "cand", "pw")
+        with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [1]), \
+                mock.patch.object(wp, "health", lambda host, s, **kw: {1: (RIG1, [])}):
+            r._healthy_rig("prev", "cand")
         self.assertFalse(os.path.exists(os.path.join(r.out, "notice.json")))
 
     def test_all_dead_cannot_run(self):
         r = self.make_run()
         R, _ = self.fake_rig_class()
         report = {5: (RIG5, rig.judge(RIG5)), 1: (RIG1, ["account epicrig is locked out"])}
-        with mock.patch.object(wt, "Rig", R), mock.patch.object(wt, "candidate_sessions", lambda v: [5, 1]), \
-                mock.patch.object(wt, "health", lambda host, s: report):
-            with self.assertRaises(wt.CannotRun) as e:
-                r.start_on_healthy_rig("prev", "cand", "pw")
+        with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [5, 1]), \
+                mock.patch.object(wp, "health", lambda host, s, **kw: report):
+            with self.assertRaises(InfraFault) as e:
+                r._healthy_rig("prev", "cand")
         self.assertIn("no healthy Windows rig", str(e.exception))
         self.assertIn("no healthy rig left", read_notice(r)["title"])
 
-    def test_health_unreadable_still_tries(self):
-        r = self.make_run()
-        R, _ = self.fake_rig_class()
+    def test_health_unanswered_is_infra_before_any_rig_work(self):
+        for trouble in (rig.RigError("box asleep"), subprocess.TimeoutExpired("ssh", wp.HEALTH_S)):
+            r = self.make_run()
+            R, made = self.fake_rig_class()
 
-        def boom(host, s):
-            raise rig.RigError("box asleep")
-        with mock.patch.object(wt, "Rig", R), mock.patch.object(wt, "candidate_sessions", lambda v: [5, 1]), \
-                mock.patch.object(wt, "health", boom):
-            r.start_on_healthy_rig("prev", "cand", "pw")
-        self.assertEqual(r.rig.session, 5)
+            def boom(host, s, timeout):
+                raise trouble
+            with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [5, 1]), \
+                    mock.patch.object(wp, "health", boom):
+                with self.assertRaises(InfraFault) as e:
+                    r._healthy_rig("prev", "cand")
+            self.assertEqual(e.exception.sub, "rig")
+            self.assertEqual(made, [])
+
+    def test_a_resume_stays_on_its_rig(self):
+        r = self.make_run()
+        r.session = 1
+        R, _ = self.fake_rig_class()
+        with mock.patch.object(wp, "Rig", R), mock.patch.object(wp, "candidate_sessions", lambda v: [5, 1]), \
+                mock.patch.object(wp, "health", lambda host, s, **kw: {k: (RIG1, []) for k in s}):
+            r._healthy_rig("prev", "cand")
+        self.assertEqual(r.rig.session, 1)
+
+    def test_prepare_asks_the_rig_before_the_servers(self):
+        r = self.make_run()
+        r.create, r.work, r.seen = True, tempfile.mkdtemp(), []
+        r.cand_dir, r.cand_ver = "", ""
+        r.setup_exe = lambda d, v: "cand.exe"
+        r._healthy_rig = lambda prev, cand: r.seen.append("rig")
+        r._pick_servers = lambda: r.seen.append("servers")
+        r._servers = lambda: None
+        r.rig = mock.Mock(run="C:\\run")
+        with mock.patch.object(wp, "WinSurface"), mock.patch.object(wp.hermetic, "plan", lambda *a, **kw: {"reason": "x"}):
+            r.prepare()
+        self.assertEqual(r.seen, ["rig", "servers"])
+
+
+class ResumePointTest(unittest.TestCase):
+    def run_(self):
+        r = object.__new__(wp.WindowsPlatform)
+        r.variant, r.running, r.point_saved, r.session = "tor", None, False, None
+        r.left_agent, r.agent_reused, r.keep_up = None, False, False
+        r.work_root, r.name_run = "/w", "tor-26.11.1-to-26.11.2-20261107-010101"
+        r.ports, r.log, r.calls = {"node": 40001}, lambda s: None, []
+        r.rig = mock.Mock(run="C:\\r", session=5)
+        r._call = lambda op, timeout=120, **kw: r.calls.append((op, kw)) or {"ok": True}
+        return r
+
+    def handle(self, r):
+        return {"session": 5, "run": r.name_run, "ports": {"node": 40001}, "agent": wp.agent_script()}
+
+    def test_the_handle_is_there_from_the_moment_the_rig_is(self):
+        """"Left no state to resume from": before, only a saved point gave one, so a failure in setup had none."""
+        r = self.run_()
+        self.assertEqual(r.resume_handle(), self.handle(r))
+        r.rig = None
+        self.assertIsNone(r.resume_handle())
+
+    def test_the_point_is_a_copy_of_the_data(self):
+        r = self.run_()
+        self.assertTrue(r.save_point())
+        self.assertEqual(r.calls, [("copy_tree", {"from": r.data, "to": "C:\\r\\point"})])
+
+    def test_a_copy_that_failed_keeps_no_point(self):
+        r = self.run_()
+        r._call = lambda op, timeout=120, **kw: {"ok": False, "error": "the app is running"}
+        with self.assertRaises(HarnessFault):
+            r.save_point()
+        self.assertFalse(r.point_saved)
+
+    def test_a_failed_lane_leaves_app_and_agent_up(self):
+        r = self.run_()
+        r.keep_up = True
+        r.rig.call = mock.Mock(return_value={"ok": True})
+        r.shutdown()
+        self.assertEqual([c.args[0] for c in r.rig.call.call_args_list], ["write_file"])
+        self.assertEqual(r.rig.call.call_args.kwargs["file"], "C:\\r\\" + wp.LEFT_UP)
+        r.rig.quit_agent.assert_not_called()
+
+    def test_a_lane_that_is_done_uninstalls(self):
+        r = self.run_()
+        r.rig.call = mock.Mock(return_value={"ok": True})
+        r.shutdown()
+        self.assertEqual([c.args[0] for c in r.rig.call.call_args_list], ["close", "stop_all", "uninstall"])
+        r.rig.quit_agent.assert_called_once()
+
+    def test_the_agent_left_up_is_reused_on_the_same_script(self):
+        r = self.run_()
+        r.session, r.left_agent = 5, wp.agent_script()
+        r.rig.attach_agent.return_value = True
+        self.assertTrue(r._agent_left_up())
+        r.rig.detach_agent.assert_not_called()
+
+    def test_an_older_agent_is_ended(self):
+        r = self.run_()
+        r.session, r.left_agent = 5, "older"
+        r.rig.attach_agent.return_value = True
+        self.assertFalse(r._agent_left_up())
+        r.rig.detach_agent.assert_called_once()
+
+    def test_a_first_attempt_starts_its_own_agent(self):
+        r = self.run_()
+        self.assertFalse(r._agent_left_up())
+        r.rig.attach_agent.assert_not_called()
+
+    def test_a_reused_agent_keeps_its_stand_ins(self):
+        r = self.run_()
+        r.agent_reused, r.ports = True, {"node": 40001, "relay": 40002}
+        r.hermetic, r.custom_node, r.custom_relay, r.node, r.relay = None, None, None, "http://n", "r"
+        r.rig.call = mock.Mock(side_effect=AssertionError("a second stand-in on the same port"))
+        r._servers()
+        r.rig.call.assert_not_called()
+
+    def test_resume_keeps_the_install_that_is_still_there(self):
+        r = self.run_()
+        r.agent_reused, seen = True, []
+        r._install = lambda which, setup: seen.append(which)
+        calls = []
+
+        def call(op, timeout=120, **kw):
+            calls.append(op)
+            return {"ok": True, "entry": {"version": "1", "location": "C:\\r\\app", "exe": "x"}} if op == "entry" else {"ok": True}
+        r._call = call
+        with mock.patch.object(wp, "installed_exe", lambda e: "app.exe"):
+            r.resume_install()
+        self.assertEqual((calls, seen, r.exe), (["close", "stop_all", "entry"], [], "app.exe"))
+
+    def test_resume_installs_again_when_the_app_went(self):
+        r = self.run_()
+        seen = []
+        r._install = lambda which, setup: seen.append((which, setup))
+        r._call = lambda op, timeout=120, **kw: {"ok": True, "entry": None}
+        r.resume_install()
+        self.assertEqual(seen, [("previous", "prev-setup.exe")])
+
+    def test_a_left_up_install_of_another_run_is_cleared(self):
+        r = self.run_()
+        r.rig.base = "C:\\base"
+        r.rig.text.return_value = "tor-x"
+        self.assertTrue(r._left_up("C:\\base\\runs\\tor-other\\app"))
+        r.rig.text.assert_called_once_with("C:\\base\\runs\\tor-other\\" + wp.LEFT_UP)
+        r.rig.text.return_value = None
+        self.assertFalse(r._left_up("C:\\base\\runs\\tor-other\\app"))
+        self.assertFalse(r._left_up("C:\\Users\\someone\\app"))
+
+    def test_load_installs_the_previous_release_and_puts_the_data_back(self):
+        r = self.run_()
+        order = []
+        r._install = lambda which, setup: order.append(which)
+        r._call = lambda op, timeout=120, **kw: order.append((op, kw["to"])) or {"ok": True}
+        r.load_point()
+        self.assertEqual(order, ["previous", ("copy_tree", r.data)])
+
+    def test_resume_takes_the_failed_attempts_folder_rig_and_ports(self):
+        r = self.run_()
+        old = "tor-26.11.1-to-26.11.2-20261107-000000"
+        ok, _ = r.resume_from({"session": 1, "run": old, "ports": {"node": 40002}})
+        self.assertTrue(ok)
+        self.assertEqual((r.name_run, r.session, r.ports), (old, 1, {"node": 40002}))
+        self.assertEqual(r.work, os.path.join("/w", old))
+
+    def test_resume_refuses_another_run_or_a_strange_name(self):
+        r = self.run_()
+        for run in ("notor-26.11.1-to-26.11.2-20261107-000000", "tor-26.11.1-to-26.11.2-20261107-000000\\..\\x", ""):
+            self.assertFalse(r.resume_from({"session": 1, "run": run})[0])
+        self.assertFalse(r.resume_from({"run": "tor-26.11.1-to-26.11.2-20261107-000000"})[0])
 
 
 class PreflightTest(unittest.TestCase):

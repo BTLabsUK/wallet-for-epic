@@ -12,6 +12,7 @@ library;
 // ignore_for_file: prefer_initializing_formals
 
 import 'dart:async';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import '../log.dart';
@@ -24,7 +25,6 @@ import 'name_service_model.dart';
 import 'name_service_store.dart';
 import 'membership.dart';
 import 'receipts.dart' show NameServiceReceipts;
-import 'payment_refusals.dart';
 import 'verify.dart';
 import 'wire.dart';
 
@@ -32,9 +32,6 @@ export '../sas_table.dart' show sasIndexesOf;
 
 /// How long the wallet waits for the name service's hello once the pairing is Paired.
 const Duration helloWait = Duration(seconds: 30);
-
-/// How often the wait collects the pairing and reads its payloads.
-const Duration helloPoll = Duration(seconds: 2);
 
 /// The longest payload from a name service this wallet reads.
 const int nameServicePayloadMaxBytes = 2048;
@@ -59,6 +56,9 @@ enum HelloStep {
 abstract interface class NameServiceHost {
   PairingApi get pairing;
 
+  /// The wallet's boosts: a wait for a hello checks the relays more often.
+  Boosts get boosts;
+
   /// The channel may reach the servers now.
   bool get online;
 
@@ -75,7 +75,17 @@ abstract interface class NameServiceHost {
 
   /// Reads that listing's address once.
   Future<PaymentsDrainReport> drain(String serviceKeyHex, int generation);
+
+  /// Reads each of [listings] once, one result per listing in the order given. At most
+  /// [listingDrainBatch] at a time; fails as a whole only before any relay is contacted.
+  Future<List<ListingDrainResult>> drainMany(List<ListingDrain> listings);
 }
+
+/// A listing to read: the service's key in hex and the listing's generation.
+typedef ListingDrain = ({String serviceKeyHex, int generation});
+
+/// The most listings one drain call takes (LEPIC's limit).
+const listingDrainBatch = 16;
 
 /// A [NameServiceHost] over a [WalletSession]; a session without listing keys refuses.
 class SessionNameServiceHost implements NameServiceHost {
@@ -96,6 +106,9 @@ class SessionNameServiceHost implements NameServiceHost {
   PairingApi get pairing => _session.pairing;
 
   @override
+  Boosts get boosts => _session.boosts;
+
+  @override
   bool get online => _online();
 
   @override
@@ -107,18 +120,20 @@ class SessionNameServiceHost implements NameServiceHost {
 
   @override
   Future<PaymentsDrainReport> drain(String serviceKeyHex, int generation) => _keys.drainListing(serviceKeyHex, generation);
+
+  @override
+  Future<List<ListingDrainResult>> drainMany(List<ListingDrain> listings) => _keys.drainListings([for (final l in listings) (l.serviceKeyHex, l.generation)]);
 }
 
 /// The net byte of a chain.
 int netOfChain(Chain chain) => chain == Chain.mainnet ? netMainnet : netFloonet;
 
-class NameService implements NameServiceMembership, PaymentRefusals, NameServiceReceipts {
+class NameService implements NameServiceMembership, NameServiceReceipts {
   NameService({
     required NameServiceHost host,
     required NameServiceStore store,
     DateTime Function()? clock,
     this.wait = helloWait,
-    this.poll = helloPoll,
     this.onDrained,
   }) : _host = host,
        _store = store,
@@ -128,9 +143,8 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
   final NameServiceStore _store;
   final DateTime Function() _clock;
 
-  /// How long the hello is waited for, and how often the wait reads.
+  /// How long the hello is waited for.
   final Duration wait;
-  final Duration poll;
 
   /// A listing drain received or finalized something: the lists read again.
   final void Function(PaymentsDrainReport report)? onDrained;
@@ -139,15 +153,10 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
   bool _loaded = false;
   bool _disposed = false;
   final StreamController<void> _changes = StreamController<void>.broadcast();
-  final StreamController<NameServiceEntry> _lateNoPayments = StreamController<NameServiceEntry>.broadcast();
 
   NameServiceBook get book => _book;
   bool get loaded => _loaded;
   Stream<void> get changes => _changes.stream;
-
-  /// A hello that arrived after the words step was over said the contact takes no payments:
-  /// the entry, once per contact (the flag is set when this fires). The screens show one notice.
-  Stream<NameServiceEntry> get lateNoPayments => _lateNoPayments.stream;
 
   /// The name service of the pairing [pairingId] the user compared the code of, or null.
   NameServiceEntry? verifiedFor(String pairingId) {
@@ -172,17 +181,6 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
     if (address == null) return null;
     return parseListingAddress(address)?.keyText;
   }
-
-  // Payment refusals, for the contact and Send screens.
-
-  @override
-  bool refusesPayments({String? pairingId, String? address}) {
-    return BookRefusals(_book).refusesPayments(pairingId: pairingId, address: address);
-  }
-
-  @override
-  String? refusedName({String? pairingId, String? address}) =>
-      BookRefusals(_book).refusedName(pairingId: pairingId, address: address);
 
   // Receipts, for a payment made from a link.
 
@@ -233,10 +231,13 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
 
   void dispose() {
     _disposed = true;
-    _pollTimer?.cancel();
-    _pollTimer = null;
+    for (final end in _endBoosts.values) {
+      end();
+    }
+    for (final t in _deadlineTimers.values) {
+      t.cancel();
+    }
     _changes.close();
-    _lateNoPayments.close();
   }
 
   // Reading.
@@ -265,6 +266,7 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
           logWarn('name service', 'name service read failed: ${e.runtimeType}');
         }
       } while (_again && !_disposed);
+      _settleHellos();
     } finally {
       _busy = false;
     }
@@ -322,7 +324,7 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
     final serviceKey = toHex(hello.serviceKey);
     final known = _book.byPairing(rec.id);
     // A name service this contact is already verified for: only a valid hello with a greater `issued`
-    // can change its flags.
+    // can change its label.
     if (rec.state == PairingState.verified && known != null && known.pinned) {
       final bind = sasIndexesOf(rec.sas);
       if (bind != null) {
@@ -334,7 +336,7 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
             logDebug('name service', 'hello not newer (${hello.issued} <= $last): ignored');
           } else {
             await _put(
-              _book.put(known.copyWith(noPayments: hello.takesNoPayments, payAs: () => hello.label, issued: hello.issued)),
+              _book.put(known.copyWith(payAs: () => hello.label, issued: hello.issued)),
             );
           }
         } on NameServiceException {
@@ -365,16 +367,11 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
       handle: toHex(hello.handle),
       label: _labelOf(rec),
       pinned: existing != null && existing.pairingId == rec.id && existing.pinned,
-      noPayments: hello.takesNoPayments,
       payAs: () => hello.label,
       issued: hello.issued,
       paymentsKey: () => _keyOf(rec.paymentsAddress),
     );
     await _put(_book.put(next));
-    // A late hello: no words step of this session was waiting for it or showing its code.
-    final step = _steps[rec.id];
-    final late = step == null || step == HelloStep.words;
-    if (late && next.noPayments && !(known?.noPayments ?? false) && !_lateNoPayments.isClosed) _lateNoPayments.add(next);
     return true;
   }
 
@@ -443,7 +440,8 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
 
   final Map<String, HelloStep> _steps = {};
   final Map<String, DateTime> _deadlines = {};
-  Timer? _pollTimer;
+  final Map<String, void Function()> _endBoosts = {};
+  final Map<String, Timer> _deadlineTimers = {};
 
   /// Where the words step of [pairingId] stands, null before [beginHello].
   HelloStep? stepOf(String pairingId) => _steps[pairingId];
@@ -469,49 +467,40 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
     if (entry != null && !entry.pinned) return _setStep(pairingId, HelloStep.check);
     _deadlines[pairingId] = _clock().add(wait);
     _setStep(pairingId, HelloStep.waiting);
-    _pollTimer ??= Timer.periodic(poll, (_) => unawaited(_pollHello()));
-    unawaited(_pollHello(collect: false));
+    // The regular collect brings the hello: it runs every 10 s for the wait.
+    _endBoosts[pairingId] = boostRelays(_host.boosts, const Duration(seconds: 10), window: wait);
+    unawaited(sync(NameServiceSyncTrigger.tick));
+    // The end of the wait does not depend on a read: one may be running, stuck, or never come
+    // after the last boosted tick (the dialog outlived its 30 s).
+    _deadlineTimers[pairingId] = Timer(wait, _settleHellos);
     return HelloStep.waiting;
   }
 
   HelloStep _setStep(String pairingId, HelloStep step) {
     if (_steps[pairingId] == step) return step;
     _steps[pairingId] = step;
-    if (step != HelloStep.waiting) _deadlines.remove(pairingId);
-    if (_deadlines.isEmpty) {
-      _pollTimer?.cancel();
-      _pollTimer = null;
+    if (step != HelloStep.waiting) {
+      _deadlines.remove(pairingId);
+      _endBoosts.remove(pairingId)?.call();
+      _deadlineTimers.remove(pairingId)?.cancel();
     }
     _changed();
     return step;
   }
 
-  bool _polling = false;
-
-  Future<void> _pollHello({bool collect = true}) async {
-    if (_polling || _disposed) return;
-    _polling = true;
-    try {
-      if (_host.online) {
-        try {
-          if (collect) await _host.pairing.collect();
-          await readPayloads();
-        } on Object catch (e) {
-          logWarn('name service', 'waiting for the hello failed: ${e.runtimeType}');
-        }
+  /// After a read: a wait whose hello came goes on to the check, one past its time to the
+  /// ordinary words.
+  void _settleHellos() {
+    if (_disposed) return;
+    final now = _clock();
+    for (final id in _deadlines.keys.toList()) {
+      if (_steps[id] != HelloStep.waiting) continue;
+      final entry = _book.byPairing(id);
+      if (entry != null && !entry.pinned) {
+        _setStep(id, HelloStep.check);
+      } else if (!now.isBefore(_deadlines[id]!)) {
+        _setStep(id, HelloStep.words);
       }
-      final now = _clock();
-      for (final id in _deadlines.keys.toList()) {
-        if (_steps[id] != HelloStep.waiting) continue;
-        final entry = _book.byPairing(id);
-        if (entry != null && !entry.pinned) {
-          _setStep(id, HelloStep.check);
-        } else if (!now.isBefore(_deadlines[id]!)) {
-          _setStep(id, HelloStep.words);
-        }
-      }
-    } finally {
-      _polling = false;
     }
   }
 
@@ -633,10 +622,13 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
 
   // Draining.
 
+  void _drained(PaymentsDrainReport report) {
+    if (report.received > 0 || report.finalized > 0 || report.bounced > 0) onDrained?.call(report);
+  }
+
   Future<void> _drainOne(String serviceKeyHex, int generation) async {
     try {
-      final report = await _host.drain(serviceKeyHex, generation);
-      if (report.received > 0 || report.finalized > 0 || report.bounced > 0) onDrained?.call(report);
+      _drained(await _host.drain(serviceKeyHex, generation));
     } on Object catch (e) {
       logWarn('name service', 'listing drain failed: ${e.runtimeType}');
     }
@@ -645,10 +637,22 @@ class NameService implements NameServiceMembership, PaymentRefusals, NameService
   /// Every live listing: the joined generation and the retired ones within their window.
   Future<void> _drainAll() async {
     final now = _clock();
-    for (final e in _book.entries.values.toList()) {
-      for (final l in e.live(now)) {
-        if (_disposed) return;
-        await _drainOne(e.serviceKey, l.generation);
+    final all = <ListingDrain>[
+      for (final e in _book.entries.values.toList())
+        for (final l in e.live(now)) (serviceKeyHex: e.serviceKey, generation: l.generation),
+    ];
+    for (var i = 0; i < all.length; i += listingDrainBatch) {
+      if (_disposed) return;
+      final batch = all.sublist(i, min(i + listingDrainBatch, all.length));
+      try {
+        for (final r in await _host.drainMany(batch)) {
+          if (r.report case final report?) _drained(report);
+          if (r.error case final error?) logWarn('name service', 'listing drain failed: ${error.kind.name}');
+        }
+      } on Object catch (e) {
+        // The call failed as a whole, before any relay was contacted: this batch is left for the
+        // next drain, the next batch goes on.
+        logWarn('name service', 'listing drain failed: ${e.runtimeType}');
       }
     }
   }

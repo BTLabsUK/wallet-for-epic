@@ -12,7 +12,7 @@ import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
-import 'network.dart' show chainLabel;
+import 'network.dart' show chainShownName;
 import 'wallet_service.dart' show Chain;
 
 export '../l10n/app_localizations.dart';
@@ -110,6 +110,10 @@ String _date(DateFormat Function() format, DateTime t) {
 String localDay(AppLocalizations l, DateTime t) =>
     _date(() => l.localeName == 'en' ? DateFormat('d MMM y', 'en') : DateFormat.yMMMd(l.localeName), t);
 
+/// `21 September`, the month in full.
+String localDayMonthLong(AppLocalizations l, DateTime t) =>
+    _date(() => l.localeName == 'en' ? DateFormat('d MMMM', 'en') : DateFormat.MMMMd(l.localeName), t);
+
 /// `21 Sep`.
 String localDayMonth(AppLocalizations l, DateTime t) =>
     _date(() => l.localeName == 'en' ? DateFormat('d MMM', 'en') : DateFormat.MMMd(l.localeName), t);
@@ -127,10 +131,6 @@ String localMonthYear(AppLocalizations l, DateTime t) {
 String localMonthShort(AppLocalizations l, DateTime t) =>
     _date(() => DateFormat.LLL(l.localeName), t);
 
-/// `September`: a month's full name, for a screen reader.
-String localMonthName(AppLocalizations l, DateTime t) =>
-    _date(() => DateFormat.LLLL(l.localeName), t);
-
 /// `2021`, `2021年`: a year as a picker's header shows it.
 String localYear(AppLocalizations l, DateTime t) => _date(() => DateFormat.y(l.localeName), t);
 
@@ -143,7 +143,7 @@ String localClock(AppLocalizations l, DateTime t) =>
 /// A chain's name, for the development builds only (`devNetworksBuild`): release builds show
 /// no network name anywhere, so these are English literals and not in the l10n tables.
 /// [l] is kept so the callers need no change.
-String chainName(AppLocalizations l, Chain chain) => chainLabel(chain);
+String chainName(AppLocalizations l, Chain chain) => chainShownName(chain);
 
 /// One sentence on what a chain is, for the development network picker (English only).
 String chainDescription(AppLocalizations l, Chain chain) => switch (chain) {
@@ -152,11 +152,11 @@ String chainDescription(AppLocalizations l, Chain chain) => switch (chain) {
   Chain.usernet => 'A test network running on this computer.',
 };
 
-/// ` (Floonet, test coins)` to put after a title on a test network, empty for Mainnet. The
+/// ` (Test network)` to put after a title on a test network, empty for Mainnet. The
 /// callers show it only when `devNetworksProvider` is on.
 String networkSuffix(AppLocalizations l, Chain chain) => switch (chain) {
   Chain.mainnet => '',
-  Chain.floonet || Chain.usernet => ' (${chainLabel(chain)}, test coins)',
+  Chain.floonet || Chain.usernet => ' (${chainShownName(chain)})',
 };
 
 /// Plain words for an auto-lock choice: `Never`, `Immediately`, `After 5 minutes`.
@@ -187,16 +187,6 @@ String currencyName(AppLocalizations l, String code) => switch (code) {
   _ => code.toUpperCase(),
 };
 
-
-/// When a pairing invite went out, as a fixed fact for its row (never a ticking age): the clock
-/// time today, "yesterday", else the day.
-String invitedLine(AppLocalizations l, DateTime at, DateTime now) {
-  final a = at.toLocal(), n = now.toLocal();
-  final day = DateTime(a.year, a.month, a.day), today = DateTime(n.year, n.month, n.day);
-  if (day == today) return l.pairInvitedAt(localClock(l, a));
-  if (today.difference(day).inDays == 1) return l.pairInvitedYesterday;
-  return l.pairInvitedOn(localDay(l, a));
-}
 
 /// The line under a payment's Message: which way the text went. The sender's message on an
 /// incoming payment is "From the sender"; this wallet's own is "Sent to the recipient" (or to

@@ -15,6 +15,7 @@ import 'package:epic_wallet/src/ui/info_hint.dart';
 import 'package:epic_wallet/src/ui/outputs_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
+import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -24,6 +25,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/pin_pad.dart';
 
 const String _pin = '123456';
 
@@ -41,6 +44,7 @@ WalletOutput _out(
   int confirmations = 10,
   int? txId,
   bool coinbase = false,
+  int lockHeight = 0,
 }) => WalletOutput(
   commitment: commitment,
   value: _epic(value),
@@ -48,7 +52,7 @@ WalletOutput _out(
   category: category,
   isCoinbase: coinbase,
   height: BigInt.from(2499000),
-  lockHeight: BigInt.zero,
+  lockHeight: BigInt.from(lockHeight),
   confirmations: BigInt.from(confirmations),
   txId: txId,
 );
@@ -214,6 +218,18 @@ void main() {
         OutputLabel.mining,
       );
     });
+
+    test('blocks to go come from a maturing reward\'s lock height', () {
+      final reward = _out('x', 1, category: OutputCategory.immature, coinbase: true, lockHeight: 2500440);
+      expect(rewardBlocksToGo(reward, BigInt.from(2500000)), 440);
+      expect(rewardBlocksToGo(reward, BigInt.from(2500439)), 1);
+      expect(rewardBlocksToGo(reward, BigInt.from(2500440)), isNull, reason: 'matured');
+      expect(rewardBlocksToGo(reward, null), isNull, reason: 'no tip');
+      expect(rewardMaturity(reward), 1440);
+      // Not in a block yet, or not a reward: nothing to count down.
+      expect(rewardBlocksToGo(_out('y', 1, status: WalletOutputStatus.unconfirmed, category: null, coinbase: true, lockHeight: 2500440), BigInt.from(2500000)), isNull);
+      expect(rewardBlocksToGo(_out('z', 1, category: OutputCategory.awaitingConfirmation, lockHeight: 2500440), BigInt.from(2500000)), isNull);
+    });
   });
 
   testWidgets('tiles lead with the count and show the value below', (
@@ -274,9 +290,9 @@ void main() {
     expect(find.text('2.5\u00a0EPIC'), findsNothing, reason: "not the wallet's own total here");
     expect(find.text('4 outputs'), findsOneWidget);
     expect(find.text(_l.outputsFilterAll(4)), findsOneWidget);
-    // Spendable 1 + Confirming 3 + Locked 0 = 4.
+    // Spendable 1 + Confirming 3 + Mining rewards 0 + Locked 0 = 4.
     expect(find.text('1 output'), findsOneWidget);
-    expect(find.text('0 outputs'), findsOneWidget);
+    expect(find.text('0 outputs'), findsNWidgets(2));
   });
 
   testWidgets('the table sits under the tiles, Advanced below it', (
@@ -480,7 +496,7 @@ void main() {
     expect(h.session.splits, isEmpty);
     await tester.tap(find.text(_l.outputsSplitInto(5)));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, _pin);
+    await enterPin(tester, _pin);
     await tester.pumpAndSettle();
     expect(h.session.splits, [5]);
     expect(find.text(_l.outputsSplitTitle), findsNothing);
@@ -496,7 +512,7 @@ void main() {
     await tester.tap(find.text(_l.outputsConsolidateAction));
     await tester.pumpAndSettle();
     expect(find.text(_l.outputsConsolidatePin), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, _pin);
+    await enterPin(tester, _pin);
     await tester.pumpAndSettle();
     expect(h.session.consolidations, 1);
   });
@@ -513,7 +529,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(_l.outputsConsolidateAction));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, _pin);
+    await enterPin(tester, _pin);
     await tester.pumpAndSettle();
     expect(h.session.consolidations, 1);
     expect(h.session.splits, isEmpty);
@@ -533,7 +549,7 @@ void main() {
     expect(find.text(_l.outputsWaitLocked(3)), findsOneWidget);
   });
 
-  testWidgets('Settings › Wallet lists Outputs with its count and strategy', (
+  testWidgets('Settings › Wallet lists Outputs with its line', (
     tester,
   ) async {
     final h = _Harness();
@@ -548,9 +564,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(
-      find.text(_l.outputsSettingsSubtitle(5, _l.outputsAll)),
-      findsOneWidget,
-    );
+    // The phone row carries one line; the strategy moved to Payments.
+    expect(find.text(_l.phoneSettingsOutputsLine), findsOneWidget);
   });
 }

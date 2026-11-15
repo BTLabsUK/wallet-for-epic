@@ -4,6 +4,7 @@ and manifest checks, G5 publish, G6 read back), the source checkout, cleanup, an
 publish target (a folder in the run that stands in for the server, page, GitHub and manifests).
 
 Every gate fails closed: what it cannot check counts as failed, never as passed."""
+import pathlib
 import datetime as dt
 import importlib.util
 import json
@@ -16,7 +17,7 @@ import time
 import tomllib
 import urllib.request
 
-from . import guards, health, hosted
+from . import flow, guards, health, hosted
 from .config import PLATFORMS, scope_summary
 from .run import Run, now_iso, read_json, write_json
 
@@ -30,7 +31,7 @@ def run(engine, step, log):
         "scratch_downloads": scratch_downloads, "scratch_page": scratch_page, "scratch_source": scratch_source,
         "scratch_manifests": scratch_manifests, "scratch_prune": scratch_prune, "scratch_noop": scratch_noop,
         "rollback-gate": publish_gate, "rollback-resign": _resign, "sign-android": _sign_android,
-        "hosted-dispatch": hosted_dispatch, "flow-lanes": flow_lanes,
+        "hosted-dispatch": hosted_dispatch,
     }.get(name)
     if fn is None:
         return {"status": "failed", "note": f"no builtin {name!r}"}
@@ -39,19 +40,6 @@ def run(engine, step, log):
             f.write(" ".join(str(x) for x in a) + "\n")
             f.flush()
         return fn(engine, step, say)
-
-
-def flow_lanes(engine, step, say):
-    """The flow lanes on the test build passed (a warn-only one may have warned): the release builds
-    and the hosted dispatch may start. The engine runs this only once every need is settled and none
-    failed, so it records what ran."""
-    ran = [x for x in engine.run.steps if x.id in step.needs]
-    warned = [x.id for x in ran if engine.run.status(x.id).get("warned")]
-    for x in ran:
-        st = engine.run.status(x.id)
-        say(f"{x.id:24} {'warned' if st.get('warned') else st['status']:8} {(st.get('note') or '')[:120]}")
-    note = f"{len(ran) - len(warned)} passed" + (f"; warned: {', '.join(warned)}" if warned else "")
-    return {"status": "done", "note": note, "warned_lanes": warned or None, **({"dry": True} if engine.dry else {})}
 
 
 def hosted_dispatch(engine, step, say):
@@ -114,11 +102,15 @@ def scope(engine, step, say):
     say("scope:", scope_summary(s))
     for w in engine.info.get("warnings", []):
         say("warning:", w)
+    fu = engine.info.get("follow_up") or {}
+    if fu:
+        say(f"follow-up of {fu['run_id']}: carries its {', '.join(fu['platforms'])} files")
     if engine.relmsg:
         for p in PLATFORMS:
             if not s["platforms"].get(p):
-                engine.relmsg.platform(p, "skipped", note="out of scope")
-    return {"status": "done", "note": scope_summary(s)[:200]}
+                engine.relmsg.platform(p, "skipped", note=f"carried from {fu['run_id']}" if p in fu.get("platforms", [])
+                                       else "out of scope")
+    return {"status": "done", "note": scope_summary(s)[:200] + (f"; follow-up of {fu['run_id']}" if fu else "")}
 
 
 # ---- G1 preflight -------------------------------------------------------------------------------
@@ -134,7 +126,7 @@ def health_node(url, timeout=10):
 
 
 def health_epicbox(host, timeout=8):
-    rc = subprocess.run(["curl", "-s", "-m", str(timeout), "-o", "/dev/null", "-w", "%{http_code}",
+    rc = subprocess.run(["curl", "-s", "--http1.1", "-m", str(timeout), "-o", "/dev/null", "-w", "%{http_code}",
                          "-H", "Connection: Upgrade", "-H", "Upgrade: websocket", "-H", "Sec-WebSocket-Version: 13",
                          "-H", "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==", f"https://{host}:443/"],
                         capture_output=True, text=True)
@@ -385,7 +377,7 @@ def preflight(engine, step, say):
         rc, _ = sh(["git", "filter-repo", "--version"], lambda *a: None, timeout=30)
         (ok if rc == 0 else bad)("tool git-filter-repo (publish-source, publish-manifests)")
     if "android" in plats and shutil.which("flutter"):
-        want = open(os.path.join(engine.repo, "scripts/linux/flutter.version")).read().strip()
+        want = pathlib.Path(os.path.join(engine.repo, "scripts/linux/flutter.version")).read_text().strip()
         rc, out = sh(["flutter", "--version", "--machine"], lambda *a: None, timeout=120)
         try:
             got = json.loads(out[out.index("{"):])["frameworkVersion"]
@@ -455,8 +447,12 @@ def preflight(engine, step, say):
         # The tag step refuses a commit that is not on main: say so now, not after the gate.
         main = os.path.expanduser(hosts["path"].get("main_checkout") or engine.repo)
         rc, _ = sh(["git", "-C", main, "merge-base", "--is-ancestor", info["commit"], "main"], lambda *a: None)
+        branch = f"release/{info['version']}"
+        _, tip = sh(["git", "-C", main, "rev-parse", "-q", "--verify", f"refs/heads/{branch}"], lambda *a: None)
         if rc == 0:
             ok(f"release commit {info['commit'][:12]} is on main ({main})")
+        elif tip.strip() == info["commit"]:
+            ok(f"release commit {info['commit'][:12]} is the tip of {branch}: step tag merges it into main")
         else:
             warns.append(f"release commit {info['commit'][:12]} is not on main ({main}): merge it before the "
                          "publish gate, or step tag refuses it")
@@ -470,14 +466,14 @@ def preflight(engine, step, say):
         page = os.path.expanduser(hosts["path"].get("page_repo", ""))
         log = os.path.join(page, "site/epic-cash/changelog/index.html")
         try:
-            has = f'id="v{info["version"]}"' in open(log, encoding="utf-8").read()
+            has = f'id="v{info["version"]}"' in pathlib.Path(log).read_text(encoding="utf-8")
         except OSError:
             has = False
         if not has:
             warns.append(f"the changelog has no entry for {info['version']} ({log}): publish-page will refuse, "
                          "announce will warn; write it before the gate")
             say("warn", warns[-1])
-    if any(s["platforms"].get(p) and p not in s["proof"]["waive"] for p in PLATFORMS):
+    if any(st.proof for st in engine.run.steps) and any(s["platforms"].get(p) and p not in s["proof"]["waive"] for p in PLATFORMS):
         prev = resolve_previous(engine)
         if not prev or not os.path.isdir(prev.get("dir", "")):
             bad("G4 needs the previous release: set [proof] previous_dir in release.toml (or publish one with tools/rel)")
@@ -546,7 +542,7 @@ def source(engine, step, say):
     rc, _ = sh(["tools/lepic.sh", "sync"], say, cwd=src, timeout=1800)
     if rc != 0:
         return {"status": "failed", "note": "tools/lepic.sh sync failed"}
-    pins = {k: open(os.path.join(src, f"tools/{k}.rev")).read().strip() for k in ("lepic", "lepic-flutter")}
+    pins = {k: pathlib.Path(os.path.join(src, f"tools/{k}.rev")).read_text().strip() for k in ("lepic", "lepic-flutter")}
     info["pins"] = pins
     engine.run.save_info()
     # The worktree path is in run.json; the live message shows only what was checked out.
@@ -601,8 +597,15 @@ def artefacts(engine, step, say):
             problems.append(f"{name}: its step {s.id} is {stt}")
         elif name not in present:
             problems.append(f"{name}: missing from files/")
+    # A follow-up run (tools/rel start --follow-up) carries the published run's files unchanged.
+    carried = info.get("carried") or {}
+    for name, c in carried.items():
+        if name in expected:
+            problems.append(f"{name}: carried from {c['from']} and made by {expected[name][0].id}")
+        elif name not in present:
+            problems.append(f"{name}: carried from {c['from']}, missing from files/")
     for name in present:
-        if name not in expected:
+        if name not in expected and name not in carried:
             problems.append(f"{name}: not made by any step of this run")
     version = info["version"]
     want_code = None
@@ -656,6 +659,8 @@ def artefacts(engine, step, say):
         meta[name] = {"bytes": size, "sha256": run.status(s.id)["outputs"].get(name, {}).get("sha256") if s else None,
                       "step": s.id if s else None, "host": s.host if s else None,
                       "built_by": built_by(engine, s) if s else None}
+        if name in carried:
+            meta[name].update(sha256=carried[name]["sha256"], carried_from=carried[name]["from"])
     if "android" in [p for p in PLATFORMS if info["scope"]["platforms"].get(p)]:
         for s in run.steps:
             if s.base == "build-android" and not (never_published(run) and run.status(s.id)["status"] != "done"):
@@ -668,7 +673,9 @@ def artefacts(engine, step, say):
     for name in present:
         actual = sha256_file(os.path.join(run.files, name))
         if meta[name]["sha256"] and meta[name]["sha256"] != actual:
-            if accepted_change(run, name, meta[name]["sha256"], actual):
+            if name in carried:
+                problems.append(f"{name}: not the bytes {carried[name]['from']} published")
+            elif accepted_change(run, name, meta[name]["sha256"], actual):
                 meta[name]["unsigned_sha256"] = meta[name]["sha256"]
                 meta[name]["signed_by"] = "signer"
             else:
@@ -736,7 +743,7 @@ def write_sbom(engine, repo, version, out, say):
 def toolchain(repo):
     out = {}
     try:
-        out["flutter_pin"] = open(os.path.join(repo, "scripts/linux/flutter.version")).read().strip()
+        out["flutter_pin"] = pathlib.Path(os.path.join(repo, "scripts/linux/flutter.version")).read_text().strip()
     except OSError:
         pass
     try:
@@ -761,7 +768,7 @@ def keyring_for(engine):
 
 def payload_of(envelope):
     import base64
-    return json.loads(base64.b64decode(json.load(open(envelope))["payload"]))
+    return json.loads(base64.b64decode(json.loads(pathlib.Path(envelope).read_text())["payload"]))
 
 
 def fetch(url, timeout=20):
@@ -790,8 +797,8 @@ def trust_manifest(engine, step, say):
         rc, _ = sh(["python3", tool, "verify", "--type", "update", "--keyring", keyring, "--envelope", env_path] + extra, say)
         if rc != 0:
             problems.append(f"{name}: does not verify against {os.path.basename(keyring)}")
-    old_base = tomllib.load(open(os.path.join(src, "app/tool/config/old-update.toml"), "rb"))["old_update"]
-    new_cfg = tomllib.load(open(cfg, "rb"))["updates"]
+    old_base = tomllib.loads(pathlib.Path(os.path.join(src, "app/tool/config/old-update.toml")).read_text(encoding="utf-8"))["old_update"]
+    new_cfg = tomllib.loads(pathlib.Path(cfg).read_text(encoding="utf-8"))["updates"]
     for name, base in (("update.payload.json", old_base["downloads"]), ("update-v2.payload.json", new_cfg["downloads"])):
         p = os.path.join(mdir, name)
         if os.path.isfile(p):
@@ -800,7 +807,7 @@ def trust_manifest(engine, step, say):
                 problems.append(f"{name}: a file URL is off {base}")
     sums = {}
     try:
-        for line in open(os.path.join(engine.run.files, "SHA256SUMS")):
+        for line in pathlib.Path(os.path.join(engine.run.files, "SHA256SUMS")).read_text().splitlines(True):
             sha, fname = line.split()
             sums[fname] = sha
     except OSError:
@@ -809,7 +816,7 @@ def trust_manifest(engine, step, say):
     kept = {}
     kp = os.path.join(mdir, "desktop-keep.json")
     if os.path.isfile(kp):
-        kept = {e["url"].rsplit("/", 1)[-1]: e for e in walk_objects(json.load(open(kp))) if isinstance(e.get("url"), str)}
+        kept = {e["url"].rsplit("/", 1)[-1]: e for e in walk_objects(json.loads(pathlib.Path(kp).read_text())) if isinstance(e.get("url"), str)}
     serial = None
     for name in ("update.json", "update-v2.json"):
         pth = os.path.join(mdir, name)
@@ -863,11 +870,11 @@ def kept_files(run):
     out = {}
     kp = os.path.join(run.path, "manifests", "desktop-keep.json")
     if os.path.isfile(kp):
-        out.update({e["url"].rsplit("/", 1)[-1]: e.get("sha256") for e in walk_objects(json.load(open(kp)))
+        out.update({e["url"].rsplit("/", 1)[-1]: e.get("sha256") for e in walk_objects(json.loads(pathlib.Path(kp).read_text()))
                     if isinstance(e.get("url"), str)})
     lp = os.path.join(run.path, "manifests", "live-keep.sums")
     if os.path.isfile(lp):
-        for line in open(lp, encoding="utf-8"):
+        for line in pathlib.Path(lp).read_text(encoding="utf-8").splitlines(True):
             sha, _, name = line.rstrip("\n").partition("  ")
             if name:
                 out[name] = sha
@@ -972,10 +979,17 @@ def gate_summary(engine):
     lines = [f"{'TEST ' if info.get('test') else ''}Epic Wallet {info['version']} — publish?",
              f"commit {info['commit'][:12]} · run {info['run_id']} · target {s['publish']['target']}",
              f"scope: {scope_summary(s)}", ""]
+    if s["publish"].get("gate_note"):
+        lines[-1:-1] = [f"Note: {s['publish']['gate_note']}"]
+    fu = info.get("follow_up") or {}
+    if fu:
+        lines[-1:-1] = [f"Follow-up of {fu['run_id']} ({fu.get('tag') or 'v' + info['version']}): its "
+                        f"{', '.join(fu['platforms'])} files are carried unchanged (sha256 checked); "
+                        "the new files are added beside them."]
     sums = os.path.join(run.files, "SHA256SUMS")
     if os.path.isfile(sums):
         lines.append("Files:")
-        for line in open(sums):
+        for line in pathlib.Path(sums).read_text().splitlines(True):
             sha, name = line.split()
             lines.append(f"- {name} {os.path.getsize(os.path.join(run.files, name)) / 1e6:.1f} MB {sha[:16]}…")
     mp = os.path.join(run.path, "manifests", "update.json")
@@ -993,6 +1007,9 @@ def gate_summary(engine):
     lines.append("Update trust (G4):")
     for p, (state, text) in proof_table(engine).items():
         lines.append(f"- {p}: {text}"[:300])
+    lines.extend(flow.lane_lines(engine))
+    lines.extend(flow.walk_lines(run))
+    lines.extend(health.slow_line(h) for h in health.slow_steps(health.metrics_path(run))[:6])
     srv = server_log_lines(engine)
     at_srv = len(lines)
     lines.extend(srv)
@@ -1145,7 +1162,7 @@ def verify_live(engine, step, say):
     if engine.dry:
         say("dry run: would read every published copy back")
         return {"status": "done", "note": "dry run", "dry": True}
-    sums = dict((l.split()[1], l.split()[0]) for l in open(os.path.join(run.files, "SHA256SUMS")))
+    sums = dict((l.split()[1], l.split()[0]) for l in pathlib.Path(os.path.join(run.files, "SHA256SUMS")).read_text().splitlines(True))
     problems = []
     if info.get("target") == "scratch":
         tgt = scratch_dir(engine)
@@ -1163,8 +1180,8 @@ def verify_live(engine, step, say):
             problems.append("page/index.html missing")
     else:
         src = info["src"]
-        old = tomllib.load(open(os.path.join(src, "app/tool/config/old-update.toml"), "rb"))["old_update"]
-        new = tomllib.load(open(os.path.join(src, "app/assets/config/app-config.toml"), "rb"))["updates"]
+        old = tomllib.loads(pathlib.Path(os.path.join(src, "app/tool/config/old-update.toml")).read_text(encoding="utf-8"))["old_update"]
+        new = tomllib.loads(pathlib.Path(os.path.join(src, "app/assets/config/app-config.toml")).read_text(encoding="utf-8"))["updates"]
         for base in (old["downloads"], new["downloads"]):
             try:
                 served = fetch(base.rstrip("/") + "/SHA256SUMS").decode()
@@ -1181,7 +1198,7 @@ def verify_live(engine, step, say):
         if info["scope"]["publish"]["manifests"]:
             import hashlib
             for name, url in (("update.json", old["manifest"]), ("update-v2.json", new["manifests"][0])):
-                want = hashlib.sha256(open(os.path.join(run.path, "manifests", name), "rb").read()).hexdigest()
+                want = hashlib.sha256(pathlib.Path(os.path.join(run.path, "manifests", name)).read_bytes()).hexdigest()
                 try:
                     got = hashlib.sha256(fetch(url)).hexdigest()
                 except Exception as e:
@@ -1216,7 +1233,7 @@ def scratch_downloads(engine, step, say):
     tgt = os.path.join(scratch_dir(engine), "downloads")
     os.makedirs(tgt, exist_ok=True)
     from .engine import place, sha256_file
-    names = [l.split()[1] for l in open(os.path.join(engine.run.files, "SHA256SUMS"))]
+    names = [l.split()[1] for l in pathlib.Path(os.path.join(engine.run.files, "SHA256SUMS")).read_text().splitlines(True)]
     for n in names:
         place(os.path.join(engine.run.files, n), os.path.join(tgt, n))
     with open(os.path.join(tgt, "SHA256SUMS"), "w") as f:
@@ -1245,7 +1262,8 @@ def scratch_source(engine, step, say):
     is pushed."""
     pub = os.path.join(engine.run.path, "scratch", "publish")
     main = engine.hosts["path"].get("main_checkout") or engine.repo
-    rc, _ = sh(["tools/publish-github.sh"], say, cwd=main, env={"PUBLISH_DIR": pub}, timeout=3600)
+    rc, _ = sh(["tools/publish-github.sh", "--ref", engine.info["commit"]], say, cwd=main,
+               env={"PUBLISH_DIR": pub}, timeout=3600)
     if os.path.isdir(pub):
         shutil.rmtree(pub, ignore_errors=True)
     if rc != 0:

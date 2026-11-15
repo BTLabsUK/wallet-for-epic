@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Help › Pairing: the section with its five topics, before trouble, the deep link and search.
+// Help › Pairing: the section with its six topics, before trouble, the deep link and search.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/help_pairing.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
@@ -10,7 +10,6 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../support/experimental.dart';
 
 final _l = englishStrings;
 
@@ -22,7 +21,6 @@ Future<void> _pump(WidgetTester tester, {Object? arg, double width = 1280}) asyn
   addTearDown(container.dispose);
   await tester.runAsync(() async {
     await container.read(deskProvider.notifier).refresh();
-    await deskExperimentalOn(container);
   });
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -33,10 +31,10 @@ Future<void> _pump(WidgetTester tester, {Object? arg, double width = 1280}) asyn
   await tester.pumpAndSettle();
 }
 
-const _topics = ['What pairing is', 'Two ways to pair', 'Why check the words', 'Invoices from paired contacts', 'What a restore does'];
+const _topics = ['What pairing is', 'Payments after pairing', 'Two ways to pair', 'Why check the words', 'Invoices from paired contacts', 'What a restore does'];
 
 void main() {
-  testWidgets('the pairing section shows its five topics, before trouble', (tester) async {
+  testWidgets('the pairing section shows its six topics, before trouble', (tester) async {
     await _pump(tester);
     expect(find.text(_l.helpPairingSection), findsWidgets);
     expect(find.byType(PairingHelpMark), findsOneWidget);

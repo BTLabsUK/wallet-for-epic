@@ -20,15 +20,14 @@ import 'settings_file/network_mode_file.dart' show networkModeIn, saveNetworkMod
 import 'settings_file/settings_providers.dart' show hostSettingsProvider;
 import 'models.dart' show SelectionStrategy;
 import 'secret_store.dart';
-import 'levels/level_features.dart' show effectiveAdvanced;
-import 'levels/level_providers.dart' show currentLevelProvider;
 import 'wallet_backend.dart' show hostIsPhone;
 import 'wallet_service.dart' show Chain, TxEntry, TxSource, TxStatus;
 
 /// `--dart-define=WFE_WEB_FAKE=true`, the clickable web preview of the phone app: the payment
 /// methods are the phone's, QR is offered although the browser has no camera, and the scan
 /// screen shows a simulated camera that reads the fake wallet's payment and reply. Never set
-/// in a real build.
+/// in a real build. `WFE_FAKE_CAMERA`, a define or the environment, fakes the desktop camera's
+/// states in debug builds (qr_camera.dart's `fakeCameraMode`).
 const bool qrPreviewSimulation = bool.fromEnvironment('WFE_WEB_FAKE');
 
 /// Whether the payment methods are the phone's (QR on, File off by default). Tests override it:
@@ -416,7 +415,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     // main.dart set the mode at launch.
     NetGate.set(settings.advanced.networkMode);
     NetGate.setPayments(settings.payments);
-    NetGate.setExperimental(effectiveAdvanced(ref.read(currentLevelProvider), settings.advanced));
+    NetGate.setExperimental(settings.advanced);
     return settings;
   }
 
@@ -508,12 +507,8 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     }
     state = AsyncData((await _current()).copyWith(advanced: prefs));
     NetGate.set(prefs.networkMode);
-    NetGate.setExperimental(effectiveAdvanced(ref.read(currentLevelProvider), prefs));
+    NetGate.setExperimental(prefs);
   }
-
-  /// One experimental switch, with the rule between them ([AdvancedPrefs.withExperimental]).
-  Future<void> setExperimental(AdvancedFeature f, bool on) async =>
-      setAdvanced((await _current()).advanced.withExperimental(f, on));
 
   /// Settings › Transactions changed. The Epicbox switch reaches the gate before anything
   /// reads the new settings (network_gate.dart).
@@ -525,8 +520,15 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<void> setFeature(AdvancedFeature f, bool on) async =>
       setAdvanced((await _current()).advanced.withFeature(f, on));
 
-  Future<void> setNetworkMode(NetworkMode mode) async =>
-      setAdvanced((await _current()).advanced.withMode(mode));
+  /// One mode change at a time, in the order of the taps: each reads the settings as the one
+  /// before left them, so the last mode chosen is the one that stays.
+  Future<void> _modeChain = Future.value();
+
+  Future<void> setNetworkMode(NetworkMode mode) {
+    final run = _modeChain.then((_) async => setAdvanced((await _current()).advanced.withMode(mode)));
+    _modeChain = run.catchError((Object _) {});
+    return run;
+  }
 
   /// The first-unlock tour was shown: written first, and the state copied after the write from
   /// what the settings are then, so a setting saved meanwhile is not undone.

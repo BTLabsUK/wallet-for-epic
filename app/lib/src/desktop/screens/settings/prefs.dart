@@ -12,8 +12,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../levels/level_features.dart' show AdvancedPageKind;
-import '../../data/desk_levels.dart' show deskLevelFeaturesProvider;
 import '../../data/desk_store.dart';
 import '../../data/settings_registry.dart' show settingsEntry;
 import '../../widgets/kit.dart';
@@ -26,7 +24,7 @@ enum HttpRun { off, busy, on, failed }
 const String builtinNode = 'internal';
 
 /// Where a jump into Settings lands: the node, a receiving group, or the Tor switch (Privacy).
-enum SettingsJump { node, epicbox, http, tor, experimental, confirmations, network }
+enum SettingsJump { node, epicbox, http, tor, confirmations, network }
 
 /// A jump request: [n] changes on every request so the same section flashes again. A jump to
 /// a section names [section]; a jump to one row (search) names its [row] id instead.
@@ -56,6 +54,7 @@ class SettingsPrefs {
     this.mineNodes = const {},
     this.ownFallback = const {},
     this.plainHttpSeen = const {},
+    this.updateSeen,
     this.jump,
   });
 
@@ -88,6 +87,10 @@ class SettingsPrefs {
   /// Own nodes whose plain-http owner secret warning is not shown again.
   final Set<String> plainHttpSeen;
 
+  /// The newest version whose update strip (`app/update_strip.dart`) was closed: the strip
+  /// stays away for it and comes back for a newer one. The sidebar's slot shows regardless.
+  final String? updateSeen;
+
   final JumpTo? jump;
 
   /// The part that is saved: choices, not run state.
@@ -102,6 +105,7 @@ class SettingsPrefs {
     'mineNodes': mineNodes.toList(),
     'ownFallback': ownFallback,
     'plainHttpSeen': plainHttpSeen.toList(),
+    'updateSeen': updateSeen,
   };
 
   factory SettingsPrefs.fromJson(Map<String, dynamic> j) {
@@ -121,6 +125,7 @@ class SettingsPrefs {
       mineNodes: names('mineNodes'),
       ownFallback: fallback is Map ? {for (final e in fallback.entries) if (e.value is bool) '${e.key}': e.value as bool} : const {},
       plainHttpSeen: names('plainHttpSeen'),
+      updateSeen: j['updateSeen'] is String ? j['updateSeen'] as String : null,
     );
   }
 
@@ -137,6 +142,7 @@ class SettingsPrefs {
     Set<String>? mineNodes,
     Map<String, bool>? ownFallback,
     Set<String>? plainHttpSeen,
+    String? updateSeen,
     JumpTo? jump,
   }) => SettingsPrefs(
     epicboxOnStart: epicboxOnStart ?? this.epicboxOnStart,
@@ -150,6 +156,7 @@ class SettingsPrefs {
     mineNodes: mineNodes ?? this.mineNodes,
     ownFallback: ownFallback ?? this.ownFallback,
     plainHttpSeen: plainHttpSeen ?? this.plainHttpSeen,
+    updateSeen: updateSeen ?? this.updateSeen,
     jump: jump ?? this.jump,
   );
 }
@@ -172,6 +179,9 @@ class SettingsPrefsController extends Notifier<SettingsPrefs> {
 
   void removeWallet(String folder) => state = state.copyWith(removedWallets: {...state.removedWallets, folder});
 
+  /// The update strip was closed for [version]: not again until a newer one.
+  void hideUpdateStrip(String version) => state = state.copyWith(updateSeen: version);
+
   /// Opens the page of row [id] ([SetId]) and shows the row there: scrolled into view, its
   /// control focused, the gold outline fading ([ESetAnchors]). A row that sits under another
   /// and is not on the page now (Receiving while Epicbox is off) shows that one instead. A row
@@ -190,10 +200,8 @@ class SettingsPrefsController extends Notifier<SettingsPrefs> {
     ref.read(deskNavProvider.notifier).go(switch (section) {
       SettingsJump.node => DeskRoute.settingsNode,
       SettingsJump.tor => DeskRoute.settingsPrivacy,
-      // The mode is on Network & privacy; at Shallow (no mode there) Advanced, the way out.
-      SettingsJump.network =>
-        ref.read(deskLevelFeaturesProvider).advancedPage == AdvancedPageKind.full ? DeskRoute.settingsPrivacy : DeskRoute.settingsAdvanced,
-      SettingsJump.experimental || SettingsJump.confirmations => DeskRoute.settingsAdvanced,
+      SettingsJump.network => DeskRoute.settingsPrivacy,
+      SettingsJump.confirmations => DeskRoute.settingsAdvanced,
       _ => DeskRoute.settingsReceiving,
     });
   }

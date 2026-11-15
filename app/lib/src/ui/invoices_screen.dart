@@ -13,17 +13,18 @@ import 'cancel_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
-import '../levels/level_features.dart' show InvoicePresence;
-import '../levels/level_providers.dart' show levelFeaturesProvider;
 import '../contacts.dart';
 import '../cancel_final.dart';
 import '../errors.dart';
 import '../pairing_providers.dart';
 import '../l10n.dart';
+import '../notice_digest.dart';
 import '../providers.dart';
 import '../wallet_service.dart';
 import 'common.dart';
-import 'help_screen.dart' show HelpButton, HelpId;
+import 'help_screen.dart' show HelpId, openHelp;
+import 'kit/kit_headers.dart';
+import 'kit/kit_icons.dart';
 import 'invoice_request_screen.dart';
 import 'invoice_review_screen.dart';
 import 'invoice_rows.dart';
@@ -150,6 +151,9 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
           level: level,
           action: open == null ? null : NoticeAction(l.homeNoticeView, open),
         );
+    // Routine news waits for the end of its run ([NoticeBatch]).
+    void hold(HeldKind kind, {void Function()? show}) =>
+        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show));
     // Who sent it, read before the list drops it.
     final invoice = ref.read(pendingInvoicesProvider).value?.where((i) => i.slateId == event.slateId).firstOrNull;
     switch (event.kind) {
@@ -162,16 +166,15 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     }
     switch (event.kind) {
       case InvoiceEventKind.received:
-        // Level 1 keeps invoices quiet: no notice; the invoice is a row under Recent activity.
-        if (ref.read(levelFeaturesProvider).invoices == InvoicePresence.quiet) break;
-        view(l.invoiceNoticeReceived, NoticeLevel.info, () => _openInvoice(event.slateId));
+        hold(HeldKind.invoice, show: () => view(l.invoiceNoticeReceived, NoticeLevel.info, () => _openInvoice(event.slateId)));
       case InvoiceEventKind.posted:
-        view(
-          l.invoiceNoticePosted,
-          NoticeLevel.success,
-          await _openPayment(event.slateId),
-        );
+        hold(HeldKind.paid, show: () async {
+          final open = await _openPayment(event.slateId);
+          if (mounted) view(l.invoiceNoticePosted, NoticeLevel.success, open);
+        });
       case InvoiceEventKind.withdrawn:
+        // Held before the check below: no prompt for an invoice withdrawn in the same run.
+        hold(HeldKind.withdrawn);
         final session = ref.read(sessionProvider);
         final paid = session == null
             ? null
@@ -179,15 +182,12 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         if (!mounted) return;
         if (paid == null) {
           // The sender by name, a person as much as a service.
-          view(
-            invoice == null
-                ? l.invoiceNoticeWithdrawn
-                : l.deskInvNoticeWithdrawn(
-                    invoiceSenderName(l, ref.read(pairingsProvider).value ?? const [], ref.read(contactsProvider).value ?? const [], invoice.pairingId),
-                  ),
-            NoticeLevel.info,
-            null,
-          );
+          final text = invoice == null
+              ? l.invoiceNoticeWithdrawn
+              : l.deskInvNoticeWithdrawn(
+                  invoiceSenderName(l, ref.read(pairingsProvider).value ?? const [], ref.read(contactsProvider).value ?? const [], invoice.pairingId),
+                );
+          hold(HeldKind.withdrawn, show: () => view(text, NoticeLevel.info, null));
         } else {
           // Cancel, which asks first, while the payment can still be cancelled; else the way
           // to its details.
@@ -207,10 +207,10 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
           );
         }
       case InvoiceEventKind.expired:
-        view(l.invoiceNoticeExpired, NoticeLevel.info, null);
+        hold(HeldKind.expired, show: () => view(l.invoiceNoticeExpired, NoticeLevel.info, null));
       case InvoiceEventKind.declined:
         // The review screen says so itself.
-        break;
+        hold(HeldKind.declined);
       // Unverified (anyone can raise it): a notice only, naming no one.
       case InvoiceEventKind.unknownInvoicePayment:
         view(l.deskInvNoticeUnknownPayment, NoticeLevel.warning, null);
@@ -219,8 +219,10 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
       case InvoiceEventKind.receiveSuperseded:
         view(l.deskInvNoticeReceiveSuperseded, NoticeLevel.info, null);
       // Not an invoice: home words it (paymentPostedProvider, paymentCancelledProvider).
-      case InvoiceEventKind.paymentPosted || InvoiceEventKind.paymentCancelled:
+      case InvoiceEventKind.paymentPosted:
         break;
+      case InvoiceEventKind.paymentCancelled || InvoiceEventKind.paymentDeclined:
+        hold(HeldKind.cancelled);
     }
   }
 
@@ -233,13 +235,16 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
       l.homeNoticeView,
       _detailsOf('s:${event.slateId}'),
     );
+    // Routine news waits for the end of its run ([NoticeBatch]).
+    void hold(HeldKind kind, void Function() show) =>
+        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show));
     switch (event.kind) {
       case IssuerEventKind.paid:
-        notices.show(
+        hold(HeldKind.paid, () => notices.show(
           l.issuerNoticePaid,
           level: NoticeLevel.success,
           action: view,
-        );
+        ));
       case IssuerEventKind.declined:
         notices.show(
           l.issuerNoticeDeclined,
@@ -250,11 +255,11 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         // The user withdrew it a moment ago; nothing to open.
         notices.show(l.issuerNoticeWithdrawn, level: NoticeLevel.warning);
       case IssuerEventKind.expired:
-        notices.show(
+        hold(HeldKind.expired, () => notices.show(
           l.issuerNoticeExpired,
           level: NoticeLevel.info,
           action: view,
-        );
+        ));
       case IssuerEventKind.bounced:
         // Named, so the user knows whom to ask for a payment file.
         final payer = payerName(
@@ -477,8 +482,6 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         (toPay.isEmpty && requests.isNotEmpty
             ? InvoicesSegment.sent
             : InvoicesSegment.toPay);
-    // The label beside the icon where it fits at this text size, else the icon alone.
-    final roomy = MediaQuery.textScalerOf(context).scale(14) <= 18;
 
     Widget emptyState({
       required IconData icon,
@@ -578,43 +581,29 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     );
 
     return SlotScaffold(
-      appBar: AppBar(
-        title: Text(l.invoicesTitle),
-        actions: [
-          if (roomy)
-            TextButton.icon(
-              key: invoicesNewRequestKey,
-              style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-              icon: const Icon(Icons.add),
-              label: Text(l.invoicesNewRequest),
-              onPressed: _newRequest,
-            )
-          else
-            IconButton(
-              key: invoicesNewRequestKey,
-              tooltip: l.invoicesNewRequest,
-              icon: const Icon(Icons.add),
-              onPressed: _newRequest,
-            ),
-          const HelpButton(HelpId.invoices),
-          const SizedBox(width: 8),
-        ],
-      ),
       // The first load only; a refresh after it keeps the list as it is.
       idle: invoices.isLoading && !invoices.hasValue
           ? SlotProgress(label: l.invoicesChecking)
           : null,
+      // A page of its own: its header goes below the status bar, as on the other pages.
       body: SafeArea(
-        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                KitPageHeader(
+                  backLabel: l.phoneKitBack,
+                  onBack: () => Navigator.of(context).maybePop(),
+                  title: l.invoicesTitle,
+                  onHelp: () => openHelp(context, HelpId.invoices),
+                  bottomGap: 12,
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: PhoneTourTarget(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                  child: Row(children: [
+                    Expanded(child: PhoneTourTarget(
                     id: 'tour-invoices-tabs',
                     child: SegmentedButton<InvoicesSegment>(
                     key: invoicesSegmentsKey,
@@ -638,7 +627,10 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     onSelectionChanged: (s) =>
                         setState(() => _segment = s.first),
                   ),
-                  ),
+                  )),
+                    // The header has no action slot: New invoice ends the tabs row, its 40 square on the gutter.
+                    KitIconButton(key: invoicesNewRequestKey, icon: KitIcons.add, label: l.invoicesNewRequest, onPressed: _newRequest),
+                  ]),
                 ),
                 if (invoices.hasError && !invoices.isLoading)
                   Padding(

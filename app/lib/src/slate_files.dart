@@ -17,9 +17,11 @@ import 'package:share_plus/share_plus.dart';
 
 import 'app_log.dart';
 import 'l10n.dart' show LocalizedFormatException;
+import 'sealed_text.dart';
 import 'slate_files_io.dart'
     if (dart.library.js_interop) 'slate_files_web.dart';
 
+export 'sealed_text.dart';
 export 'slate_files_io.dart'
     if (dart.library.js_interop) 'slate_files_web.dart'
     show saveBytesToDevice, shareBytes, clearSharedFiles;
@@ -43,11 +45,9 @@ String shortSlateId(String slateId) =>
 /// The file name for a new send, `<first 8 of the slate id>.tx`.
 String sendFileName(String slateId) => '${shortSlateId(slateId)}.tx';
 
-/// A payment file sealed for a paired contact (RFC 3.5), `<first 8 of the slate id>.epicsealed`.
-String sealedFileName(String slateId) => '${shortSlateId(slateId)}.epicsealed';
-
-/// Sealed text (RFC 3.5): armored, `BEGINEPICSEALED` after optional whitespace.
-bool isSealedText(String text) => text.trimLeft().startsWith('BEGINEPICSEALED');
+/// A payment file sealed for a paired contact (RFC 3.5), `<first 8 of the slate id>.epicsealed`, or
+/// `.epictx` for the native text of [text] (the sealed text to save under the name).
+String sealedFileName(String slateId, {String? text}) => '${shortSlateId(slateId)}.${sealedExtensionOf(text)}';
 
 /// The recipient's answer, `<first 8 of the slate id>.response`.
 String responseFileName(String slateId) =>

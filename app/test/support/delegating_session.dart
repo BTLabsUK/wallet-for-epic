@@ -7,16 +7,20 @@ import 'dart:typed_data';
 import 'package:epic_wallet/src/name_service/pins.dart' show LinkMemory;
 import 'package:epic_wallet/src/name_service/receipts.dart' show LinkPaymentRecords;
 import 'package:epic_wallet/src/name_service/wire.dart' show Payreq;
+import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 
 /// Passes every call to the session it wraps.
-class DelegatingWalletSession implements WalletSession, ListingKeys {
+class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush {
   DelegatingWalletSession(this._inner);
 
   final WalletSession _inner;
 
   @override
   void dispose() => _inner.dispose();
+
+  @override
+  Boosts get boosts => _inner.boosts;
 
   @override
   Future<String> listingAddress(String serviceKeyHex, int generation) => _inner.listingKeys!.listingAddress(serviceKeyHex, generation);
@@ -27,6 +31,26 @@ class DelegatingWalletSession implements WalletSession, ListingKeys {
 
   @override
   Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation) => _inner.listingKeys!.drainListing(serviceKeyHex, generation);
+
+  @override
+  Future<List<ListingDrainResult>> drainListings(List<(String, int)> listings) => _inner.listingKeys!.drainListings(listings);
+
+  @override
+  Stream<ListenerEvent> startListenerVia({required String group, int? waitingEveryS}) =>
+      _inner.push!.startListenerVia(group: group, waitingEveryS: waitingEveryS);
+
+  @override
+  Future<void> contactsPushStart({required String group, int? waitingEveryS}) =>
+      _inner.push!.contactsPushStart(group: group, waitingEveryS: waitingEveryS);
+
+  @override
+  Future<void> contactsPushStop() => _inner.push!.contactsPushStop();
+
+  @override
+  List<PushSession> pushSessions() => _inner.push!.pushSessions();
+
+  @override
+  Stream<PushEvent> watchPushSessions() => _inner.push!.watchPushSessions();
 
   @override
   StoreOpenOutcome get storeOpen => _inner.storeOpen;
@@ -84,6 +108,10 @@ class DelegatingWalletSession implements WalletSession, ListingKeys {
   @override
   Future<void> cancelTransaction({required int txId}) =>
       _inner.cancelTransaction(txId: txId);
+
+  @override
+  Future<RelayCancel> relayCancelTransaction({required int txId}) =>
+      _inner.relayCancelTransaction(txId: txId);
 
   @override
   Future<void> forgetPeers({required Duration olderThan}) =>
@@ -441,6 +469,9 @@ class DelegatingWalletSession implements WalletSession, ListingKeys {
       _inner.setServers(config: config);
 
   @override
+  void dropNodeConnections() => _inner.dropNodeConnections();
+
+  @override
   Future<NodeTip> nodeTipFor({required WalletConfig config}) =>
       _inner.nodeTipFor(config: config);
 
@@ -509,6 +540,9 @@ class DelegatingWalletSession implements WalletSession, ListingKeys {
 
   @override
   Future<PaymentsDrainReport> drainPayments() => _inner.drainPayments();
+
+  @override
+  MessageChecks get checks => _inner.checks;
 
   @override
   Stream<IssuerEvent> issuerEvents() => _inner.issuerEvents();

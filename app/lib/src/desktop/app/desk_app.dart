@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../announcements/announcements_service.dart' show announcementsProvider;
 import 'settings_file_watch.dart';
 import '../../invite_links.dart' show inviteInboxProvider;
 import '../../app_info.dart';
+import '../../camera/camera_presence.dart' show cameraPresenceProvider;
 import '../../l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ import '../widgets/kit.dart';
 import 'screens.dart';
 import 'auto_lock.dart';
 import 'close_guard.dart';
+import 'tray/desk_tray.dart';
 import 'title_bar.dart';
 import 'shell.dart';
 import 'tour.dart';
@@ -30,9 +33,14 @@ class DeskApp extends ConsumerWidget {
     final theme = ref.watch(deskProvider.select((s) => s.settings.theme));
     final scale = ref.watch(deskProvider.select((s) => s.settings.scale));
     final language = ref.watch(deskProvider.select((s) => s.settings.language));
+    // Alive for the app's life: BT Labs' signed announcements (announcements_service.dart).
+    ref.watch(announcementsProvider.select((_) => true));
     // Before anything reads a token: the theme below and every screen size from it. The BT Labs
     // Theme's 100 % is a 17 px root (6.1.6's MODERN_BASE), the tokens are written for 16.
     deskScale = (deskScales.contains(scale) ? scale : 100) / 100 * deskBase;
+    // The camera check at app start (camera_presence.dart): it lists the cameras without opening
+    // one, so Scan is right by the time a screen shows it.
+    ref.read(cameraPresenceProvider);
     return MaterialApp(
       scrollBehavior: const MoreBelowScrollBehavior(),
       navigatorKey: deskNavigatorKey,
@@ -58,10 +66,10 @@ class DeskApp extends ConsumerWidget {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: DeskTextScaler(mq.textScaler, deskScale)),
-          // The window's own title bar above the navigator (title_bar.dart), and the close rule.
+          // The window's own title bar above the navigator (title_bar.dart), the close rule and the tray.
           child: KeyedSubtree(
             key: ValueKey(deskScale),
-            child: DeskSettingsFileWatch(child: DeskCloseGuard(child: DeskWindowFrame(child: child!))),
+            child: DeskSettingsFileWatch(child: DeskCloseGuard(child: DeskTray(child: DeskWindowFrame(child: child!)))),
           ),
         );
       },

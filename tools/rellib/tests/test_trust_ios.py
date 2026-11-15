@@ -2,6 +2,7 @@
 """The iOS lane on the shared core: WebDriverAgent sources read as core Nodes (ios/wda.py), the phone's
 Back on a fake WDA, the device type and the Simulator zip's app, and trust-ios.sh's plan and its
 fail-closed starts. No Mac, no Simulator."""
+import pathlib
 import json
 import os
 import plistlib
@@ -15,6 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVERS = os.path.join(os.path.dirname(HERE), "drivers")
 sys.path.insert(0, DRIVERS)
 sys.path.insert(0, os.path.join(DRIVERS, "ios"))
+# An earlier test may have imported another platform's files.py under the same name.
+_others = {_name: sys.modules.pop(_name) for _name in ("files", "lane", "mac") if _name in sys.modules}
 
 import ios_platform  # noqa: E402
 import wda  # noqa: E402
@@ -25,6 +28,7 @@ sys.path.remove(os.path.join(DRIVERS, "ios"))
 for _name in ("files", "lane", "mac"):
     if os.path.dirname(getattr(sys.modules.get(_name), "__file__", "") or "") == os.path.join(DRIVERS, "ios"):
         del sys.modules[_name]
+sys.modules.update(_others)
 
 TRUST = os.path.join(DRIVERS, "trust-ios.sh")
 
@@ -200,7 +204,7 @@ class TrustIosShTest(unittest.TestCase):
         p = os.path.join(self.d, folder, "ios")
         os.makedirs(p, exist_ok=True)
         f = os.path.join(p, "bt-wallet-%s-notor-ios-simulator.zip" % version)
-        open(f, "wb").close()
+        pathlib.Path(f).touch()
         return f
 
     def test_dry_run_names_both_zips(self):
@@ -236,11 +240,6 @@ class TrustIosShTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("no candidate", r.stderr)
         self.assertTrue(os.path.exists(os.path.join(self.out, "proof.json")))
-
-    def test_a_break_in_a_release_run_is_refused(self):
-        r = run_trust({"REL_OUT": self.out, "REL_RUN_KIND": "release", "REL_TRUST_BREAK": "x"})
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("break tests", r.stderr)
 
     def test_checks_lists_the_required_checks(self):
         r = subprocess.run([sys.executable, "-I", os.path.join(DRIVERS, "ios", "lane.py"), "checks"],

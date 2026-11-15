@@ -24,10 +24,6 @@ const Duration pairingInviteRenewBefore = Duration(hours: 24);
 /// How long the answerer waits for the confirm (RFC 8.2).
 const Duration pairingReplyWait = Duration(hours: 1);
 
-/// How long an inviter waits to hear the other wallet before the pairing ends as never
-/// finished. Counted in time spent collecting, not wall time.
-const Duration pairingHeardWait = Duration(days: 7);
-
 /// How often the contact check collects the contacts it asked, until the wait ends.
 const Duration contactCheckEvery = Duration(seconds: 15);
 
@@ -57,30 +53,45 @@ abstract interface class PairingApi {
   /// to say.
   Future<PairingRecord?> pairingForContact(String contactId);
 
-  /// Second answers to used codes, shown until removed (C-15).
-  Future<List<PairingStray>> strays();
-
-  /// Forgets the stray [id].
-  Future<void> removeStray(String id);
-
   /// Sets the Epicbox servers (`host[:port]`, up to three) of Settings › Advanced › Connection
   /// servers. Kept for the core's sake; the code carries the wallet's own relay.
   void setConnectionServers(List<String>? hosts);
 
-  /// Applies the relay moves contacts asked for whose relay is in the Epicbox server list.
-  /// Called when the server list changes; the contact list does it when it loads.
-  Future<void> followRelayMoves();
+  /// Settles every contact's waiting relay move by the rules of `relay_moves.dart`: moves a
+  /// contact that is not domain-backed to a public relay without a word, and leaves a
+  /// domain-backed contact's to the user ([PairingRecord.relayMove]). The contact list does it
+  /// when it loads, a contact check and the move's event too.
+  Future<void> settleRelayMoves();
+
+  /// Checks the domain contact [id] claims when a check is due ([PairingRecord.domainStatus]):
+  /// never checked, the claim changed, or the last check a day old. The contact page asks it
+  /// when it opens; a contact event tells the lists a status changed. Never throws; does
+  /// nothing for a contact that claims no domain.
+  Future<void> checkDomain(String id);
+
+  /// Accepts the move of [id] to [relay] (its [PairingRecord.requestedRelay]): the contact is
+  /// moved and the move recorded. The caller adds [relay] to the Epicbox servers first when it
+  /// is not listed.
+  Future<void> acceptRelayMove(String id, String relay);
+
+  /// Refuses the move of [id] to [relay]: nothing moves, the contact is not told, and this
+  /// move is not asked again.
+  Future<void> refuseRelayMove(String id, String relay);
+
+  /// Records that the request to move [id] to [relay] was shown: it is not shown again.
+  Future<void> markRelayMoveShown(String id, String relay);
 
   /// The stale contact check (after a long gap): asks each paired shop and exchange whose
   /// pairing has not ended to answer (people are not checked), then collects just those
   /// contacts every [every] for [wait] (default `[contacts] check_wait_s`). Per contact: heard
   /// after the check was sent is [ContactCheckOutcome.reachable]; a card on another relay is
-  /// [ContactCheckOutcome.moved] (applied when the relay is in the server list, else
-  /// [PairingEventKind.relayMoveRefused]); an unreachable home relay, or no word by the end of
+  /// [ContactCheckOutcome.moved] (settled as [settleRelayMoves] does); an unreachable home relay, or no word by the end of
   /// the wait, is [ContactCheckOutcome.notAnswering] ([PairingRecord.notAnswering], until the
   /// contact is heard again). A check that cannot be sent for one contact leaves the others
-  /// alone. Returns the outcome by pairing id; empty when nothing was checked.
-  Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery});
+  /// alone. With [only], exactly those pairings are asked, whatever their kind or profile, if
+  /// they are paired and not ended (the check after a backup restore). Returns the outcome by
+  /// pairing id; empty when nothing was checked.
+  Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery, Set<String>? only});
 
   // Your code (RFC 7.1): this wallet is A.
 
@@ -147,8 +158,7 @@ abstract interface class PairingApi {
   /// [PairingEventKind.requested]. Not kept across a restart.
   Future<void> takeForwardedRequest(PairRequest request);
 
-  /// Answers the code of [preview] as [name]. [allowInvoices] is the user's choice on a code
-  /// that asks for it; it takes effect once the words match. [contactId] attaches the
+  /// Answers the code of [preview] as [name]. [contactId] attaches the
   /// pairing to an address-book contact. The answer goes through the code's relay; when
   /// [byHand] is set, or the relay is unreachable ([PairingRecord.relayDown] on the result),
   /// it waits to be sent as a link ([replyLink]). A preview of a request expects the confirm
@@ -159,7 +169,6 @@ abstract interface class PairingApi {
   Future<PairingRecord> acceptInvite({
     required String token,
     required String name,
-    bool allowInvoices = false,
     String? contactId,
     bool byHand = false,
   });
@@ -183,10 +192,28 @@ abstract interface class PairingApi {
   /// Collects the pairing and contact mailboxes once (an open code, an answer waiting for
   /// its confirm, a contact's invoices, payments and withdrawals): what it finds comes as
   /// [events]. [trigger] says why (RFC 8.4). Returns how many pairings it completed or ended.
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground});
+  /// [only] reads just those contacts' and pairings' mailboxes (ids as [checkContacts] takes them).
+  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only});
+
+  /// How many contact messages every collect of this wallet has taken in all: a caller reads
+  /// it before and after a collect to know whether it brought any.
+  int get messagesCollected;
+
+  /// True while a [collect] runs: one that starts now joins it (its rerun) and returns 0 at once.
+  bool get collecting;
 
   /// Removes the pairing [id] (C-19). Its contact stays.
   Future<void> removePairing(String id);
+
+  /// The contact messages this wallet keeps unread (LEPIC's quarantine, ADR 0049): each opened
+  /// under a paired contact's key and could not be taken. Oldest first.
+  Future<List<KeptMessage>> keptMessages();
+
+  /// Handles the kept message [id] again, or every one when null. Returns how many stay kept.
+  Future<int> retryKept({String? id});
+
+  /// Deletes the kept message [id] from this device. False when it was already gone.
+  Future<bool> removeKept(String id);
 
   /// Seal payments for [id] on or off.
   Future<PairingRecord> setSeal(String id, bool on);
@@ -258,6 +285,11 @@ abstract interface class PairingApi {
   /// The plain copy of the sealed send [txKey] (RFC 9.3, "Send as plain instead"): the same
   /// slate, so it cannot be paid twice. The contact's seal becomes [SealMode.degraded].
   Future<String> plainSlate(String txKey);
+
+  /// Posts the waiting mailbox send [txKey] again to its contact's current mailbox (RFC 10.5):
+  /// for a send already delivered to the keys the contact lost, which the engine does not
+  /// redirect. A receiver that holds the slate answers again; the engine drops duplicates.
+  Future<void> repostViaMailbox(String txKey);
 
   /// The paired contact and purpose of the transaction with slate [slateId] (a withdrawal
   /// from an exchange, a deposit request it paid, ...), or null when no pairing took part.
@@ -331,10 +363,22 @@ class NoPairing implements PairingApi {
   void setConnectionServers(List<String>? hosts) {}
 
   @override
-  Future<void> followRelayMoves() async {}
+  Future<void> settleRelayMoves() async {}
 
   @override
-  Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery}) async => const {};
+  Future<void> checkDomain(String id) async {}
+
+  @override
+  Future<void> acceptRelayMove(String id, String relay) async {}
+
+  @override
+  Future<void> refuseRelayMove(String id, String relay) async {}
+
+  @override
+  Future<void> markRelayMoveShown(String id, String relay) async {}
+
+  @override
+  Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery, Set<String>? only}) async => const {};
 
   @override
   Future<List<PairingRecord>> pairings() async => const [];
@@ -344,12 +388,6 @@ class NoPairing implements PairingApi {
 
   @override
   Future<PairingRecord?> pairingForContact(String contactId) async => null;
-
-  @override
-  Future<List<PairingStray>> strays() async => const [];
-
-  @override
-  Future<void> removeStray(String id) async => throw pairingUnsupported('removeStray');
 
   @override
   Future<PairingRecord> standingCode({required String name}) async => throw pairingUnsupported('standingCode');
@@ -389,7 +427,7 @@ class NoPairing implements PairingApi {
   Future<void> takeForwardedRequest(PairRequest request) async => throw pairingUnsupported('takeForwardedRequest');
 
   @override
-  Future<PairingRecord> acceptInvite({required String token, required String name, bool allowInvoices = false, String? contactId, bool byHand = false}) async =>
+  Future<PairingRecord> acceptInvite({required String token, required String name, String? contactId, bool byHand = false}) async =>
       throw pairingUnsupported('acceptInvite');
 
   @override
@@ -402,10 +440,25 @@ class NoPairing implements PairingApi {
   Future<PairingRecord?> checkWords(String id, PairingCheck check) async => throw pairingUnsupported('checkWords');
 
   @override
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground}) async => 0;
+  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only}) async => 0;
+
+  @override
+  int get messagesCollected => 0;
+
+  @override
+  bool get collecting => false;
 
   @override
   Future<void> removePairing(String id) async => throw pairingUnsupported('removePairing');
+
+  @override
+  Future<List<KeptMessage>> keptMessages() async => const [];
+
+  @override
+  Future<int> retryKept({String? id}) async => 0;
+
+  @override
+  Future<bool> removeKept(String id) async => false;
 
   @override
   Future<PairingRecord> setSeal(String id, bool on) async => throw pairingUnsupported('setSeal');
@@ -454,6 +507,9 @@ class NoPairing implements PairingApi {
 
   @override
   Future<String> plainSlate(String txKey) async => throw pairingUnsupported('plainSlate');
+
+  @override
+  Future<void> repostViaMailbox(String txKey) async => throw pairingUnsupported('repostViaMailbox');
 
   @override
   Future<int> useImportedPairings() async => 0;
@@ -530,3 +586,69 @@ List<PairingRecord> pairingsInContacts(Iterable<PairingRecord> all) => [
   for (final r in all)
     if (r.state.isRecord || r.state == PairingState.pendingReply || (r.state == PairingState.pendingInvite && r.expectAddress != null)) r,
 ];
+
+/// Why LEPIC keeps a contact message unread (its quarantine reasons).
+enum KeptReason {
+  /// Taking it kept failing past the hold's patience. The error itself is not recorded.
+  holdBound,
+
+  /// A payment or invoice file this build cannot read.
+  undecodableSlate,
+
+  /// A contact notice of a kind this build does not know.
+  unknownNotice,
+
+  /// A payment over the limit of unfinished incoming payments.
+  receiptCap,
+
+  /// A payment the wallet refused to receive.
+  receiveRefused,
+
+  /// A reason this build does not know.
+  other;
+
+  /// The reason LEPIC names [code].
+  static KeptReason of(String code) => switch (code) {
+    'hold_bound' => holdBound,
+    'undecodable_slate' => undecodableSlate,
+    'unknown_notice' => unknownNotice,
+    'receipt_cap' => receiptCap,
+    'receive_refused' => receiveRefused,
+    _ => other,
+  };
+}
+
+/// One message the wallet keeps unread: from the paired contact [contactId], first seen at
+/// [firstSeen], tried [attempts] times, [size] bytes. [code] is LEPIC's reason as recorded.
+class KeptMessage {
+  const KeptMessage({
+    required this.id,
+    required this.contactId,
+    required this.code,
+    required this.firstSeen,
+    this.attempts = 0,
+    this.size = 0,
+  });
+
+  final String id;
+  final String contactId;
+  final String code;
+  final DateTime firstSeen;
+  final int attempts;
+  final int size;
+
+  KeptReason get reason => KeptReason.of(code);
+
+  @override
+  bool operator ==(Object other) =>
+      other is KeptMessage &&
+      id == other.id &&
+      contactId == other.contactId &&
+      code == other.code &&
+      firstSeen == other.firstSeen &&
+      attempts == other.attempts &&
+      size == other.size;
+
+  @override
+  int get hashCode => Object.hash(id, contactId, code, firstSeen, attempts, size);
+}

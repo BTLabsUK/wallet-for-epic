@@ -3,6 +3,8 @@ import 'dart:async';
 
 import '../../../app_info.dart';
 import '../../../l10n.dart' show appLanguages;
+import '../../../models.dart' show Chain;
+import '../../../network.dart' show chainShownName;
 import '../../../trust_ids.dart';
 import '../../../ui/language_flag.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +38,7 @@ class AccountForm extends StatelessWidget {
     this.passwordError,
     this.confirmError,
     this.passwordId = TrustIds.accountPassword,
-    this.confirmId = TrustIds.accountConfirmPassword,
+    this.confirmId = TrustIds.accountConfirm,
   });
 
   final TextEditingController password, confirm;
@@ -130,10 +132,6 @@ List<ESelectItem<String>> deskLanguageItems(AppLocalizations l) => [
   ESelectItem(deskSystemLanguage, l.languageSystem, leading: Icon(EIcons.themeSystem, size: 14)),
   for (final a in appLanguages) ESelectItem(a.code, a.name, leading: LanguageFlag(a.code, height: 14)),
 ];
-
-/// The name the language pickers show for the setting [code] (null: the system's).
-String deskLanguageName(AppLocalizations l, String? code) =>
-    appLanguages.where((a) => a.code == code).firstOrNull?.name ?? l.languageSystem;
 
 /// Unlock's argument after a flow added a wallet: [id] is chosen and "{name} added." shows.
 class UnlockAdded {
@@ -282,11 +280,12 @@ class OnbFlowNotifier extends Notifier<OnbFlow> {
 
 final onbFlowProvider = NotifierProvider<OnbFlowNotifier, OnbFlow>(OnbFlowNotifier.new);
 
-String networkName(String n) => switch (n) {
-  'floonet' => 'Floonet', // l10n-ok: network names
-  'usernet' => 'Usernet', // l10n-ok
-  _ => 'Mainnet', // l10n-ok
-};
+/// A network's name on screen ([chainShownName]), from its id (`mainnet`, `floonet`, `usernet`).
+String networkName(String n) => chainShownName(switch (n) {
+  'floonet' => Chain.floonet,
+  'usernet' => Chain.usernet,
+  _ => Chain.mainnet,
+});
 
 /// A warn tag with the test network's name and a line after it.
 class NetNote extends StatelessWidget {

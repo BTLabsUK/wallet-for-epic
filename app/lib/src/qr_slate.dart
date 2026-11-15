@@ -5,13 +5,14 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
+import 'epic1.dart';
 import 'wallet_service.dart';
 
-/// Bytes of a payment one QR part carries. 200 fits a part into a version 11 code at level L.
-const int qrFragmentLen = 200;
+export 'wallet_service.dart' show qrFragmentLen, qrSingleCodeMaxLen;
 
 /// Frames a second the show screen cycles the parts at.
 const int qrFramesPerSecond = 6;
@@ -35,20 +36,23 @@ const int qrHoldSteadySeconds = 4;
 const int qrQuietModules = 4;
 
 /// The parts of one code as drawable modules, all in the same QR version and mask, so the
-/// finder and alignment patterns never move between frames.
+/// finder and alignment patterns never move between frames. Level H, as every code the wallet
+/// shows: a logo covers the centre (`LogoQr`). Payment files and in-person codes and answers
+/// draw this way.
 class QrFrames {
   QrFrames._(this.texts, this.images, this.partCount);
 
-  /// Draws [texts], the parts of one animated code, uppercase so each is alphanumeric.
+  /// Draws [texts], the parts of one animated code. A `ur:` text is case-insensitive, so it is
+  /// drawn uppercase in the alphanumeric mode, the smallest code; any other text in byte mode.
   factory QrFrames.of(List<String> texts) {
     assert(texts.isNotEmpty);
+    final alpha = texts.every(_alphanumeric);
     var version = 1;
     for (final text in texts) {
-      version = _versionOf(text, version);
+      version = _versionOf(text, version, alpha);
     }
     QrImage image(String text, [int? mask]) {
-      final code = QrCode(version, QrErrorCorrectLevel.L)
-        ..addAlphaNumeric(text);
+      final code = _code(version, text, alpha);
       return mask == null ? QrImage(code) : QrImage.withMaskPattern(code, mask);
     }
 
@@ -60,14 +64,24 @@ class QrFrames {
     return QrFrames._(texts, images, partCountOf(texts.first) ?? texts.length);
   }
 
+  /// Whether [text] is a UR text whose uppercase form is all QR alphanumeric characters.
+  static bool _alphanumeric(String text) =>
+      text.length > 3 &&
+      text.substring(0, 3).toUpperCase() == 'UR:' &&
+      _alphanumericText.hasMatch(text.toUpperCase());
+
+  static final RegExp _alphanumericText = RegExp(r'^[0-9A-Z $%*+\-./:]*$');
+
+  static QrCode _code(int version, String text, bool alpha) {
+    final code = QrCode(version, QrErrorCorrectLevel.H);
+    return alpha ? (code..addAlphaNumeric(text.toUpperCase())) : (code..addData(text));
+  }
+
   /// The smallest version at least [from] that holds [text].
-  static int _versionOf(String text, int from) {
+  static int _versionOf(String text, int from, bool alpha) {
     for (var version = from; version <= 40; version++) {
       try {
-        QrImage.withMaskPattern(
-          QrCode(version, QrErrorCorrectLevel.L)..addAlphaNumeric(text),
-          0,
-        );
+        QrImage.withMaskPattern(_code(version, text, alpha), 0);
         return version;
       } on InputTooLongException {
         continue;
@@ -133,23 +147,33 @@ enum QrReadKind {
 
   /// Every part is read; [QrRead.json] holds the payment text.
   complete,
+
+  /// Every part is read and they hold an epic1 in-person code or answer, in [QrRead.bytes].
+  /// Only a reader given an [Epic1Wallet] reads these.
+  inPerson,
 }
 
 class QrRead {
-  const QrRead(this.kind, {this.received = 0, this.count = 0, this.json});
+  const QrRead(this.kind, {this.received = 0, this.count = 0, this.json, this.bytes});
 
   final QrReadKind kind;
   final int received;
   final int count;
   final String? json;
+  final Uint8List? bytes;
 }
 
 /// Collects the scanned texts of one payment. Holds the distinct texts and asks the wallet's
 /// decoder about all of them each time; texts are fed one at a time, in order.
+///
+/// An in-person code or answer is drawn as the same animated code, and its parts cannot be
+/// told from a payment's until all are read. With [epic1] the reader also reads those: the
+/// payment decoder refuses the complete set, and [Epic1Wallet.qrRead] takes it.
 class QrSlateReader {
-  QrSlateReader(this._service);
+  QrSlateReader(this._service, {this.epic1});
 
   final WalletService _service;
+  final Epic1Wallet? epic1;
   final Set<String> _parts = {};
   Future<void> _tail = Future.value();
 
@@ -189,6 +213,15 @@ class QrSlateReader {
       }
       return QrRead(QrReadKind.part, received: received, count: count);
     } on WalletError catch (error) {
+      // A whole in-person code is no payment (the payment decoder refuses the set once the
+      // last part makes it whole), but the scanner may still take it.
+      if (error.kind != WalletErrorKind.mixedQrCodes && error.kind != WalletErrorKind.qrCodeTooLarge) {
+        final bytes = _inPerson([..._parts, text]);
+        if (bytes != null) {
+          _parts.add(text);
+          return QrRead(QrReadKind.inPerson, received: count, count: count, bytes: bytes);
+        }
+      }
       switch (error.kind) {
         case WalletErrorKind.mixedQrCodes:
           reset();
@@ -196,12 +229,27 @@ class QrSlateReader {
         case WalletErrorKind.notQrSlate:
         case WalletErrorKind.foreignQrCode:
           return const QrRead(QrReadKind.notSlate);
-        case WalletErrorKind.invalidQrCode:
-        case WalletErrorKind.qrCodeTooLarge:
+        case WalletErrorKind.invalidQrCode || WalletErrorKind.qrCodeTooLarge:
+          // The parts held so far cannot make a payment (one of them was forged or damaged,
+          // or they grew past the limit): start over, so the code in front of the camera
+          // can still be read instead of failing on every frame until the screen closes.
+          reset();
           return const QrRead(QrReadKind.unreadable);
         default:
           rethrow;
       }
+    }
+  }
+
+  /// The in-person code or answer [parts] make whole, or null.
+  Uint8List? _inPerson(List<String> parts) {
+    final epic1 = this.epic1;
+    if (epic1 == null) return null;
+    try {
+      final read = epic1.qrRead(parts);
+      return read.complete ? read.bytes : null;
+    } on Object {
+      return null;
     }
   }
 }

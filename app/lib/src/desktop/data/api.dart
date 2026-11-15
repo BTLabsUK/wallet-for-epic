@@ -6,9 +6,13 @@ library;
 
 import 'dart:typed_data';
 
+import '../../boosts.dart' show Boosts;
 import '../../devices/device_model.dart' show DeviceBook;
+import '../../epic1.dart' show Epic1Wallet;
+import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../cancel_final.dart' show CancelResult;
-import '../../models.dart' show FinishedPayment, InvoiceEvent, StoreMigrationProgress;
+import '../../message_checks.dart' show MessageChecks;
+import '../../models.dart' show FinishedPayment, InvoiceEvent, QrSlateProgress, StoreMigrationProgress;
 import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../name_service/name_service_service.dart' show NameServiceHost;
 import '../../name_service/receipts.dart' show LinkPaymentRecords;
@@ -16,6 +20,7 @@ import '../../name_service/name_service.dart' show NameServiceMembership, LinkOu
 import '../../pairing_api.dart';
 import '../../scan/scan_router.dart' show PaymentLink;
 import '../../trust/policy.dart' show PeerCompat;
+import '../../wallet_service.dart' show WalletError;
 
 import 'backup_settings_desk.dart' show DeskBackupSettings;
 import 'http_address.dart';
@@ -66,6 +71,9 @@ abstract interface class DeskWalletApi {
   /// Whether the open wallet was opened with the remembered password. Sends ask the password
   /// either way.
   bool get openedRemembered;
+
+  /// The open wallet's message checks, for the status popover; null when none is open.
+  MessageChecks? get messageChecks;
 
   /// Whether [password] is the open wallet's password.
   Future<bool> checkPassword(String password);
@@ -259,6 +267,20 @@ abstract interface class DeskWalletApi {
   /// to post from a device that is online (a file's or a QR's contents).
   Future<String> finishedPayment(int id);
 
+  /// The transaction file [json] as the parts of an animated QR code (QR Payment), shown in
+  /// turn. Needs no open wallet. Throws a [DeskError] for text that is not a slate or one too
+  /// large for the code.
+  Future<List<String>> encodeQrSlate(String json);
+
+  /// Reads the distinct animated-code [parts] scanned so far, as the core's decoder does. Needs
+  /// no open wallet. Throws the core's [WalletError] (its kind says whether a part is not a
+  /// payment's, belongs to another payment, or is damaged), for the reader to act on.
+  Future<QrSlateProgress> decodeQrSlate(List<String> parts);
+
+  /// The text of the transaction file this wallet wrote at [path] (a send's file, a response),
+  /// to show as a QR code. Throws a [DeskError] when it cannot be read.
+  Future<String> slateFileText(String path);
+
   /// Reads a finished payment's [text] without posting it. Throws a [DeskError] when it is not one.
   Future<FinishedPayment> inspectFinished(String text);
 
@@ -269,6 +291,11 @@ abstract interface class DeskWalletApi {
   /// Epicbox address, URL or onion. Throws a [DeskError] when it fails again.
   Future<void> resendTx(int id);
   Future<SendResult> send(SendRequest request);
+
+  /// The plain copy of the sealed file send [slateId] ("Send as plain instead", RFC 9.3): the
+  /// same payment, unsealed, written to the files folder. Returns its path. The contact's seal
+  /// becomes degraded.
+  Future<String> plainFile(String slateId);
   Future<ReceivedFile> receiveFile(String fileName);
 
   /// Signs a transaction file's [text] pasted into Send (slate JSON or a slatepack), as
@@ -299,7 +326,6 @@ abstract interface class DeskWalletApi {
   /// to this wallet (cancel_final.dart), which the result tells; with [spendBack] false (the
   /// free "Stop waiting") only cancelled.
   Future<CancelResult> cancelTx(int id, {bool spendBack = true});
-  Future<String> exportProof(int id);
   /// Adds (empty id) or replaces [contact] and returns its id. Only stores: an address is never checked over the network.
   Future<String> saveContact(Contact contact);
   Future<void> deleteContact(String id);
@@ -319,6 +345,10 @@ abstract interface class DeskWalletApi {
   /// moves to the new address when it is on the built-in node, else nothing happens.
   Future<void> followBuiltInNode();
   Future<NodeServer> checkNode(String url);
+
+  /// Kept-open node connections of the open wallet are not reused. Never throws; no I/O; nothing
+  /// with no wallet open.
+  void dropNodeConnections();
   Future<void> addNode(NodeServer node);
   Future<void> useEpicbox(String domain);
 
@@ -502,6 +532,18 @@ abstract interface class DeskWalletApi {
   /// Pairing (RFC 0002) of the open wallet: [PairingApi.supported] false while locked or on a
   /// core without it. The types are the core's (`models.dart`), shared with the phone.
   PairingApi get pairing;
+
+  /// epic1 payments of the open wallet (`epic1.dart`), shared with the phone: the switch, links,
+  /// in-person codes. Null while locked or on a core without them.
+  Epic1Wallet? get epic1;
+
+  /// Checking the relays or the node more often for a while (`boosts.dart`) for the open wallet;
+  /// null while locked.
+  Boosts? get boosts;
+
+  /// Push sessions to the Epicbox relays (`epicbox_mux.dart`) for the open wallet; null while
+  /// locked, with `epicbox.mux` off, or on a core without them.
+  EpicboxMux? get mux;
 
   /// What the wallet has learned about the software behind [address] (an Epicbox address), or
   /// null when it knows nothing. Feeds the trust policy (`trust/policy.dart`).

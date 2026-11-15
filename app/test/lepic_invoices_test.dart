@@ -11,13 +11,15 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
 
+import 'support/no_boosts.dart';
+
 const _shop = 'contact-shop';
 
 lepic.WalletError _lepicError(lepic.WalletErrorKind kind) =>
     lepic.WalletError(kind: kind, code: 0, message: kind.name);
 
 /// LEPIC's contact invoices in memory. Fails any other native call.
-class _InvoiceWallet implements lepic.EpicWallet {
+class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
   final List<lepic.ContactInvoiceView> waiting = [];
   final List<lepic.TransactionDetails> stored = [];
   final List<lepic.OutboxEntryView> outbox = [];
@@ -50,6 +52,8 @@ class _InvoiceWallet implements lepic.EpicWallet {
 
   @override
   bool get isDisposed => false;
+  @override
+  bool nativeDirectInUse() => false;
 
   @override
   void lock() {}
@@ -82,6 +86,8 @@ class _InvoiceWallet implements lepic.EpicWallet {
       );
 
   final contactView = const lepic.ContactView(
+    peerProfile: 0,
+    peerCaps: 7,
     contactId: _shop,
     label: 'Shop',
     state: lepic.PairingState.verified,
@@ -107,6 +113,9 @@ class _InvoiceWallet implements lepic.EpicWallet {
   Future<String?> contactOfTransaction({required int txId}) async => _shop;
 
   @override
+  Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
+
+  @override
   Future<lepic.ContactCollectReport> contactsCollect({
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
@@ -117,7 +126,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
     park('new-1', BigInt.from(7));
     park('new-2', BigInt.from(8));
     return const lepic.ContactCollectReport(
-      mailboxes: 1,
+      capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 1,
       messages: 2,
       paired: 0,
       unreachable: [],
@@ -174,6 +183,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
     waiting.remove(invoice);
     stored.add(
       lepic.TransactionDetails(
+        relayCancellable: false,
         txId: 9,
         direction: lepic.TxDirection.outgoing,
         status: lepic.TxStatus.received,
@@ -190,6 +200,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
         outputCommits: const [],
         spentCommits: const [],
         unverified: false,
+        coinbase: false,
       ),
     );
     outbox.add(
@@ -209,6 +220,7 @@ class _InvoiceWallet implements lepic.EpicWallet {
       slateId: slateId,
       amount: amount,
       fee: BigInt.one,
+      format: lepic.SlateWire.native,
     );
   }
 
@@ -221,12 +233,13 @@ class _InvoiceWallet implements lepic.EpicWallet {
   }) async => [...outbox.where((o) => o.contactId == contactId)];
 
   @override
-  Future<void> contactOutboxResend({
+  Future<lepic.SlateWire> contactOutboxResend({
     required BigInt id,
     required lepic.ContactRelayMode relayMode,
   }) async {
     resent.add(id);
     if (resendError != null) throw _lepicError(resendError!);
+    return lepic.SlateWire.native;
   }
 
   @override
@@ -628,6 +641,7 @@ void main() {
         slateId: 'inv-1',
         amount: BigInt.from(500),
       );
+      expect(paid.format, SlateFormat.native);
       s.dispose();
       // LEPIC's store outlives the app; the archive adds the reply's state.
       final reopened = LepicWalletSession(

@@ -3,6 +3,7 @@
 /// (first run, unlock), the rest sit in the app shell with the sidebar.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/desk_levels.dart' show DeskLevelFeatures;
@@ -66,7 +67,7 @@ enum DeskRoute {
   settingsSecurity(section: DeskSection.settings),
   settingsRescan(section: DeskSection.settings),
 
-  /// The view, the switches that show more, the experiments (`settings_advanced.dart`).
+  /// The view and the switches that show more (`settings_advanced.dart`).
   settingsAdvanced(section: DeskSection.settings),
 
   /// The old Change view page: it opens Advanced, where the view is chosen ([DeskNav.go]).
@@ -116,12 +117,13 @@ String deskNavLabel(AppLocalizations l, DeskSection s) => switch (s) {
   DeskSection.settings => l.deskShellNavSettings,
 };
 
-/// Whether the level hides [route]'s page: Shallow has no Node, Payments, Network & privacy,
-/// Wallets or Files & logs page; Invoices and the pairing places are Deep end's (with their
-/// switches, which the shell checks too). Recheck balance and Linked devices stay at every view.
+/// Whether the level hides [route]'s page: Shallow has no Node, Wallets or Files & logs page;
+/// Invoices and the pairing places are Deep end's (the shell keeps Invoices while an invoice
+/// waits). Recheck balance, Linked devices, Network & privacy and Transactions (it holds the
+/// epic1 switch) stay at every view.
 bool deskLevelHides(DeskLevelFeatures ui, DeskRoute route) => switch (route) {
   DeskRoute.settingsNode => !ui.nodeSettings,
-  DeskRoute.settingsReceiving || DeskRoute.settingsPrivacy || DeskRoute.settingsFiles => ui.shallow,
+  DeskRoute.settingsFiles => ui.shallow,
   DeskRoute.settingsWallets => !ui.addWallet,
   DeskRoute.invoices || DeskRoute.invoiceIssue || DeskRoute.invoiceReview || DeskRoute.settingsInvoices => !ui.invoicesPage,
   DeskRoute.pair => !ui.pairingPages,
@@ -131,8 +133,13 @@ bool deskLevelHides(DeskLevelFeatures ui, DeskRoute route) => switch (route) {
 /// The tabs of Invoices: Pay (invoices to pay) and Issue (invoices this wallet issued).
 enum InvoicesTab { pay, issue }
 
-/// Start place: `--dart-define=WFE_DESK_START=<route name>`, unlock by default.
-const String _start = String.fromEnvironment('WFE_DESK_START', defaultValue: 'unlock');
+/// The browser preview of the canned desktop (tool/build_desktop_web.sh): no lock screen, so
+/// nothing asks for a password. A const of the preview build's defines: false in every real build.
+const bool deskNoLock = kIsWeb && bool.fromEnvironment('WFE_DESK_MOCK');
+
+/// Start place: `--dart-define=WFE_DESK_START=<route name>`, unlock by default (Overview in the
+/// no-lock preview).
+const String _start = String.fromEnvironment('WFE_DESK_START', defaultValue: deskNoLock ? 'overview' : 'unlock');
 
 /// True when WFE_DESK_START names the start place; otherwise the app picks it (Welcome without
 /// a wallet, Unlock with one) by overriding [deskStartProvider].
@@ -189,6 +196,11 @@ class DeskNav extends Notifier<DeskLocation> {
 
   /// Replaces the place without history (after unlock, lock, finishing a flow).
   void reset(DeskRoute route, [Object? arg]) {
+    // The no-lock preview has nothing to unlock: every way back to Unlock stays on Overview.
+    if (deskNoLock && route == DeskRoute.unlock) {
+      route = DeskRoute.overview;
+      arg = null;
+    }
     _history.clear();
     _forward.clear();
     _to(DeskLocation(route, arg));

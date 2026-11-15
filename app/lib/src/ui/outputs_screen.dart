@@ -16,6 +16,7 @@ import '../smart_outputs.dart';
 import '../devices/phone_devices.dart' show phoneDevices;
 import '../wallet_service.dart';
 import 'common.dart';
+import 'kit/kit_headers.dart';
 import 'pin.dart';
 import 'settings_sections.dart' show SettingsSection, openSettingsSection;
 import 'theme/advanced.dart';
@@ -75,13 +76,15 @@ String _meaning(AppLocalizations l, OutputLabel w, int need) => switch (w) {
     };
 
 /// The note under a row's state word: the day it came (no clock: the cell is narrow, and the
-/// sheet has the transaction), which send holds it. Confirmations have a column of their own.
+/// sheet has the transaction), which send holds it, how many blocks a maturing reward has to
+/// go. Confirmations have a column of their own.
 String? _rowNote(
   AppLocalizations l,
   WalletOutput o,
   TxEntry? tx,
   DateTime now, {
   String? who,
+  BigInt? tip,
 }) {
   final when = tx == null
       ? null
@@ -103,6 +106,10 @@ String? _rowNote(
       tx?.counterparty == null
           ? l.outputsNoteSendPlain
           : l.outputsNoteSend(who ?? shortAddress(tx!.counterparty!)),
+    OutputLabel.immature => switch (rewardBlocksToGo(o, tip)) {
+      final n? => l.deskTxStepBlocksToGo(n),
+      null => null,
+    },
     _ => null,
   };
 }
@@ -181,6 +188,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     final nSpendable = listed(OutputsFilter.spendable);
     final nConfirming = listed(OutputsFilter.confirming);
     final nLocked = listed(OutputsFilter.locked);
+    final nImmature = listed(OutputsFilter.immature);
     final nAll = listed(OutputsFilter.all);
     final nSpent =
         list?.where((o) => outputWord(o) == OutputLabel.spent).length ?? 0;
@@ -222,12 +230,21 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
           o,
     ];
     final now = DateTime.now();
+    final tip = tipHeight(ref);
 
     return SlotScaffold(
-      appBar: AppBar(title: Text(l.outputsTitle)),
-      body: ScreenBody(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KitPageHeader(backLabel: l.phoneKitBack, onBack: () => Navigator.of(context).maybePop(), title: l.outputsTitle, bottomGap: 12),
+                Expanded(child: ScreenBody(
         children: [
-          // The four balances as a 2 × 2 grid, zero ones dimmed, so the layout never jumps.
+          // The balances as a grid, zero ones dimmed, so the layout never jumps: the desktop's
+          // tiles in its order (Spendable, Confirming, Mining rewards, Locked, Total).
           Row(
             children: [
               Expanded(
@@ -255,30 +272,34 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
             children: [
               Expanded(
                 child: tile(
+                  l.homeBalanceImmature,
+                  summary?.immature,
+                  list == null ? null : nImmature,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: tile(
                   l.outputsLockedTile,
                   summary == null ? null : locked,
                   list == null ? null : nLocked,
                 ),
               ),
-              const SizedBox(width: 12),
-              // Total instead of Immature on a phone: nobody mines to one. Immature
-              // outputs stay in the list and in Total.
-              Expanded(
-                child: tile(
-                  l.homeTileTotal,
-                  // The sum of the parts, as its count is (awaiting finalization and
-                  // immature included); the wallet's own total stays the headline elsewhere.
-                  summary == null
-                      ? null
-                      : summary.spendable +
-                            summary.awaitingConfirmation +
-                            summary.awaitingFinalization +
-                            summary.immature +
-                            summary.locked,
-                  list == null ? null : nTotalTile,
-                ),
-              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          tile(
+            l.homeTileTotal,
+            // The sum of the parts, as its count is (awaiting finalization and
+            // immature included); the wallet's own total stays the headline elsewhere.
+            summary == null
+                ? null
+                : summary.spendable +
+                      summary.awaitingConfirmation +
+                      summary.awaitingFinalization +
+                      summary.immature +
+                      summary.locked,
+            list == null ? null : nTotalTile,
           ),
           const SizedBox(height: 12),
           SegmentedButton<OutputsFilter>(
@@ -374,6 +395,7 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
                   o,
                   txs[o.txId],
                   now,
+                  tip: tip,
                   // The contact's name, else the short address without the own server.
                   who: contactName(ref, txs[o.txId]?.counterparty) ??
                       (txs[o.txId]?.counterparty == null
@@ -443,6 +465,11 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
             ),
           ],
         ],
+      )),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -755,6 +782,13 @@ class _OutputSheet extends ConsumerWidget {
               _meaning(l, word, need),
               style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
             ),
+            if (rewardBlocksToGo(output, tipHeight(ref)) case final n?) ...[
+              const SizedBox(height: 4),
+              Text(
+                l.deskTxStepBlocksToGo(n),
+                style: theme.textTheme.bodyMedium?.copyWith(color: t.info),
+              ),
+            ],
             const SizedBox(height: 12),
             fact(
               l.outputsFactHeight,

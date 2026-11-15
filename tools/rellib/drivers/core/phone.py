@@ -9,163 +9,158 @@ holds it: the pages a release is known to use first, then every page the Setting
 Secrets: the PIN and the password are made here (the password only guards the LEPIC CLI's vault the
 checks read the store with; the store's key comes from the phrase), the phrase is read off Settings ›
 Security › Back up recovery phrase. All three go back to the lane (saved state, never a log). PIN and
-phrase screens are secret targets: never sent to a model, never dumped.
+phrase screens are secret targets: never dumped.
 """
 import re
 import secrets as _secrets
 import time
 
-from . import breaks
+from . import hold
 from . import targets as tg
 from .driver import SLOW, Expect, Goal, either, gone, shows, where
 from .faults import HarnessFault, InfraFault, ProductFault
 
-T = tg.T
+T = tg.T_phone
 
 # ---- targets (ids: trust_ids.json; keys newest first; names for builds before a key)
 
-WELCOME_CREATE = T("g4.welcome.create", keys=("firstRunCreate",), names=("Create a new wallet",))
-TOR_ONLY = T("g4.welcome.toronly", role="toggle", keys=("advModeTorOnly", "levelUndercoverTitle"), names=("Tor only",))
-LEVEL_PICK = T("g4.level.title", role="text", keys=("lvPickTitle",), names=("Pick your view",))
-DEEP_END = T("g4.level.stop.3", role="other", keys=("lvPickStopThree",), names=("Deep end",), match="exact")
-TOUR_SKIP = T("g4.tour.skip", keys=("tourPhoneSkip",), names=("Skip tour",))
-BIOMETRICS_NOT_NOW = T("g4.pin.biometrics.notnow", keys=("pinBiometricsNotNow",), names=("Not now",), match="exact")
+WELCOME_CREATE = T("g4.welcome.create")
+TOR_ONLY = T("g4.welcome.toronly")
+# The phone has no levels now (the id is the desktop's); the previous release, which the update lanes
+# start from, still asks for one on a fresh install: found by the names that build has.
+DEEP_END = tg.Target("g4.level.stop.3", role="checkbox", keys=("lvPickStopThree",), names=("Deep end",),
+                     match="line", screen="level", family=("android",))
+LEVEL_PICK = DEEP_END
+# 26.11.3 and older start a phone at level 1, where Home's icons open no server list and Settings hides
+# Network: Settings › Advanced › Wallet view › Deep end › Save. Only those builds have the row.
+LEVEL_ROW = tg.Target("g4.advanced.level", role="row", keys=("levelRowTitle",), names=("Wallet view",),
+                      screen="advanced", family=("android",))
+LEVEL_SAVE = tg.Target("g4.common.save", keys=("commonSave",), names=("Save",), match="exact", screen="common",
+                       family=("android",))
+TOUR_SKIP = T("g4.tour.skip")
+BIOMETRICS_NOT_NOW = T("g4.pin.biometrics.notnow")
 
-PIN_CHOOSE = T("g4.pin.choose", role="text", keys=("pinChooseTitle",), names=(r"re:choose a \d+-digit pin",), secret=True)
-PIN_AGAIN = T("g4.pin.again", role="text", keys=("pinConfirmTitle",), names=("Enter the PIN again",), secret=True)
-PIN_FIELD = T("g4.pin.field", role="text_field", keys=("pinLabel", "pinRepeatLabel"), names=("PIN", "Repeat PIN"),
-              match="exact", secret=True)
-PIN_WRONG = T("g4.pin.wrong", role="text", keys=("pinWrong",), names=(r"re:wrong pin\b.*",), match="starts")
-UNLOCK_TITLE = T("g4.unlock.title", role="text", keys=("unlockTitle",), names=("Unlock wallet",))
+PIN_CHOOSE = T("g4.pin.choose")
+PIN_AGAIN = T("g4.pin.again")
+PIN_FIELD = T("g4.pin.field")
+# The wallet's own keypad (the phone's PIN screens); a passphrase wallet and older builds keep the text field.
+PIN_KEYS = {"0": T("g4.pin.key.0"), "1": T("g4.pin.key.1"), "2": T("g4.pin.key.2"), "3": T("g4.pin.key.3"), "4": T("g4.pin.key.4"),
+            "5": T("g4.pin.key.5"), "6": T("g4.pin.key.6"), "7": T("g4.pin.key.7"), "8": T("g4.pin.key.8"), "9": T("g4.pin.key.9")}
+PIN_WRONG = T("g4.pin.wrong")
+UNLOCK_TITLE = T("g4.unlock.title")
 # The phone's Keystore held the PIN key back (26.11.2 and later): the PIN stays typed, Try again where Forgot PIN was.
-UNLOCK_RETRY = T("g4.unlock.retry", keys=("unlockTryAgain",), names=("Try again",), match="exact")
+UNLOCK_RETRY = T("g4.unlock.retry")
 
-LOCK = T("g4.home.lock", keys=("homeLockTooltip",), names=("Lock wallet",), match="exact")
-SETTINGS = T("g4.home.settings", keys=("homeSettingsTooltip",), names=("Settings",), match="exact")
-TAB_SEND = T("g4.tab.send", role="tab", keys=("homeSendButton",), names=("Send",))
-TAB_WALLET = T("g4.tab.wallet", role="tab", keys=("shellWalletTab",), names=("Wallet",))
-TAB_RECEIVE = T("g4.tab.receive", role="tab", keys=("homeReceiveButton",), names=("Receive",))
-CLOSE = T("g4.common.close", keys=("commonClose",), names=("Close",), match="exact")
-DONE = T("g4.common.done", keys=("commonDone",), names=("Done",), match="exact")
-SAVE = T("g4.common.save", keys=("commonSave",), names=("Save",), match="exact")
-CONTINUE = T("g4.common.continue", keys=("commonContinue",), names=("Continue",), match="exact")
+RECEIVE_CLOSE = T("g4.receive.close")   # Receive opens as a flow over the tab bar, with its own close button
+SETTINGS = T("g4.tab.settings")
+TAB_SEND = T("g4.tab.send")
+TAB_WALLET = T("g4.tab.home")
+TAB_RECEIVE = T("g4.tab.receive")
+CLOSE = T("g4.common.close")
+DONE = T("g4.common.done")
+CONTINUE = T("g4.common.continue")
 
 SECTION = {
-    "security": T("g4.settings.section.security", keys=("settingsSectionSecurity",), names=("Security",), match="line"),
-    "appearance": T("g4.settings.section.display", keys=("settingsSectionDisplay",), names=("Appearance",), match="line"),
-    "wallet": T("g4.settings.section.wallet", keys=("settingsSectionWallet",), names=("This wallet",), match="line"),
-    "advanced": T("g4.settings.section.advanced", keys=("advTitle",), names=("Advanced",), match="line"),
-    "privacy": T("g4.settings.section.privacy", keys=("settingsSectionNetworkPrivacy",), names=("Network & privacy",), match="line"),
+    "security": T("g4.settings.section.security"),
+    "appearance": T("g4.settings.section.display"),
+    "wallet": T("g4.settings.section.wallet"),
+    "advanced": T("g4.settings.section.advanced"),
+    "privacy": T("g4.settings.section.privacyNetwork"),
 }
-# every Settings entry a phone release has had (for "a setting moved": the pages are walked when the known ones miss it)
-ALL_SECTIONS = ("Security", "Appearance", "This wallet", "Linked devices", "Help", "Donate", "Advanced", "About",
-                "Network & privacy", "Transactions", "Wallets")
+# every Settings entry (for "a setting moved": the pages are walked when the known ones miss it)
+SECTIONS = tg.under("g4.settings.section.", "android")
 
-BACKUP_ROW = T("g4.backup.row", keys=("settingsBackupPhrase",), names=("Back up recovery phrase",))
-BACKUP_AGREE = T("g4.backup.agree", role="checkbox", keys=("backupCopyAgree",), names=("I will keep the phrase private",), secret=True)
-BACKUP_SHOW = T("g4.backup.show", keys=("backupShowPhrase",), names=("Show recovery phrase",), secret=True)
-BACKUP_DONE = T("g4.backup.done", keys=("commonDone",), names=("Done",), match="exact", secret=True)
+BACKUP_ROW = T("g4.backup.row")
+BACKUP_AGREE = T("g4.backup.agree")
+BACKUP_SHOW = T("g4.backup.show")
+BACKUP_DONE = T("g4.backup.done")
 
-THEME_ROW = T("g4.appearance.theme", keys=("settingsTheme",), names=("Theme",))
-THEME = {t: T("g4.appearance.theme.%s" % t.lower(), role="checkbox", keys=("settingsTheme%s" % t,), names=(t,), match="exact")
-         for t in ("System", "Dark", "Light")}
-LEVEL_ROW = T("g4.advanced.level", keys=("levelRowTitle",), names=("Wallet view",))
-TECHNICAL = T("g4.advanced.technical", role="toggle", keys=("advTechnical",), names=("Technical details",))
-CONF_FEWER = T("g4.confirmations.fewer", keys=("advConfirmationsFewer",), names=("Fewer confirmations",), match="exact")
-CONF_RX = re.compile(r"^(\d+)\s+confirmations?\b", re.I)
+THEME_ROW = T("g4.appearance.theme")
+THEME = {
+    "System": T("g4.appearance.theme.system"),
+    "Dark": T("g4.appearance.theme.dark"),
+    "Light": T("g4.appearance.theme.light"),
+}
+TECHNICAL = T("g4.advanced.technical")
+CONF_FEWER = T("g4.confirmations.fewer")
 
 SERVER = {
-    "node": {"status": T("g4.status.node", names=(r"re:node, .*",), match="starts"),
-             "field": T("g4.server.node.field", role="text_field", keys=("slNodeField",), names=("Node address",), match="exact")},
-    "relay": {"status": T("g4.status.epicbox", names=(r"re:epicbox, .*",), match="starts"),
-              "field": T("g4.server.relay.field", role="text_field", keys=("slRelayField",), names=("Epicbox server",), match="exact")},
+    "node": {"status": T("g4.status.node"),
+             "field": T("g4.server.node.field")},
+    "relay": {"status": T("g4.status.epicbox"),
+              "field": T("g4.server.relay.field")},
 }
-STATUS_ANY = T("g4.status.network", names=(r"re:network\b.*",), match="starts")  # level 1's Network icon ("Network · OK")
 # Home › Contacts: level 1's one entry under the balance, the Contacts tile of the destinations row at
 # levels 2 and 3 (one id for both); the Contacts page has Add contact.
-CONTACTS = T("g4.home.contacts", keys=("settingsContacts",), names=("Contacts",), match="exact")
-CONTACTS_ADD = T("g4.contacts.add", keys=("contactsAdd",), names=("Add contact",), match="exact")
-SWITCH = T("g4.server.switch", keys=("slSwitch", "lvShellSwitch"), names=("Switch",), match="exact")
-CLEAR = T("g4.server.clear", keys=("slClear",), names=("Clear",), match="exact")
-SERVER_REFUSED = T("g4.server.refused", role="text", names=(r"re:.*(no answer from this server|nothing added|not a node|"
-                                                            r"could not reach|did not answer).*",), match="contains")
+CONTACTS = T("g4.tab.contacts")
+CONTACTS_ADD = T("g4.contacts.add")
+CONTACTS_MORE = T("g4.contacts.more")  # the gold "+" in the title: Add, Pair, Import, Export
+SWITCH = T("g4.server.switch")
+CLEAR = T("g4.server.clear")
+SERVER_ROW = T("g4.server.row")
+SERVER_ADD = T("g4.server.add")
+SERVER_REFUSED = T("g4.server.refused")
 
 # Tor (26.11.0): Settings › Network & privacy › Network, radio rows adv-mode-<name> (level 2 and up); the
 # page's status card reads its Epicbox row "Epicbox connected, <relay>, …, over Tor" once Tor carries it
 # (network_status.dart: "over Tor" only while Tor is on). Since 26.11.3 the card heads the page (Epicbox,
 # Node, Node failover, then the modes): the Epicbox row is looked for scrolling up (_look_up).
-MODE_TOR_ONLY = T("g4.privacy.mode.toronly", role="checkbox", keys=("advModeTorOnly",), names=("Tor only",), match="starts")
-MODE_NORMAL = T("g4.privacy.mode.standard", role="checkbox", keys=("advModeStandard",), names=("Normal",), match="starts")
-EPICBOX_ROW = T("g4.privacy.status.epicbox", role="other", keys=("statusEpicboxOnline", "statusEpicboxConnecting",
-                "statusEpicboxOffline", "statusEpicboxBlocked"), names=(r"re:epicbox (connected|connecting|not connected|blocked)\b.*",),
-                match="starts")
-EPICBOX_UP = "epicbox connected"
-OVER_TOR = "over tor"   # netStatusOverTor
+MODE_TOR_ONLY = T("g4.privacy.mode.toronly")
+MODE_NORMAL = T("g4.privacy.mode.standard")
+EPICBOX_ROW = T("g4.privacy.status.epicbox")
 TOR_START_S = 240       # a Tor start, each of the two tries (before REL_TRUST_SLOW)
 
-RECEIVE_EPICBOX = T("g4.receive.method.epicbox", keys=("methodEpicbox",), names=("Epicbox",), match="exact")
-SEND_EPICBOX = T("g4.send.method.epicbox", keys=("methodEpicbox",), names=("Epicbox",), match="exact")
-SEND_TO = T("g4.send.to", role="text_field", keys=("sendToHint", "sendToLabel"), names=("Address or contact", "To"), match="exact")
-SEND_CLEAR = T("g4.send.clear", keys=("sendClearRecipient",), names=("Clear recipient",), match="exact")
-SEND_AMOUNT = T("g4.send.amount", role="text_field", keys=("sendAmountLabel",), names=(r"re:amount\b.*",), match="starts")
-SEND_MAX = T("g4.send.max", keys=("sendMax",), names=("Max",), match="exact")
-SEND_CONFIRM = T("g4.send.confirm", names=(r"re:send [\d.,]+ ?epic",), match="exact")  # sendReviewSendButton "Send {amount}"
-SEND_BACK = T("g4.send.back", names=("Back",), match="exact")
-SEND_FAILED = T("g4.send.failed", role="text", names=(r"re:.*(send failed|not sent|nothing was sent|could not send).*",),
-                match="contains")
+SEND_TO = T("g4.send.to")
+# The address selector under To for a paired contact: Paired address | Public address.
+SEND_ROUTE_PAIRED = T("g4.send.route.paired")
+SEND_ROUTE_PUBLIC = T("g4.send.route.public")
+ROUTE_WAIT_S = 4    # for the address selector after To is filled
+SEND_CLEAR = T("g4.send.clear")
+SEND_AMOUNT = T("g4.send.amount")
+SEND_MAX = T("g4.send.max")
+SEND_REVIEW = T("g4.send.review")
+SEND_KEYS = {"0": T("g4.send.key.0"), "1": T("g4.send.key.1"), "2": T("g4.send.key.2"), "3": T("g4.send.key.3"),
+             "4": T("g4.send.key.4"), "5": T("g4.send.key.5"), "6": T("g4.send.key.6"), "7": T("g4.send.key.7"),
+             "8": T("g4.send.key.8"), "9": T("g4.send.key.9"), ".": T("g4.send.key.point")}
+SEND_CONFIRM = T("g4.send.confirm")  # sendReviewSendButton "Send {amount}"
+SEND_BACK = T("g4.send.back")
+SEND_CLOSE = T("g4.send.close")
+SEND_REVIEW_EDIT = T("g4.send.review.edit")  # the Review sheet's way back to the amount
+SEND_FAILED = T("g4.send.failed")
 
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 # Restore from a phrase (restore_screen.dart, month_picker.dart, restore_card.dart): the phrase is on these
 # screens, so every target is secret and the typing is hushed (Driver.hush).
-RESTORE = T("g4.welcome.restore", keys=("firstRunRestore",), names=("Restore from phrase",), secret=True)
-RESTORE_TITLE = T("g4.restore.title", role="text", keys=("restoreTitle",), names=("Restore wallet",), match="exact", secret=True)
-RESTORE_PHRASE = T("g4.restore.phrase", role="text_field", keys=("restorePhraseLabel",), names=("Recovery phrase",),
-                   match="starts", secret=True)
+RESTORE = T("g4.welcome.restore")
+RESTORE_TITLE = T("g4.restore.title")
+RESTORE_PHRASE = T("g4.restore.phrase")
 # The scan starts in January 2025 on mainnet unless told otherwise. Built to the planned final design of the
 # scan-start block (feat/restore-start-ui, same on phone and desktop): a button "Change the start" opens the
 # Month | Block height panel; "Scan from the start" (block 0) sits behind the info button "Scan start". The
 # names after the keys are main's interim texts (a link "Start from a month or height", "Scan from the start"
 # shown in the open), so both screens are found. A rename is a change to these four targets only.
-RESTORE_START = T("g4.restore.start", role="button", keys=("scanStartChange", "restoreStartFromMonthLink"),
-                  names=("Change the start", "Start from a month or height"), match="exact", secret=True)
-RESTORE_INFO = T("g4.restore.info", role="button", keys=("scanStartInfoTitle",), names=("Scan start",),
-                 match="exact", secret=True)
-RESTORE_FROM_START = T("g4.restore.fromStart", role="button", keys=("restoreScanFromStart",),
-                       names=("Scan from the start",), match="exact", secret=True)
-RESTORE_BY_HEIGHT = T("g4.restore.by.height", keys=("restoreStartByHeight",), names=("Block height",), match="starts",
-                      secret=True)
-RESTORE_HEIGHT = T("g4.restore.height", role="text_field", keys=("restoreStartHeightLabel",),
-                   names=("Start height (optional)",), match="starts", secret=True)
-RESTORE_CONTINUE = T("g4.restore.continue", keys=("commonContinue",), names=("Continue",), match="exact", secret=True)
+RESTORE_START = T("g4.restore.start")
+RESTORE_INFO = T("g4.restore.info")
+RESTORE_FROM_START = T("g4.restore.fromStart")
+RESTORE_BY_HEIGHT = T("g4.restore.by.height")
+RESTORE_HEIGHT = T("g4.restore.height")
+RESTORE_CONTINUE = T("g4.restore.continue")
 # The month button shows the chosen month ("January 2025"; the default start is the first choice shown).
-RESTORE_PICK_MONTH = T("g4.restore.month", names=(r"re:(%s) \d{4}" % "|".join(m.casefold() for m in MONTHS),
-                                                  "Pick the month you created the wallet"), match="exact", secret=True)
-MONTH_TITLE = T("g4.restore.month.title", role="text", keys=("restoreDatePickerTitle",),
-                names=("When did you create the wallet?",), match="exact", secret=True)
-MONTH_EARLIER = T("g4.restore.month.earlier", keys=("restoreMonthEarlierYear",), names=("Earlier year",), match="exact",
-                  secret=True)
-MONTH_LATER = T("g4.restore.month.later", keys=("restoreMonthLaterYear",), names=("Later year",), match="exact", secret=True)
-MONTH_START = T("g4.restore.month.start", role="text", keys=("restoreMonthStart",),
-                names=(r"re:scanning starts from block .*",), match="starts", secret=True)
-RESTORE_PROBLEM = T("g4.restore.problem", role="text", keys=("restorePhraseChecksum", "restorePhraseWordCount",
-                                                             "restorePhraseUnknownWord", "restorePhraseUnknownWords",
-                                                             "restoreStartHeightInvalid"),
-                    names=(r"re:.*(does not check out|not in the word list|this phrase has \d+ words?).*",),
-                    match="contains", secret=True)
-RESTORE_SCANNING = T("g4.restore.scan", role="text", keys=("restoreScanIntro",),
-                     names=(r"re:looking for this wallet.s coins on the chain.*",), match="starts", secret=True)
-RESTORE_RETRY = T("g4.restore.retry", keys=("launchTryAgain",), names=("Try again",), match="exact", secret=True)
-RESTORE_OPEN = T("g4.restore.open", keys=("restoreOpenWallet",), names=("Open wallet",), match="exact", secret=True)
-RESTORE_DONE = T("g4.restore.done", role="text", keys=("restoreDoneTitle",), names=("Your wallet is restored",),
-                 match="exact", secret=True)
-RESTORE_NOT_NOW = T("g4.restore.notnow", keys=("restoreImportNotNow",), names=("Not now",), match="exact", secret=True)
-RESTORE_UNFINISHED = T("g4.restore.unfinished", role="text", keys=("restoreUnfinishedTitle",),
-                       names=("Restore not finished",), secret=True)
-RESTORE_OFFLINE = T("g4.restore.offline", role="text", keys=("restoreUnfinishedOffline",),
-                    names=(r"re:the scan goes on when offline is off.*",), match="starts", secret=True)
-RESTORE_FAILED = T("g4.restore.failed", role="text", keys=("restoreUnfinishedFailed",),
-                   names=(r"re:the scan stopped and is retried by itself.*",), match="starts", secret=True)
+RESTORE_PICK_MONTH = T("g4.restore.month")
+RESTORE_MONTH_CELL = T("g4.restore.month.*")
+MONTH_TITLE = T("g4.restore.month.title")
+MONTH_EARLIER = T("g4.restore.month.earlier")
+MONTH_LATER = T("g4.restore.month.later")
+RESTORE_PROBLEM = T("g4.restore.problem")
+RESTORE_SCANNING = T("g4.restore.scan")
+RESTORE_RETRY = T("g4.restore.retry")
+RESTORE_OPEN = T("g4.restore.open")
+RESTORE_DONE = T("g4.restore.done")
+RESTORE_NOT_NOW = T("g4.restore.notnow")   # Home's rebuilt-database card; the done screen's Open wallet is RESTORE_OPEN
+RESTORE_UNFINISHED = T("g4.restore.unfinished")
+RESTORE_OFFLINE = T("g4.restore.offline")
+RESTORE_FAILED = T("g4.restore.failed")
 # A month from the wallet's birth to a full scan from block 0 on Home (restore_card.dart): the genesis scan
 # takes minutes on an emulator; this is its ceiling before REL_TRUST_SLOW.
 RESTORE_HOME_S = 2400
@@ -197,6 +192,28 @@ def same_host(a, b):
     return a == b or a == b + ":443" or a + ":443" == b
 
 
+def _amount_shown(node):
+    """The figure of the Send amount display ("12.5 EPIC"); 0 when there is none."""
+    m = re.match(r"\s*(\d[\d.,\u00a0\u202f ]*)", (node.name or node.value or "") if node else "")
+    return _figure(m.group(1)) if m else 0.0
+
+
+def _figure(text):
+    """A shown figure as a number, grouped or not: "1,334.73", "1.334,73", "1 334,73" and "12,5".
+    The last separator is the decimal point when both kinds appear or its kind appears once;
+    a kind that appears more than once only groups."""
+    t = re.sub(r"[\s\u00a0\u202f]", "", text).rstrip(".,")
+    last = max(t.rfind("."), t.rfind(","))
+    if last >= 0 and t.count(t[last]) == 1:
+        t = re.sub(r"[.,]", "", t[:last]) + "." + t[last + 1:]
+    else:
+        t = re.sub(r"[.,]", "", t)
+    try:
+        return float(t) if t else 0.0
+    except ValueError:
+        return 0.0
+
+
 class Phone:
     """The recipe on one running app. `which` is previous | candidate."""
 
@@ -212,8 +229,8 @@ class Phone:
         return self.d.labels.text(key) if self.d.labels and self.d.labels.text(key) else fallback
 
     def _home(self):
-        return Expect("the wallet's home (Lock wallet and the tabs)",
-                      lambda d, tree: d.find_in(LOCK, tree) and d.find_in(TAB_WALLET, tree) and True)
+        return Expect("the wallet's tab bar (Home, Activity, Scan, Contacts, Settings)",
+                      lambda d, tree: d.find_in(TAB_WALLET, tree) and True)
 
     def _pressable(self, target, tree):
         hits = self.d.find_in(target, tree)
@@ -226,7 +243,14 @@ class Phone:
         d.trail.append(step)
         for _ in range(2):
             f = d.locate(PIN_FIELD, 30)
-            d._act(d.s.set_text, f, self.pin, True)
+            if d.find_in(PIN_KEYS["0"], d.tree()):
+                # The keypad: one key per digit, no digit in a log or a step line.
+                with d.hush():
+                    for c in self.pin:
+                        k = d.locate(PIN_KEYS[c], 10)
+                        d._act(d.s.press, k)
+            else:
+                d._act(d.s.set_text, f, self.pin, True)
             r = d.wait(then, timeout)
             if r:
                 return r
@@ -242,8 +266,8 @@ class Phone:
         """A new wallet on the welcome screen; returns {pin, password, phrase}. The phrase is read off
         Settings › Security and only handed back."""
         d = self.d
-        self.pin = "".join(_secrets.choice("0123456789") for _ in range(6))
-        self.password = _secrets.token_urlsafe(16)
+        self.pin = hold.value("pin", lambda: "".join(_secrets.choice("0123456789") for _ in range(6)))
+        self.password = hold.value("password", lambda: _secrets.token_urlsafe(16))
         at = d.must(where({"welcome": shows(WELCOME_CREATE), "levels": shows(LEVEL_PICK)}), 180, step="welcome",
                     goal="the welcome screen with Create a new wallet")
         if at == "levels":
@@ -267,8 +291,8 @@ class Phone:
         typed hushed from a file on the emulator: never on a command line, a log, a shot or a dump."""
         d = self.d
         birth = birth or {}
-        self.pin = "".join(_secrets.choice("0123456789") for _ in range(6))
-        self.password = _secrets.token_urlsafe(16)
+        self.pin = hold.value("pin", lambda: "".join(_secrets.choice("0123456789") for _ in range(6)))
+        self.password = hold.value("password", lambda: _secrets.token_urlsafe(16))
         self.phrase = phrase
         at = d.must(where({"welcome": shows(RESTORE), "levels": shows(LEVEL_PICK)}), 180, step="welcome",
                     goal="the first screen with Restore from phrase")
@@ -326,14 +350,17 @@ class Phone:
             # a fresh install scans from block 0, whatever the wallet's birth
             self.log("restore start: the whole chain (this build offers no start choice at its level)")
             return
-        d.press(RESTORE_START, step="restore-start", then=shows(RESTORE_PICK_MONTH, RESTORE_HEIGHT), timeout=20)
+        # The row opens the month sheet (builds after 26.11.4; older ones open a By month / By height panel
+        # with the month button), or the height field when the start is a block height.
+        d.press(RESTORE_START, step="restore-start", then=shows(MONTH_TITLE, RESTORE_PICK_MONTH, RESTORE_HEIGHT), timeout=20)
         if height is None:
             year, mon = (int(x) for x in month.split("-")[:2])
             self._pick_month(year, mon)
-            line = d.wait(shows(MONTH_START), 10)
-            self.log("restore start: %04d-%02d (%s)" % (year, mon, line.name.split("\n")[0] if line else "no start line"))
+            line = d.seen(RESTORE_START)
+            self.log("restore start: %04d-%02d (%s)" % (year, mon, line.name.split("\n")[0] if line else "no start row"))
         else:
             if not d.seen(RESTORE_HEIGHT):
+                # The sheet's "Use a block height instead", or the older panel's Block height.
                 d.press(RESTORE_BY_HEIGHT, step="restore-by-height", then=shows(RESTORE_HEIGHT), timeout=20)
             d.fill(RESTORE_HEIGHT, str(int(height)), step="restore-height")
             self.log("restore start: block %d" % int(height))
@@ -356,9 +383,9 @@ class Phone:
         """The month picker opens on the first year a wallet can be from: Later year (or Earlier) to
         [year], then its cell ("November 2026")."""
         d = self.d
-        cell = T("g4.restore.month.%04d-%02d" % (year, mon), names=("%s %d" % (MONTHS[mon - 1], year),),
-                 match="exact", secret=True)
-        d.press(RESTORE_PICK_MONTH, step="restore-month", then=shows(MONTH_TITLE), timeout=20)
+        cell = RESTORE_MONTH_CELL.at("%04d-%02d" % (year, mon), names=("%s %d" % (MONTHS[mon - 1], year),))
+        if not d.seen(MONTH_TITLE):
+            d.press(RESTORE_PICK_MONTH, step="restore-month", then=shows(MONTH_TITLE), timeout=20)
         for _ in range(20):
             tree = d.tree()
             if d.find_in(cell, tree):
@@ -367,13 +394,13 @@ class Phone:
             arrow = MONTH_EARLIER if shown and shown[0] > year else MONTH_LATER
             n = self._pressable(arrow, tree)
             if n is None or not n.enabled:
-                d.harness("the month picker has no %s cell (%s)" % (cell.names[0], "year %s" % shown[0] if shown else "no year"))
+                d.harness("the month picker has no %s cell (%s)" % (cell.id, "year %s" % shown[0] if shown else "no year"))
             d._act(d.s.press, n)
             d.wait(Expect("the year changed", lambda dd, t, b=shown: [x.name for x in t if re.fullmatch(r"\d{4}", x.name.strip())] != [str(y) for y in b]), 5)
         d.press(cell, step="restore-month-pick", then=gone(MONTH_TITLE), timeout=20)
 
     def _restore_scan(self):
-        """The restore screen's own scan (from the start chosen): its done screen (Not now), or Try
+        """The restore screen's own scan (from the start chosen): its done screen (Open wallet), or Try
         again twice when it stops, then Open wallet (Home carries the scan on)."""
         d = self.d
         tries = 0
@@ -384,10 +411,10 @@ class Phone:
                 return
             if at == "done":
                 d.shot("restore-done")
-                n = d.seen(RESTORE_NOT_NOW)   # "Not now" is a known obstacle too: a wait may press it first
+                n = d.seen(RESTORE_OPEN)   # Open wallet on the done screen (the phone has no Not now); a wait may press it first
                 if n:
                     d._act(d.s.press, n)
-                d.must(self._home(), 60, step="restore-not-now", goal="the wallet's home after Not now")
+                d.must(self._home(), 60, step="restore-open-done", goal="the wallet's home after Open wallet")
                 return
             d.shot("restore-unfinished")
             if tries < 2 and d.seen(RESTORE_RETRY):
@@ -564,7 +591,7 @@ class Phone:
         self._wait_home("home", 30)
 
     def contacts(self):
-        """Home › Contacts, until the Contacts page shows (its Add contact), then back to Home. A build
+        """Home › Contacts, until the Contacts page shows (its "+" menu), then back to Home. A build
         before the entry (26.11.2 and older had Contacts in Settings › This wallet at level 1) has none
         on Home: logged, nothing pressed."""
         d = self.d
@@ -572,14 +599,30 @@ class Phone:
         if not d.seen(CONTACTS):
             self.log("no Contacts on Home: a build before the entry")
             return False
-        d.press(CONTACTS, step="home-contacts", then=shows(CONTACTS_ADD), timeout=20)
+        d.press(CONTACTS, step="home-contacts", then=shows(CONTACTS_MORE), timeout=20)
         self.log("Home › Contacts: the Contacts page")
         self.home()
         return True
 
     def tab(self, target):
+        """Send or Receive: Home's two buttons open the flow over the tab bar (its own close button
+        marks it); 26.11.3 and older have them as tabs of the bar (Send, Wallet, Receive), selected
+        when open. Any other target is a tab of the bar."""
         d = self.d
         self.home()
+
+        def picked(dd, tree):
+            return any(n.role == "tab" and "selected" in n.states for n in dd.find_in(target, tree))
+        if target == TAB_SEND:
+            # Send draws its own header: × on its first step, ‹ on a send left half-way.
+            d.press(target, step="tab-send", timeout=20,
+                    then=Expect("Send open", lambda dd, tree: bool(dd.find_in(SEND_CLOSE, tree) or dd.find_in(SEND_BACK, tree)
+                                                                   or picked(dd, tree))))
+            return
+        if target == TAB_RECEIVE:
+            d.press(target, step="tab-receive", timeout=20,
+                    then=Expect("Receive open", lambda dd, tree: bool(dd.find_in(RECEIVE_CLOSE, tree) or picked(dd, tree))))
+            return
         d.press(target, step="tab-%s" % target.id.rsplit(".", 1)[-1], timeout=20,
                 then=Expect("%s selected" % target, lambda dd, tree: any("selected" in n.states for n in dd.find_in(target, tree))))
 
@@ -589,19 +632,18 @@ class Phone:
         return len(names & self.section_names()) >= 3
 
     def section_names(self):
-        """Every section name a release has had, in English and as this build shows them (its locale)."""
+        """Every section's name: this build's own strings, and what older releases called it."""
         if getattr(self, "_section_names", None) is None:
-            loc = self.d.labels.localized(ALL_SECTIONS, prefix="settings") if self.d.labels else set()
-            self._section_names = {tg._norm(s) for s in (*ALL_SECTIONS, *loc)}
+            self._section_names = tg.texts_of(SECTIONS, self.d.labels)
         return self._section_names
 
     def settings(self):
-        """The Settings list: Back from a Settings page, else from home by the Settings button."""
+        """The Settings list: Back from a Settings page, else the Settings tab."""
         d = self.d
         for _ in range(3):
             if self.in_settings():
                 return
-            if d.seen(SETTINGS) and d.seen(LOCK):
+            if d.seen(SETTINGS):   # Settings is a tab: the bar shows on every tab
                 break
             d.s.key("back")
             time.sleep(1)
@@ -611,12 +653,11 @@ class Phone:
         d.press(SETTINGS, step="settings", timeout=30,
                 then=Expect("the Settings list", lambda dd, tree: self.in_settings(tree)))
 
-    def section(self, key_or_name):
-        """Settings › a section, by SECTION key or a literal name. False when the list has no such entry."""
+    def section(self, key_or_target):
+        """Settings › a section, by its SECTION key or its target. False when the list has no such entry."""
         d = self.d
         self.settings()
-        t = SECTION.get(key_or_name) or T("g4.settings.section.%s" % tg._norm(key_or_name).replace(" ", "_"),
-                                          names=(key_or_name,))
+        t = SECTION.get(key_or_target, key_or_target)
         n = d.wait(shows(t), 4)
         if not n:
             return False
@@ -647,34 +688,21 @@ class Phone:
         return None
 
     def find_setting(self, target, pages, what):
-        """Opens the Settings page that holds `target`: the known `pages` first, then every entry the
-        Settings list shows (a setting moved to another page is found there, and the log says so)."""
+        """Opens the Settings page that holds `target`, one of `pages`. A miss fails there and then, on
+        the page that missed: the route in the fault is the way a probe comes back to it."""
         d = self.d
-        if breaks.moved(target.id):
-            self.log("BREAK: %s taken as moved; the recipe's pages %s are not tried first" % (what, ", ".join(pages)))
-            pages = ()
-            self.settings()
-        elif d.seen(target):
+        step = "find-%s" % target.id
+        if d.seen(target) or any(self.section(p) and self._look(target) for p in pages):
+            d.reached(step)
             return True
-        tried = []
-        for p in pages:
-            if self.section(p):
-                tried.append(p)
-                if self._look(target):
-                    return True
-        self.settings()
-        listed = [n.name.split("\n")[0].strip() for n in d.tree() if n.role in ("button", "row", "menu_item")
-                  and tg._norm(n.name.split("\n")[0]) in self.section_names()]
-        for name in listed:
-            if name in [SECTION[p].names[0] for p in tried if p in SECTION]:
-                continue
-            if self.section(name) and self._look(target):
-                self.log("%s found under Settings › %s (not where this release kept it: %s)" % (what, name, ", ".join(pages)))
-                return True
-        n = d.rec.pick(target, d.tree(), step="find-%s" % target.id, texts=d.texts(target))
-        if n:
-            return True
-        d.harness("%s not found under Settings (tried %s)" % (what, ", ".join(tried + listed)))
+        d.step = step
+        d.harness("%s not on Settings › %s" % (what, ", ".join(pages)),
+                  route={"find": target.id, "pages": list(pages), "what": what})
+
+    def find_again(self, route):
+        """Back to the step a route names (the fault's, core/lane.py): the view, then the setting."""
+        target = tg.kept(route["find"], "android")
+        self.find_setting(target, tuple(route["pages"]), route["what"])
 
     # ---- set up on the previous release
 
@@ -716,11 +744,11 @@ class Phone:
         if not n:
             return {"epicbox": None, "over_tor": False}
         parts = [tg._norm(p) for p in n.name.replace("\n", ",").split(",")]
-        return {"epicbox": parts[0], "over_tor": OVER_TOR in parts}
+        return {"epicbox": parts[0], "over_tor": tg._norm(tg.copy(self.d.labels, "netStatusOverTor")) in parts}
 
     def _tor_up(self, tree):
         s = self.tor_state(tree)
-        return s["epicbox"] == EPICBOX_UP and s["over_tor"]
+        return s["epicbox"] == tg._norm("%s %s" % (tg.copy(self.d.labels, "netStatusEpicbox"), tg.copy(self.d.labels, "netStatusConnected"))) and s["over_tor"]
 
     def _mode(self, target, what):
         """Settings › Network & privacy › Network: `target` chosen."""
@@ -735,7 +763,7 @@ class Phone:
         over Tor is a SKIP. A slow start gets `budget` and one more try (Normal, then Tor only again);
         still not up is InfraFault tor. -> "skipped" | "done"."""
         d = self.d
-        self._view_deep_end()   # the Network section shows from level 2
+        self._view_deep_end()   # the Network section shows from level 2 on a build with levels
         self.find_setting(MODE_TOR_ONLY, ("privacy",), "the Tor only network mode")
         chosen = [self._chosen(MODE_TOR_ONLY, d.tree())]
         self._look_up(EPICBOX_ROW, 3)
@@ -782,34 +810,37 @@ class Phone:
         return any(three in tg._norm(n.name) for n in self.d.find_in(LEVEL_ROW, tree))
 
     def _view_deep_end(self):
-        """A release with levels opens a new install at level 1, where Home has only the Network and
-        Epicbox icons and Settings hides more: Settings › Advanced › Wallet view › Deep end › Save."""
+        """A build with wallet levels (26.11.3 and older) opens a new install at level 1, where Home's
+        icons open no server list and Settings hides Network: Settings › Advanced › Wallet view › Deep end
+        › Save. The candidate has no views on the phone: no Wallet view row, nothing to set. Looked up
+        once per build."""
         d = self.d
-        if not self.section("advanced") or not self._look(LEVEL_ROW, 1):
-            self.log("no Wallet view row: a build without levels")
+        if getattr(self, "_views_of", None) is d.labels:
             return
-        if self._level_three(d.tree()):
+        if not d.has_control(LEVEL_ROW) or not self.section("advanced") or not self._look(LEVEL_ROW, 1):
+            self._views_of = d.labels
+            self.log("no Wallet view row: a build without wallet views on the phone")
+            self.home()
             return
-        d.press(LEVEL_ROW, step="wallet-view", then=shows(DEEP_END), timeout=20)
-        n = self._pressable(DEEP_END, d.tree())
-        if "checked" not in n.states and "selected" not in n.states:
-            d._act(d.s.press, n)
-            d.wait(Expect("Deep end chosen", lambda dd, tree: any(("checked" in x.states or "selected" in x.states)
-                                                                  for x in dd.find_in(DEEP_END, tree))), 10)
-        if d.seen(SAVE):
-            d.press(SAVE, step="wallet-view-save", then=Expect("Wallet view: level 3", lambda dd, tree: self._level_three(tree)),
-                    timeout=30)
-        d.must(Expect("Wallet view: level 3", lambda dd, tree: self._level_three(tree)), 20, step="wallet-view")
-        self.log("Settings › Advanced › Wallet view: Deep end")
+        d.reached("find-%s" % LEVEL_ROW.id)
+        if not self._level_three(d.tree()):
+            d.press(LEVEL_ROW, step="wallet-view", then=shows(DEEP_END), timeout=20)
+            n = self._pressable(DEEP_END, d.tree())
+            if "checked" not in n.states and "selected" not in n.states:
+                d._act(d.s.press, n)
+                d.wait(Expect("Deep end chosen", lambda dd, tree: any(("checked" in x.states or "selected" in x.states)
+                                                                      for x in dd.find_in(DEEP_END, tree))), 10)
+            if d.seen(LEVEL_SAVE):
+                d.press(LEVEL_SAVE, step="wallet-view-save", timeout=30,
+                        then=Expect("Wallet view: level 3", lambda dd, tree: self._level_three(tree)))
+            d.must(Expect("Wallet view: level 3", lambda dd, tree: self._level_three(tree)), 20, step="wallet-view")
+            self.log("Settings › Advanced › Wallet view: Deep end")
+        self._views_of = d.labels
+        self.home()
 
     def _host_rows(self, tree, entry):
-        out = []
-        for n in tree:
-            if n.role in ("button", "row", "text", "checkbox") and n.name and "press" in n.actions:
-                first = n.name.split("\n")[0].split(",")[0].strip()
-                if same_host(first, entry):
-                    out.append(n)
-        return out
+        return [n for n in self.d.find_in(SERVER_ROW, tree) if "press" in n.actions
+                and same_host(n.name.split("\n")[0].split(",")[0].strip(), entry)]
 
     def _in_use(self, tree, entry):
         cur = tg._norm(self._text("serverCurrent", "In use"))
@@ -819,7 +850,7 @@ class Phone:
     def _add_row(self, entry):
         add = self._text("slAddRow", "Add {host}")
         rx = re.escape(tg._norm(add)).replace(re.escape("{host}"), re.escape(tg._norm(bare_host(entry))))
-        return T("g4.server.add", names=("re:" + rx + "(,.*)?",), match="exact")
+        return SERVER_ADD.of(bare_host(entry), names=("re:" + rx + "(,.*)?",))
 
     def _open_sheet(self, kind):
         """The Node or Epicbox sheet: Home's status icon, and on releases where it opens the Connections
@@ -835,8 +866,7 @@ class Phone:
             if d.find_in(field, tree):
                 return
             screen = tuple(sorted(n.name for n in tree))
-            hits = [n for n in d.find_in(status, tree) if (n.name, screen) not in pressed] or \
-                   [n for n in d.find_in(STATUS_ANY, tree) if (n.name, screen) not in pressed]
+            hits = [n for n in d.find_in(status, tree) if (n.name, screen) not in pressed]
             if not hits:
                 break
             pressed.append((hits[0].name, screen))
@@ -934,7 +964,7 @@ class Phone:
         theme = THEME[want.get("theme", "Light")]
         self.find_setting(THEME_ROW, ("appearance",), "the theme row")
         if not self._theme_is(theme):
-            # the picker is open once any of its choices shows: the wanted one may be renamed (found by the model next)
+            # the picker is open once any of its choices shows: the wanted one may be renamed 
             d.press(THEME_ROW, step="theme-open", timeout=20,
                     then=Expect("the theme picker", lambda dd, tree: next((n for t in THEME.values() for n in dd.find_in(t, tree)), None)))
             d.press(theme, step="theme", timeout=20, then=Expect("theme %s" % theme, lambda dd, tree: self._theme_is(theme, tree)))
@@ -972,11 +1002,7 @@ class Phone:
         self.find_setting(TECHNICAL, ("advanced",), "Technical details")
         n = next(iter(d.find_in(TECHNICAL, d.tree())), None)
         out["technical_details"] = ("checked" in n.states) if n else None
-        out["level"] = None
-        if self.section("advanced") and self._look(LEVEL_ROW, 1):
-            tree = d.tree()
-            row = next(iter(d.find_in(LEVEL_ROW, tree)), None)
-            out["level"] = "3" if self._level_three(tree) else (row.name.split("\n", 1)[-1].strip() if row else None)
+        out["level"] = None   # the phone has no wallet views
         d.shot("%s-settings-read" % self.which)
         self.home()
         return out
@@ -992,11 +1018,11 @@ class Phone:
 
     def _confirmations(self, tree=None):
         tree = tree if tree is not None else self.d.tree()
+        rx = re.compile(tg.regex(self.d.labels, "advConfirmationsCount").replace(".+?", r"\d+") + r"\b", re.I)
         for n in tree:
             for text in (n.name, n.value):   # Android: in the name; iOS: the node's value
-                m = CONF_RX.match((text or "").strip())
-                if m:
-                    return int(m.group(1))
+                if rx.match((text or "").strip()):
+                    return int(re.match(r"\d+", text.strip()).group())
         return None
 
     # ---- reading and paying
@@ -1006,9 +1032,6 @@ class Phone:
         d = self.d
         self.restore_finish()
         self.tab(TAB_RECEIVE)
-        m = d.seen(RECEIVE_EPICBOX)
-        if m and "selected" not in m.states:
-            d._act(d.s.press, m)
 
         def got(dd, tree):
             for n in tree:
@@ -1022,38 +1045,54 @@ class Phone:
         self.home()
         return a
 
+    def _pick_public_address(self, d):
+        """Select Public address on Send's address selector unless it is selected already."""
+        m = d.seen(SEND_ROUTE_PUBLIC)
+        if m is not None and "selected" in m.states:
+            return
+        d.press(SEND_ROUTE_PUBLIC, step="send-route-public", then=Expect(
+            "Public address selected",
+            lambda dd, tree: next((n for n in dd.find_in(SEND_ROUTE_PUBLIC, tree) if "selected" in n.states), None)))
+
     def send(self, to, amount=None):
-        """Sends `amount` (None: Max) to `to` by Epicbox: Send tab › Epicbox › To › Continue › amount ›
-        Continue › Send <amount> › PIN. True when the app took it; its progress is read from the
+        """Sends `amount` (None: Max) to `to` by Epicbox: Send › To › Continue › amount (keypad or Max) ›
+        Review › Send <amount> (the Review sheet) › PIN. True when the app took it; its progress is read from the
         wallet's files by the checks, never from these screens."""
         d = self.d
         self.restore_finish()
         self.tab(TAB_SEND)
         for _ in range(4):  # a send left half-way: back to its first step
-            if d.wait(shows(SEND_TO), 3) or not d.seen(SEND_BACK):
+            if d.wait(shows(SEND_TO), 3):
                 break
-            d.press(SEND_BACK, step="send-back", timeout=10)
-        m = d.seen(SEND_EPICBOX)
-        if m and "selected" not in m.states:
-            d._act(d.s.press, m)
-            time.sleep(0.8)
+            # The Review sheet covers the amount page: Edit closes it; else the header's Back.
+            if d.seen(SEND_REVIEW_EDIT):
+                d.press(SEND_REVIEW_EDIT, step="send-review-edit", timeout=10)
+            elif d.seen(SEND_BACK):
+                d.press(SEND_BACK, step="send-back", timeout=10)
+            else:
+                break
         if d.seen(SEND_CLEAR):
             d.press(SEND_CLEAR, step="send-clear", timeout=10, then=Expect("the recipient cleared", lambda dd, tree: True))
         d.fill(SEND_TO, to, step="send-to")
         if hasattr(d.s, "hide_keyboard"):
             d.s.hide_keyboard()
+        # A paired contact: the address selector shows once To resolves, on the paired address by
+        # the rule; this send means the public Epicbox address. Bounded wait, as an unpaired
+        # recipient never shows it.
+        if d.wait(shows(SEND_ROUTE_PUBLIC), ROUTE_WAIT_S):
+            self._pick_public_address(d)
         d.press(CONTINUE, step="send-to-continue", then=shows(SEND_AMOUNT, SEND_MAX), timeout=30)
         if amount is None:
             d.press(SEND_MAX, step="send-max", timeout=20,
                     then=Expect("an amount filled", lambda dd, tree: next((n for n in dd.find_in(SEND_AMOUNT, tree)
-                                                                          if re.match(r"\d", (n.value or "").strip())), None)))
-            amount = (d.seen(SEND_AMOUNT).value or "").strip()
+                                                                          if _amount_shown(n) > 0), None)))
+            amount = ("%.8f" % _amount_shown(d.seen(SEND_AMOUNT))).rstrip("0").rstrip(".")
         else:
-            d.fill(SEND_AMOUNT, amount, step="send-amount")
-        if hasattr(d.s, "hide_keyboard"):
-            d.s.hide_keyboard()
+            # The keypad: one key per character of the amount (a comma counts as the point).
+            for c in str(amount).replace(",", "."):
+                d.press(SEND_KEYS[c], step="send-amount-key", timeout=10)
         d.shot("send-filled")
-        d.press(CONTINUE, step="send-amount-continue", then=shows(SEND_CONFIRM), timeout=60)
+        d.press(SEND_REVIEW, step="send-amount-review", then=shows(SEND_CONFIRM), timeout=60)
         d.shot("send-review")
         d.press(SEND_CONFIRM, step="send-confirm", then=either(shows(PIN_FIELD), gone(SEND_CONFIRM), shows(SEND_FAILED)),
                 timeout=60)

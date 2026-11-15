@@ -131,10 +131,13 @@ class MergedTx {
       flow = e.flow,
       senderReportedPostedAtUnix = e.senderReportedPostedAtUnix,
       senderReportedCancelledAtUnix = e.senderReportedCancelledAtUnix,
+      receiverDeclinedAtUnix = e.receiverDeclinedAtUnix,
       pairingId = e.pairingId,
       origin = e.origin,
       spentCommits = e.spentCommits,
-      unverified = e.unverified;
+      unverified = e.unverified,
+      epic1Via = e.epic1Via,
+      sentPlain = e.sentPlain;
 
   String key;
   int? id;
@@ -180,12 +183,19 @@ class MergedTx {
   /// From the live row: LEPIC's, never stored or exported.
   int? senderReportedPostedAtUnix;
   int? senderReportedCancelledAtUnix;
+  int? receiverDeclinedAtUnix;
 
   /// From the live row, never stored or exported: whose spend it is, and the inputs LEPIC saw
   /// spent.
   TxOrigin origin;
   List<String> spentCommits;
   bool unverified;
+
+  /// From the live row, else [Meta.epic1Payments]: never exported.
+  Epic1Via? epic1Via;
+
+  /// From the live row, else [Meta.plainResends]: never exported.
+  bool sentPlain;
 
   /// LEPIC's link to a pairing, from the live row, else the record's: exported, so a restored
   /// wallet still knows which paired contact a payment was with.
@@ -237,16 +247,21 @@ class MergedTx {
     flow: flow,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
+    epic1Via: epic1Via,
+    sentPlain: sentPlain,
   );
 }
 
 /// A LEPIC row with what the old core recorded about the same slate, if anything.
 MergedTx _fromLive(TxEntry e, Meta meta) {
   final m = MergedTx._from(e);
+  if (e.slateId != null) m.epic1Via ??= Epic1Via.fromStored(meta.epic1Payments[e.slateId]);
+  if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];
   if (ann != null) {
     m.counterparty = _someStr(m.counterparty) ?? _someStr(ann.counterparty);

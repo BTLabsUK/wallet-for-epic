@@ -20,8 +20,12 @@ import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
-import 'package:epic_wallet/src/models.dart' show FinishedPayment, InvoiceEvent, StoreMigrationProgress;
+import 'package:epic_wallet/src/message_checks.dart' show MessageChecks;
+import 'package:epic_wallet/src/models.dart' show FinishedPayment, InvoiceEvent, QrSlateProgress, StoreMigrationProgress;
 import 'package:epic_wallet/src/pairing_api.dart' show PairingApi;
+import 'package:epic_wallet/src/boosts.dart' show Boosts;
+import 'package:epic_wallet/src/epic1.dart' show Epic1Wallet;
+import 'package:epic_wallet/src/epicbox_mux.dart' show EpicboxMux;
 import 'package:epic_wallet/src/devices/device_model.dart' show DeviceBook;
 import 'package:epic_wallet/src/name_service/name_service.dart' show NameServiceHost;
 import 'package:epic_wallet/src/devices/device_service.dart' show DeviceHost, ForwardedNotice;
@@ -40,7 +44,7 @@ final Map<RegExp, String> _allowed = {
   RegExp(r'^shell\|Overview$|^(settingsNode\|Node|settingsReceiving\|Transactions|settingsPrivacy\|Network & privacy.*|settingsAppearance\|Appearance|settingsAccount\|This wallet|settingsWallets\|All wallets|settingsPhrase\|Recovery phrase|settingsSecurity\|Security|settingsRescan\|Recheck balance|settingsAdvanced\|Advanced|settingsAbout\|About|settingsHelp\|Help)$'):
       'The place already shown: going there again adds nothing to the history.',
   // The Settings column (26.10.25) is the shell's while a Settings page is open.
-  RegExp(r'^(shell|settings\w+)\|(Wallet|Security|Payments|Invoices|Linked devices|Appearance|Node|Network & privacy|Advanced|Wallets|Files & logs|Help|About)$'):
+  RegExp(r'^(shell|settings\w+)\|(Wallet|Security|Transactions|Invoices|Linked devices|Appearance|Node|Network & privacy|Advanced|Wallets|Files & logs|Help|About)$'):
       'The Settings page already shown: going there again adds nothing to the history.',
   RegExp(r'^settingsAccount\|Name$'): 'The pencil beside the name field puts the caret in it: only the focus moves.',
   RegExp(r'^settings(Account|Files)\|Open folder$'): 'The mock wallet folder is not on disk: says "Folder not found". A real one opens.',
@@ -62,7 +66,7 @@ final Map<RegExp, String> _allowed = {
 };
 
 /// What the real wallet only stubs (throws UnsupportedError); a visible control must not reach them.
-const Set<String> _stubbed = {'exportProof', 'changePassword', 'newPhrase'};
+const Set<String> _stubbed = {'changePassword', 'newPhrase'};
 
 /// Reads: a control whose only effect is one of these did nothing the user can see.
 const Set<String> _reads = {
@@ -102,6 +106,9 @@ class _Recorder implements DeskWalletApi, MockBacked {
   final List<String> calls = [];
 
   @override
+  void dropNodeConnections() => _m.dropNodeConnections();
+
+  @override
   Future<void> useNodeForSession(String url) => _r('useNodeForSession', () => _m.useNodeForSession(url));
 
   T _r<T>(String name, T Function() f) {
@@ -137,6 +144,9 @@ class _Recorder implements DeskWalletApi, MockBacked {
   bool get busy => _m.busy;
   @override
   bool get openedRemembered => _m.openedRemembered;
+
+  @override
+  MessageChecks? get messageChecks => _m.messageChecks;
   @override
   Future<LinkOutcome> openPaymentLink(PaymentLink link, {required NameServiceMembership membership, required int nowSeconds}) =>
       _r('openPaymentLink', () => _m.openPaymentLink(link, membership: membership, nowSeconds: nowSeconds));
@@ -242,6 +252,12 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<String> finishedPayment(int id) => _r('finishedPayment', () => _m.finishedPayment(id));
   @override
+  Future<List<String>> encodeQrSlate(String json) => _r('encodeQrSlate', () => _m.encodeQrSlate(json));
+  @override
+  Future<QrSlateProgress> decodeQrSlate(List<String> parts) => _m.decodeQrSlate(parts);
+  @override
+  Future<String> slateFileText(String path) => _r('slateFileText', () => _m.slateFileText(path));
+  @override
   Future<FinishedPayment> inspectFinished(String text) => _r('inspectFinished', () => _m.inspectFinished(text));
   @override
   Future<void> postFinished(String text) => _r('postFinished', () => _m.postFinished(text));
@@ -256,6 +272,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<SelfSend> consolidateOutputs() => _r('consolidateOutputs', _m.consolidateOutputs);
   @override
   Future<SendResult> send(SendRequest request) => _r('send', () => _m.send(request));
+  @override
+  Future<String> plainFile(String slateId) => _r('plainFile', () => _m.plainFile(slateId));
   @override
   Future<ReceivedFile> receiveFile(String fileName) => _r('receiveFile', () => _m.receiveFile(fileName));
   @override
@@ -272,8 +290,6 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<Tx> finalizeText(String text) => _r('finalizeText', () => _m.finalizeText(text));
   @override
   Future<CancelResult> cancelTx(int id, {bool spendBack = true}) => _r('cancelTx', () => _m.cancelTx(id, spendBack: spendBack));
-  @override
-  Future<String> exportProof(int id) => _r('exportProof', () => _m.exportProof(id));
   @override
   Future<String> saveContact(Contact contact) => _r('saveContact', () => _m.saveContact(contact));
   @override
@@ -393,6 +409,12 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   PairingApi get pairing => _m.pairing;
   @override
+  Epic1Wallet? get epic1 => _m.epic1;
+  @override
+  Boosts? get boosts => _m.boosts;
+  @override
+  EpicboxMux? get mux => _m.mux;
+  @override
   NameServiceHost? nameServiceHost({required bool Function() online}) => _m.nameServiceHost(online: online);
 
   @override
@@ -428,8 +450,12 @@ class _Control {
 /// The enabled controls under [scope], in tree order. Text fields and copy buttons are left out
 /// (typing is not a press; copying is checked in surfaces' own tests).
 List<_Control> _controls(Finder scope) {
-  Iterable<Widget> under(Type t) => find.descendant(of: scope, matching: find.byType(t)).evaluate().map((e) => e.widget);
-  Iterable<Widget> underG(bool Function(Widget) test) => find.descendant(of: scope, matching: find.byWidgetPredicate(test)).evaluate().map((e) => e.widget);
+  // One walk of the tree: a finder per kind walks it again for each.
+  final elements = <Element>{
+    for (final root in scope.evaluate()) ...collectAllElementsFrom(root, skipOffstage: true).skip(1),
+  };
+  Iterable<Widget> under(Type t) => elements.map((e) => e.widget).where((w) => w.runtimeType == t);
+  Iterable<Widget> underG(bool Function(Widget) test) => elements.map((e) => e.widget).where(test);
   final out = <_Control>[];
   for (final w in under(EButton).cast<EButton>()) {
     if (w.onPressed != null) out.add(_Control('button', w.label, w.onPressed!));
@@ -465,12 +491,11 @@ List<_Control> _controls(Finder scope) {
   for (final w in under(EChoiceCard).cast<EChoiceCard>()) {
     if (!w.selected) out.add(_Control('choice', w.title, w.onTap));
   }
-  for (final e in find.descendant(of: scope, matching: find.byType(InkWell)).evaluate()) {
+  for (final e in elements.where((e) => e.widget.runtimeType == InkWell)) {
     final w = e.widget as InkWell;
     if (w.onTap == null) continue;
-    final texts = find.descendant(of: find.byWidget(w), matching: find.byType(RichText)).evaluate();
-    final label = texts.isEmpty ? '?' : (texts.first.widget as RichText).text.toPlainText();
-    out.add(_Control('row', label, w.onTap!));
+    final text = collectAllElementsFrom(e, skipOffstage: true).map((e) => e.widget).whereType<RichText>().firstOrNull;
+    out.add(_Control('row', text?.text.toPlainText() ?? '?', w.onTap!));
   }
   return out;
 }
@@ -505,9 +530,11 @@ final Set<String> _pressed = {};
 /// length of a whole test run. Onboarding (Welcome, Create, Restore, Import, Setup, Unlock) is
 /// left to its own tests: its presses run whole wallet flows that end in another app start.
 /// [after] are the shots an earlier file sweeps: their controls count as pressed already (the
-/// first test lists them, pressing none), as when one file swept them all.
+/// first test lists them, pressing none), as when one file swept them all. Only the shots that
+/// can share a control with [shots] are listed: one for the shell, the rest of the same routes.
 void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
-  final earlier = [...after];
+  final routes = {for (final s in shots) s.route};
+  final earlier = [...after.take(1), ...after.skip(1).where((s) => s.dialog == null && routes.contains(s.route))];
   final failures = <String>[];
   // The OS folder picker answers with a folder, as a user would pick one.
   setUpAll(() => deskPickFolder = () async => '/media/data/epic');
@@ -532,15 +559,22 @@ void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
       Future<void> settle() async {
-        for (var i = 0; i < 10; i++) {
-          await tester.pump(const Duration(milliseconds: 60));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
         }
       }
 
+      // Only the last app lives: a press's app holds its wallet state until the next one opens.
+      ProviderContainer? last;
+      addTearDown(() => last?.dispose());
+
       // A fresh app on the shot: its recorder, opened folders and the scope its controls are in.
       Future<(_Recorder, List<String>, ProviderContainer, Finder, String)> open([DeskShot? other]) async {
         final shot = other ?? outer;
+        // Nothing of the previous app carries over (the navigator's key is global).
+        await tester.pumpWidget(const SizedBox());
+        last?.dispose();
         final api = _Recorder();
         final folders = <String>[];
         final container = ProviderContainer(
@@ -557,14 +591,12 @@ void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
           ],
           retry: (_, _) => null,
         );
-        addTearDown(container.dispose);
+        last = container;
         await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
         // Arrived from Overview, as a user would: Back has somewhere to go.
         container.read(deskNavProvider.notifier)
           ..reset(DeskRoute.overview)
           ..go(shot.route, shot.arg);
-        // Nothing of the previous app carries over (the navigator's key is global).
-        await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const DeskApp()));
         await settle();
         final ctx = tester.element(find.byType(DeskRoot));

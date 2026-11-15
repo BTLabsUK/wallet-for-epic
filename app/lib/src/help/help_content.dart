@@ -8,6 +8,7 @@ library;
 
 import '../../l10n/app_localizations.dart';
 import '../advanced.dart';
+import '../models.dart' show defaultMinimumConfirmations, maxMinimumConfirmations, minMinimumConfirmations;
 import 'help_devices.dart';
 import 'help_name_service.dart';
 import '../settings_file/host_settings.dart' show appConfig, hostSettings;
@@ -116,12 +117,11 @@ const pairingHelpSection = 'pairing';
 /// The ids screens open Help by ([HelpTopic.id]).
 /// The topics that explain a part Advanced hides, by id: Help lists and finds them only while
 /// that switch is on, so a search never leads to a page the wallet does not show. The Outputs
-/// topics and the experimental ones (the Pairing section goes with Pairing as a whole): the
+/// topics and the linked device ones (the Pairing section goes with Pairing as a whole): the
 /// File Transfer method is everyday use and keeps its topic.
 const Map<String, AdvancedFeature> helpTopicFeature = {
   HelpId.strategy: AdvancedFeature.outputs,
   HelpId.split: AdvancedFeature.outputs,
-  HelpId.invoices: AdvancedFeature.invoices,
   HelpId.linkedDevices: AdvancedFeature.linkedDevices,
   HelpId.lostDevice: AdvancedFeature.linkedDevices,
   HelpId.heldCoins: AdvancedFeature.linkedDevices,
@@ -131,7 +131,6 @@ const Map<String, AdvancedFeature> helpTopicFeature = {
 List<HelpTopic> helpTopicsShown(List<HelpTopic> topics, AdvancedPrefs prefs) => [
   for (final t in topics)
     if (switch (helpTopicFeature[t.id]) {
-      AdvancedFeature.invoices => prefs.invoicesOn,
       final f? => prefs.has(f),
       null => true,
     }) t,
@@ -161,6 +160,7 @@ abstract final class HelpId {
   static const trouble = 'trouble';
   static const pairing = 'pairing';
   static const pairingWays = 'pairing-ways';
+  static const pairingRoute = 'pairing-route';
   static const checkWords = 'check-words';
   static const invoices = 'invoices';
   static const pairingRestore = 'pairing-restore';
@@ -173,6 +173,7 @@ abstract final class HelpId {
   static const lostDevice = 'lost-device';
   static const heldCoins = 'held-coins';
   static const localNode = 'local-node';
+  static const nodeFit = 'node-fit';
   static const passphrase = 'passphrase';
   static const paymentLinks = 'payment-links';
   static const linkLine = 'link-line';
@@ -214,7 +215,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   final device = phone ? 'this phone' : 'this computer';
   final secret = phone ? 'your PIN or passphrase' : 'the wallet password';
   final nodePlace = phone ? '[[Settings › Network & privacy › Node]]' : '[[Settings › Node]]';
-  final epicboxPlace = phone ? '[[Settings › Network & privacy › Epicbox]]' : '[[Settings › Payments › Epicbox]]';
+  final epicboxPlace = phone ? '[[Settings › Network & privacy › Epicbox]]' : '[[Settings › Transactions › Epicbox]]';
   final torPlace = phone ? '[[Settings › Network & privacy › Tor only]]' : '[[Settings › Network & privacy › Tor only]]';
   final netPlace = '[[Settings › Network & privacy]]';
   final cancelPlace = phone ? '[[Activity]] (open the payment, then Cancel payment)' : '[[Activity › the transaction › Cancel]]';
@@ -223,7 +224,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       ? '**Restore from phrase** (on the first screen, or under [[Settings › This wallet]])'
       : '**Restore from phrase** (on the first screen, Unlock › Add a wallet, or [[Settings › Wallets]])';
   final recheckPlace = phone ? '[[Settings › This wallet › Recheck balance]]' : '[[Settings › Wallet › Recheck balance]]';
-  final payPlace = phone ? '[[Settings › Transactions]]' : '[[Settings › Payments]]';
+  final payPlace = '[[Settings › Transactions]]';
   final filesPlace = '[[Settings › Files & logs]]';
   final phrasePlace = phone ? '[[Settings › Security › Back up recovery phrase]]' : '[[Settings › Security › Recovery phrase]]';
   return <HelpTopic>[
@@ -247,10 +248,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Send to someone',
       'Open Send, paste their Epicbox address, enter the amount, check the fee and send.',
       [
-        HelpBlock.ol(['Open [[Send]] and paste the recipient’s address, or pick a contact.', 'Enter the amount. The fee is shown before sending.', phone ? 'Tap **Continue**, check, then **Send … EPIC**.' : 'Press **Review**, check, then **Send … EPIC**.']),
+        HelpBlock.ol(['Open [[Send]] and paste the recipient’s address, or pick a contact.', 'Enter the amount. The fee is shown before sending.', phone ? 'Tap **Continue**, check, then **Send … EPIC**.' : 'Press **Review**, check, then **Send … EPIC**. The Shallow view has no Review: its button is **Send … EPIC**.']),
+        const HelpBlock.p('A paired contact has two options on Send, explained in “Payments after pairing”; a payment to the paired option is sealed. Any other contact gets the payment at their public Epicbox address.'),
         const HelpBlock.p('Now the recipient’s wallet has to answer (see "Why does a transaction need both sides?"). Over Epicbox they do not have to be online right now: the payment waits until their wallet opens. Meanwhile the coins it uses are locked, so they cannot be spent twice.'),
         HelpBlock.p('When their answer comes back, the wallet finishes the payment and posts it to the network by itself. It is final after $confirmations confirmations.'),
-        HelpBlock.p('**No answer?** After a few minutes the status says "Waiting for recipient". Ask them to open their wallet. If the answer never comes, cancel the payment in $cancelPlace to unlock the coins. A payment nobody answers cancels by itself after about a day.'),
+        HelpBlock.p('**No answer?** The status says "Waiting for recipient". Ask them to open their wallet. If the answer never comes, cancel the payment in $cancelPlace to unlock the coins. A payment nobody answers cancels by itself after about a day.'),
         if (phone)
           HelpBlock.p('Sending needs a synced node. An Epicbox address also needs the Epicbox server to answer; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.')
         else
@@ -267,7 +269,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         if (phone)
           const HelpBlock.ol(['**Sender:** on Send, choose **Direct · File Transfer**, enter the amount and share the file (it ends in .tx). The coins are locked from now on.', '**Recipient:** opens the file under [[Receive › Direct · File]]. Their wallet signs it and shares a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › Direct · File]]. The wallet finishes the payment and posts it.'])
         else
-          const HelpBlock.ol(['**Sender:** on Send, choose **Direct · File Transfer**, enter the amount and save the file (it ends in .tx). The coins are locked from now on.', '**Recipient:** opens the file under [[Receive › Transaction files › Sign a transaction file]]. Their wallet signs it and saves a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file under [[Receive › Transaction files › Finalize a response file]]. The wallet finishes the payment and posts it.']),
+          const HelpBlock.ol(['**Sender:** on Send, choose **Direct · File Transfer**, enter the amount and save the file (it ends in .tx). The coins are locked from now on.', '**Recipient:** opens the file with **Open** under Transaction files on [[Receive]], or with [[Receive › Transaction files › Sign a transaction file]]. Their wallet signs it and saves a response file (it ends in .response). They send that file back.', '**Sender:** opens the response file the same way, or with [[Receive › Transaction files › Finalize a response file]]. The wallet finishes the payment and posts it.']),
         const HelpBlock.p('Other Epic Cash wallets have their own names for these steps. If the response file never comes, cancel the payment in Activity to unlock the coins.'),
       ],
       id: HelpId.file,
@@ -289,11 +291,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Payment methods and send defaults',
       'Every method is a switch; Epicbox is on by default. Send opens on the default method.',
       [
-        HelpBlock.p('The ${phone ? 'Transactions' : 'Payments'} page in $payPlace holds three things.'),
+        HelpBlock.p('The Transactions page in $payPlace holds three things.'),
         HelpBlock.ul([
-          '**Payment methods.** One switch each. **Epicbox** is on by default; off, the wallet connects to no server, so no Epicbox payments or invoices, and Receive shows no Epicbox address (payments sent to it wait on the server). ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses${phone ? ', and a Tor address of this phone to be paid at' : ''}) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.${phone ? ' On a phone, **Link · HTTP** has no switch: it only sends, to any http(s) address you paste.' : ''}',
-          '**Default method.** The method the Send screen opens with; another can be picked on Send.',
-          '**Send defaults.** Which outputs a send spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.',
+          '${phone ? '**Payment methods.**' : '**Methods.**'} One switch each. **Epicbox** is on by default; off, the wallet connects to no server, so no Epicbox payments or invoices, and Receive shows no Epicbox address (payments sent to it wait on the server). ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses, and a Tor address of this ${phone ? 'phone' : 'computer'} to be paid at) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.${phone ? ' On a phone, **Link · HTTP** has no switch: it only sends, to any http(s) address you paste.' : ''}',
+          if (phone) '**Default method.** The method the Send screen opens with; another can be picked on Send.' else '**Default method**, under **Sending**: the method the Send screen opens with; another can be picked on Send.',
+          if (phone) '**Send defaults.** Which outputs a send spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.' else '**Strategy for sends** and **Split change**, under **Sending**: which outputs a send spends, Smallest or All, and whether its change is split. They show in the Deep end view while **Send options** is on in Advanced.',
         ]),
       ],
       id: HelpId.methods,
@@ -334,7 +336,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'A payment is final after $confirmations confirmations.',
       [
         const HelpBlock.p('When the network accepts a transaction, a miner puts it in a block. The block that holds the transaction is the first confirmation, and every block after it adds one more and makes the transaction harder to undo.'),
-        HelpBlock.p('This wallet treats a transaction as final after **$confirmations confirmations**. Until then it shows as **Confirming**, and received outputs cannot be spent yet. The number is a setting: 6 by default, any count from 1 to 30. Fewer confirmations are faster but less safe: now and then the chain replaces its newest blocks (a reorganisation), and a payment with few confirmations can be undone by it.'),
+        HelpBlock.p('This wallet treats a transaction as final after **$confirmations confirmations**. Until then it shows as **Confirming**, and received outputs cannot be spent yet. The number is a setting: $defaultMinimumConfirmations by default, any count from $minMinimumConfirmations to $maxMinimumConfirmations. Fewer confirmations are faster but less safe: now and then the chain replaces its newest blocks (a reorganisation), and a payment with few confirmations can be undone by it.'),
         const HelpBlock.ul(['**Waiting**: both wallets have to sign the payment. Over Epicbox this happens by itself.', '**Confirming**: the payment is on the chain and collects confirmations.', '**Spendable**: the confirmations are in, and the coins can be spent.']),
         const HelpBlock.p('Taking longer than usual? The wallet sees new blocks only through its node: check that the node is synced.'),
       ],
@@ -357,7 +359,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'The balance is made of separate outputs. A send spends whole outputs and returns the rest as change.',
       [
         const HelpBlock.p('The balance is a set of outputs. To send 3 EPIC from a 5 EPIC output, the wallet spends the whole output: 3 EPIC go to the recipient, a small fee goes to the miners, and the rest comes back as a new output, the **change**.'),
-        const HelpBlock.p('That is why part of the balance can be unavailable for a few minutes after a send:'),
+        const HelpBlock.p('That is why part of the balance can be unavailable after a send:'),
         HelpBlock.ul(['**Locked**: outputs in a send that is not finished yet. They are unlocked if the send is cancelled.', '**Awaiting finalization**: a transaction still waiting for the other wallet.', '**Confirming**: outputs in a block with fewer than $confirmations confirmations, including the change.']),
         const HelpBlock.p('The outputs are listed under [[Outputs]].'),
       ],
@@ -370,7 +372,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('**Smallest** sorts the spendable outputs by value and takes the smallest ones until the amount and fee are covered. Only those are locked while the send confirms; the rest can be sent right away.'),
         HelpBlock.p('**All** spends every spendable output and returns one change output. Everything is locked for $confirmations blocks, the wallet ends up with fewer, larger outputs, and the fee is a little higher because each input costs. Sending the whole balance always uses All.'),
-        HelpBlock.p('The default is set under $payPlace, with Send options switched on in Advanced.'),
+        HelpBlock.p('The default is set under $payPlace, with Send options switched on in Advanced${phone ? '' : ', in the Deep end view'}.'),
       ],
       id: HelpId.strategy,
     ),
@@ -461,9 +463,9 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         if (phone)
           HelpBlock.p('A **public node** is one of the nodes others run. It works right away. Whoever runs it can see the wallet’s IP address and which outputs it asks about${tor ? '; with **Tor only**, the wallet reaches it through Tor' : ''}.')
         else
-          const HelpBlock.ul(['**Public node** (the default): one of the public nodes others run. It works right away. Whoever runs it can see the wallet’s IP address and which outputs it asks about.', '**Local node**: runs on this computer as a separate program that starts and stops with the app. It first downloads the whole chain (about 4 GB the first time, then a little every day), which takes a while; on disk it takes about 5 GB and grows slowly. While it syncs, the wallet shows its progress and uses a public node. See "Running the local node".']),
+          const HelpBlock.ul(['**Public node** (the default): one of the public nodes others run. It works right away. Whoever runs it can see the wallet’s IP address and which outputs it asks about.', '**Local node**: runs on this computer as a separate program that starts and stops with the app. It first downloads the whole chain, then a little every day; on disk it takes about 5 GB and grows slowly. While it syncs, the wallet shows its progress and uses a public node. See "Running the local node".']),
         if (phone)
-          HelpBlock.p('Change it by tapping the node icon on the Wallet tab, or under $nodePlace: the nodes are listed with their state. Tap one to switch to it at once, or type an address to filter the list or add a node. Sending needs a synced node; **{n} behind** or **Not answering** means pick another.')
+          HelpBlock.p('Tap the node icon on the Wallet tab to see the node’s state and switch to another. Sending needs a synced node; in a state such as **12 behind** or **Not answering** the wallet moves to another node in your list by itself, unless Node failover is off: then pick another. To add a node by its address, open $nodePlace and type the address in the field above the list.')
         else
           HelpBlock.p('Change it in $nodePlace: the nodes are listed with their state. Click one to switch to it at once, or type an address to filter the list or add a node. Sending needs a synced node; if the node falls behind, the wallet offers another one.'),
       ],
@@ -475,7 +477,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         'Running the local node',
         'Ports, peers, chain data and owner access of the node that runs on this computer.',
         [
-          HelpBlock.p('The local node is a separate program that comes with the app. It keeps its own copy of the chain, so the wallet asks nobody else. It takes about 5 GB of disk and grows slowly; the first download is about 4 GB, then a little every day. Until it is synced, nothing can be sent or received through it, and the wallet can use a public node meanwhile.'),
+          HelpBlock.p('The local node is a separate program that comes with the app. It keeps its own copy of the chain, so the wallet asks nobody else. It takes about 5 GB of disk and grows slowly; it first downloads the whole chain, then a little every day. Until it is synced, nothing can be sent or received through it, and the wallet can use a public node meanwhile.'),
           HelpBlock.ul([
             '**Start with the app** starts the node at launch and keeps it syncing while the app is open. It stops when the app closes.',
             '**Ports.** The API port (3413) is what the wallet talks to; the P2P port (3414) is how other nodes reach this one. Change them only when another node on this computer or network already uses them. The node restarts with the new ports.',
@@ -485,6 +487,23 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           ]),
         ],
         id: HelpId.localNode,
+      ),
+    if (!phone)
+      HelpTopic(
+        'network',
+        'Should this computer run a node?',
+        'A local node suits a wallet that stays open for hours. A public node suits short visits.',
+        [
+          HelpBlock.p('The local node is in sync only while the app is open. After a break it first catches up on the blocks it missed, so the longer the wallet stays open, the more of that time the node is in sync, keeps lookups private and passes blocks on to other nodes.'),
+          HelpBlock.ul([
+            '**Most of the day.** A good fit: the node is in sync almost all the time.',
+            '**An hour or two.** It works, with a catch-up at the start of each visit.',
+            '**A few minutes.** Most of each visit goes to catching up. A public node is faster.',
+            '**Metered connection.** The first sync downloads the whole chain, about 5 GB. Start it on a connection without a data limit.',
+          ]),
+          HelpBlock.p('The fit check asks these two questions when the local node is picked in $nodePlace. It suggests an answer from how long the wallet was open over the last days, counted on this computer only and never sent anywhere. On Windows it also reads whether the connection is metered.'),
+        ],
+        id: HelpId.nodeFit,
       ),
     HelpTopic(
       'network',
@@ -513,7 +532,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
             'Slower than without Tor. Tor is blocked in some countries; there it does not connect.',
             'Receiving at the .onion address works while the app is open; Epicbox keeps working beside it.',
           ]),
-          const HelpBlock.p('**Starting…** means Tor is connecting; the covered connections wait and never fall back. **Not connected** means it failed: Retry, or turn Tor off. Some wallets show a Tor address without .onion; both are the same address.'),
+          const HelpBlock.p('**Starting…** means Tor is connecting; the covered connections wait and never fall back. **Not connected** means it failed: Retry, or choose another mode. Some wallets show a Tor address without .onion; both are the same address.'),
         ],
         id: HelpId.tor,
       )
@@ -526,7 +545,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           HelpBlock.p('With Tor on, the connection to the Epicbox server goes through Tor, and the wallet has a Tor address (it ends in .onion) that other wallets can pay straight to, from anywhere, with nothing to forward on the router. Turning Tor on does not change the addresses you share.'),
           HelpBlock.ul([
             'Turn it on with [[Settings › Network & privacy › Tor only]]. The Tor row in the sidebar shows its state.',
-            'While Tor starts or is not connected, what goes over Tor waits; nothing goes around it. Retry, or turn Tor off.',
+            'While Tor starts or is not connected, what goes over Tor waits; nothing goes around it. Retry, or choose another network mode.',
             'Link sends to an http(s) address do not go over Tor; Send says so.',
             'Link · HTTP receiving is off while Tor is on: payments straight from another wallet arrive at the Link · Tor address.',
             'Tor is blocked or not allowed in some countries; there it does not connect.',
@@ -542,7 +561,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           ? 'Normal, Tor only, Node only or Kill switch: what each one connects to, and how to pay from a wallet that never goes online.'
           : 'Normal, Node only or Kill switch: what each one connects to, and how to pay from a wallet that never goes online.',
       [
-        HelpBlock.p('How much of the internet the wallet uses is one choice under $netPlace, and the wallet remembers it. Off **Normal**, a mark on ${phone ? 'Home' : 'the title bar'} names the mode; tap it to change it.'),
+        HelpBlock.p('How much of the internet the wallet uses is one choice under $netPlace, and the wallet remembers it. Off **Normal**, a mark on ${phone ? 'the Wallet tab' : 'the title bar'} names the mode; ${phone ? 'tap' : 'click'} it to change it.'),
         HelpBlock.ul([
           tor
               ? '**Normal**: everything the wallet is set up for: the node, Epicbox, Link, the status site, price and update checks.'
@@ -559,11 +578,13 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           'Make the payment by ${phone ? '**Direct · File Transfer** or **Direct · QR Payment**' : '**Direct · File Transfer**'} as usual, and finish it when the reply comes back.',
           'The wallet says **Finished, not posted**: it is complete, but only a device that is online can post it.',
           '**Save file** or ${phone ? '**Show QR**' : '**Copy** the text'}, and take it to a device that is online.',
-          'There, ${phone ? 'open the Activity menu and choose **Post a finished payment**' : 'open Receive, then Transaction files, and choose **Post a finished payment**'}, load the file${phone ? ' or scan the code' : ' or paste the text'} and press **Post**. Any Epic Cash wallet can do this; it needs no key.',
+          phone
+              ? 'There, open the Activity menu and choose **Post a finished payment**, load the file or scan the code and press **Post**. Any Epic Cash wallet can do this; it needs no key.'
+              : 'There, open Receive, press **Open** under Transaction files and choose the file: the wallet posts it. Any Epic Cash wallet can do this; it needs no key.',
           'Back here the payment shows **To be posted elsewhere**, then **Confirming** once the wallet sees it on chain after you leave Kill switch.',
         ]),
         HelpBlock.p('Services a mode turns off show as **Off (Node only)** in grey: that is the mode, not an error. Nothing is cancelled when you switch; a send waiting for its recipient over Epicbox continues when you leave${tor ? ' (or switch to Tor only)' : ''}.'),
-        HelpBlock.p('**Node failover** is on by default. When your node has not answered for 30 seconds, the wallet moves to the next working node in your list, for this session only: your own node stays saved, and the wallet is back on it at the next start, or as soon as you pick a node yourself. It never moves in Node only or Kill switch${phone ? '' : ', or away from a node on this computer'}${tor ? ', and with Tor only it moves only to a node reachable over Tor' : ''}.'),
+        HelpBlock.p('**Node failover** is on by default. When your node stops answering or falls behind, the wallet moves to the best working node in your list, for this session only: your own node stays saved, and the wallet is back on it at the next start, or as soon as you pick a node yourself. While no node in your list answers, the wallet keeps trying and connects as soon as one does. It never moves in Node only or Kill switch${phone ? '' : ', or away from a node on this computer'}${tor ? ', and with Tor only it moves only to a node reachable over Tor' : ''}.'),
       ],
       id: HelpId.modes,
     ),
@@ -585,11 +606,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
             '**Recheck from a height**: lets Recheck balance start from a block height or a date instead of the first block. Restore always offers the choice.'
           else
             '**Recheck from a height**: lets Recheck balance also drop unconfirmed transactions. Restore offers a start block to everyone.',
+          if (phone) '**Direct · File Transfer**: File Transfer under $payPlace, to pay or get paid with a file you pass on yourself.',
           if (!phone) '**Local node**: lets this computer run its own node, under $nodePlace.',
           if (!phone) '**Logs**: the Logs group under $filesPlace, to open the log folder or clear the logs. Report a problem attaches the log either way.',
         ]),
-        HelpBlock.p('**Confirmations** sets how many blocks a received payment waits before its outputs can be spent: 6 by default, any count from 1 to 30. Fewer confirmations are faster but less safe.${phone ? '' : ' It is set under $payPlace.'}'),
-        const HelpBlock.p('**Experimental** holds **Invoices**, off to begin with: requests and invoices between paired contacts. Off, they are hidden and nothing is checked for them. Pairing itself is always on.'),
+        HelpBlock.p('**Confirmations** sets how many blocks a received payment waits before its outputs can be spent: $defaultMinimumConfirmations by default, any count from $minMinimumConfirmations to $maxMinimumConfirmations. Fewer confirmations are faster but less safe.${phone ? '' : ' It is set under $payPlace.'}'),
         HelpBlock.p(phone ? 'The network mode and **Node failover** are under $netPlace: see "Network modes".' : 'The network mode is under $netPlace: see "Network modes". **Switch node automatically** is under $nodePlace.'),
       ],
       id: HelpId.advanced,
@@ -602,20 +623,20 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           : 'Most problems are a node still syncing, a recipient who has not answered yet, or a busy port.',
       [
         if (phone)
-          const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or tap the node icon on the Wallet tab and choose another node.')
+          const HelpBlock.p('**"Node syncing" or "Cannot reach the network right now."** Sending needs a node that answers and has caught up. Press **Retry** on Send, wait a little, or tap the node icon on the Wallet tab and choose another node.')
         else
           const HelpBlock.p('**"Node not synced": cannot send.** Sending opens when the node has caught up. Wait a little, or choose another node under [[Settings › Node]].'),
         if (phone)
-          const HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox icon on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
+          const HelpBlock.p('**"Epicbox not connected".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox icon on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
         else
-          HelpBlock.p('**"Epicbox not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under $payPlace. Meanwhile Direct · File Transfer works.'),
+          HelpBlock.p('**"Epicbox server not answering".** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under $payPlace. Meanwhile Direct · File Transfer works.'),
         const HelpBlock.p('**A send says "Waiting for recipient".** Their wallet has not answered yet. Ask them to open it. If they never will, cancel the payment in Activity to unlock the coins.'),
         if (phone)
-          const HelpBlock.p('**A payment has not arrived.** Check the status icons on the Wallet tab: the node synced, Epicbox connected. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then a few minutes for the confirmations.')
+          const HelpBlock.p('**A payment has not arrived.** Check the status icons on the Wallet tab: the node synced, Epicbox connected. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.')
         else
-          const HelpBlock.p('**A payment has not arrived.** Check on Receive that receiving is on and the node is synced. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then a few minutes for the confirmations.'),
+          const HelpBlock.p('**A payment has not arrived.** Check on Receive that receiving is on and the node is synced. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.'),
         if (phone && tor)
-          const HelpBlock.p('**Tor says "Not connected".** Tor could not reach its network. Press Retry under [[Settings › Network & privacy]], or turn Tor off; nothing goes out meanwhile.'),
+          const HelpBlock.p('**Tor says "Not connected".** Tor could not reach its network. Press **Retry** on Receive or Send, or choose another mode under [[Settings › Network & privacy]]; nothing goes out meanwhile.'),
         if (!phone) ...[
           HelpBlock.p('**"Port ${appConfig.httpListenPort} is in use by another program".** Another program, often another Epic wallet, uses the port for Link · HTTP payments. Close it, then press Try again on Receive. ${tor ? 'Epicbox, Link · Tor and Direct · File Transfer keep' : 'Epicbox and Direct · File Transfer keep'} working meanwhile.'),
           const HelpBlock.p('**"Another Epic program is using this folder".** Another Epic wallet or node has the same files open. Close it and try again.'),
@@ -656,10 +677,11 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         HelpBlock.p('Once the answer is in, this wallet finishes the payment and posts it to the network in one step. A payment that reached the network cannot be cancelled, undone or refunded; only the recipient can pay it back. If the network does not take it, the payment is complete all the same and could still go through later. ${phone ? 'After about a day the wallet offers Release coins, with the same two ways: Move coins back moves the coins back to this wallet, for the normal network fee; Unlock coins is free.' : 'The wallet offers to post it again, or to cancel. That Cancel checks the network first and refuses when the network already has the payment. Otherwise it offers the same two ways: Move coins back moves the coins back to this wallet, for the normal network fee; Unlock coins is free.'}'),
         const HelpBlock.p('A payment nobody answers cancels by itself after about a day (1,440 blocks), and the coins are unlocked. This holds for Epicbox, Link and Direct payments alike: Cancel is certain until the other side’s answer is in this wallet.'),
         HelpBlock.p('**A send looks stuck.** Usually the other wallet is offline. Wait, or cancel it in $cancelPlace and send again. A cancelled payment cannot go through later.'),
+        const HelpBlock.p('**Declined by the receiver**: the receiver’s wallet refused the payment. The send is cancelled and its coins are free to spend again.'),
         const HelpBlock.h('Receiving', anchor: HelpAnchor.receiving),
-        const HelpBlock.p('When a payment arrives, this wallet answers at once, and none of its coins are locked. From then on the sender’s wallet finishes and posts the payment, usually within minutes. Cancel is unavailable for 15 minutes, and longer while the sender reports it posted.'),
+        const HelpBlock.p('When a payment arrives, this wallet answers at once, and none of its coins are locked. From then on the sender’s wallet finishes and posts the payment. Cancel is unavailable for 15 minutes, and longer while the sender reports it posted.'),
         const HelpBlock.p('After that, Cancel clears a payment the sender never posted. It is not certain: the wallet checks the network first and refuses when the payment is already there. A cancelled payment stays watched. If the sender posts it later, it arrives anyway and shows as received.'),
-        const HelpBlock.h('Invoices (experimental)', anchor: HelpAnchor.requests),
+        const HelpBlock.h('Invoices', anchor: HelpAnchor.requests),
         const HelpBlock.p('An invoice sent from this wallet holds no coins until it is paid. It can be withdrawn any time before then: the payer can no longer pay it, and no coins move. An invoice nobody pays expires after 24 hours. An invoice shown as a QR code can be paid once; a second scan is refused, so nothing is paid twice.'),
         const HelpBlock.p('An invoice paid from this wallet is the other way round: the other side already has what it needs to finish the payment. Cancel appears once the invoice’s time runs out, about a day after it was paid, or sooner when the other side withdraws it. It offers the same two ways: Move coins back moves the coins back to this wallet, for the normal network fee, so the old payment can no longer go through; Unlock coins is free and leaves it to the other side. If the coins cannot be moved back at once, the wallet tries again while it is open. Until then the other side could still finish the payment, and if it does, it shows as paid.'),
       ],
@@ -680,19 +702,17 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         id: HelpId.cleanup,
       ),
     HelpTopic(
-      'maintenance',
-      'The settings file',
-      'One file holds your Node and Epicbox lists. A mistake in it never costs the last good settings.',
+      phone ? 'network' : 'maintenance',
+      phone ? 'Server lists' : 'The settings file',
+      phone ? 'Which node and Epicbox server the wallet uses.' : 'One file holds your Node and Epicbox lists. A mistake in it never costs the last good settings.',
       [
         if (phone) ...[
           HelpBlock.p(
-            'The app keeps a file of your Node and Epicbox lists and three switches: the status site, the update check and prices. Everything else comes with the app. The file is changed in the app, for example under $nodePlace and $epicboxPlace, not by hand.',
+            'Your Node and Epicbox lists are changed under $nodePlace and $epicboxPlace.',
           ),
           HelpBlock.ul([
             '**The first server of each list is the one in use.** Picking a server moves it to the top; reordering the list changes the one in use. When the first node does not answer, the next one is tried.',
             '**The first Epicbox server is in the Epicbox address of every wallet.** Moving another one to the top gives each wallet a new address; payments sent to an old address do not arrive.',
-            '**A file that cannot be read:** the last good settings stay in use. Before the app writes a new file, it saves the old one as **settings.toml.bad-<time>**.',
-            'A deleted file is written again.',
           ]),
         ] else ...[
           HelpBlock.p(
@@ -715,7 +735,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   ];
 }
 
-/// Help › Pairing's five topics. Localized, unlike the rest, as they were written
+/// Help › Pairing's six topics. Localized, unlike the rest, as they were written
 /// for all six languages with the screens. The strings name the desktop's places; on the phone
 /// [_phonePairingPlace] gives each the phone's own.
 List<HelpTopic> pairingHelpTopics(AppLocalizations l, {HelpPlatform platform = HelpPlatform.desktop}) {
@@ -731,6 +751,13 @@ List<HelpTopic> pairingHelpTopics(AppLocalizations l, {HelpPlatform platform = H
       HelpBlock.ol([t(l.helpPairWhatStep1), t(l.helpPairWhatStep2), t(l.helpPairWhatStep3)]),
       HelpBlock.p(t(l.helpPairWhatP3)),
     ], id: HelpId.pairing),
+    HelpTopic(s, l.helpPairRouteTitle, l.helpPairRouteShort(l.sendRoutePaired), [
+      HelpBlock.p(t(l.helpPairRouteP1(l.sendRoutePaired))),
+      HelpBlock.p(t(l.helpPairRouteP2)),
+      HelpBlock.p(t(l.helpPairRouteP3(l.sendRoutePaired))),
+      HelpBlock.p(t(l.helpPairRouteP4(l.sendRoutePaired))),
+      HelpBlock.p(t(l.helpPairRouteP5)),
+    ], id: HelpId.pairingRoute),
     HelpTopic(s, l.helpPairTwoWaysTitle, l.helpPairTwoWaysShort, [
       HelpBlock.p(t(l.helpPairTwoWaysP1)),
       HelpBlock.p(t(l.helpPairTwoWaysP2)),

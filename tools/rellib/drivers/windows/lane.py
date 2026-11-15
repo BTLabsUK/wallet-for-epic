@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Windows G4 lane on the shared core (core/lane.py): windows_platform.py for the rig, Setup and its
 files, core/desktop.py on UI Automation (uia.py) for the screens, core/checks.py on the wallet's files.
-Called by ../trust-windows.sh (the default; REL_TRUST_DRIVER=v1 runs windows/trust.py) with the REL_* environment (see there).
+Called by ../trust-windows.sh with the REL_* environment (see there).
 The app runs in English: windows_platform.py puts the language setting in the rig user's store before the first start."""
 import os
 import signal
@@ -20,9 +20,9 @@ os.environ.setdefault("REL_TRUST_SLOW", "2")
 from core import checks  # noqa: E402
 from core.desktop import Desktop  # noqa: E402
 from core.driver import Driver  # noqa: E402
-from core.faults import HarnessFault  # noqa: E402
+from core.faults import LaneStopped  # noqa: E402
 from core.labels import Labels  # noqa: E402
-from core.lane import Lane  # noqa: E402
+from core.lane import Lane, dry_or_fail  # noqa: E402
 from windows_platform import WindowsPlatform  # noqa: E402
 from p_funder import P  # noqa: E402
 
@@ -39,6 +39,9 @@ def required(funds):
 
 
 def main():
+    done = dry_or_fail("windows", required)
+    if done is not None:
+        return done
     e = os.environ
     out = os.path.abspath(e.get("REL_OUT") or ".")
     os.makedirs(out, exist_ok=True)
@@ -60,11 +63,11 @@ def main():
                e.get("REL_P_LOCK") or os.path.expanduser("/opt/epic/qa-funder/.rel-lock"), out, log)
 
     def recipe_for(lane, which, surface):
-        d = Driver(surface, Labels.for_build(which), lane.rec, out=lane.out, log=lane.log)
+        d = Driver(surface, Labels.for_build(which, ids=False), lane.rec, out=lane.out, log=lane.log)
         return Desktop(d, which, lane.log)
 
     def stopped(sig, _frame):  # a runner's timeout: the sandbox and stand-ins still go
-        raise HarnessFault(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
+        raise LaneStopped(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
     signal.signal(signal.SIGTERM, stopped)
     lane = Lane(plat, recipe_for, checks, out=out, log=log, required=["create_ok"] if create else required(funds), funds=funds, p=funder)
     return lane.create_only() if create else lane.main()

@@ -17,13 +17,15 @@ import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
 
+import '../support/no_boosts.dart';
+
 const _password = 'test-pass-1234';
 const _pairing = '0123456789abcdef0123456789abcdef';
 const _slate = 'c13b7bff-0000-4000-8000-000000000001';
 
 /// LEPIC's wallet in memory: one send through a pairing's mailbox, in [status]; the events the
 /// test raises. Fails any other call.
-class _Wallet implements lepic.EpicWallet {
+class _Wallet with NoBoosts implements lepic.EpicWallet {
   final events$ = StreamController<lepic.WalletEvent>.broadcast();
   lepic.TxStatus status = lepic.TxStatus.sent;
 
@@ -66,6 +68,7 @@ class _Wallet implements lepic.EpicWallet {
   @override
   Future<List<lepic.TransactionDetails>> transactions() async => [
     lepic.TransactionDetails(
+      relayCancellable: false,
       txId: 7,
       direction: lepic.TxDirection.outgoing,
       status: status,
@@ -86,6 +89,7 @@ class _Wallet implements lepic.EpicWallet {
       outputCommits: const [],
       spentCommits: const [],
       unverified: false,
+      coinbase: false,
     ),
   ];
 
@@ -103,6 +107,8 @@ class _Wallet implements lepic.EpicWallet {
   @override
   Future<List<lepic.ContactView>> contacts() async => [
     lepic.ContactView(
+      peerProfile: 0,
+      peerCaps: 7,
       contactId: _pairing,
       label: '',
       claimedName: 'Floo C',
@@ -126,11 +132,14 @@ class _Wallet implements lepic.EpicWallet {
   Future<List<lepic.PendingPairingView>> pairingsPending() async => const [];
 
   @override
+  Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
+
+  @override
   Future<lepic.ContactCollectReport> contactsCollect({
     required lepic.CollectTrigger trigger,
     required lepic.ContactRelayMode relayMode,
     List<String>? only,
-  }) async => const lepic.ContactCollectReport(mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
+  }) async => const lepic.ContactCollectReport(capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
 
   @override
   Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
@@ -138,7 +147,7 @@ class _Wallet implements lepic.EpicWallet {
 
   @override
   Future<lepic.InboxReport> drainEpicbox() async =>
-      const lepic.InboxReport(received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
+      const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
 
   @override
   Future<lepic.InvoiceSweep> sweepInvoices({BigInt? expirySecs}) async =>

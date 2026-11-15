@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/app/routes.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/help_places.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
@@ -41,7 +42,6 @@ void main() {
     'Tor only': {l.advModeTorOnly},
     'Wallet': {l.settingsSectionWallet, l.deskSetSecWallet},
     'Wallets': {l.deskSetSecWallets},
-    'Payments': {l.deskSetSecPayments},
     'Files & logs': {l.deskSetSecFiles},
     'Confirmations': {l.deskSetAdvConfirmations},
     'Transactions': {l.settingsSectionTransactions, l.deskSetFrameTransactions},
@@ -107,21 +107,30 @@ void main() {
       }
     });
 
+    test('phone: a place whose Advanced switch is off is no link', () {
+      expect(helpPlaceGoes('Outputs', prefs: AdvancedPrefs.none), isFalse);
+      expect(helpPlaceGoes('Outputs', prefs: AdvancedPrefs.all), isTrue);
+      // Transactions stays with every switch: it holds the epic1 switch.
+      expect(helpPlaceGoes('Settings › Transactions', prefs: AdvancedPrefs.none), isTrue);
+      expect(helpPlaceGoes('Settings › Network & privacy › Node', prefs: AdvancedPrefs.none), isTrue);
+      expect(helpPlaceGoes('Settings › This wallet › Recheck balance', prefs: AdvancedPrefs.none), isTrue);
+    });
+
     test('desktop: each place has its page, and a jump where it names a section', () {
       expect(deskHelpPlace('Settings › Security › Recovery phrase')!.route, DeskRoute.settingsPhrase);
       expect(deskHelpPlace('Settings › Security')!.route, DeskRoute.settingsSecurity);
       expect(deskHelpPlace('Settings › Wallet › Recheck balance')!.route, DeskRoute.settingsRescan);
       expect(deskHelpPlace('Settings › Wallets')!.route, DeskRoute.settingsWallets);
-      expect(deskHelpPlace('Settings › Payments')!.route, DeskRoute.settingsReceiving);
+      expect(deskHelpPlace('Settings › Transactions')!.route, DeskRoute.settingsReceiving);
       expect(deskHelpPlace('Settings › Files & logs › App files')!.route, DeskRoute.settingsFiles);
       expect(deskHelpPlace('Settings › Linked devices')!.route, DeskRoute.settingsDevices);
       expect(deskHelpPlace('Settings › Network & privacy › Tor only')!.route, DeskRoute.settingsPrivacy);
       expect(deskHelpPlace('Settings › Network & privacy › Tor only')!.jump, SettingsJump.network);
       expect(deskHelpPlace('Settings › Network & privacy')!.jump, SettingsJump.network);
       expect(deskHelpPlace('Settings › Privacy › Tor'), isNull, reason: 'one page now');
-      expect(deskHelpPlace('Settings › Payments › Epicbox')!.jump, SettingsJump.epicbox);
+      expect(deskHelpPlace('Settings › Transactions › Epicbox')!.jump, SettingsJump.epicbox);
       // The places of the Settings before 26.10.25 are gone: Help names the new ones.
-      for (final old in ['Settings › Transactions', 'Settings › This wallet', 'Settings › All wallets', 'Settings › Recheck balance', 'Settings › This wallet › App files', 'Settings › Advanced › Confirmations']) {
+      for (final old in ['Settings › This wallet', 'Settings › All wallets', 'Settings › Recheck balance', 'Settings › This wallet › App files', 'Settings › Advanced › Confirmations']) {
         expect(deskHelpPlace(old), isNull, reason: old);
       }
       expect(deskHelpPlace('Receive › Transaction files › Finalize a response file')!.route, DeskRoute.finalize);
@@ -136,6 +145,8 @@ void main() {
       final observer = _Observer(pushed);
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           navigatorObservers: [observer],
           home: Builder(
             builder: (c) {
@@ -151,6 +162,8 @@ void main() {
       final page = (pushed.single as MaterialPageRoute<dynamic>).builder(context);
       expect(page, isA<SettingsSectionScreen>());
       expect((page as SettingsSectionScreen).section, SettingsSection.security);
+      // Back names Help, where the place was opened from.
+      expect(page.backLabel, AppLocalizations.of(context).helpTitle);
     });
   });
 

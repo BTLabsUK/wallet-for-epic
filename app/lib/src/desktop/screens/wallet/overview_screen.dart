@@ -4,13 +4,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../announcements/announcement_card.dart' show AnnouncementToast, firstLiveAnnouncementProvider;
 import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../../network_gate.dart' show NetBlock, NetBlockByMode, NetGate;
 import '../../../price.dart' show fiatChoiceProvider, fiatText, priceProvider;
 import '../../../trust_ids.dart';
+import '../../app/desk_failover.dart' show deskNodeHealthProvider;
 import '../../app/relay_offer.dart' show DeskRelayNotice;
 import '../../app/shell_notices.dart' show DeskShellNotices, deskShellNoticesShownProvider;
 import '../../app/tour.dart';
+import '../../data/invoice_state.dart' show deskInvoicesProvider;
 import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
 import '../../../levels/level_features.dart' show LevelWording;
 import '../../data/desk_errors.dart' show deskErrorText;
@@ -28,6 +31,9 @@ import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
 import '../../../ui/theme/lattice.dart' show BrandLattice, latticeCellDesktop, latticeStrength;
 import 'activity_screen.dart' show ActivityArgs;
 import 'restore_scan_panel.dart';
+import '../scan/desk_scan.dart' show DeskScanButton;
+import '../scan/desk_scan_route.dart';
+import '../../../ui/via.dart';
 import 'tx_display.dart';
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../../../settings_file/host_settings.dart' show hostSettings;
@@ -104,7 +110,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     // is not news.
     final netBlock = shot == null ? deskNetBlock(s, nodeOnly: true) : NetBlock.none;
     final offline = netBlock.byMode;
-    final nodeDown = shot == OverviewShot.nodeDown || (shot == null && netBlock == NetBlock.none && s.status?.nodeHealth == ServiceHealth.down);
+    final nodeDown = shot == OverviewShot.nodeDown || (shot == null && netBlock == NetBlock.none && ref.watch(deskNodeHealthProvider) == ServiceHealth.down);
     // Its notice waits out the connection grace after the start or a return (item 11): the
     // status icon alone says Connecting meanwhile.
     final nodeDownSaid = nodeDown && (shot != null || !ref.watch(connectionGraceProvider));
@@ -118,6 +124,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final recent = _Recent(txs: txs, shallow: shallow, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
     final pending = empty ? 0 : s.pendingFiles;
     final gap = SizedBox(height: Sp.x4);
+    final book = ref.watch(deskInvoicesProvider);
+    final invoicesWait = book != null && (book.waiting.isNotEmpty || book.openRequests.isNotEmpty || book.needsAction.isNotEmpty);
 
     // A restored wallet's first unlock asks once about its history backup, after the
     // first-run tour, never over it.
@@ -128,7 +136,19 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         if (mounted) unawaited(showHistoryImportOffer(context, ref));
       });
     }
+    final announcement = ref.watch(firstLiveAnnouncementProvider);
     final notices = <Widget>[
+      // A message from BT Labs, on the notices' surface: one at a time, until dismissed.
+      if (announcement != null)
+        DecoratedBox(
+          key: const ValueKey('overview-announcement'),
+          decoration: BoxDecoration(
+            color: context.dc.s1,
+            borderRadius: BorderRadius.circular(Rad.sm),
+            border: Border.all(color: context.dc.lineStrong),
+          ),
+          child: AnnouncementToast(announcement, dense: true),
+        ),
       // The one notice about levels (the shell's); the Epicbox server offer is a toast.
       if (ref.watch(deskShellNoticesShownProvider)) const DeskShellNotices(),
       if (shallow && empty && !_readyHidden)
@@ -217,10 +237,13 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
       // The BT Labs lattice in the room a short Recent activity leaves, fading as rows come.
       fill: restore == null || (s.txs?.isNotEmpty ?? false)
           ? BrandLattice(
-              color: context.dc.text,
+              // Light draws it in the brand brown, stronger: the text colour at the dark
+              // theme's alpha is a smudge on paper.
+              color: context.dc.wash.a == 0 ? context.dc.text : context.dc.accentDeep,
               strength: latticeStrength(txs?.length),
               cell: latticeCellDesktop.u,
               vignette: true,
+              gain: context.dc.wash.a == 0 ? 1 : 1.6,
             )
           : null,
       actions: [
@@ -270,9 +293,11 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           SizedBox(height: Sp.x2),
           // While the restore scan runs, Recent activity shows what it finds, never "No
           // transactions yet".
+          // Something to act on goes above Recent activity; a quiet card stays below it.
+          if (invoicesWait) ...[const OverviewInvoicesCard(), SizedBox(height: Sp.x4)],
           if (restore == null || (s.txs?.isNotEmpty ?? false)) recent,
           if (pending > 0) _PendingFiles(count: pending),
-          const OverviewInvoicesCard(),
+          if (!invoicesWait) const OverviewInvoicesCard(),
         ],
       ),
     ),
@@ -421,7 +446,7 @@ class _BalancePanel extends ConsumerWidget {
     final posted = b == null ? 0 : reported.clamp(0, b.awaitingFinalization - own);
     final amount = b == null
         ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_Skeleton(width: 260.u, height: 40.u), SizedBox(height: Sp.x4), _Trace(width: 260.u)])
-        : _BigAmount(nano: b.spendable, hidden: hidden, dim: updating);
+        : _BigAmount(nano: b.figure(own), hidden: hidden, dim: updating);
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -435,6 +460,8 @@ class _BalancePanel extends ConsumerWidget {
                   // Send and Receive look alike: neither is the one thing to do here.
                   EButton(label: l.deskOvSend, icon: EIcons.send, onPressed: sendBlocked ? null : () => nav.go(DeskRoute.send)),
                   EButton(label: l.deskOvReceive, icon: EIcons.receive, onPressed: () => nav.go(DeskRoute.receive)),
+                  // Scan reads any code and opens it like a link; greyed out with no camera.
+                  DeskScanButton(key: const ValueKey('home-scan'), label: l.deskOvScan, onScan: () => unawaited(openDeskScan(context, ref)), size: EBtnSize.md),
                 ],
         ),
         if (sendBlocked && !empty) ...[
@@ -462,7 +489,7 @@ class _BalancePanel extends ConsumerWidget {
                       runSpacing: Sp.x1,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        trustId(TrustIds.overviewAvailable, Text(l.deskOvAvailable, style: ts.bodyDim.copyWith(fontWeight: FontWeight.w500))),
+                        trustId(TrustIds.overviewAvailable, Text(l.deskOvBalance, style: ts.bodyDim.copyWith(fontWeight: FontWeight.w500))),
                         if (asOfBlock != null) EBadge(l.deskOvAsOfBlock(_group(l, asOfBlock!)), tone: ETone.warn),
                         if (updating && asOfBlock == null) const _UpdatingTag(),
                         if (offline) EBadge(l.lastKnownCaption, key: const ValueKey('overview-offline')),
@@ -470,6 +497,15 @@ class _BalancePanel extends ConsumerWidget {
                     ),
                     SizedBox(height: 6.u),
                     amount,
+                    // What Send can use, when a send's change or a payment is still confirming.
+                    if (b != null && b.spendable != b.figure(own)) ...[
+                      Text(
+                        l.deskOvSpendableNow(hidden ? '••••••' : epicTextL(l, b.spendable)),
+                        key: const ValueKey('overview-spendable-now'),
+                        style: ts.bodyDim,
+                      ),
+                      SizedBox(height: Sp.x1),
+                    ],
                     SizedBox(height: 6.u),
                     if (empty)
                       Text(shallow ? l.deskLvPayHeroNothing : l.deskOvEmptyHint, style: ts.bodyDim)
@@ -479,7 +515,7 @@ class _BalancePanel extends ConsumerWidget {
                       Text.rich(
                         TextSpan(
                           children: [
-                            TextSpan(text: hidden ? '≈ ••• ${currency.toUpperCase()}' : '≈ ${localDigits(l, fiatText(BigInt.from(b.total), price, currency))}'), // l10n-ok: digits and the currency code
+                            TextSpan(text: hidden ? '≈ ••• ${currency.toUpperCase()}' : '≈ ${localDigits(l, fiatText(BigInt.from(b.figure(own)), price, currency))}'), // l10n-ok: digits and the currency code
                             TextSpan(
                               text: l.deskOvFiatNote,
                               style: TextStyle(color: c.faint),
@@ -516,7 +552,7 @@ class _BalancePanel extends ConsumerWidget {
           if (!shallow)
           LayoutBuilder(
             builder: (context, box) {
-              // The phone's order; Available to spend is the big figure above.
+              // The phone's order; the balance is the big figure above, Spendable under it.
               final items = <(String, int?, Widget?)>[
                 (casual ? l.deskLvPayTileConfirming : l.deskOvBreakConfirming, b?.awaitingConfirmation, ERing(confirmations: 1, needed: deskMinConfirmations(ref), size: Ctl.iconSm)),
                 // Loading draws the tiles most wallets have: no Immature (a miner's tile).
@@ -1160,6 +1196,10 @@ class _InFlightRow extends ConsumerWidget {
 /// "On its way to Alice" (Deep end: "Sending to Alice"); a payment coming in reads "Arriving
 /// from Bob". The Deep end names an address when no contact does.
 String _inFlightTitle(AppLocalizations l, Tx t, bool technical) {
+  // The Deep end names the way when no contact or address does: "via file", "in person".
+  final via = technical ? viaOf(t) : null;
+  if (via == Via.inPerson && !t.incoming) return l.deskLvPaySendingInPerson;
+  if (via != null) return t.incoming ? l.deskLvPayArrivingVia(viaPhrase(l, via)) : l.deskLvPaySendingVia(viaPhrase(l, via));
   final name = t.contactName ?? (technical ? whoOf(l, t) : null);
   if (t.incoming) return name == null ? l.lvPayArriving : l.deskLvPayArrivingFrom(name);
   if (name == null) return l.lvPayOnItsWay;

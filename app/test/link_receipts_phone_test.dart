@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A payment made from a link, on the phone: the optional receipt line (hidden when the name service
 // cannot be told, one post per stage, stage 2 after finalize, nothing again on a reopen) and the
-// silent-payee rows at 0 hours, 24 hours and 7 days (Cancel and send by Epicbox: the cancel, then
+// silent-payee rows at 0 hours, 24 hours and 7 days (Cancel and send to their public Epicbox address: the cancel, then
 // Send with the amount and the payee's saved address).
 
 import 'package:epic_wallet/src/name_service/name_service.dart';
@@ -26,7 +26,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'name_service_vectors_support.dart';
 import 'support/fake_receipts.dart';
-import 'support/experimental.dart';
 
 final AppLocalizations _l = englishStrings;
 final DateTime _now = DateTime(2026, 11, 1, 12);
@@ -76,7 +75,7 @@ class _Harness {
   }
 
   final session = FakeWalletSession(summary: _summary);
-  final store = MemorySecretStore()..values[phoneAdvancedPrefsKey] = phoneExperimentalOn;
+  final store = MemorySecretStore();
   final files = FakeSlateFiles();
   late final service = FakeWalletService(session: session);
   final FakeReceipts receipts;
@@ -132,7 +131,6 @@ class _Harness {
         overrides: [
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
-          invoicesOnProvider.overrideWithValue(true),
           updatePlatformProvider.overrideWithValue(null),
           priceSourceProvider.overrideWithValue(_NoPrice()),
           qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
@@ -223,7 +221,7 @@ void main() {
       final h = _Harness();
       final tx = h.waiting(const Duration(hours: 2));
       await h.pump(tester, TxDetailsScreen(txKey: tx.key));
-      expect(find.text(_l.txStatusWaitingFor('Corner Shop')), findsWidgets);
+      expect(find.text(_l.phoneProgWaitingAnswerNamed('Corner Shop')), findsWidgets);
       expect(find.byKey(mailboxResendCardKey), findsNothing);
     });
 
@@ -231,7 +229,7 @@ void main() {
       final h = _Harness(label: null);
       final tx = h.waiting(const Duration(hours: 2));
       await h.pump(tester, TxDetailsScreen(txKey: tx.key));
-      expect(find.text('Waiting for recipient'), findsWidgets);
+      expect(find.text(_l.phoneProgWaitingAnswer), findsWidgets);
       expect(find.byKey(mailboxResendCardKey), findsNothing);
     });
 

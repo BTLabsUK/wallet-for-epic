@@ -27,8 +27,12 @@ poll_s = 30                    # desktop: new block check
 refresh_s = 60                 # full refresh
 recheck_s = 60                 # heights in the Node list
 stale_after_s = 180            # a height older than this is not shown as current
-failover_after_s = 30          # the node in use silent this long: try the next in the list
-failover_probe_s = 15
+failover_after_s = 30          # the node in use behind this long: a node ahead in the list is used
+failover_probe_s = 8           # one tip ask of a node (the node in use, and each failover probe), direct
+failover_tor_probe_s = 30      # the same over Tor
+failover_prefer_ms = 1500      # after the first good answer, how long a better-ranked node may still answer
+failover_retry_min_s = 2       # no node answered: the first wait before the next round, doubling...
+failover_retry_max_s = 60      # ...up to this, each wait +-20 %
 own_node_ask_s = 15            # a node of your own is asked directly this often
 
 [node.local]
@@ -51,6 +55,11 @@ onion_discovery_timeout_s = 45
 onion_discovery_retry_s = 600
 listener_heal_after_s = 30     # a listener down this long is restarted, backing off to
 listener_heal_max_s = 300
+listener_held_rounds = 8       # a listener with a message held moves to a new connection after this many rounds
+listener_challenge_rounds = 3  # a listener socket is left when no Challenge comes within this many of the relay's intervals (180 s when none was seen)
+resume_reconnect_after_s = 60      # back from the background after this long, the payments drain runs and the listener reconnects even when it says connected
+# mux = true                  # push sessions to the Epicbox relays (mux/1): the listener and the contacts share a socket per relay; false: one socket each, as before
+# mux_waiting_check_s = 300    # a relay re-checks the mailboxes of a waiting session on its own this often (1 to 86400)
 
 [http]
 # The Link · HTTP listener and HTTP sends.
@@ -119,14 +128,21 @@ releases_page = "https://releases.lab.invalid/releases/"
 pages = ["https://releases.lab.invalid/releases/", "https://hub.example.invalid/BTLabsUK/"]
 [support]
 timeout_s = 20
+tor_timeout_s = 90             # the same over Tor: a fresh circuit to the support onion takes 15 to 60 s
 report = "https://support.lab.invalid/v1/report"
 donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.epic.invalid"
 signed_file = "https://pages.example.invalid/btlabs.json"
+[announcements]
+feed = "https://pages.example.invalid/announcements.json"
+first_check_s = 45
+check_every_h = 6
+timeout_s = 30
 [links]
 website = "https://epic.invalid"
 community = "https://chat.example.invalid/EpicCash"
 source = "https://git.example.invalid/epic-cash-bt/wallet-for-epic"
 privacy = "https://example.invalid/privacy/"
+licences = "https://example.invalid/licences/"
 [explorer]
 block = "https://explorer.example.invalid/blockdetail/{height}"
 indexed = "https://explorer.example.invalid/epic_explorer/v1/blockchain_block/{height}"
@@ -145,12 +161,19 @@ vpn_suffixes = [".vpn.invalid"]
 # After the app starts or comes back to the front, warnings about the node, Epicbox and Tor wait
 # this long: meanwhile only the title-bar icons show the state ("Connecting").
 server_grace_s = 0   # tests: warnings at once; the grace tests set their own
+# A check of the messages that is done sooner than this shows no "Checking messages" state, so a
+# quick empty check does not flash it.
+check_show_after_ms = 600
+# A collect or a drain gives one notice. Events land on their own, so its batch stays open this
+# long after the run ended.
+digest_grace_ms = 400
+# A declined, withdrawn or cancelled notice that comes before its slate is kept: at most this many,
+# for at most this many seconds.
+early_notice_max_count = 256
+early_notice_max_age_s = 604800
 
 [payments]
-# After a payment is posted: how often the tip is read, then how long, then how often after.
-watch_fast_every_s = 4
-watch_fast_for_s = 120
-watch_slow_every_s = 10
+# How long the node is boosted from a payment's step (posted, finalized) or block; 181 to 600.
 watch_for_s = 300              # stays above the 3 min the network holds a new transaction
 repost_waits_min = [1, 3, 10, 30]
 answer_resend_waits_min = [2, 5, 10]
@@ -161,3 +184,24 @@ stale_after_days = 7
 # After that check, the contacts are collected every 15 s for this many seconds; one that has not
 # answered by then shows "Not answering".
 check_wait_s = 120
+in_flight_check_s = 45
+idle_check_s = [45, 90, 180, 300]
+# A message from a contact that fails to apply is held and tried again on later checks, up to
+# this many attempts and for this many seconds, then dropped. The core's bounds.
+hold_attempts = 3
+hold_patience_s = 180
+# A message that opened but could not be taken is kept on this device, up to this many bytes in
+# all, tried again each time the app opens and removed after this many days.
+quarantine_max_bytes = 16777216
+quarantine_keep_days = 30
+# A collect that stops at a mailbox's message limit runs again, up to this many more times.
+collect_repeats = 5
+
+[camera]
+# The desktop QR scan: No picture when the first frame takes longer than first_frame_ms, when no
+# frame comes for stall_ms, or when the picture stays the same for frozen_ms; Dark (a closed cover
+# or shutter) when it is black for dark_ms, until it comes back.
+first_frame_ms = 6000
+stall_ms = 3000
+frozen_ms = 5000
+dark_ms = 3000

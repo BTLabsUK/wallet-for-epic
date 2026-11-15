@@ -2,8 +2,6 @@
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/dist_build.dart' show distStore;
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:epic_wallet/src/tor_licence.dart' show registerTorLicence;
-import 'package:epic_wallet/src/desktop/screens/settings/licence_texts_dialog.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart';
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_about.dart';
@@ -21,7 +19,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/real_time.dart';
 import '../support/signed_update.dart';
 
 final _l = englishStrings;
@@ -129,7 +126,7 @@ void main() {
     expect(find.text('$deskAppVersion is the latest'), findsOneWidget);
   }, skip: !inAppUpdates);
 
-  testWidgets('the links open epiccash.com and the source code in the browser; no Telegram row', (tester) async {
+  testWidgets('the links open the website and the source code in the browser; no Telegram row', (tester) async {
     final (_, opened) = await pump(tester, (_) async => (404, ''));
     // The phone's rows: each link row has its own Open.
     Finder openOf(String title) => find.descendant(of: find.widgetWithText(ESetRow, title), matching: find.widgetWithText(EButton, _l.deskSetAboutOpen));
@@ -143,8 +140,8 @@ void main() {
     expect(find.text('Telegram'), findsNothing);
   });
 
-  testWidgets('Licences: folded, then one line per component, the tor source note, and View opens the full texts', (tester) async {
-    await pump(tester, (_) async => (404, ''));
+  testWidgets('Licences: folded, then one line per component, and Open goes to the full texts', (tester) async {
+    final (_, opened) = await pump(tester, (_) async => (404, ''));
     expect(find.text(_l.deskSetAboutLicences), findsOneWidget);
     expect(find.byKey(const ValueKey('about-licences')), findsNothing, reason: 'folded by default');
     await tester.tap(find.byKey(const ValueKey('about-licences-fold')));
@@ -152,25 +149,14 @@ void main() {
     expect(find.textContaining('Tor: GNU General Public License, version 3.'), findsOneWidget);
     expect(find.textContaining('LEPIC, the Epic Cash wallet library: Apache-2.0'), findsOneWidget);
     expect(find.textContaining('Flutter and its Dart packages'), findsOneWidget);
-    // The note is an asset, read after the first frame.
-    await pumpUntil(tester, () => find.textContaining('tor 0.4.9.14, unmodified').evaluate().isNotEmpty);
-    expect(find.textContaining('tor 0.4.9.14, unmodified'), findsOneWidget, reason: 'the GPL notice with the source');
+    expect(find.textContaining('tor 0.4.9.14, unmodified'), findsNothing, reason: 'the source note is on the Licences page, not here');
     expect(find.text('Credits'), findsNothing);
-    registerTorLicence();
-    await tester.ensureVisible(find.widgetWithText(EButton, _l.deskSetAboutView));
-    await tester.tap(find.widgetWithText(EButton, _l.deskSetAboutView));
-    // The licences are read from assets, in real time.
-    await pumpUntil(tester, () => find.byType(LicenceTextsDialog).evaluate().isNotEmpty,
-        step: const Duration(milliseconds: 50));
-    // The app's own dialog (polish #10), not Flutter's stock LicensePage.
-    expect(find.byType(LicenceTextsDialog), findsOneWidget);
-    expect(find.byType(LicensePage), findsNothing);
-    await pumpUntil(tester, () => find.text(_l.sendFactTor).evaluate().isNotEmpty);
-    await tester.ensureVisible(find.text(_l.sendFactTor));
-    await tester.tap(find.text(_l.sendFactTor));
-    await tester.pump();
-    // Tor's licence as written: one block, its first line where the file has it.
-    expect(find.textContaining('This file contains the license for Tor'), findsOneWidget);
+    // The full texts are a link to the web page, opened in the browser.
+    final open = find.descendant(of: find.widgetWithText(ESetRow, _l.licencesFull), matching: find.widgetWithText(EButton, _l.deskSetAboutOpen));
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(opened, [hostSettings.linkLicences]);
   }, skip: !torBuilt);
 
   testWidgets('no manifest published: no update and no error; Check now asks again', (tester) async {

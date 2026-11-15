@@ -4,6 +4,7 @@ import '../../../name_service/pins.dart' show LinkPaymentRec;
 import '../../../name_service/receipts.dart';
 import '../../../trust/policy.dart' show MailboxSendStage, mailboxSendStage;
 import '../transfer/send_screen.dart' show SendArgs;
+import '../../../ui/via.dart';
 import 'receipt_line.dart';
 import '../../../cancel_choice.dart';
 import '../../../cancel_final.dart' show CancelResult;
@@ -41,6 +42,7 @@ import '../../../help/help_content.dart' show HelpAnchor, HelpId;
 import '../settings/help_pairing.dart' show HelpAt;
 import 'tx_details_dialog.dart';
 import 'tx_display.dart';
+import '../../../ui/epic1/epic1_sealed.dart' show Epic1SealedBadge;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../settings/settings_frame.dart' show groupDigits;
 import 'other_wallet_offer.dart';
@@ -60,7 +62,7 @@ class TxMoreShot extends Notifier<bool> {
 
 /// One transaction: amount and counterparty, where it stands, its progress, details, proof,
 /// technical details and the actions it allows (cancel, finalize).
-/// Cancel and send by Epicbox on the details, and its dialog's confirm, for tests.
+/// Cancel and send to their public Epicbox address on the details, and its dialog's confirm, for tests.
 const Key deskTxResendKey = ValueKey('tx-resend-epicbox');
 const Key deskMailboxResendConfirmKey = ValueKey('mailbox-resend-confirm');
 
@@ -134,7 +136,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ? (t.receivedOn != null ? l.txDetailsDeviceIn(t.receivedOn!) : l.txDetailsOtherWalletIn)
             : (t.unverified ? '${l.txDetailsOtherWallet} ${l.txDetailsUnverified}' : l.txDetailsOtherWallet))
       : t.immature
-      ? l.deskTxNowImmature(coinbaseMaturity)
+      ? l.deskTxNowImmature(t.maturity!)
       : switch (t.state) {
           TxState.waitingRecipient when t.undelivered => switch ((t.method, recipientRelay(t.counterparty ?? ''))) {
             (TxMethod.http || TxMethod.tor, _) => l.deskTxNowUndeliveredDirect(methodLabel(l, t.method)),
@@ -150,7 +152,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           TxState.waitingRecipient =>
             t.incoming
                 ? l.deskTxNowWaitingSender
-                : t.method == TxMethod.file
+                : t.byFile
                 ? l.deskTxNowWaitingResponseFile
                 : l.deskTxNowWaitingRecipient,
           TxState.posted when t.notPosted && NetGate.killSwitch => l.txPostElsewhereKill,
@@ -162,6 +164,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           // The wallet keeps looking for a cancelled receive, so a late post still arrives.
           TxState.cancelled when t.deviceEnding != null =>
             deviceEndingLine(l, t.deviceEnding!, t.deviceName ?? '', t.deviceWhy) ?? deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''),
+          TxState.cancelled when !t.incoming && t.receiverDeclined => l.txDetailsReceiverDeclined,
           TxState.cancelled when t.incoming && !t.isInvoice && t.senderCancelled => l.txDetailsSenderCancelled,
           TxState.cancelled when t.incoming && !t.isInvoice => l.txDetailsCancelledIncoming,
           TxState.cancelled => l.deskTxNowCancelled,
@@ -228,7 +231,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     showEToast(context, context.l10n.deskTxBroadcastDone, tone: ETone.ok);
   }
 
-  /// Cancel and send by Epicbox (trust policy, an unanswered mailbox send): the waiting send
+  /// Cancel and send to their public Epicbox address (trust policy, an unanswered mailbox send): the waiting send
   /// is cancelled through the ordinary cancel, then an ordinary Epicbox send of the same amount
   /// and message goes to [address], the contact's Epicbox address. One confirm first.
   Future<void> _resend(String name, String address) async {
@@ -263,7 +266,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     showEToast(context, l.mailboxResent, tone: ETone.ok);
   }
 
-  /// Cancel and send by Epicbox for a payment made from a payment link nobody answered: one
+  /// Cancel and send to their public Epicbox address for a payment made from a payment link nobody answered: one
   /// confirm, the ordinary cancel, then Send opens with the amount, to the payee's saved contact
   /// address when there is one, else empty.
   Future<void> _resendLink(LinkPaymentRec rec, String name) async {
@@ -381,7 +384,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             final id? => ref.watch(deskPairingByIdProvider(id)),
             null => null,
           };
-    // The paired contact behind the mailbox and its Epicbox address: Cancel and send by Epicbox
+    // The paired contact behind the mailbox and its Epicbox address: Cancel and send to their public Epicbox address
     // needs one (trust policy, mailboxResendOffer).
     final mailboxContact = mailboxPairing?.contactId == null
         ? null
@@ -448,7 +451,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         resendOffer.resendPrimary
             ? EButton.primary(
                 key: deskTxResendKey,
-                label: l.mailboxResendTitle,
+                label: l.mailboxResendTitleShort,
                 icon: EIcons.send,
                 size: EBtnSize.sm,
                 busy: _cancelling,
@@ -456,7 +459,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               )
             : EButton(
                 key: deskTxResendKey,
-                label: l.mailboxResendTitle,
+                label: l.mailboxResendTitleShort,
                 icon: EIcons.send,
                 size: EBtnSize.sm,
                 busy: _cancelling,
@@ -466,7 +469,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         linkOffer.resendPrimary
             ? EButton.primary(
                 key: deskTxResendKey,
-                label: l.mailboxResendTitle,
+                label: l.mailboxResendTitleShort,
                 icon: EIcons.send,
                 size: EBtnSize.sm,
                 busy: _cancelling,
@@ -474,7 +477,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               )
             : EButton(
                 key: deskTxResendKey,
-                label: l.mailboxResendTitle,
+                label: l.mailboxResendTitleShort,
                 icon: EIcons.send,
                 size: EBtnSize.sm,
                 busy: _cancelling,
@@ -540,6 +543,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                     Text(t.foundDuring == FoundDuring.restore ? l.deskTxHeadRestored : l.deskTxHeadFoundOnChain, style: ts.small)
                   else if (t.fromBackup && t.counterparty == null)
                     Text(l.deskTxHeadBackup, style: ts.small)
+                  else if (withdrawal == null && mailboxName == null && viaOf(t) != null)
+                    // Only the path is known: "via file", not "to file".
+                    Text(viaPhrase(l, viaOf(t)!), style: ts.small)
                   else
                     Text.rich(
                       TextSpan(
@@ -594,6 +600,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                       EBadge(l.deskTxStatusSenderPosted, key: const ValueKey('tx-sender-posted'), tone: ETone.info),
                       SizedBox(height: Sp.x1),
                     ],
+                    if (!shallow && deskShowsSealed(ref, t)) ...[const Epic1SealedBadge(), SizedBox(height: Sp.x1)],
                     Text(
                       resendOffer != null
                           ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
@@ -655,6 +662,11 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ],
         // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
         if (t.isInvoice) TxInvoiceBlock(tx: t),
+        // An invoice has no status card, so its seal goes under the invoice.
+        if (t.isInvoice && !shallow && deskShowsSealed(ref, t)) ...[
+          SizedBox(height: Sp.x2),
+          const Align(alignment: AlignmentDirectional.centerStart, child: Epic1SealedBadge()),
+        ],
         if (paidTo != null && t.isInvoice && t.state != TxState.cancelled) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
         if (t.state != TxState.cancelled && !t.senderCancelled && !t.fromBackup && !t.isInvoice && !t.otherWallet) ...[
           _Sub(l.deskTxSubProgress),
@@ -705,7 +717,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               Column(
                 key: const ValueKey('tx-fact-pairing'),
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Text(mailboxName), Text(l.sendRecipientPairing(mailboxName), style: ts.small)],
+                children: [Text(mailboxName), Text(l.sendRecipientPairing(mailboxName, l.sendRoutePairedInline), style: ts.small)],
               ),
             )
           else if (t.counterparty != null)
@@ -747,7 +759,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               l.deskTxFactMethod,
               t.foundByScan
                   ? _withTag(t, ManualField.transport, Text(restoredMethodOf(l, t) ?? '–'))
-                  : Text(methodLabel(l, mailboxName != null ? TxMethod.epicbox : t.method)),
+                  : Text(methodLabelOf(l, t, mailbox: mailboxName != null)),
             ),
           (l.deskTxFactAmount, EMoney(t.amount, surface: AmountSurface.exact)),
           // The other wallet paid the fee: this wallet only saw the coins leave.
@@ -951,11 +963,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     final at = t.startedAt ?? t.created;
     String hm(Duration d) => timeOf(Tx(id: 0, slateId: '', direction: t.direction, state: t.state, method: t.method, amount: 0, fee: 0, created: at.add(d)));
     if (t.coinbase || t.foundByScan) {
-      final left = coinbaseMaturity - t.confirmations;
       return [
         _Step(t.coinbase ? l.deskTxStepMined : foundTexts(l, t).step, _S.done, hm(Duration.zero), sub: t.coinbase ? null : foundTexts(l, t).note),
         if (t.coinbase)
-          _Step(l.deskTxStepSpendable, t.immature ? _S.now : _S.done, '', sub: t.immature ? l.deskTxStepBlocksToGo(left) : null)
+          _Step(l.deskTxStepSpendable, t.immature ? _S.now : _S.done, '', sub: t.immature ? l.deskTxStepBlocksToGo(t.blocksToMature) : null)
         else
           _Step(l.deskTxStepSpendable, _S.done, ''),
       ];
@@ -1137,8 +1148,12 @@ Future<CancelChoice?> showCancelTxDialog(BuildContext context, Tx t) => showEDia
           ? l.txDetailsCancelReceiveBody
           : keepNumbersWithUnits(
               twoWays
-                  ? l.deskTxCancelNotPostedBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t))
-                  : l.deskTxCancelOutgoingBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t)),
+                  ? (viaOf(t) != null
+                        ? l.deskTxCancelNotPostedViaBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), viaPhrase(l, viaOf(t)!))
+                        : l.deskTxCancelNotPostedBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t)))
+                  : (viaOf(t) != null
+                        ? l.deskTxCancelOutgoingViaBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), viaPhrase(l, viaOf(t)!))
+                        : l.deskTxCancelOutgoingBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t))),
             ),
       body: twoWays ? DeskCancelChoices(anchor: anchor) : DeskCancelNote(anchor: anchor, inDialog: true),
       // Named by outcome: Keep and Unlock coins outlined, Move coins back the one

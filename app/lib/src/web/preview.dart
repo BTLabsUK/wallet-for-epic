@@ -10,12 +10,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import '../epic1.dart' show FakeEpic1;
 import '../mock_fixtures.dart';
 import '../levels/first_start.dart' show firstStartProvider;
 import '../levels/relay_switch_providers.dart' show relaySwitchProvider;
 import '../net/http_types.dart' show NetError;
 import '../network.dart';
-import '../pairing_fake.dart' show fakePairingLink;
+import '../pairing_fake.dart' show FakePairing, fakePairingLink;
 import '../phone_tor.dart';
 import '../relay_directory.dart';
 import '../wallet_service.dart';
@@ -474,12 +475,28 @@ PreviewSession _previewSession() {
     ..seedPaired(name: 'Tom', contactId: 'c6', paymentsAddress: tom, state: PairingState.paired)
     ..seedPaired(
       name: 'Northwind Exchange',
-      kind: PairingParty.exchange,
+      peerProfile: 2,
       caps: const PairingCaps(issuesInvoices: true, sharedInbox: true, sendsWithdrawals: true),
       allowInvoices: true,
       paymentsAddress: biller,
       relay: 'relay.northwind.example',
     );
+  // `?relaymove`: Tom moved to another relay (followed without a word, "Moved here on"), and
+  // the BT Labs Faucet asks to move (the Accept/Refuse sheet).
+  if (previewEpic1) {
+    final annaPairing = session.pairing.records.firstWhere((r) => r.contactId == 'c1').id;
+    session
+      ..epic1Fake = FakeEpic1(on: true)
+      ..transactionsValue = [
+        for (final t in session.transactionsValue)
+          t.counterparty == anna ? copyTx(t, note: t.note, pairingId: annaPairing) : t,
+      ];
+  }
+  if (previewRelayMove) {
+    session.pairing.seedPaired(name: 'BT Labs Faucet', contactId: 'c7', peerEncKey: FakePairing.serviceKey, requestedRelay: 'relay.faucet.example');
+    final tom = session.pairing.records.firstWhere((r) => r.contactId == 'c6');
+    unawaited(session.pairing.askRelayMove(tom.id, 'relay.tom.example'));
+  }
   Future<void>.value()
       .then((_) {
         session
@@ -520,7 +537,7 @@ PreviewSession _previewSession() {
 /// The overrides of a `WFE_WEB_FAKE=true` build: Tor as a played-back controller, so the Tor
 /// row of the status card and Receive's Tor tab can be seen without a tor binary.
 List<Override> previewOverrides() => [
-  // The levels: the first-start step on every visit (the fake wallet takes any PIN), and the
+  // The first-start step (Welcome, then the PIN) on every visit (the fake wallet takes any PIN), and the
   // relay offer played in seconds.
   firstStartProvider.overrideWith(PreviewFirstStart.new),
   relaySwitchProvider.overrideWith(PreviewRelaySwitch.new),

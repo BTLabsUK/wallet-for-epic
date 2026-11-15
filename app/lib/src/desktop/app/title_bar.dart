@@ -227,6 +227,7 @@ class DeskTitleBar extends ConsumerWidget {
       valueListenable: window.state,
       builder: (context, w, _) {
         final dim = !w.focused;
+        final chrome = c.tint.a != 0;
         final controls = window.frameless ? _WindowControls(window: window, state: w, style: style) : null;
         // In Settings the brand stands over its column, wider than the sidebar.
         final sideWidth = compact ? Ctl.rail : (route.section == DeskSection.settings ? Ctl.settingsNav : Ctl.sidebar);
@@ -287,12 +288,18 @@ class DeskTitleBar extends ConsumerWidget {
                       window: window,
                       child: Row(
                         children: [
+                          // Light: the bar is one white strip with the sidebar (the brand's
+                          // block runs into the column below it, no step beside it) and a
+                          // hairline over the page. Dark keeps the flat window colour.
                           if (wallet)
                             Container(
                               width: sideWidth,
-                              decoration: BoxDecoration(color: c.s1, border: Border(right: BorderSide(color: c.line))),
+                              decoration: BoxDecoration(color: c.s1, border: Border(right: BorderSide(color: chrome ? c.lineStrong : c.line))),
                             ),
-                          Expanded(child: ColoredBox(color: c.bg)),
+                          Expanded(
+                            // A Container, which fills the strip; a childless DecoratedBox sizes to nothing here.
+                            child: Container(decoration: chrome ? BoxDecoration(color: c.s1, border: Border(bottom: BorderSide(color: c.line))) : BoxDecoration(color: c.bg)),
+                          ),
                         ],
                       ),
                     ),
@@ -458,9 +465,12 @@ class _BarButtonState extends State<_BarButton> {
 }
 
 /// The title bar's menus: the app's menu look (the theme's menuTheme: s4, lineStrong, the soft
-/// shadow), a little tighter and at least [minWidth] wide.
+/// shadow), a little tighter and at least [minWidth] wide, with the plain cursor between rows.
 MenuStyle _menuStyle({double? minWidth}) => MenuStyle(
   padding: WidgetStatePropertyAll(EdgeInsets.all(6.u)),
+  // The panel itself is no button (Flutter's default is the click cursor over all of it): the
+  // rows and buttons inside show their own.
+  mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.basic),
   minimumSize: WidgetStatePropertyAll(Size(minWidth ?? 240.u, 0)),
 );
 
@@ -628,8 +638,8 @@ class _Brand extends ConsumerWidget {
     return _BarMenu(
       f10: true,
       children: (context, m) => [
-        _menuItem(context, key: const ValueKey('bar-menu-lock'), icon: EIcons.lock, label: l.deskBarLock, keys: deskKeys('L'), onPressed: locking ? null : () => lockWallet(ref)),
-        if (canSwitch) _menuItem(context, icon: EIcons.swap, label: l.deskShellSwitchWallet, onPressed: locking ? null : () => lockWallet(ref)),
+        if (!deskNoLock) _menuItem(context, key: const ValueKey('bar-menu-lock'), icon: EIcons.lock, label: l.deskBarLock, keys: deskKeys('L'), onPressed: locking ? null : () => lockWallet(ref)),
+        if (canSwitch && !deskNoLock) _menuItem(context, icon: EIcons.swap, label: l.deskShellSwitchWallet, onPressed: locking ? null : () => lockWallet(ref)),
         _menuDivider(c),
         _menuItem(context, icon: EIcons.keyboard, label: l.deskBarShortcuts, keys: '?', onPressed: () => showDeskShortcuts()), // l10n-ok: the key
         _menuItem(context, icon: EIcons.info, label: l.deskBarAbout(appName), onPressed: () => _go(ref, DeskRoute.settingsAbout)),
@@ -927,6 +937,7 @@ class _LockButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (deskNoLock) return const SizedBox.shrink();
     final l = context.l10n;
     final c = context.dc;
     if (ref.watch(deskLockingProvider)) {
@@ -967,7 +978,7 @@ class _WindowControls extends ConsumerWidget {
     final closeAfter = ref.watch(deskCloseAfterSendProvider);
     final maxLabel = state.maximized ? l.deskBarRestore : l.deskBarMaximise;
     final closeLabel = closeAfter ? l.deskBarClosesAfterSend : l.deskBarClose;
-    void close() => unawaited(deskClose(ref));
+    void close() => unawaited(deskCloseWindow(ref));
     switch (style) {
       case DeskWindowStyle.mac:
         return const SizedBox.shrink();

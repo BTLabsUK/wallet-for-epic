@@ -53,6 +53,21 @@ void main() {
       expect(frames.length, 1);
       expect(frames.partCount, 1);
     });
+
+    test('lowercase UR parts draw as small as uppercase ones', () async {
+      final texts = await encode(_json(3));
+      final lower = QrFrames.of([for (final t in texts) t.toLowerCase()]);
+      expect(lower.moduleCount, QrFrames.of(texts).moduleCount);
+    });
+
+    test('a text that is no UR code draws in byte mode', () {
+      // Base64url has lowercase letters, which the alphanumeric mode cannot hold; an
+      // alphanumeric code would refuse them.
+      const text = 'aGVsbG8td29ybGQtdGhpcy1pcy1hLXRlc3QtY29kZQ_-';
+      final frames = QrFrames.of([text, text]);
+      expect(frames.length, 2);
+      expect(frames.moduleCount, frames.images.first.typeNumber * 4 + 17);
+    });
   });
 
   group('QrSlateReader', () {
@@ -103,6 +118,17 @@ void main() {
       expect((reader.received, reader.count), (0, 0));
       // The next parts count towards whichever payment is in front of the camera now.
       expect((await reader.feed(other[1])).received, 1);
+    });
+
+    test('parts that cannot make a payment start reading over', () async {
+      final mine = await encode(_json(3));
+      final reader = QrSlateReader(service);
+      // Two parts of one code whose bytes are no text: a forged or damaged code.
+      await reader.feed('UR:EPIC-SLATE/1-2/ABCDEF01/FF');
+      expect((await reader.feed('UR:EPIC-SLATE/2-2/ABCDEF01/FE')).kind, QrReadKind.unreadable);
+      expect((reader.received, reader.count), (0, 0));
+      // Nothing of it is kept: the real code reads from the start.
+      expect((await reader.feed(mine[0])).received, 1);
     });
 
     test('texts fed together are read in order', () async {

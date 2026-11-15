@@ -187,7 +187,7 @@ class RemoveWalletDialog extends ConsumerStatefulWidget {
 
 class _RemoveWalletDialogState extends ConsumerState<RemoveWalletDialog> {
   final _typed = TextEditingController();
-  final _password = TextEditingController();
+  final _password = TextEditingController(text: deskNoLock ? 'demo' : '');
   bool _busy = false;
   bool _ack = false;
   String? _error;
@@ -398,7 +398,7 @@ class DeleteWalletDialog extends ConsumerStatefulWidget {
 }
 
 class _DeleteWalletDialogState extends ConsumerState<DeleteWalletDialog> {
-  final _password = TextEditingController();
+  final _password = TextEditingController(text: deskNoLock ? 'demo' : '');
   bool _ack = false;
   bool _busy = false;
   String? _error;

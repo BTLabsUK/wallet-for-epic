@@ -25,7 +25,9 @@ Phases (each starts by reading where things are, and skips what is done):
                 dropped (wallet data), and both show the receipt in Activity (link_pay_ok)
   link-end      A removes A2: A offers Link a device again, A2 reads it was removed (link_end_ok); the
                 install that answered sends the 0.01 back to P; A2 is stopped and its folder removed.
-                returned_ok after it.
+  sweep-last    after a failed phase: what it left in A or B goes to P. returned_ok last of all.
+A failed phase does not stop the others (core/lane.py try_phase): pay-http failed, pay-tor still runs;
+phases that need it skip and say why (no fund: no payments; no pairing: no invoice; no link: no link-pay).
 An A2 a crashed run left (running or not) is stopped and removed in prepare, before any payment: it holds
 A's phrase and would answer A's payments.
 
@@ -33,17 +35,30 @@ REL_FUNDS=0: no fund and no payments (sweep-start and sweep-end still return lef
 pair-end, link-up and link-end run, link-pay, pair-remove, pair-proven and pair-invoice skip (they need the Epicbox payment and coins); no
 check is required. REL_TRUST_UNTIL=<phase> stops after it (--test runs). REL_TX_METHODS=epicbox,file narrows.
 
+REL_TX_PART=payments|pairing|linking runs one part alone, for one step of the release pipeline, so a
+fault reruns that part only. Each part starts from one state of both wallets (core/state.py, kept once
+per build): state-load puts it back, or the first part restores the seeds and, once sweep-start left both
+wallets empty, keeps it (state-save, reopen). Each returns its coins to P in the same run.
+  payments  fund, pay-<method>, sweep-end
+  pairing   fund and pay-epicbox (the proven address), fund-b (what B pays the invoice with), the pair
+            phases, sweep-end
+  linking   the link phases, sweep-last
+The state knows only what the wallets held when it was kept. A run that did not bring all coins back moves
+it aside, and the next run restores from the phrases: that finds them all.
+
 File dialogs: each sandbox runs linux/portal_stub.py, the stand-in file-chooser portal on the
 sandbox's own bus; Receive › Transaction files › Open is answered with a file in that sandbox's
 inbox (HOME/inbox), never one outside it.
 
 The phrases and passwords go to the test DB (wallet.put); trust.log and proof.json name neither, and
 the end-of-lane scan looks for both phrases in REL_OUT."""
+import hashlib
 import json
 import re
 import os
 import shutil
 import signal
+import socket
 import sys
 import time
 
@@ -51,14 +66,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
+from core import hold  # noqa: E402
 from core import lane as core_lane  # noqa: E402
 from core import lane_seed as ls  # noqa: E402
 from core import record  # noqa: E402
+from core import targets as tg  # noqa: E402
+from core import state as st  # noqa: E402
 from core import txchecks as tx  # noqa: E402
 from core import walletdata as wd  # noqa: E402
 from core.desktop import Desktop  # noqa: E402
 from core.driver import Driver  # noqa: E402
-from core.faults import HarnessFault, ProductFault  # noqa: E402
+from core.faults import HarnessFault, LaneStopped, ProductFault  # noqa: E402
 from core import linking as lk  # noqa: E402
 from core.labels import Labels  # noqa: E402
 from core.lane import Lane, Platform  # noqa: E402
@@ -74,10 +92,11 @@ import portal_stub  # noqa: E402
 
 LANE = "linux-tx"
 SEEDS = {"a": "linux-tx-a", "b": "linux-tx-b", "a2": "linux-tx-a"}  # A2: A's phrase on a second install
-PHASES = ("prepare", "restore-a", "restore-b", "addresses", "sweep-start", "fund",
+PHASES = ("prepare", "state-load", "restore-a", "restore-b", "addresses", "sweep-start", "state-save", "reopen", "fund", "fund-b",
           "pay-epicbox", "pay-http", "pay-tor", "pay-file",
           "pair-invite", "pair-remove", "pair-proven", "pair-invoice", "pair-end", "sweep-end",
-          "link-up", "link-pay", "link-end")
+          "link-up", "link-pay", "link-end", "sweep-last")
+COINLESS = ("prepare", "state-load", "restore-a", "restore-b", "addresses", "state-save", "reopen")  # send nothing
 PAIR_NAME = {"a": "Lane A", "b": "Lane B"}  # the name each is seen as, and its contact's name on the other
 PAIR_CHECKS = ("pair_invite_ok", "pair_proven_ok", "pair_invoice_ok", "pair_end_ok")
 INVOICE = "0.01"  # pair-invoice: what A asks B for (B pays it)
@@ -85,6 +104,25 @@ LINK_CHECKS = ("link_ok", "link_pay_ok", "link_end_ok")
 LINK_NAME = "Lane A2"  # A2's device name, as A lists it
 LINK_AMOUNT = tx.AMOUNT  # link-pay: P -> A's address
 LINK_DROP_S = 600  # the losing install's own answer dropped within this after the winner's confirmed
+PARTS = ("payments", "pairing", "linking")  # the pipeline's lane-<part>-linux steps
+
+
+def methods_for(part, want):
+    """The payments a run makes: pairing needs the one its proven address rests on, linking none."""
+    return {"pairing": ["epicbox"], "linking": []}.get(part, want)
+
+
+def required_for(part, methods):
+    """The checks that decide a funded run: the whole lane's or a part's."""
+    pays = ["tx_%s_ok" % m for m in methods]
+    if part == "payments":
+        return pays + ["returned_ok"]
+    if part == "pairing":
+        return list(PAIR_CHECKS) + ["returned_ok"]
+    if part == "linking":
+        return list(LINK_CHECKS) + ["returned_ok"]
+    pairs = [c for c in PAIR_CHECKS if "epicbox" in methods or c in ("pair_invite_ok", "pair_end_ok")]
+    return pays + pairs + list(LINK_CHECKS) + ["returned_ok"]
 
 
 class PairPlatform(Platform):
@@ -127,8 +165,52 @@ class PairPlatform(Platform):
             if not (p.surface and p.surface.display_alive()) or (p.running and not p.alive()):
                 p.recover()
 
+    def alive(self):
+        """Each wallet's sandbox up and, where its app should run, that app running (A2 comes and goes). A
+        wallet not opened yet, or closed by state-save, is no lane gone: a park must hold there too."""
+        return all(sandbox.services_alive(p.sb) and (not p.running or p.alive()) for k, p in self.pair.items() if k != "a2")
+
     def digest(self, tag, secrets):
         raise HarnessFault("digest", "the pair has no one wallet: read A or B (Wallet.digest)")
+
+    # ---- the parts' saved state (core/state.py): both sandboxes, for this build
+
+    def build(self):
+        e = os.environ
+        p = self.pair["a"]
+        h = hashlib.sha256()
+        with open(p.appimage(e.get("REL_CANDIDATE_DIR", ""), e.get("REL_CANDIDATE_VERSION", "")), "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    def fits_build(self, meta):
+        """(ok, why): a state holds this build's app data, and the stand-in ports its settings name are free."""
+        if meta.get("build") != self.build():
+            return False, "saved on another build"
+        for k, ports in (meta.get("ports") or {}).items():
+            for kind, port in ports.items():
+                if not port_free(port):
+                    return False, "%s's %s stand-in port %d (in the wallet's settings) is taken" % (k.upper(), kind, port)
+        return True, ""
+
+    def use_ports(self, meta):
+        for k, ports in (meta.get("ports") or {}).items():
+            self.pair[k].ports = dict(ports)
+
+    def state_meta(self):
+        return {"build": self.build(), "ports": {k: dict(self.pair[k].ports) for k in ("a", "b")}}
+
+    def save_state(self, folder):
+        for k in ("a", "b"):
+            d = os.path.join(folder, k)
+            os.makedirs(d, mode=0o700)
+            self.pair[k].save_state(d)
+
+    def restore_state(self, folder):
+        for k in ("a", "b"):
+            self.pair[k].restore_state(os.path.join(folder, k))
+            os.makedirs(inbox(self.pair[k]), exist_ok=True)
 
     # ---- A2: a third sandbox, only while the link phases run
 
@@ -148,6 +230,9 @@ class PairPlatform(Platform):
         try:
             p.shutdown()
         finally:
+            logs = os.path.join(p.work, "sandbox", "home", ".epic_cash_desktop", "logs")
+            if os.path.isdir(logs):  # the wallet goes, what it read and said stays for the report
+                shutil.copytree(logs, os.path.join(self.out, "a2-logs"), dirs_exist_ok=True)
             shutil.rmtree(p.work, ignore_errors=True)
             self.log("A2: removed %s" % p.work)
 
@@ -186,6 +271,16 @@ class PairPlatform(Platform):
                 p.log("shutdown: %s" % e)
 
 
+def port_free(port):
+    with socket.socket() as so:
+        so.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            so.bind(("127.0.0.1", int(port)))
+        except OSError:
+            return False
+    return True
+
+
 def inbox(p):
     return os.path.join(p.sb, "home", "inbox")
 
@@ -217,6 +312,7 @@ class Wallet:
             self.lane.log("wallet snapshot not sent: %s" % e)
         return d
 
+    @hold.journaled
     def clip(self, text=None):
         """The app's clipboard on this sandbox's display: read (text None) or set."""
         return clipboard.read(self.p.sb) if text is None else clipboard.write(self.p.sb, text)
@@ -235,6 +331,7 @@ class Wallet:
             raise HarnessFault("addresses", "%s: settings.toml names no Epicbox server" % self.key.upper())
         return "%s@%s" % (address, first)
 
+    @hold.journaled
     def listening(self):
         """The Epicbox relay the app last subscribed on (its logs/wfe.log), or None."""
         try:
@@ -244,6 +341,7 @@ class Wallet:
             return None
         return hits[-1] if hits else None
 
+    @hold.journaled
     def choose(self, path):
         portal_stub.ensure(self.p.sb)  # the app's restart takes the stand-in with it
         portal_stub.answer(self.p.sb, path)
@@ -260,63 +358,161 @@ class TxLane(Lane):
         self.base = {}
         self.pending = {}  # method -> (A's, B's data) just before its send (txchecks.pay)
         self.address = {"a": {}, "b": {}}
+        self.part = os.environ.get("REL_TX_PART") or None
+        self.state = None  # the saved state this run started from or made (a part)
+        self.spent = False  # a phase that may send ran with self.state set: the state may no longer fit
         want = [m.strip() for m in (os.environ.get("REL_TX_METHODS") or "").split(",") if m.strip()]
         bad = [m for m in want if m not in METHODS]
         if bad:
             raise HarnessFault("start", "REL_TX_METHODS: unknown %s (known: %s)" % (", ".join(bad), " ".join(METHODS)))
-        self.methods = want or list(METHODS)
+        self.methods = methods_for(self.part, want or list(METHODS))
         self.p_before = self.p_after = None
         self.link_answered = None  # link-pay: the install whose answer took ("a" | "a2")
+        self.link_coin_back = False  # link-end: that coin went back to P
 
     # ---- the lane
 
     def main(self):
         try:
-            return self._run(self._main)
+            return self._run(self._refuse if self.part not in (None,) + PARTS else self._main)
         finally:
             for w in self.w.values():
                 w.seed.unlock()  # A2 shares A's seed (and its lock); unlocking twice is nothing
+
+    def _refuse(self):
+        raise HarnessFault("start", "REL_TX_PART: unknown %s (known: %s)" % (self.part, " ".join(PARTS)))
 
     def _main(self):
         try:
             return self._lane()
         finally:  # P's balance after, whatever stopped the lane (proof.json's money)
-            self.p_after = self._p_balance(settle=True)
+            self.p_after = self._p_balance()
+            if self.state and self.spent and not self.results.get("returned_ok"):
+                self.log("coins may be left outside the saved state: the next run restores from the phrases")
+                st.retire(self.state, self.log)
+            elif self.state and not self.results.get("returned_ok"):
+                self.log("saved state kept: nothing was sent since it was saved, the next run starts from it")
 
     def _lane(self):
         for w in self.w.values():
             w.seed.lock()
         self.needles = ls.Needles([w.seed.phrase() for w in self.w.values()])
         self.p_before = self._p_balance()
+        saved = self._saved()
+        if saved:
+            self.p.use_ports(saved.meta)
         self.run_phase("prepare", self.p.prepare)
         self._hermetic()
-        for k in ("a", "b"):
-            self.run_phase("restore-" + k, lambda k=k: self._restore_one(self.w[k]))
-        self.run_phase("addresses", self._addresses)
-        self._sweep_phase("sweep-start")
-        if not self.funds:
-            for name in ("fund",) + tuple("pay-" + m for m in self.methods):
-                self.skip_phase(name, "REL_FUNDS=0: no coins from P")
-            self._pairing()
-            self._sweep_end()
-            self._linking()
-        else:
-            try:
+        self._start(saved)
+        try:
+            if self.part != "linking":
                 self._fund_and_pay()
-                self._sweep_end(check=False)
+            if self.part in (None, "pairing"):
+                self._pairing()
+            if self.part != "linking":
+                self.soft("sweep-end", self._sweep_end)
+            if self.part in (None, "linking"):
                 self._linking()
-            except core_lane._Stop:
-                raise  # REL_TRUST_UNTIL: what A holds goes back in the next run's sweep-start
-            except BaseException:
-                try:  # the coins go back whatever went wrong; the first fault is the lane's
-                    self._sweep_end()
-                except BaseException as e:  # noqa: BLE001
-                    self.log("sweep-end after the fault: %s" % e)
-                raise
+            if self.kept or self.part == "linking":  # what a failed phase, or link-pay, left behind
+                self.soft("sweep-last", lambda: self._sweep_end("sweep-last"))
+        except core_lane._Stop:
+            raise  # REL_TRUST_UNTIL: what A holds goes back in the next run's sweep-start
+        except BaseException:
+            at = self.phase
+            try:  # the coins go back whatever went wrong; the first fault is the lane's
+                self._sweep_end()
+            except BaseException as e:  # noqa: BLE001
+                self.log("sweep-end after the fault: %s" % e)
             self._returned()
+            self.phase = at
+            raise
+        self._returned()
         return 0
 
+    def _saved(self):
+        """A part's saved state of this build, or None: read before prepare, whose stand-ins take its ports."""
+        if not self.part:
+            return None
+        fresh = (os.environ.get("REL_TRUST_FRESH") or "").strip()
+        if fresh:
+            self.log("RESUME none: from the very beginning, both wallets restored (%s)" % fresh)
+            return None
+        return st.pick(LANE, self.p.variant, os.environ.get("REL_CANDIDATE_VERSION"), self.p.fits_build, self.log)
+
+    def _start(self, saved):
+        """Both wallets open on the candidate, their addresses read, what runs before left sent to P."""
+        ok, why = st.hermetic_fits(saved.meta, self.p) if saved else (False, "")
+        if saved and not ok:
+            self.log("saved state %s not used: %s" % (saved.folder, why))
+        if ok:
+            self.state = saved.folder
+            m = saved.meta
+            self.details["resume"] = {"from": "state-load", "saved_at": m.get("saved_at"), "run": m.get("run"),
+                                      "why": "both wallets saved empty at state-save"}
+            self.log("RESUME state-load: both wallets as saved %s (run %s), no restore" % (m.get("saved_at"), m.get("run")))
+            self.run_phase("state-load", lambda: self._load_state(saved))
+        else:
+            self.details["resume"] = {"from": "restore", "why": why or ("--fresh" if os.environ.get("REL_TRUST_FRESH")
+                                                                        else "no saved state of this build")}
+            for k in ("a", "b"):
+                self.run_phase("restore-" + k, lambda k=k: self._restore_one(self.w[k]))
+        self.run_phase("addresses", self._addresses)
+        self.soft("sweep-start", lambda: self._sweep_phase("sweep-start"))
+        if self.part and not ok and os.environ.get("REL_TRUST_SAVE_STATE", "1") != "0":
+            self._keep_state()
+
+    def _load_state(self, saved):
+        try:
+            got = saved.secrets()
+            self.p.restore_state(saved.payload)
+            for k in ("a", "b"):
+                w = self.w[k]
+                w.secrets.update({n: got["%s.%s" % (k, n)] for n in ("password", "pin") if "%s.%s" % (k, n) in got})
+                w.secrets["phrase"] = w.seed.phrase()
+                self._put(w, "the TX lane's saved state")
+                self._open_one(w)
+        except core_lane.Fault as e:
+            if e.kind == "product" and not e.fatal:  # the state did not load in this build: never again
+                st.retire(saved.folder, self.log)
+                self.state = None
+            raise  # a harness fault while loading leaves the state as it is: the next run loads it again
+
+    def _keep_state(self):
+        """Both wallets kept for the parts after this one, only when sweep-start emptied them: coins kept in
+        them would read as held after a later run spent them. Saving stops the apps."""
+        if any(((tx.digest(self, w, "state-save").get("balance") or {}).get("total") or 0) >= tx.nano(tx.DUST) for w in self.w.values()):
+            self.skip_phase("state-save", "A or B still holds coins (wallet data): the next run restores too")
+            return
+        secrets = {"%s.%s" % (k, n): w.secrets[n] for k, w in self.w.items() for n in ("password", "pin") if w.secrets.get(n)}
+        try:
+            self.state = self.run_phase("state-save", lambda: st.save(self.p, secrets, None, log=self.log, family=LANE))
+        except core_lane.Fault as e:
+            if e.fatal:
+                raise
+            self.log("no saved state: %s" % e.line())
+        self.run_phase("reopen", lambda: [self._open_one(self.w[k]) for k in ("a", "b") if not self.w[k].p.running])
+
     def _fund_and_pay(self):
+        """fund, then a payment per method; a payment that fails leaves the others to run."""
+        funded = None
+        if self.funds:
+            why = "A has no Epicbox address (addresses)" if "epicbox" not in self.address["a"] else None
+            if why:
+                self.skip_phase("fund", why)
+            else:
+                funded = self.soft("fund", self._fund)
+            if funded and self.part == "pairing":
+                self.try_phase("fund-b", lambda: tx.fund(self, ["the invoice"], key="b"))
+        else:
+            self.skip_phase("fund", "REL_FUNDS=0: no coins from P")
+        for m in self.methods:
+            why = self._cannot_pay(m, funded)
+            if why:
+                self.skip_phase("pay-" + m, why)
+            else:
+                self.soft("pay-" + m, lambda m=m: self._pay(m))
+
+    def _fund(self):
         a0 = tx.digest(self, self.w["a"], "fund")
         self.base.setdefault("a", a0)
         left = tx.remaining(self)
@@ -325,19 +521,29 @@ class TxLane(Lane):
             self.run_phase("fund", lambda: tx.fund(self, left))
         else:
             self.skip_phase("fund", "A's %s EPIC covers %d payments" % (tx.num(tx.held(a0)), len(left)))
-        for m in self.methods:
-            done = tx.paid_already(self.base["a"], tx.digest(self, self.w["a"], "pay-" + m), m)
-            if done:
-                self.skip_phase("pay-" + m, "A paid B by %s this run (%s)" % (m, done["state"]))
-                continue
-            self.run_phase("pay-" + m, lambda m=m: tx.pay(self, m, self._sender(m)))
-        self._pairing()
+        return True
+
+    def _cannot_pay(self, method, funded):
+        if not self.funds:
+            return "REL_FUNDS=0: no coins from P"
+        if not funded:
+            return "needs fund"
+        if method not in self.address["b"] or (method == "file" and method not in self.address["a"]):
+            return "no %s address (addresses)" % method
+        return None
+
+    def _pay(self, m):
+        done = tx.paid_already(self.base["a"], tx.digest(self, self.w["a"], "pay-" + m), m)
+        if done:
+            self.skip_phase("pay-" + m, "A paid B by %s this run (%s)" % (m, done["state"]))
+        else:
+            self.run_phase("pay-" + m, lambda: tx.pay(self, m, self._sender(m)))
 
     # ----: pairing between A and B, through the UI
 
     def _pairing(self):
         """pair-invite, then (funded) pair-remove, pair-proven and pair-invoice, then pair-end."""
-        self.run_phase("pair-invite", self._pair_invite)
+        self.try_phase("pair-invite", self._pair_invite)
         why = None
         if not self.funds:
             why = "REL_FUNDS=0: needs the Epicbox payment and coins"
@@ -345,42 +551,46 @@ class TxLane(Lane):
             why = "needs this run's Epicbox payment (tx_epicbox_ok)"
         elif not self.results.get("pair_invite_ok"):
             why = "needs the pairing from pair-invite"
-        if why:
-            for name in ("pair-remove", "pair-proven", "pair-invoice"):
-                self.skip_phase(name, why)
-        else:
-            self.run_phase("pair-remove", self._pair_remove)
-            self.run_phase("pair-proven", self._pair_proven)
-            self.run_phase("pair-invoice", self._pair_invoice)
+        for name, fn, needs in (("pair-remove", self._pair_remove, ()), ("pair-proven", self._pair_proven, ("pair-remove",)),
+                                ("pair-invoice", self._pair_invoice, ("pair-proven", "fund-b"))):
+            lost = next((n for n in needs if self.failed(n)), None)
+            if why or lost:
+                self.skip_phase(name, why or "needs " + lost)
+            else:
+                self.try_phase(name, lambda fn=fn: (self.awake(), fn())[1])
         if self.results.get("pair_invite_ok") or self.results.get("pair_proven_ok"):
-            self.run_phase("pair-end", self._pair_end)
+            self.try_phase("pair-end", lambda: (self.awake(), self._pair_end())[1])
         else:
             self.skip_phase("pair-end", "A and B are not paired")
 
-    def _both_verified(self, check, how):
+    def _both_verified(self, check, how, words=True):
+        """Verified on both contact pages; after the [words] check also each with the other confirmed too
+        (a request to a proven contact has no check, so no verdict comes over: LEPIC verifies it by the address)."""
         self.awake()  # a locked wallet takes no notice of the other's confirmation
         a, b = self.w["a"].pair, self.w["b"].pair
-        got = {k: p.wait_state(PAIR_NAME[o], "verified") for k, o, p in (("a", "b", a), ("b", "a", b))}
-        too = {k: p.state(PAIR_NAME[o], refresh=False)[1] for k, o, p in (("a", "b", a), ("b", "a", b))}
+        sides = (("a", "b", a), ("b", "a", b))
+        got = {k: p.wait_state(PAIR_NAME[o], "verified") for k, o, p in sides}
+        too = {k: not words or (got[k] and p.wait_confirmed(PAIR_NAME[o])) for k, o, p in sides}
         if all(got.values()) and all(too.values()):
-            self.ok(check, "%s: Verified on both contact pages, each with the other confirmed too" % how)
+            self.ok(check, "%s: Verified on both contact pages%s" % (how, ", each with the other confirmed too" if words else ""))
         else:
             self.fail(check, "%s: A reads %s, B reads %s" % (how, *(
-                ("Verified" if got[k] else "%s" % (self.w[k].pair.state(PAIR_NAME[o], refresh=False)[0],))
+                (tg.copy(None, "trustVerified") if got[k] else "%s" % (self.w[k].pair.state(PAIR_NAME[o], refresh=False)[0],))
                 + ("" if too[k] else ", the other's confirmation not shown") for k, o in (("a", "b"), ("b", "a")))))
 
     def _pair_invite(self):
         """A's invite (Copy invite, the clipboard) into B's Have their invite?; the words read on both."""
+        self.awake()
         for k in ("a", "b"):
             p = self.w[k].pair
-            p.enable(invoices=True)
+            p.enable()
             p.open_pair()
             p.seen_as(PAIR_NAME[k])
         a, b = self.w["a"].pair, self.w["b"].pair
         b.enter_invite(a.copy_invite(), PAIR_NAME["a"])
         wa = a.words()  # the inviter's check opens on B's answer; B's waits for A's confirmation
         a.confirm_words(allow_invoices=True)
-        wb = b.words(timeout=60, contact=PAIR_NAME["a"])  # 26.11.0 does not always open it on B
+        wb = b.words(timeout=240, contact=PAIR_NAME["a"])  # opens on A's confirmation, which comes by Epicbox
         if wa != wb:  # the words are no secret, but a mismatch is all the proof needs
             self.fail("pair_invite_ok", "the four words differ between A and B")
             return
@@ -398,10 +608,12 @@ class TxLane(Lane):
         if not self.w["b"].pair.request(PAIR_NAME["a"]):
             self.fail("pair_proven_ok", "B was not offered a request to A after the Epicbox payment (the invite page opened)")
             return
-        self.w["a"].pair.accept_request()
+        why = self.w["a"].pair.accept_request()
         if self.results.get("pair_proven_ok") is False:
             return  # pair-remove's finding stands
-        self._both_verified("pair_proven_ok", "a request to a proven contact, no words")
+        self._both_verified("pair_proven_ok", "a request to a proven contact, no words", words=False)
+        if why and self.results.get("pair_proven_ok"):  # the proof names the finding; the phases after it still run
+            self.fail("pair_proven_ok", "Verified on both contact pages, but %s" % why)
 
     def _pair_invoice(self):
         """A asks B for INVOICE EPIC; B approves and pays; checked in both wallets' data."""
@@ -418,23 +630,19 @@ class TxLane(Lane):
         else:
             self.fail("pair_end_ok", "A removed the pairing: B reads %s, A reads %s" % (b.state(PAIR_NAME["a"])[0], mine))
 
-    def _sweep_end(self, check=True):
-        """sweep-end; returned_ok read after it when [check] (else after the link phases)."""
+    def _sweep_end(self, name="sweep-end"):
         for k in ("a", "b"):  # off the contact pages: their own Send and Receive would stand in for nav's
             if not (k in self.w and self.w[k].pair):
                 continue
             try:
                 self.w[k].pair.contacts_list()
-            except Exception as e:  # noqa: BLE001 — sweep-end's nav says the rest
+            except Exception as e:  # noqa: BLE001 — the sweep's nav says the rest
                 self.log("%s: Contacts list not reached: %s" % (k.upper(), e))
         try:
-            self._sweep_phase("sweep-end", ("b", "a"))
+            self._sweep_phase(name, ("b", "a"))
         except core_lane.Fault as e:
-            self.log("sweep-end: %s; the next run's sweep-start returns what is left" % e.line())
+            self.log("%s: %s; the next run's sweep-start returns what is left" % (name, e.line()))
             raise
-        finally:
-            if check:
-                self._returned()
 
     def _returned(self):
         try:
@@ -447,12 +655,16 @@ class TxLane(Lane):
     def _linking(self):
         """link-up, link-pay (funded), link-end; A2 goes whatever happens (its coin, if it holds one, to P first)."""
         try:
-            self.run_phase("link-up", self._link_up)
+            self.try_phase("link-up", self._link_up)
+            if self.failed("link-up"):
+                self.skip_phase("link-pay", "needs the link from link-up")
+                self.skip_phase("link-end", "needs the link from link-up")
+                return
             if self.funds:
-                self.run_phase("link-pay", self._link_pay)
+                self.try_phase("link-pay", self._link_pay)
             else:
                 self.skip_phase("link-pay", "REL_FUNDS=0: no coins from P")
-            self.run_phase("link-end", self._link_end)
+            self.try_phase("link-end", self._link_end)
         finally:
             self._a2_down()
 
@@ -462,6 +674,7 @@ class TxLane(Lane):
             plat = self.p.add_a2()
             w = Wallet(self, "a2", plat)
             w.seed = a.seed  # the same lane seed: its lock is A's
+            hold.join(w, "a2")
             self.w["a2"] = w
         w = self.w["a2"]
         if w.ui is None or not w.secrets.get("password"):
@@ -575,6 +788,7 @@ class TxLane(Lane):
             (self.ok if gone_a and a_free and ended else self.fail)("link_end_ok", text)
         if self.link_answered:
             tx.sweep(self, (self.link_answered,), "link-end")
+            self.link_coin_back = True
 
     def _a2_down(self):
         """A2's coin (the payment it answered, when link-end did not send it back) to P, then A2 stopped and removed."""
@@ -583,7 +797,9 @@ class TxLane(Lane):
             self.p.drop_a2()
             return
         try:
-            if w.ui is not None and w.secrets.get("password"):
+            if self.link_coin_back:  # one phrase, one coin: A2 reads A's send as its own outgoing
+                self.log("link-back: the coin went back at link-end, A2 has nothing to send")
+            elif w.ui is not None and w.secrets.get("password"):
                 d = tx.digest(self, w, "link-back")
                 if ((d.get("balance") or {}).get("total") or 0) >= tx.nano(tx.DUST):
                     tx.sweep(self, ("a2",), "link-back")
@@ -596,6 +812,9 @@ class TxLane(Lane):
     def _sweep_phase(self, name, keys=("a", "b")):
         held = {k: tx.digest(self, self.w[k], name) for k in keys}
         if all(((d.get("balance") or {}).get("total") or 0) < tx.nano(tx.DUST) for d in held.values()):
+            if name == "sweep-start":  # too little to send back, still in the wallets: returned_ok counts it
+                for k, d in held.items():
+                    tx.carry(self, k, d)
             self.skip_phase(name, "%s hold less than %s EPIC (wallet data)" % (" and ".join(k.upper() for k in keys), tx.DUST))
             return
         self.run_phase(name, lambda: tx.sweep(self, keys, name))
@@ -604,12 +823,7 @@ class TxLane(Lane):
         if w.ui is not None and w.secrets.get("password"):
             w.ui.open_wallet(w.secrets)
             return
-        surface = w.p.start("candidate")
-        self.rec.build = os.environ.get("REL_CANDIDATE_VERSION", "candidate")
-        w.ui = self.recipe_for(self, "candidate", surface)
-        w.pay = Payments(w.ui, w.choose, self.log)
-        w.pair = Pairing(w.ui, w.clip, self.log)
-        w.link = Linking(w.ui, w.clip, self.log)
+        self._recipes(w, w.p.start("candidate"))
         birth = w.seed.birth()
         if birth.get("height") is None:
             raise HarnessFault("restore", "lane seed %s has no birth height (lane_seed.py birth %s)" % (w.seed.lane, w.seed.lane))
@@ -618,31 +832,52 @@ class TxLane(Lane):
         w.secrets.update({k: got[k] for k in ("pin", "password") if got.get(k)})
         w.secrets["phrase"] = w.seed.phrase()
         if put:  # A2 holds A's phrase: its password is its own sandbox's, kept there, not over A's record
-            record.emit("wallet.put", name=w.seed.lane, role="lane", platform="linux", lane=LANE, phrase=w.secrets["phrase"],
-                        password=w.secrets.get("password") or "", origin="the lane seed restored on the candidate (TX lane)")
+            self._put(w, "the lane seed restored on the candidate (TX lane)")
         w.ui._view_deep_end()
         portal_stub.ensure(w.p.sb)
         self.ui = w.ui  # the fault bundle reads the screen of the wallet that ran last
 
+    def _recipes(self, w, surface):
+        self.rec.build = os.environ.get("REL_CANDIDATE_VERSION", "candidate")
+        w.ui = self.recipe_for(self, "candidate", surface)
+        w.pay = Payments(w.ui, w.choose, self.log)
+        w.pair = Pairing(w.ui, w.clip, self.log)
+        w.link = Linking(w.ui, w.clip, self.log)
+
+    def _open_one(self, w):
+        """The candidate started on a wallet that is there already."""
+        self._recipes(w, w.p.start("candidate"))
+        w.ui.open_wallet(w.secrets)
+        w.ui._view_deep_end()
+        portal_stub.ensure(w.p.sb)
+        self.ui = w.ui
+
+    def _put(self, w, origin):
+        record.emit("wallet.put", name=w.seed.lane, role="lane", platform="linux", lane=LANE, phrase=w.secrets["phrase"],
+                    password=w.secrets.get("password") or "", origin=origin)
+
     def _addresses(self):
+        """Every address the methods need; one that cannot be read leaves its method out (_cannot_pay)."""
         a, b = self.w["a"], self.w["b"]
         # A: File on to pay with a file (the Send page offers it only then)
         for w, methods in ((a, ("epicbox",) + (("file",) if "file" in self.methods else ())), (b, self.methods)):
             for m in methods:
-                if m in self.address[w.key]:
-                    continue
-                self.ui = w.ui
-                addr = w.pay.enable_receive(m)
-                if m == "epicbox":
-                    shown, addr = addr, w.epicbox(addr)
-                    self.details.setdefault("epicbox_address", {})[w.key] = {"receive_shows": shown, "paid_at": addr}
-                    if shown != addr:
-                        self.log("%s: Receive shows the Epicbox address without its server (%s); paid at %s (settings.toml's "
-                                 "first server)" % (w.key.upper(), short(shown), short(addr)))
-                self.address[w.key][m] = addr
-                if addr:
-                    record.emit("wallet.address", name=w.seed.lane, role="lane", kind=m, address=addr)
+                if m not in self.address[w.key]:
+                    self.soft("addresses", lambda w=w, m=m: self._address(w, m))
         self.details["addresses"] = {k: sorted(v) for k, v in self.address.items()}
+
+    def _address(self, w, m):
+        self.ui = w.ui
+        addr = w.pay.enable_receive(m)
+        if m == "epicbox":
+            shown, addr = addr, w.epicbox(addr)
+            self.details.setdefault("epicbox_address", {})[w.key] = {"receive_shows": shown, "paid_at": addr}
+            if shown != addr:
+                self.log("%s: Receive shows the Epicbox address without its server (%s); paid at %s (settings.toml's "
+                         "first server)" % (w.key.upper(), short(shown), short(addr)))
+        self.address[w.key][m] = addr
+        if addr:
+            record.emit("wallet.address", name=w.seed.lane, role="lane", kind=m, address=addr)
 
     # ---- the sends
 
@@ -678,7 +913,7 @@ class TxLane(Lane):
         sent = shutil.copy2(made, os.path.join(inbox(b.p), os.path.basename(made)))
         self.ui = b.ui
         line = b.pay.open_file(sent) or ""
-        if not line.lower().startswith("signed"):
+        if not re.match(tg.regex(None, "deskTfSigned"), line, re.I):
             return False, "B opened %s: %s" % (os.path.basename(made), line or "no result line")
         resp = file_for([inbox(b.p)], slate, ".response")
         if not resp:
@@ -686,7 +921,7 @@ class TxLane(Lane):
         back = shutil.copy2(resp, os.path.join(inbox(a.p), os.path.basename(resp)))
         self.ui = a.ui
         line = a.pay.open_file(back) or ""
-        if "posted" not in line.lower() or "not posted" in line.lower():
+        if line not in (tg.copy(None, "deskFinPosted"), tg.copy(None, "deskTfAlreadyPosted")):
             return False, "A opened %s: %s" % (os.path.basename(resp), line or "no result line")
         self.details["file_round_trip"] = "A made %s, B: signed, A: %s" % (os.path.basename(made), line)
         return True, "file round trip: %s" % line
@@ -696,21 +931,28 @@ class TxLane(Lane):
         a = self.w["a"]
         self.ui = a.ui
         try:
-            return a.pay.history_method(format(tx.AMOUNT, "f"), False)
+            sent = [t for t in tx._txs(tx.digest(self, a, "pay-" + method))
+                    if t["direction"] == "outgoing" and tx.sent_of(t) == tx.nano(tx.AMOUNT) and t["state"] != "cancelled"]
+            return a.pay.history_method(format(tx.AMOUNT, "f"), False, rows=len(sent))
         except (HarnessFault, ProductFault) as e:
             self.log("pay-%s: A's Activity detail not read: %s" % (method, e.what))
             return None
 
     def awake(self):
-        """Both wallets unlocked: a locked wallet neither listens nor sends (auto-lock while waiting)."""
+        """Both wallets unlocked, their idle time started again: a locked wallet neither listens nor
+        sends (auto-lock while waiting)."""
         for w in self.w.values():
             if w.ui is not None:
                 w.ui.ensure_unlocked()
+                w.ui.poke()
 
     # ---- the core's hooks
 
     def _phase(self, name, fn):
         """A harness that went is rebuilt and the phase run again once, with both wallets open again."""
+        if self.state and name not in COINLESS:
+            self.spent = True
+        fn = hold.guard(self, name, fn)
         while True:
             try:
                 return fn()
@@ -721,8 +963,8 @@ class TxLane(Lane):
                 self.log("phase %s: %s; rebuilding and running the phase again" % (name, e.line()))
                 self.details.setdefault("harness_recovered", []).append("%s: %s" % (name, e.what))
                 self.p.recover()
-                for w in self.w.values():
-                    if w.ui is not None and w.secrets.get("password"):
+                for w in self.w.values():  # a wallet whose app was closed (state-save) stays closed
+                    if w.ui is not None and w.p.running and w.secrets.get("password"):
                         w.ui.open_wallet(w.secrets)
                         portal_stub.ensure(w.p.sb)
 
@@ -735,27 +977,18 @@ class TxLane(Lane):
     def _save_resume_secrets(self):
         return None
 
-    def _p_balance(self, settle=False):
-        """P's spendable; [settle]: once nothing of P's awaits confirmation (the sweeps' sends to P and
-        P's change), up to tx.LOCK_WAIT_S, so p_change_actual reads what this run moved."""
+    def _p_balance(self):
+        """P's total: it counts what awaits confirmation, so it reads this run's sweeps at once. Evidence."""
         try:
             with self.funder.exchange("P's balance"):
-                end = time.time() + tx.LOCK_WAIT_S
-                while settle and time.time() < end:
-                    got = self.funder.settled()
-                    if got is not None:
-                        return got
-                    time.sleep(tx.POLL_S)
-                if settle:
-                    self.log("P's balance: still awaiting confirmation after %d s; read as it is" % tx.LOCK_WAIT_S)
-                return self.funder.info()
+                return self.funder.total()
         except Exception as e:  # noqa: BLE001 — evidence only
             self.log("P's balance not read: %s" % e)
             return None
 
     def proof(self, extra=None):
         self.details["money"] = self.ledger.doc(self.p_before, self.p_after)
-        return super().proof(dict(extra or {}, lane=LANE, methods=self.methods))
+        return super().proof(dict(extra or {}, lane=LANE, part=self.part, methods=self.methods))
 
 
 def main():
@@ -781,13 +1014,12 @@ def main():
         return Desktop(d, which, lane.log)
 
     def stopped(sig, _frame):  # a runner's timeout: the sandboxes and stand-ins still go
-        raise HarnessFault(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
+        raise LaneStopped(lane.phase or "start", "the lane was stopped (signal %d)" % sig)
     given = [c.strip() for c in (e.get("REL_CHECKS") or "").split(",") if c.strip()]
-    methods = [m.strip() for m in (e.get("REL_TX_METHODS") or ",".join(METHODS)).split(",") if m.strip()]
-    pairs = [c for c in PAIR_CHECKS if "epicbox" in methods or c in ("pair_invite_ok", "pair_end_ok")]
+    part = e.get("REL_TX_PART") or None
+    methods = methods_for(part, [m.strip() for m in (e.get("REL_TX_METHODS") or ",".join(METHODS)).split(",") if m.strip()])
     lane = TxLane(plat, recipe_for, out=out, log=log, funds=funds, p=funder,
-                  required=given or (["tx_%s_ok" % m for m in methods] + pairs + list(LINK_CHECKS) + ["returned_ok"]
-                                     if funds else []))
+                  required=given or (required_for(part, methods) if funds else []))
     signal.signal(signal.SIGTERM, stopped)
     return lane.main()
 

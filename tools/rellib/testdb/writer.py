@@ -13,8 +13,6 @@ from . import client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WALLET_ROLES = ("lane", "seed", "funder", "qa", "sandbox", "create", "reviewer")
-PLAYBOOK_STATES = ("open", "accepted", "rejected")
-PATH_STATES = ("new", "replayed", "reviewed", "promoted", "rejected")
 
 
 class Refused(Exception):
@@ -189,6 +187,13 @@ def apply_event(conn, ev):
                      "VALUES(?,?,?,?,?,?,?,?,?)",
                      (ev["eid"], aid, step, body.get("cause_class"), body.get("cause"), body.get("what"),
                       row[0] if row else None, body.get("resolved_by"), ts))
+    elif kind == "bug":
+        _need(body, "cause_class")
+        _, aid = _ensure_attempt(conn, body, host)
+        conn.execute("INSERT INTO bugs(eid, attempt_id, step, class, cause, note, warned, log_path, commit_sha, version, ts) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                     (ev["eid"], aid, body.get("step"), str(body["cause_class"]), body.get("cause"), body.get("note"),
+                      1 if body.get("warned") else 0, body.get("log_path"), body.get("commit"), body.get("version"), ts))
     elif kind == "bundle":
         _, aid = _ensure_attempt(conn, body, host)
         step = body.get("step")
@@ -198,43 +203,6 @@ def apply_event(conn, ev):
                             body.get("shot_path")))
         conn.execute("UPDATE failures SET bundle_id=? WHERE attempt_id=? AND step IS ? AND bundle_id IS NULL",
                      (cur.lastrowid, aid, step))
-    elif kind == "playbook.propose":
-        _need(body, "key")
-        conn.execute("INSERT OR IGNORE INTO playbook(key, situation, fix, source_failure, state, version_added, created) "
-                     "VALUES(?,?,?,?,'open',?,?)",
-                     (body["key"], body.get("situation"), body.get("fix"), body.get("source_failure"),
-                      body.get("version_added"), ts))
-        conn.execute("UPDATE playbook SET updated=? WHERE key=? AND (updated IS NULL OR updated<?)", (ts, body["key"], ts))
-    elif kind == "playbook.set_state":
-        _need(body, "key", "state")
-        if body["state"] not in PLAYBOOK_STATES:
-            raise Bad("bad playbook state %s" % body["state"])
-        conn.execute("INSERT OR IGNORE INTO playbook(key, state, created) VALUES(?, 'open', ?)", (body["key"], ts))
-        _fill_and_set(conn, "playbook", "key", body["key"], ts, {"state": body["state"], "updated": ts})
-    elif kind == "aipath.put":
-        _need(body, "key")
-        conn.execute("INSERT OR IGNORE INTO ai_paths(key, platform, goal, screen_sig, actions, state, created) "
-                     "VALUES(?,?,?,?,?,'new',?)",
-                     (body["key"], body.get("platform"), body.get("goal"), body.get("screen_sig"),
-                      _json(body.get("actions")), ts))
-    elif kind in ("aipath.hit", "aipath.fail"):
-        _need(body, "key")
-        conn.execute("INSERT OR IGNORE INTO ai_paths(key, state, created) VALUES(?, 'new', ?)", (body["key"], ts))
-        col = "hits" if kind == "aipath.hit" else "fails"
-        conn.execute("UPDATE ai_paths SET %s=%s+1, last_used=MAX(COALESCE(last_used,''), ?) WHERE key=?" % (col, col),
-                     (ts, body["key"]))
-        if kind == "aipath.hit":
-            conn.execute("UPDATE ai_paths SET state='replayed', state_ts=? WHERE key=? AND state='new'", (ts, body["key"]))
-        else:  # a replay that fails twice is not trusted again
-            conn.execute("UPDATE ai_paths SET state='rejected', state_ts=? WHERE key=? AND fails>=2 "
-                         "AND state IN ('new','replayed')", (ts, body["key"]))
-    elif kind == "aipath.set_state":
-        _need(body, "key", "state")
-        if body["state"] not in PATH_STATES:
-            raise Bad("bad path state %s" % body["state"])
-        conn.execute("INSERT OR IGNORE INTO ai_paths(key, state, created) VALUES(?, 'new', ?)", (body["key"], ts))
-        _fill_and_set(conn, "ai_paths", "key", body["key"], ts,
-                      {"state": body["state"], "reviewed_by": body.get("reviewed_by")})
     elif kind.startswith("wallet."):
         _wallet(conn, kind, ts, body)
     else:

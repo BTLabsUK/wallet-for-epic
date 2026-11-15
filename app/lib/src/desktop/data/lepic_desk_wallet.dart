@@ -35,7 +35,7 @@ import '../../first_run_servers.dart' show firstRunServersSettled;
 import '../../devices/device_history.dart' show mergeDeviceHistory;
 import '../../devices/device_model.dart' show DeviceBook;
 import '../../devices/device_service.dart' show DeviceHost, ForwardKind, ForwardedNotice, SessionDeviceHost;
-import '../../name_service/name_service_service.dart' show NameServiceHost, SessionNameServiceHost, netOfChain;
+import '../../name_service/name_service_service.dart' show ListingDrain, NameServiceHost, SessionNameServiceHost, netOfChain;
 import '../../name_service/verify.dart' show NameServiceVerifier;
 import '../../name_service/receipts.dart' show LinkPaymentRecords;
 import '../../devices/device_store.dart' show DeviceStore;
@@ -49,11 +49,14 @@ import '../../legacy_wallets.dart' as legacy;
 import '../../l10n.dart' show AppLocalizations;
 import '../desk_l10n.dart' show deskStrings;
 import '../../log.dart';
+import '../../onion_notice.dart' show markOnionNoticeSeen;
 import '../../node/node_settings.dart' show NodeSettings;
 import '../../name_service/name_service.dart' show NameServiceMembership, LinkOutcome, Payreq, openLink;
 import '../../name_service/base58.dart' show netFloonet, netMainnet;
 import '../../scan/scan_router.dart' show PaymentLink;
-import '../../models.dart' show Chain;
+import '../../message_checks.dart' show MessageChecks;
+import '../../notice_digest.dart' show HeldKind, HeldNotice, raiseNotice;
+import '../../models.dart' show Chain, Epic1Via;
 import '../../known_relays.dart' show recipientRelay;
 import '../../network.dart';
 import '../../ui/network_mode_text.dart' show networkModeName;
@@ -63,7 +66,7 @@ import '../../providers.dart' show WalletDirResolver, defaultMinimumConfirmation
 import '../../public_servers.dart';
 import '../../net/http.dart' show NetError, httpGet;
 import '../../net/tor_net.dart';
-import '../../recipient.dart' show parseRecipient;
+import '../../recipient.dart' show RecipientKind, parseRecipient;
 import '../../send_route.dart' show plainHttpHeldNow;
 import '../../net/tor_switch.dart';
 import '../../tor_routes.dart';
@@ -73,21 +76,25 @@ import '../../secret_store_api.dart';
 import '../../server_list.dart' show ServerKind;
 import '../../server_list_file.dart';
 import '../../server_list_store.dart' show builtInRelaysFor;
+import '../../node_failover.dart' show nodeProbeBudget;
 import '../../settings_file/host_settings.dart' hide EpicboxServer, NodeServer;
 import '../../settings_file/settings_providers.dart' show DevSettingsMissing, installedSettingsFile, openAppSettings, writeHostSettings;
 import '../../seed_contacts.dart';
 import '../../sender_cancel.dart' show SenderCancelRelease;
-import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelFinal, cancelSettled, cancelSpendsBack, cancelledMayComplete;
+import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelFinal, cancelSettled, cancelSpendsBack, cancelledMayComplete, relayCancelFirst;
 import '../../stall_retry.dart' show StallRetry, invoicePaymentStalled;
-import '../../slate_files.dart' show decodeSlateFile, replyFileName, sendFileName, uniqueFileName;
+import '../../slate_files.dart' show decodeSlateFile, isSealedText, replyFileName, sealedFileName, sendFileName, uniqueFileName;
 import '../../tor_location.dart';
 import '../../updater.dart' show updateStateKey;
 import '../../wallet_registry.dart' as reg;
-import '../../watch_mode.dart' show BlockWait, BlockWatch, TipPacer, WatchPace, listPace, nextWatchChange, postingNow, watchTipEvery;
+import '../../watch_mode.dart' show BlockWait, BlockWatch, postingNow;
 import '../../history/export.dart' show historyCsv, historyDamaged, historyNewer, historyOtherWallet;
 import '../../settings.dart' show HistoryExportSnapshot;
 import '../../trust/contact_trust.dart' show peerCompatRetention;
 import '../../trust/policy.dart' show PeerCompat;
+import '../../epic1.dart' show Epic1Wallet, Epic1Of;
+import '../../boosts.dart' show Boosts, PollDriver, Poller;
+import '../../epicbox_mux.dart' show EpicboxMux, MuxPolicy;
 import '../../wallet_service.dart' as core;
 import '../../wallet/held_coins.dart';
 import '../../wallet/stored_send.dart';
@@ -151,7 +158,6 @@ class LepicDeskWallet implements DeskWalletApi {
     Duration? nodePoll,
     Duration? nodeRecheck,
     Duration? nodeStale,
-    Duration? watchPoll,
     Duration? nodeTimeout,
     Duration? nodeTorTimeout,
     this.torNodeGrace = const Duration(minutes: 2),
@@ -176,7 +182,6 @@ class LepicDeskWallet implements DeskWalletApi {
   }) : nodePoll = nodePoll ?? appConfig.nodePoll,
        nodeRecheck = nodeRecheck ?? appConfig.nodeRecheck,
        nodeStale = nodeStale ?? appConfig.nodeStaleAfter,
-       watchPoll = watchPoll ?? watchTipEvery,
        nodeTimeout = nodeTimeout ?? appConfig.nodeCheckTimeout,
        nodeTorTimeout = nodeTorTimeout ?? appConfig.nodeTorCheckTimeout,
        torStartBackoff = torStartBackoff ?? appConfig.torStartBackoff,
@@ -310,10 +315,6 @@ class LepicDeskWallet implements DeskWalletApi {
   /// than compare a stale height with a fresh one.
   final Duration nodeStale;
 
-  /// How often the node is asked instead while a payment can move with the next block
-  /// (watch_mode.dart).
-  final Duration watchPoll;
-  late final TipPacer _tipPace = TipPacer(normal: nodePoll, watch: watchPoll);
   final Duration nodeTimeout;
 
   /// How long a node may take over Tor: LEPIC's own node timeout there, as a first onion
@@ -360,6 +361,10 @@ class LepicDeskWallet implements DeskWalletApi {
   /// Every move of the wallet's node runs alone, in call order ([_nodeLock]): the user's picks,
   /// the built-in node on and off, the fallback.
   Future<void> _nodeMoves = Future<void>.value();
+
+  /// Counts the user's node picks: a pick or a failover move that a later pick overtook while
+  /// it waited for [_nodeLock] does not run.
+  int _picks = 0;
 
   /// Set while [_switchTo] reopens the wallet: a send or a scan starting then waits for it.
   Completer<void>? _switching;
@@ -489,8 +494,9 @@ class LepicDeskWallet implements DeskWalletApi {
   /// The open wallet's onion, `<56 characters>.onion`.
   String? _onion;
 
-  /// Whether the node is polled: the tip timer in [_tipPace] is set.
-  bool _poll = false;
+  /// The node poll, every [nodePoll] and faster while the node is boosted (watch_mode.dart);
+  /// null when the node is not polled.
+  PollDriver? _tipDriver;
   Future<void>? _syncing;
   bool _syncAgain = false;
   /// Why the last sync did not reach the node; null when it did.
@@ -503,7 +509,7 @@ class LepicDeskWallet implements DeskWalletApi {
 
   void _changed() {
     _followTor();
-    _armTip();
+    _watchBlocks();
     if (!_changes.isClosed) _changes.add(null);
   }
 
@@ -966,6 +972,9 @@ class LepicDeskWallet implements DeskWalletApi {
   bool get openedRemembered => _session != null && _openedRemembered;
 
   @override
+  MessageChecks? get messageChecks => _session?.checks;
+
+  @override
   Future<LinkOutcome> openPaymentLink(PaymentLink link, {required NameServiceMembership membership, required int nowSeconds}) {
     final session = _open;
     return openLink(
@@ -1072,6 +1081,7 @@ class LepicDeskWallet implements DeskWalletApi {
     _dueAfterHeight = null;
     _restoreDue = await _restoreFlag(session) || (await _meta(metaKey))['scanPending'] == true;
     await _routeEpicbox(session);
+    unawaited(_startMux());
     if (!NetGate.restricted) unawaited(_resendUndelivered(session));
     _config = config;
     _password = password;
@@ -1240,6 +1250,7 @@ class LepicDeskWallet implements DeskWalletApi {
     _stopPoll();
     _stopInvoices(forget: true);
     await _stopListener();
+    await _stopMux();
     await _stopHttp();
     await _stopTor();
     final session = _session;
@@ -1275,7 +1286,9 @@ class LepicDeskWallet implements DeskWalletApi {
     // so a steady stream of them cannot hold it off. Those under way end, then it runs.
     final switching = _switching = Completer<void>();
     try {
-      while (_busy > 0) {
+      // A scan told to stop ends between pages, so a page held by a node that went silent
+      // would hold the switch: it is not waited for, the reopen ends it.
+      while (_busy > 0 && !(_busy == 1 && _rescanning && _rescanStopAsked)) {
         await whenIdle();
       }
       await _reopenOn(nodeUrl: nodeUrl, relay: relay, keep: save);
@@ -1303,9 +1316,12 @@ class LepicDeskWallet implements DeskWalletApi {
     final tor = _tor != null;
     final config = await _makeConfig(nodeUrl: nodeUrl, relay: relay);
     await _stopListener();
+    await _stopMux();
     await _stopHttp();
     await _stopTor();
     _stopInvoices();
+    final polling = _tipDriver != null;
+    _stopPoll();
     _session?.dispose();
     _session = null;
     // A lock() while opening wins: the new session closes at once.
@@ -1317,10 +1333,12 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       _session = session;
       _sessionRevision++;
+      if (polling) _startPoll();
       // The coins the linked devices hold stay held through the reopen.
       session.heldOutputs = _deviceHeld;
       _config = c;
       await _routeEpicbox(session);
+      unawaited(_startMux());
       return true;
     }
 
@@ -1421,6 +1439,12 @@ class LepicDeskWallet implements DeskWalletApi {
       }
     }
     _selectedId = listed?.id;
+    // Made on this version: the notice about the changed Tor address is not for it.
+    try {
+      await markOnionNoticeSeen(_secrets, chain: _chain, walletId: listed?.walletId ?? entry?.walletId);
+    } on Object catch (e) {
+      logWarn('desk', 'onion notice marker not saved: ${e.runtimeType}');
+    }
     await writeWalletTxt(config.dataDir, label: listed?.label ?? label ?? 'Main wallet', network: _chain, created: DateTime.now()); // l10n-ok: default wallet name, stored
     if (listed != null) {
       try {
@@ -2063,28 +2087,32 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       // Locked meanwhile: the session is gone, and a call on it would fail outside any catch.
       if (_session != session) return;
+      // A stored summary (not validated with the node) shows while the refresh runs; only how
+      // the refresh ends says whether the node answered.
+      bool? validated;
       await for (final p in session.refresh(minimumConfirmations: _minConf)) {
         if (_session != session) return;
         _syncProgress = 0.5 + p.percent / 200;
         final summary = p.summary;
         if (summary != null) {
           _summary = summary;
-          if (summary.validatedWithNode) _nodeReachedAt = DateTime.now();
-          _nodeHealth = !summary.validatedWithNode
-              ? ServiceHealth.down
-              : _nodeNotReady
-              ? ServiceHealth.slow
-              : ServiceHealth.ok;
+          validated = summary.validatedWithNode;
+          if (summary.validatedWithNode) {
+            _nodeReachedAt = DateTime.now();
+            _nodeHealth = _nodeNotReady ? ServiceHealth.slow : ServiceHealth.ok;
+          }
           final h = summary.lastConfirmedHeight.toInt();
           if (h > _tip) _tip = h;
         }
         _changed();
       }
       if (_session != session) return;
+      if (validated == false) _nodeHealth = ServiceHealth.down;
       await _importHistoryOnce(session, key);
       if (_session != session) return;
       final run = ++_reloads;
       final entries = await session.transactions(refresh: false);
+      await _readRewardLocks(session, entries);
       if (run == _reloads) _entries = entries;
       _lastUpdate = DateTime.now();
       _syncError = _nodeHealth == ServiceHealth.down ? DeskError.l10n((l) => l.deskErrNodeNoAnswer) : null;
@@ -2154,65 +2182,58 @@ class LepicDeskWallet implements DeskWalletApi {
     await _reload();
   }
 
-  /// How closely the list is watched now (watch_mode.dart).
-  WatchPace _pace() => listPace(
-    _entries ?? const <core.TxEntry>[],
-    now: DateTime.now(),
-    tip: BigInt.from(_tip),
-    minConfirmations: _minConf.toInt(),
-    steps: _blockWaits,
-  );
-
   /// The wait notes last shown, so a window that passes with no block (and so no sync) still
   /// shows its note.
   int? _waitsShown;
 
   void _startPoll() {
-    _poll = true;
-    _armTip();
+    _tipDriver?.stop();
+    _tipDriver = PollDriver(_open.boosts, Poller.node, base: nodePoll, tick: _tipTick)..start();
   }
 
   void _stopPoll() {
-    _poll = false;
-    _tipPace.stop();
+    _tipDriver?.stop();
+    _tipDriver = null;
   }
 
-  /// Sets the tip timer for the list now: to the next ask, or to the moment the pace or a wait
-  /// note can change by time alone. Each change ([_changed]) sets it again.
-  void _armTip() {
-    if (!_poll) return;
+  /// Boosts the node for the payments that took a step or saw a block ([BlockWatch.boostNode]).
+  /// Each change ([_changed]) calls it.
+  void _watchBlocks() {
     final entries = _entries;
-    if (entries != null) _blockWaits.saw(entries, BigInt.from(_tip));
-    final now = DateTime.now();
-    final change = entries == null ? null : nextWatchChange(entries, now: now, steps: _blockWaits);
-    _tipPace.arm(_pace(), change: change, now: now, fire: _tipTick);
+    if (_tipDriver == null || entries == null) return;
+    final tip = BigInt.from(_tip);
+    _blockWaits
+      ..saw(entries, tip)
+      ..boostNode(_session?.boosts, entries, tip, minConfirmations: _minConf.toInt());
   }
 
-  void _tipTick() {
+  Future<bool> _tipTick() async {
+    final answered = await _checkTip();
     final entries = _entries;
-    if (entries != null) _blockWaits.saw(entries, BigInt.from(_tip));
-    if (_tipPace.due(_pace())) unawaited(_checkTip());
-    _armTip();
-    if (entries == null) return;
-    final waits = Object.hashAll(entries.map(_waitOf));
-    if (_waitsShown != null && waits != _waitsShown) _changed();
-    _waitsShown = waits;
+    if (entries != null) {
+      final waits = Object.hashAll(entries.map(_waitOf));
+      if (_waitsShown != null && waits != _waitsShown) _changed();
+      _waitsShown = waits;
+    }
+    return answered;
   }
 
-  Future<void> _checkTip() async {
+  /// Asks the node for its tip. False when it did not answer: the poll then waits longer.
+  Future<bool> _checkTip() async {
     final config = _config;
-    if (config == null || _tipBusy || _nodeOff) return;
+    if (config == null || _tipBusy || _nodeOff) return true;
     // Over Tor, LEPIC holds the check until tor is connected; a failure meanwhile is not counted.
     final overTor = _nodeOverTor(config.nodeUrl);
     _tipBusy = true;
     try {
-      final tip = await _nodeTip(config);
-      if (tip == null) return;
+      // The node in use is asked within the failover's probe budget: a node that stopped
+      // answering reads so as soon as a round would count it out.
+      final tip = await _nodeTip(config, wait: nodeProbeBudget(config.nodeUrl, torOn: overTor));
+      if (tip == null) return true;
       _nodeReachedAt = DateTime.now();
-      // Back after failing: the payments it refused meanwhile are posted again at once.
-      if (_tipPace.answered()) _stall.nodeBack();
-      // A node back after failing is asked at the watch pace again, not the backed-off one.
-      _armTip();
+      // Back after failing twice in a row: the payments it refused meanwhile are posted again
+      // at once.
+      if ((_tipDriver?.failures ?? 0) >= 2) _stall.nodeBack();
       final h = tip.height.toInt();
       final grew = h > _tip;
       _tip = h;
@@ -2237,19 +2258,19 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       unawaited(_retryStalled());
       unawaited(_releaseSenderCancelled());
+      return true;
     } on Object catch (e) {
-      _tipPace.failed();
-      _armTip();
       final why = e is core.WalletError ? e.kind.name : e.runtimeType;
       if (overTor && _torGrace()) {
         logInfo('desk', 'node check over Tor failed: $why; not counted while tor settles or the node syncs');
-        return;
+        return false;
       }
       if (_nodeHealth != ServiceHealth.down) {
         logWarn('desk', 'node check failed: $why');
         _nodeHealth = ServiceHealth.down;
         _changed();
       }
+      return false;
     } finally {
       _tipBusy = false;
     }
@@ -2312,6 +2333,7 @@ class LepicDeskWallet implements DeskWalletApi {
       immature: s.immature.toInt(),
       minConfirmations: _minConf.toInt(),
       reportedTotal: s.total.toInt(),
+      held: held,
     );
   }
 
@@ -2330,6 +2352,7 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<List<Tx>> transactions() async {
     final raw = _entries ?? await _open.transactions(refresh: false);
     _entries = raw;
+    await _readRewardLocks(_open, raw);
     final entries = _withDevices(raw);
     final contacts = await _open.contacts();
     // Any of a contact's addresses names it, as the address reads in a row (an onion with or
@@ -2342,8 +2365,41 @@ class LepicDeskWallet implements DeskWalletApi {
     final paired = entries.any((e) => e.pairingId != null) ? await _pairingNames(contacts) : const <String, String>{};
     return [
       for (final (i, e) in entries.indexed)
-        deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, contactName: names[parseRecipient(e.counterparty ?? '').address] ?? paired[e.pairingId], cancelFinal: _cancelFinal[e.id]),
+        deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, contactName: names[parseRecipient(e.counterparty ?? '').address] ?? paired[e.pairingId], cancelFinal: _cancelFinal[e.id], lockHeight: _rewardLockOf(e)),
     ];
+  }
+
+  /// Each mining reward's first spendable height, by its output's commitment: the core's lock
+  /// height, which carries the network's maturity. Read from the outputs once per new reward;
+  /// a spent reward's stays, its row keeps showing when it matured.
+  final Map<String, int> _rewardLocks = {};
+
+  /// Reward commitments the outputs did not have (the entry stays without a lock height), so a
+  /// reward is looked up once and not on every reload.
+  final Set<String> _rewardLockMisses = {};
+
+  Future<void> _readRewardLocks(core.WalletSession session, List<core.TxEntry> entries) async {
+    bool unknown(String c) => !_rewardLocks.containsKey(c) && !_rewardLockMisses.contains(c);
+    final rewards = entries.where((e) => e.kind == core.TxKind.coinbase);
+    if (!rewards.any((e) => e.outputCommits.any(unknown))) return;
+    try {
+      for (final o in await session.outputs()) {
+        if (o.isCoinbase) _rewardLocks[o.commitment] = o.lockHeight.toInt();
+      }
+      for (final e in rewards) {
+        _rewardLockMisses.addAll(e.outputCommits.where(unknown));
+      }
+    } on core.WalletError catch (e) {
+      logWarn('desk', 'reward locks: ${e.kind.name}');
+    }
+  }
+
+  int? _rewardLockOf(core.TxEntry e) {
+    if (e.kind != core.TxKind.coinbase) return null;
+    for (final c in e.outputCommits) {
+      if (_rewardLocks[c] case final h?) return h;
+    }
+    return null;
   }
 
   /// Each pairing's name, by id: its address-book contact's, else the one it shows; none
@@ -2391,7 +2447,9 @@ class LepicDeskWallet implements DeskWalletApi {
           epicbox: c.epicbox,
           http: c.http,
           tor: c.tor,
+          epic1: c.epic1,
           note: c.note,
+          label: c.label,
           favourite: favourites.contains(c.id),
           lastUsed: [for (final a in c.addresses) lastUsed(a)].nonNulls.fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a),
         ),
@@ -2619,7 +2677,9 @@ class LepicDeskWallet implements DeskWalletApi {
 
   @override
   bool isEpicboxAddress(String to) {
-    final t = to.trim();
+    // A chat-linked address (`https://<address>@<relay>/`) is the address.
+    final read = parseRecipient(to);
+    final t = read.kind == RecipientKind.epicbox ? read.address : to.trim();
     // `es` on mainnet, `zz` on a test network.
     if (!RegExp(r'^(es|zz)[0-9A-Za-z]{38,58}(@[\w.-]+(:\d+)?)?$').hasMatch(t)) return false;
     // LEPIC checks the key's checksum; it wants the server: an address without one names the
@@ -2739,6 +2799,29 @@ class LepicDeskWallet implements DeskWalletApi {
       return await _open.finishedPaymentText(txId: id);
     } on core.WalletError catch (e) {
       throw _deskError(e);
+    }
+  }
+
+  @override
+  Future<List<String>> encodeQrSlate(String json) async {
+    try {
+      return await _service.encodeQrSlate(json: json, maxFragmentLen: core.qrFragmentLen, singleCodeMaxLen: core.qrSingleCodeMaxLen);
+    } on core.WalletError catch (e) {
+      throw _deskError(e);
+    }
+  }
+
+  @override
+  Future<core.QrSlateProgress> decodeQrSlate(List<String> parts) => _service.decodeQrSlate(parts: parts);
+
+  @override
+  Future<String> slateFileText(String path) async {
+    try {
+      return decodeSlateFile(await File(path).readAsBytes());
+    } on FormatException {
+      throw DeskError.l10n((l) => l.deskErrNotTxFile2, wrongType: true);
+    } on FileSystemException {
+      throw DeskError.l10n((l) => l.deskErrFileNotReadable);
     }
   }
 
@@ -2870,12 +2953,11 @@ class LepicDeskWallet implements DeskWalletApi {
           return SendDone(_txFor(e));
         case TxMethod.file:
           final slate = await session.createSendSlate(amount: BigInt.from(amount), minimumConfirmations: _minConf, message: message, options: r.options);
+          // Sealed for a paired contact (RFC 9.2): only its wallet opens the file.
+          final sealed = r.sealFor == null ? null : await session.pairing.sealSlate(id: r.sealFor!, slateJson: slate.json);
           final File file;
           try {
-            final dir = await _filesDir();
-            await dir.create(recursive: true);
-            file = File('${dir.path}${Platform.pathSeparator}${uniqueFileName(sendFileName(slate.slateId), (n) => File('${dir.path}${Platform.pathSeparator}$n').existsSync())}');
-            await file.writeAsString(slate.json, flush: true);
+            file = await _writeSendFile(sealed == null ? sendFileName(slate.slateId) : sealedFileName(slate.slateId), sealed ?? slate.json);
           } on FileSystemException catch (e) {
             // The payment exists in the wallet; only its file is missing.
             logWarn('desk', 'slate file not written: ${e.osError?.errorCode ?? '?'}');
@@ -2885,7 +2967,7 @@ class LepicDeskWallet implements DeskWalletApi {
           await _reload();
           final tx = _txs().where((t) => t.slateId == slate.slateId).firstOrNull ??
               Tx(id: -1, slateId: slate.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: amount, fee: 0, created: DateTime.now(), counterparty: file.path);
-          return SendFileReady(tx, file.path);
+          return SendFileReady(tx, file.path, sealedFor: sealed == null ? null : r.sealFor);
         case TxMethod.http:
           final to = (r.to ?? '').trim();
           if (httpAddressProblem(to) != null) return SendFailed.l10n((l) => httpAddressProblem(to, l)!);
@@ -2986,6 +3068,31 @@ class LepicDeskWallet implements DeskWalletApi {
     }
   }
 
+  /// Writes a file send's [text] as [name] in the app's files folder, never over another file.
+  Future<File> _writeSendFile(String name, String text) async {
+    final dir = await _filesDir();
+    await dir.create(recursive: true);
+    final file = File('${dir.path}${Platform.pathSeparator}${uniqueFileName(name, (n) => File('${dir.path}${Platform.pathSeparator}$n').existsSync())}');
+    await file.writeAsString(text, flush: true);
+    return file;
+  }
+
+  @override
+  Future<String> plainFile(String slateId) => _running(() async {
+    final String plain;
+    try {
+      plain = await _open.pairing.plainSlate('s:$slateId');
+    } on core.WalletError catch (e) {
+      throw _deskError(e);
+    }
+    try {
+      return (await _writeSendFile(sendFileName(slateId), plain)).path;
+    } on FileSystemException catch (e) {
+      logWarn('desk', 'plain slate file not written: ${e.osError?.errorCode ?? '?'}');
+      throw DeskError.l10n((l) => l.deskErrFileNotSaved);
+    }
+  });
+
   /// Signs the slate in [fileName] (a path) and writes the answer beside it, named after it
   /// ([replyFileName]); in the app's files folder when that folder cannot be written.
   @override
@@ -3007,6 +3114,7 @@ class LepicDeskWallet implements DeskWalletApi {
 
   /// Signs [json], read from [fileName], and writes the answer beside it.
   Future<ReceivedFile> _receiveJson(String json, String fileName, {bool pasted = false}) async {
+    if (isSealedText(json)) return _receiveSealed(json, fileName);
     try {
       final answer = await _open.receiveSlate(slateJson: json);
       final response = await _writeResponse(fileName, answer.slateId, answer.json, named: !pasted);
@@ -3019,12 +3127,32 @@ class LepicDeskWallet implements DeskWalletApi {
     }
   }
 
+  /// Signs the sealed [text] read from [fileName] through the pairing it came from (RFC 9.2):
+  /// the answer is sealed back to that contact when it can be, and the sender is the
+  /// pairing's name. Only a sealed file names its sender.
+  Future<ReceivedFile> _receiveSealed(String text, String fileName) async {
+    final session = _open;
+    try {
+      final opened = await session.pairing.openSlate(text);
+      final reply = await session.pairing.receiveSealed(text);
+      final response = await _writeResponse(fileName, reply.slateId, reply.answer, named: false, sealed: reply.sealed);
+      await _reload();
+      final sender = _pairedName(await session.pairing.pairings(), await _contactsOr(), opened.pairingId);
+      final tx = _txs().where((t) => t.slateId == reply.slateId).firstOrNull ??
+          Tx(id: -1, slateId: reply.slateId, direction: TxDirection.received, state: TxState.posted, method: TxMethod.file, amount: 0, fee: 0, created: DateTime.now(), pairingId: opened.pairingId, contactName: sender);
+      return ReceivedFile(tx, response, sender: sender);
+    } on core.WalletError catch (e) {
+      throw _deskError(e);
+    }
+  }
+
   /// Writes the response beside [fileName], or in the app's files folder when that fails;
   /// [named]: called after [fileName] ([replyFileName]). Returns the path written.
-  Future<String> _writeResponse(String fileName, String slateId, String json, {bool named = true}) async {
+  Future<String> _writeResponse(String fileName, String slateId, String json, {bool named = true, bool sealed = false}) async {
     final sep = Platform.pathSeparator;
     final dirOf = File(fileName).parent.path;
-    final name = replyFileName(slateId, loaded: named ? fileName.split(RegExp(r'[\\/]')).last : null);
+    // A sealed answer is its own file type (RFC 3.5).
+    final name = sealed ? sealedFileName(slateId) : replyFileName(slateId, loaded: named ? fileName.split(RegExp(r'[\\/]')).last : null);
     final beside = '$dirOf$sep${uniqueFileName(name, (n) => File('$dirOf$sep$n').existsSync())}';
     try {
       await File(beside).writeAsString(json, flush: true);
@@ -3046,6 +3174,10 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   Future<bool> isResponseText(String text) async {
     try {
+      if (isSealedText(text.trim())) {
+        final stage = (await _open.pairing.openSlate(text)).stage;
+        return stage == core.SlateStage.response || stage == core.SlateStage.requestAnswer;
+      }
       final info = await _service.inspectSlate(json: decodeSlateFile(utf8.encode(text)));
       return info.stage == core.SlateStage.response || info.stage == core.SlateStage.requestAnswer;
     } on Object {
@@ -3130,9 +3262,11 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<Tx> finalizeFile(String fileName) => _running(() async => _finalizeJson(await _readSlate(fileName)));
 
   Future<Tx> _finalizeJson(String json) async {
-    await _checkRequestAnswer(json);
+    // The sealed answer to a sealed send (RFC 9.2) finalizes through its pairing.
+    final sealed = isSealedText(json);
+    if (!sealed) await _checkRequestAnswer(json);
     try {
-      final e = await _open.finalizeAndPost(slateJson: json);
+      final e = sealed ? await _open.pairing.finalizeSealed(json) : await _open.finalizeAndPost(slateJson: json);
       await _reload();
       return _txFor(e);
     } on core.WalletError catch (e) {
@@ -3185,9 +3319,6 @@ class LepicDeskWallet implements DeskWalletApi {
   });
 
   @override
-  Future<String> exportProof(int id) => throw UnsupportedError('payment proofs (DeskFeatures.paymentProofs)');
-
-  @override
   Future<String> saveContact(Contact contact) async {
     try {
       final stored = await _open.saveContact(
@@ -3197,7 +3328,9 @@ class LepicDeskWallet implements DeskWalletApi {
           epicbox: contact.epicbox,
           http: contact.http,
           tor: contact.tor,
+          epic1: contact.epic1,
           note: contact.note,
+          label: contact.label,
         ),
       );
       final favourites = await _favourites();
@@ -3350,7 +3483,7 @@ class LepicDeskWallet implements DeskWalletApi {
               (!rec.containsKey('name') || c.name == rec['name']) &&
               (!rec.containsKey('note') || c.note == rec['note']);
           if (untouched && (c.address != s.address || c.name != s.name || c.note != s.note)) {
-            await session.saveContact(contact: core.Contact(id: c.id, name: s.name, address: s.address, note: s.note));
+            await session.saveContact(contact: core.Contact(id: c.id, name: s.name, address: s.address, note: s.note, label: c.label));
             seeds[s.id] = _seedRecord(c.id, s);
             changed = true;
           }
@@ -3504,6 +3637,7 @@ class LepicDeskWallet implements DeskWalletApi {
     if (!on) {
       _stopInvoices();
       await _stopListener();
+      await _stopMux();
       _epicboxHealth = ServiceHealth.off;
       _changed();
       return;
@@ -3539,6 +3673,7 @@ class LepicDeskWallet implements DeskWalletApi {
         _beforeOffline ??= (listening: _listener != null, http: _http != null, tor: _settings.tor);
         _stopInvoices();
         await _stopListener();
+        await _stopMux();
         await _stopHttp();
         _epicboxHealth = ServiceHealth.off;
         if (now == NetworkMode.killSwitch) {
@@ -3657,7 +3792,10 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   Future<void> _useNode(String url) async {
+    final pick = ++_picks;
     final stopping = await _nodeLock(() async {
+      // A later pick waits behind this one: only the latest runs.
+      if (pick != _picks) return null;
       logInfo('desk', 'node ${Uri.tryParse(url)?.host ?? '?'}');
       final relay = await _relay();
       if (_session != null && _config?.nodeUrl == url) {
@@ -3680,12 +3818,17 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> useNodeForSession(String url) => _nodeLock(() async {
-    if (_session == null || NetGate.restricted || await _builtInOn()) return;
-    if (_config?.nodeUrl == url) return;
-    logInfo('desk', 'node failover: ${Uri.tryParse(url)?.host ?? '?'} for this session');
-    await _switchTo(nodeUrl: url, relay: await _relay(), save: false);
-  });
+  Future<void> useNodeForSession(String url) {
+    final picks = _picks;
+    return _nodeLock(() async {
+      // The user picked a node meanwhile: that one stands.
+      if (picks != _picks) return;
+      if (_session == null || NetGate.restricted || await _builtInOn()) return;
+      if (_config?.nodeUrl == url) return;
+      logInfo('desk', 'node failover: ${Uri.tryParse(url)?.host ?? '?'} for this session');
+      await _switchTo(nodeUrl: url, relay: await _relay(), save: false);
+    });
+  }
 
   String get _beforeBuiltInKey => 'app.node.$_chain.beforeBuiltIn';
 
@@ -3703,6 +3846,8 @@ class LepicDeskWallet implements DeskWalletApi {
 
   @override
   Future<void> useBuiltInNode(bool on) async {
+    // A pick too: a failover move or an older pick still waiting does not run after it.
+    _picks++;
     // The built-in node would not be the node in use before it runs: Node only and Kill switch
     // refuse it.
     if (on && NetGate.restricted) throw DeskError.l10n((l) => l.statusOffByMode(networkModeName(l, NetGate.mode)));
@@ -3850,10 +3995,11 @@ class LepicDeskWallet implements DeskWalletApi {
   /// (LEPIC's nodeTipFor), which takes it over Tor while Tor is on. With none open, the core's
   /// own nodeTip always goes directly, so with the Tor switch on nothing is asked (null, shown
   /// as not known yet) unless the node is on this computer.
-  Future<core.NodeTip?> _nodeTip(core.WalletConfig config) async {
+  /// [wait] bounds the ask through the wallet instead of the check timeouts.
+  Future<core.NodeTip?> _nodeTip(core.WalletConfig config, {Duration? wait}) async {
     final session = _session;
     if (session != null) {
-      final wait = _nodeOverTor(config.nodeUrl) && nodeTorTimeout > nodeTimeout ? nodeTorTimeout : nodeTimeout;
+      wait ??= _nodeOverTor(config.nodeUrl) && nodeTorTimeout > nodeTimeout ? nodeTorTimeout : nodeTimeout;
       return session.nodeTipFor(config: config).timeout(wait);
     }
     // No wallet open, so no tor: with the Tor switch on (or Tor only, before it is saved) a
@@ -3862,6 +4008,13 @@ class LepicDeskWallet implements DeskWalletApi {
       return null;
     }
     return _service.nodeTip(config: config).timeout(nodeTimeout);
+  }
+
+  @override
+  void dropNodeConnections() {
+    try {
+      _session?.dropNodeConnections();
+    } catch (_) {}
   }
 
   @override
@@ -3928,7 +4081,8 @@ class LepicDeskWallet implements DeskWalletApi {
     final session = _open;
     _epicboxHealth = ServiceHealth.checking;
     _changed();
-    _listener = session.startListener().listen(
+    unawaited(_startMux());
+    _listener = (mux?.startListener() ?? session.startListener()).listen(
       (e) {
         switch (e.kind) {
           case core.ListenerEventKind.connected:
@@ -4092,7 +4246,15 @@ class LepicDeskWallet implements DeskWalletApi {
     _epicboxOverTor = on;
     _clearBlocked();
     final session = _session;
-    if (session != null) await _routeTor(session);
+    if (session != null) {
+      await _routeTor(session);
+      // The groups follow the setting: the contacts start again in theirs.
+      final m = _mux;
+      if (m != null && m.contactsGroup != null) {
+        await m.stopContacts();
+        await _startMux();
+      }
+    }
     _changed();
   }
 
@@ -4435,6 +4597,27 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     await sub.cancel();
     _changed();
+  }
+
+  EpicboxMux? _mux;
+  core.WalletSession? _muxOf;
+
+  /// Push sessions for the contacts: started once Epicbox may run, ended with the wallet's
+  /// session (a lock forgets them) or when Epicbox stops.
+  Future<void> _startMux() async {
+    if (NetGate.restricted || !NetGate.epicbox) return;
+    final m = mux;
+    if (m == null || m.contactsGroup != null) return;
+    await m.startContacts();
+  }
+
+  Future<void> _stopMux() async {
+    final m = _mux;
+    _mux = null;
+    _muxOf = null;
+    if (m == null) return;
+    await m.stopContacts();
+    m.close();
   }
 
   Future<void> _stopListener() async {
@@ -4904,6 +5087,13 @@ class LepicDeskWallet implements DeskWalletApi {
     if (!_invoiceNotices.isClosed) _invoiceNotices.add(notice);
   }
 
+  /// Routine news of [session]'s slate [slateId]: [notice] waits for the end of its run
+  /// ([NoticeBatch]). None just ends the slate in the batch.
+  void _hold(core.WalletSession session, HeldKind kind, String slateId, [InvoiceNotice? notice]) => raiseNotice(
+    session.checks.notices,
+    HeldNotice(kind, slateId: slateId, show: notice == null ? null : () => _notify(notice)),
+  );
+
   /// After an unlock or a reopen on another server: the session's invoice events and the
   /// scheduler, on that session only.
   void _startInvoices() {
@@ -4915,7 +5105,8 @@ class LepicDeskWallet implements DeskWalletApi {
     // can find the payment not yet posted ("Not on the network").
     if (session.pairing.supported) {
       _pairingSub = session.pairing.events().listen((e) {
-        if (e.kind == core.PairingEventKind.paymentFinalized && _session == session) unawaited(_reload());
+        final again = e.kind == core.PairingEventKind.paymentFinalized || e.kind == core.PairingEventKind.eventsMissed;
+        if (again && _session == session) unawaited(_reload());
       });
     }
     if (!session.supportsInvoices) return;
@@ -4980,19 +5171,27 @@ class LepicDeskWallet implements DeskWalletApi {
   /// A payer: an invoice parked, posted, withdrawn or expired. Never pays anything.
   Future<void> _onInvoiceEvent(core.WalletSession session, core.InvoiceEvent e) async {
     // What reached this device only, for the linked device.
-    if (e.kind == core.InvoiceEventKind.paymentPosted || e.kind == core.InvoiceEventKind.paymentCancelled || e.kind == core.InvoiceEventKind.received) {
+    if (e.kind == core.InvoiceEventKind.paymentPosted || e.kind == core.InvoiceEventKind.paymentCancelled || e.kind == core.InvoiceEventKind.paymentDeclined || e.kind == core.InvoiceEventKind.received) {
       _forward?.call(e);
     }
     if (_session != session) return;
+    final ended = switch (e.kind) {
+      core.InvoiceEventKind.withdrawn => HeldKind.withdrawn,
+      core.InvoiceEventKind.expired => HeldKind.expired,
+      core.InvoiceEventKind.declined => HeldKind.declined,
+      core.InvoiceEventKind.paymentCancelled || core.InvoiceEventKind.paymentDeclined => HeldKind.cancelled,
+      _ => null,
+    };
+    if (ended != null) _hold(session, ended, e.slateId);
     final seen = _waitingSeen[e.slateId];
     final now = DateTime.now();
     switch (e.kind) {
       case core.InvoiceEventKind.withdrawn when seen != null:
         _endedUnpaid[e.slateId] = seen.copyWith(state: PayState.withdrawn, answeredAt: now);
-        _notify(InvoiceNotice(InvoiceNoticeKind.withdrawn, slateId: e.slateId, who: seen.label));
+        _hold(session, HeldKind.withdrawn, e.slateId, InvoiceNotice(InvoiceNoticeKind.withdrawn, slateId: e.slateId, who: seen.label));
       case core.InvoiceEventKind.expired when seen != null:
         _endedUnpaid[e.slateId] = seen.copyWith(state: PayState.expired, answeredAt: now);
-        _notify(InvoiceNotice(InvoiceNoticeKind.expired, slateId: e.slateId, who: seen.label));
+        _hold(session, HeldKind.expired, e.slateId, InvoiceNotice(InvoiceNoticeKind.expired, slateId: e.slateId, who: seen.label));
       case core.InvoiceEventKind.declined when seen != null:
         _endedUnpaid[e.slateId] = seen.copyWith(state: PayState.declined, answeredAt: now);
       // Unverified (the session tells each slate once): inform only, act on nothing.
@@ -5021,6 +5220,11 @@ class LepicDeskWallet implements DeskWalletApi {
         await _reload();
         if (_session == session) await _releaseSenderCancelled();
         return;
+      // Not an invoice: the receiver of a send refused it. The core cancelled the send.
+      case core.InvoiceEventKind.paymentDeclined:
+        logInfo('desk', 'receiver declined a send');
+        await _reload();
+        return;
       case _:
         break;
     }
@@ -5032,6 +5236,15 @@ class LepicDeskWallet implements DeskWalletApi {
   /// raises each once (a repeated bounce withdraws and tells once).
   Future<void> _onIssuerEvent(core.WalletSession session, core.IssuerEvent e) async {
     if (_session != session) return;
+    // Held now, in the run that brought it: the words are looked up when it shows.
+    final held = switch (e.kind) {
+      core.IssuerEventKind.paid => HeldKind.paid,
+      core.IssuerEventKind.expired => HeldKind.expired,
+      _ => null,
+    };
+    if (held != null) {
+      raiseNotice(session.checks.notices, HeldNotice(held, slateId: e.slateId, show: () => unawaited(_tellIssuer(session, e))));
+    }
     await _reload();
     // "Paid" comes when the invoice is finalized; its post follows in the same collect. Read
     // again once it is out, so the row never sits on "Not posted".
@@ -5040,6 +5253,11 @@ class LepicDeskWallet implements DeskWalletApi {
         if (_session == session) await _reload();
       }));
     }
+    if (held == null) await _tellIssuer(session, e);
+  }
+
+  /// The notice of an issuer's event, with the amount and the payer's name.
+  Future<void> _tellIssuer(core.WalletSession session, core.IssuerEvent e) async {
     final kind = switch (e.kind) {
       core.IssuerEventKind.paid => InvoiceNoticeKind.paid,
       core.IssuerEventKind.declined => InvoiceNoticeKind.declined,
@@ -5231,6 +5449,7 @@ class LepicDeskWallet implements DeskWalletApi {
       state: requestState(r.state, e, tip: _tip, minConf: minConf),
       confirmations: tx?.confirmations ?? 0,
       byFile: r.byFile,
+      inPerson: e?.epic1Via == Epic1Via.inPerson,
     );
   }
 
@@ -5241,7 +5460,8 @@ class LepicDeskWallet implements DeskWalletApi {
     _invoiceCheck = InvoiceCheck.checking;
     try {
       await _collectInvoices(session);
-      if (_listener == null) await _drainPayments(session);
+      // Nothing issued, nothing to drain: the Epicbox listener stays the user's choice.
+      if (_paymentsWanted()) await _drainPayments(session);
       _invoiceCheck = InvoiceCheck.ok;
       _invoiceProblem = null;
     } on core.WalletError catch (e) {
@@ -5316,10 +5536,14 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   Future<void> cancelRequestPayment(String slateId) async {
     final entries = _entries ?? await _open.transactions(refresh: false);
-    final txId = entries.where((e) => e.slateId == slateId && e.isRequest).firstOrNull?.id;
-    if (txId == null) throw const InvoiceError(InvoiceProblem.invalid, 'No such invoice'); // l10n-ok
+    final entry = entries.where((e) => e.slateId == slateId && e.isRequest).firstOrNull;
+    final txId = entry?.id;
+    if (entry == null || txId == null) throw const InvoiceError(InvoiceProblem.invalid, 'No such invoice'); // l10n-ok
     try {
-      await _running(() => _open.cancelTransaction(txId: txId));
+      await _running(() async {
+        await relayCancelFirst(_open, entry);
+        await _open.cancelTransaction(txId: txId);
+      });
     } on core.WalletError catch (e) {
       throw _cancelError(e);
     }
@@ -5419,6 +5643,24 @@ class LepicDeskWallet implements DeskWalletApi {
   core.PairingApi get pairing => _session?.pairing ?? const core.NoPairing();
 
   @override
+  Epic1Wallet? get epic1 => _session?.epic1;
+
+  @override
+  Boosts? get boosts => _session?.boosts;
+
+  @override
+  EpicboxMux? get mux {
+    final session = _session;
+    if (session == null) return null;
+    if (!identical(session, _muxOf)) {
+      _mux?.close();
+      _muxOf = session;
+      _mux = EpicboxMux.of(session, MuxPolicy.of(appConfig));
+    }
+    return _mux;
+  }
+
+  @override
   Future<PeerCompat?> peerCompat(String address) => _service.peerCompat(address);
 
   @override
@@ -5471,6 +5713,9 @@ class LepicDeskWallet implements DeskWalletApi {
         if (_session == session) unawaited(sync());
       case ForwardKind.cancelled:
         logInfo('desk', 'the linked device heard a payment cancelled');
+        await _reload();
+      case ForwardKind.declined:
+        logInfo('desk', 'the linked device heard a send declined');
         await _reload();
       case ForwardKind.invoice:
         _notify(InvoiceNotice(InvoiceNoticeKind.requestOnDevice, slateId: notice.slateId, who: notice.device));
@@ -5573,6 +5818,7 @@ class LepicDeskWallet implements DeskWalletApi {
       final summary = await session.summary(refresh: false, minimumConfirmations: _minConf);
       final entries = await session.transactions(refresh: false);
       final finals = await _cancelFinalOf(session, entries);
+      await _readRewardLocks(session, entries);
       // A later read is under way or done: it saw the newer state (a posted payment).
       if (run != _reloads) return;
       _summary = summary;
@@ -5593,12 +5839,12 @@ class LepicDeskWallet implements DeskWalletApi {
     final entries = _withDevices(_entries ?? const <core.TxEntry>[]);
     _blockWaits.saw(entries, BigInt.from(_tip));
     return [
-      for (final (i, e) in entries.indexed) deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, wait: _waitOf(e), cancelFinal: _cancelFinal[e.id]),
+      for (final (i, e) in entries.indexed) deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1 - i, wait: _waitOf(e), cancelFinal: _cancelFinal[e.id], lockHeight: _rewardLockOf(e)),
     ];
   }
 
   Tx _txFor(core.TxEntry e) =>
-      _txs().where((t) => t.id == e.id && e.id != null).firstOrNull ?? deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1, wait: _waitOf(e), cancelFinal: _cancelFinal[e.id]);
+      _txs().where((t) => t.id == e.id && e.id != null).firstOrNull ?? deskTx(e, tip: _tip, minConf: _minConf.toInt(), fallbackId: -1, wait: _waitOf(e), cancelFinal: _cancelFinal[e.id], lockHeight: _rewardLockOf(e));
 
   /// Stops background work for good (the app is closing).
   Future<void> dispose() async {
@@ -5661,7 +5907,7 @@ Output deskOutput(core.WalletOutput o, {required int minConf, String? heldBy}) {
 
 /// One history row as the desktop UI shows it. [tip] is the node's height, for confirmations.
 /// Rows without a local id (imported, restored) get [fallbackId], below 0.
-Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int fallbackId, String? contactName, DateTime? now, BlockWait wait = BlockWait.none, bool? cancelFinal}) {
+Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int fallbackId, String? contactName, DateTime? now, BlockWait wait = BlockWait.none, bool? cancelFinal, int? lockHeight}) {
   final sent = e.kind == core.TxKind.sent || e.kind == core.TxKind.sentCancelled;
   final fee = e.fee?.toInt() ?? 0;
   final height = e.blockHeight?.toInt();
@@ -5722,8 +5968,11 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     outputCommits: e.outputCommits,
     expiryHeight: e.ttlCutoffHeight?.toInt(),
     coinbase: e.kind == core.TxKind.coinbase,
+    lockHeight: e.kind == core.TxKind.coinbase ? lockHeight : null,
     otherWallet: e.origin == core.TxOrigin.otherWallet,
     unverified: e.unverified,
+    epic1Via: e.epic1Via,
+    sealed: e.sealed,
     foundByScan: e.source == core.TxSource.restored,
     foundDuring: switch (e.foundDuring) {
       core.TxFoundDuring.restore => FoundDuring.restore,
@@ -5748,6 +5997,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     detail: e.statusDetail,
     senderPosted: core.senderReportsPosted(e, now: now ?? DateTime.now()),
     senderCancelled: core.senderCancelled(e),
+    receiverDeclined: core.receiverDeclined(e),
     pairingId: e.pairingId,
     blockWait: wait,
     credited: e.amountCredited.toInt(),
@@ -5817,7 +6067,7 @@ InvoiceError invoiceError(core.WalletError e, {bool issuing = false}) => Invoice
   core.WalletErrorKind.invoiceLockedAboveTip => InvoiceProblem.lockedAboveTip,
   core.WalletErrorKind.amountMismatch => InvoiceProblem.amountMismatch,
   _ => InvoiceProblem.invalid,
-}, deskErrorText(e), cause: e.kind.name);
+}, deskErrorText(e), cause: e.kind.name, source: e);
 
 /// History backups are small; a file far larger is not one (the phone's limit).
 const int maxDeskHistoryBytes = 32 << 20;
@@ -5891,6 +6141,9 @@ class _DeskNameServiceHost implements NameServiceHost {
   core.PairingApi get pairing => _host.pairing;
 
   @override
+  Boosts get boosts => _host.boosts;
+
+  @override
   bool get online => _online();
 
   @override
@@ -5908,6 +6161,9 @@ class _DeskNameServiceHost implements NameServiceHost {
 
   @override
   Future<core.PaymentsDrainReport> drain(String serviceKeyHex, int generation) => _host.drain(serviceKeyHex, generation);
+
+  @override
+  Future<List<core.ListingDrainResult>> drainMany(List<ListingDrain> listings) => _host.drainMany(listings);
 }
 
 /// [LepicDeskWallet.deviceHost]: the session of one wallet, whichever is open now. While the
@@ -5928,6 +6184,9 @@ class _DeskDeviceHost implements DeviceHost {
 
   @override
   core.PairingApi get pairing => _session.pairing;
+
+  @override
+  Boosts get boosts => _session.boosts;
 
   @override
   bool get online => _online();

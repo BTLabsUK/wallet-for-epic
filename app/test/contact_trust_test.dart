@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The trust policy on the phone's screens: the contact page's compatibility lines (a line,
 // never a badge), the mailbox route hidden while a contact's key answers as another wallet app,
-// a mailbox send unanswered for 24 hours and 7 days with Cancel and send by Epicbox (one
+// a mailbox send unanswered for 24 hours and 7 days with Cancel and send to their public Epicbox address (one
 // confirm, then the ordinary cancel and an ordinary Epicbox send), and the pruning of what the
 // wallet learned about keys on every open.
 
@@ -27,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/experimental.dart';
 
 final AppLocalizations _l = englishStrings;
 final DateTime _now = DateTime(2026, 11, 1, 12);
@@ -81,7 +80,7 @@ class _NoPrice implements PriceSource {
 
 class _Harness {
   final session = FakeWalletSession(summary: _summary);
-  final store = MemorySecretStore()..values[phoneAdvancedPrefsKey] = phoneExperimentalOn;
+  final store = MemorySecretStore();
   final files = FakeSlateFiles();
   late final service = FakeWalletService(session: session);
 
@@ -131,7 +130,6 @@ class _Harness {
         overrides: [
     walletServiceProvider.overrideWithValue(service),
     secretStoreProvider.overrideWithValue(store),
-    invoicesOnProvider.overrideWithValue(true),
     updatePlatformProvider.overrideWithValue(null),
     priceSourceProvider.overrideWithValue(_NoPrice()),
     qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
@@ -155,14 +153,14 @@ String _lineText(WidgetTester tester) => tester.widget<Text>(find.byKey(contactT
 
 void main() {
   group('contact page line', () {
-    testWidgets('answered by another wallet app: a line under the Pairing block, the badge stays', (tester) async {
+    testWidgets('answered by another wallet app: a line under the Pairing block, no Verified badge', (tester) async {
       final h = _Harness()
         ..anna()
         ..pair()
         ..learned(marked: _ago(const Duration(days: 40)), unmarked: _ago(const Duration(days: 1)));
       await h.pump(tester, const ContactPage(contactId: 'c1'));
       expect(_lineText(tester), _l.trustLineOtherApp('Anna'));
-      expect(find.text(_l.trustVerified), findsWidgets, reason: 'the badge stays');
+      expect(find.text(_l.trustVerified), findsNothing, reason: 'a verified contact draws as the frame: the paired line, no badge');
     });
 
     testWidgets('not heard for 90 days: the date of the latest sign of life', (tester) async {
@@ -193,22 +191,24 @@ void main() {
 
   group('Send', () {
     Widget line() => Scaffold(
-      body: SendPairingLine(address: _anna, epicbox: true, viaMailbox: false, onViaMailbox: (_) {}, onAddress: (_) {}),
+      body: SendPairingLine(address: _anna, epicbox: true, viaMailbox: null, onViaMailbox: (_) {}, onAddress: (_) {}),
     );
+    bool on(WidgetTester tester) => tester.widget<SegmentedButton<bool>>(find.byKey(sendRouteKey)).selected.single;
 
-    testWidgets('the mailbox switch is hidden while the key answers as another wallet app', (tester) async {
+    testWidgets('the selector starts on the public address, with the reason, while the key answers as another wallet app', (tester) async {
       final h = _Harness()
         ..anna()
         ..pair();
       await h.pump(tester, line());
-      expect(find.byKey(sendViaMailboxKey), findsOneWidget, reason: 'nothing learned: the route is offered');
+      expect(on(tester), isTrue, reason: 'nothing learned: the pairing is the default');
 
       final g = _Harness()
         ..anna()
         ..pair()
         ..learned(marked: _ago(const Duration(days: 40)), unmarked: _ago(const Duration(days: 1)));
       await g.pump(tester, line());
-      expect(find.byKey(sendViaMailboxKey), findsNothing);
+      expect(on(tester), isFalse);
+      expect(find.text(_l.sendRouteReasonOtherApp('Anna')), findsOneWidget);
     });
   });
 
@@ -219,11 +219,12 @@ void main() {
         ..pair();
       final tx = h.waiting(_ago(const Duration(hours: 20)));
       await h.pump(tester, TxDetailsScreen(txKey: tx.key));
-      expect(find.text(_l.txStatusWaitingFor('Anna')), findsWidgets);
+      // The steps say whose answer it waits for.
+      expect(find.textContaining(_l.phoneProgAnswersEpicboxNamed('Anna')), findsWidgets);
       expect(find.byKey(mailboxResendCardKey), findsNothing);
     });
 
-    testWidgets('after 24 hours: Not answered yet, Cancel and send by Epicbox first, Keep waiting closes', (tester) async {
+    testWidgets('after 24 hours: Not answered yet, Cancel and send to their public Epicbox address first, Keep waiting closes', (tester) async {
       final h = _Harness()
         ..anna()
         ..pair();

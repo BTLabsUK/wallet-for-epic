@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../contacts.dart' show contactsProvider, favouriteContactsProvider;
 import '../errors.dart';
 import '../l10n.dart';
+import '../network.dart' show chainFileTag;
 import '../pairing_providers.dart' show pairingsProvider;
 import '../providers.dart';
 import '../settings.dart';
@@ -82,36 +83,6 @@ class PlatformHistoryFiles implements HistoryFiles {
   }
 }
 
-/// Records saves and shares and hands out queued picks, for widget tests.
-class FakeHistoryFiles implements HistoryFiles {
-  final List<({String name, Uint8List bytes})> saved = [];
-  final List<({String name, Uint8List bytes})> shared = [];
-  final List<Uint8List?> picks = [];
-
-  @override
-  bool canShare = true;
-
-  @override
-  Future<bool> save({
-    required String name,
-    required Uint8List bytes,
-    required String dialogTitle,
-  }) async {
-    saved.add((name: name, bytes: bytes));
-    return true;
-  }
-
-  @override
-  Future<bool> share({required String name, required Uint8List bytes}) async {
-    shared.add((name: name, bytes: bytes));
-    return true;
-  }
-
-  @override
-  Future<Uint8List?> pick({required String dialogTitle}) async =>
-      picks.isEmpty ? null : picks.removeAt(0);
-}
-
 final historyFilesProvider = Provider<HistoryFiles>(
   (ref) => const PlatformHistoryFiles(),
 );
@@ -121,7 +92,7 @@ final historyFilesProvider = Provider<HistoryFiles>(
 /// the extension and the content.
 String historyFileName(Chain chain, DateTime day, String extension) {
   String two(int v) => v.toString().padLeft(2, '0');
-  final tag = chain == Chain.mainnet ? '' : '${chain.name}-';
+  final tag = chainFileTag(chain);
   return 'epic-wallet-data-$tag${day.year}${two(day.month)}'
       '${two(day.day)}.$extension';
 }
@@ -129,7 +100,7 @@ String historyFileName(Chain chain, DateTime day, String extension) {
 /// `epic-payments-<yyyyMMdd>.csv`, the name offered for a new payments export.
 String paymentsFileName(Chain chain, DateTime day) {
   String two(int v) => v.toString().padLeft(2, '0');
-  final tag = chain == Chain.mainnet ? '' : '${chain.name}-';
+  final tag = chainFileTag(chain);
   return 'epic-payments-$tag${day.year}${two(day.month)}${two(day.day)}.csv';
 }
 
@@ -180,7 +151,7 @@ Future<bool> handOverFile(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
                   title,
                   style: Theme.of(context).textTheme.titleMedium,
@@ -188,17 +159,19 @@ Future<bool> handOverFile(
               ),
               if (note != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Text(note),
                 ),
               // Share first: the copy that matters is the one off this phone.
               ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 leading: const Icon(Icons.share),
                 title: Text(l.historyBackupShare),
                 subtitle: Text(l.historyBackupShareSubtitle),
                 onTap: () => Navigator.pop(context, _Destination.share),
               ),
               ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 leading: const Icon(Icons.save_alt),
                 title: Text(l.historyBackupSaveToDevice),
                 subtitle: Text(l.historyBackupSaveToDeviceSubtitle),
