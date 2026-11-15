@@ -63,7 +63,7 @@
   "@deskOnbWelcomeFolderWhere": {
     "description": "Short explanation under 'App data folder'."
   },
-  "deskOnbWelcomeFolderDetail": "With the local node, the blockchain is kept here too. A new folder must be empty: the app makes its folders there and keeps using it.",
+  "deskOnbWelcomeFolderDetail": "With the local node, the chain is kept here too. A new folder must be empty: the app makes its folders there and keeps using it.",
   "@deskOnbWelcomeFolderDetail": {
     "description": "Longer explanation shown when the info button is pressed."
   },
@@ -185,9 +185,9 @@
   "@deskOnbCreateHide": {
     "description": "Button that hides the revealed recovery words again. One short word."
   },
-  "deskOnbCreateShowQr": "Show QR",
+  "deskOnbCreateShowQr": "Show as a code",
   "@deskOnbCreateShowQr": {
-    "description": "Button that shows the recovery phrase as a QR code."
+    "description": "New wallet, recovery phrase step: button that shows the phrase as a QR code in a dialog. The canvas rule: 'Show as a code', never 'Show QR'."
   },
   "deskOnbCreateQrWarn": "Anyone who scans this code can take the coins",
   "@deskOnbCreateQrWarn": {
@@ -201,7 +201,7 @@
   "@deskOnbCreateQrLabel": {
     "description": "Screen-reader label of the recovery phrase QR code image."
   },
-  "deskOnbCreateWritten": "I have written down all {count, plural, one{{count} word} other{{count} words}}",
+  "deskOnbCreateWritten": "All {count, plural, one{{count} word} other{{count} words}} written down",
   "@deskOnbCreateWritten": {
     "description": "Checkbox label the user ticks after writing the recovery phrase down. {count} is the number of words (12 or 24).",
     "placeholders": {
@@ -240,7 +240,7 @@
   "@deskOnbRestoreSide": {
     "description": "Title above the step rail on the left of the restore pages and label of the primary button of the password step."
   },
-  "deskOnbRestorePasswordLead": "Set the password that unlocks this wallet on this computer.",
+  "deskOnbRestorePasswordLead": "It unlocks this wallet on this computer.",
   "@deskOnbRestorePasswordLead": {
     "description": "Text under the title of the password step of the restore flow."
   },
@@ -248,25 +248,22 @@
   "@deskOnbRestoreNothingToPaste": {
     "description": "Status line under the phrase grid when Paste found no words on the clipboard."
   },
-  "deskOnbRestoreBadWord": "Word {position}, “{word}”, is not in the word list.",
+  "deskOnbRestoreBadWord": "Word {position} is not in the word list.",
   "@deskOnbRestoreBadWord": {
-    "description": "Status line under the phrase grid: a typed word is not a valid recovery word. {position} is its number in the phrase.",
+    "description": "Status line under the phrase grid: a typed word is not a valid recovery word. {position} is its number in the phrase; the word itself is never shown.",
     "placeholders": {
       "position": {
         "type": "int"
-      },
-      "word": {
-        "type": "String"
       }
     }
   },
-  "deskOnbRestoreBadWords": "Not in the word list: {words}.",
+  "deskOnbRestoreBadWords": "Words {positions} are not in the word list.",
   "@deskOnbRestoreBadWords": {
-    "description": "Status line under the phrase grid when more than one word is not a valid recovery word. {words} lists them as \"word (place)\", comma-separated.",
+    "description": "Status line under the phrase grid when more than one word is not a valid recovery word. {positions} lists their numbers in the phrase, comma-separated; never the words.",
     "placeholders": {
-      "words": {
+      "positions": {
         "type": "String",
-        "example": "harbo (24), wandr (15)"
+        "example": "15, 24"
       }
     }
   },
@@ -411,9 +408,9 @@
   "@deskOnbUnlockNote": {
     "description": "Note under the unlock progress list."
   },
-  "deskOnbUnlockTitle": "Unlock wallet",
+  "deskOnbUnlockTitle": "Welcome back",
   "@deskOnbUnlockTitle": {
-    "description": "Title of the unlock page."
+    "description": "Title of the unlock card: a returning person opens a wallet that is already on this computer."
   },
   "deskOnbUnlockRemember": "Remember on this computer",
   "@deskOnbUnlockRemember": {
@@ -1074,5 +1071,49 @@
   "deskOnbUnlockUsePhrase": "Enter recovery phrase",
   "@deskOnbUnlockUsePhrase": {
     "description": "Button on Unlock failed when the wallet's key is gone from the system keychain or key store; opens Set a new password, where the recovery phrase opens the wallet again."
+  },
+  "deskOnbWelcomeFactAccount": "No sign-up",
+  "@deskOnbWelcomeFactAccount": {
+    "description": "Welcome, under the doors: the first of three short facts, its bold title. There is no sign-up."
+  },
+  "deskOnbWelcomeFactAccountText": "No sign-up. The keys stay on this computer and nowhere else.",
+  "@deskOnbWelcomeFactAccountText": {
+    "description": "Welcome: the line under 'No account'."
+  },
+  "deskOnbWelcomeFactLink": "Pay with one link",
+  "@deskOnbWelcomeFactLink": {
+    "description": "Welcome: the second fact's bold title. A payment can be sent with a single epic1 link."
+  },
+  "deskOnbWelcomeFactLinkText": "epic1 links and Epicbox deliver payments, sealed between paired contacts.",
+  "@deskOnbWelcomeFactLinkText": {
+    "description": "Welcome: the line under 'Pay with one link'. 'epic1' and 'Epicbox' are names: keep them as they are (epic1 shows as its wordmark)."
+  },
+  "deskOnbWelcomeFactNode": "Own node, optional",
+  "@deskOnbWelcomeFactNode": {
+    "description": "Welcome: the third fact's bold title. The wallet can run its own node; it is optional."
+  },
+  "deskOnbWelcomeFactNodeText": "The wallet can run one on this computer. A public node works too.",
+  "@deskOnbWelcomeFactNodeText": {
+    "description": "Welcome: the line under the third fact. 'one' is a node."
+  },
+  "deskOnbUnlockLead": "Enter the password to open this wallet.",
+  "@deskOnbUnlockLead": {
+    "description": "The sentence under the unlock card's title."
+  },
+  "deskOnbKeyNextCreate": "Next field, then create",
+  "@deskOnbKeyNextCreate": {
+    "description": "Start steps' key strip: what Enter does on the new wallet's password step (moves to the next field, from the last one creates the wallet)."
+  },
+  "deskOnbKeyNextRestore": "Next field, then restore",
+  "@deskOnbKeyNextRestore": {
+    "description": "Start steps' key strip: what Enter does on the restore's password step."
+  },
+  "deskOnbKeyNextSet": "Next field, then set",
+  "@deskOnbKeyNextSet": {
+    "description": "Start steps' key strip: what Enter does on the new password step of Forgot password."
+  },
+  "deskOnbKeyNextImport": "Next field, then import",
+  "@deskOnbKeyNextImport": {
+    "description": "Start steps' key strip: what Enter does on an old wallet's password form in Import wallets."
   }
 }

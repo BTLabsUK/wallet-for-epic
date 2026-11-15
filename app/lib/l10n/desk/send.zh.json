@@ -67,7 +67,6 @@
   "deskSendEpicboxOff": "Epicbox 未连接",
   "deskSendEpicboxOffTab": "开启 Epicbox 接收即可通过 Epicbox 发送，或使用 {method}。",
   "deskSendEpicboxTurnOn": "开启 Epicbox 接收",
-  "deskSendDoneViaDirect": "已完成并广播到网络。",
   "deskSendDoneViaEpicbox": "已交给 Epicbox。接收方响应后即完成。",
   "deskSendViewTx": "在“活动”中查看",
   "deskSendFailedTitle": "发送失败",
@@ -132,7 +131,6 @@
   "deskSendDandelionOff": "Dandelion++ 已关闭",
   "deskSendFactMessage": "留言",
   "deskSendPassword": "密码",
-  "deskSendPasswordHelp": "每次发送都需要输入钱包密码。",
   "deskSendBusyFile": "正在创建文件。",
   "deskSendBusyTor": "正在经由 Tor 连接对方钱包…这可能需要一些时间。请保持应用打开。",
   "deskSendBusy": "正在发送。这可能需要几秒钟；请保持此窗口打开。",
@@ -145,5 +143,14 @@
   "deskSendMessageTooLongPlain": "消息太长，请缩短。",
   "deskSendRelayUnknownTitle": "未知的 Epicbox 服务器",
   "deskSendRelayUnknownText": "此应用不认识服务器 {relay}。发送前请检查地址。你仍然可以发送。",
-  "deskSendHintNeedsMethod": "确认需要 {method}"
+  "deskSendHintNeedsMethod": "确认需要 {method}",
+  "deskSendSummaryTo": "给 {name}",
+  "deskSendPickSendTitle": "发送给联系人",
+  "deskSendPickSendDesc": "已配对的联系人收到密封付款，其他联系人通过已保存的地址收款。",
+  "deskSendPickSendTo": "发送给 {name}",
+  "deskSendPickChooseName": "选择 {name}",
+  "deskSendPickChoose": "选择",
+  "deskSendPickKeyMove": "选择",
+  "deskSendPickKeySend": "发送给所选联系人",
+  "deskSendPickKeyTake": "使用所选联系人"
 }

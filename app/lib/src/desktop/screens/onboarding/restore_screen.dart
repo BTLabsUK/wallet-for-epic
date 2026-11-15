@@ -2,7 +2,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
@@ -14,13 +14,13 @@ import '../../../trust_ids.dart';
 import '../../../ui/scan_start.dart';
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
-import '../scan/desk_scan_text.dart';
+
 import 'onboarding_parts.dart';
 import '../../../phrase_problem.dart';
 import 'phrase_grid.dart';
 import 'reset_password_screen.dart' show ResetPasswordArg;
 import 'same_wallet_dialog.dart';
-import 'setup_screen.dart' show SetupFirstRun;
+import 'setup_screen.dart' show afterWalletAdded;
 import 'unlock_screen.dart' show UnlockPick;
 
 enum RestoreStep { words, wordsFilled, account, restoring, failed }
@@ -46,7 +46,9 @@ class RestoreScreen extends ConsumerStatefulWidget {
   ConsumerState<RestoreScreen> createState() => _RestoreScreenState();
 }
 
-class _RestoreScreenState extends ConsumerState<RestoreScreen> {
+class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<RestoreScreen> {
+  @override
+  PhraseEntry get phraseEntry => _entry;
   static const _sample =
       'orbit hazard velvet cabin sudden meadow brick gesture lunar invest pledge saddle timber crisp wonder echo faculty notable ripple garlic stamp dwarf enjoy harbo'; // l10n-ok: sample recovery words
 
@@ -99,7 +101,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   }
 
   void _onEntry() {
-    _clipboardEmpty = false;
+    nothingToPaste = false;
     if (mounted) setState(() {});
   }
 
@@ -117,32 +119,6 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
 
   /// Dates map to heights only on mainnet; a test network starts by height.
   bool get _datesOk => !ref.read(onbFlowProvider).testNet;
-
-
-  Future<void> _pasteClipboard() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    _takePhrase(data?.text ?? '');
-  }
-
-  /// Scan: a phrase code the camera read (or the dialog's paste) goes the Paste way.
-  Future<void> _scanPhrase() async {
-    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrPhraseHint, phrase: true);
-    if (r == null) return;
-    _takePhrase(r.scanText);
-  }
-
-  void _takePhrase(String text) {
-    if (!mounted) return;
-    if (PhraseEntry.split(text).isEmpty) {
-      setState(() => _clipboardEmpty = true);
-      return;
-    }
-    _clipboardEmpty = false;
-    _entry.pasteAndFocus(text);
-  }
-
-  bool _clipboardEmpty = false;
-
   /// Use N words: the phrase of a wallet already in the list opens that wallet instead;
   /// any other goes on to the password step. A list that cannot be read goes on too: restore
   /// checks again before it makes anything.
@@ -204,11 +180,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         await ref.read(deskProvider.notifier).lock();
         if (!mounted) return;
       }
-      final added = await addedWallet(api, before, _name ?? defaultWalletName(ref), notice: context.l10n.deskOnbRestoreDone);
+      final added = await addedWallet(api, before, _name ?? defaultWalletName(ref), notice: context.l10n.deskOnbRestoreDone, password: _password.text);
       if (!mounted) return;
-      await markSetupPending(api, added.id, restored: true);
-      if (!mounted) return;
-      ref.read(deskNavProvider.notifier).reset(DeskRoute.setup, SetupFirstRun(added, second: before.isNotEmpty));
+      await afterWalletAdded(ref, added, second: before.isNotEmpty, restored: true);
     } catch (e) {
       // The type, and for a refused DPAPI its code; never the password or the phrase.
       logWarn('desk', 'wallet not restored: ${e is SecretProtectError ? e : e.runtimeType}');
@@ -236,20 +210,20 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         return DeskStepBack(
           onBack: () {},
           child: ProgressView(
-          title: _failure != null || _permissionDenied ? l.deskOnbRestoreNotRestored : l.deskOnbRestoreRestoring,
-          stages: [
-            Stage('restore', l.deskOnbRestoreRestoring),
-            if (_locking) Stage('lock', l.deskOnbCreateLocking),
-          ],
-          current: 'restore',
-          failed: 'restore',
-          failure: _permissionDenied ? l.deskOnbRestorePermission(desktopDataFolder(Platform.environment, windows: Platform.isWindows) ?? desktopDataFolderName) : _failure,
-          wait: l.deskOnbRestoreWait,
-          onBack: () => setState(() {
-            _step = RestoreStep.account;
-            _failure = null;
-          }),
-          onRetry: _restore,
+            title: _failure != null || _permissionDenied ? l.deskOnbRestoreNotRestored : l.deskOnbRestoreRestoring,
+            stages: [
+              Stage('restore', l.deskOnbRestoreRestoring),
+              if (_locking) Stage('lock', l.deskOnbCreateLocking),
+            ],
+            current: 'restore',
+            failed: 'restore',
+            failure: _permissionDenied ? l.deskOnbRestorePermission(desktopDataFolder(Platform.environment, windows: Platform.isWindows) ?? desktopDataFolderName) : _failure,
+            wait: l.deskOnbRestoreWait,
+            onBack: () => setState(() {
+              _step = RestoreStep.account;
+              _failure = null;
+            }),
+            onRetry: _restore,
           ),
         );
       case RestoreStep.account:
@@ -258,36 +232,38 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         return DeskStepBack(
           onBack: () => setState(() => _step = RestoreStep.words),
           child: EOnbFrame(
-          sideTitle: l.deskOnbRestoreSide,
-          steps: railOf([l.deskOnbStepPhrase, l.deskOnbStepPassword], 1),
-          title: _name ?? defaultWalletName(ref),
-          heading: WalletNameTitle(place: 'restore', name: _name, fallback: defaultWalletName(ref), onChanged: (v) => setState(() => _name = v)),
-          lead: l.deskOnbRestorePasswordLead,
-          back: backButton(() => setState(() => _step = RestoreStep.words)),
-          actions: [
-            EButton.primary(label: l.deskOnbRestoreSide, onPressed: _accountOk ? _restore : null, semanticsId: TrustIds.restoreContinue),
-          ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (flow.testNet) ...[
-                NetNote(flow.network, l.deskOnbCreateTestNote),
-                SizedBox(height: Sp.x5),
-              ],
-              AccountForm(
-                password: _password,
-                confirm: _confirm,
-                passwordError: pe,
-                confirmError: ce,
-                onChanged: () => setState(() {}),
-                onSubmit: _accountOk ? _restore : null,
-                passwordId: TrustIds.restorePassword,
-                confirmId: TrustIds.restorePasswordConfirm,
-              ),
-              SizedBox(height: Sp.x4),
-              ScanStart(controller: _scanStart, ids: ScanStartIds.restore),
+            sideTitle: l.deskOnbRestoreSide,
+            steps: railOf([l.deskOnbStepPhrase, l.deskOnbStepPassword], 1),
+            title: _name ?? defaultWalletName(ref),
+            heading: WalletNameTitle(place: 'restore', name: _name, fallback: defaultWalletName(ref), onChanged: (v) => setState(() => _name = v)),
+            lead: l.deskOnbRestorePasswordLead,
+            onBack: () => setState(() => _step = RestoreStep.words),
+            icon: EIcons.lock,
+            enter: l.deskOnbKeyNextRestore,
+            actions: [
+              EButton.primary(label: l.deskOnbRestoreSide, onPressed: _accountOk ? _restore : null, semanticsId: TrustIds.restoreContinue),
             ],
-          ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (flow.testNet) ...[
+                  NetNote(flow.network, l.deskOnbCreateTestNote),
+                  SizedBox(height: Sp.x5),
+                ],
+                AccountForm(
+                  password: _password,
+                  confirm: _confirm,
+                  passwordError: pe,
+                  confirmError: ce,
+                  onChanged: () => setState(() {}),
+                  onSubmit: _accountOk ? _restore : null,
+                  passwordId: TrustIds.restorePassword,
+                  confirmId: TrustIds.restorePasswordConfirm,
+                ),
+                SizedBox(height: Sp.x4),
+                ScanStart(controller: _scanStart, ids: ScanStartIds.restore),
+              ],
+            ),
           ),
         );
       case RestoreStep.words || RestoreStep.wordsFilled:
@@ -305,12 +281,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final length = e.length;
     final bad = e.firstInvalid;
     final complete = e.complete;
-    final narrow = MediaQuery.sizeOf(context).width < Lay.lg;
     final (String? status, Color? tone) = switch (e) {
-      _ when _clipboardEmpty => (l.deskOnbRestoreNothingToPaste, c.warn),
+      _ when nothingToPaste => (l.deskOnbRestoreNothingToPaste, c.warn),
       _ when e.pasteError != null => (l.deskOnbRestorePasteCount(e.pasteError!), c.risk),
-      _ when e.invalid.length > 1 => (l.deskOnbRestoreBadWords(unknownWordsText(e.unknownWords)), c.risk),
-      _ when bad != null => (l.deskOnbRestoreBadWord(bad + 1, e.words[bad]), c.risk),
+      _ when e.invalid.length > 1 => (l.deskOnbRestoreBadWords(wordNumbersText(e.unknownPositions)), c.risk),
+      _ when bad != null => (l.deskOnbRestoreBadWord(bad + 1), c.risk),
       _ when complete => (l.deskOnbRestoreAllOk(length), c.ok),
       _ when e.checksumOk == false && e.typingLast => (null, null),
       _ when e.checksumOk == false && e.checksumFirm => (l.deskOnbRestoreChecksumFirm, c.risk),
@@ -322,12 +297,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       steps: railOf([l.deskOnbStepPhrase, l.deskOnbStepPassword], 0),
       title: l.deskOnbStepPhrase,
       lead: l.deskOnbRestoreWordsLead,
-      back: backButton(() => nav.back()),
+      onBack: () => nav.back(),
+      width: EOnbFrame.wide,
       actions: [
-        // Words only on a narrow window, so the row fits "Use 24 words".
-        EButton.ghost(label: l.commonPaste, icon: narrow ? null : EIcons.paste, onPressed: _pasteClipboard),
-        DeskScanButton(key: const ValueKey('restore-scan'), onScan: _scanPhrase),
-        EButton.ghost(label: l.deskOnbRestoreClear, icon: narrow ? null : EIcons.trash, onPressed: filled == 0 ? null : e.clear),
         // Names the length, so a typed 12-word phrase is never taken for 24 by mistake.
         EButton.primary(
           label: l.commonContinue,
@@ -339,13 +311,29 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // How many words are in, and the ways to fill the boxes other than typing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Sp.x3,
+            runSpacing: Sp.x2,
             children: [
-              Expanded(child: Semantics(header: true, child: Text(l.deskOnbRestoreWords, style: ts.label))),
-              Text(
-                l.deskOnbRestoreFilledOf(filled, length),
-                style: ts.caption.copyWith(color: complete ? c.ok : null),
+              Wrap(
+                spacing: Sp.x3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(header: true, child: Text(l.deskOnbRestoreWords, style: ts.label)),
+                  Text(l.deskOnbRestoreFilledOf(filled, length), style: ts.caption.copyWith(color: complete ? c.ok : null)),
+                ],
+              ),
+              Wrap(
+                spacing: Sp.x2,
+                runSpacing: Sp.x2,
+                children: [
+                  EButton(label: l.commonPaste, icon: EIcons.paste, size: EBtnSize.sm, onPressed: pasteClipboard),
+                  DeskScanButton(key: const ValueKey('restore-scan'), size: EBtnSize.sm, onScan: scanPhrase),
+                  EButton(label: l.deskOnbRestoreClear, size: EBtnSize.sm, onPressed: filled == 0 ? null : e.clear),
+                ],
               ),
             ],
           ),

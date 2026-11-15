@@ -7,6 +7,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../relay_moves.dart' show relayLabelOf;
+import '../data/server_look.dart';
 
 import '../../ui/server_tile.dart';
 import '../../ui/theme/protocol.dart' show CornerTicksPainter;
@@ -55,6 +59,23 @@ class DeskServerTile extends StatelessWidget {
   }
 }
 
+/// The tile of the relay written [relay] (`host` or `host:port`), with the icon the status site
+/// holds for it or for its operator: an offer, a move, a contact's server.
+class DeskRelayTile extends ConsumerWidget {
+  const DeskRelayTile({super.key, required this.relay, this.size});
+
+  final String relay;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nodes = ref.watch(deskProvider.select((s) => s.nodes)) ?? const <NodeServer>[];
+    final boxes = ref.watch(deskProvider.select((s) => s.epicboxes)) ?? const <EpicboxServer>[];
+    final look = relayLookOf(relay, nodes, boxes);
+    return DeskServerTile(host: relayLabelOf(relay), operator: look.operator, icon: look.icon, size: size ?? 28.u);
+  }
+}
+
 /// A service's tile where there is no server to show (Tor, Link · HTTP): its glyph in gold on
 /// the s2 ground with the brand's corner ticks; faint, without the ticks, while it is off.
 class DeskServiceTile extends StatelessWidget {
@@ -100,7 +121,6 @@ class DeskStatusHeader extends StatelessWidget {
     this.second,
     this.secondMono = false,
     this.rowKey,
-    this.badgeKey,
   });
 
   final Widget tile;
@@ -110,7 +130,6 @@ class DeskStatusHeader extends StatelessWidget {
   final String? second;
   final bool secondMono;
   final Key? rowKey;
-  final Key? badgeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +153,7 @@ class DeskStatusHeader extends StatelessWidget {
                   children: [
                     Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.label)),
                     SizedBox(width: Sp.x2),
-                    EBadge(word, key: badgeKey, tone: deskStateTone(state), dot: true, liveRegion: true),
+                    EBadge(word, tone: deskStateTone(state), dot: true, liveRegion: true),
                   ],
                 ),
                 if (second != null && second.isNotEmpty) ...[

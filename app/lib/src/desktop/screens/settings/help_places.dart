@@ -7,7 +7,6 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/routes.dart';
-import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import 'prefs.dart';
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
 
@@ -16,9 +15,10 @@ typedef DeskHelpPlace = ({DeskRoute route, SettingsJump? jump, Object? arg});
 
 DeskHelpPlace _page(DeskRoute route, {SettingsJump? jump, Object? arg}) => (route: route, jump: jump, arg: arg);
 
-/// Every place Help names, as written in English: the sidebar, Settings and its pages, and the
+/// Every place Help names, as written in English: the tabs, Settings and its pages, and the
 /// parts of a page.
 final Map<String, DeskHelpPlace> _places = {
+  'Home': _page(DeskRoute.overview),
   'Receive': _page(DeskRoute.receive),
   'Receive › Transaction files › Sign a transaction file': _page(DeskRoute.importTx),
   'Receive › Transaction files › Finalize a response file': _page(DeskRoute.finalize),
@@ -32,7 +32,7 @@ final Map<String, DeskHelpPlace> _places = {
   'Invoices › Issue': _page(DeskRoute.invoices, arg: InvoicesTab.issue),
   'Outputs › Manage outputs': _page(DeskRoute.outputs),
   'Settings › Node': _page(DeskRoute.settingsNode, jump: SettingsJump.node),
-  // The Settings structure of 26.10.25: the wallet's pages, the app's, this computer's.
+  // The Settings structure: the wallet's pages, the app's, this computer's.
   'Settings › Wallet': _page(DeskRoute.settingsAccount),
   'Settings › Wallet › Export wallet data': _page(DeskRoute.settingsAccount),
   'Settings › Wallet › Recheck balance': _page(DeskRoute.settingsRescan),
@@ -64,14 +64,11 @@ AdvancedFeature? _placeFeature(DeskHelpPlace to) => switch (to.route) {
   _ => null,
 };
 
-/// Whether Help may link [place]: the desktop has the page, the level shows it and Advanced
-/// shows it. A place of a hidden part reads as a term instead.
+/// Whether Help may link [place]: the desktop has the page and Advanced shows it. A place of a
+/// hidden part reads as a term instead.
 bool deskHelpPlaceShown(WidgetRef ref, String place) {
   final to = deskHelpPlace(place);
   if (to == null) return false;
-  final ui = ref.watch(deskLevelUiProvider);
-  if (deskLevelHides(ui, to.route)) return false;
-  if (to.route == DeskRoute.outputs && !ui.outputsPage) return false;
   final f = _placeFeature(to);
   return f == null || advancedHas(ref, f);
 }
@@ -79,8 +76,7 @@ bool deskHelpPlaceShown(WidgetRef ref, String place) {
 /// Goes to [place].
 void openDeskHelpPlace(WidgetRef ref, String place) {
   final to = deskHelpPlace(place);
-  // A page the level hides is never opened (a link written before the level changed).
-  if (to == null || deskLevelHides(ref.read(deskLevelUiProvider), to.route)) return;
+  if (to == null) return;
   final jump = to.jump;
   if (jump != null) {
     // Goes to the page itself, scrolled to the section and flashed.

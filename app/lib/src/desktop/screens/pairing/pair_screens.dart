@@ -227,7 +227,7 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
   }
 
   Future<void> _changeName() async {
-    final name = await showEDialog<String>(context, builder: (_) => _NameDialog(initial: ref.read(deskSeenAsProvider)));
+    final name = await showPairNameDialog(context, ref.read(deskSeenAsProvider));
     if (name == null || !mounted) return;
     await ref.read(deskSeenAsProvider.notifier).set(name);
     await _makeInvite();
@@ -311,10 +311,10 @@ class _DeskPairScreenState extends ConsumerState<DeskPairScreen> {
           Center(
             child: invite == null
                 ? SizedBox.square(
-                    dimension: 176.u,
+                    dimension: 248.u,
                     child: Center(child: _inviteError != null ? Text(_inviteError!, style: ts.bodyDim, textAlign: TextAlign.center) : const ESpinner()),
                   )
-                : Semantics(label: l.pairCodeLabel, image: true, child: EQr(deskPairingInviteText(invite, invitePage: ref.watch(invitePageProvider)), size: 176.u, epic1: true)),
+                : Semantics(label: l.pairCodeLabel, image: true, child: EQr(deskPairingInviteText(invite, invitePage: ref.watch(invitePageProvider)), size: 248.u, epic1: true, label: l.pairCodeLabel, copyText: deskPairingInviteText(invite, invitePage: ref.watch(invitePageProvider)))),
           ),
           SizedBox(height: Sp.x3),
           Text(contact == null ? l.pairCodeCaption : l.pairCodeCaptionFor(contact.name), style: ts.bodyDim, textAlign: TextAlign.center),
@@ -484,6 +484,10 @@ class _ConfirmationBox extends StatelessWidget {
 }
 
 /// Change "They see you as": one field, one name per wallet.
+/// "The name shown when paired": the name, or null when cancelled.
+Future<String?> showPairNameDialog(BuildContext context, String initial) =>
+    showEDialog<String>(context, builder: (_) => _NameDialog(initial: initial));
+
 class _NameDialog extends StatefulWidget {
   const _NameDialog({required this.initial});
 
@@ -516,12 +520,14 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    // Dlg-Pair-name: what the name is for, then the field.
     return EDialog(
-      title: l.pairSeenAsEdit,
-      icon: EIcons.pencil,
+      title: l.deskPairNameTitle,
+      description: l.deskPairNameDesc,
+      icon: EIcons.paired,
       body: EField(
-        label: l.pairSeenAsField,
-        help: l.pairSeenAsOptional,
+        label: l.deskPairNameField,
+        help: l.pairSeenAsHint,
         error: _error,
         child: EInput(key: deskPairNameKey, semanticsId: TrustIds.pairNameField, controller: _text, hint: l.pairSeenAsHint, autofocus: true, onChanged: (_) => setState(() => _error = null), onSubmitted: (_) => _save()),
       ),
@@ -1493,7 +1499,7 @@ class DeskPairedSaveDialog extends ConsumerWidget {
       tone: verified ? ETone.ok : ETone.warn,
       icon: verified ? EIcons.trusted : EIcons.shield,
       // Room for the choices on one line in every language.
-      width: suggested == null ? 520.u : 680.u,
+      size: suggested == null ? DialogWidth.standard : DialogWidth.wide,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

@@ -12,13 +12,13 @@ import '../../trust_ids.dart' show TrustId;
 enum EBtnKind { primary, primarySoft, secondary, ghost, danger }
 
 enum EBtnSize {
-  /// 28 px: inside a line of text, a row or a notice.
+  /// [Ctl.inline] tall: inside a line of text, a row or a notice.
   inline,
 
-  /// 36 px: a row's control, toolbars.
+  /// [Ctl.sm] tall: a row's control, toolbars.
   sm,
 
-  /// 44 px: the page's main action, and every button of a dialog's footer.
+  /// [Ctl.md] tall: the page's main action, and every button of a dialog's footer.
   md,
 }
 
@@ -43,6 +43,17 @@ class EDialogActions extends InheritedWidget {
 
   @override
   bool updateShouldNotify(EDialogActions oldWidget) => kind != oldWidget.kind;
+}
+
+/// A slot of a row or grid of buttons (a dialog's footer, Home's actions): the button in it
+/// takes the slot's whole width.
+class EButtonFill extends InheritedWidget {
+  const EButtonFill({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<EButtonFill>() != null;
+
+  @override
+  bool updateShouldNotify(EButtonFill oldWidget) => false;
 }
 
 /// The one button. Kind sets the colour, size the height; see [Ctl] for the rule.
@@ -127,7 +138,7 @@ class EButton extends StatefulWidget {
   /// Takes the focus when it appears: the default button of a confirm, so Enter presses it.
   final bool autofocus;
 
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   @override
@@ -198,7 +209,7 @@ class _EButtonState extends State<EButton> {
         border: Border.all(color: border),
       ),
       child: Row(
-        mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: widget.expand || EButtonFill.of(context) ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (lead != null) ...[lead, SizedBox(width: size == EBtnSize.inline ? Sp.x1 : Sp.x2)],
@@ -317,42 +328,37 @@ class _EIconButtonState extends State<EIconButton> {
     return ExcludeFocusTraversal(
       excluding: !widget.tabStop,
       child: ETip(
-      widget.label,
-      child: TrustId(widget.semanticsId, child: Semantics(
-        button: true,
-        label: widget.label,
-        selected: widget.selected,
-        excludeSemantics: true,
-        onTap: widget.onPressed,
-        child: FocusableActionDetector(
-          enabled: enabled,
-          mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          onShowHoverHighlight: (v) => setState(() => _hover = v),
-          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
-          child: Builder(
-            builder: (context) => GestureDetector(
-              onTap: widget.onPressed,
-              child: FocusRing(
-                focused: Focus.of(context).hasFocus,
-                child: AnimatedContainer(
-                  duration: Dur.fast,
-                  width: dim,
-                  height: dim,
-                  decoration: BoxDecoration(
-                    color: _hover && enabled ? c.hover : Colors.transparent,
-                    borderRadius: BorderRadius.circular(Rad.sm),
-                  ),
-                  child: Icon(
-                    widget.icon,
-                    size: widget.size == EBtnSize.inline ? Ctl.iconSm : Ctl.icon,
-                    color: fg,
-                  ),
+        widget.label,
+        child: TrustId(widget.semanticsId, child: Semantics(
+          button: true,
+          label: widget.label,
+          selected: widget.selected,
+          excludeSemantics: true,
+          onTap: widget.onPressed,
+          child: EPressable(
+            enabled: enabled,
+            cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+            onHover: (v) => setState(() => _hover = v),
+            onTap: widget.onPressed,
+            builder: (context, focused) => FocusRing(
+              focused: focused,
+              child: AnimatedContainer(
+                duration: Dur.fast,
+                width: dim,
+                height: dim,
+                decoration: BoxDecoration(
+                  color: _hover && enabled ? c.hover : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Rad.sm),
+                ),
+                child: Icon(
+                  widget.icon,
+                  size: widget.size == EBtnSize.inline ? Ctl.iconSm : Ctl.icon,
+                  color: fg,
                 ),
               ),
             ),
           ),
-        ),
-      )),
+        )),
       ),
     );
   }
@@ -388,20 +394,16 @@ class _ELinkState extends State<ELink> {
       excluding: !widget.tabStop,
       // One node with the label, as EButton: the id names it, not the focus node inside.
       child: TrustId(widget.semanticsId, child: Semantics(
-      link: true,
-      label: widget.label,
-      excludeSemantics: true,
-      onTap: widget.onPressed,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            onTap: widget.onPressed,
-            child: FocusRing(
-              focused: Focus.of(context).hasFocus,
-              child: NoSelect(
+        link: true,
+        label: widget.label,
+        excludeSemantics: true,
+        onTap: widget.onPressed,
+        child: EPressable(
+          onHover: (v) => setState(() => _hover = v),
+          onTap: widget.onPressed,
+          builder: (context, focused) => FocusRing(
+            focused: focused,
+            child: NoSelect(
               child: Text(
                 widget.label,
                 style: TextStyle(
@@ -412,10 +414,8 @@ class _ELinkState extends State<ELink> {
                   decorationColor: _hover ? color : color.withValues(alpha: 0.45),
                 ),
               ),
-              ),
             ),
           ),
-        ),
       )),
       ),
     );
@@ -443,6 +443,75 @@ class FocusRing extends StatelessWidget {
         border: Border.all(color: c.accent, width: 2, strokeAlign: BorderSide.strokeAlignOutside),
       ),
       child: child,
+    );
+  }
+}
+
+/// The focus, hover, keyboard and click wiring of a hand-built control: Enter or Space (and
+/// any [shortcuts]) and a click run [onTap]; [builder] draws the face and is told whether the
+/// control has focus. Semantics and the TrustId stay with the caller.
+class EPressable extends StatelessWidget {
+  const EPressable({
+    super.key,
+    required this.onTap,
+    required this.builder,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.cursor = SystemMouseCursors.click,
+    this.onHover,
+    this.onPress,
+    this.shortcuts,
+    this.actions,
+    this.behavior,
+    this.tapKey,
+  });
+
+  final VoidCallback? onTap;
+  final Widget Function(BuildContext context, bool focused) builder;
+  final bool enabled;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final MouseCursor cursor;
+
+  /// The pointer is over it (the hover highlight).
+  final ValueChanged<bool>? onHover;
+
+  /// A press starts (true), or ends or is cancelled (false).
+  final ValueChanged<bool>? onPress;
+
+  final Map<ShortcutActivator, Intent>? shortcuts;
+
+  /// Actions beside the ActivateIntent that runs [onTap].
+  final Map<Type, Action<Intent>>? actions;
+
+  final HitTestBehavior? behavior;
+
+  /// The key of the gesture detector inside.
+  final Key? tapKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final press = onPress;
+    return FocusableActionDetector(
+      enabled: enabled,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      mouseCursor: cursor,
+      onShowHoverHighlight: onHover,
+      shortcuts: shortcuts,
+      actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onTap?.call()), ...?actions},
+      child: Builder(
+        builder: (context) => GestureDetector(
+          key: tapKey,
+          behavior: behavior,
+          onTap: onTap,
+          onTapDown: press == null ? null : (_) => press(true),
+          onTapUp: press == null ? null : (_) => press(false),
+          onTapCancel: press == null ? null : () => press(false),
+          child: builder(context, Focus.of(context).hasFocus),
+        ),
+      ),
     );
   }
 }

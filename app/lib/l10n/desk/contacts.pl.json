@@ -30,7 +30,7 @@
   "deskConNote": "Notatka",
   "deskConTxWith": "Płatności z: {name}",
   "deskConAllTx": "Wszystkie płatności",
-  "deskConTxNone": "Brak płatności z tym kontaktem. Płatności wysłane do niego z ekranu Wyślij pojawią się tutaj.",
+  "deskConTxNone": "Brak płatności z tym kontaktem. Płatności z ekranu Wyślij pojawią się tutaj.",
   "deskConTxReceived": "Odebrana",
   "deskConTxSent": "Wysłana",
   "deskConErrName": "Nadaj kontaktowi nazwę.",
@@ -56,5 +56,13 @@
   "deskConLabelVendor": "Sprzedawca",
   "deskConLabelService": "Usługa",
   "deskConLabelDefault": "Domyślna",
-  "deskConLabelCurrent": "Etykieta: {name}"
+  "deskConLabelCurrent": "Etykieta: {name}",
+  "deskPairNameTitle": "Nazwa pokazywana po sparowaniu",
+  "deskPairNameDesc": "Sparowany portfel pokazuje tę nazwę przy zapieczętowanych płatnościach i fakturach. Zostaw puste, aby sparować bez nazwy.",
+  "deskPairNameField": "Pokazywana nazwa",
+  "deskConJoinButton": "Otwórz książkę adresową",
+  "deskConJoinDesc": "Wpisz hasło innego portfela, który korzysta z książki adresowej.",
+  "deskConJoinWallet": "Portfel",
+  "deskConJoinPassword": "Hasło",
+  "deskConJoinDone": "Książka adresowa otwarta"
 }

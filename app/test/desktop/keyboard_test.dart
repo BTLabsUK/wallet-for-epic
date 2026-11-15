@@ -5,6 +5,7 @@
 // Alt+arrows and Backspace outside a text field, wizard steps first.
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
+import 'package:epic_wallet/src/desktop/app/status_bar.dart' show DeskStatusBar;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/create_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/import_wallets_screen.dart';
@@ -84,6 +85,7 @@ String _focused() {
       ServerListPanel() => 'combo:${w.label}',
       EDetails() => 'details',
       ENavItem() => 'nav:${w.label}',
+      DeskStatusBar() => 'status',
       TxPen() => 'pen:${w.label}',
       _ => null,
     };
@@ -179,16 +181,16 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('Send: To, Amount, Message, then Review send before the sidebar', (tester) async {
+    testWidgets('Send: To, Amount, Message, then Review send before the status bar', (tester) async {
       await _open(tester, DeskRoute.send);
       await _type(tester, _l.deskSendToSem, 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNL@box.epic.invalid');
       await _type(tester, 'Amount', '1');
       final tabs = await _tabs(tester, _edit(_l.deskSendToSem), 9);
-      // A filled To has its × as a stop (the only Clear, tester report 26.10.21), then Contacts;
+      // A filled To has its × as a stop (the only Clear), then Contacts;
       // paste is not a stop. The Advanced disclosure follows Message, then the summary's help
       // icon (keyboard-reachable), then Review.
       expect(tabs.take(8), ['icon:Clear recipient', 'button:Contacts', 'field:Amount in EPIC', 'button:Max', 'field:Message', 'details', 'help:Why the change is split', 'button:Review']);
-      expect(tabs.last, startsWith('nav:'), reason: 'the sidebar comes after the form');
+      expect(tabs.last, 'status', reason: 'the status bar comes after the form');
       expect(tabs.where((t) => t != 'icon:Clear recipient'), _noSecondary);
       await _end(tester);
     });
@@ -337,6 +339,20 @@ void main() {
     });
   });
 
+  group('Ctrl+K', () {
+    testWidgets('from a wallet page: Home, with its field focused', (tester) async {
+      final container = await _open(tester, DeskRoute.activity);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await _settle(tester);
+      expect(container.read(deskNavProvider).route, DeskRoute.overview);
+      final field = find.descendant(of: find.byKey(const ValueKey('home-field')), matching: find.byType(EditableText));
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      await _end(tester);
+    });
+  });
+
   group('Esc', () {
     testWidgets('closes a tooltip first, then the dialog under it; with nothing open it leaves Settings', (tester) async {
       final container = await _open(tester, DeskRoute.contacts);
@@ -351,7 +367,7 @@ void main() {
         builder: (_) => const EDialog(title: 'Test', body: Tooltip(message: 'Tip', child: Text('Hover'))),
       );
       await _settle(tester);
-      final tip = tester.state<TooltipState>(find.byType(Tooltip).last);
+      final tip = tester.state<TooltipState>(find.byWidgetPredicate((w) => w is Tooltip && w.message == 'Tip'));
       tip.ensureTooltipVisible();
       await _settle(tester);
       expect(find.text('Tip'), findsOneWidget);
@@ -370,6 +386,21 @@ void main() {
       await _key(tester, LogicalKeyboardKey.escape);
       await _settle(tester);
       expect(container.read(deskNavProvider).route, DeskRoute.contacts);
+      await _end(tester);
+    });
+
+    testWidgets('in Settings, Esc in the wallet menu closes the menu and stays in Settings', (tester) async {
+      final container = await _open(tester, DeskRoute.settingsAccount);
+      await tester.tap(find.byKey(const ValueKey('bar-wallet')));
+      await _settle(tester);
+      expect(deskOpenMenus.value, 1);
+      await _key(tester, LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(deskOpenMenus.value, 0, reason: 'the menu closed');
+      expect(container.read(deskNavProvider).route, DeskRoute.settingsAccount, reason: 'one Esc closes one thing');
+      await _key(tester, LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(container.read(deskNavProvider).route.section, isNot(DeskSection.settings), reason: 'then Esc leaves Settings');
       await _end(tester);
     });
 
@@ -477,10 +508,7 @@ void main() {
       expect(find.text(_l.deskSetupNodeTitle), findsOneWidget);
       expect(container.read(deskNavProvider).route, DeskRoute.setup);
       await _key(tester, LogicalKeyboardKey.arrowLeft, alt: true);
-      expect(find.text(_l.deskSetupStepPrefs), findsWidgets, reason: 'the language step comes first');
-      expect(container.read(deskNavProvider).route, DeskRoute.setup);
-      await _key(tester, LogicalKeyboardKey.arrowLeft, alt: true);
-      expect(container.read(deskNavProvider).route, DeskRoute.overview);
+      expect(container.read(deskNavProvider).route, DeskRoute.overview, reason: 'the node step is the first');
 
       container.read(deskNavProvider.notifier).go(DeskRoute.create, CreateStep.phrase);
       await _settle(tester);

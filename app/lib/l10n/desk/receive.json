@@ -197,7 +197,7 @@
   "@deskRecvCopyHttp": {
     "description": "Label of the copy button next to the HTTP address."
   },
-  "deskRecvHttpIntro": "For wallets on your local network, while this wallet is open.",
+  "deskRecvHttpIntro": "For wallets on the same local network, while this wallet is open.",
   "@deskRecvHttpIntro": {
     "description": "Intro text of the HTTP panel on Receive."
   },
@@ -225,11 +225,11 @@
   "@deskRecvTorOnion": {
     "description": "Caption under the Tor address on Receive."
   },
-  "deskRecvFiles": "Transaction files",
+  "deskRecvFiles": "Payment files",
   "@deskRecvFiles": {
     "description": "Heading of the transaction files panel on Receive."
   },
-  "deskRecvSignTitle": "Sign a transaction file",
+  "deskRecvSignTitle": "Sign a payment file",
   "@deskRecvSignTitle": {
     "description": "Row title in the transaction files panel: opens the page that signs a file the sender gave."
   },

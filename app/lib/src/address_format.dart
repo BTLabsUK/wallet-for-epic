@@ -256,26 +256,13 @@ String shortAddress(String address, {bool compact = false}) {
 /// `example.org`).
 String shownUrl(String url) => url.replaceFirst(RegExp(r'^[a-z][a-z0-9+.-]*://', caseSensitive: false), '').replaceFirst(RegExp(r'/$'), '');
 
-/// The rail's host line: when [host] has three or more labels and the first equals [rowName]
+/// A service row's host line: when [host] has three or more labels and the first equals [rowName]
 /// (case-insensitive) that label is dropped, since the row's name already says it.
-/// `railHost('Epicbox', 'epicbox.example.org')` is `example.org`.
-String railHost(String rowName, String host) {
+/// `serviceHost('Epicbox', 'epicbox.example.org')` is `example.org`.
+String serviceHost(String rowName, String host) {
   final labels = host.split('.');
   if (labels.length >= 3 && labels.first.toLowerCase() == rowName.toLowerCase()) {
     return labels.skip(1).join('.');
   }
   return host;
-}
-
-/// A server's name for a one-line summary: [host] (or a node URL) without its port, scheme and
-/// first label when it has three or more, so `node.example.org:<port>` and `epicbox.example.net`
-/// read `example.org` and `example.net`. An IP address or a two-label name stays as it is.
-String shortHost(String host) {
-  var h = host.trim().toLowerCase();
-  if (h.contains('://')) h = Uri.tryParse(h)?.host ?? h;
-  final colon = h.lastIndexOf(':');
-  if (colon > 0 && h.indexOf(':') == colon) h = h.substring(0, colon);
-  final labels = h.split('.');
-  final ip = labels.length == 4 && labels.every((l) => int.tryParse(l) != null);
-  return labels.length >= 3 && !ip ? labels.skip(1).join('.') : h;
 }

@@ -7,10 +7,6 @@
   "@deskRailConnecting": {
     "description": "Status word on the sidebar's Epicbox row: connecting to the Epicbox server. One short word."
   },
-  "deskRailSlow": "Slow",
-  "@deskRailSlow": {
-    "description": "Status word on the sidebar's Epicbox row: the server answers slowly. One short word."
-  },
   "deskRailOverTor": "Over Tor",
   "@deskRailOverTor": {
     "description": "Line in the sidebar Epicbox hover card: the connection goes through Tor."
@@ -134,9 +130,9 @@
   "@deskAppWaitingOutput": {
     "description": "Placeholder in the first-scan dialog before the scan has printed anything."
   },
-  "deskShellNavOverview": "Overview",
+  "deskShellNavOverview": "Home",
   "@deskShellNavOverview": {
-    "description": "Sidebar entry and window title: the Overview page (balance and latest transactions). One word where possible."
+    "description": "Tab in the title bar: the first page, with the balance, what is in motion and recent activity. One word."
   },
   "deskShellNavActivity": "Activity",
   "@deskShellNavActivity": {
@@ -178,7 +174,7 @@
   "@deskShellNotQuitTitle": {
     "description": "Toast title when Quit is pressed while a send is in progress."
   },
-  "deskShellNotQuitBody": "A send is in progress. Quit again once it finishes.",
+  "deskShellNotQuitBody": "A payment is in progress. Quit again once it finishes.",
   "@deskShellNotQuitBody": {
     "description": "Toast body when Quit is pressed while a send is in progress."
   },
@@ -216,11 +212,11 @@
   "@deskShellSwitchWallet": {
     "description": "Tooltip of the button next to the account row that locks the wallet so another wallet can be picked."
   },
-  "deskTourOverviewTitle": "Overview",
+  "deskTourOverviewTitle": "Home",
   "@deskTourOverviewTitle": {
-    "description": "Title of the tour card for this page (first-unlock tour). Short."
+    "description": "Title of the tour's first step, on Home: the balance. The page's name, as its tab says it."
   },
-  "deskTourOverviewText": "The balance and what is still confirming, then the latest payments. Everything else is in the sidebar.",
+  "deskTourOverviewText": "The balance and what is still confirming, then the latest payments. Send and Receive are here; the rest is in the tabs at the top.",
   "@deskTourOverviewText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },
@@ -228,7 +224,7 @@
   "@deskTourSendTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourSendText": "Pay an Epicbox address, or make a transaction file for someone to sign. A review comes before anything leaves.",
+  "deskTourSendText": "Pay an Epicbox address, or make a payment file for someone to sign. A review comes before anything leaves.",
   "@deskTourSendText": {
     "description": "Text of the Send step of the first-run tour. Names only what is visible by default."
   },
@@ -236,7 +232,7 @@
   "@deskTourReceiveTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourReceiveText": "This wallet’s Epicbox address: share it to be paid. Transaction files to sign or finalize are below it.",
+  "deskTourReceiveText": "This wallet’s Epicbox address: share it to be paid. Payment files to sign or finalize are below it.",
   "@deskTourReceiveText": {
     "description": "Text of the Receive step of the first-run tour."
   },
@@ -252,7 +248,7 @@
   "@deskTourActivityTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourActivityText": "Every transaction with its progress and details. A number on this sidebar entry means something waits for an action.",
+  "deskTourActivityText": "Every payment with its progress and details. A number on this tab means something needs an action.",
   "@deskTourActivityText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },

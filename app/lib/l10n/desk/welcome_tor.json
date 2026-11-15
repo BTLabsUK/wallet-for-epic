@@ -1,0 +1,6 @@
+{
+  "deskUndercoverAbout": "About Tor only",
+  "@deskUndercoverAbout": {
+    "description": "Label of the info button next to the Tor only switch on Welcome."
+  }
+}

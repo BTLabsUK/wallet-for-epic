@@ -25,7 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _ids = {
   '10-overview', '11-activity', '19a-outputs', '12-tx-detail', '13-send', '13j-send-summary', '17-receive',
   '21-contacts', '22-settings-node', '23-settings-receiving', '24-settings-appearance', '25-settings-account',
-  '28-settings-rescan', '30-settings-help', '04-setup', '04b-setup-node', '05-unlock', '41-tour', '41b-tour-settings',
+  '28-settings-rescan', '30-settings-help', '04b-setup-node', '05-unlock', '41-tour', '41b-tour-settings',
 };
 
 Future<void> _loadFonts() async {
@@ -56,7 +56,7 @@ void main() {
     }
   });
 
-  //: every language, the Settings sub-navigation and the Theme segments.
+  //: every language, the Settings sub-navigation and the chosen Theme.
   for (final lang in ['en', 'de', 'pl', 'ru', 'th', 'zh']) {
     testWidgets('$lang: Settings names never break inside a word; Theme labels show whole', (tester) async {
       final shot = shots.firstWhere((s) => s.id == '24-settings-appearance');
@@ -74,12 +74,14 @@ void main() {
             }
           }
         }
-        for (final word in [l.deskSetAppearSystem, l.deskSetAppearDark, l.deskSetAppearLight]) {
-          final ps = _paragraphs(tester, word);
-          expect(ps, isNotEmpty, reason: word);
-          for (final p in ps) {
-            expect(p.didExceedMaxLines, isFalse, reason: '"$word" is cut');
-          }
+        // Theme is a dropdown: the chosen one shows, whole.
+        final shown = [
+          for (final word in [l.deskSetAppearSystem, l.deskSetAppearDark, l.deskSetAppearLight])
+            for (final p in _paragraphs(tester, word)) (word, p),
+        ];
+        expect(shown, isNotEmpty, reason: 'the chosen theme shows');
+        for (final (word, p) in shown) {
+          expect(p.didExceedMaxLines, isFalse, reason: '"$word" is cut');
         }
       });
     });

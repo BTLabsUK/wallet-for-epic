@@ -28,7 +28,8 @@ extension DeskUnits on num {
   double get u => _px(toDouble());
 }
 
-/// Space, 4 px base. Every padding and gap on desktop is one of these.
+/// Space, on one base step. The paddings and gaps of a page's layout are these; a component's
+/// own inner measure with no step here is written `n.u`.
 abstract final class Sp {
   static double get x1 => _px(4);
   static double get x2 => _px(8);
@@ -40,6 +41,14 @@ abstract final class Sp {
   static double get x10 => _px(40);
   static double get x12 => _px(48);
   static double get x16 => _px(64);
+
+  /// The half steps between them, for a component's inner gaps and paddings (a tag's, a row's,
+  /// a notice's): 6, 10, 14, 18 and 22.
+  static double get x1p5 => _px(6);
+  static double get x2p5 => _px(10);
+  static double get x3p5 => _px(14);
+  static double get x4p5 => _px(18);
+  static double get x5p5 => _px(22);
 
   /// The one grid of a two-column page (Activity + detail, Send + Summary, Contacts + detail,
   /// Outputs): the gap between the columns and the padding inside their panels.
@@ -55,28 +64,29 @@ abstract final class Rad {
 }
 
 /// Control sizes. Three heights, one rule: the height says how big the action is.
-///  - [inline] 28: actions inside text, rows and notices; icon buttons (copy, QR, help); tags.
-///  - [sm] 36: a row's control: Settings row controls ([ERowControl] widths), Reachable segments,
+///  - [inline]: actions inside text, rows and notices; icon buttons (copy, QR, help); tags.
+///  - [sm]: a row's control: Settings row controls ([ERowControl] widths), Reachable segments,
 ///    server picker, toolbar and dialog-secondary buttons, "Open" in list rows, the tabs and the
 ///    Send method selector in a panel's header band.
-///  - [md] 44: every form field and the page's primary button.
-/// Nothing is taller than 44: the Electron app's 52 px "large" button is gone.
+///  - [md]: every form field and the page's primary button.
+/// Nothing is taller than [md].
 abstract final class Ctl {
   static double get inline => _px(28);
   static double get sm => _px(36);
   static double get md => _px(44);
 
-  /// Icons: 16 inline and in tags, 20 in navigation and buttons, 24 in empty states.
+  /// Icons: [iconSm] inline and in tags, [icon] in navigation and buttons, [iconLg] in empty states.
   static double get iconSm => _px(16);
   static double get icon => _px(20);
   static double get iconLg => _px(24);
 
-  static double get sidebar => _px(224);
-
-  /// The Settings column that takes the sidebar's place while a Settings page is open.
-  static double get settingsNav => _px(288);
-  static double get rail => _px(72);
+  /// The Settings column beside a Settings page.
+  static double get settingsNav => _px(240);
   static double get topbar => _px(64);
+
+  /// The window's own bars: the title bar at its top, the status bar at its foot.
+  static double get titleBar => _px(52);
+  static double get statusBar => _px(32);
 
   /// Reading widths.
   static double get narrow => _px(720);
@@ -92,8 +102,6 @@ abstract final class Ctl {
   static double get side => _px(380);
   static double get sideWide => _px(440);
 
-  /// The Contacts list beside its detail pane.
-  static double get sideList => _px(340);
 
   /// Activity's detail pane never takes more than this share of the row, and takes [sideWide]
   /// from this window width (at 100 %).
@@ -144,29 +152,18 @@ abstract final class Lay {
 
 /// The widest a component gets that must not stretch with the window.
 abstract final class Max {
-  /// The depth dial with its caption.
-  static double get dial => _px(440);
-
-  /// The Overview picture beside or under the depth dial.
-  static double get preview => _px(520);
-
   /// Payment steps laid across.
   static double get steps => _px(880);
 
-  /// Send's method selector strip, Receive's method head.
-  static double get selector => _px(720);
 
   /// A form's fields (Send, Add contact, an invoice).
   static double get form => Ctl.narrow;
 
-  /// A dialog (EDialog's default width).
+  /// A list that drops under a field (Send's matching contacts).
   static double get dialog => _px(560);
 
   /// The card of Unlock and the other single-question screens ([EAuthCard]).
-  static double get auth => _px(520);
-
-  /// One tile in a tile row (a balance breakdown, node facts).
-  static double get tile => _px(320);
+  static double get auth => _px(480);
 }
 
 /// Durations. Motion is short and only ever confirms a change.
@@ -196,6 +193,8 @@ class DeskColors extends ThemeExtension<DeskColors> {
     required this.s2,
     required this.s3,
     required this.s4,
+    required this.modal,
+    required this.modalFoot,
     required this.line,
     required this.lineStrong,
     required this.lineField,
@@ -233,9 +232,13 @@ class DeskColors extends ThemeExtension<DeskColors> {
     required this.dots,
   });
 
-  /// Window, then four elevation steps: sidebar and panels, fields, hover and selection,
-  /// dialogs and popovers.
+  /// Window, then four elevation steps: panels, fields, hover and selection, popovers and
+  /// menus.
   final Color bg, s1, s2, s3, s4;
+
+  /// A dialog's surface and the key strip at its foot: darker than the popovers in dark, so the
+  /// tone's light at its top edge shows; white over a paper strip in light.
+  final Color modal, modalFoot;
 
   /// Hairlines: between rows, around panels, around fields.
   final Color line, lineStrong, lineField;
@@ -253,7 +256,7 @@ class DeskColors extends ThemeExtension<DeskColors> {
   final Color ok, okSoft, warn, warnSoft, risk, riskSoft, info, infoSoft;
 
   /// A transaction's direction on its arrow, icon and amount (Activity, Overview, details,
-  /// Outputs, invoices, toasts). The rule (26.10.18, after 26.10.8's gold): sent red,
+  /// Outputs, invoices, toasts). The rule: sent red,
   /// received green, cancelled a neutral grey. [txSent] is money out, not a problem: a vivid
   /// red apart from the softer [risk], which stays for errors, and never the brand gold.
   /// States keep theirs: confirming [info], failed or stalled [warn] or [risk].
@@ -317,6 +320,8 @@ const DeskColors deskDark = DeskColors(
   s2: PaletteDark.s2,
   s3: PaletteDark.s3,
   s4: PaletteDark.s4,
+  modal: Color(0xFF111116),
+  modalFoot: PaletteDark.bg,
   line: PaletteDark.line,
   lineStrong: PaletteDark.lineStrong,
   lineField: PaletteDark.lineField,
@@ -360,6 +365,8 @@ const DeskColors deskLight = DeskColors(
   s2: PaletteLight.s2,
   s3: PaletteLight.s3,
   s4: PaletteLight.s4,
+  modal: Color(0xFFFFFFFF),
+  modalFoot: Color(0xFFFBF7EF),
   line: PaletteLight.line,
   lineStrong: PaletteLight.lineStrong,
   lineField: PaletteLight.lineField,

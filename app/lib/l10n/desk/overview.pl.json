@@ -13,7 +13,7 @@
   "deskOvStarting": "Uruchamianie",
   "deskOvStartNode": "Uruchom węzeł",
   "deskOvNodeSettings": "Ustawienia węzła",
-  "deskOvTitle": "Przegląd",
+  "deskOvTitle": "Start",
   "deskOvShowAmounts": "Pokaż kwoty",
   "deskOvHideAmounts": "Ukryj kwoty",
   "deskOvRefresh": "Odśwież",
@@ -42,10 +42,6 @@
   "deskOvEmptyHint": "Udostępnij adres Epicbox, aby odebrać pierwsze EPIC.",
   "deskOvFiatNote": "  całe saldo",
   "deskOvBreakTotal": "Razem",
-  "deskOvBreakConfirming": "Potwierdzane",
-  "deskOvBreakImmature": "Nagrody za kopanie",
-  "deskOvBreakAwaiting": "Czeka na nadawcę",
-  "deskOvBreakLocked": "Zablokowane w wysyłkach",
   "deskOvUpdating": "Aktualizacja",
   "deskOvHiddenAmount": "Ukryta kwota",
   "deskOvLoading": "Wczytywanie płatności",
@@ -59,5 +55,12 @@
   "deskOvInflightView": "Zobacz",
   "deskOvPendingFiles": "{count, plural, one{{count} płatność plikiem do sfinalizowania} few{{count} płatności plikiem do sfinalizowania} many{{count} płatności plikiem do sfinalizowania} other{{count} płatności plikiem do sfinalizowania}}",
   "deskOvPendingText": "Sfinalizuj plikiem odpowiedzi od odbiorcy.",
-  "deskOvFinalize": "Sfinalizuj"
+  "deskOvFinalize": "Sfinalizuj",
+  "deskOvRequest": "Poproś",
+  "deskOvInMotion": "W toku",
+  "deskOvSendTo": "Wyślij do: {name}",
+  "deskOvFieldHint": "Wpisz nazwę, kwotę, adres lub kod płatności",
+  "deskOvLast30": "Ostatnie 30 dni",
+  "deskOvIn": "wpłynęło",
+  "deskOvOut": "wypłynęło"
 }

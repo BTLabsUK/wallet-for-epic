@@ -21,7 +21,6 @@ import 'prefs.dart' show settingsPrefsProvider;
 import 'report_problem.dart';
 import 'settings_frame.dart';
 import 'settings_advanced.dart' show advancedOf;
-import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import 'setting_ids.dart';
 
 /// The query's words, lower case, longest first; none under two letters in all.
@@ -227,7 +226,7 @@ class _SettingsHelpScreenState extends ConsumerState<SettingsHelpScreen> {
                     // Its own control (review 11, named "Help language" to a screen reader): it
                     // sets only the topics' language. Level with the field, above its hint.
                     Padding(
-                      padding: EdgeInsets.only(bottom: 24.u),
+                      padding: EdgeInsets.only(bottom: Sp.x6),
                       child: _HelpLanguageSwitch(current: lang),
                     ),
                   ],
@@ -298,7 +297,7 @@ class _HelpLanguageSwitch extends ConsumerWidget {
       size: EBtnSize.sm,
       semanticLabel: context.l10n.helpLanguageLabel,
       value: current,
-      items: [for (final a in appLanguages) ESelectItem(a.code, a.name, leading: LanguageFlag(a.code, height: 14))],
+      items: [for (final a in appLanguages) ESelectItem(a.code, a.name, leading: LanguageFlag(a.code, height: 14.u))],
       onChanged: (code) {
         final n = ref.read(deskProvider.notifier);
         // The interface's own language is the default, not a pin: Help then follows it.
@@ -380,17 +379,15 @@ class _SupportGroup extends StatelessWidget {
   }
 }
 
-/// Help › Start again: the tour, and Set up (Deeper and up; Shallow has no Set up).
+/// Help › Start again: the tour, and Set up.
 class _StartAgainGroup extends ConsumerWidget {
   const _StartAgainGroup();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final setup = ref.watch(deskLevelUiProvider).setupWizard;
     final setupRow = ESetRow(
       anchor: SetId.setup,
-      advancedBy: setup ? null : advancedByView(l, 2),
       title: l.deskSetHelpSetupAgain,
       hint: l.deskSetHelpSetupHint,
       control: ERowControl(child: EButton(label: l.deskSetAcctRunSetup, icon: EIcons.restart, size: EBtnSize.sm, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.setup))),
@@ -403,10 +400,8 @@ class _StartAgainGroup extends ConsumerWidget {
           title: l.deskSetHelpTourAgain,
           control: ERowControl(child: EButton(label: l.deskSetHelpTourStart, icon: EIcons.restart, size: EBtnSize.sm, onPressed: () => startDeskTour(ref))),
         ),
-        if (setup) setupRow,
+        setupRow,
       ],
-      hidden: [if (!setup) setupRow],
-      revealKey: 'help-again',
     );
   }
 }
@@ -489,7 +484,7 @@ class _TopicState extends ConsumerState<_Topic> {
     final instant = MediaQuery.of(context).disableAnimations;
     final answer = ts.bodyDim.copyWith(fontSize: 13.5.u);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: 14.u),
+      padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x3p5),
       decoration: BoxDecoration(border: widget.first ? null : Border(top: BorderSide(color: c.line))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -534,7 +529,7 @@ class _TopicState extends ConsumerState<_Topic> {
           ExpandFade(
             open: _open,
             child: Padding(
-              padding: EdgeInsets.only(top: 10.u),
+              padding: EdgeInsets.only(top: Sp.x2p5),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(

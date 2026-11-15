@@ -1,0 +1,7 @@
+{
+  "deskStatusFailover": "Przełączanie węzła",
+  "deskStatusOn": "Włączone",
+  "deskStatusHeight": "Wysokość",
+  "deskStatusVersion": "Wersja",
+  "deskStatusRecheckHint": "Jeśli kwota wygląda źle, portfel czyta łańcuch ponownie."
+}

@@ -160,7 +160,7 @@ void main() {
   });
 
   testWidgets('an empty Node list: no fallback is offered, Save declines it', (tester) async {
-    // Audit 26.10.24: the checkbox read "Use  until…" with no host and a yes stored an empty node.
+    // The checkbox never reads "Use  until…" with no host, and a yes never stores an empty node.
     hostSettings = testSettings().withValues({'node.servers': <String>[]});
     expect(hasFallbackNode, isFalse);
     await show(tester, SetupStep.node);
@@ -285,9 +285,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 300));
-    // Preferences (the language) comes first; the node step is next.
-    await tester.tap(find.text(_l.commonContinue));
-    await tester.pump(const Duration(milliseconds: 700));
+    // The node step is the first (the language is asked on Welcome, not again here).
     await tester.pumpAndSettle();
   }
 

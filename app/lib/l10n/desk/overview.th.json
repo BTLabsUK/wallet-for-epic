@@ -13,7 +13,7 @@
   "deskOvStarting": "กำลังเริ่ม",
   "deskOvStartNode": "เริ่มโหนด",
   "deskOvNodeSettings": "การตั้งค่าโหนด",
-  "deskOvTitle": "ภาพรวม",
+  "deskOvTitle": "หน้าแรก",
   "deskOvShowAmounts": "แสดงจำนวน",
   "deskOvHideAmounts": "ซ่อนจำนวน",
   "deskOvRefresh": "รีเฟรช",
@@ -42,10 +42,6 @@
   "deskOvEmptyHint": "แชร์ที่อยู่ Epicbox เพื่อรับ EPIC ครั้งแรก",
   "deskOvFiatNote": "  ยอดทั้งหมด",
   "deskOvBreakTotal": "รวม",
-  "deskOvBreakConfirming": "กำลังยืนยัน",
-  "deskOvBreakImmature": "รางวัลการขุด",
-  "deskOvBreakAwaiting": "รอผู้ส่ง",
-  "deskOvBreakLocked": "ล็อกในการส่ง",
   "deskOvUpdating": "กำลังอัปเดต",
   "deskOvHiddenAmount": "จำนวนที่ซ่อนไว้",
   "deskOvLoading": "กำลังโหลดรายการ",
@@ -59,5 +55,12 @@
   "deskOvInflightView": "ดู",
   "deskOvPendingFiles": "{count, plural, other{การชำระด้วยไฟล์รอทำให้เสร็จ {count} รายการ}}",
   "deskOvPendingText": "ทำรายการให้เสร็จด้วยไฟล์ตอบกลับจากผู้รับ",
-  "deskOvFinalize": "ทำให้เสร็จ"
+  "deskOvFinalize": "ทำให้เสร็จ",
+  "deskOvRequest": "ขอรับเงิน",
+  "deskOvInMotion": "กำลังดำเนินการ",
+  "deskOvSendTo": "ส่งให้ {name}",
+  "deskOvFieldHint": "พิมพ์ชื่อ จำนวน ที่อยู่ หรือรหัสการชำระเงิน",
+  "deskOvLast30": "30 วันล่าสุด",
+  "deskOvIn": "เข้า",
+  "deskOvOut": "ออก"
 }

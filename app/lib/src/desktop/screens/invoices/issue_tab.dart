@@ -153,7 +153,7 @@ class _Frame extends StatelessWidget {
     final c = context.dc;
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: c.s1, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(Rad.sm)),
+      decoration: panelBox(c),
       child: child,
     );
   }
@@ -306,12 +306,7 @@ class RequestDetail extends ConsumerWidget {
         SizedBox(height: Sp.x4),
         ENotice(
           tone: tone,
-          icon: switch (tone) {
-            ETone.ok => EIcons.okCircle,
-            ETone.risk => EIcons.error,
-            ETone.warn => EIcons.alert,
-            _ => EIcons.info,
-          },
+          icon: tone.icon,
           title: text,
         ),
         if (r.lateReplyRefused) ...[
@@ -350,29 +345,29 @@ class RequestDetail extends ConsumerWidget {
         ),
         // Advanced › Technical details shows the slate id; Cancel payment, a recovery, always shows.
         if (technical || r.state == RequestState.notPosted) ...[
-        SizedBox(height: Sp.x4),
-        EDetails(
-          title: l.deskInvAdvanced,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (technical)
-              EFacts([
-                (
-                  l.deskInvSlateId,
-                  Row(children: [Expanded(child: EMonoText(r.slateId)), ECopyButton(text: r.slateId, label: l.deskInvIssuerCopySlate)]),
-                ),
-              ]),
-              if (r.state == RequestState.notPosted) ...[
-                if (technical) SizedBox(height: Sp.x3),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: InvButton(label: l.deskInvIssuerCancel, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showCancelRequestPayment(context, ref, r)),
-                ),
+          SizedBox(height: Sp.x4),
+          EDetails(
+            title: l.deskInvAdvanced,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (technical)
+                  EFacts([
+                    (
+                      l.deskInvSlateId,
+                      Row(children: [Expanded(child: EMonoText(r.slateId)), ECopyButton(text: r.slateId, label: l.deskInvIssuerCopySlate)]),
+                    ),
+                  ]),
+                if (r.state == RequestState.notPosted) ...[
+                  if (technical) SizedBox(height: Sp.x3),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InvButton(label: l.deskInvIssuerCancel, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showCancelRequestPayment(context, ref, r)),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
         ],
       ],
     );

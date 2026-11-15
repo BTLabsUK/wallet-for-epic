@@ -31,10 +31,6 @@
       }
     }
   },
-  "deskSendEpicboxSwitch": "Switch",
-  "@deskSendEpicboxSwitch": {
-    "description": "Button in that notice: switch to the other server. Short."
-  },
   "deskFinOpenFolder": "Open folder",
   "@deskFinOpenFolder": {
     "description": "Button next to a file name: open the folder that holds the file in the system's file manager."
@@ -87,14 +83,6 @@
   "@deskFinTitle": {
     "description": "Page title of Finalize."
   },
-  "deskFinNoticeTitle": "For file payments",
-  "@deskFinNoticeTitle": {
-    "description": "Title of the info notice at the top of the Finalize page."
-  },
-  "deskFinNoticeText": "Use the response file the recipient sent back.",
-  "@deskFinNoticeText": {
-    "description": "Text of the info notice at the top of the Finalize page."
-  },
   "deskFinTryAgain": "Try again",
   "@deskFinTryAgain": {
     "description": "Button in the \"Not posted\" notice on Finalize: choose the file again."
@@ -119,23 +107,19 @@
   "@deskFinChoose": {
     "description": "Title of the drop zone on Finalize."
   },
-  "deskFinChooseText": "The wallet completes the transaction and posts it to the network.",
-  "@deskFinChooseText": {
-    "description": "Text of the drop zone on Finalize."
-  },
   "deskFinChooseFile": "Choose file",
   "@deskFinChooseFile": {
     "description": "Button in the drop zones of Finalize and Sign a transaction file: opens the system file dialog."
   },
-  "deskImpWrongType": "Not a transaction file",
+  "deskImpWrongType": "Not a payment file",
   "@deskImpWrongType": {
     "description": "Title of the error notice on the Sign a transaction file page: the chosen file is not a transaction file."
   },
-  "deskImpWrongTypeText": "Not a transaction file. Choose the .tx file the sender gave.",
+  "deskImpWrongTypeText": "Not a payment file. Choose the .tx file the sender gave.",
   "@deskImpWrongTypeText": {
     "description": "Text of that notice."
   },
-  "deskImpWrongTypePasted": "The pasted text is not a transaction. Paste the whole text the sender gave, or choose their file.",
+  "deskImpWrongTypePasted": "The pasted text is not a transaction. Paste the whole text from the sender, or choose the file.",
   "@deskImpWrongTypePasted": {
     "description": "Text of that notice when the text pasted into Send (not a file) is not a transaction."
   },
@@ -172,11 +156,11 @@
       }
     }
   },
-  "deskImpPickTitle": "Transaction file",
+  "deskImpPickTitle": "Payment file",
   "@deskImpPickTitle": {
     "description": "Title of the system file dialog that picks the sender's transaction file."
   },
-  "deskImpTitle": "Sign a transaction file",
+  "deskImpTitle": "Sign a payment file",
   "@deskImpTitle": {
     "description": "Page title of Sign a transaction file."
   },
@@ -184,9 +168,9 @@
   "@deskImpNoticeTitle": {
     "description": "Title of the info notice at the top of the Sign a transaction file page."
   },
-  "deskImpNoticeText": "Send the response file back to the sender over the same channel they used.",
+  "deskImpNoticeText": "Send the response file back to the sender the same way the file came.",
   "@deskImpNoticeText": {
-    "description": "Text of the info notice at the top of the page."
+    "description": "Sign a transaction file: the line under 'Signing does not spend anything'. Impersonal: the file's way back is the way it came."
   },
   "deskImpSaved": "Response saved",
   "@deskImpSaved": {
@@ -208,7 +192,7 @@
   "@deskImpBusy": {
     "description": "Shown next to a spinner while the wallet signs the file."
   },
-  "deskImpChoose": "Choose a transaction file",
+  "deskImpChoose": "Choose a payment file",
   "@deskImpChoose": {
     "description": "Title of the drop zone on Sign a transaction file."
   },
@@ -243,5 +227,25 @@
         "example": "epicbox.example.org"
       }
     }
+  },
+  "deskFinCardTitle": "Finish the payment",
+  "@deskFinCardTitle": {
+    "description": "Finalize a response file: the card's title (the sender completes a file payment with the recipient's response file)."
+  },
+  "deskFinCardLead": "Open the response file the recipient sent back. The wallet completes the payment and posts it to the network.",
+  "@deskFinCardLead": {
+    "description": "Finalize card: the sentence under the title."
+  },
+  "deskFinScanLink": "Scan the reply as a code",
+  "@deskFinScanLink": {
+    "description": "Finalize card: link that scans the recipient's reply shown as a QR code."
+  },
+  "deskFinPasteLink": "Paste it as text",
+  "@deskFinPasteLink": {
+    "description": "Finalize card: link that finalizes the reply copied as text."
+  },
+  "deskFinPasteEmpty": "Nothing to paste: copy the reply first",
+  "@deskFinPasteEmpty": {
+    "description": "Toast: Paste it as text found no text on the clipboard."
   }
 }

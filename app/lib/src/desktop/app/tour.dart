@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The first-unlock tour: one page per step. Each step opens a real page, lights the area that
-/// matters on it and the page's sidebar entry, and says in a line or two what is there. Skip
+/// matters on it and the page's tab, and says in a line or two what is there. Skip
 /// (Esc) on every step, Back and Next (Enter, the arrow keys), a step counter; the card keeps
 /// one place at the bottom of the content area so nothing jumps. It ends on Help.
 ///
@@ -23,12 +23,11 @@ import '../../trust_ids.dart';
 import '../data/desk_store.dart';
 import '../desk_l10n.dart';
 import '../widgets/kit.dart';
-import '../data/desk_levels.dart' show deskLevelUiProvider;
 import '../data/pairing_state.dart' show deskInvoicesShownProvider;
 import '../../epic1.dart' show PaymentMode;
 
 /// One step: the page it opens, the [TourTarget] ids it lights (their union when several are on
-/// screen; the card sits in the middle when none is), the sidebar entry and, on a Settings page,
+/// screen; the card sits in the middle when none is), the page's tab and, on a Settings page,
 /// the entry in the Settings list.
 class TourStep {
   const TourStep({required this.route, required this.targets, required this.titleOf, required this.textOf, this.section, this.sub});
@@ -44,7 +43,7 @@ class TourStep {
   String get title => titleOf(englishStrings);
   String get text => textOf(englishStrings);
 
-  /// The sidebar entry lit with the page; the route's section when null.
+  /// The tab lit with the page; the route's section when null.
   final DeskSection? section;
 
   /// The Settings list entry lit with the page.
@@ -67,14 +66,17 @@ List<TourStep> tourStepsFor({required bool invoices, bool epic1 = false}) => [
     titleOf: (l) => l.deskTourOverviewTitle,
     textOf: (l) => l.deskTourOverviewText,
   ),
+  // Send and Receive start on Home: their steps light its tab.
   TourStep(
     route: DeskRoute.send,
+    section: DeskSection.overview,
     targets: [epic1 ? 'e1-send-form' : 'send-methods'],
     titleOf: (l) => l.deskTourSendTitle,
     textOf: (l) => epic1 ? l.deskE1TourSendText : l.deskTourSendText,
   ),
   TourStep(
     route: DeskRoute.receive,
+    section: DeskSection.overview,
     targets: epic1 ? ['e1-receive-link'] : ['receive-epicbox', 'receive-files'],
     titleOf: (l) => l.deskTourReceiveTitle,
     textOf: (l) => epic1 ? l.deskE1TourReceiveText : l.deskTourReceiveText,
@@ -126,19 +128,12 @@ List<TourStep> tourStepsFor({required bool invoices, bool epic1 = false}) => [
 final List<TourStep> deskTourSteps = tourStepsFor(invoices: deskInvoicesRoute != null);
 
 /// The steps for the open wallet: with Invoices only when the page is in the app and the
-/// wallet takes invoices (the sidebar hides the page otherwise).
-/// At Shallow ([shallow]) it skips the stops whose targets the level hides: the tiles, Send's
-/// methods (epic1's link form shows at every level), the Node page and Advanced.
-List<TourStep> deskTourStepsFor({required bool supportsInvoices, bool shallow = false, bool epic1 = false}) {
-  final steps = epic1
-      ? tourStepsFor(invoices: supportsInvoices && deskInvoicesRoute != null, epic1: true)
-      : supportsInvoices
-      ? deskTourSteps
-      : tourStepsFor(invoices: false);
-  if (!shallow) return steps;
-  final hidden = {DeskRoute.overview, if (!epic1) DeskRoute.send, DeskRoute.settingsNode, DeskRoute.settingsAdvanced};
-  return [for (final s in steps) if (!hidden.contains(s.route) && s.route.section != DeskSection.invoices) s];
-}
+/// wallet takes invoices (the tabs hide the page otherwise).
+List<TourStep> deskTourStepsFor({required bool supportsInvoices, bool epic1 = false}) => epic1
+    ? tourStepsFor(invoices: supportsInvoices && deskInvoicesRoute != null, epic1: true)
+    : supportsInvoices
+    ? deskTourSteps
+    : tourStepsFor(invoices: false);
 
 /// Tests: the steps the shell's overlay shows instead of [deskTourSteps].
 @visibleForTesting
@@ -281,8 +276,7 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
       widget.stepList ??
       debugTourSteps ??
       deskTourStepsFor(
-        supportsInvoices: ref.read(deskInvoicesShownProvider) && ref.read(deskLevelUiProvider).invoicesPage,
-        shallow: ref.read(deskLevelUiProvider).shallow,
+        supportsInvoices: ref.read(deskInvoicesShownProvider),
         epic1: ref.read(deskPaymentModeProvider) == PaymentMode.epic1,
       );
   late int _i = widget.startAt.clamp(0, _steps.length - 1);
@@ -290,7 +284,7 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
   final _self = GlobalKey();
   final _card = GlobalKey();
 
-  /// The lit areas, in the overlay's coordinates: the page area, the sidebar entry, the
+  /// The lit areas, in the overlay's coordinates: the page area, the page's tab, the
   /// Settings list entry. Null when not on screen.
   Rect? _rect, _nav, _sub;
 
@@ -344,7 +338,7 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
   }
 
   /// The target's area in the overlay, scrolled into view first: a page area up to the top of its
-  /// scroll view, a navigation entry just far enough to show (the sidebar scrolls in low windows).
+  /// scroll view, a navigation entry just far enough to show (the Settings list scrolls in low windows).
   Rect? _find(String id, RenderBox me, {ScrollPositionAlignmentPolicy? scroll}) {
     final ctx = tourKey(id).currentContext;
     final box = ctx?.findRenderObject() as RenderBox?;
@@ -418,9 +412,9 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
         final size = box.biggest;
         final gap = Sp.x3;
         final cardW = math.min(440.u, size.width - 2 * gap);
-        // The content area: right of the sidebar (the rail under 1000 px, nothing under 600).
-        // In Settings its column stands where the sidebar is (settings_frame.dart).
-        final left = size.width >= Bp.desktop ? (step.route.section == DeskSection.settings ? Ctl.settingsNav : Ctl.sidebar) : (size.width >= Bp.phone ? Ctl.rail : 0.0);
+        // The content area: the window's whole width, or right of the Settings column
+        // (settings_frame.dart).
+        final left = size.width >= Bp.desktop && step.route.section == DeskSection.settings ? Ctl.settingsNav : 0.0;
         final cardX = (left + (size.width - left - cardW) / 2).clamp(gap, math.max(gap, size.width - cardW - gap)).roundToDouble();
         final edge = 28.u;
         // Enter is Next (Done on the last step) unless a focused button takes it.
@@ -501,7 +495,7 @@ class _DeskTourOverlayState extends ConsumerState<DeskTourOverlay> with SingleTi
                                   ),
                                   SizedBox(height: Sp.x1),
                                   Semantics(header: true, child: Text(step.titleOf(l), style: ts.h3)),
-                                  SizedBox(height: 6.u),
+                                  SizedBox(height: Sp.x1p5),
                                   Semantics(liveRegion: true, child: Text(step.textOf(l), style: ts.bodyDim)),
                                 ],
                               ),

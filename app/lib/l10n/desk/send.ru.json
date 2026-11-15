@@ -67,7 +67,6 @@
   "deskSendEpicboxOff": "Epicbox не подключён",
   "deskSendEpicboxOffTab": "Включите приём через Epicbox, чтобы отправлять через Epicbox, или используйте «{method}».",
   "deskSendEpicboxTurnOn": "Включить приём через Epicbox",
-  "deskSendDoneViaDirect": "Завершено и отправлено в сеть.",
   "deskSendDoneViaEpicbox": "Передано в Epicbox. Завершится, когда получатель ответит.",
   "deskSendViewTx": "Открыть в «Активности»",
   "deskSendFailedTitle": "Отправка не удалась",
@@ -132,7 +131,6 @@
   "deskSendDandelionOff": "Dandelion++ выкл.",
   "deskSendFactMessage": "Сообщение",
   "deskSendPassword": "Пароль",
-  "deskSendPasswordHelp": "Каждая отправка запрашивает пароль кошелька.",
   "deskSendBusyFile": "Создаём файл.",
   "deskSendBusyTor": "Связываемся с кошельком получателя через Tor… Это может занять время. Не закрывайте приложение.",
   "deskSendBusy": "Отправка. Это может занять несколько секунд; не закрывайте окно.",
@@ -145,5 +143,14 @@
   "deskSendMessageTooLongPlain": "Сообщение слишком длинное. Сократите его.",
   "deskSendRelayUnknownTitle": "Неизвестный сервер Epicbox",
   "deskSendRelayUnknownText": "Приложение не знает сервер {relay}. Проверьте адрес перед отправкой. Отправить всё равно можно.",
-  "deskSendHintNeedsMethod": "Для проверки нужен {method}"
+  "deskSendHintNeedsMethod": "Для проверки нужен {method}",
+  "deskSendSummaryTo": "для {name}",
+  "deskSendPickSendTitle": "Отправить контакту",
+  "deskSendPickSendDesc": "Связанные контакты получают запечатанный платёж. Остальные — на сохранённый адрес.",
+  "deskSendPickSendTo": "Отправить: {name}",
+  "deskSendPickChooseName": "Выбрать: {name}",
+  "deskSendPickChoose": "Выбрать",
+  "deskSendPickKeyMove": "Выбор",
+  "deskSendPickKeySend": "Отправить выбранному",
+  "deskSendPickKeyTake": "Взять выбранный"
 }

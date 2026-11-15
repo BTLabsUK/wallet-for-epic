@@ -394,43 +394,28 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
     return DeskStepBack(
       onBack: canBack ? _back : (leaveSafe && !_busy ? null : () {}),
       child: EOnbFrame(
-      sideTitle: l.deskOnbWelcomeImport,
-      steps: railOf([l.deskOnbImportStepFind, l.deskOnbImportStepChoose, l.deskOnbImportStepCheck, l.deskOnbImportTitle, l.commonDone], _railIndex),
-      title: h.title,
-      lead: h.lead,
-      sideFoot: _step == ImportStep.done
-          ? null
-          : Align(
-              alignment: Alignment.centerLeft,
-              child: EButton.ghost(label: l.commonCancel, icon: EIcons.close, tabStop: false, onPressed: _busy ? null : _cancel),
-            ),
-      back: canBack ? backButton(_back, label: l.deskOnbImportBack) : null,
-      status: stat,
-      actions: [
-        if (_step == ImportStep.import && current != null)
-          // Tab: Import, then Skip (Skip sits left of the main button).
-          FocusTraversalGroup(
-            policy: OrderedTraversalPolicy(),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FocusTraversalOrder(
-                  order: const NumericFocusOrder(2),
-                  child: EButton.ghost(label: l.deskOnbImportSkip, size: EBtnSize.inline, onPressed: _busy ? null : _skipCurrent),
-                ),
-                SizedBox(width: Sp.x3),
-                FocusTraversalOrder(
-                  order: const NumericFocusOrder(1),
-                  child: EButton.primary(label: label, busy: _busy, onPressed: enabled ? _next : null),
-                ),
-              ],
-            ),
-          )
-        else
-          EButton.primary(label: label, busy: _busy && _step == ImportStep.import, onPressed: enabled ? _next : null),
-      ],
-      child: _body(context),
-    ),
+        sideTitle: l.deskOnbWelcomeImport,
+        steps: railOf([l.deskOnbImportStepFind, l.deskOnbImportStepChoose, l.deskOnbImportStepCheck, l.deskOnbImportTitle, l.commonDone], _railIndex),
+        title: h.title,
+        lead: h.lead,
+        barEnd: _step == ImportStep.done ? null : EButton.ghost(label: l.commonCancel, icon: EIcons.close, size: EBtnSize.sm, tabStop: false, onPressed: _busy ? null : _cancel),
+        onBack: canBack ? _back : null,
+        backLabel: l.deskOnbImportBack,
+        width: EOnbFrame.wide,
+        status: stat,
+        // The old wallet's password form takes Enter: Old, New, Repeat, then Import.
+        enter: _step == ImportStep.import && current != null ? l.deskOnbKeyNextImport : null,
+        actions: [
+          // Skip sits left of the main button; Tab reaches Import first, then Skip.
+          if (_step == ImportStep.import && current != null)
+            FocusTraversalOrder(order: const NumericFocusOrder(2), child: EButton(label: l.deskOnbImportSkip, onPressed: _busy ? null : _skipCurrent)),
+          FocusTraversalOrder(
+            order: const NumericFocusOrder(1),
+            child: EButton.primary(label: label, busy: _busy && _step == ImportStep.import, onPressed: enabled ? _next : null),
+          ),
+        ],
+        child: _body(context),
+      ),
     );
   }
 
@@ -447,11 +432,7 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
   Widget _wlist(BuildContext context, List<Widget> rows) {
     final c = context.dc;
     return Container(
-      decoration: BoxDecoration(
-        color: c.s1,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(Rad.sm),
-      ),
+      decoration: panelBox(c),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
@@ -757,50 +738,50 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
       child: EForm(
         onSubmit: _busy ? null : _importCurrent,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EField(
-            label: l.deskOnbImportOldPassword,
-            help: l.deskOnbImportOldHelp(f.name),
-            error: short ? null : _error,
-            child: EPasswordInput(
-              key: ValueKey('old-${f.id}'),
-              controller: _old,
-              autofocus: true,
-              invalid: _error != null && !short,
-              semanticLabel: l.deskOnbImportOldOf(f.name),
-              onChanged: (_) => setState(() => _error = null),
-            ),
-          ),
-          if (short) ...[
-            SizedBox(height: Sp.x3),
-            Text(l.deskOnbImportOldShort(minPasswordLength), style: ts.small),
-            SizedBox(height: Sp.x3),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             EField(
-              label: l.deskOnbImportNewPassword,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EPasswordInput(controller: _new, semanticLabel: l.deskOnbImportNewPassword, onChanged: (_) => setState(() => _error = null)),
-                  SizedBox(height: Sp.x2),
-                  ExcludeFocusTraversal(child: PasswordHint(controller: _new)),
-                ],
-              ),
-            ),
-            SizedBox(height: Sp.x3),
-            EField(
-              label: l.deskOnbImportRepeat,
-              error: _error,
+              label: l.deskOnbImportOldPassword,
+              help: l.deskOnbImportOldHelp(f.name),
+              error: short ? null : _error,
               child: EPasswordInput(
-                controller: _repeat,
-                semanticLabel: l.deskOnbImportRepeatNew,
-                invalid: _error != null,
+                key: ValueKey('old-${f.id}'),
+                controller: _old,
+                autofocus: true,
+                invalid: _error != null && !short,
+                semanticLabel: l.deskOnbImportOldOf(f.name),
                 onChanged: (_) => setState(() => _error = null),
               ),
             ),
+            if (short) ...[
+              SizedBox(height: Sp.x3),
+              Text(l.deskOnbImportOldShort(minPasswordLength), style: ts.small),
+              SizedBox(height: Sp.x3),
+              EField(
+                label: l.deskOnbImportNewPassword,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    EPasswordInput(controller: _new, semanticLabel: l.deskOnbImportNewPassword, onChanged: (_) => setState(() => _error = null)),
+                    SizedBox(height: Sp.x2),
+                    ExcludeFocusTraversal(child: PasswordHint(controller: _new)),
+                  ],
+                ),
+              ),
+              SizedBox(height: Sp.x3),
+              EField(
+                label: l.deskOnbImportRepeat,
+                error: _error,
+                child: EPasswordInput(
+                  controller: _repeat,
+                  semanticLabel: l.deskOnbImportRepeatNew,
+                  invalid: _error != null,
+                  onChanged: (_) => setState(() => _error = null),
+                ),
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }

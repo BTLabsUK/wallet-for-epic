@@ -153,7 +153,7 @@
   "@deskConAllTx": {
     "description": "Link next to the heading: opens Activity."
   },
-  "deskConTxNone": "No payments with this contact yet. Payments sent to them from Send appear here.",
+  "deskConTxNone": "No payments with this contact yet. Payments made from Send show here.",
   "@deskConTxNone": {
     "description": "Text under the heading when there are no payments with this contact."
   },
@@ -272,5 +272,37 @@
         "example": "Exchange"
       }
     }
+  },
+  "deskPairNameTitle": "The name shown when paired",
+  "@deskPairNameTitle": {
+    "description": "Pairing: the dialog that sets the name the paired wallet shows for this wallet."
+  },
+  "deskPairNameDesc": "The paired wallet shows this name beside sealed payments and invoices. Leave it empty to pair without a name.",
+  "@deskPairNameDesc": {
+    "description": "Pairing name dialog: the sentence under the title."
+  },
+  "deskPairNameField": "Name shown",
+  "@deskPairNameField": {
+    "description": "Pairing name dialog: the field's label."
+  },
+  "deskConJoinButton": "Open address book",
+  "@deskConJoinButton": {
+    "description": "Contacts, address book closed: button that opens the dialog to open it with another wallet's password; also the dialog title and its confirm button."
+  },
+  "deskConJoinDesc": "Enter the password of another wallet that uses the address book.",
+  "@deskConJoinDesc": {
+    "description": "Open address book dialog: one line under the title."
+  },
+  "deskConJoinWallet": "Wallet",
+  "@deskConJoinWallet": {
+    "description": "Open address book dialog: label and screen reader name of the wallet choice."
+  },
+  "deskConJoinPassword": "Password",
+  "@deskConJoinPassword": {
+    "description": "Open address book dialog: label and screen reader name of the password field."
+  },
+  "deskConJoinDone": "Address book open",
+  "@deskConJoinDone": {
+    "description": "Toast after the address book was opened with another wallet's password."
   }
 }

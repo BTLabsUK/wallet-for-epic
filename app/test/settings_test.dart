@@ -27,7 +27,7 @@ import 'package:epic_wallet/src/ui/first_run_screen.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart';
 import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:epic_wallet/src/ui/month_picker.dart';
-import 'package:epic_wallet/src/levels/wallet_level.dart' show levelKey;
+import 'package:epic_wallet/src/first_start.dart' show firstStartDone, firstStartKey;
 import 'package:epic_wallet/src/start_month.dart' show StartMonth, defaultStartMonth;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
@@ -1364,9 +1364,8 @@ void main() {
     });
   });
 
-  // A tester on 26.10.16 never saw Restore: it was a link under the PIN field, and on a small
-  // phone the keyboard covered it, so the PIN made a new wallet. The first screen now asks
-  // Create or Restore before any field, Delete leads back to that choice, and Settings › Wallet
+  // Restore is never hidden under the PIN field, where a small phone's keyboard covers it and
+  // the PIN makes a new wallet: the first screen asks Create or Restore before any field, Delete leads back to that choice, and Settings › Wallet
   // restores through Delete's own warning and PIN.
   group('restore is a first-class choice', () {
     testWidgets(
@@ -1505,7 +1504,7 @@ void main() {
         expect(h.container.read(sessionProvider), isNotNull);
 
         await confirm();
-        expect(find.textContaining('The restored wallet keeps this PIN.'), findsOneWidget);
+        expect(find.textContaining('The restored wallet keeps the same PIN.'), findsOneWidget);
         await _enter(tester, 'PIN', _pin);
 
         // Deleted and restored in one step, with the same PIN; the scan then runs.
@@ -1971,7 +1970,7 @@ void main() {
       // are checked on the Privacy & network page.
       await h.openSettings(tester, SettingsSection.privacyNetwork);
       await _reveal(tester, find.byKey(settingsEpicboxKey));
-      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
+      expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('Relay'), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
     });
@@ -1992,7 +1991,7 @@ void main() {
         findsOneWidget,
       );
       // The warning names the address, not a relay or a mailbox.
-      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
+      expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
       await tester.enterText(find.byKey(serverListFieldKey), 'mail.example.com');
       await tester.pumpAndSettle();
@@ -2006,7 +2005,7 @@ void main() {
       // The confirm says the address changes (the sheet's own warning says it too).
       expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
       expect(find.byKey(serverListSwitchKey), findsOneWidget);
-      expect(find.textContaining(_l.netModesEpicboxSub), findsNothing);
+      expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('ailbox'), findsNothing);
     });
   });
@@ -2052,8 +2051,8 @@ void main() {
       expect(find.byKey(StartMonthPicker.otherKey), findsNothing);
     });
 
-    // Tester report 26.10.21: Connection servers on the phone, not on the tablet. The tablet had
-    // Pairing off; every width gets the same Settings, which this keeps true.
+    // Every width gets the same Settings rows (Connection servers on the tablet as on the
+    // phone, whatever Pairing is set to).
     group('the same rows at every width', () {
       // Width classes in dp: phone, foldable / small tablet, tablet portrait and landscape.
       const sizes = [(w: 411.0, h: 914.0), (w: 673.0, h: 841.0), (w: 800.0, h: 1280.0), (w: 1280.0, h: 800.0)];
@@ -2124,7 +2123,7 @@ void main() {
 
     testWidgets('restore scans from January 2025 by default, at level 1', (tester) async {
       final h = _Harness(sealed: false, walletExists: false);
-      h.store.values[levelKey] = '1';
+      h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
       // The start is a row with its value; the explanation sits under it.
@@ -2145,7 +2144,7 @@ void main() {
 
     testWidgets('Scan from the start restores with no start height, and the month comes back', (tester) async {
       final h = _Harness(sealed: false, walletExists: false);
-      h.store.values[levelKey] = '1';
+      h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
       await _tapKey(tester, ScanStart.infoKey);
@@ -2183,7 +2182,7 @@ void main() {
     testWidgets('restore offers the month and the height at level 1, behind the calendar', (tester) async {
       // Advanced is off: Restore is a one-off, so the choice is not behind a switch.
       final h = _Harness(sealed: false, walletExists: false);
-      h.store.values[levelKey] = '1';
+      h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
       expect(find.byKey(ScanStart.changeKey), findsOneWidget);

@@ -13,6 +13,8 @@ import '../dev_networks.dart';
 import '../epic1.dart' show PaymentMode;
 import '../errors.dart';
 import '../l10n.dart';
+import '../epicmail_mark.dart';
+import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
@@ -29,7 +31,7 @@ import 'epic1/epic1_receive.dart';
 import 'in_person/in_person_entry.dart' show openScannedInPerson;
 import 'help_screen.dart';
 import 'invoice_request_screen.dart' show InvoiceRequestScreen;
-import '../levels/relay_switch_providers.dart' show relaySwitchResultProvider;
+import '../relay_switch_providers.dart' show relaySwitchResultProvider;
 import 'kit/kit_button.dart';
 import 'kit/kit_corner_marks.dart';
 import 'kit/kit_group.dart';
@@ -38,7 +40,7 @@ import 'kit/kit_help_sheet.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_row.dart';
 import 'kit/kit_tokens.dart';
-import 'levels/pay_arrival.dart' show NewAddressBadge, NewAddressLines, arrivingPayment;
+import 'pay_arrival.dart' show NewAddressBadge, NewAddressLines, arrivingPayment;
 import 'net_block.dart';
 import 'tor_ui.dart';
 import 'network_mode_phone.dart' show openNetworkSection;
@@ -76,10 +78,6 @@ class ReceiveTabNotifier extends Notifier<ReceiveTab> {
 
   void choose(ReceiveTab tab) => state = tab;
 }
-
-/// Opens Receive as a full screen (from Home's Receive button).
-Future<void> openReceive(BuildContext context) =>
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const ReceiveScreen()));
 
 /// The Receive flow screen: close, title and "?" over [ReceiveView].
 class ReceiveScreen extends StatelessWidget {
@@ -196,7 +194,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
                 const SizedBox(height: 18),
                 ReceiveAddressBlock(
                   address: value,
-                  label: relayMove != null ? l.lvPayNewAddress : l.receiveAddressLabel,
+                  label: relayMove != null ? l.payNewAddress : l.receiveAddressLabel,
                   cardKey: receiveAddressKey,
                 ),
               ],
@@ -512,6 +510,8 @@ class _EpicboxLine extends ConsumerWidget {
     final config = ref.watch(walletConfigProvider);
     // The server is named only with Advanced server details on.
     final host = config == null || !AdvancedOptions.has(context, AdvancedFeature.serverDetails) ? null : relayLabel(config);
+    // The relay says it runs Epicmail: "Connected · Epicmail" with its logo, while it is connected.
+    final epicmail = epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
     final (String word, Color color) = epicbox == EpicboxState.online
         ? (host != null ? l.receiveEpicboxConnected(host) : l.phoneRecvListening, t.ok)
         : blocked
@@ -544,7 +544,11 @@ class _EpicboxLine extends ConsumerWidget {
               ),
               const SizedBox(width: 9),
               // Frame: the dot carries the state's colour, the words stay dim.
-              Flexible(child: Text(word, style: KitType.rowSub.copyWith(color: epicbox == EpicboxState.online ? t.dim : color))),
+              Flexible(
+                child: epicmail
+                    ? EpicmailName.connected(l, style: KitType.rowSub.copyWith(color: t.dim), size: 14, server: host)
+                    : Text(word, style: KitType.rowSub.copyWith(color: epicbox == EpicboxState.online ? t.dim : color)),
+              ),
             ],
           ),
         )),

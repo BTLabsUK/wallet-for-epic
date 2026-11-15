@@ -641,7 +641,7 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
         ),
       ),
       KitStep(
-        title: confirming ? l.lvPayConfirmingOf(txConfirmations(tx, tip) ?? 0, target) : status.text,
+        title: confirming ? l.payConfirmingOf(txConfirmations(tx, tip) ?? 0, target) : status.text,
         state: finished ? KitStepState.done : KitStepState.now,
         detail: finished ? null : l.phoneQrDoneFinishes,
         network: !finished,

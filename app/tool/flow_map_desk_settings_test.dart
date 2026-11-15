@@ -28,12 +28,16 @@ import 'package:epic_wallet/src/desktop/app/routes.dart';
 import 'package:epic_wallet/src/server_icons.dart';
 import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/desktop/app/shots.dart';
-import 'package:epic_wallet/src/desktop/data/desk_levels.dart' show deskLevelControlProvider;
-import 'package:epic_wallet/src/desktop/data/desk_node.dart' show deskNodeProvider;
+import 'package:epic_wallet/src/desktop/data/desk_node.dart' show MockDeskNode, deskNodeProvider, mockLocalNode;
 import 'package:epic_wallet/src/desktop/data/mock_devices.dart';
-import 'package:epic_wallet/src/desktop/screens/onboarding/depth_dial.dart' show showDepthHelp;
 import 'package:epic_wallet/src/desktop/screens/settings/dialogs.dart';
-import 'package:epic_wallet/src/desktop/screens/settings/local_node_dialogs.dart' show showLocalNodePortsDialog;
+import 'package:epic_wallet/src/app_log.dart' show LogFileInfo;
+import 'package:epic_wallet/src/desktop/screens/settings/settings_files.dart' show confirmClearLogs;
+import 'package:epic_wallet/src/desktop/screens/settings/settings_receiving.dart' show confirmEpicboxOff;
+import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart' show showPairNameDialog;
+import 'package:epic_wallet/src/desktop/screens/settings/local_node_dialogs.dart' show showChangeFolderDialog, showLocalNodePortsDialog;
+import 'package:epic_wallet/src/desktop/screens/transfer/contact_picker.dart' show showContactPickerDialog;
+import 'package:epic_wallet/src/node/local_node_state.dart' show LocalNodePhase;
 import 'package:epic_wallet/src/desktop/screens/settings/search/search_slot.dart' show settingsQueryProvider;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_advanced.dart' show confirmNetworkModeSwitch;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_phrase.dart' show PhraseShot;
@@ -41,8 +45,6 @@ import 'package:epic_wallet/src/desktop/screens/settings/shots.dart' show shotOt
 import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EButton, ECheckbox;
 import 'package:epic_wallet/src/desktop/widgets/dialogs.dart' show EDialog;
 import 'package:epic_wallet/src/desktop/data/devices_state.dart' show deskDeviceServiceProvider;
-import 'package:epic_wallet/src/levels/level_providers.dart' show walletLevelProvider;
-import 'package:epic_wallet/src/levels/wallet_level.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -65,11 +67,6 @@ final Size? _size = () {
 
 
 // ---- helpers (the tour's own are private to settings/shots.dart and devices/shots.dart) ----
-
-Future<void> Function(ProviderContainer) _level(WalletLevel level) => (c) async {
-  await c.read(walletLevelProvider.future);
-  await c.read(deskLevelControlProvider).setLevel(level);
-};
 
 Future<void> _feature(ProviderContainer c, Set<AdvancedFeature> on) async {
   final n = c.read(deskProvider.notifier);
@@ -154,7 +151,26 @@ final List<DeskShot> flowMapSettingsShots = [
   DeskShot(id: 'fm-settings-wallets-removed-from-list', title: 'Wallets, one removed from the list: Add back', route: DeskRoute.settingsWallets, prepare: (c, _) async => c.read(deskProvider.notifier).removeWallet(shotOtherWallet.id, WalletRemoval.list)),
   // dialogs without a shot
   DeskShot(id: 'fm-settings-network-switch-confirm', title: 'Switch to Kill switch? with sends waiting', route: DeskRoute.settingsPrivacy, dialog: (c) => confirmNetworkModeSwitch(c, mode: NetworkMode.killSwitch, waiting: 2)),
-  DeskShot(id: 'fm-settings-depth-help', title: 'Advanced, what the views decide', route: DeskRoute.settingsAdvanced, dialog: showDepthHelp),
+  // drawn after the review (2026-11-13)
+  DeskShot(id: 'fm-review-contact-pick', title: 'Send, choosing a contact', route: DeskRoute.send, dialog: showContactPickerDialog),
+  const DeskShot(id: 'fm-review-finish', title: 'Finish the payment (a response file)', route: DeskRoute.finalize),
+  DeskShot(id: 'fm-review-clear-logs', title: 'Files & logs, Clear logs?', route: DeskRoute.settingsFiles, dialog: (ctx) => confirmClearLogs(ctx, [LogFileInfo('wfe.log', 1800000), LogFileInfo('wfe.1.log', 524288), LogFileInfo('node.log', 190000)])),
+  DeskShot(
+    id: 'fm-review-epicbox-off',
+    title: 'Transactions, Turn Epicbox off? with a payment waiting',
+    route: DeskRoute.settingsReceiving,
+    dialog: (ctx) => confirmEpicboxOff(ctx, [
+      Tx(id: 901, slateId: 'a1f9e8d7', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: 2500000000, fee: 700000, created: DateTime(2026, 11, 13, 11, 30), contactName: 'Anna Kowalska'),
+    ]),
+  ),
+  DeskShot(id: 'fm-review-pair-name', title: 'Pairing, the name shown when paired', route: DeskRoute.contacts, dialog: (ctx) => showPairNameDialog(ctx, 'BT Labs')),
+  DeskShot(
+    id: 'fm-review-chain-move',
+    title: 'Local node, moving the chain data',
+    route: DeskRoute.settingsNode,
+    before: (c) => _feature(c, {AdvancedFeature.builtInNode}),
+    dialog: (ctx) => showChangeFolderDialog(ctx, MockDeskNode(state: mockLocalNode(LocalNodePhase.synced)), mockLocalNode(LocalNodePhase.synced), pick: () async => '/mnt/data/EpicChain'),
+  ),
   const DeskShot(id: 'fm-settings-phrase-copy-confirm', title: 'Recovery phrase, copy confirm', route: DeskRoute.settingsPhrase, arg: PhraseShot.shown),
   DeskShot(id: 'fm-settings-device-rename', title: 'Linked devices, rename', route: DeskRoute.settingsDevices, height: 1100, prepare: (c, _) => _linkedHeld(c)),
   DeskShot(id: 'fm-settings-device-remove', title: 'Linked devices, remove a device', route: DeskRoute.settingsDevices, height: 1100, prepare: (c, _) => _linkedHeld(c)),
@@ -166,16 +182,10 @@ final List<DeskShot> flowMapSettingsShots = [
     before: (c) => _feature(c, {AdvancedFeature.builtInNode}),
     dialog: (ctx) => showLocalNodePortsDialog(ctx, ProviderScope.containerOf(ctx).read(deskNodeProvider), running: false),
   ),
-  // the view and the Advanced switches
+  // the Advanced switches
   DeskShot(id: 'fm-settings-advanced-all-on', title: 'Advanced, every switch on: count and Reset', route: DeskRoute.settingsAdvanced, height: 1450, before: (c) => _feature(c, {...AdvancedFeature.values}.difference(retiredFeatures))),
   DeskShot(id: 'fm-settings-node-server-details', title: 'Node, Advanced › Server details on', route: DeskRoute.settingsNode, before: (c) => _feature(c, {AdvancedFeature.serverDetails})),
-  DeskShot(id: 'fm-settings-rescan-shallow', title: 'Recheck balance, Shallow view', route: DeskRoute.settingsRescan, before: _level(WalletLevel.justSendReceive)),
   DeskShot(id: 'fm-settings-rescan-from-height', title: 'Recheck balance, Advanced › Recheck from a height on', route: DeskRoute.settingsRescan, height: 1000, before: (c) => _feature(c, {AdvancedFeature.recheckFromHeight})),
-  DeskShot(id: 'fm-settings-security-shallow', title: 'Security, Shallow view', route: DeskRoute.settingsSecurity, before: _level(WalletLevel.justSendReceive)),
-  DeskShot(id: 'fm-settings-transactions-shallow', title: 'Transactions, Shallow view', route: DeskRoute.settingsReceiving, height: 1000, before: _level(WalletLevel.justSendReceive)),
-  DeskShot(id: 'fm-settings-devices-shallow', title: 'Linked devices, Shallow view', route: DeskRoute.settingsDevices, before: _level(WalletLevel.justSendReceive)),
-  DeskShot(id: 'fm-settings-wallet-deeper', title: 'Wallet, Deeper view', route: DeskRoute.settingsAccount, before: _level(WalletLevel.casual)),
-  DeskShot(id: 'fm-settings-node-deeper', title: 'Node, Deeper view', route: DeskRoute.settingsNode, before: _level(WalletLevel.casual)),
   DeskShot(id: 'fm-settings-search-no-results', title: 'Settings search, no match', route: DeskRoute.settingsAccount, prepare: (c, _) async => c.read(settingsQueryProvider.notifier).set('zzqx')),
   DeskShot(id: 'fm-settings-help-no-results', title: 'Help, search without a match', route: DeskRoute.settingsHelp, arg: 'zzqxw'),
   DeskShot(id: 'fm-settings-privacy-node-only', title: 'Network & privacy, Node only', route: DeskRoute.settingsPrivacy, height: 1000, prepare: (c, _) async {

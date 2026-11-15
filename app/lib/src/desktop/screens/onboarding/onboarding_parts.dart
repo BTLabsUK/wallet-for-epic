@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import '../../../app_info.dart';
 import '../../../l10n.dart' show appLanguages;
 import '../../../models.dart' show Chain;
 import '../../../network.dart' show chainShownName;
@@ -11,20 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/shell.dart' show deskVersion;
 import '../../data/api.dart' show DeskWalletApi;
 import '../../../wallet_registry.dart' show WalletRegistry;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../wallet/tx_label.dart' show TxLabelField, TxPen, txLabelEditingProvider;
-
-/// The version line under the full-window screens.
-class AuthFoot extends StatelessWidget {
-  const AuthFoot({super.key});
-
-  @override
-  Widget build(BuildContext context) => Text('$appName $deskVersion');
-}
 
 /// Password and confirmation: the first step of create and restore. Enter in Password goes to
 /// Confirm; Enter in Confirm runs [onSubmit] (null while the two are not valid).
@@ -49,55 +39,53 @@ class AccountForm extends StatelessWidget {
   final String? passwordError;
   final String? confirmError;
 
-  /// The test drivers' names for the two fields (`TrustIds`): a new wallet's unless given.
+  /// The stable test ids for the two fields (`TrustIds`): a new wallet's unless given.
   final String passwordId, confirmId;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     return EForm(
-    onSubmit: onSubmit,
-    child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      EField(
-        label: l.deskOnbStepPassword,
-        error: passwordError,
-        reserveError: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PasswordBox(
-              controller: password,
-              invalid: passwordError != null,
-              semanticLabel: l.deskOnbStepPassword,
-              semanticsId: passwordId,
-              textInputAction: TextInputAction.next,
+      onSubmit: onSubmit,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          EField(
+            label: l.deskOnbStepPassword,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PasswordBox(
+                  controller: password,
+                  invalid: passwordError != null,
+                  semanticLabel: l.deskOnbStepPassword,
+                  semanticsId: passwordId,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => onChanged(),
+                ),
+                SizedBox(height: Sp.x2),
+                // Its info icon is not a Tab stop (keyboard.dart); the hint text is on screen.
+                // A too-short password says so on this line, in place of the hint.
+                ExcludeFocusTraversal(child: PasswordHint(controller: password, error: passwordError)),
+              ],
+            ),
+          ),
+          SizedBox(height: Sp.x4),
+          EField(
+            label: l.deskSetupConfirmPassword,
+            error: confirmError,
+            child: PasswordBox(
+              controller: confirm,
+              invalid: confirmError != null,
+              semanticLabel: l.deskSetupConfirmPassword,
+              semanticsId: confirmId,
+              textInputAction: TextInputAction.done,
               onChanged: (_) => onChanged(),
             ),
-            SizedBox(height: Sp.x2),
-            // Its info icon is not a Tab stop (keyboard.dart); the hint text is on screen.
-            ExcludeFocusTraversal(child: PasswordHint(controller: password)),
-          ],
-        ),
+          ),
+        ],
       ),
-      // The reserved error line above is part of the gap: no second full gap.
-      SizedBox(height: Sp.x2),
-      EField(
-        label: l.deskSetupConfirmPassword,
-        error: confirmError,
-        child: PasswordBox(
-          controller: confirm,
-          invalid: confirmError != null,
-          semanticLabel: l.deskSetupConfirmPassword,
-          semanticsId: confirmId,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => onChanged(),
-        ),
-      ),
-    ],
-  ),
-  );
+    );
   }
 }
 
@@ -110,16 +98,10 @@ class AccountForm extends StatelessWidget {
   return (p, c);
 }
 
-/// A numbered grid of words, as the phrase is written on paper.
+/// The step list for [labels]: the steps before [current] are done.
 List<ERailStep> railOf(List<String> labels, int current) => [
   for (var i = 0; i < labels.length; i++) ERailStep(labels[i], done: i < current, current: i == current),
 ];
-
-/// Back button used in the foot of the first-run frames. Not a Tab stop: Alt+Left and the
-/// mouse Back button do the same (keyboard.dart).
-Widget backButton(VoidCallback onTap, {String? label}) => Builder(
-  builder: (context) => EButton.ghost(label: label ?? context.l10n.deskSetupBack, icon: EIcons.arrowLeft, tabStop: false, onPressed: onTap),
-);
 
 /// The value of [deskLanguageItems]' first option: follow the computer's language
 /// (`DeskSettings.language` null).
@@ -129,32 +111,51 @@ const deskSystemLanguage = '';
 /// language first, then each of `appLanguages` by its flag and its own name. A value is a
 /// language code, or [deskSystemLanguage].
 List<ESelectItem<String>> deskLanguageItems(AppLocalizations l) => [
-  ESelectItem(deskSystemLanguage, l.languageSystem, leading: Icon(EIcons.themeSystem, size: 14)),
-  for (final a in appLanguages) ESelectItem(a.code, a.name, leading: LanguageFlag(a.code, height: 14)),
+  ESelectItem(deskSystemLanguage, l.languageSystem, leading: Icon(EIcons.themeSystem, size: 14.u)),
+  for (final a in appLanguages) ESelectItem(a.code, a.name, leading: LanguageFlag(a.code, height: 14.u)),
 ];
 
 /// Unlock's argument after a flow added a wallet: [id] is chosen and "{name} added." shows.
 class UnlockAdded {
-  const UnlockAdded(this.name, {this.id, this.notice});
+  const UnlockAdded(this.name, {this.id, this.notice, this.password});
 
   final String name;
   final String? id;
+
+  /// The password just typed for the new wallet: Unlock opens the wallet with it, once, instead
+  /// of asking for it again. Null after a restart (Unlock asks) and in every other flow.
+  final PasswordHandoff? password;
 
   /// Unlock's notice: "Wallet restored." / "Wallet imported." (no name); null for the default,
   /// "New wallet added." in the window's language.
   final String? notice;
 }
 
+/// A password kept in memory from Create or Restore to the Unlock that follows Setup. [take]
+/// gives it once and forgets it. Never logged, never stored.
+class PasswordHandoff {
+  PasswordHandoff(this._value);
+
+  String? _value;
+
+  String? take() {
+    final v = _value;
+    _value = null;
+    return v;
+  }
+}
+
 /// The wallet a flow added: the entry the list has now and did not have in [before] (ids), as
 /// Unlock's argument. [fallback] names it when the list cannot say.
-Future<UnlockAdded> addedWallet(DeskWalletApi api, Set<String> before, String fallback, {String? notice}) async {
+Future<UnlockAdded> addedWallet(DeskWalletApi api, Set<String> before, String fallback, {String? notice, String? password}) async {
+  final handoff = password == null || password.isEmpty ? null : PasswordHandoff(password);
   try {
     final added = (await api.wallets()).where((w) => !before.contains(w.id)).lastOrNull;
-    if (added != null) return UnlockAdded(added.name, id: added.id, notice: notice);
+    if (added != null) return UnlockAdded(added.name, id: added.id, notice: notice, password: handoff);
   } on Object {
     // Unlock offers the wallet opened last.
   }
-  return UnlockAdded(fallback, notice: notice);
+  return UnlockAdded(fallback, notice: notice, password: handoff);
 }
 
 /// The name an unnamed wallet gets: "Wallet", or "Wallet 2", "Wallet 3"… (the lowest free
@@ -207,7 +208,7 @@ class _WalletNameTitleState extends ConsumerState<WalletNameTitle> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final style = context.ts.h1;
+    final style = context.ts.h2;
     if (ref.watch(txLabelEditingProvider) == _site) {
       return TxLabelField(
         key: const ValueKey('wallet-name-field'),
@@ -223,6 +224,7 @@ class _WalletNameTitleState extends ConsumerState<WalletNameTitle> {
     }
     final name = widget.name ?? widget.fallback;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Flexible(
           child: Semantics(
@@ -388,7 +390,7 @@ class PasswordBox extends StatefulWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final String? semanticLabel;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
   final TextInputAction? textInputAction;
 
@@ -563,95 +565,78 @@ class ProgressView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ts = context.ts;
     final failure = this.failure;
-    final short = isShortWindow(context);
     // Back goes to [onBack] after a failure; while the action runs it is held.
     return DeskStepBack(
       onBack: (failure != null ? onBack : null) ?? () {},
       child: EHeroScreen(
-      footer: const AuthFoot(),
-      topAnchored: topAnchored,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 480.u),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The tile and the gap under it as on [EAuthCard], so a form and its progress share them.
-            Center(child: EGlyphTile(size: short ? 48.u : 72.u, icon: failure != null ? EIcons.alert : null, risk: failure != null)),
-            SizedBox(height: short ? Sp.x3 : Sp.x5),
-            Semantics(
-              header: true,
-              liveRegion: true,
-              child: Text(title, style: ts.h1, textAlign: TextAlign.center),
-            ),
-            if (lead != null) ...[
-              SizedBox(height: Sp.x2),
-              Text(lead!, style: ts.bodyDim, textAlign: TextAlign.center),
-            ],
-            SizedBox(height: Sp.x6),
-            EPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  StageList(stages: stages, current: current, failed: failure != null ? failed : ''),
-                  if (progress != null && failure == null) ...[
-                    Padding(
-                      padding: EdgeInsets.only(left: Ctl.iconLg + Sp.x3),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          EProgress(value: progress),
-                          if (progressText != null) ...[
-                            SizedBox(height: Sp.x1),
-                            Text(progressText!, style: ts.caption),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (note != null && failure == null) ...[
-                    SizedBox(height: Sp.x3),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(EIcons.info, size: Ctl.iconSm, color: context.dc.faint),
-                        SizedBox(width: Sp.x2),
-                        Expanded(child: Text(note!, style: ts.small)),
+                topAnchored: topAnchored,
+        // The card a form became: blue while it works, red when it failed.
+        child: EModalCard(
+          width: Max.auth,
+          tone: failure != null ? ETone.risk : ETone.info,
+          icon: failure != null ? EIcons.close : null,
+          mark: failure != null ? null : ESpinner(size: 22.u),
+          title: title,
+          liveTitle: true,
+          lead: lead,
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              StageList(stages: stages, current: current, failed: failure != null ? failed : ''),
+              if (progress != null && failure == null)
+                Padding(
+                  padding: EdgeInsets.only(top: Sp.x2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EProgress(value: progress),
+                      if (progressText != null) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(progressText!, style: ts.caption),
                       ],
-                    ),
+                    ],
+                  ),
+                ),
+              if (note != null && failure == null) ...[
+                SizedBox(height: Sp.x3),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(EIcons.info, size: Ctl.iconSm, color: context.dc.faint),
+                    SizedBox(width: Sp.x2),
+                    Expanded(child: Text(note!, style: ts.small)),
                   ],
-                ],
-              ),
-            ),
-            SizedBox(height: Sp.x5),
-            if (failure != null) ...[
-              // A short bold heading; the sentence under it, regular (#39).
-              ENotice(title: context.l10n.deskOnbFailedTitle, text: failure, tone: ETone.risk, icon: EIcons.alert),
-              SizedBox(height: Sp.x5),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
+                ),
+              ],
+              if (failure != null) ...[
+                SizedBox(height: Sp.x3),
+                // A short bold heading; the sentence under it, regular (#39).
+                ENotice(title: context.l10n.deskOnbFailedTitle, text: failure, tone: ETone.risk, icon: EIcons.alert),
+              ] else if (wait != null) ...[
+                SizedBox(height: Sp.x3),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(EIcons.clock, size: Ctl.iconSm, color: context.dc.faint),
+                    SizedBox(width: Sp.x2),
+                    Flexible(child: Text(wait!, style: ts.small)),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          actions: failure == null
+              ? const []
+              : [
                   if (onBack != null) EButton(label: context.l10n.deskSetupBack, onPressed: onBack),
-                  SizedBox(width: Sp.x3),
                   if (onRetry != null)
                     retryLabel != null
                         ? EButton.primary(label: retryLabel!, onPressed: onRetry)
                         : EButton.primary(label: context.l10n.deskSetupTryAgain, icon: EIcons.refresh, onPressed: onRetry),
                 ],
-              ),
-            ] else if (wait != null)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(EIcons.clock, size: Ctl.iconSm, color: context.dc.faint),
-                  SizedBox(width: Sp.x2),
-                  Flexible(child: Text(wait!, style: ts.small)),
-                ],
-              ),
-          ],
         ),
       ),
-    ),
     );
   }
 }

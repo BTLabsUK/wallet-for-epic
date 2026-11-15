@@ -17,6 +17,7 @@ import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../app/shell.dart' show deskRouteShown;
+import '../../app/status_parts.dart' show DeskRelayTile;
 import '../../app/tour.dart';
 import '../../../l10n.dart' show AppLocalizations, localDayMonth;
 import '../../widgets/kit.dart';
@@ -35,6 +36,7 @@ import '../pairing/pair_screens.dart';
 import '../pairing/relay_move_dialog.dart' show deskAcceptRelayMove, deskRefuseRelayMove;
 import '../transfer/contact_picker.dart' show contactClassicOnly;
 import 'contact_label_menu.dart';
+import 'contacts_join_dialog.dart';
 import 'contact_trust_line.dart';
 import 'contacts_transfer.dart';
 import 'tx_display.dart';
@@ -110,11 +112,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final all = _args.loading ? null : (_args.empty ? const <Contact>[] : ref.watch(deskProvider.select((s) => s.contacts)));
     final selected = all?.where((x) => x.id == _selected).firstOrNull;
     final paneOpen = _adding || (selected != null && (_editing || _selected != null));
-    final panel = BoxDecoration(
-      color: c.s1,
-      border: Border.all(color: c.line),
-      borderRadius: BorderRadius.circular(Rad.sm),
-    );
+    // The contact's pane: as wide as Activity's payment pane.
+    final paneWidth = MediaQuery.sizeOf(context).width >= Ctl.sideWideFrom ? Ctl.sideWide : Ctl.side;
+    final panel = panelBox(c);
 
     Widget pane() {
       if (_adding || (_editing && selected != null)) {
@@ -160,7 +160,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       child: Row(
                         children: [
                           bone(40.u, 40.u),
-                          SizedBox(width: 14.u),
+                          SizedBox(width: Sp.x3p5),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,10 +182,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         actions: [EButton(semanticsId: TrustIds.contactsAdd, label: l.deskConAdd, icon: EIcons.userPlus, size: EBtnSize.sm, onPressed: null), const ContactsMoreButton()],
         child: split
             ? PanelRow(
-                sideFirst: true,
-                sideWidth: Ctl.sideList,
-                side: loadingList,
-                main: EPanel(title: l.deskConDetailsTitle, child: const Opacity(opacity: 0.5, child: _Idle())),
+                sideWidth: paneWidth,
+                maxSideFraction: Ctl.sideMaxFraction,
+                main: loadingList,
+                side: EPanel(title: l.deskConDetailsTitle, child: const Opacity(opacity: 0.5, child: _Idle())),
               )
             : loadingList,
       );
@@ -232,93 +232,95 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final list = TourTarget(
       id: 'contacts-list',
       child: EPanel(
-      padding: EdgeInsets.zero,
-      head: Padding(
-        padding: EdgeInsetsDirectional.only(end: Sp.x3),
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () {
-              if (_query.text.isNotEmpty) setState(_query.clear);
+        padding: EdgeInsets.zero,
+        // Beside the pane the page stays and the list scrolls inside its panel.
+        scroll: split,
+        head: Padding(
+          padding: EdgeInsetsDirectional.only(end: Sp.x3),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (_query.text.isNotEmpty) setState(_query.clear);
+              },
             },
-          },
-          child: ESearch(
-            semanticsId: TrustIds.pairContactsSearch,
-            controller: _query,
-            hint: l.deskConSearchHint,
-            label: l.deskConSearchLabel,
-            clearLabel: l.deskConClearSearch,
-            onChanged: (_) => setState(() {}),
+            child: ESearch(
+              semanticsId: TrustIds.pairContactsSearch,
+              controller: _query,
+              hint: l.deskConSearchHint,
+              label: l.deskConSearchLabel,
+              clearLabel: l.deskConClearSearch,
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (long) ...[
-          Padding(
-            padding: EdgeInsets.all(Sp.x3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: Sp.x3,
-                    runSpacing: Sp.x2,
-                    children: [
-                      Semantics(liveRegion: true, child: Text(count, style: ts.small)),
-                      ESegmented<_Sort>(
-                        segments: [ESegment(_Sort.name, l.deskConSortName), ESegment(_Sort.recent, l.deskConSortRecent)],
-                        value: _sort,
-                        onChanged: (v) => setState(() => _sort = v),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (long) ...[
+              Padding(
+                padding: EdgeInsets.all(Sp.x3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: Sp.x3,
+                        runSpacing: Sp.x2,
+                        children: [
+                          Semantics(liveRegion: true, child: Text(count, style: ts.small)),
+                          ESegmented<_Sort>(
+                            segments: [ESegment(_Sort.name, l.deskConSortName), ESegment(_Sort.recent, l.deskConSortRecent)],
+                            value: _sort,
+                            onChanged: (v) => setState(() => _sort = v),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: c.line),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.line),
+            ],
+            // Pairings in no contact, by the name they chose.
+            for (final r in orphans)
+              if (q.isEmpty || peerLabel(l, r).toLowerCase().contains(q)) _OrphanRow(key: ValueKey(r.id), record: r),
+            if (shown.isEmpty && _query.text.isEmpty && orphans.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(Sp.x5),
+                child: Text(l.deskConNone, style: ts.bodyDim, textAlign: TextAlign.center),
+              )
+            else if (shown.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(Sp.x5),
+                child: Column(
+                  children: [
+                    Text(l.deskConNoMatchList, style: ts.bodyDim),
+                    SizedBox(height: Sp.x2),
+                    EButton.ghost(label: l.deskConClearSearch, onPressed: () => setState(_query.clear)),
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.all(Sp.x2),
+                child: Column(
+                  children: [
+                    for (final x in shown)
+                      _ContactRow(
+                        contact: x,
+                        selected: paneOpen && !_adding && x.id == selected?.id,
+                        onTap: () => setState(() {
+                          _selected = x.id;
+                          _editing = false;
+                          _adding = false;
+                        }),
+                        onDouble: () => ref.read(deskNavProvider.notifier).go(DeskRoute.send, x),
+                      ),
+                  ],
+                ),
+              ),
           ],
-          // Pairings in no contact, by the name they chose.
-          for (final r in orphans)
-            if (q.isEmpty || peerLabel(l, r).toLowerCase().contains(q)) _OrphanRow(key: ValueKey(r.id), record: r),
-          if (shown.isEmpty && _query.text.isEmpty && orphans.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(Sp.x5),
-              child: Text(l.deskConNone, style: ts.bodyDim, textAlign: TextAlign.center),
-            )
-          else if (shown.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(Sp.x5),
-              child: Column(
-                children: [
-                  Text(l.deskConNoMatchList, style: ts.bodyDim),
-                  SizedBox(height: Sp.x2),
-                  EButton.ghost(label: l.deskConClearSearch, onPressed: () => setState(_query.clear)),
-                ],
-              ),
-            )
-          else
-            Padding(
-              padding: EdgeInsets.all(Sp.x2),
-              child: Column(
-                children: [
-                  for (final x in shown)
-                    _ContactRow(
-                      contact: x,
-                      selected: paneOpen && !_adding && x.id == selected?.id,
-                      onTap: () => setState(() {
-                        _selected = x.id;
-                        _editing = false;
-                        _adding = false;
-                      }),
-                      onDouble: () => ref.read(deskNavProvider.notifier).go(DeskRoute.send, x),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
+        ),
       ),
     );
 
@@ -326,6 +328,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     return EPage(
       title: l.deskConTitle,
       width: EPageWidth.full,
+      scroll: !split,
       actions: [
         // Pair in one place, labelled at every width and never gold (Pairing UX plan 4.3).
         // Requests from contacts show beside it while any wait.
@@ -347,24 +350,33 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         const ContactsMoreButton(),
       ],
       child: split
-          // The list and the detail are one unit: same top and bottom.
-          ? PanelRow(
-              sideFirst: true,
-              sideWidth: Ctl.sideList,
-              side: list,
-              // A header band like the list's: what the pane shows.
-              main: EPanel(
-                    title: _adding || _editing ? null : l.deskConDetailsTitle,
-                    child: paneOpen
-                        ? Align(
-                            alignment: Alignment.topLeft,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: 600.u),
-                              child: pane(),
-                            ),
-                          )
-                        : const _Idle(),
+          // The list and the detail are one unit: same top and bottom; the list leads, the
+          // contact's pane is on the right, as Activity's payment. Each scrolls inside itself.
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: PanelRow(
+                    sideWidth: paneWidth,
+                    maxSideFraction: Ctl.sideMaxFraction,
+                    main: list,
+                    // A header band like the list's: what the pane shows.
+                    side: EPanel(
+                          title: _adding || _editing ? null : l.deskConDetailsTitle,
+                          scroll: true,
+                          child: paneOpen
+                              ? Align(
+                                  alignment: Alignment.topLeft,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: 600.u),
+                                    child: pane(),
+                                  ),
+                                )
+                              : const _Idle(),
+                        ),
                   ),
+                ),
+              ],
             )
           : list,
     );
@@ -388,14 +400,27 @@ class _Idle extends StatelessWidget {
   );
 }
 
-/// The shared address book is closed to the open wallet: nothing to list, nothing to add.
-class _Closed extends StatelessWidget {
+/// The shared address book is closed to the open wallet: nothing to list, nothing to add. With
+/// another wallet on this computer, its password opens the book.
+class _Closed extends ConsumerStatefulWidget {
   const _Closed();
+
+  @override
+  ConsumerState<_Closed> createState() => _ClosedState();
+}
+
+class _ClosedState extends ConsumerState<_Closed> {
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(deskProvider).wallets == null) unawaited(ref.read(deskProvider.notifier).loadWallets().then((_) {}, onError: (Object _) {}));
+  }
 
   @override
   Widget build(BuildContext context) {
     final ts = context.ts;
     final l = context.l10n;
+    final others = contactsJoinCandidates(ref.watch(deskProvider.select((s) => s.wallets)), ref.watch(deskProvider.select((s) => s.account?.id)));
     return Padding(
       key: const ValueKey('contacts-closed'),
       padding: EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x10),
@@ -406,6 +431,10 @@ class _Closed extends StatelessWidget {
           Semantics(header: true, child: Text(l.contactsClosedTitle, style: ts.h3, textAlign: TextAlign.center)),
           SizedBox(height: Sp.x2),
           Text(l.contactsClosedText, style: ts.bodyDim, textAlign: TextAlign.center),
+          if (others.isNotEmpty) ...[
+            SizedBox(height: Sp.x5),
+            EButton.primary(label: l.deskConJoinButton, onPressed: () => showContactsJoinDialog(context, others)),
+          ],
         ],
       ),
     );
@@ -495,9 +524,10 @@ class _OrphanRow extends ConsumerStatefulWidget {
   ConsumerState<_OrphanRow> createState() => _OrphanRowState();
 }
 
-class _OrphanRowState extends ConsumerState<_OrphanRow> {
-  /// Remove or Cancel is running: the core tells the contact first, waiting up to 10 s for
-  /// the relay, and the row stays until it is done.
+/// One call at a time for a row's buttons: [_busy] while [_run]'s call is under way (the core
+/// tells the contact first and waits for the relay, so the row stays until it is done), and a
+/// failure as a toast.
+mixin _BusyRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() call) async {
@@ -511,7 +541,9 @@ class _OrphanRowState extends ConsumerState<_OrphanRow> {
       if (mounted) setState(() => _busy = false);
     }
   }
+}
 
+class _OrphanRowState extends ConsumerState<_OrphanRow> with _BusyRun<_OrphanRow> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -582,7 +614,7 @@ class _OrphanRowState extends ConsumerState<_OrphanRow> {
             crossAxisAlignment: beside ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
               DeskPairAvatar(name: peerLabel(l, r), size: 40.u),
-              SizedBox(width: 14.u),
+              SizedBox(width: Sp.x3p5),
               Expanded(
                 child: beside
                     ? words
@@ -644,7 +676,7 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
             child: Row(
               children: [
                 _Pic(name: x.name, picture: x.hasPicture, size: 40.u, label: x.label.listMark),
-                SizedBox(width: 14.u),
+                SizedBox(width: Sp.x3p5),
                 Expanded(
                   child: EAddressLines(
                     full: true,
@@ -700,7 +732,7 @@ class _ContactDetail extends ConsumerWidget {
     final torOnly = !DeskFeatures.tor && x.addresses.isNotEmpty && x.kinds.every((k) => k == RecipientKind.tor);
     final nav = ref.read(deskNavProvider.notifier);
     final pairs = ref.watch(deskPairsProvider);
-    // Pair, the Pairing block and their pages: only where the level shows the Pair page.
+    // Pair, the Pairing block and their pages: only where the Pair page is shown.
     final pairPage = deskRouteShown(ref, DeskRoute.pair);
     // Its payments: to and from its address, and through any pairing attached to it.
     final pairings = pairs ? {for (final r in ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[]) if (r.contactId == x.id) r.id} : const <String>{};
@@ -718,7 +750,7 @@ class _ContactDetail extends ConsumerWidget {
     final addressesCard = <Widget>[
         SizedBox(height: Sp.x6),
         Text(l.contactAddresses, style: ts.label),
-        SizedBox(height: 6.u),
+        SizedBox(height: Sp.x1p5),
         ESetGroup(
           gap: false,
           rows: [
@@ -729,7 +761,7 @@ class _ContactDetail extends ConsumerWidget {
                 padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
                 child: Row(
                   children: [
-                    Icon(EIcons.lock, size: 16.u, color: c.dim),
+                    Icon(EIcons.lock, size: Ctl.iconSm, color: c.dim),
                     SizedBox(width: Sp.x3),
                     Expanded(child: Text(l.contactNoAddressPaired, style: pairing.caps.opensSealed ? ts.body : ts.bodyDim)),
                   ],
@@ -1229,6 +1261,8 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
     final l = context.l10n;
     final nameError = _tried || _touched.contains('name') ? _nameError : null;
     final free = _free;
+    // More than one address field shows: the Addresses heading names them all.
+    final headed = _fields.where((f) => f.text.text.trim().isNotEmpty || free.isNotEmpty).length > 1;
     final noAddress = _tried && !_addressOptional && _fields.every((f) => f.text.text.trim().isEmpty);
     // Enter: Name → Address, then Save (the Note keeps Enter for a new line).
     // A form with typed changes holds Back (mouse, Alt+Left).
@@ -1238,92 +1272,93 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
     return DeskStepBack(
       onBack: dirty ? () {} : null,
       child: EForm(
-      onSubmit: _saving ? null : _save,
-      child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        onSubmit: _saving ? null : _save,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Pic(name: _name.text.isEmpty ? '?' : _name.text, picture: _picture, size: 56.u),
-            SizedBox(width: Sp.x4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(header: true, child: Text(widget.contact == null ? l.deskConNewTitle : l.deskConEditTitle, style: ts.h2)),
-                  if (DeskFeatures.contactPictures) ...[
-                  SizedBox(height: Sp.x2),
-                  Wrap(
-                    spacing: Sp.x2,
-                    runSpacing: Sp.x1,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Pic(name: _name.text.isEmpty ? '?' : _name.text, picture: _picture, size: 56.u),
+                SizedBox(width: Sp.x4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      EButton(
-                        label: _picture ? l.deskConChangePicture : l.deskConAddPicture,
-                        icon: EIcons.camera,
-                        kind: EBtnKind.ghost,
-                        size: EBtnSize.inline,
-                        tabStop: false,
-                        onPressed: () => setState(() => _picture = true),
-                      ),
-                      if (_picture) EButton(label: l.deskConRemovePicture, icon: EIcons.trash, kind: EBtnKind.ghost, size: EBtnSize.inline, tabStop: false, onPressed: () => setState(() => _picture = false)),
+                      Semantics(header: true, child: Text(widget.contact == null ? l.deskConNewTitle : l.deskConEditTitle, style: ts.h2)),
+                      if (DeskFeatures.contactPictures) ...[
+                        SizedBox(height: Sp.x2),
+                        Wrap(
+                          spacing: Sp.x2,
+                          runSpacing: Sp.x1,
+                          children: [
+                            EButton(
+                              label: _picture ? l.deskConChangePicture : l.deskConAddPicture,
+                              icon: EIcons.camera,
+                              kind: EBtnKind.ghost,
+                              size: EBtnSize.inline,
+                              tabStop: false,
+                              onPressed: () => setState(() => _picture = true),
+                            ),
+                            if (_picture) EButton(label: l.deskConRemovePicture, icon: EIcons.trash, kind: EBtnKind.ghost, size: EBtnSize.inline, tabStop: false, onPressed: () => setState(() => _picture = false)),
+                          ],
+                        ),
+                        SizedBox(height: Sp.x1),
+                        Text(l.deskConPictureHelp, style: ts.caption),
+                      ],
                     ],
                   ),
-                  SizedBox(height: Sp.x1),
-                  Text(l.deskConPictureHelp, style: ts.caption),
-                  ],
-                ],
-              ),
+                ),
+              ],
+            ),
+            SizedBox(height: Sp.x6),
+            EField(
+              label: l.deskConFieldName,
+              error: nameError,
+              child: EInput(controller: _name, focusNode: _nameFocus, invalid: nameError != null, onChanged: (_) => setState(() {}), autofocus: true),
+            ),
+            SizedBox(height: Sp.x5),
+            // A heading only over several fields: one field's own label says what it holds (#17);
+            // under the heading the fields need no label of their own.
+            if (headed) ...[
+              Text(l.contactAddresses, style: ts.label),
+              SizedBox(height: Sp.x2),
+            ],
+            for (final f in _fields) ...[
+              if (f.text.text.trim().isNotEmpty || free.isNotEmpty)
+                Padding(
+                  key: ObjectKey(f),
+                  padding: EdgeInsets.only(bottom: Sp.x3),
+                  child: _addressField(l, c, f, free, noAddress && f == _fields.first, labelled: !headed),
+                ),
+            ],
+            SizedBox(height: Sp.x5),
+            EField(
+              label: l.deskConNote,
+              optional: true,
+              child: EInput(controller: _note, maxLines: 3),
+            ),
+            SizedBox(height: Sp.x6),
+            if (_saveError != null) ...[
+              ENotice(title: l.deskConSaveFailed, text: _saveError, tone: ETone.risk),
+              SizedBox(height: Sp.x4),
+            ],
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: Sp.x2,
+              runSpacing: Sp.x2,
+              children: [
+                EButton(label: l.commonCancel, tabStop: false, onPressed: () => widget.onDone(null)),
+                EButton.primary(semanticsId: TrustIds.pairSavedSave, label: l.deskConSave, icon: EIcons.check, busy: _saving, onPressed: _fields.any((f) => f.clash != null) ? null : _save),
+              ],
             ),
           ],
         ),
-        SizedBox(height: Sp.x6),
-        EField(
-          label: l.deskConFieldName,
-          error: nameError,
-          child: EInput(controller: _name, focusNode: _nameFocus, invalid: nameError != null, onChanged: (_) => setState(() {}), autofocus: true),
-        ),
-        SizedBox(height: Sp.x5),
-        // A heading only over several fields: one field's own label says what it holds (#17).
-        if (_fields.where((f) => f.text.text.trim().isNotEmpty || free.isNotEmpty).length > 1) ...[
-          Text(l.contactAddresses, style: ts.label),
-          SizedBox(height: Sp.x2),
-        ],
-        for (final f in _fields) ...[
-          if (f.text.text.trim().isNotEmpty || free.isNotEmpty)
-            Padding(
-              key: ObjectKey(f),
-              padding: EdgeInsets.only(bottom: Sp.x3),
-              child: _addressField(l, c, f, free, noAddress && f == _fields.first),
-            ),
-        ],
-        SizedBox(height: Sp.x5),
-        EField(
-          label: l.deskConNote,
-          optional: true,
-          child: EInput(controller: _note, maxLines: 3),
-        ),
-        SizedBox(height: Sp.x6),
-        if (_saveError != null) ...[
-          ENotice(title: l.deskConSaveFailed, text: _saveError, tone: ETone.risk),
-          SizedBox(height: Sp.x4),
-        ],
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: Sp.x2,
-          runSpacing: Sp.x2,
-          children: [
-            EButton(label: l.commonCancel, tabStop: false, onPressed: () => widget.onDone(null)),
-            EButton.primary(semanticsId: TrustIds.pairSavedSave, label: l.deskConSave, icon: EIcons.check, busy: _saving, onPressed: _fields.any((f) => f.clash != null) ? null : _save),
-          ],
-        ),
-      ],
-    ),
-    ),
+      ),
     );
   }
 
-  Widget _addressField(AppLocalizations l, DeskColors c, _AddrField f, List<RecipientKind> free, bool missing) {
+  Widget _addressField(AppLocalizations l, DeskColors c, _AddrField f, List<RecipientKind> free, bool missing, {bool labelled = true}) {
     final kind = _kindOf(f);
     final empty = f.text.text.trim().isEmpty;
     // LEPIC's line on an epic1 text shows as soon as it is in: a pasted address alone says so.
@@ -1339,6 +1374,7 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
       children: [
         EField(
           label: l.addrField,
+          showLabel: labelled,
           error: error,
           child: EInput(
             controller: f.text,
@@ -1411,9 +1447,7 @@ class DeskPairingBlock extends ConsumerStatefulWidget {
   ConsumerState<DeskPairingBlock> createState() => _DeskPairingBlockState();
 }
 
-class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
-  bool _busy = false;
-
+class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> with _BusyRun<DeskPairingBlock> {
   @override
   void initState() {
     super.initState();
@@ -1422,17 +1456,19 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
     if (p?.peerDomain != null) unawaited(ref.read(deskPairingApiProvider).checkDomain(p!.id));
   }
 
-  Future<void> _run(Future<void> Function() call) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await call();
-    } on Object catch (e) {
-      if (mounted) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  /// Remove pairing with [name], asked first.
+  Widget _removePairing(PairingRecord p, String name) => EButton(
+    key: deskContactRemovePairingKey,
+    semanticsId: TrustIds.pairContactRemove,
+    label: context.l10n.contactRemovePairing,
+    kind: EBtnKind.danger,
+    size: EBtnSize.sm,
+    onPressed: _busy
+        ? null
+        : () async {
+            if (await deskConfirmRemovePairing(context, name)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(p.id)));
+          },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1522,18 +1558,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
           runSpacing: Sp.x2,
           children: [
             EButton(key: deskContactPairAgainKey, semanticsId: TrustIds.pairContactPair, label: l.pairAgain, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
-            EButton(
-              key: deskContactRemovePairingKey,
-              semanticsId: TrustIds.pairContactRemove,
-              label: l.contactRemovePairing,
-              kind: EBtnKind.danger,
-              size: EBtnSize.sm,
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (await deskConfirmRemovePairing(context, name)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(p.id)));
-                    },
-            ),
+            _removePairing(p, name),
           ],
         ),
       ]);
@@ -1581,6 +1606,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             text: l.relayMoveBody(name, moveShown),
             tone: ETone.info,
             icon: EIcons.epicbox,
+            iconWidget: DeskRelayTile(relay: asked),
             actions: [
               EButton.primary(key: deskContactMoveAcceptKey, label: l.relayMoveAccept, size: EBtnSize.sm, onPressed: _busy ? null : () => _run(() => deskAcceptRelayMove(ref, p, asked))),
               EButton(key: deskContactMoveRefuseKey, label: l.relayMoveRefuse, size: EBtnSize.sm, onPressed: _busy ? null : () => _run(() => deskRefuseRelayMove(ref, p, asked))),
@@ -1671,16 +1697,16 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             ),
             // A contact that takes no payments has nothing to seal or invoice.
             if (!noPayments)
-            ESetRow(
-              title: l.contactSealPayments,
-              text: changed ? l.contactPausedUntilChecked : (waiting ? l.pairWaitingFor(name) : null),
-              hint: l.contactSealTip(name),
-              control: ESwitch(
-                value: !changed && !waiting && p.seal != SealMode.off,
-                semanticLabel: l.contactSealPayments,
-                onChanged: locked ? null : (v) => _run(() => deskPairingCall(ref, (api) => api.setSeal(p.id, v))),
+              ESetRow(
+                title: l.contactSealPayments,
+                text: changed ? l.contactPausedUntilChecked : (waiting ? l.pairWaitingFor(name) : null),
+                hint: l.contactSealTip(name),
+                control: ESwitch(
+                  value: !changed && !waiting && p.seal != SealMode.off,
+                  semanticLabel: l.contactSealPayments,
+                  onChanged: locked ? null : (v) => _run(() => deskPairingCall(ref, (api) => api.setSeal(p.id, v))),
+                ),
               ),
-            ),
             if (!noPayments)
               ESetRow(
                 title: l.contactAllowInvoices,
@@ -1741,18 +1767,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> {
             if (verified && p.caps.paysInvoices && ref.watch(deskInvoicesShownProvider))
               EButton(semanticsId: TrustIds.invContactIssue, label: l.deskInvIssueAction, icon: EIcons.request, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.invoiceIssue, p.id)),
             if (waiting) EButton(key: deskContactShowInviteKey, label: l.pairShowMyCode, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair, x)),
-            EButton(
-              key: deskContactRemovePairingKey,
-              semanticsId: TrustIds.pairContactRemove,
-              label: l.contactRemovePairing,
-              kind: EBtnKind.danger,
-              size: EBtnSize.sm,
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (await deskConfirmRemovePairing(context, name)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(p.id)));
-                    },
-            ),
+            _removePairing(p, name),
           ],
         ),
       ],
@@ -1827,6 +1842,8 @@ class _ContactMoreMenu extends StatelessWidget {
     final l = context.l10n;
     return MenuAnchor(
       consumeOutsideTap: true,
+      onOpen: deskMenuOpened,
+      onClose: deskMenuClosed,
       menuChildren: [
         for (final (key, icon, label, risk, run) in items)
           MenuItemButton(

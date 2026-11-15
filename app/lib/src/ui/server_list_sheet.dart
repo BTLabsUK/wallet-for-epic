@@ -53,7 +53,7 @@ import 'kit/kit_settings.dart' show KitTag;
 import 'pairing/pair_flow.dart' show confirmPairSheet;
 import 'common.dart' show groupDigits;
 import 'help_screen.dart' show HelpButton, HelpId;
-import 'levels/relay_down.dart' show relayMovedNoticeTag, showNewAddress;
+import 'relay_down.dart' show relayMovedNoticeTag, showNewAddress;
 import 'notices.dart';
 import 'server_picker.dart'
     show localNodeStatusProvider, networkStatusProvider, publicNodeStatusProvider, relaunchAfterSwitch;
@@ -255,7 +255,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
 
   bool get _node => widget.kind == ServerKind.node;
 
-  /// The test drivers' stable names for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
   TrustServerIds get _ids => _node ? TrustIds.nodeList : TrustIds.epicboxList;
 
   /// The set ticked now in a selection picker; null in the one-server picker.
@@ -651,10 +651,10 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
         } else {
           // The address changed with the server: the notice the other moves give, with Show.
           notices.show(
-            l.lvShellSwitchedNotice(serverHost(value)),
+            l.statusSwitchedNotice(serverHost(value)),
             level: NoticeLevel.success,
             tag: relayMovedNoticeTag,
-            action: NoticeAction(l.lvShellShowNewAddress, () => showNewAddress(ref)),
+            action: NoticeAction(l.statusShowNewAddress, () => showNewAddress(ref)),
           );
         }
         return;

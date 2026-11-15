@@ -10,23 +10,21 @@ import '../../app/tour.dart';
 import '../../desk_l10n.dart';
 import '../../../l10n.dart' show localInt;
 import 'prefs.dart';
-import '../../data/desk_levels.dart';
 import '../../data/pairing_state.dart' show deskInvoicesShownProvider;
-import '../../app/now_slot.dart' show NowSlot;
 import 'search/search_slot.dart';
 import 'search/settings_sections.dart';
 import '../../../advanced.dart' show AdvancedFeature;
 
-/// The Settings navigation for the view: the sections of [settingsSections] in their four
-/// groups (the open wallet, under its name; App; This computer; Help), each entry its icon and
-/// name. A section the view hides ([deskLevelHides]) has no entry, Invoices needs a wallet that
-/// takes them, and an empty group has no heading. Sub-pages have no entry of their own. The
-/// wallet's group also lists Contacts, which opens the Contacts page outside Settings.
-List<ESubnavGroup> settingsNavGroups(AppLocalizations l, {required String? walletName, required bool invoices, required DeskLevelFeatures ui}) => [
+/// The Settings navigation: the sections of [settingsSections] in their four groups (the open
+/// wallet, under its name; App; This computer; Help), each entry its icon and name. Invoices
+/// needs a wallet that takes them, and an empty group has no heading. Sub-pages have no entry
+/// of their own. The wallet's group also lists Contacts, which opens the Contacts page outside
+/// Settings.
+List<ESubnavGroup> settingsNavGroups(AppLocalizations l, {required String? walletName, required bool invoices}) => [
   for (final nav in SetNav.values)
     if ([
       for (final s in settingsSections)
-        if (s.nav == nav && s.parent == null && !deskLevelHides(ui, s.route) && (s.route != DeskRoute.settingsInvoices || invoices))
+        if (s.nav == nav && s.parent == null && (s.route != DeskRoute.settingsInvoices || invoices))
           ...[
             (s.route as Object, settingsSectionLabel(l, s.route), s.icon),
             // Contacts, as on the phone: the entry opens the Contacts page itself.
@@ -40,19 +38,18 @@ List<ESubnavGroup> settingsNavGroups(AppLocalizations l, {required String? walle
 DeskRoute? settingsParent(DeskRoute route) => setSectionOf(route)?.parent;
 
 /// The name of a Settings page, as its title and its entry say it.
-String settingsPageTitle(AppLocalizations l, DeskRoute route) =>
-    settingsSectionLabel(l, route == DeskRoute.settingsLevel ? DeskRoute.settingsAdvanced : route);
+String settingsPageTitle(AppLocalizations l, DeskRoute route) => settingsSectionLabel(l, route);
 
-/// Whether the window shows the Settings column in place of the sidebar (the sidebar's own
-/// desktop width); narrower, the page keeps the section strip.
+/// Whether the window shows the Settings column beside the page (from the desktop width);
+/// narrower, the page keeps the section strip.
 bool settingsTakeover(BuildContext context) => MediaQuery.sizeOf(context).width >= Bp.desktop;
 
 /// The entry a page raises: its own, or its parent's for a sub-page.
-DeskRoute settingsCurrent(DeskRoute route) => route == DeskRoute.settingsLevel ? DeskRoute.settingsAdvanced : setNavRouteOf(route);
+DeskRoute settingsCurrent(DeskRoute route) => setNavRouteOf(route);
 
 /// The Settings column (option 1, the takeover): "← Wallet" and "Settings", the search field,
-/// the grouped navigation, and at its foot what runs now and the Esc hint. It stands where the
-/// sidebar is while a Settings page is open.
+/// the grouped navigation, and at its foot what runs now and the Esc hint. It stands beside
+/// the page while a Settings page is open.
 class SettingsColumn extends ConsumerWidget {
   const SettingsColumn({super.key, required this.route});
 
@@ -64,12 +61,14 @@ class SettingsColumn extends ConsumerWidget {
     final ts = context.ts;
     final l = context.l10n;
     final nav = ref.read(deskNavProvider.notifier);
-    final ui = ref.watch(deskLevelUiProvider);
     final name = ref.watch(deskProvider.select((s) => s.account?.name));
-    final groups = settingsNavGroups(l, walletName: name, invoices: ref.watch(deskInvoicesShownProvider), ui: ui);
+    final groups = settingsNavGroups(l, walletName: name, invoices: ref.watch(deskInvoicesShownProvider));
     final matches = ref.watch(settingsSearchRoutesProvider);
     return Semantics(
       container: true,
+      // Each child (the search, the sections, the way back) keeps its own node: without this the
+      // column merged them into one unnamed text field.
+      explicitChildNodes: true,
       label: l.deskSetFrameSections,
       child: Container(
         width: Ctl.settingsNav,
@@ -77,30 +76,9 @@ class SettingsColumn extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(Sp.x3, Sp.x3, Sp.x3, 0),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: EButton.ghost(
-                  key: settingsBackKey,
-                  semanticsId: TrustIds.settingsBack,
-                  label: l.deskSetFrameBack,
-                  icon: EIcons.arrowLeft,
-                  tooltip: l.deskSetFrameBackTip,
-                  hit44: true,
-                  onPressed: nav.leaveSettings,
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x3),
-              // The tour lights it as the place it shows (the sidebar's Settings entry is gone here).
-              child: TourTarget(
-                id: 'nav-settings',
-                child: Semantics(header: true, child: Text(l.deskSetFrameTitle, style: ts.h2, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              ),
-            ),
-            Padding(padding: EdgeInsets.symmetric(horizontal: Sp.x3), child: const SettingsSearchSlot()),
+            // The search leads: the Settings tab names the place, and the tab bar and Esc lead
+            // back to the wallet.
+            Padding(padding: EdgeInsets.fromLTRB(Sp.x3, Sp.x4, Sp.x3, 0), child: const SettingsSearchSlot()),
             Expanded(
               // Its own scroll: a short window holds more entries than fit.
               child: SingleChildScrollView(
@@ -116,17 +94,35 @@ class SettingsColumn extends ConsumerWidget {
                 ),
               ),
             ),
-            // What goes on now (a scan, a payment, an update), as the sidebar's slot says it.
-            const NowSlot(compact: false, resting: false),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
+            // The way back to the wallet: Esc, or a click on this line. Not a Tab stop (Esc and the
+            // tabs do the same).
+            DecoratedBox(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: Row(
-                children: [
-                  _Kbd(l.deskSetFrameEscKey),
-                  SizedBox(width: Sp.x2),
-                  Flexible(child: Text(l.deskSetFrameEscHint, style: ts.caption.copyWith(color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ],
+              child: TrustId(
+                TrustIds.settingsBack,
+                // Named "Wallet", so a reader and a tester find it by that.
+                child: Semantics(
+                  button: true,
+                  label: l.deskSetFrameBack,
+                  excludeSemantics: true,
+                  child: ETip(
+                    l.deskSetFrameBackTip,
+                    child: EInkWell(
+                      key: settingsBackKey,
+                      onTap: nav.leaveSettings,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
+                        child: Row(
+                          children: [
+                            _Kbd(l.deskSetFrameEscKey),
+                            SizedBox(width: Sp.x2),
+                            Flexible(child: Text(l.deskSetFrameEscHint, style: ts.caption.copyWith(color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -136,7 +132,7 @@ class SettingsColumn extends ConsumerWidget {
   }
 }
 
-/// The Settings column's "← Wallet", for tests.
+/// The Settings column's way back to the wallet (its foot line), for tests.
 const settingsBackKey = ValueKey('settings-back');
 
 /// A key as the keyboard shows it.
@@ -149,7 +145,7 @@ class _Kbd extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 6.u, vertical: 1.u),
+      padding: EdgeInsets.symmetric(horizontal: Sp.x1p5, vertical: 1.u),
       decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.xs), border: Border.all(color: c.lineStrong)),
       child: Text(keys, style: context.ts.mono(size: Fs.xs, color: c.text)),
     );
@@ -248,9 +244,8 @@ class SettingsFrame extends ConsumerWidget {
         child: measure(body),
       );
     }
-    final ui = ref.watch(deskLevelUiProvider);
     final name = ref.watch(deskProvider.select((s) => s.account?.name));
-    final groups = settingsNavGroups(l, walletName: name, invoices: ref.watch(deskInvoicesShownProvider), ui: ui);
+    final groups = settingsNavGroups(l, walletName: name, invoices: ref.watch(deskInvoicesShownProvider));
     return EPage(
       title: l.deskSetFrameTitle,
       width: EPageWidth.full,
@@ -280,7 +275,7 @@ const settingsParentKey = ValueKey('settings-parent');
 /// 2914414 → "2,914,414".
 String groupDigits(AppLocalizations l, int n) => localInt(l, n);
 
-/// A section a sidebar status row jumps to: scrolled into view, its heading focused and a thin
+/// A section a status light jumps to: scrolled into view, its heading focused and a thin
 /// gold outline that fades out over a second (none with reduced motion); again on every new
 /// jump to it ([SettingsPrefsController.jumpTo]). Opening the page any other way shows nothing.
 class JumpSection extends ConsumerStatefulWidget {
@@ -409,23 +404,23 @@ class _Chip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(Rad.sm),
         child: NoSelect(
-        child: Container(
-          height: Ctl.sm,
-          padding: EdgeInsets.symmetric(horizontal: Sp.x3),
-          decoration: BoxDecoration(
-            color: selected ? c.s3 : null,
-            borderRadius: BorderRadius.circular(Rad.sm),
-            border: Border.all(color: selected ? c.lineStrong : c.line),
+          child: Container(
+            height: Ctl.sm,
+            padding: EdgeInsets.symmetric(horizontal: Sp.x3),
+            decoration: BoxDecoration(
+              color: selected ? c.s3 : null,
+              borderRadius: BorderRadius.circular(Rad.sm),
+              border: Border.all(color: selected ? c.lineStrong : c.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: Ctl.iconSm, color: selected ? c.accentText : c.dim),
+                SizedBox(width: Sp.x2),
+                Text(label, style: context.ts.body.copyWith(color: selected ? c.text : c.dim)),
+              ],
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: Ctl.iconSm, color: selected ? c.accentText : c.dim),
-              SizedBox(width: Sp.x2),
-              Text(label, style: context.ts.body.copyWith(color: selected ? c.text : c.dim)),
-            ],
-          ),
-        ),
         ),
       ),
     ));
@@ -484,6 +479,3 @@ class _SectionStrip extends StatelessWidget {
 
 /// What shows a row hidden here, as its marker and the ⇕ control say it: "Advanced › Logs".
 String advancedByFeature(AppLocalizations l, AdvancedFeature f) => l.deskSetSearchFeatGate(setFeatureName(l, f));
-
-/// "Deep end view", "Deeper view" (1 Shallow, 2 Deeper, 3 Deep end).
-String advancedByView(AppLocalizations l, int level) => l.deskSetSearchViewGate(setViewName(l, level));

@@ -30,7 +30,7 @@
   "deskConNote": "备注",
   "deskConTxWith": "与 {name} 的付款",
   "deskConAllTx": "全部付款",
-  "deskConTxNone": "还没有与此联系人的付款。从“发送”付给对方的付款会显示在这里。",
+  "deskConTxNone": "还没有与此联系人的付款。通过“发送”的付款会显示在这里。",
   "deskConTxReceived": "已收到",
   "deskConTxSent": "已发送",
   "deskConErrName": "请为联系人填写名称。",
@@ -56,5 +56,13 @@
   "deskConLabelVendor": "商家",
   "deskConLabelService": "服务",
   "deskConLabelDefault": "默认",
-  "deskConLabelCurrent": "标签：{name}"
+  "deskConLabelCurrent": "标签：{name}",
+  "deskPairNameTitle": "配对时显示的名称",
+  "deskPairNameDesc": "已配对的钱包会在密封付款和发票旁显示此名称。留空则不带名称配对。",
+  "deskPairNameField": "显示的名称",
+  "deskConJoinButton": "打开通讯录",
+  "deskConJoinDesc": "输入使用该通讯录的其他钱包的密码。",
+  "deskConJoinWallet": "钱包",
+  "deskConJoinPassword": "密码",
+  "deskConJoinDone": "通讯录已打开"
 }

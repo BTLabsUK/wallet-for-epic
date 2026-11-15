@@ -1,0 +1,7 @@
+{
+  "deskStatusFailover": "สลับโหนดอัตโนมัติ",
+  "deskStatusOn": "เปิด",
+  "deskStatusHeight": "ความสูง",
+  "deskStatusVersion": "เวอร์ชัน",
+  "deskStatusRecheckHint": "ถ้าจำนวนเงินดูไม่ถูกต้อง กระเป๋าเงินจะอ่านเชนใหม่อีกครั้ง"
+}

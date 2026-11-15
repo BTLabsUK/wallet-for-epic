@@ -21,13 +21,15 @@ import '../../providers.dart' show defaultMinimumConfirmations;
 import '../data/state.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
+import 'keyboard.dart' show deskMenuClosed, deskMenuOpened;
 import 'buttons.dart';
 import 'selectable.dart';
+import 'qr_zoom.dart';
 import 'tip.dart';
 
 /// A contact's or wallet's initials in the corner-ticked tile ([GlyphTile]: the gold corner
 /// brackets, the grid, gold initials), with the label mark ([AvatarLabelMark]). The
-/// phone's avatars use the frames' plain tile since the redesign; desktop keeps this one.
+/// phone's avatars use the frames' plain tile; desktop keeps this one.
 class EAvatar extends StatelessWidget {
   const EAvatar(this.name, {super.key, this._size, this.label, this.onLabelTap});
 
@@ -218,15 +220,23 @@ String _decimalsPad(AppLocalizations l, String text, int decimals) {
 
 /// A [LogoQr] on white, with the accent glow: the BT Wallet mark in its centre, or the epic1
 /// mark when [epic1] (links, in-person codes, pairing and device invites).
+///
+/// A code of [data] opens enlarged ([showEQrZoom]) on a click, Enter or Space, unless [enlarge]
+/// is off (a hidden, dimmed, animated or decorative code). [label] names it under the large
+/// code and [copyText] is what its Copy puts on the clipboard (null: no Copy).
 class EQr extends StatelessWidget {
-  const EQr(this.data, {super.key, this._size, this.epic1 = false}) : image = null;
+  const EQr(this.data, {super.key, this._size, this.epic1 = false, this.enlarge = true, this.label, this.copyText}) : image = null;
 
-  /// One frame of an animated code, already encoded (`QrFrames`).
-  const EQr.frame(QrImage this.image, {super.key, this._size, this.epic1 = false}) : data = '';
+  /// One frame of an animated code, already encoded (`QrFrames`). Not enlargeable: the
+  /// animation's own dialog is already as large as the code reads.
+  const EQr.frame(QrImage this.image, {super.key, this._size, this.epic1 = false}) : data = '', enlarge = false, label = null, copyText = null;
 
   final String data;
   final QrImage? image;
   final double? _size;
+  final bool enlarge;
+  final String? label;
+  final String? copyText;
 
   /// The code is an epic1 one: the epic1 mark instead of the BT Wallet mark.
   final bool epic1;
@@ -235,10 +245,11 @@ class EQr extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    return Container(
+    final logo = epic1 ? QrLogo.epic1Block : QrLogo.bt;
+    final face = Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(14.u),
+      padding: EdgeInsets.all(Sp.x3p5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(Rad.sm),
@@ -248,19 +259,47 @@ class EQr extends StatelessWidget {
         ],
       ),
       child: switch (image) {
-        final image? => LogoQrImage(image: image, size: size - 28.u, logo: epic1 ? QrLogo.epic1Block : QrLogo.bt),
-        null => LogoQr(data: data, size: size - 28.u, logo: epic1 ? QrLogo.epic1Block : QrLogo.bt),
+        final image? => LogoQrImage(image: image, size: size - 28.u, logo: logo),
+        null => LogoQr(data: data, size: size - 28.u, logo: logo),
       },
+    );
+    if (!enlarge || image != null || data.isEmpty) return face;
+    final hint = context.l10n.deskKitQrEnlarge;
+    void open() => showEQrZoom(context, data: data, logo: logo, label: label, copyText: copyText);
+    return ETip(
+      hint,
+      excludeFromSemantics: true,
+      onClick: false,
+      child: Semantics(
+        button: true,
+        label: hint,
+        excludeSemantics: true,
+        onTap: open,
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => open())},
+          child: Builder(
+            builder: (context) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: open,
+              child: FocusRing(focused: Focus.of(context).hasFocus, child: face),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 /// A file drop zone with a pick button: dashed edge, icon, title, one line.
 class EDropZone extends StatefulWidget {
-  const EDropZone({super.key, required this.title, this.text, this.buttonLabel, required this.onPick});
+  const EDropZone({super.key, required this.title, this.text, this.buttonLabel, required this.onPick, this.button = true});
 
   final String title;
   final String? text;
+
+  /// False where the pick button sits in the footer (a modal card): the zone itself picks.
+  final bool button;
   /// The pick button's label; "Choose file" when null.
   final String? buttonLabel;
   /// Null: the pick button is disabled.
@@ -277,14 +316,15 @@ class _EDropZoneState extends State<EDropZone> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
-    return MouseRegion(
+    final zone = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
+      cursor: widget.button || widget.onPick == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: CustomPaint(
         painter: _DashedBorder(color: _hover ? c.accent : c.lineField),
         child: AnimatedContainer(
           duration: Dur.fast,
-          constraints: BoxConstraints(minHeight: 160.u),
+          constraints: BoxConstraints(minHeight: widget.button ? 160.u : 120.u),
           padding: EdgeInsets.all(Sp.x6),
           decoration: BoxDecoration(
             color: _hover ? c.accentFaint : Colors.transparent,
@@ -300,13 +340,18 @@ class _EDropZoneState extends State<EDropZone> {
                 const SizedBox(height: 2),
                 Text(widget.text!, style: ts.small, textAlign: TextAlign.center),
               ],
-              SizedBox(height: Sp.x3),
-              EButton(label: widget.buttonLabel ?? context.l10n.deskKitChooseFile, icon: EIcons.folderOpen, size: EBtnSize.sm, onPressed: widget.onPick),
+              if (widget.button) ...[
+                SizedBox(height: Sp.x3),
+                EButton(label: widget.buttonLabel ?? context.l10n.deskKitChooseFile, icon: EIcons.folderOpen, size: EBtnSize.sm, onPressed: widget.onPick),
+              ],
             ],
           ),
         ),
       ),
     );
+    if (widget.button) return zone;
+    // The footer's button is the keyboard's way in; the zone is a second, pointer-only one.
+    return ExcludeSemantics(child: GestureDetector(onTap: widget.onPick, child: zone));
   }
 }
 
@@ -348,41 +393,41 @@ class ESeedGrid extends StatelessWidget {
     // Never selectable by a drag: the words leave only through the copy button and its rules.
     return NoSelect(
       child: LayoutBuilder(
-      builder: (context, box) {
-        final cols = box.maxWidth < 480.u ? 2 : columns;
-        final w = (box.maxWidth - (cols - 1) * Sp.x2) / cols;
-        return Wrap(
-          spacing: Sp.x2,
-          runSpacing: Sp.x2,
-          children: [
-            for (var i = 0; i < words.length; i++)
-              Container(
-                width: w,
-                height: 40.u,
-                padding: EdgeInsets.symmetric(horizontal: Sp.x3),
-                decoration: BoxDecoration(
-                  color: c.s2,
-                  borderRadius: BorderRadius.circular(Rad.sm),
-                  border: Border.all(color: c.line),
+        builder: (context, box) {
+          final cols = box.maxWidth < 480.u ? 2 : columns;
+          final w = (box.maxWidth - (cols - 1) * Sp.x2) / cols;
+          return Wrap(
+            spacing: Sp.x2,
+            runSpacing: Sp.x2,
+            children: [
+              for (var i = 0; i < words.length; i++)
+                Container(
+                  width: w,
+                  height: 40.u,
+                  padding: EdgeInsets.symmetric(horizontal: Sp.x3),
+                  decoration: BoxDecoration(
+                    color: c.s2,
+                    borderRadius: BorderRadius.circular(Rad.sm),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 20.u,
+                        child: Text('${i + 1}', textAlign: TextAlign.right, style: context.ts.mono(size: 11, color: c.faint)),
+                      ),
+                      SizedBox(width: Sp.x2),
+                      Expanded(
+                        child: revealed
+                            ? Text(words[i], style: context.ts.mono(size: Fs.md))
+                            : Container(height: 8.u, margin: EdgeInsets.only(right: Sp.x6), decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(4.u))),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 20.u,
-                      child: Text('${i + 1}', textAlign: TextAlign.right, style: context.ts.mono(size: 11, color: c.faint)),
-                    ),
-                    SizedBox(width: Sp.x2),
-                    Expanded(
-                      child: revealed
-                          ? Text(words[i], style: context.ts.mono(size: Fs.md))
-                          : Container(height: 8.u, margin: EdgeInsets.only(right: Sp.x6), decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(4.u))),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
       ),
     );
   }
@@ -411,7 +456,7 @@ class ESelectItem<T> {
   final Widget? leading;
 }
 
-/// A combobox: a 44 px field showing the choice, a popover list of options with a subtitle and
+/// A combobox: a field showing the choice, a popover list of options with a subtitle and
 /// a trailing status each, and an optional footer action (e.g. "Add node…").
 class ESelect<T> extends StatefulWidget {
   const ESelect({
@@ -422,6 +467,7 @@ class ESelect<T> extends StatefulWidget {
     this.footer,
     this.mono = false,
     this.semanticLabel,
+    this.semanticsId,
     this.size = EBtnSize.md,
     this.openInitially = false,
     this.keepBelow = 0,
@@ -445,6 +491,9 @@ class ESelect<T> extends StatefulWidget {
   final Widget? footer;
   final bool mono;
   final String? semanticLabel;
+
+  /// The stable test id for the field (`TrustIds`, lib/src/trust_ids.dart).
+  final String? semanticsId;
 
   /// The list opens with the first frame: the tour's shots of a list.
   final bool openInitially;
@@ -474,6 +523,25 @@ class _ESelectState<T> extends State<ESelect<T>> {
     }
     final h = below.clamp(120.u, 420.u);
     if (h != _maxHeight) setState(() => _maxHeight = h);
+  }
+
+  /// One option as a reader and the platform's accessibility API see it: a selectable button
+  /// with its own frame (the row's), named by its title, the subtitle as its hint. A bare
+  /// [MenuItemButton] is a focusable text node with no button role or selected state, and the
+  /// platforms read its frame from a merged boundary node. An option with its own action
+  /// button keeps its inner nodes.
+  Widget _optionSemantics({required ESelectItem<T> item, required bool selected, required VoidCallback onPick, required Widget child}) {
+    if (item.action != null || item.trailing != null) return child;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: item.title,
+      hint: item.subtitle,
+      onTap: onPick,
+      excludeSemantics: true,
+      child: child,
+    );
   }
 
   /// The list's height at four options (fewer when there are fewer), with its padding and footer.
@@ -511,7 +579,11 @@ class _ESelectState<T> extends State<ESelect<T>> {
         final width = math.max(120.u, box.maxWidth - 160.u);
         return MenuAnchor(
           controller: _controller,
-          onOpen: _measure,
+          onOpen: () {
+            deskMenuOpened();
+            _measure();
+          },
+          onClose: deskMenuClosed,
           // A click outside only closes the list: it does not also press what is under it.
           consumeOutsideTap: true,
           // The app's menu look comes from the theme's menuTheme; the list is the field's width.
@@ -521,7 +593,14 @@ class _ESelectState<T> extends State<ESelect<T>> {
           ),
           menuChildren: [
             for (final item in items)
-              MenuItemButton(
+              _optionSemantics(
+                item: item,
+                selected: item.value == value,
+                onPick: () {
+                  _controller.close();
+                  onChanged(item.value);
+                },
+                child: MenuItemButton(
                 onPressed: () => onChanged(item.value),
                 style: ButtonStyle(
                   minimumSize: WidgetStatePropertyAll(Size(box.maxWidth - Sp.x4, item.subtitle == null ? 40.u : 52.u)),
@@ -561,6 +640,7 @@ class _ESelectState<T> extends State<ESelect<T>> {
                     ),
                   ),
                 ),
+                ),
               ),
             if (footer != null) ...[Divider(height: Sp.x3, color: c.line), footer],
           ],
@@ -573,38 +653,41 @@ class _ESelectState<T> extends State<ESelect<T>> {
               return KeyEventResult.handled;
             },
             child: Builder(
-              builder: (context) => Semantics(
-                button: true,
-                label: semanticLabel,
-                value: current?.title,
-                child: EInkWell(
-                  onTap: () {
-                    if (controller.isOpen) return controller.close();
-                    Focus.of(context).requestFocus();
-                    controller.open();
-                  },
-                  borderRadius: BorderRadius.circular(Rad.sm),
-                  child: Container(
-                    height: size == EBtnSize.sm ? Ctl.sm : Ctl.md,
-                    padding: EdgeInsets.only(left: Sp.x3, right: Sp.x2),
-                    decoration: BoxDecoration(
-                      color: c.s2,
-                      borderRadius: BorderRadius.circular(Rad.sm),
-                      border: Border.all(color: controller.isOpen ? c.accent : c.lineField),
-                    ),
-                    child: Row(
-                      children: [
-                        if (current?.leading != null) ...[current!.leading!, SizedBox(width: Sp.x2)],
-                        Expanded(
-                          child: Text(
-                            current?.title ?? '',
-                            style: mono ? ts.mono(size: Fs.sm) : ts.body,
-                            overflow: TextOverflow.ellipsis,
+              builder: (context) => TrustId(
+                widget.semanticsId,
+                child: Semantics(
+                  button: true,
+                  label: semanticLabel,
+                  value: current?.title,
+                  child: EInkWell(
+                    onTap: () {
+                      if (controller.isOpen) return controller.close();
+                      Focus.of(context).requestFocus();
+                      controller.open();
+                    },
+                    borderRadius: BorderRadius.circular(Rad.sm),
+                    child: Container(
+                      height: size == EBtnSize.sm ? Ctl.sm : Ctl.md,
+                      padding: EdgeInsets.only(left: Sp.x3, right: Sp.x2),
+                      decoration: BoxDecoration(
+                        color: c.s2,
+                        borderRadius: BorderRadius.circular(Rad.sm),
+                        border: Border.all(color: controller.isOpen ? c.accent : c.lineField),
+                      ),
+                      child: Row(
+                        children: [
+                          if (current?.leading != null) ...[current!.leading!, SizedBox(width: Sp.x2)],
+                          Expanded(
+                            child: Text(
+                              current?.title ?? '',
+                              style: mono ? ts.mono(size: Fs.sm) : ts.body,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        if (current?.trailing != null) ...[current!.trailing!, SizedBox(width: Sp.x2)],
-                        Icon(EIcons.chevronDown, size: Ctl.icon, color: c.dim),
-                      ],
+                          if (current?.trailing != null) ...[current!.trailing!, SizedBox(width: Sp.x2)],
+                          Icon(EIcons.chevronDown, size: Ctl.icon, color: c.dim),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -648,7 +731,7 @@ class ESubnav extends StatelessWidget {
   final Set<Object>? matches;
   final String? noMatchLabel;
 
-  /// The test drivers' stable name for an entry (`TrustIds`, lib/src/trust_ids.dart); null for none.
+  /// The stable test id for an entry (`TrustIds`, lib/src/trust_ids.dart); null for none.
   final String? Function(Object id)? idOf;
 
   @override
@@ -714,7 +797,7 @@ class ESubnavHeading extends StatelessWidget {
   }
 }
 
-/// A 40 px navigation entry: icon, label, optional count badge. Used by the sidebar and
+/// A navigation entry: icon, label, optional count badge. Used by the Settings column's
 /// sub-navigation. Never a second line: a state belongs on its page.
 class ENavItem extends StatefulWidget {
   const ENavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count, this.compact = false, this.dimmed = false, this.value, this.semanticsId});
@@ -731,7 +814,7 @@ class ENavItem extends StatefulWidget {
   /// Quieter text and icon (a search found nothing here); [value] says why to a screen reader.
   final bool dimmed;
   final String? value;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   @override
@@ -785,15 +868,7 @@ class _ENavItemState extends State<ENavItem> {
                 style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: widget.dimmed && !sel ? c.faint : (sel || _hover ? c.text : c.dim)),
               ),
             ),
-            if (count > 0)
-              Container(
-                constraints: BoxConstraints(minWidth: 20.u),
-                height: 20.u,
-                padding: EdgeInsets.symmetric(horizontal: 6.u),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(10.u)),
-                child: Text('$count', style: context.ts.mono(size: Fs.xs, color: c.accentText, weight: FontWeight.w500)),
-              ),
+            if (count > 0) ECount(count),
           ],
         ],
       ),
@@ -808,16 +883,116 @@ class _ENavItemState extends State<ENavItem> {
       value: widget.value,
       excludeSemantics: true,
       onTap: widget.onTap,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            onTap: widget.onTap,
-            child: FocusRing(focused: Focus.of(context).hasFocus, child: NoSelect(child: item)),
-          ),
-        ),
+      child: EPressable(
+        onHover: (v) => setState(() => _hover = v),
+        onTap: widget.onTap,
+        builder: (context, focused) => FocusRing(focused: focused, child: NoSelect(child: item)),
+      ),
+    ));
+  }
+}
+
+/// How many things wait behind a navigation entry: a small pill in the accent.
+class ECount extends StatelessWidget {
+  const ECount(this.count, {super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Container(
+      constraints: BoxConstraints(minWidth: 20.u),
+      height: 20.u,
+      padding: EdgeInsets.symmetric(horizontal: Sp.x1p5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(10.u)),
+      child: Text('$count', style: context.ts.mono(size: Fs.xs, color: c.accentText, weight: FontWeight.w500)),
+    );
+  }
+}
+
+/// A tab of the title bar: icon, label, optional count. [compact] (a narrow window) keeps
+/// the label for the selected tab; the others say theirs in a tooltip.
+class ETab extends StatefulWidget {
+  const ETab({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count, this.compact = false, this.semanticsId});
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+  final bool compact;
+
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
+  final String? semanticsId;
+
+  /// Between two tabs of a row.
+  static const double gap = 2;
+
+  /// The width a row of tabs takes with every label shown, for (label, count) pairs: what
+  /// decides between labels and icons.
+  static double widthOf(BuildContext context, List<(String, int)> tabs) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var width = gap * (tabs.length - 1);
+    for (final (label, count) in tabs) {
+      final text = TextPainter(
+        // The face the tabs draw their labels in (the theme's), not the engine's default.
+        text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      width += 2 * Sp.x3 + Ctl.icon + Sp.x2 + text.width + (count > 0 ? Sp.x2 + 20.u + (count > 9 ? 8.u : 0) : 0);
+      text.dispose();
+    }
+    return width;
+  }
+
+  @override
+  State<ETab> createState() => _ETabState();
+}
+
+class _ETabState extends State<ETab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final sel = widget.selected;
+    final count = widget.count ?? 0;
+    final words = sel || !widget.compact;
+    Widget item = AnimatedContainer(
+      duration: Dur.fast,
+      height: 32.u,
+      padding: EdgeInsets.symmetric(horizontal: widget.compact ? Sp.x2p5 : Sp.x3),
+      decoration: BoxDecoration(
+        color: sel ? (c.tint.a == 0 ? c.s3 : c.tint) : (_hover ? c.hover : Colors.transparent),
+        borderRadius: BorderRadius.circular(Rad.sm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(widget.icon, size: Ctl.icon, color: sel ? c.accentText : (_hover ? c.text : c.dim)),
+          if (words) ...[
+            SizedBox(width: Sp.x2),
+            Text(widget.label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, height: 1, fontWeight: FontWeight.w600, color: sel || _hover ? c.text : c.dim)),
+          ],
+          if (count > 0) ...[SizedBox(width: Sp.x2), ECount(count)],
+        ],
+      ),
+    );
+    if (!words) item = ETip(widget.label, child: item);
+    return TrustId(widget.semanticsId, child: Semantics(
+      button: true,
+      selected: sel,
+      label: count > 0 ? context.l10n.deskKitNeedAction(widget.label, count) : widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: EPressable(
+        onHover: (v) => setState(() => _hover = v),
+        onTap: widget.onTap,
+        builder: (context, focused) => FocusRing(focused: focused, child: NoSelect(child: item)),
       ),
     ));
   }

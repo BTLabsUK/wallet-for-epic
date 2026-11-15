@@ -17,7 +17,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../epicmail_mark.dart' show EpicmailName;
 import '../../../known_relays.dart' show recipientRelay;
+import '../../../network.dart' show EpicboxRelay;
+import '../../../relay_software.dart' show addressRelayIsEpicmail;
 import '../../../devices/device_ending.dart' show deviceEndingLabel, deviceEndingLine;
 import '../../../l10n.dart' show messageHint;
 import '../../../models.dart' show IncomingCancel, PairingRecord, PairingState, SlatePurpose, incomingCancelAt;
@@ -30,8 +33,6 @@ import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, de
 import '../pairing/add_to_contacts_button.dart' show DeskAddToContactsButton;
 import '../pairing/pair_screens.dart' show deskAttachPairing, deskSuggestedContact;
 import '../../desk_l10n.dart';
-import '../../../levels/level_features.dart' show TimelineStyle, TxActionSet;
-import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
 import '../../../trust/contact_trust.dart' show MailboxResendOffer, mailboxResendOffer, relationshipOf, trustAddressOf;
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart';
@@ -173,7 +174,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
   /// The block explorer link: the block by its height, once the payment is confirmed; null
   /// before that, or when `app-config.toml` names no explorer.
   String? _explorerUrl(Tx t) {
-    if (t.state != TxState.confirmed || !ref.watch(deskLevelFeaturesProvider.select((f) => f.explorerLink))) return null;
+    if (t.state != TxState.confirmed) return null;
     final settings = ref.watch(hostSettingsProvider);
     final height = t.height;
     return height == null ? null : settings.explorerBlock(height);
@@ -348,12 +349,6 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       if (open && !_more) setState(() => _more = true);
     });
     final total = t.amount + (t.incoming ? 0 : t.fee);
-    // The level: Shallow and Deeper read the steps in plain words and Shallow keeps Cancel as
-    // the one action, no method, fee or technical rows; the Deep end is today's detail.
-    final features = ref.watch(deskLevelFeaturesProvider);
-    final shallow = ref.watch(deskLevelUiProvider.select((f) => f.shallow));
-    final fullActions = features.txActions == TxActionSet.full;
-    final plainSteps = features.timeline != TimelineStyle.technicalSteps;
     // A send can be cancelled while it waits for the recipient, or when the node refused its
     // post (its outputs stay locked otherwise). Once posted (a Direct HTTP or Tor send is
     // finalized and posted in one step) it has gone out and shows as sent, never cancellable.
@@ -409,10 +404,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         : null;
     final linkPosted = t.state == TxState.posted || t.state == TxState.confirming || t.state == TxState.confirmed;
     final linkReceipt = linkRec != null && mailboxName == null && !t.incoming && (linkWaiting || linkPosted);
-    final finalizable = fullActions && !t.fromBackup && !t.incoming && !t.isInvoice && t.method == TxMethod.file && t.state == TxState.waitingRecipient && mailboxName == null;
+    final finalizable = !t.fromBackup && !t.incoming && !t.isInvoice && t.method == TxMethod.file && t.state == TxState.waitingRecipient && mailboxName == null;
     // The node refused it: broadcast it again at once; the app also does by itself.
-    final repostable = fullActions && !t.fromBackup && !t.isInvoice && t.notPosted;
-    final sendAgain = fullActions && t.undelivered;
+    final repostable = !t.fromBackup && !t.isInvoice && t.notPosted;
+    final sendAgain = t.undelivered;
     // A payment to a paired contact's request, or a withdrawal from a paired contact: the
     // contact's own steps.
     final paid = !t.incoming ? ref.watch(deskInvoicesProvider)?.invoiceOfTx(t.id) : null;
@@ -577,70 +572,70 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         SizedBox(height: Sp.x4),
         // A withdrawal not posted yet: its notice below stands alone.
         if (!t.isInvoice && !(withdrawal != null && !onChain))
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: 10.u),
-          decoration: BoxDecoration(
-            color: c.s2,
-            borderRadius: BorderRadius.circular(Rad.sm),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
-            children: [
-              TxStateMark(t),
-              SizedBox(width: Sp.x3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // The words on the badge, the meaning under it.
-                    if (t.incoming && t.senderCancelled && t.state == TxState.waitingRecipient) ...[
-                      EBadge(l.txStatusSenderCancelled, key: const ValueKey('tx-sender-cancelled'), tone: ETone.neutral),
-                      SizedBox(height: Sp.x1),
-                    ] else if (t.incoming && t.senderPosted && t.state == TxState.waitingRecipient) ...[
-                      EBadge(l.deskTxStatusSenderPosted, key: const ValueKey('tx-sender-posted'), tone: ETone.info),
-                      SizedBox(height: Sp.x1),
-                    ],
-                    if (!shallow && deskShowsSealed(ref, t)) ...[const Epic1SealedBadge(), SizedBox(height: Sp.x1)],
-                    Text(
-                      resendOffer != null
-                          ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
-                          : mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered
-                          ? l.deskTxStatusWaitingFor(mailboxName)
-                          : linkOffer != null
-                          ? (linkOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
-                          : linkWaiting && linkName != null
-                          ? l.deskTxStatusWaitingFor(linkName)
-                          : _now(l, t),
-                      style: ts.body,
-                    ),
-                    // Gone from the relay after seven days: the line says so.
-                    if (resendOffer?.gone ?? false) ...[
-                      SizedBox(height: Sp.x1),
-                      Text(l.mailboxNeverPickedUp(mailboxName!), key: const ValueKey('tx-mailbox-gone'), style: ts.small),
-                    ],
-                    if (linkOffer?.gone ?? false) ...[
-                      SizedBox(height: Sp.x1),
-                      Text(l.mailboxNeverPickedUp(linkName ?? l.linkPayeeLead), key: const ValueKey('tx-link-gone'), style: ts.small),
-                    ],
-                    if (t.otherWallet && !t.fromBackup && t.receivedOn == null) ...[
-                      SizedBox(height: Sp.x1),
-                      ELink(
-                        key: const ValueKey('tx-other-wallet-help'),
-                        label: l.txOtherWalletMore,
-                        onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(HelpId.otherWallet)),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2p5),
+            decoration: BoxDecoration(
+              color: c.s2,
+              borderRadius: BorderRadius.circular(Rad.sm),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                TxStateMark(t),
+                SizedBox(width: Sp.x3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // The words on the badge, the meaning under it.
+                      if (t.incoming && t.senderCancelled && t.state == TxState.waitingRecipient) ...[
+                        EBadge(l.txStatusSenderCancelled, key: const ValueKey('tx-sender-cancelled'), tone: ETone.neutral),
+                        SizedBox(height: Sp.x1),
+                      ] else if (t.incoming && t.senderPosted && t.state == TxState.waitingRecipient) ...[
+                        EBadge(l.deskTxStatusSenderPosted, key: const ValueKey('tx-sender-posted'), tone: ETone.info),
+                        SizedBox(height: Sp.x1),
+                      ],
+                      if (deskShowsSealed(ref, t)) ...[const Epic1SealedBadge(), SizedBox(height: Sp.x1)],
+                      Text(
+                        resendOffer != null
+                            ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
+                            : mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered
+                            ? l.deskTxStatusWaitingFor(mailboxName)
+                            : linkOffer != null
+                            ? (linkOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
+                            : linkWaiting && linkName != null
+                            ? l.deskTxStatusWaitingFor(linkName)
+                            : _now(l, t),
+                        style: ts.body,
                       ),
+                      // Gone from the relay after seven days: the line says so.
+                      if (resendOffer?.gone ?? false) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(l.mailboxNeverPickedUp(mailboxName!), key: const ValueKey('tx-mailbox-gone'), style: ts.small),
+                      ],
+                      if (linkOffer?.gone ?? false) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(l.mailboxNeverPickedUp(linkName ?? l.linkPayeeLead), key: const ValueKey('tx-link-gone'), style: ts.small),
+                      ],
+                      if (t.otherWallet && !t.fromBackup && t.receivedOn == null) ...[
+                        SizedBox(height: Sp.x1),
+                        ELink(
+                          key: const ValueKey('tx-other-wallet-help'),
+                          label: l.txOtherWalletMore,
+                          onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(HelpId.otherWallet)),
+                        ),
+                      ],
+                      // Its sender cancelled it: Cancel is there at once, with no line to weigh.
+                      if (hold != null && !hold.senderCancelled && !hold.offered) ...[
+                        SizedBox(height: Sp.x1),
+                        DeskCancelNote(key: const ValueKey('tx-cancel-hold'), text: _holdLine(l, hold), anchor: HelpAnchor.receiving),
+                      ],
                     ],
-                    // Its sender cancelled it: Cancel is there at once, with no line to weigh.
-                    if (hold != null && !hold.senderCancelled && !hold.offered) ...[
-                      SizedBox(height: Sp.x1),
-                      DeskCancelNote(key: const ValueKey('tx-cancel-hold'), text: _holdLine(l, hold), anchor: HelpAnchor.receiving),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         // Waiting for a paired contact's answer: its keys changed meanwhile, or its relay is
         // silent.
         if (mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && mailboxPairing != null) ..._mailboxNotices(l, mailboxName, mailboxPairing),
@@ -663,14 +658,14 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
         if (t.isInvoice) TxInvoiceBlock(tx: t),
         // An invoice has no status card, so its seal goes under the invoice.
-        if (t.isInvoice && !shallow && deskShowsSealed(ref, t)) ...[
+        if (t.isInvoice && deskShowsSealed(ref, t)) ...[
           SizedBox(height: Sp.x2),
           const Align(alignment: AlignmentDirectional.centerStart, child: Epic1SealedBadge()),
         ],
         if (paidTo != null && t.isInvoice && t.state != TxState.cancelled) ...[_Sub(l.deskTxSubProgress), for (final (i, st) in steps.indexed) _TimelineStep(step: st, last: i == steps.length - 1)],
         if (t.state != TxState.cancelled && !t.senderCancelled && !t.fromBackup && !t.isInvoice && !t.otherWallet) ...[
           _Sub(l.deskTxSubProgress),
-          // Every level reads an ordinary payment's five shared steps, in its words.
+          // An ordinary payment's five shared steps.
           if (payHasSteps(t) && paidTo == null && withdrawal == null)
             DeskPaymentSteps(tx: t, vertical: true)
           else
@@ -679,12 +674,12 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         _SubBar(
           l.deskTxSubDetails,
           [
-            // Shallow and Deeper: the payment's facts as text (the phone's Copy details).
-            if (plainSteps && t.slateId.isNotEmpty)
+            // The payment's facts as text (the phone's Copy details).
+            if (t.slateId.isNotEmpty)
               ECopyButton(
                 key: const ValueKey('tx-copy-details'),
                 text: _detailsText(l, t),
-                label: l.lvPayCopyDetails,
+                label: l.payCopyDetails,
                 withLabel: true,
               ),
             if (t.restored)
@@ -696,13 +691,13 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 onPressed: () => showTxDetailsDialog(context, t),
               ),
             if (t.deviceName == null)
-            EButton(
-              label: t.labelText == null ? l.deskTxLabelAdd : l.deskTxLabelEdit,
-              icon: EIcons.pencil,
-              kind: EBtnKind.ghost,
-              size: EBtnSize.inline,
-              onPressed: () => ref.read(txLabelEditingProvider.notifier).open(t.key, txLabelDetailPlace),
-            ),
+              EButton(
+                label: t.labelText == null ? l.deskTxLabelAdd : l.deskTxLabelEdit,
+                icon: EIcons.pencil,
+                kind: EBtnKind.ghost,
+                size: EBtnSize.inline,
+                onPressed: () => ref.read(txLabelEditingProvider.notifier).open(t.key, txLabelDetailPlace),
+              ),
           ],
         ),
         EFacts(labelWidth: 96.u, [
@@ -754,18 +749,19 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 ),
               ),
             ),
-          if (!t.otherWallet && !shallow)
+          if (!t.otherWallet)
             (
               l.deskTxFactMethod,
               t.foundByScan
                   ? _withTag(t, ManualField.transport, Text(restoredMethodOf(l, t) ?? '–'))
+                  : _viaEpicmail(t, mailboxName != null)
+                  ? const EpicmailName()
                   : Text(methodLabelOf(l, t, mailbox: mailboxName != null)),
             ),
           (l.deskTxFactAmount, EMoney(t.amount, surface: AmountSurface.exact)),
           // The other wallet paid the fee: this wallet only saw the coins leave.
-          if (shallow) ...const <(String, Widget)>[]
-          else if (!t.incoming && t.otherWallet) (l.deskTxFactFee, Text(l.txDetailsNotKnown))
-          else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600, surface: AmountSurface.exact))],
+          if (!t.incoming && t.otherWallet) (l.deskTxFactFee, Text(l.txDetailsNotKnown))
+            else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600, surface: AmountSurface.exact))],
           // The same word as Send's field and its review; the line under it says which way it went.
           if (t.message != null)
             (
@@ -816,8 +812,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ],
         // Advanced › Technical details: the fold, or a small More link that shows the same rows
         // for this view only (the switch stays off). Report a problem carries the slate id either way.
-        if (shallow) ...const <Widget>[]
-        else if (advancedHas(ref, AdvancedFeature.technicalDetails)) ...[
+        if (advancedHas(ref, AdvancedFeature.technicalDetails)) ...[
           SizedBox(height: Sp.x5),
           EDetails(title: l.deskTxTechTitle, child: _techFacts(t, l, ts)),
         ] else ...[
@@ -848,18 +843,27 @@ class _TxDetailState extends ConsumerState<TxDetail> {
 
   /// What Copy details puts on the clipboard: who, how much, where it stands, when, its id.
   String _detailsText(AppLocalizations l, Tx t) {
-    final (word, _) = levelStatusWithMailbox(l, t, ref.read(deskLevelFeaturesProvider).wording, t.contactName);
+    final (word, _) = payStatusWithMailbox(l, t, t.contactName);
     return [
       titleOf(l, t),
       epicTextL(l, t.incoming ? t.amount : -t.amount, surface: AmountSurface.exact, signed: true),
       word,
-      '${l.lvPayStarted}: ${dateTimeOf(l, t, at: t.startedAt)}',
-      '${l.lvPayPaymentId}: ${t.slateId}',
+      '${l.payStarted}: ${dateTimeOf(l, t, at: t.startedAt)}',
+      '${l.payPaymentId}: ${t.slateId}',
     ].join('\n');
   }
 
   /// An address no contact holds yet, of a payment that names one (not a file, a mining
-  /// reward or a payment to this wallet): the phone's Add to contacts (Max, 26.10.19).
+  /// reward or a payment to this wallet): the phone's Add to contacts.
+  /// An Epicbox payment whose other side sits on an Epicmail relay the app lists (its own
+  /// included): the Method fact names Epicmail, with its logo.
+  bool _viaEpicmail(Tx t, bool mailbox) {
+    if (mailbox || t.method != TxMethod.epicbox || t.epic1Via != null) return false;
+    final own = ref.watch(deskProvider.select((s) => s.status?.epicbox));
+    final ownRelay = own == null || own.domain.isEmpty ? null : EpicboxRelay(host: own.domain.toLowerCase(), port: own.port);
+    return addressRelayIsEpicmail(ref, t.counterparty, extra: [?ownRelay]);
+  }
+
   bool _offerContact(Tx t) {
     final address = t.counterparty;
     if (address == null || t.contactName != null || t.toSelf || t.coinbase || t.method == TxMethod.file) return false;
@@ -943,7 +947,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       _Step(l.txStepAnswerFrom(name), queued ? _S.todo : (waiting ? _S.now : _S.done), '', sub: waiting && !queued ? l.txStepCollecting(name) : null),
       // Then the shared steps' words (payStepList).
       _Step(l.txStepPosted, posted ? _S.done : (!waiting && !inBlock ? _S.now : _S.todo), ''),
-      ...payStepList(l, t, ref.read(deskLevelFeaturesProvider).timeline, name: name).skip(3),
+      ...payStepList(l, t, name: name).skip(3),
     ];
   }
 
@@ -972,7 +976,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       ];
     }
     // A payment another linked device made: the five shared steps, as every other payment.
-    return payStepList(l, t, ref.read(deskLevelFeaturesProvider).timeline, name: t.contactName, times: true);
+    return payStepList(l, t, name: t.contactName, times: true);
   }
 }
 
@@ -1084,7 +1088,7 @@ class TxPageActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.dc;
     return Container(
-      key: const ValueKey('tx-actions-bar'),
+      key: const ValueKey('tx-page-actions'),
       padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Bp.phone ? Sp.x4 : Sp.x6, vertical: Sp.x3),
       decoration: BoxDecoration(color: c.s1, border: Border(top: BorderSide(color: c.line))),
       child: child,
@@ -1137,7 +1141,7 @@ Future<CancelChoice?> showCancelTxDialog(BuildContext context, Tx t) => showEDia
     final l = context.l10n;
     final twoWays = !t.incoming && t.notPosted;
     final anchor = t.incoming ? HelpAnchor.receiving : HelpAnchor.sending;
-    // One calm sentence, the buttons say the rest (the owner, 2026-10-30); a received payment
+    // One calm sentence, the buttons say the rest; a received payment
     // is checked against the network first.
     return EDialog(
       title: t.incoming ? l.deskTxCancelIncomingTitle : l.deskTxCancelOutgoingTitle,

@@ -60,10 +60,9 @@ import 'support/send_finders.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'support/test_settings.dart' show testConfigWithout;
+import 'support/amounts.dart';
 
 final _l = englishStrings;
-
-BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
 /// Noon on 30 Sep 2026, local time, so day headings do not depend on the time zone.
 final DateTime _now = DateTime(2026, 9, 30, 12);
@@ -110,12 +109,12 @@ class _Config extends WalletConfigNotifier {
 WalletSummary _summary({BigInt? spendable}) => WalletSummary(
   lastConfirmedHeight: _tip,
   minimumConfirmations: BigInt.from(3),
-  total: (spendable ?? _epic(12.5)) + _epic(2),
-  spendable: spendable ?? _epic(12.5),
+  total: (spendable ?? epic(12.5)) + epic(2),
+  spendable: spendable ?? epic(12.5),
   awaitingConfirmation: BigInt.zero,
   awaitingFinalization: BigInt.zero,
   immature: BigInt.zero,
-  locked: _epic(2),
+  locked: epic(2),
   validatedWithNode: true,
 );
 
@@ -143,7 +142,7 @@ List<TxEntry> _backlog([int extra = 8]) => [
       kind: TxKind.received,
       status: TxStatus.confirmed,
       createdAtUnix: _at(DateTime(2026, 9, 1, 10 + i)),
-      amountCredited: _epic(1),
+      amountCredited: epic(1),
     ),
 ];
 
@@ -161,9 +160,9 @@ List<TxEntry> _undeliveredSend() => [
     kind: TxKind.sent,
     status: TxStatus.awaitingRecipient,
     createdAtUnix: _at(DateTime(2026, 9, 30, 9)),
-    amountCredited: _epic(0.992),
-    amountDebited: _epic(3),
-    fee: _epic(0.008),
+    amountCredited: epic(0.992),
+    amountDebited: epic(3),
+    fee: epic(0.008),
     counterparty: _bob,
     transport: 'epicbox',
     cancellable: true,
@@ -180,9 +179,9 @@ List<TxEntry> _transactions() => [
     kind: TxKind.sent,
     status: TxStatus.awaitingRecipient,
     createdAtUnix: _at(DateTime(2026, 9, 30, 9)),
-    amountCredited: _epic(0.992),
-    amountDebited: _epic(3),
-    fee: _epic(0.008),
+    amountCredited: epic(0.992),
+    amountDebited: epic(3),
+    fee: epic(0.008),
     counterparty: _bob,
     ttlCutoffHeight: _tip + BigInt.from(120),
     cancellable: true,
@@ -194,7 +193,7 @@ List<TxEntry> _transactions() => [
     status: TxStatus.confirmed,
     createdAtUnix: _at(DateTime(2026, 9, 29, 18)),
     blockHeight: _tip - BigInt.from(700),
-    amountCredited: _epic(5),
+    amountCredited: epic(5),
     kernelExcess: '09abc',
     outputCommits: const ['08commit'],
     note: 'Rent share',
@@ -205,9 +204,9 @@ List<TxEntry> _transactions() => [
     kind: TxKind.sentCancelled,
     status: TxStatus.cancelled,
     createdAtUnix: _at(DateTime(2026, 9, 20, 10)),
-    amountCredited: _epic(0.9),
-    amountDebited: _epic(2),
-    fee: _epic(0.1),
+    amountCredited: epic(0.9),
+    amountDebited: epic(2),
+    fee: epic(0.1),
   ),
   fakeTx(
     key: 'c:restored',
@@ -216,7 +215,7 @@ List<TxEntry> _transactions() => [
     source: TxSource.restored,
     createdAtUnix: _at(DateTime(2026, 8, 1, 8)),
     blockHeight: BigInt.from(2400000),
-    amountCredited: _epic(7.25),
+    amountCredited: epic(7.25),
   ),
 ];
 
@@ -442,7 +441,7 @@ class _FakeAnnouncements extends AnnouncementsNotifier {
 /// [n] confirmed payments, one a day.
 List<TxEntry> _latticeTxs(int n) => [
   for (var i = 0; i < n; i++)
-    fakeTx(id: i, status: TxStatus.confirmed, createdAtUnix: _at(DateTime(2026, 9, 1 + i)), amountCredited: _epic(i + 1)),
+    fakeTx(id: i, status: TxStatus.confirmed, createdAtUnix: _at(DateTime(2026, 9, 1 + i)), amountCredited: epic(i + 1)),
 ];
 
 /// The Wallet tab's list, the vertical scrollable under the header.
@@ -506,12 +505,12 @@ WalletSummary _balances({
 }) => WalletSummary(
   lastConfirmedHeight: _tip,
   minimumConfirmations: BigInt.from(3),
-  total: _epic(spendable + confirming + waiting + locked + immature),
-  spendable: _epic(spendable),
-  awaitingConfirmation: _epic(confirming),
-  awaitingFinalization: _epic(waiting),
-  immature: _epic(immature),
-  locked: _epic(locked),
+  total: epic(spendable + confirming + waiting + locked + immature),
+  spendable: epic(spendable),
+  awaitingConfirmation: epic(confirming),
+  awaitingFinalization: epic(waiting),
+  immature: epic(immature),
+  locked: epic(locked),
   validatedWithNode: true,
 );
 
@@ -701,11 +700,11 @@ void main() {
     });
 
     test('EPIC amounts group thousands for display, not for fields', () {
-      expect(epicText(englishStrings, _epic(1234.5678)), '1,234.5678\u00a0EPIC');
-      expect(epicText(englishStrings, _epic(-1234567)), '\u22121,234,567.0\u00a0EPIC');
-      expect(formatEpic(_epic(1234.5)), '1234.5');
+      expect(epicText(englishStrings, epic(1234.5678)), '1,234.5678\u00a0EPIC');
+      expect(epicText(englishStrings, epic(-1234567)), '\u22121,234,567.0\u00a0EPIC');
+      expect(formatEpic(epic(1234.5)), '1234.5');
       expect(
-        matchesQuery(fakeTx(amountCredited: _epic(1234.5)), '1,234'),
+        matchesQuery(fakeTx(amountCredited: epic(1234.5)), '1,234'),
         isTrue,
       );
     });
@@ -769,8 +768,8 @@ void main() {
     });
 
     test('fiat text groups thousands and keeps satoshis for BTC', () {
-      expect(fiatText(_epic(3000), 0.41, 'usd'), '1,230.00\u00a0USD');
-      expect(fiatText(_epic(1), 0.00000512, 'btc'), '0.00000512\u00a0BTC');
+      expect(fiatText(epic(3000), 0.41, 'usd'), '1,230.00\u00a0USD');
+      expect(fiatText(epic(1), 0.00000512, 'btc'), '0.00000512\u00a0BTC');
     });
   });
 
@@ -812,7 +811,7 @@ void main() {
 
       expect(find.text('In progress'), findsOneWidget);
       expect(find.text('Yesterday'), findsOneWidget);
-      expect(find.text('Found on the chain'), findsOneWidget);
+      expect(find.text('Restored'), findsOneWidget);
       // The cancelled send stays in the list, greyed.
       expect(find.text('\u22121.0'), findsOneWidget);
 
@@ -888,7 +887,7 @@ void main() {
               id: i,
               status: TxStatus.confirmed,
               createdAtUnix: _at(DateTime(2026, 9, 1 + i)),
-              amountCredited: _epic(i + 1),
+              amountCredited: epic(i + 1),
             ),
         ],
       );
@@ -960,7 +959,7 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
-      h.session.summaryValue = _summary(spendable: _epic(20));
+      h.session.summaryValue = _summary(spendable: epic(20));
 
       // a screen over home (Outputs, a transaction) still gets fresh figures.
       await _tap(tester, find.byKey(const ValueKey('tx-s:from-alice')));
@@ -969,14 +968,14 @@ void main() {
       await _back(tester);
       expect(_figure(tester), '20.0');
 
-      h.session.summaryValue = _summary(spendable: _epic(30));
+      h.session.summaryValue = _summary(spendable: epic(30));
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
       expect(_figure(tester), '30.0');
     });
 
-    // A tester's phone stayed on Confirming x/3 after a direct send and after an Epicbox
-    // receive had completed, until a rescan reloaded Home (26.10.0–26.10.2).
+    // Home leaves Confirming x/3 when a direct send or an Epicbox receive completes, without a
+    // rescan.
     for (final (name, kind, slate) in [
       ('a direct send', TxKind.sent, 'to-desktop'),
       ('an epicbox receive', TxKind.received, 'from-epic-pay'),
@@ -991,9 +990,9 @@ void main() {
           status: status,
           createdAtUnix: _at(DateTime(2026, 9, 30, 11)),
           blockHeight: _tip,
-          amountCredited: kind == TxKind.sent ? _epic(0.992) : _epic(2),
-          amountDebited: kind == TxKind.sent ? _epic(3) : BigInt.zero,
-          fee: kind == TxKind.sent ? _epic(0.008) : null,
+          amountCredited: kind == TxKind.sent ? epic(0.992) : epic(2),
+          amountDebited: kind == TxKind.sent ? epic(3) : BigInt.zero,
+          fee: kind == TxKind.sent ? epic(0.008) : null,
           transport: kind == TxKind.sent ? 'http' : 'epicbox',
         );
         final h = _Harness(
@@ -1005,7 +1004,7 @@ void main() {
         await h.pump(tester);
         await _tap(tester, find.byKey(ValueKey('tx-s:$slate')));
         // The page's steps carry the count; a finished payment folds them into one line.
-        expect(find.text(_l.lvPayConfirming(1, 3)), findsOneWidget);
+        expect(find.text(_l.payConfirming(1, 3)), findsOneWidget);
 
         // The core confirms it and the chain grows two blocks, all while the details are open.
         h.session
@@ -1016,17 +1015,17 @@ void main() {
           ..summaryValue = WalletSummary(
             lastConfirmedHeight: _tip + BigInt.two,
             minimumConfirmations: BigInt.from(3),
-            total: _epic(14.5),
-            spendable: _epic(12.5),
+            total: epic(14.5),
+            spendable: epic(12.5),
             awaitingConfirmation: BigInt.zero,
             awaitingFinalization: BigInt.zero,
             immature: BigInt.zero,
-            locked: _epic(2),
+            locked: epic(2),
             validatedWithNode: true,
           );
         await tester.pump(autoRefreshInterval);
         await tester.pumpAndSettle();
-        expect(find.text(_l.lvPayConfirming(1, 3)), findsNothing);
+        expect(find.text(_l.payConfirming(1, 3)), findsNothing);
         expect(find.text('Completed'), findsOneWidget);
         await tester.pump(boostMaxWindow); // the payment's boost ends, so no timer outlives the test
       });
@@ -1045,17 +1044,17 @@ void main() {
         status: TxStatus.confirmed,
         createdAtUnix: _at(DateTime(2026, 9, 30, 11)),
         blockHeight: _tip,
-        amountCredited: _epic(0.992),
-        amountDebited: _epic(3),
-        fee: _epic(0.008),
+        amountCredited: epic(0.992),
+        amountDebited: epic(3),
+        fee: epic(0.008),
         transport: 'http',
       );
       WalletSummary at(BigInt height) => WalletSummary(
         lastConfirmedHeight: height,
         minimumConfirmations: BigInt.from(3),
-        total: _epic(14.5),
-        spendable: _epic(12.5),
-        awaitingConfirmation: _epic(0.992),
+        total: epic(14.5),
+        spendable: epic(12.5),
+        awaitingConfirmation: epic(0.992),
         awaitingFinalization: BigInt.zero,
         immature: BigInt.zero,
         locked: BigInt.zero,
@@ -1103,17 +1102,17 @@ void main() {
         status: TxStatus.confirmed,
         createdAtUnix: _at(DateTime(2026, 9, 30, 11)),
         blockHeight: _tip,
-        amountCredited: _epic(0.992),
-        amountDebited: _epic(3),
-        fee: _epic(0.008),
+        amountCredited: epic(0.992),
+        amountDebited: epic(3),
+        fee: epic(0.008),
         transport: 'http',
       );
       WalletSummary at(BigInt height, int stored) => WalletSummary(
         lastConfirmedHeight: height,
         minimumConfirmations: BigInt.from(stored),
-        total: _epic(14.5),
-        spendable: _epic(12.5),
-        awaitingConfirmation: _epic(0.992),
+        total: epic(14.5),
+        spendable: epic(12.5),
+        awaitingConfirmation: epic(0.992),
         awaitingFinalization: BigInt.zero,
         immature: BigInt.zero,
         locked: BigInt.zero,
@@ -1129,7 +1128,7 @@ void main() {
         of: find.byType(PhoneTxRow),
         matching: find.textContaining(text),
       );
-      expect(row(_l.lvPayConfirming(1, 6)), findsOneWidget);
+      expect(row(_l.payConfirming(1, 6)), findsOneWidget);
       expect(row('of 10'), findsNothing);
 
       // Four more blocks: 5 of 6, still confirming.
@@ -1138,7 +1137,7 @@ void main() {
       session.summaryValue = at(later, defaultMinimumConfirmations);
       await tester.pump(tipCheckInterval);
       await tester.pumpAndSettle();
-      expect(row(_l.lvPayConfirming(5, 6)), findsOneWidget);
+      expect(row(_l.payConfirming(5, 6)), findsOneWidget);
 
       // The user stores 4 in Settings › Advanced › Confirmations: the next balance carries it
       // and the payment is done.
@@ -1162,7 +1161,7 @@ void main() {
         status: height == null ? TxStatus.awaitingConfirmation : TxStatus.confirmed,
         createdAtUnix: _at(_now.subtract(const Duration(minutes: 1))),
         blockHeight: height,
-        amountCredited: _epic(1),
+        amountCredited: epic(1),
         transport: 'epicbox',
       );
       final h = _Harness(transactions: [answered(), ..._transactions()]);
@@ -1173,12 +1172,12 @@ void main() {
       h.session.summaryValue = WalletSummary(
         lastConfirmedHeight: next,
         minimumConfirmations: BigInt.from(3),
-        total: _epic(15.5),
-        spendable: _epic(12.5),
-        awaitingConfirmation: _epic(1),
+        total: epic(15.5),
+        spendable: epic(12.5),
+        awaitingConfirmation: epic(1),
         awaitingFinalization: BigInt.zero,
         immature: BigInt.zero,
-        locked: _epic(2),
+        locked: epic(2),
         validatedWithNode: true,
       );
       h.session.transactionsValue = [answered(height: next), ..._transactions()];
@@ -1272,7 +1271,7 @@ void main() {
     testWidgets('no scan button where scanning is unsupported', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      expect(find.byTooltip('Scan QR code'), findsNothing);
+      expect(find.byTooltip('Scan a code'), findsNothing);
     });
 
     testWidgets('a contact name replaces the address in the list', (
@@ -1337,7 +1336,7 @@ void main() {
             kind: TxKind.received,
             status: TxStatus.confirmed,
             blockHeight: _tip - BigInt.from(700),
-            amountCredited: _epic(5),
+            amountCredited: epic(5),
             note: 'Rent share',
             messages: const [
               SlateMessage(role: SlateRole.sender, text: 'September rent'),
@@ -1368,8 +1367,8 @@ void main() {
               kind: TxKind.sent,
               status: TxStatus.confirmed,
               blockHeight: _tip - BigInt.from(700),
-              amountDebited: _epic(3),
-              fee: _epic(0.008),
+              amountDebited: epic(3),
+              fee: epic(0.008),
               counterparty: _bob,
               // Send keeps the typed message as the private note too.
               note: 'For rent',
@@ -1426,8 +1425,8 @@ void main() {
             slateId: 'send-bob',
             kind: TxKind.sent,
             status: TxStatus.awaitingConfirmation,
-            amountDebited: _epic(3),
-            fee: _epic(0.008),
+            amountDebited: epic(3),
+            fee: epic(0.008),
             counterparty: _bob,
             messages: const [
               SlateMessage(role: SlateRole.sender, text: 'for the pizza'),
@@ -1578,9 +1577,9 @@ void main() {
               kind: TxKind.sent,
               status: TxStatus.awaitingConfirmation,
               createdAtUnix: _at(_now.subtract(const Duration(minutes: 1))),
-              amountCredited: _epic(1),
-              amountDebited: _epic(2.008),
-              fee: _epic(0.008),
+              amountCredited: epic(1),
+              amountDebited: epic(2.008),
+              fee: epic(0.008),
               kernelExcess: '08abc',
               repostable: true,
             ),
@@ -1670,7 +1669,7 @@ void main() {
     );
 
     test('say what happened in words', () {
-      final tx = fakeTx(amountCredited: _epic(1.5), counterparty: _bob);
+      final tx = fakeTx(amountCredited: epic(1.5), counterparty: _bob);
       // The listener only accepted it: the sender still has to finish.
       expect(
         paymentNotice(englishStrings, received, tx),
@@ -1682,7 +1681,7 @@ void main() {
           ListenerEvent(
             kind: ListenerEventKind.received,
             message: 'raw',
-            amount: _epic(2),
+            amount: epic(2),
           ),
           null,
           contactName: 'Alice',
@@ -1732,7 +1731,7 @@ void main() {
           kind: ListenerEventKind.received,
           slateId: 'from-alice',
           message: 'Received 5.0\u00a0EPIC from esAlice…',
-          amount: _epic(5),
+          amount: epic(5),
         ),
       );
       await tester.pumpAndSettle();
@@ -1815,7 +1814,7 @@ void main() {
       expect((await _statusWord(tester, epicboxStatusKey)), 'Epicbox, Not connected');
       expect(
         await _statusTip(tester, epicboxStatusKey),
-        contains('Your wallet is not connected to its Epicbox server and keeps trying'),
+        contains('This wallet is not connected to its Epicbox server and keeps trying'),
       );
       expect(find.textContaining('connection reset'), findsNothing);
     });
@@ -1833,7 +1832,7 @@ void main() {
           kind: ListenerEventKind.received,
           slateId: 'from-alice',
           message: 'raw',
-          amount: _epic(5),
+          amount: epic(5),
         ),
       );
       await tester.pumpAndSettle();
@@ -1859,7 +1858,7 @@ void main() {
           kind: ListenerEventKind.received,
           slateId: 'from-alice',
           message: 'raw',
-          amount: _epic(5),
+          amount: epic(5),
         ),
       );
       await tester.pumpAndSettle();
@@ -1985,7 +1984,7 @@ void main() {
       tester,
     ) async {
       final session = _SlowRefreshSession(
-        refreshed: _summary(spendable: _epic(20)),
+        refreshed: _summary(spendable: epic(20)),
       );
       final h = _Harness(session: session, still: true);
       await h.pump(tester);
@@ -2052,7 +2051,7 @@ void main() {
       // Nothing is stored just by showing it.
       expect(h.store.values['wallet.mainnet.backupNoticeAt'], isNull);
       // The history reminder waits until the phrase is written down.
-      expect(find.textContaining('not in your exported wallet data'), findsNothing);
+      expect(find.textContaining('not in the exported wallet data'), findsNothing);
 
       // It stays on the next opening, and the day after.
       await tester.pumpWidget(const SizedBox());
@@ -2241,7 +2240,7 @@ void main() {
             slateId: 'in',
             kind: TxKind.received,
             status: TxStatus.awaitingConfirmation,
-            amountCredited: _epic(4),
+            amountCredited: epic(4),
             cancellable: true,
             // Past the 15-minute hold, so Cancel is offered (test/receive_cancel_test.dart).
             createdAtUnix: _now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
@@ -2272,7 +2271,7 @@ void main() {
             key: 'd:desk:s1',
             kind: TxKind.sent,
             status: TxStatus.awaitingRecipient,
-            amountDebited: _epic(1),
+            amountDebited: epic(1),
             origin: TxOrigin.linkedDevice,
           ),
         ],
@@ -2291,8 +2290,8 @@ void main() {
             kind: TxKind.sent,
             status: TxStatus.awaitingRecipient,
             source: TxSource.imported,
-            amountCredited: _epic(1),
-            amountDebited: _epic(3),
+            amountCredited: epic(1),
+            amountDebited: epic(3),
           ),
         ],
       );
@@ -2418,7 +2417,7 @@ void main() {
 
     testWidgets('large balances group thousands', (tester) async {
       final h = _Harness();
-      h.session.summaryValue = _summary(spendable: _epic(1234.5678));
+      h.session.summaryValue = _summary(spendable: epic(1234.5678));
       await h.pump(tester);
       expect(_figure(tester), '1,234.5678');
     });
@@ -2491,9 +2490,9 @@ void main() {
         kind: TxKind.sent,
         status: TxStatus.awaitingConfirmation,
         createdAtUnix: _at(_now.subtract(const Duration(hours: 2))),
-        amountCredited: _epic(1),
-        amountDebited: _epic(2.008),
-        fee: _epic(0.008),
+        amountCredited: epic(1),
+        amountDebited: epic(2.008),
+        fee: epic(0.008),
         kernelExcess: '08abc',
         repostable: repostable,
       );
@@ -2520,8 +2519,8 @@ void main() {
             kind: TxKind.sent,
             status: TxStatus.awaitingRecipient,
             createdAtUnix: _at(_now.subtract(const Duration(days: 16))),
-            amountCredited: _epic(1),
-            amountDebited: _epic(3),
+            amountCredited: epic(1),
+            amountDebited: epic(3),
             counterparty: _bob,
             cancellable: true,
           ),
@@ -2545,8 +2544,8 @@ void main() {
             status: TxStatus.awaitingConfirmation,
             createdAtUnix: _at(_now.subtract(const Duration(days: 2))),
             finalizedAtUnix: _at(_now.subtract(const Duration(days: 2))),
-            amountCredited: _epic(1),
-            amountDebited: _epic(3),
+            amountCredited: epic(1),
+            amountDebited: epic(3),
             repostable: true,
             releasable: true,
           ),
@@ -2584,7 +2583,7 @@ void main() {
           slateId: 'many-$i',
           status: TxStatus.confirmed,
           createdAtUnix: _at(_now.subtract(Duration(hours: i))),
-          amountCredited: _epic(i + 1),
+          amountCredited: epic(i + 1),
           note: i == 1500 ? 'needle' : null,
         ),
     ];
@@ -2630,12 +2629,12 @@ void main() {
       final tx = fakeTx(
         kind: TxKind.sent,
         status: TxStatus.awaitingRecipient,
-        amountDebited: _epic(10),
+        amountDebited: epic(10),
       );
       expect(
         txSpokenLabel(
           englishStrings,
-          fakeTx(status: TxStatus.confirmed, amountCredited: _epic(10)),
+          fakeTx(status: TxStatus.confirmed, amountCredited: epic(10)),
           who: 'Alice',
           date: 'Today, 10:01',
           status: 'Received',
@@ -2738,8 +2737,8 @@ void main() {
       slateId: 'late',
       kind: TxKind.sentCancelled,
       status: TxStatus.cancelled,
-      amountCredited: _epic(1),
-      amountDebited: _epic(3),
+      amountCredited: epic(1),
+      amountDebited: epic(3),
       counterparty: _bob,
       finalizedAtUnix: finalizedAt,
       ttlCutoffHeight: cutoff,
@@ -2772,8 +2771,8 @@ void main() {
       // Cancelled by the user.
       expect(
         txExplanation(englishStrings, cancelledSend(), _tip),
-        'Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting.',
+        'Nothing was paid, and the coins are spendable again. If it already '
+        'arrived, the recipient’s wallet may still show it as waiting.',
       );
     });
 
@@ -2846,8 +2845,8 @@ void main() {
       slateId: 'c',
       kind: TxKind.sentCancelled,
       status: TxStatus.cancelled,
-      amountCredited: _epic(1),
-      amountDebited: _epic(3),
+      amountCredited: epic(1),
+      amountDebited: epic(3),
       finalizedAtUnix: finalizedAt,
       ttlCutoffHeight: cutoff,
       cancelReason: reason,
@@ -2857,14 +2856,14 @@ void main() {
       String say(TxEntry tx) => txExplanation(englishStrings, tx, _tip);
       expect(
         say(cancelled(CancelReason.user)),
-        'Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting.',
+        'Nothing was paid, and the coins are spendable again. If it already '
+        'arrived, the recipient’s wallet may still show it as waiting.',
       );
       // The user cancelled on day 2; from day 14 the old rule would blame the limit.
       expect(
         say(cancelled(CancelReason.user, cutoff: _tip - BigInt.one)),
-        'Nothing was paid, and the coins are spendable again. If the '
-        'recipient already got it, their wallet may still show it as waiting.',
+        'Nothing was paid, and the coins are spendable again. If it already '
+        'arrived, the recipient’s wallet may still show it as waiting.',
       );
       // Released after a refusal, then past the limit: still a release.
       expect(
@@ -2920,7 +2919,7 @@ void main() {
         slateId: 'send-bob',
         message:
             'Could not reach the node. The payment will finish once it can.',
-        amount: _epic(2),
+        amount: epic(2),
       );
       h.session.listenerEvents.add(delayed);
       await tester.pumpAndSettle();
@@ -3074,7 +3073,7 @@ void main() {
           kind: TxKind.received,
           status: TxStatus.awaitingConfirmation,
           createdAtUnix: _at(_now.subtract(age)),
-          amountCredited: _epic(1),
+          amountCredited: epic(1),
         );
         final base = _backlog(8);
         expect(
@@ -3102,7 +3101,7 @@ void main() {
     });
 
     // The desktop's words.
-    const reminder = '11 payments are not in your exported wallet data.';
+    const reminder = '11 payments are not in the exported wallet data.';
 
     testWidgets('home reminds to export, and export clears it', (tester) async {
       final h = _Harness(transactions: _backlog());
@@ -3172,8 +3171,8 @@ void main() {
             slateId: 'paid',
             kind: TxKind.sent,
             status: TxStatus.confirmed,
-            amountCredited: _epic(1),
-            amountDebited: _epic(3),
+            amountCredited: epic(1),
+            amountDebited: epic(3),
             counterparty: _bob,
           ),
         ],
@@ -3200,7 +3199,7 @@ void main() {
       key: key,
       status: status,
       createdAtUnix: at ?? _at(_now.subtract(const Duration(days: 1))),
-      amountCredited: _epic(1),
+      amountCredited: epic(1),
       note: note,
     );
 
@@ -3345,7 +3344,7 @@ void main() {
         await h.pump(tester);
         double top(Finder f) => tester.getTopLeft(f).dy;
         final balance = top(find.byKey(homeFigureKey));
-        final reminder = top(find.textContaining('not in your exported wallet data'));
+        final reminder = top(find.textContaining('not in the exported wallet data'));
         expect(balance, lessThan(reminder));
         expect(reminder, lessThan(top(find.text(_l.phoneHomeRecent))));
       },
@@ -3360,9 +3359,9 @@ void main() {
             slateId: 'paid',
             kind: TxKind.sent,
             status: TxStatus.confirmed,
-            amountCredited: _epic(1),
-            amountDebited: _epic(3),
-            fee: _epic(0.008),
+            amountCredited: epic(1),
+            amountDebited: epic(3),
+            fee: epic(0.008),
             counterparty: _bob,
           ),
         ],
@@ -3527,7 +3526,7 @@ void main() {
       expect(
         tip,
         'Balance: 12.5\u00a0EPIC\n'
-        'Spendable now, plus payments and your own change still confirming, and coins held for a linked device.\n\n'
+        'Spendable now, plus payments and change still confirming, and coins held for a linked device.\n\n'
         'Total: 14.5\u00a0EPIC\nEverything in this wallet, spendable or not.\n\n'
         'Locked by a payment in progress: 2.0\u00a0EPIC\n'
         'Held for a payment you started; the change comes back when it '
@@ -3616,7 +3615,7 @@ void main() {
             slateId: 'send-1',
             kind: TxKind.sent,
             status: TxStatus.awaitingConfirmation,
-            amountDebited: _epic(1) + h.session.fee,
+            amountDebited: epic(1) + h.session.fee,
             fee: h.session.fee,
             counterparty: payee,
           ),
@@ -3713,12 +3712,12 @@ void main() {
     WalletSummary summaryOf(BigInt spendable) => WalletSummary(
       lastConfirmedHeight: _tip,
       minimumConfirmations: BigInt.from(3),
-      total: spendable + _epic(2),
+      total: spendable + epic(2),
       spendable: spendable,
       awaitingConfirmation: BigInt.zero,
       awaitingFinalization: BigInt.zero,
       immature: BigInt.zero,
-      locked: _epic(2),
+      locked: epic(2),
       validatedWithNode: true,
     );
 
@@ -3757,7 +3756,7 @@ void main() {
     }
   });
 
-  // Tester report 26.10.21: Send keeps its draft across tabs, and a filled recipient always
+  // Send keeps its draft across tabs, and a filled recipient always
   // has × to empty it, with the method it moved back where Send starts (the owner).
   group('Send recipient Clear', () {
     // The method line under the To field names the way the address takes (the field picks it).

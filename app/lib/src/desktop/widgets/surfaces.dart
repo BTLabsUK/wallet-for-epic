@@ -29,7 +29,12 @@ import 'more_options.dart';
 import 'popover.dart';
 import 'tip.dart';
 
-/// A panel: s1 fill, hairline edge, 8 px radius. [title] (or a custom [head]) and [foot] get
+/// A panel's look with no shadow and no bands: s1 fill, a hairline [edge] (the line colour by
+/// default), [Rad.sm] corners. For hand-built boxes that sit flat.
+BoxDecoration panelBox(DeskColors c, {Color? edge}) =>
+    BoxDecoration(color: c.s1, border: Border.all(color: edge ?? c.line), borderRadius: BorderRadius.circular(Rad.sm));
+
+/// A panel: s1 fill, hairline edge, [Rad.sm] corners. [title] (or a custom [head]) and [foot] get
 /// their own bands; the head band is [Ctl.header] tall and starts where the body starts, so
 /// panels side by side have their header lines and first rows level.
 class EPanel extends StatelessWidget {
@@ -38,7 +43,6 @@ class EPanel extends StatelessWidget {
     required this.child,
     this.title,
     this.head,
-    this.headTrailing,
     this.foot,
     this.padding,
     this.scroll = false,
@@ -51,10 +55,9 @@ class EPanel extends StatelessWidget {
 
   /// In place of [title]: anything that fits a header band (tabs, a title and a close button).
   final Widget? head;
-  final Widget? headTrailing;
   final Widget? foot;
 
-  /// Defaults to 24 by 20.
+  /// Defaults to [Sp.panel] on every side.
   final EdgeInsetsGeometry? padding;
 
   /// The body scrolls inside the panel when the panel is given less height than it needs
@@ -105,13 +108,7 @@ class EPanel extends StatelessWidget {
               constraints: BoxConstraints(minHeight: Ctl.header),
               alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-              child: head ??
-                  Row(
-                    children: [
-                      Expanded(child: Epic1Text(title!, style: context.ts.label)),
-                      ?headTrailing,
-                    ],
-                  ),
+              child: head ?? Epic1Text(title!, style: context.ts.label),
             ),
           body,
           if (foot != null)
@@ -159,7 +156,7 @@ class ETicked extends StatelessWidget {
 
 /// The page area's backdrop behind every desktop screen: the window colour with a warm
 /// brand wash ([DeskColors.wash]) rising behind the top of the content, where the title and
-/// the balance sit, gone before the page's foot and at the sidebar's edge. One gradient, no
+/// the balance sit, gone before the page's foot and at the window's edges. One gradient, no
 /// blur, drawn once; in dark the wash is transparent and the child is returned as it is.
 class DeskBackdrop extends StatelessWidget {
   const DeskBackdrop({super.key, required this.child});
@@ -180,15 +177,15 @@ class DeskBackdrop extends StatelessWidget {
                 child: CustomPaint(
                   painter: c.dots.a == 0 ? null : _PageDots(c.dots, step: 22.u, radius: 1.u),
                   child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0.55, -0.4),
-                      radius: 1.15,
-                      colors: [c.wash, c.wash.withValues(alpha: c.wash.a * 0.5), c.wash.withValues(alpha: 0)],
-                      stops: const [0, 0.42, 1],
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.55, -0.4),
+                        radius: 1.15,
+                        colors: [c.wash, c.wash.withValues(alpha: c.wash.a * 0.5), c.wash.withValues(alpha: 0)],
+                        stops: const [0, 0.42, 1],
+                      ),
                     ),
                   ),
-                ),
                 ),
               ),
             ),
@@ -242,7 +239,7 @@ class ESectionHead extends StatelessWidget {
       child: Row(
         children: [
           Container(width: 14.u, height: 2, color: c.accent),
-          SizedBox(width: 10.u),
+          SizedBox(width: Sp.x2p5),
           Expanded(
             child: Semantics(header: true, child: Epic1Text(title, style: context.ts.h3)),
           ),
@@ -258,7 +255,9 @@ class ESectionHead extends StatelessWidget {
 /// neutral for the rest. A sent amount wears DeskColors.txSent, not a tone.
 typedef ETone = BadgeTone;
 
-extension on ETone {
+/// A tone's colours and glyph, shared by the badges, notices and dialogs.
+extension EToneLook on ETone {
+  /// The text and the fill: neutral has no fill.
   (Color fg, Color bg) colors(DeskColors c) => switch (this) {
     ETone.neutral => (c.dim, Colors.transparent),
     ETone.ok => (c.ok, c.okSoft),
@@ -266,6 +265,14 @@ extension on ETone {
     ETone.risk => (c.risk, c.riskSoft),
     ETone.info => (c.info, c.infoSoft),
     ETone.gold => (c.accentText, c.accentSoft),
+  };
+
+  /// The glyph: a check, an alert or an error; the calm tones an info mark.
+  IconData get icon => switch (this) {
+    ETone.ok => EIcons.okCircle,
+    ETone.warn => EIcons.alert,
+    ETone.risk => EIcons.error,
+    ETone.info || ETone.neutral || ETone.gold => EIcons.info,
   };
 }
 
@@ -303,6 +310,7 @@ class ENotice extends StatelessWidget {
     this.text,
     this.tone = ETone.neutral,
     this.icon,
+    this.iconWidget,
     this.actions = const [],
     this.actionsBelow = false,
     this.textColor,
@@ -323,6 +331,9 @@ class ENotice extends StatelessWidget {
   final Color? textColor;
   final ETone tone;
   final IconData? icon;
+
+  /// A widget in the icon's place (a server's tile).
+  final Widget? iconWidget;
   final List<Widget> actions;
 
   /// Puts [actions] on their own row under the text whatever its length (several buttons).
@@ -336,13 +347,7 @@ class ENotice extends StatelessWidget {
     final (fg, bg) = tone.colors(c);
     final calm = tone == ETone.neutral || tone == ETone.ok || tone == ETone.info;
     final iconColor = tone == ETone.neutral ? c.dim : fg;
-    final glyph = icon ??
-        switch (tone) {
-          ETone.ok => EIcons.okCircle,
-          ETone.warn => EIcons.alert,
-          ETone.risk => EIcons.error,
-          _ => EIcons.info,
-        };
+    final glyph = icon ?? tone.icon;
     final strong = ts.strong;
     final line = MediaQuery.textScalerOf(context).scale(strong.fontSize ?? Fs.md) * (strong.height ?? 1.5);
     return Container(
@@ -354,7 +359,7 @@ class ENotice extends StatelessWidget {
         border: Border.all(color: calm ? c.lineStrong : fg.withValues(alpha: 0.4)),
       ),
       child: NoticeLayout(
-        icon: Icon(glyph, size: Ctl.icon, color: iconColor),
+        icon: iconWidget ?? Icon(glyph, size: Ctl.icon, color: iconColor),
         words: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,7 +624,7 @@ class EAddress extends StatelessWidget {
   /// A small control before the copy icon (Receive's QR button).
   final Widget? extra;
 
-  /// The address's id for the drivers ([TrustId]), on the address and not on Copy.
+  /// The address's stable test id ([TrustId]), on the address and not on Copy.
   final String? semanticsId;
 
   @override
@@ -759,7 +764,7 @@ class ECopyButton extends StatefulWidget {
     this.semanticsId,
   });
 
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   final String text;
@@ -876,7 +881,7 @@ class ESetGroup extends StatelessWidget {
   final List<Widget> rows;
   final Widget? trailing;
 
-  /// Rows the view or an Advanced switch hides here, each an [ESetRow] with [ESetRow.advancedBy]
+  /// Rows an Advanced switch hides here, each an [ESetRow] with [ESetRow.advancedBy]
   /// set. The group shows the one "more options" control (EMoreOptions) for them; revealed, they
   /// follow [rows] in place, marked. [revealKey] keys the reveal state (unique per page group).
   final List<Widget> hidden;
@@ -958,7 +963,7 @@ class ESetRow extends StatelessWidget {
   final String? anchor;
 
   /// Set on a row shown only because the user revealed hidden options: what normally shows it
-  /// ("Deep end view", "Advanced › Send options"). The row gets the quiet advanced marker.
+  /// ("Advanced › Send options"). The row gets the quiet advanced marker.
   final String? advancedBy;
 
   /// Null when the group's title already names the row: the text is then the row's head.
@@ -1077,7 +1082,7 @@ class ESetRow extends StatelessWidget {
   }
 }
 
-/// A small tag with a dashed edge: what normally shows a revealed row ("Deep end view").
+/// A small tag with a dashed edge: what normally shows a revealed row ("Advanced › Logs").
 class EReasonTag extends StatelessWidget {
   const EReasonTag(this.text, {super.key});
 
@@ -1089,7 +1094,7 @@ class EReasonTag extends StatelessWidget {
     return CustomPaint(
       painter: _DashedEdge(c.faint, Rad.xs),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 6.u, vertical: 1.u),
+        padding: EdgeInsets.symmetric(horizontal: Sp.x1p5, vertical: 1.u),
         child: Text(text, style: context.ts.small.copyWith(color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
@@ -1376,108 +1381,108 @@ class _WrapRowData extends ContainerBoxParentData<RenderBox> {}
 
 class _RenderWrapRow extends RenderBox
     with ContainerRenderObjectMixin<RenderBox, _WrapRowData>, RenderBoxContainerDefaultsMixin<RenderBox, _WrapRowData> {
-  _RenderWrapRow(this._gap, this._runGap, this._minWords, this._top);
+      _RenderWrapRow(this._gap, this._runGap, this._minWords, this._top);
 
-  bool _top;
-  set top(bool v) {
-    if (v == _top) return;
-    _top = v;
-    markNeedsLayout();
-  }
+      bool _top;
+      set top(bool v) {
+        if (v == _top) return;
+        _top = v;
+        markNeedsLayout();
+      }
 
-  double _gap;
-  set gap(double v) {
-    if (v == _gap) return;
-    _gap = v;
-    markNeedsLayout();
-  }
+      double _gap;
+      set gap(double v) {
+        if (v == _gap) return;
+        _gap = v;
+        markNeedsLayout();
+      }
 
-  double _runGap;
-  set runGap(double v) {
-    if (v == _runGap) return;
-    _runGap = v;
-    markNeedsLayout();
-  }
+      double _runGap;
+      set runGap(double v) {
+        if (v == _runGap) return;
+        _runGap = v;
+        markNeedsLayout();
+      }
 
-  double _minWords;
-  set minWords(double v) {
-    if (v == _minWords) return;
-    _minWords = v;
-    markNeedsLayout();
-  }
+      double _minWords;
+      set minWords(double v) {
+        if (v == _minWords) return;
+        _minWords = v;
+        markNeedsLayout();
+      }
 
-  RenderBox get _words => firstChild!;
-  RenderBox get _control => lastChild!;
+      RenderBox get _words => firstChild!;
+      RenderBox get _control => lastChild!;
 
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _WrapRowData) child.parentData = _WrapRowData();
-  }
+      @override
+      void setupParentData(RenderBox child) {
+        if (child.parentData is! _WrapRowData) child.parentData = _WrapRowData();
+      }
 
-  bool _fits(double width, double control) => control + _gap + _minWords <= width;
+      bool _fits(double width, double control) => control + _gap + _minWords <= width;
 
-  @override
-  double computeMinIntrinsicWidth(double height) => [_words.getMinIntrinsicWidth(height), _control.getMinIntrinsicWidth(height)].reduce((a, b) => a > b ? a : b);
+      @override
+      double computeMinIntrinsicWidth(double height) => [_words.getMinIntrinsicWidth(height), _control.getMinIntrinsicWidth(height)].reduce((a, b) => a > b ? a : b);
 
-  @override
-  double computeMaxIntrinsicWidth(double height) => _words.getMaxIntrinsicWidth(height) + _gap + _control.getMaxIntrinsicWidth(height);
+      @override
+      double computeMaxIntrinsicWidth(double height) => _words.getMaxIntrinsicWidth(height) + _gap + _control.getMaxIntrinsicWidth(height);
 
-  @override
-  double computeMinIntrinsicHeight(double width) => _height(width, (b, w) => b.getMinIntrinsicHeight(w));
+      @override
+      double computeMinIntrinsicHeight(double width) => _height(width, (b, w) => b.getMinIntrinsicHeight(w));
 
-  @override
-  double computeMaxIntrinsicHeight(double width) => _height(width, (b, w) => b.getMaxIntrinsicHeight(w));
+      @override
+      double computeMaxIntrinsicHeight(double width) => _height(width, (b, w) => b.getMaxIntrinsicHeight(w));
 
-  double _height(double width, double Function(RenderBox, double) h) {
-    final cw = _control.getMaxIntrinsicWidth(double.infinity);
-    if (_fits(width, cw)) {
-      final a = h(_words, width - cw - _gap);
-      final b = h(_control, cw);
-      return a > b ? a : b;
+      double _height(double width, double Function(RenderBox, double) h) {
+        final cw = _control.getMaxIntrinsicWidth(double.infinity);
+        if (_fits(width, cw)) {
+          final a = h(_words, width - cw - _gap);
+          final b = h(_control, cw);
+          return a > b ? a : b;
+        }
+        return h(_words, width) + _runGap + h(_control, width);
+      }
+
+      @override
+      Size computeDryLayout(BoxConstraints constraints) {
+        final width = constraints.maxWidth;
+        final c = _control.getDryLayout(BoxConstraints(maxWidth: width));
+        if (_fits(width, c.width)) {
+          final w = _words.getDryLayout(BoxConstraints.tightFor(width: width - c.width - _gap));
+          return constraints.constrain(Size(width, w.height > c.height ? w.height : c.height));
+        }
+        final w = _words.getDryLayout(BoxConstraints.tightFor(width: width));
+        return constraints.constrain(Size(width, w.height + _runGap + c.height));
+      }
+
+      @override
+      void performLayout() {
+        final width = constraints.maxWidth;
+        _control.layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
+        final c = _control.size;
+        final wd = _words.parentData! as _WrapRowData;
+        final cd = _control.parentData! as _WrapRowData;
+        if (_fits(width, c.width)) {
+          // On one line, both centred on it, as the plain row does.
+          _words.layout(BoxConstraints.tightFor(width: width - c.width - _gap), parentUsesSize: true);
+          final h = _words.size.height > c.height ? _words.size.height : c.height;
+          wd.offset = Offset(0, _top ? 0 : (h - _words.size.height) / 2);
+          cd.offset = Offset(width - c.width, _top ? 0 : (h - c.height) / 2);
+          size = constraints.constrain(Size(width, h));
+        } else {
+          _words.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+          wd.offset = Offset.zero;
+          cd.offset = Offset(0, _words.size.height + _runGap);
+          size = constraints.constrain(Size(width, _words.size.height + _runGap + c.height));
+        }
+      }
+
+      @override
+      void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+      @override
+      bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
     }
-    return h(_words, width) + _runGap + h(_control, width);
-  }
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final width = constraints.maxWidth;
-    final c = _control.getDryLayout(BoxConstraints(maxWidth: width));
-    if (_fits(width, c.width)) {
-      final w = _words.getDryLayout(BoxConstraints.tightFor(width: width - c.width - _gap));
-      return constraints.constrain(Size(width, w.height > c.height ? w.height : c.height));
-    }
-    final w = _words.getDryLayout(BoxConstraints.tightFor(width: width));
-    return constraints.constrain(Size(width, w.height + _runGap + c.height));
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    _control.layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
-    final c = _control.size;
-    final wd = _words.parentData! as _WrapRowData;
-    final cd = _control.parentData! as _WrapRowData;
-    if (_fits(width, c.width)) {
-      // On one line, both centred on it, as the plain row does.
-      _words.layout(BoxConstraints.tightFor(width: width - c.width - _gap), parentUsesSize: true);
-      final h = _words.size.height > c.height ? _words.size.height : c.height;
-      wd.offset = Offset(0, _top ? 0 : (h - _words.size.height) / 2);
-      cd.offset = Offset(width - c.width, _top ? 0 : (h - c.height) / 2);
-      size = constraints.constrain(Size(width, h));
-    } else {
-      _words.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-      wd.offset = Offset.zero;
-      cd.offset = Offset(0, _words.size.height + _runGap);
-      size = constraints.constrain(Size(width, _words.size.height + _runGap + c.height));
-    }
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
-}
 
 /// The info (or help) icon that opens the row's explanation in a popover
 /// (`popover.dart`): a hover shows the text as a tip ([ETip]); a click, Enter or Space opens the
@@ -1564,36 +1569,31 @@ class EInfoHintState extends State<EInfoHint> {
       onClick: false,
       excludeFromSemantics: true,
       child: Semantics(
-      button: true,
-      label: widget.title ?? widget.label ?? context.l10n.deskKitInfoLabel,
-      hint: widget.text,
-      expanded: _open,
-      excludeSemantics: true,
-      onTap: open,
-      child: FocusableActionDetector(
-        focusNode: _node,
-        mouseCursor: SystemMouseCursors.help,
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        shortcuts: const {SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(), SingleActivator(LogicalKeyboardKey.space): ActivateIntent()},
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => open())},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: open,
-            child: FocusRing(
-              focused: Focus.of(context).hasFocus,
-              radius: Rad.xs,
-              child: AnimatedContainer(
-                duration: Dur.fast,
-                width: size,
-                height: size,
-                decoration: BoxDecoration(color: lit ? c.hover : Colors.transparent, borderRadius: BorderRadius.circular(Rad.xs)),
-                child: Icon(widget.glyph, size: Ctl.iconSm, color: lit ? c.text : c.dim),
-              ),
+        button: true,
+        label: widget.title ?? widget.label ?? context.l10n.deskKitInfoLabel,
+        hint: widget.text,
+        expanded: _open,
+        excludeSemantics: true,
+        onTap: open,
+        child: EPressable(
+          focusNode: _node,
+          cursor: SystemMouseCursors.help,
+          onHover: (v) => setState(() => _hover = v),
+          shortcuts: const {SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(), SingleActivator(LogicalKeyboardKey.space): ActivateIntent()},
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          builder: (context, focused) => FocusRing(
+            focused: focused,
+            radius: Rad.xs,
+            child: AnimatedContainer(
+              duration: Dur.fast,
+              width: size,
+              height: size,
+              decoration: BoxDecoration(color: lit ? c.hover : Colors.transparent, borderRadius: BorderRadius.circular(Rad.xs)),
+              child: Icon(widget.glyph, size: Ctl.iconSm, color: lit ? c.text : c.dim),
             ),
           ),
         ),
-      ),
       ),
     );
   }

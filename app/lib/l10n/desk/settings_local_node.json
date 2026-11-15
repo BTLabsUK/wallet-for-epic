@@ -347,7 +347,7 @@
   "@deskSetLnodeSettingsChanged": {
     "description": "Local node panel: notice title when node settings changed while it runs."
   },
-  "deskSetLnodeSettingsChangedText": "They apply at the next restart.",
+  "deskSetLnodeSettingsChangedText": "Changes apply at the next restart.",
   "@deskSetLnodeSettingsChangedText": {
     "description": "Local node panel: notice text when node settings changed."
   },
@@ -605,7 +605,7 @@
       }
     }
   },
-  "deskSetLndMoveDesc": "The node stops while the data moves, then starts again from the new folder. Start fresh there downloads the chain again into it instead.",
+  "deskSetLndMoveDesc": "The node stops while the data moves, then starts again from the new folder.",
   "@deskSetLndMoveDesc": {
     "description": "Change folder dialog: description. \"Start fresh there\" is a button name."
   },
@@ -889,7 +889,7 @@
   "@deskSetLnodePortsTitle": {
     "description": "Title of the dialog that changes the built-in node's ports."
   },
-  "deskSetLnodePortsDesc": "The ports the built-in node listens on.",
+  "deskSetLnodePortsDesc": "The ports the node on this computer listens on. Change a port only if another program already uses it.",
   "@deskSetLnodePortsDesc": {
     "description": "One line under the Node ports dialog title."
   },
@@ -908,5 +908,25 @@
   "deskSetLnodePortsNotSaved": "Ports not saved",
   "@deskSetLnodePortsNotSaved": {
     "description": "Toast title when the node ports could not be saved or the node could not restart; the error follows."
+  },
+  "deskSetLndMoveFrom": "From",
+  "@deskSetLndMoveFrom": {
+    "description": "Move the chain data? dialog: label of the folder the chain data is in now."
+  },
+  "deskSetLndMoveTo": "To",
+  "@deskSetLndMoveTo": {
+    "description": "Move the chain data? dialog: label of the chosen folder."
+  },
+  "deskSetLndMoveFree": "Free there",
+  "@deskSetLndMoveFree": {
+    "description": "Move the chain data? dialog: label of the free space on the chosen folder's drive."
+  },
+  "deskSetLndMoveFreshNote": "Start fresh there downloads the chain again into the new folder instead.",
+  "@deskSetLndMoveFreshNote": {
+    "description": "Move the chain data? dialog: the info line on what the Start fresh there button does."
+  },
+  "deskSetLnodePortsHint": "Save turns on once a port changes.",
+  "@deskSetLnodePortsHint": {
+    "description": "Node ports dialog: the line over the buttons, why Save is off."
   }
 }

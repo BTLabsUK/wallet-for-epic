@@ -768,7 +768,7 @@ void main() {
       expect(tx.direction, TxDirection.sent);
 
       final junk = File('${files.path}${Platform.pathSeparator}junk.txt')..writeAsStringSync('hello');
-      await expectLater(wallet.finalizeFile(junk.path), throwsA(isA<DeskError>().having((e) => e.message, 'message', 'Not a transaction file')));
+      await expectLater(wallet.finalizeFile(junk.path), throwsA(isA<DeskError>().having((e) => e.message, 'message', 'Not a payment file')));
       await expectLater(wallet.receiveFile('${files.path}/missing.tx'), throwsA(isA<DeskError>()));
     });
 
@@ -1468,7 +1468,7 @@ void main() {
       await pump(tester, DeskRoute.activity);
       expect(find.text(_l.settingsSectionTransactions), findsNothing);
       await done(tester);
-      // Change password is Security's; Delete wallet is under Wallet › Remove (26.10.25).
+      // Change password is Security's; Delete wallet is under Wallet › Remove.
       await pump(tester, DeskRoute.settingsSecurity);
       expect(find.text(_l.deskSetAcctChangePassword), findsOneWidget);
       await done(tester);

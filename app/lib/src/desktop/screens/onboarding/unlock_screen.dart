@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
-import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/mock_wallet.dart' show MockDeskWallet;
 import '../../data/remember.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
@@ -33,7 +32,7 @@ class UnlockPick {
   final DeskRoute? then;
 
   /// Chosen in the wallet switch: a wallet remembered on this computer opens as at start,
-  /// without asking (a tester, 26.10.20).
+  /// without asking.
   final bool switched;
 }
 
@@ -71,14 +70,14 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   bool _rememberChosen = false;
 
   /// The stage running now; null while the form shows.
-  String? _stage;
+  _Stage? _stage;
 
   /// The copy step of a first unlock after the update, while it runs; null otherwise.
   StoreMigrationProgress? _copy;
 
   /// The message of a failure before the password step.
   String? _failure;
-  String _failedStage = '';
+  _Stage? _failedStage;
 
   /// The failure is a wallet whose key the secret store no longer holds: its way out is the
   /// recovery phrase (Set a new password), not Try again.
@@ -95,17 +94,17 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         });
         _password.text = 'secret';
       case UnlockShow.progress:
-        _stage = 'wallet';
+        _stage = _Stage.wallet;
       // The first unlock after the update, a large wallet copying its records.
       case UnlockShow.encrypting:
-        _stage = 'encrypt';
+        _stage = _Stage.encrypt;
         _copied = true;
         _copy = const StoreMigrationProgress(done: 4200, total: 10000);
       case UnlockShow.failed:
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() => _failure = context.l10n.deskOnbUnlockPortInUse('${appConfig.httpListenPort}'));
         });
-        _failedStage = 'wallet';
+        _failedStage = _Stage.wallet;
       case UnlockShow.missing:
         _missing = true;
       case UnlockShow.listOpen:
@@ -157,6 +156,13 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       _remember = remembered;
       if (pick.missing) _missing = true;
     });
+    // A wallet just made or restored opens with the password typed a step earlier.
+    final handed = widget.arg is UnlockAdded && pick.id == added ? (widget.arg as UnlockAdded).password?.take() : null;
+    if (handed != null && !pick.missing) {
+      _password.text = handed;
+      await _unlock();
+      return;
+    }
     if (tryRemembered && remembered && !pick.missing) await _unlock(remembered: true);
   }
 
@@ -230,11 +236,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   bool _copied = false;
 
   List<Stage> _stages(AppLocalizations l) => [
-    Stage('check', l.deskOnbUnlockStageCheck),
-    Stage('wallet', l.deskOnbUnlockStageWallet),
+    Stage(_Stage.check.name, l.deskOnbUnlockStageCheck),
+    Stage(_Stage.wallet.name, l.deskOnbUnlockStageWallet),
     // The label carries its own "…": the running stage adds none ([StageList]).
-    if (_copied) Stage('encrypt', l.storeEncrypting.replaceAll('…', '')),
-    Stage('unlock', l.deskOnbUnlockStageUnlock),
+    if (_copied) Stage(_Stage.encrypt.name, l.storeEncrypting.replaceAll('…', '')),
+    Stage(_Stage.unlock.name, l.deskOnbUnlockStageUnlock),
   ];
 
   /// A copy-step event of LEPIC's open: the stage runs while rows are copied, then the open goes
@@ -244,12 +250,12 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     setState(() {
       _copied = true;
       _copy = p.finished ? null : p;
-      _stage = p.finished ? 'unlock' : 'encrypt';
+      _stage = p.finished ? _Stage.unlock : _Stage.encrypt;
     });
   }
 
   /// Shows [stage] running; false when the screen went away.
-  Future<bool> _run(String stage) async {
+  Future<bool> _run(_Stage stage) async {
     setState(() => _stage = stage);
     await Future<void>.delayed(const Duration(milliseconds: 350));
     return mounted;
@@ -282,19 +288,19 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       _failure = null;
       _keyMissing = false;
     });
-    if (!await _run('check')) return;
+    if (!await _run(_Stage.check)) return;
     final mock = ref.read(deskApiProvider) is MockDeskWallet;
-    if (!await _run('wallet')) return;
+    if (!await _run(_Stage.wallet)) return;
     if (mock && !remembered && password == 'fail') {
       setState(() {
         _failure = context.l10n.deskOnbUnlockPortInUse('${appConfig.httpListenPort}');
-        _failedStage = 'wallet';
+        _failedStage = _Stage.wallet;
         _stage = null;
       });
       return;
     }
     setState(() {
-      _stage = 'unlock';
+      _stage = _Stage.unlock;
       _copied = false;
       _copy = null;
     });
@@ -318,7 +324,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       setState(() {
         _failure = deskErrorText(e, context.l10n);
         _keyMissing = e is DeskError && e.keyMissing;
-        _failedStage = 'unlock';
+        _failedStage = _Stage.unlock;
         _stage = null;
       });
       return;
@@ -364,7 +370,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       return ProgressView(
         title: l.deskOnbUnlockFailed,
         stages: _stages(l),
-        failed: _failedStage,
+        failed: _failedStage?.name ?? '',
         failure: _failure,
         onBack: _backToForm,
         onRetry: keyMissing != null ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.resetPassword, ResetPasswordArg(keyMissing.id)) : _unlock,
@@ -375,11 +381,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     if (_stage != null) {
       final copy = _copy;
       // How far the copy is, while it runs (LEPIC counts pages, so no number is shown).
-      final fraction = _stage == 'encrypt' ? copy?.fraction : null;
+      final fraction = _stage == _Stage.encrypt ? copy?.fraction : null;
       return ProgressView(
         title: l.deskOnbUnlockUnlocking(name),
         stages: _stages(l),
-        current: _stage!,
+        current: _stage!.name,
         note: l.deskOnbUnlockNote,
         progress: fraction,
         topAnchored: true,
@@ -397,17 +403,19 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final added = widget.arg is UnlockAdded ? (widget.arg as UnlockAdded).notice ?? context.l10n.deskSetupNewWalletAdded : null;
     // Top-anchored: the tile stays put across the list, a missing folder, a wrong password
     // and the progress that follows; a form taller than the window scrolls.
+    // A short window (800 x 700 and the like) keeps the gaps the canvas draws there.
+    final gap = isShortWindow(context) ? Sp.x3 : Sp.x5;
     return EHeroScreen(
-      footer: const AuthFoot(),
-      topAnchored: true,
+            topAnchored: true,
       child: EAuthCard(
         title: l.deskOnbUnlockTitle,
+        lead: l.deskOnbUnlockLead,
+        enter: _missing ? null : l.deskOnbUnlockButton,
         alternatives: [
           // The wallet's phrase sets a new password.
           if (selected != null && !selected.missing)
             ELink(key: const ValueKey('unlock-forgot'), label: l.deskOnbForgotLink, dim: true, onPressed: () => nav.go(DeskRoute.resetPassword, ResetPasswordArg(selected.id))),
-          // Shallow: one wallet, no Add a wallet.
-          if (ref.watch(deskLevelUiProvider).addWallet) ELink(label: l.deskOnbWelcomeAdd, dim: true, onPressed: () => nav.go(DeskRoute.welcome, 'add')),
+          ELink(label: l.deskOnbWelcomeAdd, dim: true, onPressed: () => nav.go(DeskRoute.welcome, 'add')),
         ],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,7 +425,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 liveRegion: true,
                 child: ENotice(title: added, tone: ETone.ok, icon: EIcons.check),
               ),
-              SizedBox(height: Sp.x5),
+              SizedBox(height: gap),
             ],
             if (wallets != null && wallets.length > 1) ...[
               EField(
@@ -442,7 +450,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                   ],
                 ),
               ),
-              SizedBox(height: Sp.x5),
+              SizedBox(height: gap),
             ] else if (wallets != null && selected != null) ...[
               Row(
                 children: [
@@ -455,7 +463,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                   ],
                 ],
               ),
-              SizedBox(height: Sp.x5),
+              SizedBox(height: gap),
             ] else if (wallets == null)
               Padding(
                 padding: EdgeInsets.only(bottom: Sp.x5),
@@ -506,7 +514,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 ),
               ),
             ],
-            SizedBox(height: Sp.x6),
+            SizedBox(height: isShortWindow(context) ? Sp.x4 : Sp.x6),
             if (_missing)
               // The folder is what is missing: Remove and Try again take Unlock's place (a
               // disabled Unlock beside them only said what could not be done), on its line.
@@ -576,3 +584,6 @@ String walletRowLine(AppLocalizations l, WalletEntry w, {DateTime? now, String? 
       : l.deskSetFrameDaysAgo(d.inDays);
   return l.deskOnbUnlockOpened(when);
 }
+
+/// Unlock's stages in the order they run; a stage's name is its [Stage] key.
+enum _Stage { check, wallet, encrypt, unlock }

@@ -13,6 +13,7 @@ import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
+import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../advanced.dart';
 import '../node_failover_phone.dart';
 import '../phone_tor.dart';
@@ -111,7 +112,7 @@ StatusDot torDot(TorState state) => StatusDot.of(torShownState(state));
   );
 }
 
-/// The test drivers' stable name for a status icon, on Home's strip and in the sheet
+/// The stable test id for a status icon, on Home's strip and in the sheet
 /// (`TrustIds`, lib/src/trust_ids.dart).
 String? _statusId(Key key) => switch (key) {
   nodeStatusKey => TrustIds.statusNode,
@@ -190,11 +191,12 @@ String statusBrief(String detail, {String? host}) {
         : '${node.detail}\n${l.nodeFailoverInsteadOf(serverHost(failover.chosen))}',
     way: nodeTorWay(nodeUrl, torState, mode),
   );
-  final epicbox = epicboxIconFace(context, status.epicbox, config);
+  final epicmail = !mode.restricted && status.epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
+  final epicbox = epicboxIconFace(context, status.epicbox, config, epicmail: epicmail);
   final epicboxTor = underTor(
     context,
     dot: epicbox.dot,
-    label: '${l.netStatusEpicbox}, ${epicbox.word}',
+    label: '${epicmail ? l.relayNameEpicmail : l.netStatusEpicbox}, ${epicbox.word}',
     detail: epicbox.detail,
     way: torWayIn(TorRoute.epicbox, torState, mode),
   );
@@ -328,7 +330,7 @@ class StatusIcons extends ConsumerWidget {
             dot: e.dot,
             label: e.label,
             detail: e.detail,
-            actionHint: l.lvShellOpensDetails,
+            actionHint: l.statusOpensDetails,
             pulse: e.pulse,
             onTap: () => showConnectionsSheet(context),
             onLongPress: () => showConnectionsSheet(context),

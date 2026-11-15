@@ -25,16 +25,20 @@ import '../scan/desk_scan.dart';
 import '../scan/desk_scan_text.dart';
 import '../in_person/in_person_entry.dart' show openDeskInPersonText, openDeskPayInPerson;
 import '../transfer/contact_picker.dart' show contactEpic1Link, showContactPicker;
-import '../transfer/send_screen.dart' show SendArgs;
+import '../../../models.dart' show Epic1Via;
+import '../transfer/send_screen.dart' show SendArgs, SendSummaryPanel;
 import 'epic1_files.dart';
 
-enum _Step { form, review, waiting }
+enum _Step { form, waiting }
 
 class Epic1SendPage extends ConsumerStatefulWidget {
-  const Epic1SendPage({super.key, this.code});
+  const Epic1SendPage({super.key, this.code, this.amount});
 
   /// A link or text Send opens with (a desktop link, [SendArgs.code]).
   final String? code;
+
+  /// The amount Send opens with (an amount typed on Home); a link's own amount stands over it.
+  final String? amount;
 
   @override
   ConsumerState<Epic1SendPage> createState() => _Epic1SendPageState();
@@ -54,12 +58,17 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   bool _hostsOk = false;
   _Step _step = _Step.form;
   bool _busy = false;
+
+  /// The network fee for the amount, as Send estimates it; null until it comes.
+  int? _fee;
+  int _feeAsked = 0;
   Epic1Payment? _pay;
   String? _payError;
 
   @override
   void initState() {
     super.initState();
+    _amount.text = widget.amount ?? '';
     final code = widget.code;
     if (code != null && code.trim().isNotEmpty) {
       // In the field as a paste would put it; what it is not clears it.
@@ -158,7 +167,9 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       case SlateText() || SlateFrames():
         _fail((l) => l.deskE1ModeClassicFile, settings: true);
       default:
-        _fail((l) => l.deskE1ErrNotLink);
+        // No code: a name, so the contacts are searched for it, as the field's line says
+        // ("epic1 link or contact").
+        await _pick(query: t);
     }
   }
 
@@ -193,9 +204,9 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       _info = info;
       // The review shows the server and an unknown one was confirmed: LEPIC pays only with this.
       _hostsOk = true;
-      _amount.clear();
       _amountError = null;
     });
+    unawaited(_estimate());
   }
 
   Future<bool> _askServer(String host) async {
@@ -217,8 +228,8 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     return ok == true;
   }
 
-  Future<void> _pick() async {
-    final c = await showContactPicker(context);
+  Future<void> _pick({String query = ''}) async {
+    final c = await showContactPicker(context, send: true, query: query);
     if (c == null || !mounted) return;
     // No pairing that takes epic1: the contact's epic1 link is paid, as if pasted.
     if (contactEpic1Link(ref, c, watch: false) case final link?) {
@@ -251,13 +262,77 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     return nano;
   }
 
+  /// The amount the summary shows: the link's own, else the typed one; 0 when none is valid.
+  int get _shownNano {
+    final fixed = _info?.amount;
+    if (fixed != null) return fixed.toInt();
+    try {
+      final n = parseEpicIn(context.l10n, _amount.text.trim());
+      return n > 0 ? n : 0;
+    } on Object {
+      return 0;
+    }
+  }
+
+  /// Estimates the fee for the amount shown, as Send does; the last ask wins.
+  Future<void> _estimate() async {
+    final n = _shownNano;
+    final ask = ++_feeAsked;
+    if (n <= 0) {
+      if (_fee != null) setState(() => _fee = null);
+      return;
+    }
+    try {
+      final fee = await ref.read(deskApiProvider).estimateFee(n);
+      if (mounted && ask == _feeAsked) setState(() => _fee = fee);
+    } on Object {
+      if (mounted && ask == _feeAsked) setState(() => _fee = null);
+    }
+  }
+
   void _review() {
     if (_info == null) {
       unawaited(_open(_to.text));
       return;
     }
     if (_info!.amount == null && _nano() == null) return;
-    setState(() => _step = _Step.review);
+    unawaited(_openReview());
+  }
+
+  /// The review over the form, as Send's: what goes where and through which server.
+  Future<void> _openReview() async {
+    final info = _info!;
+    final send = await showEDialog<bool>(
+      context,
+      builder: (ctx) {
+        final l = ctx.l10n;
+        final nano = info.amount?.toInt() ?? parseEpicIn(l, _amount.text);
+        final server = info.hosts.firstOrNull?.label;
+        return EDialog(
+          key: const ValueKey('e1-review-panel'),
+          title: l.deskE1ReviewTitle,
+          icon: EIcons.send,
+          body: EFacts([
+            (l.deskE1To, Text(shortMiddle(info.address), style: ctx.ts.mono(size: Fs.sm))),
+            (l.deskSendAmount, Text(epicTextL(l, nano))),
+            if (_fee case final fee?) ...[(l.deskSendNetworkFee, Text(epicTextL(l, fee))), (l.deskSendTotal, Text(epicTextL(l, nano + fee), style: ctx.ts.strong))],
+            if (server != null) (l.deskE1Server, KeyedSubtree(key: const ValueKey('e1-review-server'), child: Text(server))),
+          ]),
+          actions: [
+            EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: () => Navigator.of(ctx).pop(false)),
+            EButton.primary(
+              key: const ValueKey('e1-send'),
+              semanticsId: TrustIds.e1Send,
+              label: l.deskE1Send,
+              icon: EIcons.send,
+              autofocus: true,
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (send == true && mounted) await _send();
   }
 
   Future<void> _send() async {
@@ -349,7 +424,6 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       _Step.waiting when tx?.state == TxState.cancelled => _result(EIcons.close, l.deskE1Cancelled, 'e1-cancelled'),
       _Step.waiting when tx != null && tx.state != TxState.waitingRecipient => _result(EIcons.check, l.deskE1Sent, 'e1-sent'),
       _Step.waiting => _waiting(pay!),
-      _Step.review => _reviewPanel(),
       _Step.form => _form(),
     };
     return EPage(
@@ -359,119 +433,139 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     );
   }
 
+  /// Send's form with an epic1 link in To: the To card (Pay in person under it), the Amount
+  /// card, and Send's summary beside them with Review; under each other when narrow.
   Widget _form() {
     final l = context.l10n;
     final info = _info;
     final error = _error?.call(l);
     final empty = _to.text.trim().isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TourTarget(
-          id: 'e1-send-form',
-          child: EPanel(
-            key: const ValueKey('e1-send-form'),
-            padding: EdgeInsets.all(Sp.panel),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final st = ref.watch(deskProvider);
+    final n = _shownNano;
+    Widget card(Key? key, List<Widget> children) => EPanel(
+      key: key,
+      padding: EdgeInsets.all(Sp.panel),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    final toCard = TourTarget(
+      id: 'e1-send-form',
+      child: card(const ValueKey('e1-send-form'), [
+        EField(
+          label: l.deskSendTo,
+          error: error,
+          help: error == null && empty ? l.deskE1SendField : null,
+          child: EInput(
+            key: const ValueKey('e1-send-to'),
+            semanticsId: TrustIds.e1SendTo,
+            controller: _to,
+            mono: true,
+            fadeEnd: true,
+            autofocus: true,
+            invalid: error != null,
+            hint: l.deskE1SendFieldHint,
+            semanticLabel: l.deskE1SendFieldSem,
+            onChanged: _changed,
+            onSubmitted: (t) => unawaited(_open(t)),
+            trailingTabStop: true,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                EField(
-                  label: l.deskE1SendField,
-                  error: error,
-                  child: EInput(
-                    key: const ValueKey('e1-send-to'),
-                    semanticsId: TrustIds.e1SendTo,
-                    controller: _to,
-                    mono: true,
-                    fadeEnd: true,
-                    autofocus: true,
-                    invalid: error != null,
-                    hint: l.deskE1SendFieldHint,
-                    semanticLabel: l.deskE1SendFieldSem,
-                    onChanged: _changed,
-                    onSubmitted: (t) => unawaited(_open(t)),
-                    trailingTabStop: true,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_reading)
-                          Padding(padding: EdgeInsets.symmetric(horizontal: Sp.x2), child: ESpinner(size: 16.u))
-                        else if (empty)
-                          EIconButton(key: const ValueKey('e1-paste'), icon: EIcons.paste, label: l.commonPaste, size: EBtnSize.inline, tabStop: false, onPressed: _paste)
-                        else
-                          EIconButton(key: const ValueKey('e1-clear'), icon: EIcons.close, label: l.deskSendClearTo, size: EBtnSize.inline, onPressed: _reset),
-                        if (empty && !_reading) ...[SizedBox(width: Sp.x1), DeskScanButton(key: const ValueKey('e1-scan'), onScan: _scan, size: EBtnSize.inline)],
-                        SizedBox(width: Sp.x1),
-                        EButton(key: const ValueKey('e1-contacts'), label: l.deskSendContacts, icon: EIcons.contacts, size: EBtnSize.inline, onPressed: _pick),
-                      ],
-                    ),
-                  ),
-                ),
-                if (empty && !_reading) const DeskNoCameraLine(),
-                if (_errorSettings) ...[
-                  SizedBox(height: Sp.x2),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: EButton.ghost(
-                      key: const ValueKey('e1-send-settings'),
-                      label: l.deskRecvSettings,
-                      icon: EIcons.settings,
-                      size: EBtnSize.inline,
-                      onPressed: () => jumpToEpic1Switch(ref),
-                    ),
-                  ),
-                ],
-                if (info != null) ...[
-                  SizedBox(height: Sp.x5),
-                  if (info.message case final m? when m.isNotEmpty) ...[
-                    Text('"$m"', key: const ValueKey('e1-link-message'), style: context.ts.body.copyWith(fontStyle: FontStyle.italic)),
-                    SizedBox(height: Sp.x4),
-                  ],
-                  EField(
-                    label: l.deskSendAmount,
-                    error: _amountError,
-                    child: info.amount != null
-                        ? Text(epicTextL(l, info.amount!.toInt()), key: const ValueKey('e1-amount-fixed'), style: context.ts.mono(size: Fs.sm))
-                        : EInput(
-                            key: const ValueKey('e1-amount'),
-                            semanticsId: TrustIds.e1Amount,
-                            controller: _amount,
-                            mono: true,
-                            hint: '0',
-                            invalid: _amountError != null,
-                            semanticLabel: l.deskSendAmountSem,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            onChanged: (_) => setState(() => _amountError = null),
-                            onSubmitted: (_) => _review(),
-                          ),
-                  ),
-                ],
-                SizedBox(height: Sp.x5),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: EButton.primary(
-                    key: const ValueKey('e1-review'),
-                    semanticsId: TrustIds.e1Review,
-                    label: l.deskE1Review,
-                    onPressed: empty || _reading ? null : _review,
-                  ),
-                ),
+                if (_reading)
+                  Padding(padding: EdgeInsets.symmetric(horizontal: Sp.x2), child: ESpinner(size: 16.u))
+                else if (empty)
+                  EIconButton(key: const ValueKey('e1-paste'), icon: EIcons.paste, label: l.commonPaste, size: EBtnSize.inline, tabStop: false, onPressed: _paste)
+                else
+                  EIconButton(key: const ValueKey('e1-clear'), icon: EIcons.close, label: l.deskSendClearTo, size: EBtnSize.inline, onPressed: _reset),
+                if (empty && !_reading) ...[SizedBox(width: Sp.x1), DeskScanButton(key: const ValueKey('e1-scan'), onScan: _scan, size: EBtnSize.inline)],
+                SizedBox(width: Sp.x1),
+                EButton(key: const ValueKey('e1-contacts'), label: l.deskSendContacts, icon: EIcons.contacts, size: EBtnSize.inline, onPressed: _pick),
               ],
             ),
           ),
         ),
-        SizedBox(height: Sp.x4),
+        if (empty && !_reading) const DeskNoCameraLine(),
+        if (_errorSettings) ...[
+          SizedBox(height: Sp.x2),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: EButton.ghost(
+              key: const ValueKey('e1-send-settings'),
+              label: l.deskRecvSettings,
+              icon: EIcons.settings,
+              size: EBtnSize.inline,
+              onPressed: () => jumpToEpic1Switch(ref),
+            ),
+          ),
+        ],
+        if (info?.message case final m? when m.isNotEmpty) ...[
+          SizedBox(height: Sp.x3),
+          Text('"$m"', key: const ValueKey('e1-link-message'), style: context.ts.body.copyWith(fontStyle: FontStyle.italic)),
+        ],
+        SizedBox(height: Sp.x2),
+        // Flush with the field's edge, as Send's Pay with a file.
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: EButton(
-            key: const ValueKey('e1-pay-in-person'),
-            semanticsId: TrustIds.e1PayInPerson,
-            label: l.deskE1PayInPerson,
-            icon: EIcons.phone,
-            onPressed: () => unawaited(openDeskPayInPerson(context)),
+          child: Transform.translate(
+            offset: Offset(-EButton.labelInset(EBtnSize.inline), 0),
+            child: EButton.ghost(
+              key: const ValueKey('e1-pay-in-person'),
+              semanticsId: TrustIds.e1PayInPerson,
+              label: l.deskE1PayInPerson,
+              icon: EIcons.phone,
+              size: EBtnSize.inline,
+              onPressed: () => unawaited(openDeskPayInPerson(context)),
+            ),
           ),
         ),
-      ],
+      ]),
+    );
+    final amountCard = card(null, [
+      EField(
+        label: l.deskSendAmount,
+        error: _amountError,
+        child: info?.amount != null
+            ? Text(epicTextL(l, info!.amount!.toInt()), key: const ValueKey('e1-amount-fixed'), style: context.ts.mono(size: Fs.sm))
+            : EInput(
+                key: const ValueKey('e1-amount'),
+                semanticsId: TrustIds.e1Amount,
+                controller: _amount,
+                mono: true,
+                hint: '0',
+                invalid: _amountError != null,
+                semanticLabel: l.deskSendAmountSem,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) {
+                  setState(() => _amountError = null);
+                  unawaited(_estimate());
+                },
+                onSubmitted: (_) => _review(),
+              ),
+      ),
+    ]);
+    final server = info?.hosts.firstOrNull?.label;
+    final summary = SendSummaryPanel(
+      via: info == null ? null : MethodIcons.epic1Name(l, Epic1Via.link),
+      viaSub: server,
+      to: info == null ? null : shortMiddle(info.address),
+      amount: n,
+      fee: n > 0 ? _fee : null,
+      feeLoading: n > 0 && _fee == null,
+      spendable: st.balance?.spendable,
+      updating: st.status?.syncProgress != null,
+      hint: error != null || _amountError != null ? l.deskSendHintFix : (info == null ? l.deskE1SendFieldHint : l.deskSendNothingLeaves),
+      reviewing: _reading || _busy,
+      onReview: empty || _reading || _busy ? null : _review,
+      reviewLabel: l.deskE1Review,
+      reviewKey: const ValueKey('e1-review'),
+      reviewId: TrustIds.e1Review,
+      lockRows: false,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [toCard, SizedBox(height: Sp.x3), amountCard]);
+        if (box.maxWidth >= Lay.xl) return PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [form, SizedBox(height: Sp.col), summary]);
+      },
     );
   }
 
@@ -487,43 +581,6 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     ),
   );
 
-  Widget _reviewPanel() {
-    final l = context.l10n;
-    final info = _info!;
-    final nano = info.amount?.toInt() ?? parseEpicIn(l, _amount.text);
-    final server = info.hosts.firstOrNull?.label;
-    return EPanel(
-      key: const ValueKey('e1-review-panel'),
-      title: l.deskE1ReviewTitle,
-      padding: EdgeInsets.all(Sp.panel),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _row(l.deskE1To, shortMiddle(info.address), mono: true),
-          _row(l.deskSendAmount, formatEpicL(l, nano)),
-          if (server != null) _row(l.deskE1Server, server, key: const ValueKey('e1-review-server')),
-          SizedBox(height: Sp.x5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: _busy ? null : () => setState(() => _step = _Step.form)),
-              SizedBox(width: Sp.x3),
-              EButton.primary(
-                key: const ValueKey('e1-send'),
-                semanticsId: TrustIds.e1Send,
-                label: l.deskE1Send,
-                icon: EIcons.send,
-                busy: _busy,
-                autofocus: true,
-                onPressed: _busy ? null : () => unawaited(_send()),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _waiting(Epic1Payment p) {
     final l = context.l10n;
     final c = context.dc;
@@ -536,7 +593,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
         children: [
           Row(
             children: [
-              Icon(EIcons.clock, size: 20.u, color: c.info),
+              Icon(EIcons.clock, size: Ctl.icon, color: c.info),
               SizedBox(width: Sp.x3),
               Expanded(child: Text(l.deskE1Waiting, style: context.ts.h3)),
             ],

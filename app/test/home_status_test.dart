@@ -4,8 +4,6 @@ import 'dart:math' as math;
 
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/l10n.dart';
-import 'package:epic_wallet/src/levels/level_providers.dart' show currentLevelProvider;
-import 'package:epic_wallet/src/levels/wallet_level.dart';
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
 import 'package:epic_wallet/src/net/http.dart';
@@ -205,8 +203,6 @@ Future<void> _pump(
         networkModeProvider.overrideWithValue(advanced.networkMode),
         dir.relayDirectoryProvider.overrideWithValue(_Directory()),
         priceSourceProvider.overrideWithValue(_Price()),
-        // Deep end: the footer is on the connections sheet (Shallow has it on the Epicbox sheet).
-        if (checks != null) currentLevelProvider.overrideWithValue(WalletLevel.everything),
         if (checks != null) messageCheckProvider.overrideWith((ref) => messageCheckStream(checks)),
       ],
       child: MaterialApp(
@@ -431,7 +427,7 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), t.risk);
       expect(
         _tip_(tester, epicboxStatusKey),
-        startsWith('Your wallet is not connected to its Epicbox server and keeps trying.'),
+        startsWith('This wallet is not connected to its Epicbox server and keeps trying.'),
       );
     });
 
@@ -573,7 +569,7 @@ void main() {
       await _pump(tester, tor: _torUnpublished);
       expect(_label(tester, directIconKey), 'Link, Not reachable');
       expect(_dot(tester, directIconKey), _tokens(tester).risk);
-      expect(_tip_(tester, directIconKey), startsWith('Your Tor address is not reachable yet.'));
+      expect(_tip_(tester, directIconKey), startsWith('This wallet’s Tor address is not reachable yet.'));
     });
 
     testWidgets('not connected: Tor red, the two blocked and say why', (

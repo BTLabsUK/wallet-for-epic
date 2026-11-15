@@ -22,6 +22,7 @@ class EField extends StatelessWidget {
     super.key,
     required this.label,
     required this.child,
+    this.showLabel = true,
     this.optional = false,
     this.help,
     this.error,
@@ -31,6 +32,10 @@ class EField extends StatelessWidget {
   });
 
   final String label;
+
+  /// False under a heading that names the fields already (a contact's Addresses): the label is
+  /// left to screen readers.
+  final bool showLabel;
   final Widget child;
   final bool optional;
   final String? help;
@@ -55,31 +60,33 @@ class EField extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // The aside goes under the label when both do not fit on one line.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: Sp.x3,
-          runSpacing: Sp.x1,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Epic1Text(label, style: ts.label),
-                if (optional) ...[
-                  SizedBox(width: Sp.x2),
-                  Text(context.l10n.deskKitOptional, style: ts.small.copyWith(color: c.faint)),
+        if (showLabel) ...[
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: Sp.x3,
+            runSpacing: Sp.x1,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Epic1Text(label, style: ts.label),
+                  if (optional) ...[
+                    SizedBox(width: Sp.x2),
+                    Text(context.l10n.deskKitOptional, style: ts.small.copyWith(color: c.faint)),
+                  ],
+                  ?labelTrailing,
                 ],
-                ?labelTrailing,
-              ],
-            ),
-            ?aside,
-          ],
-        ),
-        SizedBox(height: 6.u),
+              ),
+              ?aside,
+            ],
+          ),
+          SizedBox(height: Sp.x1p5),
+        ],
         _EFieldLabel(label: label, child: child),
         if (error != null) ...[
-          SizedBox(height: 6.u),
+          SizedBox(height: Sp.x1p5),
           _line(Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -87,14 +94,14 @@ class EField extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 1),
                 child: Icon(EIcons.error, size: Ctl.iconSm, color: c.risk),
               ),
-              SizedBox(width: 6.u),
+              SizedBox(width: Sp.x1p5),
               Expanded(
                 child: Text(error!, style: ts.small.copyWith(color: c.risk, fontWeight: FontWeight.w500)),
               ),
             ],
           )),
         ] else if (help != null) ...[
-          SizedBox(height: 6.u),
+          SizedBox(height: Sp.x1p5),
           _line(Text(help!, style: ts.small)),
         ] else if (reserveError) ...[
           // One fixed line the error or hint fills, no more.
@@ -121,7 +128,7 @@ class _EFieldLabel extends InheritedWidget {
   bool updateShouldNotify(_EFieldLabel old) => label != old.label;
 }
 
-/// A 44 px text field. [mono] for addresses, hosts and amounts. [trailing] holds unit text or
+/// A text field, [Ctl.md] tall. [mono] for addresses, hosts and amounts. [trailing] holds unit text or
 /// small icon buttons inside the right edge.
 class EInput extends StatefulWidget {
   const EInput({
@@ -180,7 +187,7 @@ class EInput extends StatefulWidget {
 
   /// The name a screen reader reads; by default the label of the [EField] around it, else [hint].
   final String? semanticLabel;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   /// The soft keyboard's action; in an [EForm] "next", or "done" in its last field.
@@ -260,90 +267,100 @@ class _EInputState extends State<EInput> {
               )
             : const BoxDecoration(),
         child: AnimatedContainer(
-        duration: Dur.fast,
-        height: sm ? Ctl.sm : null,
-        constraints: sm ? null : BoxConstraints(minHeight: multi ? 80.u : Ctl.md),
-        decoration: line
-            // The line look: no fill, no box; the hairline under the text takes the
-            // field's states (dim on hover, the accent with focus).
-            ? BoxDecoration(border: Border(bottom: BorderSide(color: border, width: focused ? 1.5 : 1)))
-            : BoxDecoration(
-                color: c.s2,
-                borderRadius: BorderRadius.circular(Rad.sm),
-                border: Border.all(color: border),
-                boxShadow: focused
-                    ? [
-                        BoxShadow(color: widget.invalid ? c.riskSoft : c.accentSoft, spreadRadius: 3.u),
-                      ]
-                    : null,
-              ),
-        child: Opacity(
-          opacity: widget.enabled ? 1 : 0.5,
-          child: Row(
-            crossAxisAlignment: multi ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-            children: [
-              if (widget.leading != null)
-                Padding(
-                  padding: EdgeInsets.only(left: line ? Sp.x1 : Sp.x3),
-                  child: Icon(widget.leading, size: line ? Ctl.iconSm + 2.u : Ctl.icon, color: line && focused ? c.dim : c.faint),
+          duration: Dur.fast,
+          height: sm ? Ctl.sm : null,
+          constraints: sm ? null : BoxConstraints(minHeight: multi ? 80.u : Ctl.md),
+          decoration: line
+              // The line look: no fill, no box; the hairline under the text takes the
+              // field's states (dim on hover, the accent with focus).
+              ? BoxDecoration(border: Border(bottom: BorderSide(color: border, width: focused ? 1.5 : 1)))
+              : BoxDecoration(
+                  color: c.s2,
+                  borderRadius: BorderRadius.circular(Rad.sm),
+                  border: Border.all(color: border),
+                  boxShadow: focused
+                      ? [
+                          BoxShadow(color: widget.invalid ? c.riskSoft : c.accentSoft, spreadRadius: 3.u),
+                        ]
+                      : null,
                 ),
-              Expanded(
-                child: _FadeEnd(
-                  on: widget.fadeEnd && !multi && widget.trailing != null,
-                  child: TrustId(widget.semanticsId, child: Semantics(
-                  label: widget.semanticLabel ?? _EFieldLabel.of(context) ?? widget.hint,
-                  child: TextField(
-                    controller: widget.controller,
-                    // A mouse caret and selection, never the phone's teardrop handles.
-                    selectionControls: desktopTextSelectionControls,
-                    focusNode: _focus,
-                    enabled: widget.enabled,
-                    obscureText: widget.obscure,
-                    autofocus: widget.autofocus,
-                    maxLines: widget.obscure ? 1 : widget.maxLines,
-                    minLines: multi ? 3 : 1,
-                    keyboardType: widget.keyboardType,
-                    inputFormatters: widget.inputFormatters,
-                    onChanged: widget.onChanged,
-                    onSubmitted: _submitted,
-                    // Enter keeps the focus in the field (a wrong password can be retyped);
-                    // the form moves it when there is a next field.
-                    onEditingComplete: widget.onSubmitted != null || _form != null ? () {} : null,
-                    textInputAction: widget.textInputAction ?? (_form == null || _multi ? null : TextInputAction.next),
-                    style: style,
-                    cursorColor: c.accent,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: widget.hint,
-                      hintStyle: ts.body.copyWith(color: c.faint),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: line ? Sp.x2 : Sp.x3,
-                        vertical: multi ? Sp.x3 : (sm ? 0 : 12),
-                      ),
+          child: Opacity(
+            opacity: widget.enabled ? 1 : 0.5,
+            child: Row(
+              crossAxisAlignment: multi ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                if (widget.leading != null)
+                  Padding(
+                    padding: EdgeInsets.only(left: line ? Sp.x1 : Sp.x3),
+                    child: Icon(widget.leading, size: line ? Ctl.iconSm + 2.u : Ctl.icon, color: line && focused ? c.dim : c.faint),
+                  ),
+                Expanded(
+                  child: _FadeEnd(
+                    on: widget.fadeEnd && !multi && widget.trailing != null,
+                    child: TrustId(widget.semanticsId, child: fieldNameSemantics(
+                      widget.semanticLabel ?? _EFieldLabel.of(context) ?? widget.hint,
+                      TextField(
+                        controller: widget.controller,
+                        // A mouse caret and selection, never the phone's teardrop handles.
+                        selectionControls: desktopTextSelectionControls,
+                        focusNode: _focus,
+                        enabled: widget.enabled,
+                        obscureText: widget.obscure,
+                        autofocus: widget.autofocus,
+                        maxLines: widget.obscure ? 1 : widget.maxLines,
+                        minLines: multi ? 3 : 1,
+                        keyboardType: widget.keyboardType,
+                        inputFormatters: widget.inputFormatters,
+                        onChanged: widget.onChanged,
+                        onSubmitted: _submitted,
+                        // Enter keeps the focus in the field (a wrong password can be retyped);
+                        // the form moves it when there is a next field.
+                        onEditingComplete: widget.onSubmitted != null || _form != null ? () {} : null,
+                        textInputAction: widget.textInputAction ?? (_form == null || _multi ? null : TextInputAction.next),
+                        style: style,
+                        cursorColor: c.accent,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: widget.hint,
+                          hintStyle: ts.body.copyWith(color: c.faint),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: line ? Sp.x2 : Sp.x3,
+                            vertical: multi ? Sp.x3 : (sm ? 0 : 12),
+                          ),
+                        ),
+                    )),
                     ),
-                  )),
                   ),
                 ),
-              ),
-              if (widget.trailing != null)
-                Padding(
-                  padding: EdgeInsets.only(right: Sp.x1),
-                  // Icons inside a field (eye, clear, paste) are never Tab stops.
-                  child: ExcludeFocusTraversal(excluding: !widget.trailingTabStop, child: widget.trailing!),
-                ),
-            ],
+                if (widget.trailing != null)
+                  Padding(
+                    padding: EdgeInsets.only(right: Sp.x1),
+                    // Icons inside a field (eye, clear, paste) are never Tab stops.
+                    child: ExcludeFocusTraversal(excluding: !widget.trailingTabStop, child: widget.trailing!),
+                  ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 }
 
+/// Gives a text field its accessible name. Windows and Linux take the label of a wrapping
+/// Semantics for the field itself. On macOS the focused field is a native NSTextField that never
+/// receives the node's label, so the name goes on a group around the field instead.
+Widget fieldNameSemantics(String? label, Widget field) {
+  if (defaultTargetPlatform == TargetPlatform.macOS) {
+    return Semantics(container: true, explicitChildNodes: true, label: label, child: field);
+  }
+  return Semantics(label: label, child: field);
+}
+
 /// The one search field of the desktop: a search glyph, the words on a hairline (no box), a
 /// clear button once there is text. [Ctl.sm] tall, so it sits on one centre line with the tabs
-/// and buttons of its row; [width] wide (260 u), or its parent's width when null.
+/// and buttons of its row; [width] wide, or its parent's width when null.
 /// [label] names it to a screen reader; [clearLabel] the clear button. Clearing empties
 /// [controller] and reports it through [onChanged] (or [onClear] when given).
 class ESearch extends StatefulWidget {
@@ -379,7 +396,7 @@ class ESearch extends StatefulWidget {
   final double? width;
   final Key? clearKey;
 
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   static double get standardWidth => 260.u;
@@ -466,7 +483,7 @@ class EPasswordInput extends StatefulWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final String? semanticLabel;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
   final TextInputAction? textInputAction;
   /// A field for the wallet's own password. The web demo draws none of these (a node secret
@@ -534,7 +551,7 @@ class ESwitch extends StatelessWidget {
 
   /// Read by screen readers only, for a switch whose row already shows its title.
   final String? semanticLabel;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   @override
@@ -567,28 +584,23 @@ class ESwitch extends StatelessWidget {
     return TrustId(semanticsId, child: Semantics(
       toggled: value,
       label: label ?? semanticLabel,
-      child: FocusableActionDetector(
+      child: EPressable(
         enabled: enabled,
-        mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onChanged?.call(!value))},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            // The whole row takes the click, the gap between the track and the label too.
-            behavior: HitTestBehavior.opaque,
-            onTap: enabled ? () => onChanged!(!value) : null,
-            child: Opacity(
-              opacity: enabled ? 1 : 0.4,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FocusRing(focused: Focus.of(context).hasFocus, radius: 12.u, child: track),
-                  if (label != null) ...[
-                    SizedBox(width: Sp.x3),
-                    Text(label!, style: context.ts.body),
-                  ],
-                ],
-              ),
-            ),
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
+        // The whole row takes the click, the gap between the track and the label too.
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => onChanged!(!value) : null,
+        builder: (context, focused) => Opacity(
+          opacity: enabled ? 1 : 0.4,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FocusRing(focused: focused, radius: 12.u, child: track),
+              if (label != null) ...[
+                SizedBox(width: Sp.x3),
+                Text(label!, style: context.ts.body),
+              ],
+            ],
           ),
         ),
       ),
@@ -611,12 +623,12 @@ class ESegment<T> {
 
   /// After the label: an "Off" badge on a choice that is not available now.
   final Widget? badge;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 }
 
 /// Segmented control: the selected segment is raised, neutral (never gold), with a hairline.
-/// [size] `sm` is 36 u tall (a row's control), `md` 44 u (the Send method selector);
+/// [size] `sm` is [Ctl.sm] tall (a row's control), `md` [Ctl.md] (the Send method selector);
 /// [stretch] gives every segment an equal share of the width.
 class ESegmented<T> extends StatelessWidget {
   const ESegmented({
@@ -712,17 +724,17 @@ class ESegmented<T> extends StatelessWidget {
               children: [for (final s in segs) _Seg(seg: s, selected: s.value == value, md: md, stretch: false, onTap: s.enabled ? () => onChanged(s.value) : null)],
             )
           : Row(
-        mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          for (final s in segs) ...[
-            if (s != segs.first) const SizedBox(width: 2),
-            if (stretch)
-              Expanded(child: _Seg(seg: s, selected: s.value == value, md: md, stretch: true, onTap: s.enabled ? () => onChanged(s.value) : null))
-            else
-              _Seg(seg: s, selected: s.value == value, md: md, stretch: false, onTap: s.enabled ? () => onChanged(s.value) : null),
-          ],
-        ],
-      ),
+            mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              for (final s in segs) ...[
+                if (s != segs.first) const SizedBox(width: 2),
+                if (stretch)
+                  Expanded(child: _Seg(seg: s, selected: s.value == value, md: md, stretch: true, onTap: s.enabled ? () => onChanged(s.value) : null))
+                else
+                  _Seg(seg: s, selected: s.value == value, md: md, stretch: false, onTap: s.enabled ? () => onChanged(s.value) : null),
+              ],
+            ],
+          ),
     );
     if (!shrink) return control(segments, stretch);
     return LayoutBuilder(
@@ -778,54 +790,49 @@ class _SegState<T> extends State<_Seg<T>> {
       button: true,
       selected: sel,
       enabled: !off,
-      child: FocusableActionDetector(
+      child: EPressable(
         enabled: !off,
-        mouseCursor: off ? SystemMouseCursors.basic : SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hover = v && !off),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call())},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            onTap: widget.onTap,
-            child: FocusRing(
-              focused: Focus.of(context).hasFocus,
-              radius: 6.u,
-              child: AnimatedContainer(
-                duration: widget.md ? Dur.base : Dur.fast,
-                // The whole control (3 u padding and 1 px border each side) is Ctl.md or Ctl.sm tall.
-                height: (widget.md ? Ctl.md : Ctl.sm) - 2 * 3.u - 2,
-                padding: EdgeInsets.symmetric(horizontal: Sp.x3),
-                decoration: BoxDecoration(
-                  color: sel ? c.s4 : (_hover ? c.hover : Colors.transparent),
-                  borderRadius: BorderRadius.circular(6.u),
-                ),
-                // The hairline is drawn over the segment, so choosing one never shifts the row.
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6.u),
-                  border: Border.all(color: sel ? c.lineStrong : Colors.transparent),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (widget.seg.icon != null) ...[
-                      Icon(widget.seg.icon, size: Ctl.iconSm, color: fg),
-                      SizedBox(width: 6.u),
-                    ],
-                    if (widget.stretch)
-                      Flexible(child: NoSelect(child: Text(widget.seg.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: label)))
-                    else
-                      NoSelect(child: Text(widget.seg.label, style: label)),
-                    if (widget.seg.count != null) ...[
-                      SizedBox(width: 6.u),
-                      Text('${widget.seg.count}', style: context.ts.mono(size: 11, color: c.faint)),
-                    ],
-                    if (widget.seg.badge case final badge?) ...[
-                      SizedBox(width: 6.u),
-                      badge,
-                    ],
-                  ],
-                ),
-              ),
+        cursor: off ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onHover: (v) => setState(() => _hover = v && !off),
+        onTap: widget.onTap,
+        builder: (context, focused) => FocusRing(
+          focused: focused,
+          radius: 6.u,
+          child: AnimatedContainer(
+            duration: widget.md ? Dur.base : Dur.fast,
+            // The whole control (3 u padding and 1 px border each side) is Ctl.md or Ctl.sm tall.
+            height: (widget.md ? Ctl.md : Ctl.sm) - 2 * 3.u - 2,
+            padding: EdgeInsets.symmetric(horizontal: Sp.x3),
+            decoration: BoxDecoration(
+              color: sel ? c.s4 : (_hover ? c.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(6.u),
+            ),
+            // The hairline is drawn over the segment, so choosing one never shifts the row.
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6.u),
+              border: Border.all(color: sel ? c.lineStrong : Colors.transparent),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.seg.icon != null) ...[
+                  Icon(widget.seg.icon, size: Ctl.iconSm, color: fg),
+                  SizedBox(width: Sp.x1p5),
+                ],
+                if (widget.stretch)
+                  Flexible(child: NoSelect(child: Text(widget.seg.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: label)))
+                else
+                  NoSelect(child: Text(widget.seg.label, style: label)),
+                if (widget.seg.count != null) ...[
+                  SizedBox(width: Sp.x1p5),
+                  Text('${widget.seg.count}', style: context.ts.mono(size: 11, color: c.faint)),
+                ],
+                if (widget.seg.badge case final badge?) ...[
+                  SizedBox(width: Sp.x1p5),
+                  badge,
+                ],
+              ],
             ),
           ),
         ),
@@ -861,7 +868,7 @@ class EChoiceCard extends StatefulWidget {
   /// whether a title wraps or not.
   final int? titleLines;
 
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   @override
@@ -880,55 +887,49 @@ class _EChoiceCardState extends State<EChoiceCard> {
       inMutuallyExclusiveGroup: true,
       checked: sel,
       button: true,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            onTap: widget.onTap,
-            child: FocusRing(
-              focused: Focus.of(context).hasFocus,
-              child: AnimatedContainer(
-                duration: Dur.fast,
-                padding: EdgeInsets.all(Sp.x4),
-                decoration: BoxDecoration(
-                  color: sel ? c.s3 : c.s1,
-                  borderRadius: BorderRadius.circular(Rad.sm),
-                  border: Border.all(color: sel ? c.text.withValues(alpha: 0.4) : (_hover ? c.dim : c.lineStrong)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (widget.icon != null) ...[
-                      Icon(widget.icon, size: Ctl.icon, color: sel ? c.text : c.faint),
-                      SizedBox(width: Sp.x3),
+      child: EPressable(
+        onHover: (v) => setState(() => _hover = v),
+        onTap: widget.onTap,
+        builder: (context, focused) => FocusRing(
+          focused: focused,
+          child: AnimatedContainer(
+            duration: Dur.fast,
+            padding: EdgeInsets.all(Sp.x4),
+            decoration: BoxDecoration(
+              color: sel ? c.s3 : c.s1,
+              borderRadius: BorderRadius.circular(Rad.sm),
+              border: Border.all(color: sel ? c.text.withValues(alpha: 0.4) : (_hover ? c.dim : c.lineStrong)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: Ctl.icon, color: sel ? c.text : c.faint),
+                  SizedBox(width: Sp.x3),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.titleLines case final n?)
+                        SizedBox(height: n * (ts.strong.fontSize ?? Fs.md) * (ts.strong.height ?? 1.4), child: Text(widget.title, style: ts.strong, maxLines: n, overflow: TextOverflow.ellipsis))
+                      else
+                        Text(widget.title, style: ts.strong),
+                      if (widget.description != null) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(widget.description!, style: ts.small),
+                      ],
+                      if (widget.tag != null) ...[SizedBox(height: Sp.x2), widget.tag!],
                     ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (widget.titleLines case final n?)
-                            SizedBox(height: n * (ts.strong.fontSize ?? Fs.md) * (ts.strong.height ?? 1.4), child: Text(widget.title, style: ts.strong, maxLines: n, overflow: TextOverflow.ellipsis))
-                          else
-                            Text(widget.title, style: ts.strong),
-                          if (widget.description != null) ...[
-                            SizedBox(height: Sp.x1),
-                            Text(widget.description!, style: ts.small),
-                          ],
-                          if (widget.tag != null) ...[SizedBox(height: Sp.x2), widget.tag!],
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: Sp.x3),
-                    AnimatedOpacity(
-                      opacity: sel ? 1 : 0,
-                      duration: Dur.fast,
-                      child: Icon(EIcons.check, size: Ctl.iconSm, color: c.text),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                SizedBox(width: Sp.x3),
+                AnimatedOpacity(
+                  opacity: sel ? 1 : 0,
+                  duration: Dur.fast,
+                  child: Icon(EIcons.check, size: Ctl.iconSm, color: c.text),
+                ),
+              ],
             ),
           ),
         ),
@@ -937,14 +938,14 @@ class _EChoiceCardState extends State<EChoiceCard> {
   }
 }
 
-/// A checkbox with a label, 20 px box.
+/// A checkbox with a label.
 class ECheckbox extends StatelessWidget {
   const ECheckbox({super.key, required this.value, required this.onChanged, required this.label, this.semanticsId});
 
   final bool value;
   final ValueChanged<bool> onChanged;
   final String label;
-  /// The test drivers' stable name for this control (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
   @override
@@ -953,39 +954,36 @@ class ECheckbox extends StatelessWidget {
     return TrustId(semanticsId, child: Semantics(
       checked: value,
       label: label,
+      // The press of a screen reader (macOS AX press, UIA invoke): the row's own gesture is
+      // excluded with the rest of its tree, so the action is stated here.
+      onTap: () => onChanged(!value),
       excludeSemantics: true,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onChanged(!value))},
-        child: Builder(
-          builder: (context) => GestureDetector(
-            // The whole row takes the click, the gap between the box and the label too.
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(!value),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FocusRing(
-                  focused: Focus.of(context).hasFocus,
-                  radius: Rad.xs,
-                  child: Container(
-                    width: 20.u,
-                    height: 20.u,
-                    margin: const EdgeInsets.only(top: 1),
-                    decoration: BoxDecoration(
-                      color: value ? c.accent : c.s2,
-                      borderRadius: BorderRadius.circular(Rad.xs),
-                      border: Border.all(color: value ? c.accent : c.lineField),
-                    ),
-                    child: value ? Icon(EIcons.check, size: 16.u, color: c.accentInk) : null,
-                  ),
+      child: EPressable(
+        // The whole row takes the click, the gap between the box and the label too.
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!value),
+        builder: (context, focused) => Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FocusRing(
+              focused: focused,
+              radius: Rad.xs,
+              child: Container(
+                width: 20.u,
+                height: 20.u,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  color: value ? c.accent : c.s2,
+                  borderRadius: BorderRadius.circular(Rad.xs),
+                  border: Border.all(color: value ? c.accent : c.lineField),
                 ),
-                SizedBox(width: Sp.x3),
-                Flexible(child: Text(label, style: context.ts.body)),
-              ],
+                child: value ? Icon(EIcons.check, size: Ctl.iconSm, color: c.accentInk) : null,
+              ),
             ),
-          ),
+            SizedBox(width: Sp.x3),
+            Flexible(child: Text(label, style: context.ts.body)),
+          ],
         ),
       ),
     ));

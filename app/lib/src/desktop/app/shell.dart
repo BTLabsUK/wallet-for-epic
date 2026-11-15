@@ -14,7 +14,6 @@ import '../../pairing_text.dart' show InviteSource;
 import '../../settings.dart' show clockProvider;
 import '../../settings_file/host_settings.dart' show appConfig;
 import '../../stale_open.dart';
-import '../../trust_ids.dart';
 import '../desk_l10n.dart';
 import '../data/desk_update.dart' show deskAppVersion, deskUpdateAutoProvider, deskUpdateProvider;
 import '../../ui/notices.dart' show NoticeLevel;
@@ -41,28 +40,27 @@ import '../../ui/pairing/invite_links.dart';
 import '../../pairing_providers.dart' show requestFromContact;
 import '../../models.dart' show PairingEvent, epicboxKey;
 import '../data/desk_errors.dart' show deskErrorText;
-import '../../levels/wallet_level.dart' show WalletLevel;
-import '../data/desk_levels.dart';
 import '../data/node_fit_facts.dart' show NodeFitFacts, nodeFitFactsProvider;
 import '../screens/settings/history_conflicts.dart' show showHistoryConflicts;
 import '../screens/settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
 import '../screens/settings/settings_frame.dart' show SettingsColumn, settingsTakeover;
-import '../screens/settings/search/search_slot.dart' show SettingsSearchKeys, openSettingsSearch, settingsQueryProvider;
+import '../screens/wallet/home_field.dart' show openHomeField;
+import '../screens/settings/search/search_slot.dart' show SettingsSearchKeys, settingsQueryProvider;
 import '../screens/settings/search/settings_sections.dart' show settingsFallback, setViewProvider;
 import '../widgets/kit.dart';
 import 'desk_app.dart' show deskNavigatorKey;
 import 'desk_failover.dart';
-import 'rail.dart';
+import 'service_rows.dart';
 import 'screens.dart';
 import 'close_guard.dart';
 import 'last_session_offer.dart';
-import 'now_slot.dart';
 import 'update_strip.dart' show DeskUpdateStrip;
 import 'old_app_offer.dart';
+import 'status_bar.dart' show DeskStatusBar;
 import 'title_bar.dart' show showDeskShortcuts;
 import 'tour.dart';
 
-export 'rail.dart' show ServiceRows;
+export 'service_rows.dart' show ServiceRows;
 
 /// The app version About, the title bar's tooltip and the support report show, with the
 /// build's commit.
@@ -86,10 +84,10 @@ String deskPageTitle(AppLocalizations l, DeskRoute r) {
   return page.isEmpty ? appName : '$page · $appName';
 }
 
-/// The frame of every in-app page. Three layouts by width:
-///  - desktop (≥ 1000): the 224 px sidebar with labels, statuses and the account;
-///  - narrow (600–1000): a 72 px icon rail;
-///  - phone (< 600): a top bar with the statuses and a bottom bar with the five places.
+/// The frame of every in-app page. The tabs are in the title bar (title_bar.dart), so the page
+/// has the window's width, with the status bar at its foot; a Settings page gets the Settings
+/// column beside it ([settingsTakeover]). Below [Bp.phone] the frame is a top bar with the
+/// statuses and a bottom bar with the places.
 /// Ctrl+L locks, Ctrl+Q quits (⌘ on macOS). The tour opens over it.
 class DeskShell extends ConsumerStatefulWidget {
   const DeskShell({super.key, required this.at});
@@ -306,6 +304,12 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     return true;
   }
 
+  /// A widget outside Settings has the focus (an open menu in the title bar): Esc is its own.
+  bool _focusElsewhere() {
+    final f = FocusManager.instance.primaryFocus;
+    return f != null && f is! FocusScopeNode;
+  }
+
   /// Ctrl+L / ⌘L locks, Ctrl+Q / ⌘Q quits, wherever the focus is (6.1.6 app menu). Esc in
   /// Settings when nothing in it has the focus (the focus tree would not see the key).
   bool _onKey(KeyEvent e) {
@@ -313,7 +317,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     if (_onQuestion(e)) return true;
     if (e.logicalKey == LogicalKeyboardKey.escape) {
       final inside = _settingsFocus.hasFocus;
-      return !inside && _onSettingsEsc(e);
+      return !inside && !_focusElsewhere() && deskOpenMenus.value == 0 && _onSettingsEsc(e);
     }
     final hw = HardwareKeyboard.instance;
     if (!(hw.isControlPressed || hw.isMetaPressed) || hw.isShiftPressed || hw.isAltPressed) return false;
@@ -325,10 +329,10 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       unawaited(deskClose(ref));
       return true;
     }
-    // Ctrl+K from a wallet page: Settings with its search focused (inside Settings the
-    // search's own keys take it).
+    // Ctrl+K from a wallet page: Home's field, focused (a name, an amount, an address or a
+    // code). Inside Settings the search's own keys take it.
     if (e.logicalKey == LogicalKeyboardKey.keyK && ref.read(deskNavProvider).route.section != DeskSection.settings && !_navHeld(ref)) {
-      openSettingsSearch(ref);
+      openHomeField(ref);
       return true;
     }
     return false;
@@ -416,8 +420,49 @@ class _DeskShellState extends ConsumerState<DeskShell> {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final at = widget.at;
-    final width = MediaQuery.sizeOf(context).width;
+    _listen(context);
+    final shown = _shownAt(context, widget.at);
+    // A link opened over Send starts a new Send (its SendArgs is the key), as from any other page.
+    // Otherwise the key stays a ValueKey<DeskRoute>: ValueKey equality compares the type too.
+    final linked = shown.route == DeskRoute.send && shown.arg is SendArgs && (shown.arg as SendArgs).code != null;
+    final page = KeyedSubtree(key: linked ? ValueKey<SendArgs>(shown.arg! as SendArgs) : ValueKey<DeskRoute>(shown.route), child: deskScreen(shown));
+    // The page's text is selectable and copyable (selectable.dart); the bars are not.
+    // The light backdrop sits under the page and stays put while the page scrolls.
+    // The update strip (update_strip.dart) sits above the page in every frame and pushes it down.
+    final main = Material(
+      color: c.bg,
+      child: DeskBackdrop(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [const DeskUpdateStrip(), Expanded(child: DeskSelectable(child: page))],
+        ),
+      ),
+    );
+    final tour = ref.watch(deskTourProvider.select((t) => t.open));
+    final tourStart = ref.watch(deskTourProvider.select((t) => t.start));
+    final frame = _frame(context, shown, main);
+    // Invites a browser opened (pairing, device link) go to their feature's confirm dialog.
+    return InviteLinkGate(
+      onUnreadable: (context) => showEToast(context, context.l10n.inviteLinkUnreadable, tone: ETone.warn),
+      onNoHandler: (context, kind) => showEToast(context, inviteNoHandlerText(context.l10n, kind), tone: ETone.info),
+      child: Title(
+        title: deskPageTitle(context.l10n, shown.route),
+        color: c.accent,
+        child: Stack(
+          children: [
+            Positioned.fill(child: ExcludeFocus(excluding: tour, child: frame)),
+            if (tour) Positioned.fill(child: DeskTourOverlay(key: ValueKey(tourStart), startAt: tourStart)),
+            // The clickable prototype (web build on the mock): plays the other side of invoices.
+            if (kIsWeb && !tour) const ProtoButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What the shell listens to while it shows: links, invoice and pairing news, digests, the
+  /// device service, failover, contacts' keys and the old wallet's history.
+  void _listen(BuildContext context) {
     ref.listen(incomingLinkProvider, (_, link) {
       if (link != null) _openLink();
     });
@@ -478,7 +523,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     // Linked devices: the service lives while the shell is up (it reads the channel every 5 s,
     // minimized too).
     ref.watch(deskDeviceServiceProvider);
-    // Node failover keeps the wallet on a node that answers while the shell shows; the rail
+    // Node failover keeps the wallet on a node that answers while the shell shows; the status bar
     // names the node in use, nothing else is said.
     ref.listen(deskFailoverWatchProvider, (_, _) {});
     // A contact whose keys came back docks the notice on its page, whenever that opens.
@@ -488,55 +533,45 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     ref.listen(deskProvider.select((s) => s.oldHistory), (_, next) {
       if (next.isNotEmpty && mounted) unawaited(_askOldHistory(next));
     });
-    // A place of a part switched off (Pairing, Invoices) or one the level hides reads as
-    // Overview, or as the Settings landing for a Settings page.
-    // A Settings page the view hides falls back to the first entry of its group, with a toast
-    // that says what shows it (review 14).
-    final DeskLocation shown;
+  }
+
+  /// The place to show for [at].
+  DeskLocation _shownAt(BuildContext context, DeskLocation at) {
+    // A place of a part switched off (Outputs, Pairing, Invoices) reads as Home, or as the
+    // Settings landing for a Settings page. A Settings page a switch hides falls back to the
+    // first entry of its group, with a toast that says what shows it (review 14).
     if (deskRouteShown(ref, at.route)) {
-      shown = at;
+      return at;
     } else if (at.route.section == DeskSection.settings) {
       final back = settingsFallback(context.l10n, ref.watch(setViewProvider), at.route);
-      shown = DeskLocation(deskRouteShown(ref, back.route) ? back.route : deskSettingsHome(ref));
+      final shown = DeskLocation(deskRouteShown(ref, back.route) ? back.route : deskSettingsHome(ref));
       if (back.notice != null && _fellBack != at) {
         _fellBack = at;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) showEToast(context, back.notice!, tone: ETone.info);
         });
       }
+      return shown;
     } else {
-      shown = const DeskLocation(DeskRoute.overview);
+      return const DeskLocation(DeskRoute.overview);
     }
-    // A link opened over Send starts a new Send (its SendArgs is the key), as from any other page.
-    // Otherwise the key stays a ValueKey<DeskRoute>: ValueKey equality compares the type too.
-    final linked = shown.route == DeskRoute.send && shown.arg is SendArgs && (shown.arg as SendArgs).code != null;
-    final page = KeyedSubtree(key: linked ? ValueKey<SendArgs>(shown.arg! as SendArgs) : ValueKey<DeskRoute>(shown.route), child: deskScreen(shown));
-    // The page's text is selectable and copyable (selectable.dart); the sidebar is not.
-    // The light backdrop sits under the page and stays put while the page scrolls.
-    // The update strip (update_strip.dart) sits above the page in every frame and pushes it down.
-    final main = Material(
-      color: c.bg,
-      child: DeskBackdrop(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [const DeskUpdateStrip(), Expanded(child: DeskSelectable(child: page))],
-        ),
-      ),
-    );
-    final tour = ref.watch(deskTourProvider.select((t) => t.open));
-    final tourStart = ref.watch(deskTourProvider.select((t) => t.start));
-    final Widget frame;
+  }
+
+  /// The window around [main]: the phone frame, Settings with its own column, or the wallet's.
+  Widget _frame(BuildContext context, DeskLocation shown, Widget main) {
+    final c = context.dc;
+    final width = MediaQuery.sizeOf(context).width;
     if (width < Bp.phone) {
-      frame = Scaffold(
+      return Scaffold(
         backgroundColor: c.bg,
         body: SafeArea(child: Column(children: [_PhoneTopBar(section: shown.route.section), Expanded(child: FocusTraversalGroup(child: main))])),
         bottomNavigationBar: _PhoneNav(section: shown.route.section),
       );
     } else if (shown.route.section == DeskSection.settings && settingsTakeover(context)) {
-      // Settings takes the sidebar's place (option 1): its column, then the page. Esc and
-      // "← Wallet" go back to the wallet page it came from.
+      // Settings has a column of its own beside the page. Esc and "← Wallet" go back to the
+      // wallet page it came from.
       final nav = ref.read(deskNavProvider.notifier);
-      frame = Scaffold(
+      return Scaffold(
         backgroundColor: c.bg,
         // The search's keys first (Esc clears a query), then Esc back to the wallet.
         body: Focus(
@@ -545,47 +580,34 @@ class _DeskShellState extends ConsumerState<DeskShell> {
           onKeyEvent: (_, e) => _onSettingsEsc(e) ? KeyEventResult.handled : KeyEventResult.ignored,
           child: SettingsSearchKeys(
             onLeave: nav.leaveSettings,
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FocusTraversalGroup(child: SettingsColumn(route: shown.route)),
-                Expanded(child: FocusTraversalGroup(child: main)),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FocusTraversalGroup(child: SettingsColumn(route: shown.route)),
+                      Expanded(child: FocusTraversalGroup(child: main)),
+                    ],
+                  ),
+                ),
+                const DeskStatusBar(),
               ],
             ),
           ),
         ),
       );
     } else {
-      final compact = width < Bp.desktop;
-      frame = Scaffold(
+      // The tabs are in the title bar (title_bar.dart): the page has the window's whole width.
+      return Scaffold(
         backgroundColor: c.bg,
-        body: Row(
+        body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Two groups: Tab finishes the page before it moves to the sidebar.
-            FocusTraversalGroup(child: _Sidebar(section: shown.route.section, compact: compact)),
-            Expanded(child: FocusTraversalGroup(child: main)),
-          ],
+          children: [Expanded(child: FocusTraversalGroup(child: main)), const DeskStatusBar()],
         ),
       );
     }
-    // Invites a browser opened (pairing, device link) go to their feature's confirm dialog.
-    return InviteLinkGate(
-      onUnreadable: (context) => showEToast(context, context.l10n.inviteLinkUnreadable, tone: ETone.warn),
-      onNoHandler: (context, kind) => showEToast(context, inviteNoHandlerText(context.l10n, kind), tone: ETone.info),
-      child: Title(
-        title: deskPageTitle(context.l10n, shown.route),
-        color: c.accent,
-        child: Stack(
-          children: [
-            Positioned.fill(child: ExcludeFocus(excluding: tour, child: frame)),
-            if (tour) Positioned.fill(child: DeskTourOverlay(key: ValueKey(tourStart), startAt: tourStart)),
-            // The clickable prototype (web build on the mock): plays the other side of invoices.
-            if (kIsWeb && !tour) const ProtoButton(),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -745,88 +767,6 @@ Future<void> lockWallet(WidgetRef ref, {Object? then}) async {
   ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, then);
 }
 
-/// Quit (Ctrl+Q, the app menu): the one close rule of close_guard.dart.
-Future<void> quitWallet(WidgetRef ref) => deskClose(ref);
-
-class _Sidebar extends ConsumerWidget {
-  const _Sidebar({required this.section, required this.compact});
-
-  final DeskSection? section;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.dc;
-    final nav = ref.read(deskNavProvider.notifier);
-    final pending = ref.watch(deskProvider.select((s) => s.pendingFiles));
-    final invoices = invoicesShown(ref);
-    final toPay = ref.watch(deskInvoiceBadgeProvider);
-    final l = context.l10n;
-    return Semantics(
-      container: true,
-      label: l.deskShellMainNav,
-      child: TrustId(TrustIds.nav, child: Container(
-        width: compact ? Ctl.rail : Ctl.sidebar,
-        // Light: the white column stands off the warm page with a visible divider.
-        decoration: BoxDecoration(color: c.s1, border: Border(right: BorderSide(color: c.tint.a == 0 ? c.line : c.lineStrong))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The brand is in the title bar's part above (title_bar.dart).
-            SizedBox(height: Sp.x2),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (s, route, icon) in deskNav)
-                      if ((s != DeskSection.invoices || invoices) &&
-                          (s != DeskSection.outputs || outputsShown(ref)))
-                      TourTarget(
-                        id: 'nav-${s.name}',
-                        child: ENavItem(
-                          semanticsId: TrustIds.shellNav(s.name),
-                          icon: icon,
-                          label: deskNavLabel(l, s),
-                          selected: section == s,
-                          compact: compact,
-                          count: switch (s) {
-                            DeskSection.activity => pending,
-                            DeskSection.invoices => toPay,
-                            _ => null,
-                          },
-                          onTap: () => nav.go(route),
-                        ),
-                      ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: Sp.x2),
-                      child: Divider(height: 1, color: c.line),
-                    ),
-                    TourTarget(
-                      id: 'nav-settings',
-                      child: ENavItem(
-                        semanticsId: TrustIds.navSettings,
-                        icon: EIcons.settings,
-                        label: l.deskShellNavSettings,
-                        selected: section == DeskSection.settings,
-                        compact: compact,
-                        onTap: () => nav.go(deskSettingsHome(ref)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // What goes on now, else Help · Report a problem (now_slot.dart). The wallet, the
-            // status and Lock are in the title bar.
-            NowSlot(compact: compact),
-          ],
-        ),
-      )),
-    );
-  }
-}
 
 class _PhoneTopBar extends ConsumerWidget {
   const _PhoneTopBar({required this.section});
@@ -845,7 +785,7 @@ class _PhoneTopBar extends ConsumerWidget {
         children: [
           // The brand is in the title bar above.
           const Spacer(),
-          const ServiceRows(compact: true, horizontal: true),
+          const ServiceRows(),
           TourTarget(
             id: 'nav-settings',
             child: EIconButton(
@@ -867,12 +807,11 @@ class _PhoneTopBar extends ConsumerWidget {
   }
 }
 
-/// Whether [route] is shown: the pairing places need Pairing, the invoice places a wallet that
-/// takes invoices, and the level may hide the page ([deskLevelHides]).
+/// Whether [route] is shown: Outputs needs its switch, the pairing places need Pairing, the
+/// invoice places a wallet that takes invoices.
 bool deskRouteShown(WidgetRef ref, DeskRoute route) {
   if (route == DeskRoute.outputs) return outputsShown(ref);
   if (route == DeskRoute.invoices || route == DeskRoute.invoiceReview) return invoicesShown(ref);
-  if (deskLevelHides(ref.watch(deskLevelUiProvider), route)) return false;
   return switch (route) {
     DeskRoute.pair => ref.watch(deskPairsProvider),
     DeskRoute.invoiceIssue || DeskRoute.settingsInvoices => ref.watch(deskInvoicesShownProvider),
@@ -880,17 +819,17 @@ bool deskRouteShown(WidgetRef ref, DeskRoute route) {
   };
 }
 
-/// Where Settings opens: Wallet, its first entry, at every view.
+/// Where Settings opens: Wallet, its first entry.
 DeskRoute deskSettingsHome(WidgetRef ref) => DeskRoute.settingsAccount;
 
-/// Advanced › Outputs at Deep end, or a split or consolidation the node did not take yet at any
-/// level (never hide what is in use: its Broadcast again and Cancel live there).
+/// Advanced › Outputs, or a split or consolidation the node did not take yet (never hide what
+/// is in use: its Broadcast again and Cancel live there).
 bool outputsShown(WidgetRef ref) =>
-    (ref.watch(deskLevelUiProvider).level == WalletLevel.everything && advancedHas(ref, AdvancedFeature.outputs)) ||
+    advancedHas(ref, AdvancedFeature.outputs) ||
     (ref.watch(deskProvider).txs?.any((t) => t.notPosted) ?? false);
 
-/// Invoices on the rail: Deep end with a wallet that takes them, or an invoice to answer at any
-/// view (never hide what is in use: a contact's Allow invoices brings them at every view).
+/// Invoices in the tabs: a wallet that takes them, or an invoice to answer (never hide what is
+/// in use).
 bool invoicesShown(WidgetRef ref) =>
     ref.watch(deskInvoicesShownProvider) || (ref.watch(deskApiProvider).supportsInvoices && ref.watch(deskInvoiceBadgeProvider) > 0);
 

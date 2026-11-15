@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The one "more options" control (⇕): a quiet 28 px icon in a 44 px hit area at the end of a
 /// heading (a page title, a group's heading, a navigation group's heading). It says how many
-/// options the view or an Advanced switch hides there and what shows them ("2 more options ·
-/// shown with Deep end view and Advanced › Invoices"); pressed, they show in place, marked, for
+/// options an Advanced switch hides there and what shows them ("2 more options · shown with
+/// Advanced › Logs"); pressed, they show in place, marked, for
 /// this session only (nothing is stored). Its reveal state is keyed by [EMoreOptions.revealKey]
 /// in [moreOptionsRevealProvider].
 library;
@@ -14,7 +14,7 @@ import '../desk_l10n.dart';
 import '../screens/settings/search/settings_sections.dart' show setJoinReasons;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
-import 'buttons.dart' show FocusRing;
+import 'buttons.dart' show EPressable, FocusRing;
 import 'tip.dart';
 
 /// The keys of the "more options" controls the user opened, for the session.
@@ -39,8 +39,8 @@ class MoreOptionsReveal extends Notifier<Set<String>> {
 /// Whether the hidden options under [key] are shown.
 bool moreOptionsOpen(WidgetRef ref, String? key) => key != null && ref.watch(moreOptionsRevealProvider.select((s) => s.contains(key)));
 
-/// The ⇕ control for [count] hidden options; [reasons] names what shows each ("Deep end view",
-/// "Advanced › Invoices"), repeats allowed: every distinct one is named.
+/// The ⇕ control for [count] hidden options; [reasons] names what shows each ("Advanced ›
+/// Logs"), repeats allowed: every distinct one is named.
 class EMoreOptions extends ConsumerStatefulWidget {
   const EMoreOptions({super.key, required this.revealKey, required this.count, required this.reasons});
 
@@ -72,31 +72,25 @@ class _EMoreOptionsState extends ConsumerState<EMoreOptions> {
         label: tip,
         excludeSemantics: true,
         onTap: _toggle,
-        child: FocusableActionDetector(
-          mouseCursor: SystemMouseCursors.click,
-          onShowHoverHighlight: (v) => setState(() => _hover = v),
-          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _toggle())},
-          child: Builder(
-            builder: (context) => GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggle,
-              // 44 px to hit, 28 px to see.
-              child: SizedBox.square(
-                dimension: Ctl.md,
-                child: Center(
-                  child: FocusRing(
-                    focused: Focus.of(context).hasFocus,
-                    child: AnimatedContainer(
-                      duration: Dur.fast,
-                      width: Ctl.inline,
-                      height: Ctl.inline,
-                      decoration: BoxDecoration(
-                        color: _hover ? c.hover : (open ? c.s3 : Colors.transparent),
-                        borderRadius: BorderRadius.circular(Rad.sm),
-                      ),
-                      child: Icon(open ? EIcons.unfoldLess : EIcons.unfoldMore, size: 18.u, color: _hover || open ? c.text : c.dim),
-                    ),
+        child: EPressable(
+          onHover: (v) => setState(() => _hover = v),
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggle,
+          // 44 px to hit, 28 px to see.
+          builder: (context, focused) => SizedBox.square(
+            dimension: Ctl.md,
+            child: Center(
+              child: FocusRing(
+                focused: focused,
+                child: AnimatedContainer(
+                  duration: Dur.fast,
+                  width: Ctl.inline,
+                  height: Ctl.inline,
+                  decoration: BoxDecoration(
+                    color: _hover ? c.hover : (open ? c.s3 : Colors.transparent),
+                    borderRadius: BorderRadius.circular(Rad.sm),
                   ),
+                  child: Icon(open ? EIcons.unfoldLess : EIcons.unfoldMore, size: 18.u, color: _hover || open ? c.text : c.dim),
                 ),
               ),
             ),

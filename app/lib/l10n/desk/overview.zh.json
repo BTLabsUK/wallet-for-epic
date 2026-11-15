@@ -13,7 +13,7 @@
   "deskOvStarting": "正在启动",
   "deskOvStartNode": "启动节点",
   "deskOvNodeSettings": "节点设置",
-  "deskOvTitle": "概览",
+  "deskOvTitle": "首页",
   "deskOvShowAmounts": "显示金额",
   "deskOvHideAmounts": "隐藏金额",
   "deskOvRefresh": "刷新",
@@ -42,10 +42,6 @@
   "deskOvEmptyHint": "分享 Epicbox 地址，接收你的第一笔 EPIC。",
   "deskOvFiatNote": "  全部余额",
   "deskOvBreakTotal": "总额",
-  "deskOvBreakConfirming": "确认中",
-  "deskOvBreakImmature": "挖矿奖励",
-  "deskOvBreakAwaiting": "等待发送方",
-  "deskOvBreakLocked": "发送中锁定",
   "deskOvUpdating": "正在更新",
   "deskOvHiddenAmount": "金额已隐藏",
   "deskOvLoading": "正在加载付款",
@@ -59,5 +55,12 @@
   "deskOvInflightView": "查看",
   "deskOvPendingFiles": "{count, plural, other{{count} 笔文件付款待完成}}",
   "deskOvPendingText": "使用接收方发回的回复文件完成交易。",
-  "deskOvFinalize": "完成交易"
+  "deskOvFinalize": "完成交易",
+  "deskOvRequest": "请求付款",
+  "deskOvInMotion": "进行中",
+  "deskOvSendTo": "发送给 {name}",
+  "deskOvFieldHint": "输入名称、金额、地址或付款码",
+  "deskOvLast30": "最近 30 天",
+  "deskOvIn": "收入",
+  "deskOvOut": "支出"
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The test drivers' ids (lib/src/trust_ids.dart) change nothing a screen reader gets: each screen
+// The stable test ids (lib/src/trust_ids.dart) change nothing a screen reader gets: each screen
 // that carries ids is built with them and without them (trustIdsOn), and the two semantics trees
 // are equal once the identifiers are left out: the same nodes, nesting, roles, states, labels,
 // values, hints, tooltips and actions. In a84d404d7 an id on EInput made a password field's row
@@ -261,9 +261,10 @@ void main() {
     '23-settings-receiving': ['g4.server.epicbox', 'g4.confirmations.fewer', 'g4.confirmations.more'],
     '23b-epicbox-combobox-open': ['g4.server.epicbox', 'g4.server.search'],
     '23j-epicbox-picked': ['g4.server.epicbox.switch'],
-    '24-settings-appearance': ['g4.appearance.theme.system', 'g4.appearance.theme.dark', 'g4.appearance.theme.light'],
+    // Theme is a dropdown on desktop too: the row's one id, as on the phone.
+    '24-settings-appearance': ['g4.appearance.theme'],
     '25-settings-account': ['g4.wallet.label'],
-    '43-advanced': ['g4.advanced.technical', 'g4.level.stop.1', 'g4.level.stop.2', 'g4.level.stop.3'],
+    '43-advanced': ['g4.advanced.technical'],
   };
 
   group('desktop', () {
@@ -289,10 +290,17 @@ void main() {
     testWidgets('Restore\u2019s start opened, then by height; the info popover', (tester) async {
       Future<void> open({bool height = false, bool info = false}) async {
         await _openDesk(tester, _shots['03c-restore-password']!);
+        // The step's card scrolls inside itself: the start row is brought into view first.
+        await tester.ensureVisible(find.byKey(info ? ScanStart.infoKey : ScanStart.changeKey));
+        await tester.pump();
         // The fold's first frame is at elapsed 0: one frame to start, one to open.
         await tester.tap(find.byKey(info ? ScanStart.infoKey : ScanStart.changeKey));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
+        if (!info) {
+          await tester.ensureVisible(find.text(englishStrings.restoreStartByMonth));
+          await tester.pump();
+        }
         if (height) {
           await tester.tap(find.text(englishStrings.restoreStartByHeight));
           await tester.pump();

@@ -33,10 +33,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/send_finders.dart';
 
 import 'support/send_pin.dart';
+import 'support/amounts.dart';
 
 final _l = englishStrings;
-
-BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
 const String _name = 'wfe7q3k2mz5xr4tbv6ld5yhnpjc7sgo2a3ue6iwq4fk7tr3mxzabcdid';
 const String _onion = '$_name.onion';
@@ -46,8 +45,8 @@ const TorBundle _bundle = TorBundle(binary: '/data/app/lib/arm64/libtor.so');
 WalletSummary _summary() => WalletSummary(
   lastConfirmedHeight: BigInt.from(2499990),
   minimumConfirmations: BigInt.from(3),
-  total: _epic(40),
-  spendable: _epic(40),
+  total: epic(40),
+  spendable: epic(40),
   awaitingConfirmation: BigInt.zero,
   awaitingFinalization: BigInt.zero,
   immature: BigInt.zero,
@@ -371,7 +370,7 @@ void main() {
       expect(h.session.torSends, hasLength(1));
       expect(h.session.torSends.single.onion, _onion);
       expect(
-        find.textContaining('Reaching their wallet over Tor…'),
+        find.textContaining('Reaching the recipient’s wallet over Tor…'),
         findsOneWidget,
       );
       expect(find.textContaining('minute'), findsNothing);
@@ -429,7 +428,7 @@ void main() {
         find.textContaining(_l.errorOnionUnreachable),
         findsOneWidget,
       );
-      expect(find.textContaining('stays locked until you cancel it'), findsOne);
+      expect(find.textContaining('stays locked until cancelled'), findsOne);
       expect(find.byKey(sendTryAgainKey), findsOneWidget);
       expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
       expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);

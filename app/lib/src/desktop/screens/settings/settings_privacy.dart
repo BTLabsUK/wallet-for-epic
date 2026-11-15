@@ -9,7 +9,6 @@ import '../../../ui/network_mode_text.dart';
 import '../../../ui/help/network_modes_diagram.dart';
 import '../../../help/help_content.dart' show HelpId;
 import 'help_pairing.dart' show HelpAt;
-import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/net_mode_view.dart';
 import '../../widgets/kit.dart';
 import '../transfer/send_advanced.dart' show ERadioRow;
@@ -17,8 +16,6 @@ import 'prefs.dart';
 import 'setting_ids.dart';
 import 'settings_frame.dart';
 import 'settings_advanced.dart' show confirmNetworkModeSwitch;
-import 'settings_node.dart' show NodeServerPicker, NodeFailoverRow;
-import 'settings_receiving.dart' show EpicboxServerPicker;
 import '../../../settings_file/status_site.dart' show statusSiteConfigured, statusSiteHost;
 
 /// The tour's Tor states: on, starting, not connected (laid over the mock's status).
@@ -26,9 +23,8 @@ enum PrivacyShot { torOn, torStarting, torFailed }
 
 /// Settings › Network & privacy: how the wallet reaches the network, on one page in the
 /// phone's order. Connection mode (Tor only is the one whole-wallet Tor control; Link · Tor in
-/// Payments is Tor for payments alone), then Server status. Node failover is on the Node page;
-/// at Shallow, where the Node and Payments pages are hidden, the servers come first
-/// ([ServersGroup]).
+/// Payments is Tor for payments alone), then Server status. The servers and Switch node
+/// automatically are on the Node and Transactions pages.
 class SettingsPrivacyScreen extends ConsumerWidget {
   const SettingsPrivacyScreen({super.key, this.arg});
 
@@ -42,7 +38,6 @@ class SettingsPrivacyScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ESetGroup owns the gap between groups.
-          if (ref.watch(deskLevelUiProvider).shallow) const ServersGroup(),
           const JumpSection(section: SettingsJump.network, child: NetworkModeGroup()),
           const PrivacyGroup(),
         ],
@@ -82,36 +77,7 @@ class PrivacyGroup extends ConsumerWidget {
   }
 }
 
-/// Servers at Shallow, as the phone's page: the Epicbox and Node pickers of the Payments and
-/// Node pages, and Node failover. Each picker shows nothing until its list loads.
-class ServersGroup extends StatelessWidget {
-  const ServersGroup({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return ESetGroup(
-      key: const ValueKey('privacy-servers-shallow'),
-      title: l.netPageServers,
-      rows: [
-        ESetRow(
-          anchor: SetId.epicboxServer,
-          title: l.deskSetRecvEpicboxServer,
-          hint: l.deskSetRecvEpicboxServerHint,
-          stacked: true,
-          control: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: Ctl.narrow), child: const EpicboxServerPicker()),
-          ),
-        ),
-        const NodeServerPicker(),
-        const NodeFailoverRow(),
-      ],
-    );
-  }
-}
-
-/// The test drivers' stable names for the modes (`TrustIds`, lib/src/trust_ids.dart).
+/// The stable test id for the modes (`TrustIds`, lib/src/trust_ids.dart).
 const _modeId = {NetworkMode.standard: TrustIds.privacyModeStandard, NetworkMode.torOnly: TrustIds.privacyModeToronly};
 
 /// The network modes as radio rows (each with its ⓘ): Normal, Tor only, Node only, Kill switch.
@@ -126,20 +92,12 @@ class NetworkModeGroup extends ConsumerWidget {
     final s = st.settings;
     final adv = s.advanced;
     final torIncluded = (st.status?.torIncluded ?? true) && DeskFeatures.tor;
-    Future<void> choose(NetworkMode m) async {
-      if (m == adv.networkMode) return;
-      final waiting = switchPausesSends(m) && !switchPausesSends(adv.networkMode) ? deskPendingNetworkSends(st) : 0;
-      if (waiting > 0) {
-        final ok = await confirmNetworkModeSwitch(context, mode: m, waiting: waiting);
-        if (ok != true) return;
-      }
-      await ref.read(deskProvider.notifier).saveSettings(s.copyWith(advanced: adv.withMode(m)));
-    }
+    Future<void> choose(NetworkMode m) => deskChooseNetworkMode(context, ref, m);
     Widget mode(NetworkMode m, {bool tor = false}) => ERadioRow(
       key: ValueKey('adv-mode-${m.name}'),
       semanticsId: _modeId[m],
       selected: adv.networkMode == m,
-      // Just the name and its ⓘ: no explanations in the list (the owner).
+      // Just the name and its ⓘ: no explanations in the list.
       title: networkModeName(l, m),
       hint: networkModeHint(l, m, tor: DeskFeatures.tor),
       hintIcon: networkModeGlyph(m),
@@ -177,6 +135,24 @@ class NetworkModeGroup extends ConsumerWidget {
     );
   }
 }
+
+/// Switches the wallet to the connection mode [m] (Settings › Network and privacy, the status
+/// bar's mode menu). A switch that would pause a send waiting for its recipient asks first
+/// ([confirmNetworkModeSwitch]).
+Future<void> deskChooseNetworkMode(BuildContext context, WidgetRef ref, NetworkMode m) async {
+  final st = ref.read(deskProvider);
+  final adv = st.settings.advanced;
+  if (m == adv.networkMode) return;
+  final waiting = switchPausesSends(m) && !switchPausesSends(adv.networkMode) ? deskPendingNetworkSends(st) : 0;
+  if (waiting > 0) {
+    final ok = await confirmNetworkModeSwitch(context, mode: m, waiting: waiting);
+    if (ok != true) return;
+  }
+  await ref.read(deskProvider.notifier).saveSettings(ref.read(deskProvider).settings.copyWith(advanced: adv.withMode(m)));
+}
+
+/// The modes in the order Settings lists them; Tor only in builds with Tor.
+List<NetworkMode> deskNetworkModes() => [NetworkMode.standard, if (DeskFeatures.tor) NetworkMode.torOnly, NetworkMode.nodeOnly, NetworkMode.killSwitch];
 
 /// The ⓘ beside the Connection mode heading: the picture of the modes.
 const Key networkModesHintKey = ValueKey('adv-modes-hint');

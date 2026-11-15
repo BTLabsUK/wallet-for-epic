@@ -1029,13 +1029,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get historyBackupImportNothingNew => 'ไฟล์ไม่มีอะไรใหม่';
 
   @override
-  String get homeLockTooltip => 'ล็อกกระเป๋าเงิน';
-
-  @override
   String get shellTitle => 'BT Wallet';
-
-  @override
-  String get homeSettingsTooltip => 'การตั้งค่า';
 
   @override
   String get homeSendButton => 'ส่ง';
@@ -1045,9 +1039,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get homeReceiveButton => 'รับ';
-
-  @override
-  String get homeRecentActivity => 'รายการล่าสุด';
 
   @override
   String get homeBackedUpNotice => 'สำรองวลีกู้คืนแล้ว';
@@ -1248,6 +1239,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statusEpicboxOnline => 'เชื่อมต่อ Epicbox แล้ว';
 
   @override
+  String get statusEpicmailOnline => 'เชื่อมต่อ Epicmail แล้ว';
+
+  @override
+  String get relayNameEpicmail => 'Epicmail';
+
+  @override
   String get statusEpicboxConnecting => 'กำลังเชื่อมต่อ Epicbox';
 
   @override
@@ -1305,9 +1302,6 @@ class AppLocalizationsTh extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get homeNoPayments => 'ยังไม่มีการชำระเงิน';
 
   @override
   String get invoicesTitle => 'ใบแจ้งหนี้';
@@ -1716,9 +1710,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'แต่ละเครือข่ายมีกระเป๋าเงินของตัวเอง เครือข่ายที่ยังไม่มีจะได้กระเป๋าเงินใหม่';
 
   @override
-  String get restoreTitle => 'กู้คืนกระเป๋าเงิน';
-
-  @override
   String get restorePhraseLabel => 'วลีกู้คืน';
 
   @override
@@ -1818,13 +1809,13 @@ class AppLocalizationsTh extends AppLocalizations {
       'ใส่ PIN เพื่อแทนที่กระเป๋าเงินนี้ กระเป๋าเงินที่กู้คืนจะใช้ PIN นี้ต่อ';
 
   @override
-  String restorePhraseUnknownWord(int position, String word) {
-    return 'คำที่ $position “$word” ไม่อยู่ในรายการคำ';
+  String restorePhraseUnknownWord(int position) {
+    return 'คำที่ $position ไม่อยู่ในรายการคำ';
   }
 
   @override
-  String restorePhraseUnknownWords(String words) {
-    return 'ไม่อยู่ในรายการคำ: $words';
+  String restorePhraseUnknownWords(String positions) {
+    return 'คำที่ $positions ไม่อยู่ในรายการคำ';
   }
 
   @override
@@ -2115,7 +2106,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendAmountZero => 'ป้อนจำนวนที่มากกว่าศูนย์';
 
   @override
-  String get scanQrTooltip => 'สแกน QR Code';
+  String get scanQrTooltip => 'สแกนโค้ด';
 
   @override
   String get sendScanButton => 'สแกน';
@@ -2266,7 +2257,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get slateOpenPayment => 'เปิดรายการ';
 
   @override
-  String get scanQrTitle => 'สแกน QR Code';
+  String get scanQrTitle => 'สแกนโค้ด';
 
   @override
   String get scanQrHint => 'หันกล้องไปที่ QR Code ของผู้รับ';
@@ -2315,7 +2306,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'ใครสแกนก่อนจะรับรายการนี้ได้ แสดงให้เฉพาะคนที่คุณจ่ายให้เท่านั้น';
 
   @override
-  String get qrShow => 'แสดง QR';
+  String get qrShow => 'แสดงเป็นโค้ด';
 
   @override
   String get qrShowAgain => 'แสดงอีกครั้ง';
@@ -4003,9 +3994,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get serverDegraded => 'ตามหลัง';
 
   @override
-  String get serverHealthNone => 'ไม่ทราบสถานะ';
-
-  @override
   String get serverCurrent => 'ใช้อยู่';
 
   @override
@@ -4180,9 +4168,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendToLabel => 'ถึง';
 
   @override
-  String get sendToHint => 'ที่อยู่ ลิงก์ชำระเงิน หรือผู้ติดต่อ';
-
-  @override
   String get sendCancelRuleEpicbox => 'ยกเลิกได้ระหว่างรอผู้รับ';
 
   @override
@@ -4231,9 +4216,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvActBilledBy => 'เรียกเก็บโดย';
-
-  @override
-  String get deskInvActOverviewTitle => 'ใบแจ้งหนี้';
 
   @override
   String deskInvActOverviewToPay(int count) {
@@ -5321,25 +5303,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไม่ได้เปลี่ยนรหัสผ่าน รหัสผ่านปัจจุบันยังใช้เปิดกระเป๋าเงินได้';
 
   @override
-  String get deskTorLineOff => 'ปิด';
-
-  @override
-  String get deskTorLineReady => 'พร้อม';
-
-  @override
-  String deskTorLineSendsWork(String problem) {
-    return '$problem การส่งใช้ได้';
-  }
-
-  @override
-  String get deskTorLinePublishing => 'กำลังเผยแพร่ที่อยู่ onion…';
-
-  @override
-  String deskTorLineConnecting(int percent) {
-    return 'กำลังเชื่อมต่อ Tor… $percent%';
-  }
-
-  @override
   String get deskErrHistOtherWallet => 'ข้อมูลของกระเป๋าเงินอื่น';
 
   @override
@@ -5655,10 +5618,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskTorNetworkHint => 'การเชื่อมต่อเครือข่ายจะผ่านเครือข่าย Tor';
-
-  @override
-  String get deskTorCoverage =>
-      'ผ่าน Tor: Epicbox, โหนด, สถานะ, ราคา, อัปเดต, ฝ่ายช่วยเหลือ และที่อยู่ Tor';
 
   @override
   String get deskTorNodeOver => 'ผ่าน Tor';
@@ -6095,9 +6054,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendEpicboxTurnOn => 'เปิดการรับผ่าน Epicbox';
 
   @override
-  String get deskSendDoneViaDirect => 'ทำรายการเสร็จและส่งเข้าเครือข่ายแล้ว';
-
-  @override
   String get deskSendDoneViaEpicbox =>
       'ส่งให้ Epicbox แล้ว จะสำเร็จเมื่อผู้รับตอบกลับ';
 
@@ -6315,9 +6271,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendPassword => 'รหัสผ่าน';
 
   @override
-  String get deskSendPasswordHelp => 'ทุกการส่งต้องใส่รหัสผ่านกระเป๋าเงิน';
-
-  @override
   String get deskSendBusyFile => 'กำลังสร้างไฟล์';
 
   @override
@@ -6357,9 +6310,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskSendEpicboxSwitchTo(String domain) {
     return 'เปลี่ยนเป็น $domain ไหม?';
   }
-
-  @override
-  String get deskSendEpicboxSwitch => 'เปลี่ยน';
 
   @override
   String get deskFinOpenFolder => 'เปิดโฟลเดอร์';
@@ -6405,12 +6355,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskFinTitle => 'ทำรายการให้เสร็จด้วยไฟล์ตอบกลับ';
 
   @override
-  String get deskFinNoticeTitle => 'สำหรับการชำระด้วยไฟล์';
-
-  @override
-  String get deskFinNoticeText => 'ใช้ไฟล์ตอบกลับที่ผู้รับส่งคืนมา';
-
-  @override
   String get deskFinTryAgain => 'ลองอีกครั้ง';
 
   @override
@@ -6428,10 +6372,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskFinChoose => 'เลือกไฟล์ตอบกลับ';
-
-  @override
-  String get deskFinChooseText =>
-      'กระเป๋าเงินจะทำธุรกรรมให้เสร็จและส่งเข้าเครือข่าย';
 
   @override
   String get deskFinChooseFile => 'เลือกไฟล์';
@@ -6480,7 +6420,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskImpNoticeText =>
-      'ส่งไฟล์ตอบกลับคืนให้ผู้ส่งผ่านช่องทางเดียวกับที่เขาใช้';
+      'ส่งไฟล์ตอบกลับไปยังผู้ส่งด้วยช่องทางเดียวกับที่ไฟล์มา';
 
   @override
   String get deskImpSaved => 'บันทึกไฟล์ตอบกลับแล้ว';
@@ -6516,12 +6456,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskActClearSearch => 'ล้างการค้นหา';
-
-  @override
-  String get deskActShowAmounts => 'แสดงจำนวน';
-
-  @override
-  String get deskActHideAmounts => 'ซ่อนจำนวน';
 
   @override
   String get deskActRefresh => 'รีเฟรช';
@@ -6708,7 +6642,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskConTxNone =>
-      'ยังไม่มีรายการกับผู้ติดต่อนี้ รายการที่ส่งให้จากหน้า ส่ง จะแสดงที่นี่';
+      'ยังไม่มีรายการกับผู้ติดต่อนี้ รายการจากหน้า ส่ง จะแสดงที่นี่';
 
   @override
   String get deskConTxReceived => 'รับ';
@@ -6771,12 +6705,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOutTitle => 'เอาต์พุต';
-
-  @override
-  String get deskOutShowAmounts => 'แสดงจำนวน';
-
-  @override
-  String get deskOutHideAmounts => 'ซ่อนจำนวน';
 
   @override
   String get deskOutRefresh => 'รีเฟรช';
@@ -7279,7 +7207,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOvNodeSettings => 'การตั้งค่าโหนด';
 
   @override
-  String get deskOvTitle => 'ภาพรวม';
+  String get deskOvTitle => 'หน้าแรก';
 
   @override
   String get deskOvShowAmounts => 'แสดงจำนวน';
@@ -7360,18 +7288,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOvBreakTotal => 'รวม';
-
-  @override
-  String get deskOvBreakConfirming => 'กำลังยืนยัน';
-
-  @override
-  String get deskOvBreakImmature => 'รางวัลการขุด';
-
-  @override
-  String get deskOvBreakAwaiting => 'รอผู้ส่ง';
-
-  @override
-  String get deskOvBreakLocked => 'ล็อกในการส่ง';
 
   @override
   String get deskOvUpdating => 'กำลังอัปเดต';
@@ -7883,7 +7799,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbCreateHide => 'ซ่อน';
 
   @override
-  String get deskOnbCreateShowQr => 'แสดง QR';
+  String get deskOnbCreateShowQr => 'แสดงเป็นโค้ด';
 
   @override
   String get deskOnbCreateQrWarn => 'ใครสแกนโค้ดนี้ก็เอาเหรียญไปได้';
@@ -7935,8 +7851,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไม่มีอะไรให้วาง: คลิปบอร์ดไม่มีคำ';
 
   @override
-  String deskOnbRestoreBadWord(int position, String word) {
-    return 'คำที่ $position “$word” ไม่อยู่ในรายการคำ';
+  String deskOnbRestoreBadWord(int position) {
+    return 'คำที่ $position ไม่อยู่ในรายการคำ';
   }
 
   @override
@@ -8060,7 +7976,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'จากนั้นโหนด ยอดเงิน และการรับเงินจะทำงานต่อเบื้องหลังจนเสร็จ';
 
   @override
-  String get deskOnbUnlockTitle => 'ปลดล็อกกระเป๋าเงิน';
+  String get deskOnbUnlockTitle => 'ยินดีต้อนรับกลับ';
 
   @override
   String get deskOnbUnlockRemember => 'จำไว้บนคอมพิวเตอร์นี้';
@@ -8435,9 +8351,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskRailConnecting => 'กำลังเชื่อมต่อ';
 
   @override
-  String get deskRailSlow => 'ช้า';
-
-  @override
   String get deskRailOverTor => 'ผ่าน Tor';
 
   @override
@@ -8518,7 +8431,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskAppWaitingOutput => 'รอผลแรก…';
 
   @override
-  String get deskShellNavOverview => 'ภาพรวม';
+  String get deskShellNavOverview => 'หน้าแรก';
 
   @override
   String get deskShellNavActivity => 'ประวัติ';
@@ -8577,7 +8490,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskShellSwitchWallet => 'สลับกระเป๋าเงิน';
 
   @override
-  String get deskTourOverviewTitle => 'ภาพรวม';
+  String get deskTourOverviewTitle => 'หน้าแรก';
 
   @override
   String get deskTourOverviewText =>
@@ -8697,34 +8610,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskKitStepOf(int current, int total) {
     return 'ขั้นตอน $current จาก $total';
   }
-
-  @override
-  String get deskKitHeroCaptionEpicbox => 'เซิร์ฟเวอร์ EPICBOX เก็บไว้ให้';
-
-  @override
-  String get deskKitHeroCaptionHttp => 'ตรงถึงกระเป๋าผู้รับ';
-
-  @override
-  String get deskKitHeroCaptionTor => 'ส่งตรง ผ่าน TOR';
-
-  @override
-  String get deskKitHeroCaptionFile => 'ส่งไฟล์ไป ได้ไฟล์ตอบกลับ';
-
-  @override
-  String get deskKitHeroLabelEpicbox =>
-      'Epicbox: รายการไปที่เซิร์ฟเวอร์ Epicbox ซึ่งเก็บไว้จนกว่ากระเป๋าเงินของผู้รับจะกลับมาออนไลน์';
-
-  @override
-  String get deskKitHeroLabelHttp =>
-      'ลิงก์ · HTTP: รายการจะไปถึงกระเป๋าของผู้รับโดยตรง ซึ่งต้องเปิดอยู่';
-
-  @override
-  String get deskKitHeroLabelTor =>
-      'ลิงก์ · Tor: รายการจะไปถึงกระเป๋าของผู้รับโดยตรงผ่านเครือข่าย Tor';
-
-  @override
-  String get deskKitHeroLabelFile =>
-      'โดยตรง · โอนไฟล์: ส่งไฟล์ธุรกรรมไป รับไฟล์ตอบกลับมา แล้วผู้ส่งทำรายการให้เสร็จ';
 
   @override
   String get deskKitReachCheck => 'ตรวจ';
@@ -9107,17 +8992,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskKitQrShowOf(String title) {
-    return 'แสดง QR Code ของ$title';
+    return 'แสดงโค้ดของ $title';
   }
 
   @override
-  String get deskKitQrShow => 'แสดง QR';
+  String get deskKitQrShow => 'แสดงเป็นโค้ด';
 
   @override
-  String get deskKitQrHide => 'ซ่อน QR';
+  String get deskKitQrHide => 'ซ่อนโค้ด';
 
   @override
-  String get deskKitQrHideCode => 'ซ่อน QR';
+  String get deskKitQrHideCode => 'ซ่อนโค้ด';
 
   @override
   String get deskSetAcctNotForgotten => 'ไม่ได้ลืม';
@@ -10080,7 +9965,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetLndMoveDesc =>
-      'โหนดจะหยุดระหว่างย้ายข้อมูล แล้วเริ่มใหม่จากโฟลเดอร์ใหม่ ส่วน เริ่มใหม่ที่นั่น จะดาวน์โหลดบล็อกเชนลงในโฟลเดอร์นั้นแทน';
+      'โหนดจะหยุดระหว่างย้ายข้อมูล แล้วเริ่มใหม่จากโฟลเดอร์ใหม่';
 
   @override
   String get deskSetLndStartFresh => 'เริ่มใหม่ที่นั่น';
@@ -10269,9 +10154,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'ลบไฟล์บันทึก รายงานที่ส่งภายหลังจะมีเฉพาะสิ่งที่บันทึกตั้งแต่นี้';
 
   @override
-  String get deskSetLogsKeep => 'เก็บบันทึกไว้';
-
-  @override
   String get deskSetLogsClear => 'ล้างบันทึก';
 
   @override
@@ -10420,7 +10302,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskSetPhraseShowQr => 'แสดง QR';
+  String get deskSetPhraseShowQr => 'แสดงเป็นโค้ด';
 
   @override
   String get deskSetPhraseHideWords => 'ซ่อนวลีกู้คืน';
@@ -10839,9 +10721,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'กำลังตั้งค่าใหม่ ไม่มีอะไรเปลี่ยนจนกว่าจะกด บันทึก ในขั้นตอนสุดท้าย';
 
   @override
-  String get deskSetupPrefsLead => 'ภาษาของแอป';
-
-  @override
   String get deskSetupNodeTitle => 'เลือกโหนด';
 
   @override
@@ -10866,9 +10745,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetupSave => 'บันทึกการตั้งค่า';
-
-  @override
-  String get deskSetupLanguage => 'ภาษา';
 
   @override
   String get deskSetupNodeServer => 'เซิร์ฟเวอร์โหนด';
@@ -11558,9 +11434,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'แต่ละสวิตช์จะแสดงส่วนของกระเป๋าเงินเพิ่มอีกส่วนในตำแหน่งของมัน';
 
   @override
-  String get advShowsHeader => 'แสดงเพิ่ม';
-
-  @override
   String get advOutputs => 'เอาต์พุต';
 
   @override
@@ -11596,7 +11469,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'ให้ ตรวจยอดใหม่ เริ่มจากความสูงบล็อกหรือวันที่แทนการเริ่มจากบล็อกแรก เร็วกว่า และเป็นวิธีเดียวที่ข้ามประวัติช่วงแรกได้ ตอนกู้คืนมีตัวเลือกนี้เสมอ';
 
   @override
-  String get advModeStandard => 'ปกติ';
+  String get advModeStandard => 'การเชื่อมต่อทั้งหมด';
 
   @override
   String get advModeTorOnly => 'Tor เท่านั้น';
@@ -12315,7 +12188,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get pairWaitingBody =>
-      'กระเป๋าเงินของอีกฝ่ายจะตอบเมื่อเปิด คุณปิดหน้านี้ได้ การยืนยันจะปรากฏเมื่อจับคู่เสร็จ';
+      'คำตอบจะมาเมื่อกระเป๋าเงินนั้นเปิดอยู่ ปิดหน้านี้ได้ การตรวจสอบจะแสดงเมื่อจับคู่เสร็จ';
 
   @override
   String get pairRelayUnreachableTitle => 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
@@ -14352,9 +14225,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskSlotNow => 'ตอนนี้';
-
-  @override
   String get deskSlotHelp => 'ช่วยเหลือ';
 
   @override
@@ -14393,9 +14263,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSlotWaitingBlock => 'รอบล็อก';
 
   @override
-  String get deskSlotRequests => 'ใบแจ้งหนี้ใหม่';
-
-  @override
   String get deskSlotNodeStarting => 'โหนดในเครื่องกำลังเริ่ม';
 
   @override
@@ -14409,9 +14276,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSlotOpenActivity => 'เปิดในประวัติ';
-
-  @override
-  String get deskSlotOpenInvoices => 'เปิดใบแจ้งหนี้';
 
   @override
   String deskBarMenu(String app) {
@@ -15078,7 +14942,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'สำหรับกระเป๋าเงินนี้บนอุปกรณ์อีกเครื่อง กู้คืนที่นั่นจากวลีกู้คืนก่อน';
 
   @override
-  String get linkShow => 'แสดง QR';
+  String get linkShow => 'แสดงเป็นโค้ด';
 
   @override
   String get linkScan => 'สแกน QR';
@@ -15330,16 +15194,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetAdvConfirmationsMore => 'เพิ่มการยืนยัน';
 
   @override
-  String deskSetAdvConfirmationsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ยืนยัน $count ครั้ง',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get deskSetAdvConfirmationsLowNote =>
       'ยิ่งยืนยันน้อยยิ่งเร็ว แต่ปลอดภัยน้อยลง';
 
@@ -15449,6 +15303,11 @@ class AppLocalizationsTh extends AppLocalizations {
       other: '$count คำไม่อยู่ในรายการ',
     );
     return '$_temp0';
+  }
+
+  @override
+  String restoreWordNumber(int position) {
+    return 'คำที่ $position';
   }
 
   @override
@@ -15684,7 +15543,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetLnodePortsTitle => 'พอร์ตของโหนด';
 
   @override
-  String get deskSetLnodePortsDesc => 'พอร์ตที่โหนดในตัวรับการเชื่อมต่อ';
+  String get deskSetLnodePortsDesc =>
+      'พอร์ตที่โหนดบนคอมพิวเตอร์เครื่องนี้รับการเชื่อมต่อ เปลี่ยนพอร์ตเฉพาะเมื่อมีโปรแกรมอื่นใช้อยู่แล้ว';
 
   @override
   String get deskSetLnodePortsRestart => 'โหนดจะเริ่มใหม่ด้วยพอร์ตใหม่';
@@ -15872,7 +15732,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get finishedSaveFile => 'บันทึกไฟล์';
 
   @override
-  String get finishedShowQr => 'แสดง QR';
+  String get finishedShowQr => 'แสดงเป็นโค้ด';
 
   @override
   String finishedSaved(String name) {
@@ -15920,7 +15780,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get postFinishedOpenFile => 'เปิดไฟล์';
 
   @override
-  String get postFinishedScanQr => 'สแกน QR';
+  String get postFinishedScanQr => 'สแกนโค้ด';
 
   @override
   String get postFinishedPaste => 'วาง';
@@ -16040,10 +15900,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get txDetailsStoppedWaiting =>
       'หยุดรอแล้ว เหรียญกลับมาใช้ได้อีก รายการนี้ยังอาจสำเร็จได้ หากสำเร็จจะแสดงว่าจ่ายแล้ว';
-
-  @override
-  String get errorCancelledOnRelay =>
-      'อีกฝ่ายยกเลิกรายการนี้แล้ว จึงถูกยกเลิกที่นี่ด้วย';
 
   @override
   String get errorPaymentCancelledCoinsMoved =>
@@ -16236,436 +16092,235 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get levelThreeTitle => 'ขอสำรวจทุกอย่าง';
+  String get undercoverTitle => 'Tor เท่านั้น';
 
   @override
-  String get levelUndercoverTitle => 'Tor เท่านั้น';
-
-  @override
-  String get levelRowTitle => 'มุมมองกระเป๋าเงิน';
-
-  @override
-  String get lvPickStopOne => 'น้ำตื้น';
-
-  @override
-  String get lvPickStopTwo => 'ลึกขึ้น';
-
-  @override
-  String get lvPickStopThree => 'น้ำลึก';
-
-  @override
-  String get lvPickLineOne => 'ส่ง รับ จบ ที่เหลือกระเป๋าเงินจัดการเอง';
-
-  @override
-  String get lvPickLineTwo => 'เห็นว่ากำลังทำอะไร ด้วยคำง่าย ๆ';
-
-  @override
-  String get lvPickLineThree => 'ทุกสวิตช์ ทุกตัวเลข เป็นของคุณทั้งหมด';
-
-  @override
-  String get lvPickNone => 'เลือกระดับ';
-
-  @override
-  String get lvPickNoneLine => 'ภาพตัวอย่างจะเปลี่ยนตามตัวเลือก';
-
-  @override
-  String get lvPickDepth => 'มุมมอง';
-
-  @override
-  String get lvPickHelpTitle => 'ตัวเลือกนี้กำหนดอะไร';
-
-  @override
-  String get lvPickHelpText =>
-      'กำหนดแค่ว่าแอปแสดงมากแค่ไหน ทุกมุมมองส่งและรับเหมือนกัน ด้วยคีย์เดียวกันและเหรียญเดียวกัน';
-
-  @override
-  String get lvPickUndercoverHelpNet =>
+  String get undercoverHelp =>
       'Tor เท่านั้น ตั้งแต่การเชื่อมต่อแรก ทุกการเชื่อมต่อผ่าน Tor การเริ่มต้นจึงนานขึ้น\n\nยังไม่มีการเชื่อมต่อใด ๆ เหมือนกับ โหมดการเชื่อมต่อ › Tor เท่านั้น ปิดได้ภายหลังที่ การตั้งค่า › เครือข่ายและความเป็นส่วนตัว';
 
   @override
-  String get lvPickUndercover => 'ปกปิดตัวตน';
+  String get torWaitTitle => 'กำลังเชื่อมต่อผ่าน Tor';
 
   @override
-  String get lvPickUndercoverLaterHelp =>
-      'Tor เท่านั้น ทุกการเชื่อมต่อผ่าน Tor การเริ่มต้นจึงนานขึ้น ในที่ที่ Tor ถูกบล็อก กระเป๋าเงินจะเชื่อมต่อไม่ได้จนกว่าจะปิดตัวเลือกนี้';
-
-  @override
-  String get lvPickTorTitle => 'กำลังเชื่อมต่อผ่าน Tor';
-
-  @override
-  String get lvPickTorLead =>
+  String get torWaitLead =>
       'การเชื่อมต่อผ่าน Tor ครั้งแรกอาจใช้เวลาราวหนึ่งนาที';
 
   @override
-  String get lvPickTorBusy => 'กำลังสร้างเส้นทาง…';
+  String get torWaitBusy => 'กำลังสร้างเส้นทาง…';
 
   @override
-  String get lvPickTorBlocked =>
+  String get torWaitBlocked =>
       'ถ้า Tor ถูกบล็อกในที่ที่คุณอยู่ กระเป๋าเงินจะเชื่อมต่อไม่ได้จนกว่าจะปิดการปกปิดตัวตน';
 
   @override
-  String get lvPickTorOff => 'ปิดการปกปิดตัวตน';
+  String get torWaitOff => 'ปิดการปกปิดตัวตน';
 
   @override
-  String get lvPickTorOffDone => 'ปิดการปกปิดตัวตนแล้ว กำลังเชื่อมต่อโดยตรง';
+  String get torWaitOffDone => 'ปิดการปกปิดตัวตนแล้ว กำลังเชื่อมต่อโดยตรง';
 
   @override
-  String get lvPayArriving => 'กำลังมาถึง';
+  String get payArriving => 'กำลังมาถึง';
 
   @override
-  String lvPayConfirming(int count, int target) {
+  String payConfirming(int count, int target) {
     return 'กำลังยืนยัน $count จาก $target';
   }
 
   @override
-  String lvPayConfirmingOf(int count, int target) {
+  String payConfirmingOf(int count, int target) {
     return 'กำลังยืนยัน $count จาก $target';
   }
 
   @override
-  String lvPaySigned(String name) {
+  String paySigned(String name) {
     return '$name เซ็นแล้ว';
   }
 
   @override
-  String get lvPayOnItsWay => 'กำลังไป';
+  String get payOnItsWay => 'กำลังไป';
 
   @override
-  String get lvPayCloseNote =>
-      'ปิดหน้านี้ได้ รายการจะอยู่ในกิจกรรมจนกว่าจะเสร็จ';
+  String get payCloseNote => 'ปิดหน้านี้ได้ รายการจะอยู่ในกิจกรรมจนกว่าจะเสร็จ';
 
   @override
-  String lvPayArrivalFrom(String amount, String name) {
+  String payArrivalFrom(String amount, String name) {
     return '$amount จาก $name';
   }
 
   @override
-  String get lvPayOpen => 'เปิด';
+  String get payOpen => 'เปิด';
 
   @override
-  String get lvPayNewToday => 'ใหม่วันนี้';
+  String get payNewToday => 'ใหม่วันนี้';
 
   @override
-  String get lvPayNewAddress => 'ที่อยู่ใหม่ของคุณ';
+  String get payNewAddress => 'ที่อยู่ใหม่ของคุณ';
 
   @override
-  String lvPayServerLine(String name) {
+  String payServerLine(String name) {
     return 'เซิร์ฟเวอร์ Epicbox: $name.';
   }
 
   @override
-  String get lvPayOldAddressLine => 'ผู้ที่มีที่อยู่เดิมต้องใช้ที่อยู่ใหม่';
+  String get payOldAddressLine => 'ผู้ที่มีที่อยู่เดิมต้องใช้ที่อยู่ใหม่';
 
   @override
-  String get lvPayStarted => 'เริ่มเมื่อ';
+  String get payStarted => 'เริ่มเมื่อ';
 
   @override
-  String get lvPayPaymentId => 'รหัสการชำระเงิน';
+  String get payPaymentId => 'รหัสการชำระเงิน';
 
   @override
-  String get lvPayConfirmations => 'การยืนยัน';
+  String get payCopyDetails => 'คัดลอกรายละเอียด';
 
   @override
-  String get lvPayCopyDetails => 'คัดลอกรายละเอียด';
-
-  @override
-  String lvShellStatusTip(String name, String state) {
+  String statusTip(String name, String state) {
     return '$name · $state';
   }
 
   @override
-  String get lvShellStateBehind => 'ตามหลัง';
+  String get statusStateBehind => 'ตามหลัง';
 
   @override
-  String get lvShellStateCatchingUp => 'กำลังตามให้ทัน';
+  String get statusOpensDetails => 'แสดงรายละเอียด';
 
   @override
-  String get lvShellStateConnecting => 'กำลังเชื่อมต่อ';
+  String get statusNotChecked => 'ยังไม่ได้ตรวจสอบ';
 
   @override
-  String get lvShellOpensDetails => 'แสดงรายละเอียด';
+  String get statusBoxListening => 'เชื่อมต่อแล้ว · รอรับการชำระเงิน';
 
   @override
-  String get lvShellLatestBlock => 'บล็อกล่าสุด';
+  String get statusBoxNotReachable => 'เข้าถึงไม่ได้ · กำลังลองต่อ';
 
   @override
-  String get lvShellThisWallet => 'กระเป๋าเงินนี้';
-
-  @override
-  String get lvShellUpToDate => 'เป็นปัจจุบัน';
-
-  @override
-  String get lvShellNotChecked => 'ยังไม่ได้ตรวจสอบ';
-
-  @override
-  String get lvShellLastChange => 'การเปลี่ยนแปลงล่าสุด';
-
-  @override
-  String get lvShellBoxListening => 'เชื่อมต่อแล้ว · รอรับการชำระเงิน';
-
-  @override
-  String get lvShellBoxNotReachable => 'เข้าถึงไม่ได้ · กำลังลองต่อ';
-
-  @override
-  String get lvShellBoxDownBody =>
-      'การชำระเงินถึงคุณจะรออยู่และเข้ามาเมื่อเซิร์ฟเวอร์กลับมา ไม่มีอะไรเปลี่ยนจนกว่าคุณจะสลับ';
-
-  @override
-  String lvShellOfferReady(String name) {
+  String statusOfferReady(String name) {
     return '$name พร้อมแล้ว';
   }
 
   @override
-  String lvShellOfferBody(String name) {
+  String statusOfferBody(String name) {
     return 'การสลับจะให้ที่อยู่ใหม่บน $name ทุกคนที่มีที่อยู่เดิมของคุณต้องใช้ที่อยู่ใหม่';
   }
 
   @override
-  String lvShellSwitchTo(String name) {
+  String statusSwitchTo(String name) {
     return 'สลับไปที่ $name';
   }
 
   @override
-  String get lvShellKeepWaiting => 'รอต่อ';
+  String get statusKeepWaiting => 'รอต่อ';
 
   @override
-  String get lvShellRelayDownTitle => 'เข้าถึงเซิร์ฟเวอร์ Epicbox ของคุณไม่ได้';
+  String get statusRelayDownTitle => 'เข้าถึงเซิร์ฟเวอร์ Epicbox ของคุณไม่ได้';
 
   @override
-  String lvShellRelayDownShort(String name) {
+  String statusRelayDownShort(String name) {
     return '$name รับช่วงต่อได้ โดยที่อยู่ของคุณจะเปลี่ยนไปด้วย';
   }
 
   @override
-  String get lvShellSwitch => 'สลับ';
+  String get statusSwitch => 'สลับ';
 
   @override
-  String lvShellSwitchedNotice(String name) {
+  String statusSwitchedNotice(String name) {
     return 'ตอนนี้ใช้ $name แล้ว ที่อยู่ใหม่ของคุณพร้อมแล้ว';
   }
 
   @override
-  String get lvShellShowNewAddress => 'แสดงที่อยู่ใหม่';
+  String get statusShowNewAddress => 'แสดงที่อยู่ใหม่';
 
   @override
-  String get lvShellAddress => 'ที่อยู่';
+  String get statusAddress => 'ที่อยู่';
 
   @override
-  String lvShellPairNotice(String name) {
+  String statusPairNotice(String name) {
     return '$name ต้องการจับคู่กับกระเป๋าเงินนี้';
   }
 
   @override
-  String lvShellQuietArriving(String amount) {
+  String statusQuietArriving(String amount) {
     return '+$amount กำลังเข้า';
   }
 
   @override
-  String get lvPolPosted => 'ส่งแล้ว';
+  String get payPosted => 'ส่งแล้ว';
 
   @override
-  String get deskLvStartPreviewLabel =>
-      'ภาพตัวอย่างภาพรวม ยิ่งเลือกลึก ยิ่งแสดงมาก';
+  String get deskUndercoverAbout => 'เกี่ยวกับ Tor เท่านั้น';
 
   @override
-  String get deskLvStartPreviewCaption =>
-      'ภาพรวมของคุณในมุมมองนี้ ข้อมูลที่บันทึกไว้ไม่เปลี่ยน';
-
-  @override
-  String get deskLvStartCover => 'เลือกระดับเพื่อดูภาพตัวอย่าง';
-
-  @override
-  String get deskLvStartUndercoverAbout => 'เกี่ยวกับ Tor เท่านั้น';
-
-  @override
-  String get deskLvStartHelpShallow =>
-      'น้ำตื้น · ที่อยู่เดียว ไม่มีชื่อเซิร์ฟเวอร์ ไม่มีสวิตช์';
-
-  @override
-  String get deskLvStartHelpDeeper =>
-      'ลึกขึ้น · กระเป๋าเงินเดิม พร้อมแสดงว่ากำลังทำอะไร ด้วยคำง่าย ๆ';
-
-  @override
-  String get deskLvStartHelpDeep =>
-      'น้ำลึก · ทุกสวิตช์ ทุกตัวเลข: แอปอย่างที่เป็นอยู่ตอนนี้';
-
-  @override
-  String get deskLvStartMiniWallet => 'กระเป๋าเงินหลัก';
-
-  @override
-  String get deskLvStartMiniLine => '+12.5 กำลังเข้า · 25.0 ถูกพักไว้';
-
-  @override
-  String get deskLvStartMiniFresh => 'ใหม่จากการขุด';
-
-  @override
-  String get deskLvSendHowTo => 'วิธีส่ง';
-
-  @override
-  String get deskLvSendButton => 'ส่ง';
-
-  @override
-  String deskLvSendButtonAmount(String amount) {
-    return 'ส่ง $amount EPIC';
-  }
-
-  @override
-  String deskLvSendButtonTo(String amount, String name) {
-    return 'ส่ง $amount EPIC ให้ $name';
-  }
-
-  @override
-  String get deskLvSendNothingLeaves =>
+  String get deskSendNothingLeaves =>
       'จะไม่มีอะไรออกไปจนกว่าจะกดส่ง หลังจากนั้นเรียกคืนไม่ได้';
 
   @override
-  String get deskLvSendPasswordTitle => 'รหัสผ่านของคุณ';
-
-  @override
-  String get deskLvSendConfirm => 'ส่ง';
-
-  @override
-  String deskLvSendLiveTo(String name) {
+  String deskSendLiveTo(String name) {
     return 'กำลังไปหา $name';
   }
 
   @override
-  String deskLvSendLiveAmountTo(String amount, String name) {
+  String deskSendLiveAmountTo(String amount, String name) {
     return '$amount EPIC ให้ $name';
   }
 
   @override
-  String deskLvSendLiveAmount(String amount) {
+  String deskSendLiveAmount(String amount) {
     return '$amount EPIC';
   }
 
   @override
-  String get deskLvSendYourAddress => 'ที่อยู่ของคุณ';
-
-  @override
-  String get deskLvSendReady => 'พร้อมรับเงิน';
-
-  @override
-  String get deskLvSendClosedInfo =>
-      'การชำระที่ส่งมาตอนกระเป๋าเงินปิดอยู่ จะมาถึงเมื่อเปิดกระเป๋า';
-
-  @override
-  String get deskLvSendPayFiles => 'ไฟล์การชำระเงิน';
-
-  @override
-  String get deskLvSendPrevAddress => 'ที่อยู่เดิม';
-
-  @override
-  String deskLvSendPrevText(String server) {
-    return 'ที่อยู่เดิมอยู่บน $server ใครที่มีที่อยู่นั้นต้องใช้ที่อยู่ใหม่';
-  }
-
-  @override
-  String deskLvPayConfirmingComma(int count, int target) {
+  String deskPayConfirmingComma(int count, int target) {
     return 'กำลังยืนยัน $count จาก $target';
   }
 
   @override
-  String deskLvPayOnItsWayTo(String name) {
+  String deskPayOnItsWayTo(String name) {
     return 'กำลังไปหา $name';
   }
 
   @override
-  String deskLvPaySendingTo(String name) {
-    return 'กำลังส่งให้ $name';
-  }
-
-  @override
-  String deskLvPayArrivingFrom(String name) {
+  String deskPayArrivingFrom(String name) {
     return 'กำลังเข้ามาจาก $name';
   }
 
   @override
-  String deskLvPayStartedAt(String amount, String time) {
+  String deskPayStartedAt(String amount, String time) {
     return '$amount EPIC · เริ่มเมื่อ $time';
   }
 
   @override
-  String deskLvPayHeroArriving(String amount, String name) {
-    return '+$amount กำลังเข้ามาจาก $name';
-  }
+  String get deskPayTileConfirming => 'ยังกำลังยืนยัน';
 
   @override
-  String deskLvPayHeroArrivingMany(String amount) {
-    return '+$amount กำลังเข้ามา';
-  }
+  String get deskPayTileMining => 'ใหม่จากการขุด';
 
   @override
-  String deskLvPayHeroHold(String amount, String name) {
-    return '$amount ถูกพักไว้จนกว่า $name จะลงนาม';
-  }
+  String get deskPayTileAwaiting => 'รอการตอบกลับ';
 
   @override
-  String deskLvPayHeroHoldMany(String amount) {
-    return '$amount ถูกพักไว้จนกว่าจะลงนาม';
-  }
+  String get deskPayTileLocked => 'กันไว้สำหรับการส่ง';
 
   @override
-  String get deskLvPayHeroNothing => 'ยังไม่มีอะไรกำลังเข้ามา';
+  String get deskPayMaturing => 'ใหม่จากการขุด ยังใช้ไม่ได้';
 
   @override
-  String get deskLvPayReadyHead => 'กระเป๋าเงินพร้อมแล้ว';
+  String get deskStatusFailover => 'สลับโหนดอัตโนมัติ';
 
   @override
-  String get deskLvPayReadyText => 'แชร์ที่อยู่เพื่อรับ EPIC แรก';
+  String get deskStatusOn => 'เปิด';
 
   @override
-  String get deskLvPayTileConfirming => 'ยังกำลังยืนยัน';
+  String get deskStatusHeight => 'ความสูง';
 
   @override
-  String get deskLvPayTileMining => 'ใหม่จากการขุด';
+  String get deskStatusVersion => 'เวอร์ชัน';
 
   @override
-  String get deskLvPayTileAwaiting => 'รอการตอบกลับ';
-
-  @override
-  String get deskLvPayTileLocked => 'กันไว้สำหรับการส่ง';
-
-  @override
-  String get deskLvPayImmatureCasual => 'ใหม่จากการขุด ยังใช้ไม่ได้';
-
-  @override
-  String get deskLvPayKind => 'การชำระเงิน';
-
-  @override
-  String get deskLvShellNewsTitle => 'ใหม่: มุมมองของกระเป๋าเงิน';
-
-  @override
-  String get deskLvShellNewsText =>
-      'การติดตั้งนี้แสดงทุกอย่างเหมือนเดิม น้ำตื้นและลึกขึ้นแสดงน้อยกว่า';
-
-  @override
-  String get deskLvShellNewsLook => 'ไปดู';
-
-  @override
-  String get deskLvShellFailover => 'สลับโหนดอัตโนมัติ';
-
-  @override
-  String get deskLvShellOn => 'เปิด';
-
-  @override
-  String get deskLvShellHeight => 'ความสูง';
-
-  @override
-  String get deskLvShellVersion => 'เวอร์ชัน';
-
-  @override
-  String get deskLvShellRecheckHint =>
+  String get deskStatusRecheckHint =>
       'ถ้าจำนวนเงินดูไม่ถูกต้อง กระเป๋าเงินจะอ่านเชนใหม่อีกครั้ง';
 
   @override
-  String get lvShellSwitchServer => 'เปลี่ยนเซิร์ฟเวอร์';
-
-  @override
-  String get deskLvShellSwitchServer => 'เปลี่ยนเซิร์ฟเวอร์';
-
-  @override
-  String get deskLvShellNoOtherServer => 'ไม่มีเซิร์ฟเวอร์อื่นในรายการ';
+  String get statusSwitchServer => 'เปลี่ยนเซิร์ฟเวอร์';
 
   @override
   String get deskLastSessionFroze => 'ครั้งที่แล้วแอปไม่ตอบสนอง ส่งบันทึกไหม';
@@ -16733,12 +16388,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbFailedTitle => 'ไม่เสร็จสิ้น';
 
   @override
-  String deskOnbRestoreBadWords(String words) {
-    return 'ไม่อยู่ในรายการคำ: $words';
+  String deskOnbRestoreBadWords(String positions) {
+    return 'คำที่ $positions ไม่อยู่ในรายการคำ';
   }
 
   @override
-  String get deskLvPayOnEpicbox => 'อยู่บน Epicbox';
+  String get deskPayOnEpicbox => 'อยู่บน Epicbox';
 
   @override
   String get deskRailReceivingInternet => 'กำลังรับ · อินเทอร์เน็ต';
@@ -16976,7 +16631,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get pairScan => 'สแกน QR';
+  String get pairScan => 'สแกนโค้ด';
 
   @override
   String get pairPasteField => 'วางคำเชิญ';
@@ -17375,11 +17030,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'มุมมองอื่นหรือสวิตช์ในขั้นสูงจะแสดงรายการเหล่านี้';
 
   @override
-  String deskSetSearchShowIn(String view) {
-    return 'แสดงใน $view';
-  }
-
-  @override
   String get deskSetSearchTurnOn => 'เปิด';
 
   @override
@@ -17405,11 +17055,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetSearchResults => 'ผลการค้นหา';
-
-  @override
-  String deskSetSearchViewGate(String view) {
-    return 'มุมมอง $view';
-  }
 
   @override
   String deskSetSearchFeatGate(String feature) {
@@ -17443,18 +17088,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String deskSetSearchViewApplied(String view) {
-    return 'มุมมอง: $view';
-  }
-
-  @override
   String deskSetSearchFeatApplied(String feature) {
     return 'ขั้นสูง › $feature: เปิด';
-  }
-
-  @override
-  String deskSetSearchFallbackView(String page, String view) {
-    return '$page แสดงในมุมมอง $view';
   }
 
   @override
@@ -17518,9 +17153,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetGrpServerStatus => 'สถานะเซิร์ฟเวอร์';
-
-  @override
-  String get deskSetGrpView => 'มุมมอง';
 
   @override
   String get deskSetGrpShowsMore => 'แสดงเพิ่มเติม';
@@ -17839,17 +17471,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetSynStatusSite => 'สถานะ, สุขภาพ, ออนไลน์, ตรวจสอบ';
 
   @override
-  String get deskSetRowView => 'มุมมอง';
-
-  @override
-  String get deskSetRowViewHint =>
-      'น้ำตื้น ลึกขึ้น หรือน้ำลึก: แสดงวอลเล็ตมากแค่ไหน';
-
-  @override
-  String get deskSetSynView =>
-      'ระดับ, ความลึก, น้ำตื้น, ลึกขึ้น, น้ำลึก, ง่าย, ผู้เชี่ยวชาญ, มือใหม่, โหมดขั้นสูง';
-
-  @override
   String get deskSetRowAdvOutputsHint =>
       'หน้าเอาต์พุต: เหรียญที่รวมเป็นยอดเงิน';
 
@@ -18007,18 +17628,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetAcctRemove => 'ลบ';
 
   @override
-  String get deskSetAdvViewLineOne =>
-      'ส่ง รับ และสำรองข้อมูล เลือกโหนดและเซิร์ฟเวอร์ Epicbox ให้อัตโนมัติ';
-
-  @override
-  String get deskSetAdvViewLineTwo =>
-      'เพิ่มวิธีชำระเงิน โหนด โหมดเครือข่าย และกระเป๋าอื่น';
-
-  @override
-  String get deskSetAdvViewLineThree =>
-      'เพิ่มเอาต์พุต ใบแจ้งหนี้ โหนดในเครื่อง และทุกสวิตช์ขั้นสูง';
-
-  @override
   String get deskSetFrameBack => 'กระเป๋า';
 
   @override
@@ -18129,7 +17738,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskRailTorForPayments => 'สำหรับการชำระเงิน';
 
   @override
-  String get deskBarKeySearch => 'ค้นหาการตั้งค่า';
+  String get deskBarKeySearch => 'ช่องในหน้าแรก; ในการตั้งค่าคือช่องค้นหา';
 
   @override
   String get deskBarKeySearchHere => 'ค้นหา ขณะอยู่ในการตั้งค่า';
@@ -18219,7 +17828,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendHeldWhileTorOn => 'ถูกระงับขณะ Tor เปิดอยู่';
 
   @override
-  String get sendHeldModeNormal => 'โหมดเครือข่าย: ปกติ';
+  String get sendHeldModeNormal => 'โหมดเครือข่าย: การเชื่อมต่อทั้งหมด';
 
   @override
   String get sendHeldTorIsOff => 'Tor ปิดอยู่';
@@ -19544,7 +19153,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskLvPaySendingInPerson => 'กำลังส่งด้วยตนเอง';
+  String get deskPaySendingInPerson => 'กำลังส่งด้วยตนเอง';
 
   @override
   String get deskInvIssuerWaitingInPerson =>
@@ -19617,12 +19226,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskIpOnlineDetails => 'รายละเอียด';
 
   @override
-  String deskLvPaySendingVia(String via) {
+  String deskPaySendingVia(String via) {
     return 'กำลังส่ง $via';
   }
 
   @override
-  String deskLvPayArrivingVia(String via) {
+  String deskPayArrivingVia(String via) {
     return 'กำลังเข้ามา $via';
   }
 
@@ -19672,12 +19281,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String deskLvSendLiveVia(String via) {
+  String deskSendLiveVia(String via) {
     return 'กำลังไป $via';
   }
 
   @override
-  String deskLvSendLiveAmountVia(String amount, String via) {
+  String deskSendLiveAmountVia(String amount, String via) {
     return '$amount EPIC $via';
   }
 
@@ -19727,9 +19336,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskQrPastedName => 'ข้อความที่วาง';
-
-  @override
-  String get deskQrScanFinalize => 'หรือสแกนคำตอบของเขาเป็น QR Code';
 
   @override
   String get deskSetTxQrHint =>
@@ -21078,6 +20684,179 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneHomeFirstPaymentHint => 'จะแสดงที่นี่เมื่อมาถึง';
 
   @override
+  String get deskOvRequest => 'ขอรับเงิน';
+
+  @override
+  String get deskOvInMotion => 'กำลังดำเนินการ';
+
+  @override
+  String deskOvSendTo(String name) {
+    return 'ส่งให้ $name';
+  }
+
+  @override
+  String get deskOvFieldHint => 'พิมพ์ชื่อ จำนวน ที่อยู่ หรือรหัสการชำระเงิน';
+
+  @override
+  String get deskOnbWelcomeFactAccount => 'ไม่ต้องมีบัญชี';
+
+  @override
+  String get deskOnbWelcomeFactAccountText =>
+      'ไม่ต้องสมัคร คีย์อยู่บนคอมพิวเตอร์เครื่องนี้เท่านั้น';
+
+  @override
+  String get deskOnbWelcomeFactLink => 'จ่ายด้วยลิงก์เดียว';
+
+  @override
+  String get deskOnbWelcomeFactLinkText =>
+      'ลิงก์ epic1 และ Epicbox ส่งการชำระเงิน ปิดผนึกระหว่างผู้ติดต่อที่จับคู่กัน';
+
+  @override
+  String get deskOnbWelcomeFactNode => 'โหนดของคุณเอง หากต้องการ';
+
+  @override
+  String get deskOnbWelcomeFactNodeText =>
+      'กระเป๋าเงินรันโหนดบนคอมพิวเตอร์เครื่องนี้ได้ ใช้โหนดสาธารณะก็ได้';
+
+  @override
+  String get deskOnbUnlockLead => 'ใส่รหัสผ่านเพื่อเปิดกระเป๋าเงินนี้';
+
+  @override
+  String get deskOvLast30 => '30 วันล่าสุด';
+
+  @override
+  String get deskOvIn => 'เข้า';
+
+  @override
+  String get deskOvOut => 'ออก';
+
+  @override
+  String deskSendSummaryTo(String name) {
+    return 'ถึง $name';
+  }
+
+  @override
+  String get deskPairNameTitle => 'ชื่อที่แสดงเมื่อจับคู่';
+
+  @override
+  String get deskPairNameDesc =>
+      'กระเป๋าที่จับคู่จะแสดงชื่อนี้ข้างการชำระเงินแบบปิดผนึกและใบแจ้งหนี้ เว้นว่างไว้เพื่อจับคู่โดยไม่มีชื่อ';
+
+  @override
+  String get deskPairNameField => 'ชื่อที่แสดง';
+
+  @override
+  String get deskSendPickSendTitle => 'ส่งถึงผู้ติดต่อ';
+
+  @override
+  String get deskSendPickSendDesc =>
+      'ผู้ติดต่อที่จับคู่แล้วจะได้รับการชำระเงินแบบปิดผนึก ส่วนผู้ติดต่ออื่นจะได้รับที่ที่อยู่ที่บันทึกไว้';
+
+  @override
+  String deskSendPickSendTo(String name) {
+    return 'ส่งถึง $name';
+  }
+
+  @override
+  String deskSendPickChooseName(String name) {
+    return 'เลือก $name';
+  }
+
+  @override
+  String get deskSendPickChoose => 'เลือก';
+
+  @override
+  String get deskLicTitle => 'ข้อความสัญญาอนุญาต';
+
+  @override
+  String get deskLicDesc =>
+      'BT Wallet และส่วนประกอบที่ใช้สร้าง แต่ละส่วนพร้อมสัญญาอนุญาต เปิดรายการเพื่ออ่านฉบับเต็ม';
+
+  @override
+  String deskLicSearch(int count) {
+    return 'ค้นหาในแพ็กเกจ $count รายการ';
+  }
+
+  @override
+  String get deskLicNone => 'ไม่มีแพ็กเกจที่มีคำนี้ในชื่อ';
+
+  @override
+  String get deskSetLndMoveFrom => 'จาก';
+
+  @override
+  String get deskSetLndMoveTo => 'ไปยัง';
+
+  @override
+  String get deskSetLndMoveFree => 'พื้นที่ว่างที่นั่น';
+
+  @override
+  String get deskSetLndMoveFreshNote =>
+      'เริ่มใหม่ที่นั่น จะดาวน์โหลดบล็อกเชนลงในโฟลเดอร์ใหม่แทน';
+
+  @override
+  String deskSetRecvEpboxOffSent(String time) {
+    return 'ส่งเมื่อ $time · รอการตอบกลับ';
+  }
+
+  @override
+  String get deskSetRecvEpboxOffNote =>
+      'การชำระเงินที่ส่งไปยังที่อยู่ Epicbox จะรออยู่ที่เซิร์ฟเวอร์จนกว่าจะเปิด Epicbox อีกครั้ง';
+
+  @override
+  String get deskSetRecvEpboxKeepOn => 'เปิดไว้';
+
+  @override
+  String get deskFinCardTitle => 'ทำการชำระเงินให้เสร็จ';
+
+  @override
+  String get deskFinCardLead =>
+      'เปิดไฟล์ตอบกลับที่ผู้รับส่งกลับมา กระเป๋าจะทำการชำระเงินให้เสร็จและส่งเข้าสู่เครือข่าย';
+
+  @override
+  String get deskFinScanLink => 'สแกนการตอบกลับเป็นโค้ด';
+
+  @override
+  String get deskFinPasteLink => 'วางเป็นข้อความ';
+
+  @override
+  String get deskFinPasteEmpty => 'ไม่มีอะไรให้วาง: คัดลอกการตอบกลับก่อน';
+
+  @override
+  String get deskSetLnodePortsHint =>
+      'ปุ่มบันทึกจะใช้ได้เมื่อมีการเปลี่ยนพอร์ต';
+
+  @override
+  String get deskSendPickKeyMove => 'เลือก';
+
+  @override
+  String get deskSendPickKeySend => 'ส่งถึงรายการที่เลือก';
+
+  @override
+  String get deskSendPickKeyTake => 'ใช้รายการที่เลือก';
+
+  @override
+  String get deskLicEmpty => 'บิลด์นี้ไม่มีข้อความสัญญาอนุญาต';
+
+  @override
+  String get deskLicKeyOpen => 'เปิดแพ็กเกจ';
+
+  @override
+  String get deskOnbKeyNextCreate => 'ช่องถัดไป แล้วสร้าง';
+
+  @override
+  String get deskOnbKeyNextRestore => 'ช่องถัดไป แล้วกู้คืน';
+
+  @override
+  String get deskOnbKeyNextSet => 'ช่องถัดไป แล้วตั้งค่า';
+
+  @override
+  String get deskOnbKeyNextImport => 'ช่องถัดไป แล้วนำเข้า';
+
+  @override
+  String get errorCancelledOnRelay =>
+      'อีกฝ่ายยกเลิกรายการนี้แล้ว จึงถูกยกเลิกที่นี่ด้วย';
+
+  @override
   String get phoneSendMaxNoteNoFee => 'ทั้งหมดที่คุณมี หักค่าธรรมเนียม';
 
   @override
@@ -21242,4 +21021,25 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskInvIssuerFailed =>
       'ไม่ได้ส่งใบแจ้งหนี้ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง';
+
+  @override
+  String get deskKitQrEnlarge => 'ขยายคิวอาร์โค้ด';
+
+  @override
+  String get deskKitQrCode => 'คิวอาร์โค้ด';
+
+  @override
+  String get deskConJoinButton => 'เปิดสมุดที่อยู่';
+
+  @override
+  String get deskConJoinDesc => 'ใส่รหัสผ่านของกระเป๋าอื่นที่ใช้สมุดที่อยู่นี้';
+
+  @override
+  String get deskConJoinWallet => 'กระเป๋า';
+
+  @override
+  String get deskConJoinPassword => 'รหัสผ่าน';
+
+  @override
+  String get deskConJoinDone => 'เปิดสมุดที่อยู่แล้ว';
 }

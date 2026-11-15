@@ -1,0 +1,8 @@
+{
+  "deskSendNothingLeaves": "จะไม่มีอะไรออกไปจนกว่าจะกดส่ง หลังจากนั้นเรียกคืนไม่ได้",
+  "deskSendLiveTo": "กำลังไปหา {name}",
+  "deskSendLiveAmountTo": "{amount} EPIC ให้ {name}",
+  "deskSendLiveAmount": "{amount} EPIC",
+  "deskSendLiveVia": "กำลังไป {via}",
+  "deskSendLiveAmountVia": "{amount} EPIC {via}"
+}

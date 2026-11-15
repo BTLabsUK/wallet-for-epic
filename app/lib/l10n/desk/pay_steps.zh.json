@@ -1,0 +1,15 @@
+{
+  "deskPayOnEpicbox": "在 Epicbox 上",
+  "deskPayConfirmingComma": "确认中，{count}/{target}",
+  "deskPayOnItsWayTo": "正在发往 {name}",
+  "deskPaySendingInPerson": "正在当面发送",
+  "deskPayArrivingFrom": "正在收取来自 {name} 的付款",
+  "deskPaySendingVia": "正在{via}发送",
+  "deskPayArrivingVia": "正在{via}收取",
+  "deskPayStartedAt": "{amount} EPIC · 开始于 {time}",
+  "deskPayTileConfirming": "仍在确认",
+  "deskPayTileMining": "刚挖出的币",
+  "deskPayTileAwaiting": "等待回复",
+  "deskPayTileLocked": "为付款预留",
+  "deskPayMaturing": "刚挖出的币，暂不可用"
+}

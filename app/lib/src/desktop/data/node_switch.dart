@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /// A node switch the user started (Settings › Node, the status popover), while it runs: what the
-/// selected server field and the sidebar status say at once, before the wallet has moved.
+/// selected server field and the status bar say at once, before the wallet has moved.
 library;
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../address_format.dart' show railHost;
+import '../../address_format.dart' show serviceHost;
 import '../../l10n.dart' show AppLocalizations;
 import '../../node/local_node_state.dart' show LocalNodePhase, LocalNodeState;
 import '../widgets/status.dart' show EState;
@@ -104,7 +104,7 @@ String nodeSwitchText(AppLocalizations l, NodeSwitch s) => switch (s.step) {
   NodeSwitchStep.stopping => l.deskNodeSwitchStopping,
 };
 
-/// The rail's Node row while a switch runs: the node switched to, and what happens.
+/// The status bar's Node light while a switch runs: the node switched to, and what happens.
 NodeView nodeSwitchView(AppLocalizations l, NodeSwitch s) => NodeView(
   word: switch (s.step) {
     NodeSwitchStep.connecting => l.deskRailConnecting,
@@ -112,6 +112,6 @@ NodeView nodeSwitchView(AppLocalizations l, NodeSwitch s) => NodeView(
     NodeSwitchStep.stopping => l.deskNodeSwitchStoppingWord,
   },
   state: EState.active,
-  host: s.url == null ? l.deskSetNodeLocalNode : railHost('Node', nodeHost(s.url!)), // l10n-ok: railHost's row key
+  host: s.url == null ? l.deskSetNodeLocalNode : serviceHost('Node', nodeHost(s.url!)), // l10n-ok: serviceHost's row key
   lines: [nodeSwitchText(l, s)],
 );

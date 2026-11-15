@@ -1,0 +1,7 @@
+{
+  "deskStatusFailover": "Node-Wechsel",
+  "deskStatusOn": "Ein",
+  "deskStatusHeight": "Höhe",
+  "deskStatusVersion": "Version",
+  "deskStatusRecheckHint": "Wirkt der Betrag falsch, liest die Wallet die Chain erneut."
+}

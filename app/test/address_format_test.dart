@@ -56,17 +56,17 @@ void main() {
     });
   });
 
-  group('railHost', () {
+  group('serviceHost', () {
     test('drops the label the row name already says', () {
-      expect(railHost('Epicbox', 'epicbox.stackwallet.com'), 'stackwallet.com');
-      expect(railHost('Node', 'node.btlabs.uk'), 'btlabs.uk');
-      expect(railHost('node', 'Node.btlabs.uk'), 'btlabs.uk');
+      expect(serviceHost('Epicbox', 'epicbox.stackwallet.com'), 'stackwallet.com');
+      expect(serviceHost('Node', 'node.btlabs.uk'), 'btlabs.uk');
+      expect(serviceHost('node', 'Node.btlabs.uk'), 'btlabs.uk');
     });
     test('keeps hosts that do not match or are short', () {
-      expect(railHost('Node', 'localhost'), 'localhost');
-      expect(railHost('Node', 'epicnet.us'), 'epicnet.us');
-      expect(railHost('Node', 'node.us'), 'node.us');
-      expect(railHost('Epicbox', 'node.btlabs.uk'), 'node.btlabs.uk');
+      expect(serviceHost('Node', 'localhost'), 'localhost');
+      expect(serviceHost('Node', 'epicnet.us'), 'epicnet.us');
+      expect(serviceHost('Node', 'node.us'), 'node.us');
+      expect(serviceHost('Epicbox', 'node.btlabs.uk'), 'node.btlabs.uk');
     });
   });
 
@@ -201,16 +201,5 @@ void main() {
       expect(hostPort('  Local node '), 'Local node');
       expect(hostPort(''), '');
     });
-  });
-
-  test('shortHost drops the scheme, the port and the first label', () {
-    expect(shortHost('https://node.btlabs.uk'), 'btlabs.uk');
-    expect(shortHost('https://node.epicnet.us:3413'), 'epicnet.us');
-    expect(shortHost('epicbox.epiccash.com'), 'epiccash.com');
-    expect(shortHost('epicbox.stackwallet.com:443'), 'stackwallet.com');
-    expect(shortHost('node.pool.example.org'), 'pool.example.org');
-    expect(shortHost('stackwallet.com'), 'stackwallet.com');
-    expect(shortHost('http://127.0.0.1:3413'), '127.0.0.1');
-    expect(shortHost('localhost'), 'localhost');
   });
 }

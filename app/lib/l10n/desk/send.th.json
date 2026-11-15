@@ -67,7 +67,6 @@
   "deskSendEpicboxOff": "Epicbox ไม่ได้เชื่อมต่อ",
   "deskSendEpicboxOffTab": "เปิดการรับผ่าน Epicbox เพื่อส่งผ่าน Epicbox หรือใช้ {method}",
   "deskSendEpicboxTurnOn": "เปิดการรับผ่าน Epicbox",
-  "deskSendDoneViaDirect": "ทำรายการเสร็จและส่งเข้าเครือข่ายแล้ว",
   "deskSendDoneViaEpicbox": "ส่งให้ Epicbox แล้ว จะสำเร็จเมื่อผู้รับตอบกลับ",
   "deskSendViewTx": "ดูในประวัติ",
   "deskSendFailedTitle": "ส่งไม่สำเร็จ",
@@ -132,7 +131,6 @@
   "deskSendDandelionOff": "ปิด Dandelion++",
   "deskSendFactMessage": "ข้อความ",
   "deskSendPassword": "รหัสผ่าน",
-  "deskSendPasswordHelp": "ทุกการส่งต้องใส่รหัสผ่านกระเป๋าเงิน",
   "deskSendBusyFile": "กำลังสร้างไฟล์",
   "deskSendBusyTor": "กำลังติดต่อกระเป๋าเงินของผู้รับผ่าน Tor… อาจใช้เวลาสักพัก เปิดแอปไว้",
   "deskSendBusy": "กำลังส่ง อาจใช้เวลาไม่กี่วินาที เปิดหน้าต่างนี้ไว้",
@@ -145,5 +143,14 @@
   "deskSendMessageTooLongPlain": "ข้อความยาวเกินไป โปรดย่อให้สั้นลง",
   "deskSendRelayUnknownTitle": "ไม่รู้จักเซิร์ฟเวอร์ Epicbox",
   "deskSendRelayUnknownText": "แอปไม่รู้จักเซิร์ฟเวอร์ {relay} ตรวจสอบที่อยู่ก่อนส่ง แต่ยังส่งได้",
-  "deskSendHintNeedsMethod": "การตรวจสอบต้องใช้ {method}"
+  "deskSendHintNeedsMethod": "การตรวจสอบต้องใช้ {method}",
+  "deskSendSummaryTo": "ถึง {name}",
+  "deskSendPickSendTitle": "ส่งถึงผู้ติดต่อ",
+  "deskSendPickSendDesc": "ผู้ติดต่อที่จับคู่แล้วจะได้รับการชำระเงินแบบปิดผนึก ส่วนผู้ติดต่ออื่นจะได้รับที่ที่อยู่ที่บันทึกไว้",
+  "deskSendPickSendTo": "ส่งถึง {name}",
+  "deskSendPickChooseName": "เลือก {name}",
+  "deskSendPickChoose": "เลือก",
+  "deskSendPickKeyMove": "เลือก",
+  "deskSendPickKeySend": "ส่งถึงรายการที่เลือก",
+  "deskSendPickKeyTake": "ใช้รายการที่เลือก"
 }

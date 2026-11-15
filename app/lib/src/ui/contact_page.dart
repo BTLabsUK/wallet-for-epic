@@ -44,7 +44,7 @@ import '../amount.dart' show displayEpic, minusSign;
 import 'phone_tx_row.dart' show paymentInProgress;
 import 'tx_details_screen.dart' show TxDetailsScreen;
 import '../trust_ids.dart';
-import 'levels/payment_steps.dart' show paymentStepWord;
+import 'payment_steps.dart' show paymentStepWord;
 import 'epic1/epic1_sealed.dart' show phoneShowsSealed;
 import '../contact_label.dart' show ContactLabelListMark;
 import 'contact_label_mark.dart' show AvatarLabelMark, ContactLabelGlyph;
@@ -92,10 +92,6 @@ String contactInitials(String name) {
   final letters = nameInitials(name, phone: true);
   return letters.isEmpty ? '?' : letters;
 }
-
-/// How the app reaches [address]: `Epicbox`, `Link Payment · HTTP` for an http(s) address, `Link ·
-/// Tor` for an onion address.
-String contactTag(AppLocalizations l, String address) => recipientMethodWord(l, parseRecipient(address).kind);
 
 /// How many of the newest payments the conversation shows; the rest are in Activity.
 const int contactBubbleCount = 8;

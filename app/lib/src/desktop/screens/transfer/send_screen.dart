@@ -21,7 +21,6 @@ import '../../../trust_ids.dart';
 import '../../data/devices_state.dart' show deskHeldProvider, deskLinkedDevicesOnProvider;
 import '../devices/link_flow.dart' show showDeskLinkDevice;
 import '../../data/desk_errors.dart' show deskErrorText;
-import '../../data/desk_levels.dart' show deskLevelFeaturesProvider, deskLevelUiProvider;
 import '../../data/net_mode_view.dart';
 import '../../data/tor_view.dart';
 import '../../../models.dart' show PairingRecord, PairingState, SealMode, epicboxKey, slateMessageMaxBytes;
@@ -76,6 +75,7 @@ import '../../../recipient.dart' show epic1AddressOnly;
 import '../epic1/epic1_files.dart' show jumpToEpic1Switch, showEpic1ModeDialog;
 import '../epic1/send_link.dart' show Epic1SendPage;
 import 'send_summary_rows.dart';
+import '../../../ui/theme/protocol.dart' show CornerTicksPainter;
 
 /// Where the Send page is, so the tour reaches every state without taps.
 enum SendStep { form, errors, review, sending, done, fileReady, failed }
@@ -280,7 +280,7 @@ class SendScreen extends ConsumerWidget {
     final a = arg;
     final contact = a is Contact || (a is SendArgs && (a.contact != null || a.pairingTo != null));
     if (ref.watch(deskPaymentModeProvider) == PaymentMode.epic1) {
-      if (!contact) return Epic1SendPage(code: a is SendArgs ? a.code ?? a.recipient : null);
+      if (!contact) return Epic1SendPage(code: a is SendArgs ? a.code ?? a.recipient : null, amount: a is SendArgs ? a.amount : null);
       final picked = a is Contact ? a : (a as SendArgs).contact;
       if (picked != null) {
         if (contactEpic1Link(ref, picked) case final link?) return Epic1SendPage(key: ValueKey(link), code: link);
@@ -358,11 +358,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   // The failed payment's message, worded when shown.
   String Function(AppLocalizations l)? _failure;
 
-  /// Wallet levels: Shallow sends from the page itself (no Review step) and by Epicbox alone,
-  /// unnamed (no method strip); Deeper and Deep end keep the method strip and Review.
-  bool get _reviewStep => ref.read(deskLevelUiProvider).sendReviewStep;
-  bool get _strip => ref.read(deskLevelFeaturesProvider).methodStrip;
-
   /// The failed payment may exist (waiting in Activity): no Review again.
   bool _failureInActivity = false;
 
@@ -432,10 +427,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   /// The method this send goes by: File for the file form, Epicbox for a pairing, else the
-  /// address's. Shallow sends by Epicbox alone. Epicbox while To holds no address.
+  /// address's. Epicbox while To holds no address.
   TxMethod get _method {
     if (_file) return TxMethod.file;
-    if (_viaPairing || !_strip) return TxMethod.epicbox;
+    if (_viaPairing) return TxMethod.epicbox;
     return _methodOf(_read) ?? TxMethod.epicbox;
   }
 
@@ -495,7 +490,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         if (mounted) openPaymentText(code, origin: args.codeOrigin);
       });
     }
-    // Send opened plainly (the sidebar, Overview) takes the form as it was left.
+    // Send opened plainly (its tab, Overview) takes the form as it was left.
     final kept = _keeper.kept;
     _keeper.kept = null;
     if (a == null && kept != null && kept.wallet == _wallet) _restore(kept);
@@ -651,10 +646,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   /// What the network mode holds the address in To with ([sendHoldFor]); null when it may go,
   /// for the file form and a pairing (their own notices say what holds them).
-  SendHold? _hold(DeskState st) => _file || _viaPairing || !_strip ? null : sendHoldFor(_read, mode: deskNetMode(st), torOn: _torOn(st));
+  SendHold? _hold(DeskState st) => _file || _viaPairing ? null : sendHoldFor(_read, mode: deskNetMode(st), torOn: _torOn(st));
 
   /// The switch (Settings › Transactions) the address in To needs; null for none yet.
-  MethodKind? get _needs => !_strip ? (_read.kind == RecipientInputKind.epicbox ? MethodKind.epicbox : null) : sendMethodKind(_read);
+  MethodKind? get _needs => sendMethodKind(_read);
 
   /// What else holds this send: the mode with no address in To yet (an address's hold is
   /// [_hold]), Tor only waiting for tor, and the method's switch (Settings › Transactions:
@@ -799,11 +794,11 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   /// What the mode holds an address [r] with now.
   SendHold? _heldOf(RecipientInput r, DeskState st) => sendHoldFor(r, mode: deskNetMode(st), torOn: _torOn(st));
 
-  /// [r] can be sent to by this build, at this level, with its method switched on (http(s)
+  /// [r] can be sent to by this build, with its method switched on (http(s)
   /// needs no switch).
   bool _sendable(RecipientInput r, DeskState st) {
     final k = sendMethodKind(r);
-    if (k == null || (k == MethodKind.linkTor && !DeskFeatures.tor) || (!_strip && k != MethodKind.epicbox)) return false;
+    if (k == null || (k == MethodKind.linkTor && !DeskFeatures.tor)) return false;
     // Link · HTTP's switch turns the listener on and off, never a send.
     return k == MethodKind.linkHttp || st.settings.payments.offers(k);
   }
@@ -841,7 +836,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   void _askReach(DeskState st) {
     final r = _read;
     final mode = deskNetMode(st);
-    if (!_strip || _file || !reachCheckApplies(r, mode: mode) || _heldOf(r, st) != null) return;
+    if (_file || !reachCheckApplies(r, mode: mode) || _heldOf(r, st) != null) return;
     final key = r.address;
     if (!_reachAsked.add(key)) return;
     _reachSlow = false;
@@ -1446,7 +1441,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   Future<void> _pick() async {
-    final c = await showContactPicker(context);
+    final c = await showContactPicker(context, send: true);
     if (c == null || !mounted) return;
     _use(c);
   }
@@ -1540,8 +1535,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     }
     // The build without Tor reaches no onion, by any method.
     if (!DeskFeatures.tor && r.kind == RecipientInputKind.onion) return l.sendTorNotInVersion;
-    // Shallow sends by Epicbox alone.
-    if (!_strip && r.kind != RecipientInputKind.epicbox) return l.deskSendErrEpicbox;
     if (_ownAddressError(st) case final own?) return own;
     if (r.kind == RecipientInputKind.epicbox) {
       if (_noPaymentsProblem(address: r.address) case final stop?) return stop;
@@ -1684,7 +1677,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       dismissible: false,
       builder: (_) => _ReviewDialog(
         draft: draft,
-        compact: !_reviewStep,
         startBusy: startBusy,
         checkPassword: api.checkPassword,
         // The core chooses the inputs again when it sends: an output that finished confirming
@@ -1813,9 +1805,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final st = ref.watch(deskProvider);
     final nav = ref.read(deskNavProvider.notifier);
     final res = _result;
-    // A level change redraws the page.
-    ref.watch(deskLevelUiProvider);
-    ref.watch(deskLevelFeaturesProvider);
     // The Outputs defaults and the balance feed the estimate: a change estimates again.
     ref.watch(deskOutputPrefsProvider);
     ref.listen(deskOutputPrefsProvider, (_, _) => _replan());
@@ -1836,47 +1825,47 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         final narrow = outer.maxWidth - 2 * Sp.x8 < Lay.xl;
         final form = res is! SendFileReady && res is! SendDone;
         return DeskStepBack(
-      onBack: res is! SendFileReady && (_to.text.isNotEmpty || _amount.text.isNotEmpty || _message.text.isNotEmpty) ? () {} : null,
-      child: EPage(
-      title: context.l10n.deskSendTitle,
-      footer: narrow && form ? _reviewBar(st) : null,
-      titleTrailing: res is SendFileReady || !_strip || _netBlock(st).byMode || !DeskFeatures.tor ? null : TorChip(_torWay(st)),
-      width: EPageWidth.mid,
-      child: res is SendFileReady
-          ? _fileReady(res, nav)
-          : res is SendDone
-          ? _done(res, nav)
-          : LayoutBuilder(
-              builder: (context, box) {
-                final wide = box.maxWidth >= Lay.xl;
-                // Tab: the notices' actions, the form's fields, then Review send; Enter in Amount reviews.
-                final notices = _notices(st);
-                final form = FocusTraversalOrder(order: const NumericFocusOrder(1), child: FocusTraversalGroup(child: _form(st)));
-                final summary = FocusTraversalOrder(order: const NumericFocusOrder(2), child: FocusTraversalGroup(child: _summary(st, res, review: !narrow)));
-                return EForm(
-                  onSubmit: _canSend(st) && !_reviewing ? _review : null,
-                  child: FocusTraversalGroup(
-                    policy: OrderedTraversalPolicy(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (notices.isNotEmpty)
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(0),
-                            child: FocusTraversalGroup(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: notices),
-                            ),
+          onBack: res is! SendFileReady && (_to.text.isNotEmpty || _amount.text.isNotEmpty || _message.text.isNotEmpty) ? () {} : null,
+          child: EPage(
+            title: context.l10n.deskSendTitle,
+            footer: narrow && form ? _reviewBar(st) : null,
+            titleTrailing: res is SendFileReady || _netBlock(st).byMode || !DeskFeatures.tor ? null : TorChip(_torWay(st)),
+            width: EPageWidth.mid,
+            child: res is SendFileReady
+                ? _fileReady(res, nav)
+                : res is SendDone
+                ? _done(res, nav)
+                : LayoutBuilder(
+                    builder: (context, box) {
+                      final wide = box.maxWidth >= Lay.xl;
+                      // Tab: the notices' actions, the form's fields, then Review send; Enter in Amount reviews.
+                      final notices = _notices(st);
+                      final form = FocusTraversalOrder(order: const NumericFocusOrder(1), child: FocusTraversalGroup(child: _form(st)));
+                      final summary = FocusTraversalOrder(order: const NumericFocusOrder(2), child: FocusTraversalGroup(child: _summary(st, res, review: !narrow)));
+                      return EForm(
+                        onSubmit: _canSend(st) && !_reviewing ? _review : null,
+                        child: FocusTraversalGroup(
+                          policy: OrderedTraversalPolicy(),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (notices.isNotEmpty)
+                                FocusTraversalOrder(
+                                  order: const NumericFocusOrder(0),
+                                  child: FocusTraversalGroup(
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: notices),
+                                  ),
+                                ),
+                              // Form and Summary are one unit.
+                              if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm),
+                            ],
                           ),
-                        // Form and Summary are one unit.
-                        if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm),
-                      ],
-                    ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-    ),
-    );
+          ),
+        );
       },
     );
   }
@@ -1916,7 +1905,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     );
   }
 
-  /// After a send: the payment's live steps ([DeskPaymentSteps], in the level's words), the way
+  /// After a send: the payment's live steps ([DeskPaymentSteps]), the way
   /// to a new send and to Activity. A mailbox payment queued while Epicbox is off keeps the
   /// plain result card: nothing has gone out yet. One that ends cancelled meanwhile (its
   /// receiver declined it) says so in the row's words.
@@ -1967,7 +1956,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           key: const ValueKey('send-cancelled'),
           glyph: const ResultGlyph(icon: EIcons.cancel, tone: ETone.neutral),
           title: word,
-          text: name != null ? l.deskLvSendLiveAmountTo(amount, name) : (via != null ? l.deskLvSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskLvSendLiveAmount(amount)),
+          text: name != null ? l.deskSendLiveAmountTo(amount, name) : (via != null ? l.deskSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskSendLiveAmount(amount)),
           body: live.receiverDeclined ? Text(l.txDetailsReceiverDeclined, style: context.ts.body) : null,
           actions: actions,
         ),
@@ -1979,14 +1968,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         key: const ValueKey('send-done'),
         // On its way: the steps under it say how far; the tile says it is under way.
         glyph: const ResultGlyph(icon: EIcons.send, tone: ETone.info),
-        title: name != null ? l.deskLvSendLiveTo(name) : (via != null ? l.deskLvSendLiveVia(viaPhrase(l, via)) : l.lvPayOnItsWay),
-        text: name != null ? l.deskLvSendLiveAmountTo(amount, name) : (via != null ? l.deskLvSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskLvSendLiveAmount(amount)),
+        title: name != null ? l.deskSendLiveTo(name) : (via != null ? l.deskSendLiveVia(viaPhrase(l, via)) : l.payOnItsWay),
+        text: name != null ? l.deskSendLiveAmountTo(amount, name) : (via != null ? l.deskSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskSendLiveAmount(amount)),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DeskPaymentSteps(tx: live),
             SizedBox(height: Sp.x4),
-            Text(l.lvPayCloseNote, style: context.ts.small),
+            Text(l.payCloseNote, style: context.ts.small),
           ],
         ),
         actions: actions,
@@ -2349,7 +2338,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final matches = file || picked != null ? const <Contact>[] : _matches(st);
     final pairing = _pairingTo == null ? null : ref.watch(deskPairingByIdProvider(_pairingTo!));
     final pairingName = _pairingTo == null ? '' : ref.watch(deskPairingNameProvider(_pairingTo!));
-    final shallow = ref.read(deskLevelUiProvider).shallow;
     final empty = _to.text.trim().isEmpty;
     final missing = file ? null : _noteWarning(l, code);
     final minimum = code?.minimum;
@@ -2361,16 +2349,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       final asked => l.sendAmountCodeAsked(epicTextL(l, asked)),
     };
     final minimumHelp = minimum == null ? null : l.sendMinimumAmount(epicTextL(l, minimum));
-    return EPanel(
+    // One card per question: who, how much, what it says; the options under them.
+    Widget card(List<Widget> children) => EPanel(
       padding: EdgeInsets.all(Sp.panel),
-      child: Column(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    final gap = SizedBox(height: Sp.x3);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        card([
         if (file) ...[
           _FileLine(onBack: _leaveFile),
           SizedBox(height: Sp.x5),
           _fileRecipient(st),
-          SizedBox(height: Sp.x5),
         ] else if (pairing != null) ...[
           EField(
             label: l.deskSendTo,
@@ -2382,7 +2374,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
               onClear: _clearRecipient,
             ),
           ),
-          SizedBox(height: Sp.x5),
         ] else ...[
           TourTarget(
             id: 'send-methods',
@@ -2455,8 +2446,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             SizedBox(height: Sp.x3),
             DeskLinkTrust(link: link),
           ],
-          SizedBox(height: Sp.x5),
         ],
+        ]),
+        gap,
+        card([
         EField(
           label: l.deskSendAmount,
           error: amErr,
@@ -2497,7 +2490,9 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           SizedBox(height: Sp.x2),
           Text(st.settings.hideAmounts ? l.deskSendConfirmingHidden : l.deskSendConfirming(formatEpicL(l, st.balance!.awaitingConfirmation)), style: ts.small),
         ],
-        SizedBox(height: Sp.x5),
+        ]),
+        gap,
+        card([
         EField(
           label: l.deskSendMessage,
           optional: !noteExpected(_read.isAddress ? _read.address : _to.text.trim(), codeNote: code != null && (code.noteFilled || code.noteRequired)),
@@ -2524,27 +2519,28 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           SizedBox(height: Sp.x3),
           ENotice(key: const ValueKey('send-note-missing'), tone: ETone.warn, title: l.sendNoteMissingTitle, text: missing),
         ],
+        ]),
         // Advanced › Send options; open when a link brought the user here for it.
-        if (!shallow && advancedHas(ref, AdvancedFeature.sendOptions, keep: _args.advancedOpen)) ...[
-        SizedBox(height: Sp.x5),
-        SendAdvanced(
-          strategy: _strategy,
-          defaultStrategy: _prefs.strategy,
-          split: _smart,
-          sendAll: _all,
-          initiallyOpen: _args.advancedOpen,
-          onStrategy: (v) {
-            setState(() => _strategyOverride = v);
-            _replan();
-          },
-          onSplit: (v) {
-            setState(() => _smartOverride = v);
-            _replan();
-          },
-          onOutputs: outputsShown(ref) ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.outputs) : null,
-        ),
+        if (advancedHas(ref, AdvancedFeature.sendOptions, keep: _args.advancedOpen)) ...[
+          SizedBox(height: Sp.x5),
+          SendAdvanced(
+            strategy: _strategy,
+            defaultStrategy: _prefs.strategy,
+            split: _smart,
+            sendAll: _all,
+            initiallyOpen: _args.advancedOpen,
+            onStrategy: (v) {
+              setState(() => _strategyOverride = v);
+              _replan();
+            },
+            onSplit: (v) {
+              setState(() => _smartOverride = v);
+              _replan();
+            },
+            onOutputs: outputsShown(ref) ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.outputs) : null,
+          ),
         ],
-        if (!shallow && DeskFeatures.dandelion && !file) ...[
+        if (DeskFeatures.dandelion && !file) ...[
           SizedBox(height: Sp.x5),
           EDetails(
             title: _dandelion ? l.deskSendPrivacyOn : l.deskSendPrivacyOff,
@@ -2557,7 +2553,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           ),
         ],
       ],
-      ),
     );
   }
 
@@ -2589,11 +2584,11 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       return out;
     }
     // An http(s) address still being typed: its method from the scheme on, nothing more yet.
-    if (r.typing != null && _strip) {
+    if (r.typing != null) {
       add(_RouteLine(key: ValueKey('send-route-${r.typing!.name}'), to: r));
       return out;
     }
-    if (_methodOf(r) == null || _onionNoTor || (!_strip && r.kind != RecipientInputKind.epicbox)) return out;
+    if (_methodOf(r) == null || _onionNoTor) return out;
     final hold = _hold(st);
     final mode = deskNetMode(st);
     final others = picked == null ? const <String>[] : picked.addresses;
@@ -2742,7 +2737,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   /// What the summary shows now: the amounts and the one line under Review send.
-  _SendSummary _summary(DeskState st, SendResult? res, {bool review = true}) {
+  SendSummaryPanel _summary(DeskState st, SendResult? res, {bool review = true}) {
     final l = context.l10n;
     final spendable = st.balance?.spendable;
     final n = _amountNano;
@@ -2774,15 +2769,13 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       _ when gate.notEnough => (l.deskSendHintFix, true),
       _ when _messageTooLong => (l.deskSendHintFix, true),
       _ when _reviewing || gate.checking => (l.deskSendHintChecking, false),
-      _ when !_reviewStep => (l.deskLvSendNothingLeaves, false),
       _ => (l.deskSendHintDefault, false),
     };
     final plan = _plan?.estimate.amount == n && n > 0 ? _plan : null;
     final balance = st.balance;
     // Via: the method's name, and under it the relay, the short onion or the host as contacted.
     final r = _read;
-    final (String? via, String? viaSub) = switch (null) {
-      _ when !_strip => (null, null),
+    final (String via, String? viaSub) = switch (null) {
       _ when _file => (MethodIcons.fullName(l, MethodKind.directFile), null),
       _ when _viaPairing => (l.methodEpicbox, ref.watch(deskPairingNameProvider(_pairingId!))),
       _ when _methodOf(r) == null || _onionNoTor => ('—', null), // l10n-ok: nothing yet
@@ -2792,9 +2785,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _ => r.contacted,
       }),
     };
-    return _SendSummary(
+    return SendSummaryPanel(
       via: via,
       viaSub: viaSub,
+      to: _viaPairing ? ref.watch(deskPairingNameProvider(_pairingId!)) : _contactOf(st.contacts)?.name,
       amount: n,
       fee: fee,
       feeLoading: n > 0 && _feeBusy && (fee == null || plan == null),
@@ -2811,27 +2805,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       reviewTip: blocker ? switch (_torWay(st)) { TorWay.wait => l.deskSendReviewWaitTor, TorWay.blocked => l.deskSendReviewTorOff, _ => null } : null,
       reviewLabel: switch (_torWay(st)) {
         _ when _viaPairing && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff => l.sendQueue,
-        // Shallow: the button is the Send itself, naming the amount and whom it goes to.
-        _ when !_reviewStep => n <= 0
-            ? l.deskLvSendButton
-            : switch (_viaPairing ? ref.watch(deskPairingNameProvider(_pairingId!)) : _contactOf(st.contacts)?.name) {
-                final who? => keepNumbersWithUnits(l.deskLvSendButtonTo(formatEpicL(l, n), who)),
-                null => keepNumbersWithUnits(l.deskLvSendButtonAmount(formatEpicL(l, n))),
-              },
         _ => l.deskSendReview,
       },
       reviewing: _reviewing,
       onReview: _canSend(st) && !_reviewing && !blocker && !gate.holds ? _review : null,
       review: review,
-      lockRows: _reviewStep,
     );
   }
 }
 
 /// The Send page's summary panel: amount, fee, total, balance after, Review send and the
 /// line under it. One widget so the summary rows can grow (outputs) without the form.
-class _SendSummary extends StatelessWidget {
-  const _SendSummary({
+class SendSummaryPanel extends StatelessWidget {
+  const SendSummaryPanel({
+    super.key,
     required this.amount,
     required this.fee,
     required this.spendable,
@@ -2844,6 +2831,7 @@ class _SendSummary extends StatelessWidget {
     this.reviewTip,
     this.via,
     this.viaSub,
+    this.to,
     this.summary,
     this.extraFee = 0,
     this.strategy = SelectionStrategy.smallest,
@@ -2851,14 +2839,22 @@ class _SendSummary extends StatelessWidget {
     this.confirmations = defaultMinimumConfirmations,
     this.review = true,
     this.lockRows = true,
+    this.reviewKey,
+    this.reviewId = TrustIds.sendReview,
   });
 
-  /// The method this send goes by, and under it where it goes; null hides the row (Shallow).
+  /// The Review button's key and test id (epic1 mode's Send names its own).
+  final Key? reviewKey;
+  final String reviewId;
+
+  /// The method this send goes by, and under it where it goes; null hides the row.
   final String? via;
   final String? viaSub;
 
-  /// Balance after, the lock rows and the split line: Deeper and Deep end. Shallow keeps
-  /// Amount, Network fee and Total.
+  /// Whom it goes to, when a contact or a pairing names it: under the amount.
+  final String? to;
+
+  /// Balance after, the lock rows and the split line; epic1 mode's Send leaves them out.
   final bool lockRows;
 
   /// The Review button sits in the panel; false when the narrow page pins it to the bottom.
@@ -2891,7 +2887,7 @@ class _SendSummary extends StatelessWidget {
   final bool reviewing;
   final VoidCallback? onReview;
 
-  /// "Review", or the shallow level's "Send 1.5 EPIC to …"; never what holds it.
+  /// "Review", or "Send" in epic1 mode; never what holds it.
   final String reviewLabel;
 
   /// The short reason the button is off ("Waiting for Tor"), on hover; the line under it says it.
@@ -2909,54 +2905,70 @@ class _SendSummary extends StatelessWidget {
     // The summary's one row ([SummaryLine]); a zero reads as "—", nothing to show yet.
     Widget line(String label, int? v, {bool strong = false, bool risk = false, bool loading = false}) =>
         SummaryLine(label: label, value: v == 0 ? null : v, strong: strong, risk: risk, loading: loading);
-    return EPanel(
-      title: l.deskSendSummary,
-      padding: EdgeInsets.all(Sp.panel),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          line(l.deskSendAmount, n > 0 ? n : null, risk: bad),
-          line(l.deskSendNetworkFee, fee, loading: pending && fee == null),
-          if (via != null)
-            Padding(
-              key: const ValueKey('send-summary-via'),
-              padding: EdgeInsets.symmetric(vertical: Sp.x2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.sendFactVia, style: ts.bodyDim),
-                  SizedBox(width: Sp.x3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(via!, style: ts.body, textAlign: TextAlign.end),
-                        if (viaSub != null && viaSub!.isNotEmpty)
-                          Text(viaSub!, style: ts.mono(size: Fs.xs, color: c.dim), textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                ],
+    return CustomPaint(
+      foregroundPainter: CornerTicksPainter(c.tick, length: 14.u, width: 1.5),
+      child: EPanel(
+        title: l.deskSendSummary,
+        padding: EdgeInsets.all(Sp.panel),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The amount leads, large, and whom it goes to; before one is typed, the plain row.
+            if (n > 0) ...[
+              FittedBox(
+                alignment: AlignmentDirectional.centerStart,
+                fit: BoxFit.scaleDown,
+                child: EMoney(n, size: Fs.h1, color: bad ? c.risk : c.text),
               ),
+              if (to != null) ...[
+                SizedBox(height: Sp.x1),
+                Text(l.deskSendSummaryTo(to!), key: const ValueKey('send-summary-to'), style: ts.small.copyWith(color: c.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+              Divider(height: Sp.x5, color: c.line),
+            ] else
+              line(l.deskSendAmount, null, risk: bad),
+            line(l.deskSendNetworkFee, fee, loading: pending && fee == null),
+            if (via != null)
+              Padding(
+                key: const ValueKey('send-summary-via'),
+                padding: EdgeInsets.symmetric(vertical: Sp.x2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.sendFactVia, style: ts.bodyDim),
+                    SizedBox(width: Sp.x3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(via!, style: ts.body, textAlign: TextAlign.end),
+                          if (viaSub != null && viaSub!.isNotEmpty)
+                            Text(viaSub!, style: ts.mono(size: Fs.xs, color: c.dim), textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ExpandFade(
+              open: lockRows && ready && (summary?.changeOutputs ?? 0) > 1,
+              child: summary == null || summary!.changeOutputs < 2
+                  ? const SizedBox.shrink()
+                  : SendSplitLine(outputs: summary!.changeOutputs, extraFee: extraFee, change: summary!.change),
             ),
-          ExpandFade(
-            open: lockRows && ready && (summary?.changeOutputs ?? 0) > 1,
-            child: summary == null || summary!.changeOutputs < 2
-                ? const SizedBox.shrink()
-                : SendSplitLine(outputs: summary!.changeOutputs, extraFee: extraFee, change: summary!.change),
-          ),
-          Divider(height: Sp.x4, color: c.line),
-          // Never Amount alone as Total: it waits for the fee, "—" when the estimate failed.
-          line(l.deskSendTotal, ready && fee != null ? n + fee! : null, strong: true, loading: pending && fee == null),
-          if (lockRows) SendLockRows(summary: ready ? summary : null, strategy: strategy, defaultStrategy: defaultStrategy, blocks: confirmations, loading: pending),
-          if (updating) Text(l.deskSendUpdating, style: ts.caption),
-          SizedBox(height: Sp.x4),
-          if (review) ...[
-            EButton.primary(semanticsId: TrustIds.sendReview, label: reviewLabel, icon: EIcons.send, expand: true, busy: reviewing, tooltip: reviewTip, onPressed: onReview),
-            SizedBox(height: Sp.x3),
+            Divider(height: Sp.x4, color: c.line),
+            // Never Amount alone as Total: it waits for the fee, "—" when the estimate failed.
+            line(l.deskSendTotal, ready && fee != null ? n + fee! : null, strong: true, loading: pending && fee == null),
+            if (lockRows) SendLockRows(summary: ready ? summary : null, strategy: strategy, defaultStrategy: defaultStrategy, blocks: confirmations, loading: pending),
+            if (updating) Text(l.deskSendUpdating, style: ts.caption),
+            SizedBox(height: Sp.x4),
+            if (review) ...[
+              EButton.primary(key: reviewKey, semanticsId: reviewId, label: reviewLabel, icon: EIcons.send, expand: true, busy: reviewing, tooltip: reviewTip, onPressed: onReview),
+              SizedBox(height: Sp.x3),
+            ],
+            Semantics(liveRegion: true, child: Text(hint, style: ts.small, textAlign: TextAlign.center)),
           ],
-          Semantics(liveRegion: true, child: Text(hint, style: ts.small, textAlign: TextAlign.center)),
-        ],
+        ),
       ),
     );
   }
@@ -3076,6 +3088,8 @@ class _AddressMenu extends StatelessWidget {
     final width = 340.u;
     return MenuAnchor(
       consumeOutsideTap: true,
+      onOpen: deskMenuOpened,
+      onClose: deskMenuClosed,
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
         minimumSize: WidgetStatePropertyAll(Size(width, 0)),
@@ -3262,7 +3276,7 @@ class _PairingCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x3),
             child: Row(
               children: [
-                Icon(!ok ? EIcons.alert : (paused ? Icons.pause : EIcons.lock), size: 16.u, color: !ok || paused ? c.warn : c.dim),
+                Icon(!ok ? EIcons.alert : (paused ? Icons.pause : EIcons.lock), size: Ctl.iconSm, color: !ok || paused ? c.warn : c.dim),
                 SizedBox(width: Sp.x3),
                 Expanded(
                   child: ok
@@ -3314,64 +3328,60 @@ class _Suggestions extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(
-        constraints: BoxConstraints(maxWidth: Max.dialog),
-        decoration: BoxDecoration(
-          color: c.s2,
-          borderRadius: BorderRadius.circular(Rad.sm),
-          border: Border.all(color: c.lineStrong),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, x) in contacts.indexed) ...[
-              if (i > 0) Divider(height: 1, color: c.line),
-              Semantics(
-                button: true,
-                label: '${x.name}, ${addressOf(x)}',
-                excludeSemantics: true,
-                child: EInkWell(
-                  onTap: () => onPick(x),
-                  child: Container(
-                    height: 44.u,
-                    padding: EdgeInsets.symmetric(horizontal: Sp.x3),
-                    child: Row(
-                      children: [
-                        EAvatar(x.name, size: 28.u),
-                        SizedBox(width: Sp.x3),
-                        Expanded(child: Text(x.name, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        SizedBox(width: Sp.x2),
-                        if (pairingOf(x) case final p?)
-                          Flexible(child: PairingOnlyLine(name: x.name, pairing: p))
-                        else ...[
-                          EKindTag.of(addressOf(x), compact: true),
+          constraints: BoxConstraints(maxWidth: Max.dialog),
+          decoration: BoxDecoration(
+            color: c.s2,
+            borderRadius: BorderRadius.circular(Rad.sm),
+            border: Border.all(color: c.lineStrong),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, x) in contacts.indexed) ...[
+                if (i > 0) Divider(height: 1, color: c.line),
+                Semantics(
+                  button: true,
+                  label: '${x.name}, ${addressOf(x)}',
+                  excludeSemantics: true,
+                  child: EInkWell(
+                    onTap: () => onPick(x),
+                    child: Container(
+                      height: 44.u,
+                      padding: EdgeInsets.symmetric(horizontal: Sp.x3),
+                      child: Row(
+                        children: [
+                          EAvatar(x.name, size: 28.u),
                           SizedBox(width: Sp.x3),
-                          Flexible(child: EShortAddress(addressOf(x), tooltip: false)),
+                          Expanded(child: Text(x.name, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          SizedBox(width: Sp.x2),
+                          if (pairingOf(x) case final p?)
+                            Flexible(child: PairingOnlyLine(name: x.name, pairing: p))
+                          else ...[
+                            EKindTag.of(addressOf(x), compact: true),
+                            SizedBox(width: Sp.x3),
+                            Flexible(child: EShortAddress(addressOf(x), tooltip: false)),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
+              ],
+              Divider(height: 1, color: c.line),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
+                child: Text(context.l10n.deskSendMatchCount(contacts.length), style: ts.caption),
               ),
             ],
-            Divider(height: 1, color: c.line),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
-              child: Text(context.l10n.deskSendMatchCount(contacts.length), style: ts.caption),
-            ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft, required this.onConfirm, this.compact = false, this.startBusy = false, this.checkPassword, this.recheck});
-
-  /// Shallow: the page was the review, so the dialog only asks the password (and still says a
-  /// fee that moved or a server the app does not know).
-  final bool compact;
+  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck});
 
   final _Draft draft;
   final Future<SendResult> Function(_Draft draft) onConfirm;
@@ -3507,9 +3517,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final lines = sum == null ? null : reviewOutputLines(l, sum, strategy: d.strategy, defaultStrategy: d.defaultStrategy, blocks: d.confirmations, extraFee: d.extraFee, usesAll: l.deskSendUsesAll);
     return EDialog(
       size: DialogWidth.wide,
-      title: widget.compact ? l.deskLvSendPasswordTitle : l.deskSendReviewTitle,
+      title: l.deskSendReviewTitle,
       icon: EIcons.send,
-      description: widget.compact ? l.deskLvSendNothingLeaves : l.deskSendReviewDesc,
+      description: l.deskSendReviewDesc,
       dismissible: !_busy,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3530,20 +3540,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             Row(children: [EBadge(originText(l, code.origin), key: const ValueKey('send-review-origin'), icon: codeOriginIcon(code.origin))]),
             SizedBox(height: Sp.x3),
           ],
-          if (widget.compact) ...[
-            Text(
-              keepNumbersWithUnits(d.contactName == null ? l.deskLvSendButtonAmount(formatEpicL(l, d.amount, decimals: exactDecimals)) : l.deskLvSendButtonTo(formatEpicL(l, d.amount, decimals: exactDecimals), d.contactName!)),
-              key: const ValueKey('send-compact-line'),
-              style: ts.strong,
-            ),
-            // An address with no name behind it: the characters to check stay in view.
-            if (d.contactName == null && d.to != null) ...[
-              SizedBox(height: Sp.x2),
-              _address(context, d.to!),
-              SizedBox(height: Sp.x1),
-              Text(l.deskSendCheckChars, style: ts.caption),
-            ],
-          ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -3554,6 +3550,23 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               Text(epicUnit, style: ts.mono(size: Fs.lg, color: c.dim)),
             ],
           ),
+          // The total and the fee under the amount: in view next to the password field, however
+          // long the facts below run.
+          SizedBox(height: Sp.x1),
+          Wrap(
+            key: const ValueKey('send-review-total'),
+            spacing: Sp.x2,
+            runSpacing: Sp.x1,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(l.deskSendTotal, style: ts.small.copyWith(color: c.dim)),
+              EMoney(d.total, surface: AmountSurface.exact, weight: FontWeight.w600),
+              Text('·', style: ts.small.copyWith(color: c.dim)),
+              Text(l.deskSendNetworkFee, style: ts.small.copyWith(color: c.dim)),
+              EMoney(d.fee, surface: AmountSurface.exact),
+            ],
+          ),
+          if (lines?.feeSecondLine != null) Text(lines!.feeSecondLine!, style: ts.small),
           SizedBox(height: Sp.x4),
           EFacts([
             // Through the pairing: the name, never an address (the mailbox is not one).
@@ -3599,22 +3612,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             // Plain http to another device: a fact, not a warning; the review is the consent.
             if (route != null && route.plainHttpToOther) (l.sendFactConnection, Text(l.sendFactNotEncrypted, key: const ValueKey('send-review-plain'), style: ts.body)),
             if (d.torStarts) (l.sendFactTor, Text(l.sendFactTorStarts, style: ts.body)),
-            (
-              l.deskSendNetworkFee,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  EMoney(d.fee, surface: AmountSurface.exact),
-                  if (lines?.feeSecondLine != null) Text(lines!.feeSecondLine!, style: ts.small),
-                ],
-              ),
-            ),
-            (l.deskSendTotal, EMoney(d.total, surface: AmountSurface.exact, weight: FontWeight.w600)),
             ...?lines?.facts,
             if (DeskFeatures.dandelion && d.method != TxMethod.file) (l.deskSendFactPrivacy, Text(d.dandelion ? l.deskSendDandelionOn : l.deskSendDandelionOff, style: ts.body)),
             if (d.message.isNotEmpty) (l.deskSendFactMessage, Text(d.message, style: ts.body)),
           ], labelWidth: 100.u),
-          ],
           if (d.queued && !_busy) ...[
             SizedBox(height: Sp.x4),
             ENotice(key: const ValueKey('send-review-queued'), tone: ETone.info, title: l.sendQueuedEpicboxOff),
@@ -3664,7 +3665,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               onSubmit: _ready ? _go : null,
               child: EField(
                 label: l.deskSendPassword,
-                help: l.deskSendPasswordHelp,
                 error: _wrong,
                 child: EPasswordInput(
                   semanticsId: TrustIds.sendPassword,
@@ -3678,7 +3678,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           : null,
       actions: [
         EButton(label: l.deskSendBack, onPressed: _busy ? null : () => Navigator.of(context).pop()),
-        EButton.primary(semanticsId: TrustIds.sendConfirm, label: _busy ? l.deskSendSending : (d.queued ? l.sendQueue : (widget.compact ? l.deskLvSendConfirm : keepNumbersWithUnits(l.deskSendConfirm(formatEpicL(l, d.amount, decimals: exactDecimals))))), icon: EIcons.send, busy: _busy, onPressed: _ready ? _go : null),
+        EButton.primary(semanticsId: TrustIds.sendConfirm, label: _busy ? l.deskSendSending : (d.queued ? l.sendQueue : keepNumbersWithUnits(l.deskSendConfirm(formatEpicL(l, d.amount, decimals: exactDecimals)))), icon: EIcons.send, busy: _busy, onPressed: _ready ? _go : null),
       ],
     );
   }

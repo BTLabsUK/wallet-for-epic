@@ -27,9 +27,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
   final epicboxPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[Einstellungen › Transaktionen › Epicbox|Settings › Transactions › Epicbox]]';
   final torPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]]' : '[[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]]';
   final netPlace = '[[Einstellungen › Netzwerk & Datenschutz|Settings › Network & privacy]]';
-  final cancelPlace = phone
-      ? '[[Aktivität|Activity]] (die Zahlung öffnen, dann „Zahlung stornieren“)'
-      : '[[Aktivität › die Transaktion › Zahlung stornieren|Activity › the transaction › Cancel]]';
+  final cancelPlace = '[[Aktivität|Activity]] (die Zahlung öffnen, dann **Zahlung stornieren**)';
   final historyBackupPlace = phone
       ? '[[Einstellungen › Diese Wallet › Wallet-Daten exportieren|Settings › This wallet › Export wallet data]]'
       : '[[Einstellungen › Wallet › Wallet-Daten exportieren|Settings › Wallet › Export wallet data]]';
@@ -41,18 +39,42 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
   final filesPlace = '[[Einstellungen › Dateien & Protokolle|Settings › Files & logs]]';
   final phrasePlace = phone ? '[[Einstellungen › Sicherheit › Wiederherstellungsphrase sichern|Settings › Security › Back up recovery phrase]]' : '[[Einstellungen › Sicherheit › Seed-Phrase|Settings › Security › Recovery phrase]]';
   return <HelpTopic>[
+    if (!phone)
+      HelpTopic(
+        'start',
+        'Start',
+        'Das Guthaben, die Schaltflächen zum Senden, Empfangen und Scannen, die laufenden Zahlungen und die letzten Aktivitäten.',
+        [
+          const HelpBlock.ul([
+            '**Guthaben**: was diese Wallet hält. Darunter, was jetzt ausgegeben werden kann, und die Teile, die noch unterwegs sind: in Bestätigung, wartend auf den Absender, gesperrt in einer Zahlung, die gerade gesendet wird. **Beträge verbergen** in der Titelleiste verbirgt jeden Betrag.',
+            '**Senden**, **Empfangen** und **Scannen**: die drei Wege, anzufangen. Scannen liest einen Code mit der Kamera oder nimmt einen eingefügten an.',
+            '**Name, Betrag, Adresse oder Zahlungscode eingeben**: das Feld unter dem Guthaben. Der Name eines Kontakts, eine Adresse oder ein eingefügter Code öffnet Senden mit diesen Angaben. Strg K springt dorthin.',
+            '**In Bewegung**: die laufenden Zahlungen, jede mit ihren Schritten, vom Start bis zum Abschluss.',
+            '**Letzte Aktivitäten**: die neuesten Zahlungen; **Alle anzeigen** öffnet den Tab Aktivität.',
+          ]),
+          const HelpBlock.p('Aktualisieren neben dem Guthaben fragt den Node erneut. Das Guthaben braucht einen synchronisierten Node; solange er synchronisiert, wartet das Senden.'),
+        ],
+        id: HelpId.home,
+      ),
     HelpTopic(
       'start',
       'Die ersten EPIC empfangen',
       'Öffnen Sie Empfangen, kopieren Sie die Epicbox-Adresse und geben Sie sie dem Absender. Die Zahlung kommt von selbst an.',
       [
         HelpBlock.p('Die Epicbox-Adresse ist ein langer Code, der auf **@** und den Namen des Epicbox-Servers endet, zum Beispiel **…@${hostSettings.epicboxUse}**. Sie kann gefahrlos weitergegeben werden: Andere brauchen sie zum Bezahlen, und niemand kann damit etwas wegnehmen.'),
-        const HelpBlock.ol(['Öffnen Sie [[Empfangen|Receive]].', 'Kopieren Sie die Adresse (oder zeigen Sie ihren QR-Code) und senden Sie sie der Person, die bezahlt.', 'Die Zahlung erscheint von selbst unter Aktivität.']),
+        const HelpBlock.ol(['Öffnen Sie [[Empfangen|Receive]].', 'Kopieren Sie die Adresse und senden Sie sie dem Zahler, oder drücken Sie **Als Code zeigen**, damit der Zahler sie scannt.', 'Die Zahlung erscheint von selbst unter Aktivität.']),
         if (phone)
           const HelpBlock.p('Empfangen funktioniert, solange die App geöffnet und der Node synchronisiert ist. Eine Zahlung, die bei geschlossener App gesendet wird, wartet auf dem Epicbox-Server, wie in einem Postfach, und kommt beim nächsten Entsperren an.')
         else
           const HelpBlock.p('Der Empfang startet nach dem Entsperren von selbst, sobald der Node synchronisiert ist. Ist die Wallet beim Bezahlen geschlossen, hält Epicbox die Zahlung bereit, und die Wallet holt sie beim nächsten Entsperren ab.'),
-        HelpBlock.p('Eine neue Zahlung wartet zuerst darauf, dass die Wallet des Absenders sie abschließt, und wird dann als „Wird bestätigt“ angezeigt. Ab der $confirmations. Bestätigung ist sie verfügbar.'),
+        HelpBlock.p('Eine neue Zahlung zeigt **Wartet auf Absender**, bis die Wallet des Absenders sie abschließt, dann **Wird bestätigt**. Ab der $confirmations. Bestätigung ist sie verfügbar.'),
+        if (!phone) ...[
+          HelpBlock.p('**Weitere Empfangswege**, neben der Adresse, enthält Link. Mit Link zahlt die Wallet des Absenders direkt an diese Wallet, ohne Server dazwischen, aber nur, solange diese Wallet geöffnet ist. **Einstellungen** dort öffnet $payPlace.'),
+          HelpBlock.ul([
+            '**Link · HTTP**${tor ? ' erscheint, solange Tor aus ist' : ''}. Ist es aus, ist es eine Zeile mit einem Schalter zum Einschalten. Ist es an, hat es zwei Teile, jeder mit einem Schalter. **Lokales Netzwerk** schaltet den Empfang ein oder aus und zeigt die Adresse. **Internet** lässt auch Wallets im Internet zahlen; dafür muss der Router den dort genannten Port an diesen Computer weiterleiten.',
+            if (tor) '**Link · Tor** erscheint, solange sein Schalter unter $payPlace an ist: eine Tor-Adresse, die auf **.onion** endet und die andere Wallets über Tor erreichen.',
+          ]),
+        ],
       ],
       id: HelpId.receive,
     ),
@@ -61,11 +83,11 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       'An jemanden senden',
       'Öffnen Sie Senden, fügen Sie die Epicbox-Adresse ein, geben Sie den Betrag ein, prüfen Sie die Gebühr und senden Sie.',
       [
-        HelpBlock.ol(['Öffnen Sie [[Senden|Send]] und fügen Sie die Adresse des Empfängers ein oder wählen Sie einen Kontakt.', 'Geben Sie den Betrag ein. Die Gebühr wird vor dem Senden angezeigt.', phone ? 'Tippen Sie auf **Weiter**, kontrollieren Sie alles und tippen Sie dann auf **… EPIC senden**.' : 'Drücken Sie **Prüfen**, kontrollieren Sie alles und drücken Sie dann **… EPIC senden**. Die Ansicht Flach hat kein Prüfen: ihre Schaltfläche ist **… EPIC senden**.']),
+        HelpBlock.ol(['Öffnen Sie [[Senden|Send]] und fügen Sie die Adresse des Empfängers ein oder wählen Sie einen Kontakt.', 'Geben Sie den Betrag ein. Die Gebühr wird vor dem Senden angezeigt.', phone ? 'Tippen Sie auf **Weiter**, kontrollieren Sie alles und tippen Sie dann auf **… EPIC senden**.' : 'Drücken Sie **Prüfen**. **Prüfen und senden** zeigt die Zahlung: Geben Sie das Wallet-Passwort ein und drücken Sie dann **… EPIC senden**.']),
         const HelpBlock.p('Ein gekoppelter Kontakt hat unter Senden zwei Optionen, erklärt unter „Zahlungen nach dem Koppeln“; eine Zahlung mit der gekoppelten Option wird versiegelt. Jeder andere Kontakt erhält die Zahlung an seiner öffentlichen Epicbox-Adresse.'),
         const HelpBlock.p('Jetzt muss die Wallet des Empfängers antworten (siehe „Warum braucht eine Transaktion beide Seiten?“). Über Epicbox muss der Empfänger nicht gerade online sein: Die Zahlung wartet, bis seine Wallet geöffnet wird. Bis dahin sind die verwendeten Coins gesperrt, damit sie nicht doppelt ausgegeben werden.'),
         HelpBlock.p('Kommt die Antwort zurück, schließt die Wallet die Zahlung ab und stellt sie von selbst ins Netzwerk. Ab der $confirmations. Bestätigung ist sie endgültig.'),
-        HelpBlock.p('**Keine Antwort?** Der Status zeigt „Wartet auf Empfänger“. Bitten Sie den Empfänger, seine Wallet zu öffnen. Kommt die Antwort nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben. Eine Zahlung, die niemand beantwortet, wird nach etwa einem Tag von selbst storniert.'),
+        HelpBlock.p('**Keine Antwort?** Der Status zeigt **Wartet auf Empfänger**. Bitten Sie den Empfänger, die Wallet zu öffnen. Kommt die Antwort nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben. Eine Zahlung, die niemand beantwortet, wird nach etwa einem Tag von selbst storniert.'),
         if (phone)
           HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine Epicbox-Adresse braucht außerdem einen antwortenden Epicbox-Server; eine direkte Adresse (${tor ? 'http oder .onion' : 'http'}) braucht die Wallet des Empfängers, geöffnet und in diesem Moment erreichbar.')
         else
@@ -82,8 +104,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         if (phone)
           const HelpBlock.ol(['**Absender:** wählt unter Senden **Direkt · Dateiübertragung**, gibt den Betrag ein und teilt die Datei (sie endet auf .tx). Ab jetzt sind die Coins gesperrt.', '**Empfänger:** öffnet die Datei unter [[Empfangen › Direkt · Datei|Receive › Direct · File]]. Seine Wallet signiert sie und teilt eine Antwortdatei (sie endet auf .response). Diese Datei schickt er zurück.', '**Absender:** öffnet die Antwortdatei unter [[Empfangen › Direkt · Datei|Receive › Direct · File]]. Die Wallet schließt die Zahlung ab und sendet sie.'])
         else
-          const HelpBlock.ol(['**Absender:** wählt unter Senden **Direkt · Dateiübertragung**, gibt den Betrag ein und speichert die Datei (sie endet auf .tx). Ab jetzt sind die Coins gesperrt.', '**Empfänger:** öffnet die Datei mit **Öffnen** unter Transaktionsdateien auf [[Empfangen|Receive]] oder unter [[Empfangen › Transaktionsdateien › Transaktionsdatei signieren|Receive › Transaction files › Sign a transaction file]]. Seine Wallet signiert sie und speichert eine Antwortdatei (sie endet auf .response). Diese Datei schickt er zurück.', '**Absender:** öffnet die Antwortdatei auf dieselbe Weise oder unter [[Empfangen › Transaktionsdateien › Antwortdatei abschließen|Receive › Transaction files › Finalize a response file]]. Die Wallet schließt die Zahlung ab und sendet sie.']),
-        const HelpBlock.p('Andere Epic-Cash-Wallets nennen diese Schritte anders. Kommt die Antwortdatei nie, stornieren Sie die Zahlung unter Aktivität, um die Coins freizugeben.'),
+          const HelpBlock.ol(['**Absender:** wählt auf [[Senden|Send]] unter An **Per Datei bezahlen** (oder drückt unter Empfangen **Zahlungsdatei erstellen**), gibt den Betrag ein und speichert die Datei (sie endet auf .tx). Ab jetzt sind die Coins gesperrt.', '**Empfänger:** drückt auf [[Empfangen|Receive]] unter **Zahlungsdateien** auf **Öffnen** und wählt die Datei. Die Wallet signiert sie und speichert eine Antwortdatei (sie endet auf .response) zum Zurückschicken.', '**Absender:** öffnet die Antwortdatei auf dieselbe Weise. In **Zahlung abschließen** lässt sie sich auch als Code scannen oder als Text einfügen. Die Wallet schließt die Zahlung ab und sendet sie.']),
+        HelpBlock.p('Andere Epic-Cash-Wallets nennen diese Schritte anders. Kommt die Antwortdatei nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben.'),
       ],
       id: HelpId.file,
     ),
@@ -108,7 +130,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         HelpBlock.ul([
           '${phone ? '**Zahlungsmethoden.**' : '**Methoden.**'} Je ein Schalter. **Epicbox** ist standardmäßig an; ist es aus, verbindet sich die Wallet mit keinem Server, also gibt es keine Epicbox-Zahlungen oder Rechnungen, und Empfangen zeigt keine Epicbox-Adresse (Zahlungen an sie warten auf dem Server). ${tor ? "**Link · HTTP** (an Web-Adressen), **Link · Tor** (an .onion-Adressen und mit einer Tor-Adresse ${phone ? 'dieses Smartphones' : 'dieses Computers'}, unter der Sie bezahlt werden) und ${phone ? '**Direkt · QR-Zahlung** und ' : ''}**Direkt · Dateiübertragung**" : "**Link · HTTP** (an Web-Adressen)${phone ? ', **Direkt · QR-Zahlung**' : ''} und **Direkt · Dateiübertragung**"} brauchen keinen Epicbox-Server. Eine Methode, die aus ist, erscheint nicht bei Senden und Empfangen.${phone ? ' Auf einem Smartphone hat **Link · HTTP** keinen Schalter: es sendet nur, an jede eingefügte http(s)-Adresse.' : ''}',
           if (phone) '**Standardmethode.** Die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.' else '**Standardmethode**, unter **Senden**: die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.',
-          if (phone) '**Vorgaben fürs Senden.** Welche Outputs eine Zahlung ausgibt, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen nur, solange **Zahlungsoptionen** unter Erweitert an ist.' else '**Strategie für Zahlungen** und **Wechselgeld aufteilen**, unter **Senden**: welche Outputs eine Zahlung ausgibt, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen in der Ansicht Ganz tief, solange **Zahlungsoptionen** unter Erweitert an ist.',
+          if (phone) '**Vorgaben fürs Senden.** Welche Outputs eine Zahlung ausgibt, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen nur, solange **Zahlungsoptionen** unter Erweitert an ist.' else '**Strategie für Zahlungen** und **Wechselgeld aufteilen**, unter **Senden**: welche Outputs eine Zahlung ausgibt, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen, solange **Zahlungsoptionen** unter Erweitert an ist.',
         ]),
       ],
       id: HelpId.methods,
@@ -148,7 +170,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Nimmt das Netzwerk eine Transaktion an, legt ein Miner sie in einen Block. Der Block mit der Transaktion ist die erste Bestätigung; jeder weitere Block fügt eine hinzu und macht die Transaktion schwerer rückgängig zu machen.'),
         HelpBlock.p('Diese Wallet betrachtet eine Transaktion ab der **$confirmations. Bestätigung** als endgültig. Bis dahin wird sie als **Wird bestätigt** angezeigt, und empfangene Outputs sind noch nicht verfügbar. Die Zahl ist eine Einstellung: standardmäßig $defaultMinimumConfirmations, jeder Wert von $minMinimumConfirmations bis $maxMinimumConfirmations. Weniger Bestätigungen sind schneller, sind aber weniger sicher: Hin und wieder ersetzt die Chain ihre neuesten Blöcke (eine Reorganisation), und eine Zahlung mit wenigen Bestätigungen kann dadurch rückgängig gemacht werden.'),
-        const HelpBlock.ul(['**Wartet**: Beide Wallets müssen die Zahlung signieren. Über Epicbox geschieht das von selbst.', '**Wird bestätigt**: Die Zahlung ist in der Chain und sammelt Bestätigungen.', '**Verfügbar**: Die Bestätigungen sind da, und die Coins können ausgegeben werden.']),
+        const HelpBlock.ul(['**Wartet auf Empfänger** oder **Wartet auf Absender**: Beide Wallets müssen die Zahlung signieren. Über Epicbox geschieht das von selbst.', '**Wird bestätigt**: Die Zahlung ist in der Chain und sammelt Bestätigungen.', '**Verfügbar**: Die Bestätigungen sind da, und die Coins können ausgegeben werden.']),
         const HelpBlock.p('Dauert es länger als üblich? Die Wallet sieht neue Blöcke nur über ihren Node: Prüfen Sie, ob der Node synchronisiert ist.'),
       ],
       id: HelpId.confirmations,
@@ -183,7 +205,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('**Kleinste** sortiert die verfügbaren Outputs nach Wert und nimmt die kleinsten, bis Betrag und Gebühr gedeckt sind. Nur diese sind gesperrt, solange die Zahlung bestätigt wird; der Rest kann sofort gesendet werden.'),
         HelpBlock.p('**Alle** gibt jeden verfügbaren Output aus und gibt einen einzigen Wechselgeld-Output zurück. Alles ist bis zur $confirmations. Bestätigung gesperrt, die Wallet hat danach weniger, größere Outputs, und die Gebühr ist etwas höher, weil jeder Input kostet. Wird das ganze Guthaben gesendet, gilt immer Alle.'),
-        HelpBlock.p('Die Standardeinstellung legen Sie unter $payPlace fest, mit eingeschalteten Zahlungsoptionen unter Erweitert${phone ? '' : ', in der Ansicht Ganz tief'}.'),
+        HelpBlock.p('Die Standardeinstellung legen Sie unter $payPlace fest, mit eingeschalteten Zahlungsoptionen unter Erweitert.'),
       ],
       id: HelpId.strategy,
     ),
@@ -263,6 +285,18 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.importWarning,
     ),
+    if (!phone)
+      HelpTopic(
+        'network',
+        'Die Statusleiste',
+        'Die Lichter am unteren Fensterrand: der Node, Epicbox und die anderen Empfangswege, jeweils mit ihrem Zustand.',
+        [
+          HelpBlock.p('Jedes Licht ist ein Dienst: **Node**, **Epicbox** und, solange sie an sind, **Link · HTTP**${tor ? ' und **Tor**' : ''}. Die Farbe zeigt den Zustand; zeigt der Mauszeiger darauf, stehen Name und Zustand in Worten da.'),
+          HelpBlock.p('Ein Klick auf ein Licht zeigt seinen Zustand, den verwendeten Server und eine Schaltfläche zu seinen Einstellungen. Das Epicbox-Licht bietet außerdem einen anderen Server an, wenn der verwendete nicht mehr antwortet.'),
+          HelpBlock.p('Neben den Lichtern: was gerade läuft, etwa eine Zahlung, die gesendet wird, dann der EPIC-Kurs und der Verbindungsmodus. Ein schmales Fenster behält die Lichter und lässt die Namen und den Kurs weg.'),
+        ],
+        id: HelpId.statusBar,
+      ),
     HelpTopic(
       'network',
       phone ? 'Nodes' : 'Nodes: ein öffentlicher oder ein lokaler',
@@ -278,7 +312,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         if (phone)
           HelpBlock.p('Tippen Sie im Tab Wallet auf das Node-Symbol, um den Zustand des Nodes zu sehen und zu einem anderen zu wechseln. Zum Senden braucht es einen synchronisierten Node; bei einem Zustand wie **12 zurück** oder **Antwortet nicht** wechselt die Wallet von selbst zu einem anderen Node Ihrer Liste, außer der automatische Node-Wechsel ist aus: dann einen anderen wählen. Um einen Node mit seiner Adresse hinzuzufügen, öffnen Sie $nodePlace und geben Sie die Adresse in das Feld über der Liste ein.')
         else
-          HelpBlock.p('Ändern Sie ihn unter $nodePlace: Die Nodes sind mit ihrem Zustand aufgelistet. Klicken Sie auf einen, um sofort zu ihm zu wechseln, oder geben Sie eine Adresse ein, um die Liste zu filtern oder einen Node hinzuzufügen. Zum Senden braucht es einen synchronisierten Node; fällt der Node zurück, bietet die Wallet einen anderen an.'),
+          HelpBlock.p('Ändern Sie ihn unter $nodePlace: Die Nodes sind mit ihrem Zustand aufgelistet. Klicken Sie auf einen, um sofort zu ihm zu wechseln, oder geben Sie eine Adresse ein, um die Liste zu filtern oder einen Node hinzuzufügen. Zum Senden braucht es einen synchronisierten Node; fällt der Node zurück, bietet die Wallet einen anderen an. **Node** in der Statusleiste zeigt seinen Zustand.'),
       ],
       id: HelpId.node,
     ),
@@ -355,8 +389,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         [
           HelpBlock.p('Mit Tor läuft die Verbindung zum Epicbox-Server über Tor, und die Wallet hat eine Tor-Adresse (sie endet auf .onion), an die andere Wallets direkt zahlen können, von überall, ohne Weiterleitung am Router. Tor ändert die Adressen nicht, die Sie weitergeben.'),
           HelpBlock.ul([
-            'Schalten Sie es mit [[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]] ein. Die Tor-Zeile in der Seitenleiste zeigt den Zustand.',
-            'Solange Tor startet oder nicht verbunden ist, wartet, was über Tor läuft; nichts geht daran vorbei. Wiederholen oder einen anderen Netzwerkmodus wählen.',
+            'Schalten Sie es unter [[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]] ein oder im Menü des Verbindungsmodus in der Statusleiste. **Tor** in der Statusleiste zeigt den Zustand.',
+            'Solange Tor startet oder nicht verbunden ist, wartet, was über Tor läuft; nichts geht daran vorbei. Wiederholen oder einen anderen Verbindungsmodus wählen.',
             'Link · HTTP an eine http(s)-Adresse läuft nicht über Tor; Senden weist darauf hin.',
             'Link · HTTP-Empfang ist aus, solange Tor an ist: Zahlungen direkt von einer anderen Wallet kommen an der Link · Tor-Adresse an.',
             'In manchen Ländern ist Tor blockiert oder nicht erlaubt; dort verbindet es sich nicht.',
@@ -372,11 +406,9 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           ? 'Normal, Nur Tor, Nur Node oder Notaus: womit sich jeder verbindet und wie man von einer Wallet zahlt, die nie online geht.'
           : 'Normal, Nur Node oder Notaus: womit sich jeder verbindet und wie man von einer Wallet zahlt, die nie online geht.',
       [
-        HelpBlock.p('Wie viel vom Internet die Wallet nutzt, ist eine einzige Wahl unter $netPlace, und die Wallet merkt sie sich. Außerhalb von **Normal** nennt eine Markierung ${phone ? 'im Tab Wallet' : 'in der Titelleiste'} den Modus; ${phone ? 'tippen' : 'klicken'} Sie darauf, um ihn zu ändern.'),
+        HelpBlock.p('Wie viel vom Internet die Wallet nutzt, ist eine einzige Wahl, der Verbindungsmodus, unter $netPlace, und die Wallet merkt sie sich. ${phone ? 'Außerhalb von **Alle Verbindungen** nennt eine Markierung im Tab Wallet den Modus; tippen Sie darauf, um ihn zu ändern.' : 'Das Menü des Verbindungsmodus in der Statusleiste zeigt den Modus; klicken Sie darauf, um ihn zu ändern.'}'),
         HelpBlock.ul([
-          tor
-              ? '**Normal**: alles, wofür die Wallet eingerichtet ist: der Node, Epicbox, Link, die Statusseite, der Kurs und die Update-Prüfung.'
-              : '**Normal**: alles, wofür die Wallet eingerichtet ist: der Node, Epicbox, Link, die Statusseite, der Kurs und die Update-Prüfung.',
+          '**Alle Verbindungen**: alles, wofür die Wallet eingerichtet ist: der Node, Epicbox, Link, die Statusseite, der Kurs und die Update-Prüfung.',
           if (tor)
             '**Nur Tor**: Jede Verbindung läuft über Tor, auch die zum Node und zu Epicbox. Bis Tor bereit ist, verbindet sich nichts, und die Statussymbole sagen **Warten auf Tor**. Der Link-·-HTTP-Empfang bleibt aus.',
           '**Nur Node**: Die Wallet spricht nur mit dem verwendeten Node, dem ersten in Ihrer Node-Liste. Aus sind Epicbox, Link, die Statusseite, der Kurs, die Update-Prüfung, Explorer-Links, Problemberichte, Kopplung und verknüpfte Geräte. ${phone ? '**Direkt · QR-Zahlung** und **Direkt · Dateiübertragung**' : '**Direkt · Dateiübertragung**'} funktionieren.${tor ? ' Ist Tor an, wird der Node über Tor erreicht.' : ''}',
@@ -391,7 +423,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           '**Datei speichern** und ${phone ? '**QR zeigen**' : 'den Text **kopieren**'}, dann zu einem Gerät bringen, das online ist.',
           phone
               ? 'Dort im Menü von „Aktivität“ **Fertige Zahlung senden** wählen, die Datei laden oder den Code scannen und **Senden** drücken. Jede Epic-Cash-Wallet kann das; es ist kein Schlüssel nötig.'
-              : 'Dort unter „Empfangen“ bei „Transaktionsdateien“ **Öffnen** drücken und die Datei wählen: die Wallet stellt sie ins Netzwerk. Jede Epic-Cash-Wallet kann das; es ist kein Schlüssel nötig.',
+              : 'Dort „Empfangen“ öffnen, unter **Zahlungsdateien** auf **Öffnen** drücken und die Datei wählen: die Wallet stellt sie ins Netzwerk. Jede Epic-Cash-Wallet kann das; es ist kein Schlüssel nötig.',
           'Zurück hier steht bei der Zahlung **Wird anderswo gesendet**, danach **Bestätigung**, sobald die Wallet sie in der Chain sieht, nachdem Sie „Notaus“ verlassen haben.',
         ]),
         HelpBlock.p('Dienste, die ein Modus abschaltet, erscheinen grau als **Aus (Nur Node)**: Das ist der Modus, kein Fehler. Beim Wechsel wird nichts abgebrochen; eine Zahlung, die über Epicbox auf den Empfänger wartet, läuft weiter, wenn Sie den Modus verlassen${tor ? ' (oder zu „Nur Tor“ wechseln)' : ''}.'),
@@ -420,6 +452,9 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           if (phone) '**Direkt · Dateiübertragung**: Dateiübertragung unter $payPlace, um mit einer Datei zu bezahlen oder bezahlt zu werden, die Sie selbst weitergeben.',
           if (!phone) '**Lokaler Node**: lässt diesen Computer einen eigenen Node betreiben, unter $nodePlace.',
           if (!phone) '**Protokolle**: die Gruppe Protokolle unter $filesPlace, um den Protokollordner zu öffnen oder die Protokolle zu löschen. „Problem melden“ hängt das Protokoll in jedem Fall an.',
+          '**Kopplung**: für jede Wallet an, daher gibt es hier keinen Schalter. Siehe „Was Kopplung ist“.',
+          '**Rechnungen**: hier gibt es keinen Schalter. Jeder gekoppelte Kontakt hat seinen eigenen Schalter **Rechnungen erlauben**. Siehe „Rechnungen von gekoppelten Kontakten“.',
+          '**Verknüpfte Geräte**: für jede Wallet an, daher gibt es hier keinen Schalter. Die Funktion ist weiterhin als Experiment markiert. Siehe „So funktionieren verknüpfte Geräte“.',
         ]),
         HelpBlock.p('**Bestätigungen** legt fest, wie viele Blöcke eine empfangene Zahlung wartet, bevor ihre Outputs verfügbar sind: standardmäßig $defaultMinimumConfirmations, jeder Wert von $minMinimumConfirmations bis $maxMinimumConfirmations. Weniger Bestätigungen sind schneller, sind aber weniger sicher.${phone ? '' : ' Sie werden unter $payPlace eingestellt.'}'),
         HelpBlock.p(phone ? 'Netzwerkmodus und **automatischer Node-Wechsel** stehen unter $netPlace: siehe „Netzwerkmodi“.' : 'Der Netzwerkmodus steht unter $netPlace: siehe „Netzwerkmodi“. **Node automatisch wechseln** steht unter $nodePlace.'),
@@ -440,12 +475,12 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         if (phone)
           const HelpBlock.p('**„Epicbox nicht verbunden“.** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder tippen Sie im Tab Wallet auf das Epicbox-Symbol und wählen Sie einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.')
         else
-          HelpBlock.p('**„Epicbox-Server antwortet nicht“.** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder wählen Sie unter $payPlace einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.'),
-        const HelpBlock.p('**Eine Zahlung zeigt „Wartet auf Empfänger“.** Die Wallet des Empfängers hat noch nicht geantwortet. Bitten Sie ihn, sie zu öffnen. Wird er das nie tun, stornieren Sie die Zahlung unter Aktivität, um die Coins freizugeben.'),
+          HelpBlock.p('**„Epicbox-Server antwortet nicht“.** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder wählen Sie unter $epicboxPlace einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.'),
+        HelpBlock.p('**Eine Zahlung zeigt „Wartet auf Empfänger“.** Die Wallet des Empfängers hat noch nicht geantwortet. Bitten Sie den Empfänger, sie zu öffnen. Geschieht das nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben.'),
         if (phone)
           const HelpBlock.p('**Eine Zahlung ist nicht angekommen.** Prüfen Sie die Statussymbole im Tab Wallet: Node synchronisiert, Epicbox verbunden. Nach einem Wechsel des Epicbox-Servers braucht der Absender die neue Adresse. Außerdem muss die Wallet des Absenders die Transaktion abschließen; danach wartet sie auf ihre Bestätigungen.')
         else
-          const HelpBlock.p('**Eine Zahlung ist nicht angekommen.** Prüfen Sie unter Empfangen, ob der Empfang eingeschaltet und der Node synchronisiert ist. Nach einem Wechsel des Epicbox-Servers braucht der Absender die neue Adresse. Außerdem muss die Wallet des Absenders die Transaktion abschließen; danach wartet sie auf ihre Bestätigungen.'),
+          const HelpBlock.p('**Eine Zahlung ist nicht angekommen.** Prüfen Sie die Statusleiste: **Node** synchronisiert, **Epicbox** verbunden. Nach einem Wechsel des Epicbox-Servers braucht der Absender die neue Adresse. Außerdem muss die Wallet des Absenders die Transaktion abschließen; danach wartet sie auf ihre Bestätigungen.'),
         if (phone && tor)
           const HelpBlock.p('**Tor zeigt „Nicht verbunden“.** Tor konnte sein Netzwerk nicht erreichen. Drücken Sie bei Empfangen oder Senden auf **Wiederholen** oder wählen Sie einen anderen Modus unter [[Einstellungen › Netzwerk & Datenschutz|Settings › Network & privacy]]; in der Zwischenzeit geht nichts hinaus.'),
         if (!phone) ...[
@@ -457,8 +492,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         else
           const HelpBlock.p('**„Falsches Passwort“.** Prüfen Sie die Feststelltaste und das Tastaturlayout. Passwort vergessen: Stellen Sie die Wallet mit ihrer Wiederherstellungsphrase wieder her und wählen Sie ein neues.'),
         HelpBlock.p(tor
-            ? '**Eine Aktion ist ausgegraut und nennt einen Modus oder „Wartet auf Tor“.** „Nur Tor“, „Nur Node“ oder „Notaus“ ist unter $netPlace an. Stellen Sie dort den Modus auf Normal zurück oder warten Sie, bis Tor verbunden ist.'
-            : '**Eine Aktion ist ausgegraut und nennt einen Modus.** „Nur Node“ oder „Notaus“ ist unter $netPlace an. Stellen Sie dort den Modus auf Normal zurück.'),
+            ? '**Eine Aktion ist ausgegraut und nennt einen Modus oder „Wartet auf Tor“.** „Nur Tor“, „Nur Node“ oder „Notaus“ ist unter $netPlace an. Stellen Sie dort den Modus auf „Alle Verbindungen“ zurück oder warten Sie, bis Tor verbunden ist.'
+            : '**Eine Aktion ist ausgegraut und nennt einen Modus.** „Nur Node“ oder „Notaus“ ist unter $netPlace an. Stellen Sie dort den Modus auf „Alle Verbindungen“ zurück.'),
         HelpBlock.p('**Das Guthaben sieht falsch aus.** Starten Sie $recheckPlace.'),
       ],
       id: HelpId.trouble,

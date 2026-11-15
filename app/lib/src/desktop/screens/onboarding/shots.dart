@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import '../../../levels/first_start.dart' show firstStartProvider;
+import '../../../first_start.dart' show firstStartProvider;
 import '../../../network_gate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,7 +22,7 @@ import 'unlock_screen.dart';
 /// reference shots.
 final List<DeskShot> onboardingShots = [
   // The first start of a fresh install, as the user meets it: the doors and, in Tor builds,
-  // the Tor only switch (no view picker). The tour harness releases the hold after the shot.
+  // the Tor only switch. The tour harness releases the hold after the shot.
   DeskShot(id: '00a-first-start', title: 'First start', route: DeskRoute.welcome, before: _firstStart),
   DeskShot(id: '00b-first-start-tor-only', title: 'First start: Tor only on', route: DeskRoute.welcome, arg: 'tor-only', before: _firstStart),
   const DeskShot(id: '01-welcome', title: 'Welcome', route: DeskRoute.welcome),
@@ -104,7 +104,6 @@ final List<DeskShot> onboardingShots = [
   ),
   const DeskShot(id: '03d-restore-restoring', title: 'Restore: restoring', route: DeskRoute.restore, arg: RestoreStep.restoring),
   const DeskShot(id: '03e-restore-failed', title: 'Restore: failed', route: DeskRoute.restore, arg: RestoreStep.failed),
-  const DeskShot(id: '04-setup', title: 'Setup: preferences', route: DeskRoute.setup, arg: SetupStep.prefs),
   const DeskShot(id: '04b-setup-node', title: 'Setup: node', route: DeskRoute.setup, arg: SetupStep.node),
   const DeskShot(id: '03-setup-node', title: 'Setup: choose a node', route: DeskRoute.setup, arg: SetupStep.node),
   const DeskShot(id: '03b-setup-local', title: 'Setup: the local node step', route: DeskRoute.setup, arg: SetupShot(SetupStep.local)),

@@ -218,16 +218,10 @@ class ServerListPanel extends ConsumerStatefulWidget {
     this.shot,
     this.selection,
     this.keepBelow = 0,
-    this.panelOverhang = 0,
   });
 
   /// Room the open list leaves free under it, so the page's main button stays in view.
   final double keepBelow;
-
-  /// How far the open list reaches past the field on each side: a field inset in a column of
-  /// cards (setup's node step) passes the inset, so the list lands flush with the cards' edges
-  /// and none shows beside it.
-  final double panelOverhang;
 
   final ServerKind kind;
 
@@ -323,7 +317,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
   bool get _overtaking => widget.busy && widget.pickWhileBusy;
   bool get _node => widget.kind == ServerKind.node;
 
-  /// The test drivers' stable names for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
+  /// The stable test id for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
   TrustServerIds get _ids => _node ? TrustIds.nodeList : TrustIds.epicboxList;
 
   /// The set ticked now in a selection panel; null in the one-server panel.
@@ -486,25 +480,19 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
       unawaited(widget.onChoose(value));
       return;
     }
+    // A Node pick switches at once: the list closes and the field names the node picked.
+    if (_node) {
+      collapse();
+      unawaited(widget.onChoose(value));
+      return;
+    }
     setState(() => _fieldError = null);
-    unawaited(_node ? _switchNow(value) : _confirmSwitch(value));
+    unawaited(_confirmSwitch(value));
   }
 
   void _pickLocal(PanelLocalRow local) {
     collapse();
     if (widget.value != local.value || _overtaking) unawaited(widget.onChoose(local.value));
-  }
-
-  /// A Node pick: switches at once, the panel stays open and the foot says so once the switch
-  /// took (the wallet's value follows).
-  Future<void> _switchNow(String value) async {
-    await widget.onChoose(value);
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !isOpen || !_same(widget.value, value)) return;
-      _text.clear();
-      _say(context.l10n.serverSwitched(panelHost(widget.kind, value)));
-    });
   }
 
   /// A plain-http node at a shared (CGNAT) address may be the user's tailnet or the provider's
@@ -779,6 +767,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
           final focused = _button.hasFocus;
           // A host (or a chosen set of them) is data, in mono; a word ("Local node", "Pick a
           // node", "Checking…") is in the interface face.
+          final current = _sel != null || widget.busy || widget.value.isEmpty ? null : widget.servers.where((s) => _same(s.value, widget.value)).firstOrNull;
           final isHost = typedServerValue(widget.kind, widget.fieldText.trim().split(RegExp(r'[\s,]+')).first) != null;
           final valueStyle = isHost ? ts.mono(size: 13.u, color: c.text) : ts.body.copyWith(color: c.text);
           return TrustId(_ids.picker, child: Semantics(
@@ -804,7 +793,30 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
                 ),
                 child: Row(
                   children: [
-                    if (widget.state case final st?) EStateDot(st, size: 8.u) else EStatusDot(widget.tone, size: 8.u),
+                    if (current != null)
+                      // The status site's icon for the server in use (its operator's when it has none).
+                      ServerTileView(
+                        operator: current.listedAs ?? current.operator,
+                        host: current.host,
+                        icon: serverIconFor(current.icon, current.listedAs ?? current.operator, [for (final s in widget.servers) (operator: s.listedAs ?? s.operator, icon: s.icon)]),
+                        // The wallet's own reading of the server in use when it has one, so the
+                        // field never shows healthy beside the page's Not answering (#76).
+                        state: switch (widget.state) {
+                          null => current.state,
+                          EState.ok => NodeHealthState.healthy,
+                          EState.warn => NodeHealthState.degraded,
+                          EState.risk => NodeHealthState.down,
+                          EState.active || EState.off => null,
+                        },
+                        colors: deskTileColors(c),
+                        size: 24.u,
+                        radius: 5.u,
+                        fontFamily: ts.mono().fontFamily,
+                      )
+                    else if (widget.state case final st?)
+                      EStateDot(st, size: 8.u)
+                    else
+                      EStatusDot(widget.tone, size: 8.u),
                     SizedBox(width: Sp.x3),
                     // The value takes the room up to the chevron, which stays at the end whatever the
                     // value is (a bare host, a host and its operator, a word while it switches).
@@ -851,7 +863,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
                             ),
                     ),
                     SizedBox(width: Sp.x2),
-                    Icon(EIcons.chevronDown, size: 16.u, color: c.dim),
+                    Icon(EIcons.chevronDown, size: Ctl.iconSm, color: c.dim),
                   ],
                 ),
               ),
@@ -881,7 +893,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
             },
           ),
           if (widget.error != null) ...[
-            SizedBox(height: 6.u),
+            SizedBox(height: Sp.x1p5),
             _ErrorLine(widget.error!),
           ],
         ],
@@ -1003,7 +1015,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
             ),
           ),
           if (helper != null) ...[
-            SizedBox(height: 6.u),
+            SizedBox(height: Sp.x1p5),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -1070,12 +1082,11 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
     final below = box == null || !_laidOut(box) ? 480.u : MediaQuery.sizeOf(context).height - box.localToGlobal(Offset.zero).dy - anchor - Sp.x4 - widget.keepBelow;
     final maxHeight = below.clamp(widget.keepBelow > 0 ? 160.u : 260.u, 520.u);
 
-    final reach = widget.panelOverhang;
-    final width = _width + 2 * reach;
+    final width = _width;
     return CompositedTransformFollower(
       link: _link,
       targetAnchor: Alignment.bottomLeft,
-      offset: Offset(-reach, Sp.x1),
+      offset: Offset(0, Sp.x1),
       child: Align(
         alignment: Alignment.topLeft,
         child: TapRegion(
@@ -1086,43 +1097,43 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
             child: DecoratedBox(
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(Rad.sm), boxShadow: c.popShadow),
               child: Material(
-              color: c.s4,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: width, maxWidth: width, maxHeight: maxHeight),
-                child: Semantics(
-                  label: widget.label,
-                  explicitChildNodes: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      top,
-                      Flexible(
-                        child: CallbackShortcuts(
-                          bindings: {
-                            const SingleActivator(LogicalKeyboardKey.arrowDown): () => _listScope.nextFocus(),
-                            const SingleActivator(LogicalKeyboardKey.arrowUp): () => _listScope.previousFocus(),
-                          },
-                          child: FocusScope(
-                            node: _listScope,
-                            child: ListView(
-                              controller: _scroll,
-                              padding: EdgeInsets.fromLTRB(Sp.x2, 0, Sp.x2, Sp.x2),
-                              shrinkWrap: true,
-                              children: rows,
+                color: c.s4,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: width, maxWidth: width, maxHeight: maxHeight),
+                  child: Semantics(
+                    label: widget.label,
+                    explicitChildNodes: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        top,
+                        Flexible(
+                          child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.arrowDown): () => _listScope.nextFocus(),
+                              const SingleActivator(LogicalKeyboardKey.arrowUp): () => _listScope.previousFocus(),
+                            },
+                            child: FocusScope(
+                              node: _listScope,
+                              child: ListView(
+                                controller: _scroll,
+                                padding: EdgeInsets.fromLTRB(Sp.x2, 0, Sp.x2, Sp.x2),
+                                shrinkWrap: true,
+                                children: rows,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      ...foot,
-                    ],
+                        ...foot,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ),
             ),
         ),
@@ -1145,7 +1156,7 @@ class _ErrorLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(padding: const EdgeInsets.only(top: 2), child: Icon(EIcons.error, size: Ctl.iconSm, color: c.risk)),
-          SizedBox(width: 6.u),
+          SizedBox(width: Sp.x1p5),
           Expanded(child: Text(text, style: context.ts.small.copyWith(color: c.risk))),
         ],
       ),
@@ -1266,7 +1277,7 @@ class _Row extends StatelessWidget {
                 Expanded(
                   child: ExcludeSemantics(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6.u),
+                      padding: EdgeInsets.symmetric(vertical: Sp.x1p5),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1317,13 +1328,13 @@ class _Row extends StatelessWidget {
                         borderRadius: BorderRadius.circular(Rad.xs),
                         border: Border.all(color: ticked! ? c.accent : c.lineField),
                       ),
-                      child: ticked! ? Icon(EIcons.check, size: 16.u, color: c.accentInk) : null,
+                      child: ticked! ? Icon(EIcons.check, size: Ctl.iconSm, color: c.accentInk) : null,
                     ),
                   )
                 else
                   SizedBox(
                     width: 20.u,
-                    child: selected ? Icon(EIcons.check, size: 16.u, color: s.state == NodeHealthState.healthy ? c.ok : c.dim) : null,
+                    child: selected ? Icon(EIcons.check, size: Ctl.iconSm, color: s.state == NodeHealthState.healthy ? c.ok : c.dim) : null,
                   ),
                 EIconButton(
                   key: ValueKey('server-row-remove-${s.value}'),
@@ -1400,7 +1411,7 @@ class _LocalRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                SizedBox(width: 20.u, child: selected ? Icon(EIcons.check, size: 16.u, color: c.dim) : null),
+                SizedBox(width: 20.u, child: selected ? Icon(EIcons.check, size: Ctl.iconSm, color: c.dim) : null),
                 SizedBox(width: Ctl.inline),
               ],
             ),

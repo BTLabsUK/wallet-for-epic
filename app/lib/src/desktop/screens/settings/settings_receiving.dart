@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 
-import '../../../levels/wallet_level.dart';
 import '../../../models.dart' show defaultMinimumConfirmations, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../../payment_prefs.dart';
 import '../../../advanced.dart' show NetworkModeRestricted;
@@ -23,10 +22,9 @@ import '../../widgets/kit.dart';
 import '../../widgets/server_list_panel.dart';
 import '../../data/server_lists.dart';
 import '../transfer/epicbox_notice.dart';
-import '../../data/desk_levels.dart' show deskLevelProvider;
 import '../wallet/outputs_dialogs.dart' show EStepper;
+import '../wallet/tx_display.dart' show timeOf, whoOf;
 import 'prefs.dart';
-import 'search/settings_sections.dart' show setJoinReasons;
 import 'setting_ids.dart';
 import 'settings_frame.dart';
 import '../epic1/epic1_settings.dart';
@@ -47,7 +45,7 @@ ETone epicboxTone(ServiceHealth h) => switch (h) {
   ServiceHealth.off => ETone.neutral,
 };
 
-/// Settings › Transactions (once Payments; one switch per method 26.10.16): how payments
+/// Settings › Transactions, one switch per method: how payments
 /// are made, then Sending and Receiving (Confirmations). Payment methods grouped by family (Epicbox; Link › HTTP, Tor; Direct › File
 /// Transfer), each one switch, at least one on; what Send starts on and, with Advanced › Send
 /// options, its defaults. Each method's receiving details sit under its own switch, shown
@@ -61,7 +59,7 @@ const Key deskTorRelayCaptionKey = ValueKey('tor-relay-caption');
 /// Link · Tor's state under its switch, for tests.
 const Key deskTorPayLineKey = ValueKey('st-torPay-line');
 
-/// The test drivers' stable names for the method switches (`TrustIds`, lib/src/trust_ids.dart).
+/// The stable test id for the method switches (`TrustIds`, lib/src/trust_ids.dart).
 const _offerId = {
   MethodKind.linkHttp: TrustIds.txPayHttp,
   MethodKind.linkTor: TrustIds.txPayTor,
@@ -229,32 +227,13 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     await _saveAutostart(s.copyWith(payments: change(s.payments)));
   }
 
-  /// Epicbox off while sends still wait for their replies over Epicbox: "Turn Epicbox off?".
-  Future<bool> _confirmEpicboxOff(int waiting) async {
-    final yes = await showEDialog<bool>(
-      context,
-      builder: (context) {
-        final l = context.l10n;
-        return EDialog(
-          title: l.txEpicboxOffTitle,
-          description: l.txEpicboxOffPending(waiting),
-          icon: EIcons.epicbox,
-          actions: [
-            EButton(label: l.commonCancel, onPressed: () => Navigator.of(context).pop(false)),
-            EButton.primary(label: l.txEpicboxOffAction, onPressed: () => Navigator.of(context).pop(true)),
-          ],
-        );
-      },
-    );
-    return yes == true;
-  }
-
   Future<void> _setEpicbox(bool on) async {
     if (!on) {
-      final waiting = (ref.read(deskProvider).txs ?? const <Tx>[])
-          .where((t) => t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient && !t.incoming)
-          .length;
-      if (waiting > 0 && !await _confirmEpicboxOff(waiting)) return;
+      final waiting = [
+        for (final t in ref.read(deskProvider).txs ?? const <Tx>[])
+          if (t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient && !t.incoming) t,
+      ];
+      if (waiting.isNotEmpty && !await confirmEpicboxOff(context, waiting)) return;
     }
     await _savePayments((x) => x.copyWith(epicbox: on));
   }
@@ -377,7 +356,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       padding: EdgeInsets.fromLTRB(Sp.x5, Sp.x4, Sp.x5, 0),
       child: Row(
         children: [
-          Icon(MethodIcons.family(f), size: 16.u, color: c.dim),
+          Icon(MethodIcons.family(f), size: Ctl.iconSm, color: c.dim),
           SizedBox(width: Sp.x2),
           Semantics(header: true, child: Text(MethodIcons.familyName(l, f), style: ts.caption.copyWith(fontWeight: FontWeight.w600, color: c.dim))),
         ],
@@ -438,12 +417,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
       if (p.directFile) MethodKind.directFile,
     ];
     final start = p.startMethod.family == MethodFamily.link ? MethodKind.linkHttp : p.startMethod;
-    // Deep end with Advanced › Send options; otherwise behind the group's ⇕, saying both.
-    final deep = ref.watch(deskLevelProvider) == WalletLevel.everything;
-    final options = deep && advancedHas(ref, AdvancedFeature.sendOptions);
-    final by = options
-        ? null
-        : setJoinReasons(l, [if (!deep) advancedByView(l, 3), if (!advancedHas(ref, AdvancedFeature.sendOptions)) advancedByFeature(l, AdvancedFeature.sendOptions)]);
+    // With Advanced › Send options; otherwise behind the group's ⇕.
+    final options = advancedHas(ref, AdvancedFeature.sendOptions);
+    final by = options ? null : advancedByFeature(l, AdvancedFeature.sendOptions);
     final out = ref.watch(deskOutputPrefsProvider).value ?? const OutputPrefs();
     final save = ref.read(deskOutputPrefsProvider.notifier).save;
     final optionRows = [
@@ -532,7 +508,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     final ebOff = !s.payments.epicbox;
     final ebLine = ebOff
         ? MethodLine(l.deskKitMethodOff, EState.off, detail: l.netBlockEpicboxOff)
-        : methodStateLine(l, TxMethod.epicbox, status, s);
+        : methodStateLine(l, TxMethod.epicbox, status, s, epicmail: statusRelayIsEpicmail(ref, status));
     final httpLine = methodStateLine(l, TxMethod.http, status, s, reachClosed: ref.watch(deskHttpReachClosedProvider));
     final torPay = _torPay(s);
 
@@ -552,7 +528,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
             '${l.deskSetRecvEpicboxText}\n\n${status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint}',
             status.epicboxHealth != ServiceHealth.off,
             // The picker names the server: the line keeps its word and any detail beyond the host.
-            ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state) : ebLine,
+            ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state, brand: ebLine.brand) : ebLine,
             anchor: SetId.epicboxRecv,
             notice: status.epicboxHealth == ServiceHealth.down ? const EpicboxDownNotice(sentence: false) : null,
             picker: SetAnchor(id: SetId.epicboxServer, child: serverPanel),
@@ -607,7 +583,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
             Epic1SettingsGroup(
               server: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [serverPanel, SizedBox(height: Sp.x2), EStateLine(ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state) : ebLine)],
+                children: [serverPanel, SizedBox(height: Sp.x2), EStateLine(ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state, brand: ebLine.brand) : ebLine)],
               ),
               serverHint: status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint,
             )
@@ -735,8 +711,8 @@ class ReceivingGroup extends ConsumerWidget {
   }
 }
 
-/// The Epicbox server picker: the Epicbox row's of Transactions, the epic1 group's server and
-/// the Shallow Network & privacy page's. [status] is the one shown (the tour lays its states over the real one); null takes
+/// The Epicbox server picker: the Epicbox row's of Transactions and the epic1 group's server.
+/// [status] is the one shown (the tour lays its states over the real one); null takes
 /// the wallet's. Nothing while the server list or the status loads.
 class EpicboxServerPicker extends ConsumerStatefulWidget {
   const EpicboxServerPicker({super.key, this.status, this.openInitially = false, this.shot});
@@ -803,4 +779,71 @@ class _EpicboxServerPickerState extends ConsumerState<EpicboxServerPicker> {
       onTest: _test,
     );
   }
+}
+
+/// Epicbox off while sends still wait for their replies over Epicbox: "Turn Epicbox off?",
+/// the waiting payments shown (Dlg-Epicbox-off), Keep it on the safe choice.
+Future<bool> confirmEpicboxOff(BuildContext context, List<Tx> waiting) async {
+  final yes = await showEDialog<bool>(
+    context,
+    builder: (context) {
+      final l = context.l10n;
+      final c = context.dc;
+      final ts = context.ts;
+      return EDialog(
+        title: l.txEpicboxOffTitle,
+        description: l.txEpicboxOffPending(waiting.length),
+        icon: EIcons.epicbox,
+        tone: ETone.warn,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(color: c.s2, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(Rad.sm)),
+              child: Column(
+                children: [
+                  for (final (i, t) in waiting.take(3).indexed)
+                    Container(
+                      padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
+                      decoration: i == 0 ? null : BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+                      child: Row(
+                        children: [
+                          EAvatar(whoOf(l, t)),
+                          SizedBox(width: Sp.x3),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(whoOf(l, t), style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(l.deskSetRecvEpboxOffSent(timeOf(t)), style: ts.small.copyWith(color: c.dim)),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: Sp.x3),
+                          EMoney(t.amount, weight: FontWeight.w600),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SizedBox(height: Sp.x3),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: EdgeInsets.only(top: 2.u), child: Icon(EIcons.info, size: Ctl.iconSm, color: c.dim)),
+                SizedBox(width: Sp.x2),
+                Expanded(child: Text(l.deskSetRecvEpboxOffNote, style: ts.bodyDim)),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          EButton(label: l.deskSetRecvEpboxKeepOn, onPressed: () => Navigator.of(context).pop(false)),
+          EButton.primary(label: l.txEpicboxOffAction, onPressed: () => Navigator.of(context).pop(true)),
+        ],
+      );
+    },
+  );
+  return yes == true;
 }

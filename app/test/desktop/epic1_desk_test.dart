@@ -5,12 +5,13 @@
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart' show SendArgs;
+import 'package:epic_wallet/src/desktop/screens/transfer/contact_picker.dart' show ContactPickerDialog;
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart' show ContactsArgs;
+import 'package:epic_wallet/src/desktop/screens/wallet/home_field.dart' show homeFieldSend;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/epic1.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
-import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,7 +179,7 @@ void main() {
       expect(_wallet.epic1Fake.calls, contains('makeLink'));
       expect(find.byKey(const ValueKey('e1-copy-link')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-qr-image-epic1')), findsOneWidget, reason: 'shown from the start');
-      expect(find.text('Show QR'), findsNothing, reason: 'no cover, no Show QR step');
+      expect(find.text(_l.deskKitQrShow), findsNothing, reason: 'no cover, no Show QR step');
       expect(find.byKey(const ValueKey('e1-ask-amount')), findsOneWidget);
       expect(find.byKey(const ValueKey('e1-request-in-person')), findsOneWidget);
       // No classic receiving rows.
@@ -208,7 +209,8 @@ void main() {
       await _open(tester, DeskRoute.send, epic1: true);
       _wallet.epic1Fake.linkHosts = const [Epic1Host(host: 'relay.example.invalid', port: 443)];
       expect(find.byKey(const ValueKey('e1-send-to')), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is Epic1Text && w.text == _l.deskE1SendField), findsWidgets);
+      // Send's form: To, with what it takes in the line under it.
+      expect(find.text(_l.deskE1SendField), findsOneWidget);
 
       await _enter(tester, 'e1-send-to', _link);
       expect(find.byKey(const ValueKey('e1-unknown-server')), findsOneWidget);
@@ -271,6 +273,22 @@ void main() {
       expect(find.byKey(const ValueKey('e1-amount-fixed')), findsOneWidget);
       await _tap(tester, 'e1-review');
       expect(find.byKey(const ValueKey('e1-review-panel')), findsOneWidget);
+    });
+
+    testWidgets('epic1: an amount typed on Home opens Send with it', (tester) async {
+      await _open(tester, DeskRoute.send, arg: homeFieldSend('12,5'), epic1: true);
+      expect(tester.widget<EditableText>(_field('e1-amount')).controller.text, '12,5');
+    });
+
+    testWidgets('epic1: a name typed on Home searches the contacts, not "Not an epic1 link."', (tester) async {
+      await _open(tester, DeskRoute.send, arg: homeFieldSend('Piotr N'), epic1: true);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await _settle(tester);
+      expect(find.text(_l.deskE1ErrNotLink), findsNothing);
+      final picker = find.byType(ContactPickerDialog);
+      expect(picker, findsOneWidget);
+      expect(tester.widget<ContactPickerDialog>(picker).query, 'Piotr N');
+      expect(find.descendant(of: picker, matching: find.text('Piotr Nowak')), findsWidgets);
     });
 
     testWidgets('epic1: a classic address gets the mode line with Settings', (tester) async {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The test drivers' control ids (tools/rellib/drivers/trust_ids.json, generated into
-// lib/src/trust_ids.g.dart by tools/ui-targets): on the screens that carry them each id is one
-// node with the role, the tap action and the label the registry states.
+// The control ids (the registry test/fixtures/trust_ids.json, and lib/src/trust_ids.g.dart, edited
+// by hand with it): on the screens that carry them each id is one node with the role, the tap action
+// and the label the registry states.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show CheckedState, Tristate;
@@ -23,7 +23,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final _registry = (jsonDecode(File('../tools/rellib/drivers/trust_ids.json').readAsStringSync()) as Map)['controls'] as List;
+final _registry = (jsonDecode(File('test/fixtures/trust_ids.json').readAsStringSync()) as Map)['controls'] as List;
 final _arb = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync()) as Map<String, dynamic>;
 
 Map<String, dynamic> _control(String id) => _registry.cast<Map<String, dynamic>>().firstWhere((c) => c['id'] == id);
@@ -49,7 +49,6 @@ void main() {
     expect(TrustIds.settingsSection('settingsNode'), 'g4.settings.section.node');
     expect(TrustIds.settingsSection('security'), 'g4.settings.section.security');
     expect(TrustIds.settingsSection('privacyNetwork'), 'g4.settings.section.privacyNetwork');
-    expect(TrustIds.levelStop(2), 'g4.level.stop.2');
     for (final c in _registry.cast<Map<String, dynamic>>()) {
       for (final key in ((c['keys'] ?? const []) as List).cast<String>()) {
         expect(_arb.containsKey(key), isTrue, reason: '${c['id']}: no ARB key $key');
@@ -161,9 +160,10 @@ void main() {
     ],
     '22c-node-typed': ['g4.server.search', 'g4.server.node.add'],
     '23-settings-receiving': ['g4.server.epicbox', 'g4.confirmations.fewer', 'g4.confirmations.more'],
-    '24-settings-appearance': ['g4.appearance.theme.system', 'g4.appearance.theme.dark', 'g4.appearance.theme.light'],
+    // Theme is a dropdown on desktop too: the row's one id, as on the phone.
+    '24-settings-appearance': ['g4.appearance.theme'],
     '25-settings-account': ['g4.wallet.label'],
-    '43-advanced': ['g4.advanced.technical', 'g4.level.stop.1', 'g4.level.stop.2', 'g4.level.stop.3'],
+    '43-advanced': ['g4.advanced.technical'],
     '23b-epicbox-combobox-open': ['g4.server.epicbox', 'g4.server.search'],
     '23j-epicbox-picked': ['g4.server.epicbox.switch'],
   };
@@ -206,6 +206,9 @@ void main() {
     await open(tester, shots['03c-restore-password']!);
     // The fold's first frame is at elapsed 0: one frame to start, one to open.
     Future<void> tap(Finder f) async {
+      // The step scrolls inside its card: bring the control into view first.
+      await tester.ensureVisible(f);
+      await tester.pump();
       await tester.tap(f);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -223,11 +226,6 @@ void main() {
     await close(tester);
     handle.dispose();
   });
-
-  test('tools/ui-targets check: nothing missing, unused or duplicated, the generated file current', () {
-    final check = Process.runSync('python3', ['../tools/ui-targets', 'check']);
-    expect(check.exitCode, 0, reason: '${check.stdout}${check.stderr}');
-  }, skip: Platform.isLinux ? false : 'Linux only: the merge path runs it there');
 
   testWidgets('an id reaches the label only under the Linux lanes\u2019 hook', (tester) async {
     final handle = tester.ensureSemantics();

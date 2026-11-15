@@ -81,7 +81,7 @@ class NodeCard extends StatelessWidget {
     final ts = context.ts;
     final l = context.l10n;
     final i = info;
-    // Only the wallet reaching the node counts here; a down of its own shows in the head and the rail.
+    // Only the wallet reaching the node counts here; a down of its own shows in the head and the status bar.
     final v = remoteNodeView(context.l10n, url, i, health: health == ServiceHealth.ok ? health : null, downSince: downSince, torOn: torOn);
     final latency = i == null ? null : shownLatency(i, torOn: torOn);
     final where = i == null ? null : latencyWhere(l, i, torOn: torOn);
@@ -188,13 +188,13 @@ class NodeCard extends StatelessWidget {
               builder: (context, box) {
                 // Columns that leave no lone cell: all four facts in one row where they fit
                 // (>= 1100 px), else rows of three (or two) of at least 150 u each.
-                final fit = ((box.maxWidth + 14.u) / (150.u + 14.u)).floor().clamp(1, 6);
+                final fit = ((box.maxWidth + Sp.x3p5) / (150.u + Sp.x3p5)).floor().clamp(1, 6);
                 var cols = facts.length <= fit ? facts.length : (fit >= 3 ? 3 : fit);
                 if (facts.length % cols == 1 && cols > 2) cols--;
-                final w = (box.maxWidth - 14.u * (cols - 1)) / cols;
+                final w = (box.maxWidth - Sp.x3p5 * (cols - 1)) / cols;
                 final grid = Wrap(
-                  spacing: 14.u,
-                  runSpacing: 20.u,
+                  spacing: Sp.x3p5,
+                  runSpacing: Sp.x5,
                   children: [for (final f in facts) SizedBox(width: w, child: f)],
                 );
                 // The figures of a node that is not answering are the last ones heard: dimmed.

@@ -67,7 +67,6 @@
   "deskSendEpicboxOff": "Epicbox niepołączony",
   "deskSendEpicboxOffTab": "Włącz odbieranie przez Epicbox, aby wysyłać przez Epicbox, albo użyj: {method}.",
   "deskSendEpicboxTurnOn": "Włącz odbieranie przez Epicbox",
-  "deskSendDoneViaDirect": "Sfinalizowano i opublikowano w sieci.",
   "deskSendDoneViaEpicbox": "Przekazano do Epicbox. Zakończy się, gdy odbiorca odpowie.",
   "deskSendViewTx": "Pokaż w Aktywności",
   "deskSendFailedTitle": "Wysyłka nie powiodła się",
@@ -132,7 +131,6 @@
   "deskSendDandelionOff": "Dandelion++ wyłączony",
   "deskSendFactMessage": "Wiadomość",
   "deskSendPassword": "Hasło",
-  "deskSendPasswordHelp": "Każda wysyłka prosi o hasło portfela.",
   "deskSendBusyFile": "Tworzenie pliku.",
   "deskSendBusyTor": "Łączenie z portfelem odbiorcy przez Tor… To może potrwać. Nie zamykaj aplikacji.",
   "deskSendBusy": "Wysyłanie. Może to potrwać kilka sekund; nie zamykaj tego okna.",
@@ -145,5 +143,14 @@
   "deskSendMessageTooLongPlain": "Wiadomość jest za długa. Skróć ją.",
   "deskSendRelayUnknownTitle": "Nieznany serwer Epicbox",
   "deskSendRelayUnknownText": "Aplikacja nie zna serwera {relay}. Sprawdź adres przed wysłaniem. Nadal możesz wysłać.",
-  "deskSendHintNeedsMethod": "Sprawdzenie wymaga: {method}"
+  "deskSendHintNeedsMethod": "Sprawdzenie wymaga: {method}",
+  "deskSendSummaryTo": "do {name}",
+  "deskSendPickSendTitle": "Wyślij do kontaktu",
+  "deskSendPickSendDesc": "Sparowane kontakty dostają zapieczętowaną płatność. Pozostałe – na zapisany adres.",
+  "deskSendPickSendTo": "Wyślij do: {name}",
+  "deskSendPickChooseName": "Wybierz: {name}",
+  "deskSendPickChoose": "Wybierz",
+  "deskSendPickKeyMove": "Wybór",
+  "deskSendPickKeySend": "Wyślij do wybranego",
+  "deskSendPickKeyTake": "Weź wybrany"
 }

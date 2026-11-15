@@ -30,7 +30,7 @@
   "deskConNote": "บันทึก",
   "deskConTxWith": "รายการกับ {name}",
   "deskConAllTx": "รายการทั้งหมด",
-  "deskConTxNone": "ยังไม่มีรายการกับผู้ติดต่อนี้ รายการที่ส่งให้จากหน้า ส่ง จะแสดงที่นี่",
+  "deskConTxNone": "ยังไม่มีรายการกับผู้ติดต่อนี้ รายการจากหน้า ส่ง จะแสดงที่นี่",
   "deskConTxReceived": "รับ",
   "deskConTxSent": "ส่ง",
   "deskConErrName": "ตั้งชื่อผู้ติดต่อ",
@@ -56,5 +56,13 @@
   "deskConLabelVendor": "ร้านค้า",
   "deskConLabelService": "บริการ",
   "deskConLabelDefault": "ค่าเริ่มต้น",
-  "deskConLabelCurrent": "ป้ายกำกับ: {name}"
+  "deskConLabelCurrent": "ป้ายกำกับ: {name}",
+  "deskPairNameTitle": "ชื่อที่แสดงเมื่อจับคู่",
+  "deskPairNameDesc": "กระเป๋าที่จับคู่จะแสดงชื่อนี้ข้างการชำระเงินแบบปิดผนึกและใบแจ้งหนี้ เว้นว่างไว้เพื่อจับคู่โดยไม่มีชื่อ",
+  "deskPairNameField": "ชื่อที่แสดง",
+  "deskConJoinButton": "เปิดสมุดที่อยู่",
+  "deskConJoinDesc": "ใส่รหัสผ่านของกระเป๋าอื่นที่ใช้สมุดที่อยู่นี้",
+  "deskConJoinWallet": "กระเป๋า",
+  "deskConJoinPassword": "รหัสผ่าน",
+  "deskConJoinDone": "เปิดสมุดที่อยู่แล้ว"
 }

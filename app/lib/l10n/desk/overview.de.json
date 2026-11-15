@@ -13,7 +13,7 @@
   "deskOvStarting": "Startet",
   "deskOvStartNode": "Node starten",
   "deskOvNodeSettings": "Node-Einstellungen",
-  "deskOvTitle": "Übersicht",
+  "deskOvTitle": "Start",
   "deskOvShowAmounts": "Beträge anzeigen",
   "deskOvHideAmounts": "Beträge verbergen",
   "deskOvRefresh": "Aktualisieren",
@@ -42,10 +42,6 @@
   "deskOvEmptyHint": "Teilen Sie die Epicbox-Adresse, um die ersten EPIC zu empfangen.",
   "deskOvFiatNote": "  gesamtes Guthaben",
   "deskOvBreakTotal": "Gesamt",
-  "deskOvBreakConfirming": "Wird bestätigt",
-  "deskOvBreakImmature": "Mining-Belohnungen",
-  "deskOvBreakAwaiting": "Wartet auf Absender",
-  "deskOvBreakLocked": "In Zahlungen gesperrt",
   "deskOvUpdating": "Aktualisierung",
   "deskOvHiddenAmount": "Betrag verborgen",
   "deskOvLoading": "Zahlungen werden geladen",
@@ -59,5 +55,12 @@
   "deskOvInflightView": "Anzeigen",
   "deskOvPendingFiles": "{count, plural, one{{count} Zahlung per Datei abzuschließen} other{{count} Zahlungen per Datei abzuschließen}}",
   "deskOvPendingText": "Schließen Sie sie mit der Antwortdatei des Empfängers ab.",
-  "deskOvFinalize": "Abschließen"
+  "deskOvFinalize": "Abschließen",
+  "deskOvRequest": "Anfordern",
+  "deskOvInMotion": "In Bewegung",
+  "deskOvSendTo": "An {name} senden",
+  "deskOvFieldHint": "Name, Betrag, Adresse oder Zahlungscode eingeben",
+  "deskOvLast30": "Letzte 30 Tage",
+  "deskOvIn": "ein",
+  "deskOvOut": "aus"
 }

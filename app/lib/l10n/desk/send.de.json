@@ -67,7 +67,6 @@
   "deskSendEpicboxOff": "Epicbox nicht verbunden",
   "deskSendEpicboxOffTab": "Epicbox-Empfang einschalten, um über Epicbox zu senden, oder {method} nutzen.",
   "deskSendEpicboxTurnOn": "Epicbox-Empfang einschalten",
-  "deskSendDoneViaDirect": "Abgeschlossen und an das Netzwerk gesendet.",
   "deskSendDoneViaEpicbox": "An Epicbox übergeben. Wird abgeschlossen, sobald der Empfänger antwortet.",
   "deskSendViewTx": "In Aktivität anzeigen",
   "deskSendFailedTitle": "Senden fehlgeschlagen",
@@ -132,7 +131,6 @@
   "deskSendDandelionOff": "Dandelion++ aus",
   "deskSendFactMessage": "Nachricht",
   "deskSendPassword": "Passwort",
-  "deskSendPasswordHelp": "Jede Zahlung fragt das Wallet-Passwort ab.",
   "deskSendBusyFile": "Die Datei wird erstellt.",
   "deskSendBusyTor": "Die Wallet des Empfängers wird über Tor erreicht… Das kann dauern. Lassen Sie die App geöffnet.",
   "deskSendBusy": "Wird gesendet. Das kann einige Sekunden dauern; lassen Sie dieses Fenster geöffnet.",
@@ -145,5 +143,14 @@
   "deskSendMessageTooLongPlain": "Die Nachricht ist zu lang. Bitte kürzen.",
   "deskSendRelayUnknownTitle": "Unbekannter Epicbox-Server",
   "deskSendRelayUnknownText": "{relay} ist der App nicht bekannt. Prüfen Sie die Adresse, bevor Sie senden. Sie können trotzdem senden.",
-  "deskSendHintNeedsMethod": "Prüfen braucht {method}"
+  "deskSendHintNeedsMethod": "Prüfen braucht {method}",
+  "deskSendSummaryTo": "an {name}",
+  "deskSendPickSendTitle": "An einen Kontakt senden",
+  "deskSendPickSendDesc": "Gekoppelte Kontakte erhalten eine versiegelte Zahlung. Die anderen erhalten sie an die gespeicherte Adresse.",
+  "deskSendPickSendTo": "An {name} senden",
+  "deskSendPickChooseName": "{name} wählen",
+  "deskSendPickChoose": "Wählen",
+  "deskSendPickKeyMove": "Auswählen",
+  "deskSendPickKeySend": "An die Auswahl senden",
+  "deskSendPickKeyTake": "Auswahl übernehmen"
 }

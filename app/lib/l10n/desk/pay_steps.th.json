@@ -1,0 +1,15 @@
+{
+  "deskPayOnEpicbox": "อยู่บน Epicbox",
+  "deskPayConfirmingComma": "กำลังยืนยัน {count} จาก {target}",
+  "deskPayOnItsWayTo": "กำลังไปหา {name}",
+  "deskPaySendingInPerson": "กำลังส่งด้วยตนเอง",
+  "deskPayArrivingFrom": "กำลังเข้ามาจาก {name}",
+  "deskPaySendingVia": "กำลังส่ง {via}",
+  "deskPayArrivingVia": "กำลังเข้ามา {via}",
+  "deskPayStartedAt": "{amount} EPIC · เริ่มเมื่อ {time}",
+  "deskPayTileConfirming": "ยังกำลังยืนยัน",
+  "deskPayTileMining": "ใหม่จากการขุด",
+  "deskPayTileAwaiting": "รอการตอบกลับ",
+  "deskPayTileLocked": "กันไว้สำหรับการส่ง",
+  "deskPayMaturing": "ใหม่จากการขุด ยังใช้ไม่ได้"
+}

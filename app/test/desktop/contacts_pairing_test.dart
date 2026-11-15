@@ -10,10 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:epic_wallet/src/desktop/data/desk_levels.dart' show deskLevelProvider;
 import 'package:epic_wallet/src/desktop/data/invoice_state.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings, localDayMonth;
-import 'package:epic_wallet/src/levels/wallet_level.dart';
 import 'package:epic_wallet/src/pairing_fake.dart' show FakePairing;
 import 'package:epic_wallet/src/models.dart' show PairingParty;
 import 'package:epic_wallet/src/wallet_service.dart' show PairingApi, PairingEndReason, PairingRecord, PairingState, RelayMoveState;
@@ -41,11 +39,11 @@ Future<void> _real(WidgetTester tester, [int ms = 400]) async {
   }
 }
 
-Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(1280, 1100), WalletLevel? level}) async {
+Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(1280, 1100)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(MockDeskWallet()), if (level != null) deskLevelProvider.overrideWithValue(level)]);
+  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(MockDeskWallet())]);
   addTearDown(_c.dispose);
   await tester.runAsync(() => _c.read(deskProvider.notifier).refresh());
   _c.read(deskInvoicesProvider);
@@ -323,16 +321,6 @@ void main() {
     expect(find.byKey(deskContactPairKey), findsOneWidget);
   });
 
-  // The Pair page shows only at Deep end: below it, no Pair that would land on Overview.
-  for (final level in [WalletLevel.justSendReceive, WalletLevel.casual]) {
-    testWidgets('below Deep end ($level) Contacts offers no Pair: no button, no Pairing block, none in the header', (tester) async {
-      await _open(tester, const ContactsScreen(arg: ContactsArgs(selectedId: 'c6')), level: level);
-      expect(find.byKey(deskContactPairKey), findsNothing);
-      expect(find.text(_l.contactPairing), findsNothing);
-      expect(find.byKey(deskContactsPairKey), findsNothing);
-    });
-  }
-
   testWidgets('Pair in the header: labelled, secondary, never gold; no hint card, no Pending', (tester) async {
     await _open(tester, const ContactsScreen());
     final pair = tester.widget<EButton>(find.byKey(deskContactsPairKey));
@@ -343,7 +331,8 @@ void main() {
   });
 
   testWidgets('the header keeps Edit, Star and Delete as buttons where they fit, and folds them into a ⋯ menu in a narrow pane', (tester) async {
-    await _contact(tester, 'c6');
+    // Under the split width the contact fills the page: room for every button.
+    await _contact(tester, 'c6', size: const Size(900, 1100));
     expect(find.byKey(deskContactMoreKey), findsNothing);
     expect(find.byKey(deskContactDeleteKey), findsOneWidget);
     await _contact(tester, 'c6', size: const Size(480, 900));
@@ -380,7 +369,8 @@ void main() {
   });
 
   testWidgets('deleting a paired contact says the pairing goes, and removes it', (tester) async {
-    await _contact(tester, 'c1');
+    // The contact on its own page, where Delete is a button (the pane folds it into ⋯).
+    await _contact(tester, 'c1', size: const Size(900, 1100));
     await tester.tap(find.text(_l.deskConDelete));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining(_l.contactDeletePaired('Anna Kowalska')), findsOneWidget);
@@ -513,10 +503,14 @@ void main() {
       await _real(tester);
       expect(find.byKey(deskContactMoveAskedKey), findsOneWidget);
       expect(find.text(_l.contactMoveAsked(moved)), findsOneWidget);
+      await tester.ensureVisible(find.byKey(deskContactMoveRefuseKey));
+      await tester.pump();
       await tester.tap(find.byKey(deskContactMoveRefuseKey));
       await _real(tester);
       expect(find.byKey(deskContactMoveAskedKey), findsNothing);
       expect(find.text(_l.contactMoveRefused(moved)), findsOneWidget);
+      await tester.ensureVisible(find.byKey(deskContactMoveAcceptKey));
+      await tester.pump();
       await tester.tap(find.byKey(deskContactMoveAcceptKey));
       await _real(tester);
       expect(_fake.calls, contains('acceptMove:$mockAnnaPairing'));

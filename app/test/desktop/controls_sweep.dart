@@ -43,7 +43,7 @@ import 'package:flutter_test/flutter_test.dart';
 final Map<RegExp, String> _allowed = {
   RegExp(r'^shell\|Overview$|^(settingsNode\|Node|settingsReceiving\|Transactions|settingsPrivacy\|Network & privacy.*|settingsAppearance\|Appearance|settingsAccount\|This wallet|settingsWallets\|All wallets|settingsPhrase\|Recovery phrase|settingsSecurity\|Security|settingsRescan\|Recheck balance|settingsAdvanced\|Advanced|settingsAbout\|About|settingsHelp\|Help)$'):
       'The place already shown: going there again adds nothing to the history.',
-  // The Settings column (26.10.25) is the shell's while a Settings page is open.
+  // The Settings column is the shell's while a Settings page is open.
   RegExp(r'^(shell|settings\w+)\|(Wallet|Security|Transactions|Invoices|Linked devices|Appearance|Node|Network & privacy|Advanced|Wallets|Files & logs|Help|About)$'):
       'The Settings page already shown: going there again adds nothing to the history.',
   RegExp(r'^settingsAccount\|Name$'): 'The pencil beside the name field puts the caret in it: only the focus moves.',
@@ -61,6 +61,8 @@ final Map<RegExp, String> _allowed = {
       'The one method left on cannot be turned off: pressed, it says so in a toast (transactions_settings tests check it).',
   RegExp('^21d-dlg-reuse-chain\\|Epic GUI[ \u00a0]· '): 'The mock lists a folder another program holds: its card is dimmed and says so, and cannot be picked.',
   RegExp(r'^25j-dlg-export-csv\|This year$'): 'Every mock payment is from this year, so the count stays; Last year changes it.',
+  RegExp(r'^activity\|\d{1,2}:\d{2}$'):
+      'A payment row, named by its time (the first column): on a shot with its details open it is the selected row, and pressing it again shows the same.',
   RegExp(r'^settingsNode\|Try now$'):
       'Asks the own node again; in this shot it stays down, so nothing changes (own_node_test checks the move back).',
 };
@@ -116,6 +118,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
     return f();
   }
 
+  @override
+  Future<bool> joinContactsBook(String walletId, String password) => _r('joinContactsBook', () => _m.joinContactsBook(walletId, password));
   @override
   Future<List<WalletEntry>> wallets() => _r('wallets', _m.wallets);
   @override
@@ -502,7 +506,7 @@ List<_Control> _controls(Finder scope) {
 
 /// What the screen shows, toasts left out.
 String _shown() {
-  final toast = find.descendant(of: find.byType(SnackBar), matching: find.byType(RichText)).evaluate().toSet();
+  final toast = find.descendant(of: find.byType(EToast), matching: find.byType(RichText)).evaluate().toSet();
   final b = StringBuffer();
   for (final e in find.byType(RichText).evaluate()) {
     if (!toast.contains(e)) b.writeln((e.widget as RichText).text.toPlainText());
@@ -681,8 +685,8 @@ void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
 
         final acts = api.calls.where((c) => !_reads.contains(c)).toSet();
         final stub = acts.intersection(_stubbed);
-        final toasted = find.byType(SnackBar).evaluate().isNotEmpty;
-        if (toasted) ScaffoldMessenger.of(tester.element(find.byType(SnackBar).first)).clearSnackBars();
+        final toasted = find.byType(EToast).evaluate().isNotEmpty;
+        if (toasted) deskToastsOf(tester.element(find.byType(EToast).first))?.clear();
         await settle();
         final top = <Route<dynamic>>[];
         deskNavigatorKey.currentState?.popUntil((r) {

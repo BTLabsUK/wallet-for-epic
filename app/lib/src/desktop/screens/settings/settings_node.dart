@@ -12,7 +12,6 @@ import '../../../net/tor_switch.dart' show TorSwitch;
 import '../../../node_failover.dart' show nodeProbeBudget;
 import '../../../settings_file/host_settings.dart' show appConfig, shippedHostSettings, hostSettings, localNodePortValues;
 import '../../../settings_file/settings_providers.dart' show writeHostSettings;
-import '../../data/desk_levels.dart' show deskLevelUiProvider;
 import '../../data/desk_node.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/node_view.dart';
@@ -279,29 +278,29 @@ class _SettingsNodeScreenState extends ConsumerState<SettingsNodeScreen> with _N
             child: Padding(
               padding: EdgeInsets.only(bottom: Sp.x8),
               child: TourTarget(
-              id: 'node-server',
-              child: ESetGroup(
-              gap: false,
-              title: l.deskSetNodeConnection,
-              rows: [
-                m.row,
-                const NodeFailoverRow(),
-                // A listed https node the user also runs: marked as theirs, it is asked directly.
-                if (!prefs.builtin && Uri.tryParse(chosenUrl)?.scheme == 'https' && !nodeClassOf(chosenUrl).local)
-                  ESetRow(
-                    anchor: SetId.myNode,
-                    title: l.deskOwnMine,
-                    hint: l.deskOwnMineHint(statusSiteHost),
-                    hintHelp: localNodeHelp(ref),
-                    control: ESwitch(
-                      value: m.mine,
-                      semanticLabel: l.deskOwnMine,
-                      onChanged: (v) => p.set(prefs.copyWith(mineNodes: v ? {...prefs.mineNodes, chosenUrl} : ({...prefs.mineNodes}..remove(chosenUrl)))),
-                    ),
-                  ),
-              ],
-            ),
-            ),
+                id: 'node-server',
+                child: ESetGroup(
+                  gap: false,
+                  title: l.deskSetNodeConnection,
+                  rows: [
+                    m.row,
+                    const NodeFailoverRow(),
+                    // A listed https node the user also runs: marked as theirs, it is asked directly.
+                    if (!prefs.builtin && Uri.tryParse(chosenUrl)?.scheme == 'https' && !nodeClassOf(chosenUrl).local)
+                      ESetRow(
+                        anchor: SetId.myNode,
+                        title: l.deskOwnMine,
+                        hint: l.deskOwnMineHint(statusSiteHost),
+                        hintHelp: localNodeHelp(ref),
+                        control: ESwitch(
+                          value: m.mine,
+                          semanticLabel: l.deskOwnMine,
+                          onChanged: (v) => p.set(prefs.copyWith(mineNodes: v ? {...prefs.mineNodes, chosenUrl} : ({...prefs.mineNodes}..remove(chosenUrl)))),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
           // What the node says of itself: its card, or the panel of the user's own node or of
@@ -373,8 +372,8 @@ typedef _NodePick = ({
   Widget row,
 });
 
-/// The node picker's pick, test and switch, shared by Settings › Node and the Shallow
-/// Network & privacy page ([NodeServerPicker]). While on screen it asks every listed node
+/// The node picker's pick, test and switch on Settings › Node. While on screen it asks every
+/// listed node
 /// ([DeskController.showNodes]).
 mixin _NodePicker<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool _saving = false;
@@ -567,7 +566,7 @@ mixin _NodePicker<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final list = ref.watch(deskServerListProvider(ServerKind.node));
     final listed = list == null ? all : [for (final n in all) if (list.has(ServerKind.node, n.url)) n];
 
-    // The word and state of the head: the same the rail shows.
+    // The word and state of the head: the same the status bar shows.
     final nodeHealth = downShot ? ServiceHealth.down : ref.watch(deskNodeHealthProvider) ?? status.nodeHealth;
     // An own node: the one state its panel's line shows too ([ownNodeView]), whichever node
     // stands in for it, so the field's dot never says Synced next to Not answering (#76).
@@ -597,65 +596,51 @@ mixin _NodePicker<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         control: Align(
           alignment: AlignmentDirectional.centerStart,
           child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: Ctl.narrow),
-          child: ServerListPanel(
-          key: panelKey,
-          kind: ServerKind.node,
-          label: l.deskSetNodeServer,
-          value: value,
-          fieldText: switching != null
-              ? (switching.url == null ? l.deskSetNodeLocalNode : hostOf(switching.url!))
-              : prefs.builtin
-              ? l.deskSetNodeLocalNode
-              : hostOf(current.url),
-          // While switching, the node switched to's name, never the one left's.
-          fieldSub: switching != null
-              ? (switching.url == null ? null : prefs.nodeLabels[switching.url] ?? all.where((n) => n.url == switching.url).firstOrNull?.operator)
-              : prefs.builtin
-              ? localNodeRowText(l, local)
-              : stopping
-              ? nodeSwitchText(l, moving!)
-              : failover != null
-              ? l.deskNodeFailoverInsteadOf(nodeHost(failover.chosen))
-              : (prefs.nodeLabels[current.url] ?? current.operator),
-          tone: stateTone(view.state),
-          state: switching != null ? EState.active : view.state,
-          servers: nodePanelRows(all, released: released, labels: prefs.nodeLabels, ownLabel: (url) {
-            final c = nodeClassOf(url, mine: prefs.mineNodes.contains(url));
-            return c.own ? ownLabel(l, c, url) : null;
-          }),
-          source: nodeSource(nodes, inUse: prefs.builtin ? null : current.url),
-          // Advanced › Built-in node; the node in use stays listed.
-          local: (ref.watch(deskLevelUiProvider).builtInNode && advancedHas(ref, AdvancedFeature.builtInNode)) || prefs.builtin ? PanelLocalRow(value: builtinNode, stateText: localNodeRowText(l, local)) : null,
-          listNote: nodeListNoteText(l),
-          busy: switching != null,
-          pickWhileBusy: true,
-          busyLabel: switching == null ? null : nodeSwitchText(l, switching),
-          error: _error,
-          openInitially: openInitially,
-          shot: shot,
-          onChoose: _pick,
-          onTest: _test,
-        ),
-        ),
+            constraints: BoxConstraints(maxWidth: Ctl.narrow),
+            child: ServerListPanel(
+              key: panelKey,
+              kind: ServerKind.node,
+              label: l.deskSetNodeServer,
+              value: value,
+              fieldText: switching != null
+                  ? (switching.url == null ? l.deskSetNodeLocalNode : hostOf(switching.url!))
+                  : prefs.builtin
+                  ? l.deskSetNodeLocalNode
+                  : hostOf(current.url),
+              // While switching, the node switched to's name, never the one left's.
+              fieldSub: switching != null
+                  ? (switching.url == null ? null : prefs.nodeLabels[switching.url] ?? all.where((n) => n.url == switching.url).firstOrNull?.operator)
+                  : prefs.builtin
+                  ? localNodeRowText(l, local)
+                  : stopping
+                  ? nodeSwitchText(l, moving!)
+                  : failover != null
+                  ? l.deskNodeFailoverInsteadOf(nodeHost(failover.chosen))
+                  : (prefs.nodeLabels[current.url] ?? current.operator),
+              tone: stateTone(view.state),
+              state: switching != null ? EState.active : view.state,
+              servers: nodePanelRows(all, released: released, labels: prefs.nodeLabels, ownLabel: (url) {
+                final c = nodeClassOf(url, mine: prefs.mineNodes.contains(url));
+                return c.own ? ownLabel(l, c, url) : null;
+              }),
+              source: nodeSource(nodes, inUse: prefs.builtin ? null : current.url),
+              // Advanced › Built-in node; the node in use stays listed.
+              local: advancedHas(ref, AdvancedFeature.builtInNode) || prefs.builtin ? PanelLocalRow(value: builtinNode, stateText: localNodeRowText(l, local)) : null,
+              listNote: nodeListNoteText(l),
+              busy: switching != null,
+              pickWhileBusy: true,
+              busyLabel: switching == null ? null : nodeSwitchText(l, switching),
+              error: _error,
+              openInitially: openInitially,
+              shot: shot,
+              onChoose: _pick,
+              onTest: _test,
+            ),
+          ),
         ),
       ),
     );
   }
-}
-
-/// Settings › Node's server picker alone (the Node server row): the Shallow Network & privacy
-/// page's. Nothing while the node list or the status loads.
-class NodeServerPicker extends ConsumerStatefulWidget {
-  const NodeServerPicker({super.key});
-
-  @override
-  ConsumerState<NodeServerPicker> createState() => _NodeServerPickerState();
-}
-
-class _NodeServerPickerState extends ConsumerState<NodeServerPicker> with _NodePicker<NodeServerPicker> {
-  @override
-  Widget build(BuildContext context) => _nodePick()?.row ?? const SizedBox.shrink();
 }
 
 /// Node failover: on by default, the one switch that keeps the simple app working.

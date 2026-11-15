@@ -3,7 +3,7 @@
 // clearnet HTTP listener off while it is on, and Epicbox waiting for it, never going around it.
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:epic_wallet/src/desktop/app/rail.dart';
+import 'package:epic_wallet/src/desktop/app/service_rows.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/tor_view.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart' show SettingsJump;
@@ -75,7 +75,7 @@ void main() {
     });
 
     test('the status card shows the Tor row in every state and opens Privacy', () {
-      RailItem torRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Tor');
+      ServiceItem torRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Tor');
       expect(torRow(const DeskSettings(), _status()).word, 'Off');
       expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.checking)).word, _l.deskNodeStarting);
       expect(torRow(const DeskSettings(tor: true), _status(tor: ServiceHealth.ok, canSend: true)).word, 'Connected');
@@ -86,7 +86,7 @@ void main() {
     }, skip: _skip);
 
     test('Epicbox waits for Tor while it starts, is not connected when it failed, and says over Tor once on', () {
-      RailItem ebRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Epicbox');
+      ServiceItem ebRow(DeskSettings s, ServiceStatus st) => receivingRailItems(englishStrings, st, s).singleWhere((i) => i.name == 'Epicbox');
       const on = DeskSettings(tor: true);
       expect(ebRow(on, _status(tor: ServiceHealth.checking, epicbox: ServiceHealth.checking)).word, _l.deskKitMethodWaitingTor);
       expect(ebRow(on, _status(tor: ServiceHealth.down, epicbox: ServiceHealth.down)).word, _l.netStatusNotConnected);
@@ -95,13 +95,6 @@ void main() {
       final line = methodStateLine(englishStrings, TxMethod.epicbox, _status(tor: ServiceHealth.down, epicbox: ServiceHealth.down), on);
       expect(line.word, 'Not connected');
     }, skip: _skip);
-
-    test('the coverage text names only what goes over Tor', () {
-      final text = torCoverageText(englishStrings);
-      expect(text, _l.deskTorCoverage);
-      expect(text, isNot(contains('Not over Tor')));
-      expect(text, isNot(contains('Link to http(s)')));
-    });
   });
 
   group('Settings › Network & privacy', () {

@@ -30,7 +30,7 @@
   "deskConNote": "Notiz",
   "deskConTxWith": "Zahlungen mit {name}",
   "deskConAllTx": "Alle Zahlungen",
-  "deskConTxNone": "Noch keine Zahlungen mit diesem Kontakt. Zahlungen an ihn über Senden erscheinen hier.",
+  "deskConTxNone": "Noch keine Zahlungen mit diesem Kontakt. Zahlungen über Senden erscheinen hier.",
   "deskConTxReceived": "Empfangen",
   "deskConTxSent": "Gesendet",
   "deskConErrName": "Geben Sie dem Kontakt einen Namen.",
@@ -56,5 +56,13 @@
   "deskConLabelVendor": "Händler",
   "deskConLabelService": "Dienst",
   "deskConLabelDefault": "Standard",
-  "deskConLabelCurrent": "Label: {name}"
+  "deskConLabelCurrent": "Label: {name}",
+  "deskPairNameTitle": "Der Name, der beim Koppeln angezeigt wird",
+  "deskPairNameDesc": "Die gekoppelte Wallet zeigt diesen Namen neben versiegelten Zahlungen und Rechnungen. Leer lassen, um ohne Namen zu koppeln.",
+  "deskPairNameField": "Angezeigter Name",
+  "deskConJoinButton": "Adressbuch öffnen",
+  "deskConJoinDesc": "Geben Sie das Passwort einer anderen Wallet ein, die das Adressbuch nutzt.",
+  "deskConJoinWallet": "Wallet",
+  "deskConJoinPassword": "Passwort",
+  "deskConJoinDone": "Adressbuch geöffnet"
 }

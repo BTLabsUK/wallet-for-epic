@@ -9,7 +9,7 @@ import 'dart:async';
 import 'package:epic_wallet/src/invite_links.dart'
     show InviteKind, InviteLink, clearInviteHandlers, inviteInboxProvider, inviteShareText, registerInviteHandler;
 import 'package:epic_wallet/src/l10n.dart';
-import 'package:epic_wallet/src/levels/wallet_level.dart';
+import 'package:epic_wallet/src/first_start.dart' show firstStartDone, firstStartKey;
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
@@ -48,6 +48,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/sample_services.dart';
 import '../support/send_finders.dart' show continueButton;
 import '../support/send_pin.dart';
+import '../support/amounts.dart';
 
 final _l = englishStrings;
 
@@ -68,15 +69,13 @@ const _d = 'http://1.2.3.4:3415';
 
 const _lunch = 'epic:$_e?amount=1.5&message=Lunch%20with%20Anna&label=Anna';
 
-BigInt _epic(num value) => BigInt.from((value * 100000000).round());
-
 final DateTime _now = DateTime(2026, 9, 30, 12);
 
 WalletSummary _summary() => WalletSummary(
   lastConfirmedHeight: BigInt.from(2500000),
   minimumConfirmations: BigInt.from(3),
-  total: _epic(12.5),
-  spendable: _epic(12.5),
+  total: epic(12.5),
+  spendable: epic(12.5),
   awaitingConfirmation: BigInt.zero,
   awaitingFinalization: BigInt.zero,
   immature: BigInt.zero,
@@ -332,7 +331,7 @@ void main() {
       expect(pinAsked, findsOneWidget);
       expect(h.session.epicboxSends, isEmpty);
       await answerPin(tester);
-      expect(h.session.epicboxSends.single.amount, _epic(1.5));
+      expect(h.session.epicboxSends.single.amount, epic(1.5));
       expect(h.session.epicboxSends.single.to, _e);
       expect(h.session.sentMessages.last, 'Lunch with Anna');
     });
@@ -614,37 +613,35 @@ void main() {
     });
   });
 
-  group('a pairing invite at Just send and receive', () {
+  group('a pairing invite', () {
     /// The invite as the inviter's QR and Share carry it: the invite page's https link.
     String pageLink(_Harness h) => inviteShareText(
       InviteLink(InviteKind.pair, h.session.pairing.inviteLinkFrom(name: 'Anna')),
       invitePage: 'https://epiccash.btlabs.uk',
     );
 
-    _Harness levelOne() =>
-        _Harness()..store.values[levelKey] = const LevelChosen(WalletLevel.justSendReceive).encode();
+    _Harness answered() => _Harness()..store.values[firstStartKey] = firstStartDone;
 
-    // The phone has no level shell now (Phone Levels: no level UI), so a link handed to the app
-    // opens the invite at once; there is no notice first.
+    // A link handed to the app opens the invite at once; there is no notice first.
     testWidgets('a link handed to the app opens the invite, no notice first', (tester) async {
-      final h = levelOne();
+      final h = answered();
       await h.pump(tester);
       h.container.read(inviteInboxProvider).deliver(pageLink(h));
       await tester.pumpAndSettle();
       expect(find.text(_l.pairIncomingTitle('Anna')), findsOneWidget);
-      expect(find.text(_l.lvShellPairNotice('Anna')), findsNothing);
+      expect(find.text(_l.statusPairNotice('Anna')), findsNothing);
     });
 
     testWidgets('Home\'s scan of the inviter\'s QR opens the invite, no notice first', (tester) async {
-      final h = levelOne();
+      final h = answered();
       await h.pump(tester);
       await h.scan(tester, pageLink(h));
       expect(find.text(_l.pairIncomingTitle('Anna')), findsOneWidget);
-      expect(find.text(_l.lvShellPairNotice('Anna')), findsNothing);
+      expect(find.text(_l.statusPairNotice('Anna')), findsNothing);
     });
 
     testWidgets('Send › Scan of the inviter\'s QR opens the invite', (tester) async {
-      final h = levelOne();
+      final h = answered();
       await h.pump(tester);
       await _tap(tester, find.widgetWithText(KitButton, _l.homeSendButton));
       h.scanner.codes.add(pageLink(h));
