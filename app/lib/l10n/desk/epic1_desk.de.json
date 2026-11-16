@@ -1,13 +1,7 @@
 {
-  "deskE1SetGroup": "epic1",
-  "deskE1SetSwitch": "epic1-Zahlungen",
-  "deskE1SetInfo": "Zahlungen laufen nur über epic1: epic1-Links, Codes für persönliche Zahlungen und Kontakte mit epic1. Klassische Zahlungen kommen weiter an. Schalten Sie es aus, um andere Epic-Wallets zu bezahlen. Pro Wallet. Experimentell: Es kann sich noch ändern.",
-  "deskE1SetSyn": "epic1, versiegelt, experimentell, Links, persönlich, Codes",
-  "deskE1TurnOnTitle": "epic1-Zahlungen verwenden?",
-  "deskE1TurnOnBody": "Zahlungen gehen dann nur an Wallets mit epic1. Klassische Zahlungen kommen weiter an. Schalten Sie es aus, um eine andere Epic-Wallet zu bezahlen.",
-  "deskE1TurnOn": "Einschalten",
-  "deskE1AppliesNext": "Gilt ab dem nächsten Entsperren",
-  "deskE1LockNow": "Jetzt sperren",
+  "deskE1SetSwitch": "epic1",
+  "deskE1SetInfo": "Zahlen und bezahlt werden mit epic1-Links, Codes für persönliche Zahlungen und epic1-Dateien. Den Link finden Sie unter Empfangen bei den weiteren Empfangswegen. Aus: Nichts davon wird geöffnet. Alle Wallets.",
+  "deskE1SetSyn": "epic1, versiegelt, Links, persönlich, Codes",
   "deskE1PrintedCodes": "Gedruckte Links",
   "deskE1PrintedHint": "epic1-Links zum Drucken oder Aufbewahren. Legen Sie einen still, wenn er nicht mehr gebraucht wird.",
   "deskE1PrintedCount": "{n} von 32",
@@ -43,10 +37,11 @@
   "deskE1NotPosted": "Noch kein Server hat die Zahlung angenommen.",
   "deskE1TryNext": "Nächsten Server versuchen",
   "deskE1CancelUnlock": "Abbrechen und freigeben",
-  "deskE1Sent": "Gesendet",
   "deskE1Cancelled": "Zahlung abgebrochen",
   "deskE1Done": "Fertig",
-  "deskE1ClassicTip": "Schalte epic1-Zahlungen aus, um diesen Kontakt zu bezahlen",
   "deskE1PayInPerson": "Persönlich bezahlen",
-  "deskE1Back": "Zurück"
+  "deskE1Back": "Zurück",
+  "deskE1PaymentLink": "Zahlungslink",
+  "deskE1LinkNote": "Notiz des Empfängers",
+  "deskE1AmountFixed": "Vom Empfänger festgelegt"
 }

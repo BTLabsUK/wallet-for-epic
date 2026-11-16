@@ -42,6 +42,7 @@ class ServiceItem {
     required this.open,
     required this.jump,
     this.byMode = false,
+    this.standIn,
   });
 
   final IconData icon;
@@ -65,6 +66,9 @@ class ServiceItem {
 
   /// The mode turned this service off: a click opens the Network section ([opens]).
   final bool byMode;
+
+  /// The node row only: the public node standing in for the local node.
+  final NodeStandIn? standIn;
 
   /// The row of a service the network mode turns off: neutral, "Off (Node only)", nothing is
   /// being checked; a click opens the Network section, not the service's switch.
@@ -203,7 +207,9 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
 /// The Node row from a [NodeView].
 ServiceItem nodeRailItem(AppLocalizations l, NodeView v) => ServiceItem(
   icon: EIcons.node,
-  name: l.deskRailNode,
+  // "Public node · 29%": the node the wallet reads through, not the local one catching up.
+  name: v.standIn == null ? l.deskRailNode : l.deskBarPublicNode,
+  standIn: v.standIn,
   word: v.word,
   state: v.state,
   second: v.host,
@@ -243,6 +249,10 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
   /// When the wallet's node stopped answering; null while it answers.
   DateTime? _downSince;
 
+  /// When the node began to read behind; null while it does not.
+  DateTime? _behindSince;
+  Timer? _behindTimer;
+
   @override
   void initState() {
     super.initState();
@@ -255,6 +265,7 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
   @override
   void dispose() {
     _refresh?.cancel();
+    _behindTimer?.cancel();
     super.dispose();
   }
 
@@ -270,6 +281,24 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
     } else {
       _downSince = null;
     }
+  }
+
+  /// Whether a node reading [behind] has done so for [window]; arms a rebuild for when it has.
+  bool _behindSettled(bool behind, Duration window) {
+    if (!behind) {
+      _behindSince = null;
+      _behindTimer?.cancel();
+      _behindTimer = null;
+      return true;
+    }
+    final since = _behindSince ??= serviceClock();
+    final rest = window - serviceClock().difference(since);
+    if (rest <= Duration.zero) return true;
+    _behindTimer ??= Timer(rest, () {
+      _behindTimer = null;
+      if (mounted) setState(() {});
+    });
+    return false;
   }
 
   @override
@@ -289,7 +318,7 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
       _url = null;
       // The node the wallet actually reads through: the public fallback until the local node
       // takes over, whatever the local node's phase.
-      node = localNodeView(context.l10n, ref.watch(deskLocalNodeProvider).value, fallbackUrl: status?.node.url);
+      node = localNodeView(context.l10n, ref.watch(deskLocalNodeProvider).value, fallbackUrl: status?.node.url, notSyncing: ref.watch(deskNodeNotSyncingProvider));
     } else if (status == null) {
       _url = null;
       node = NodeView.of(l, ShownState.checking, host: '–');
@@ -300,10 +329,13 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
       final health = ref.watch(deskNodeHealthProvider) ?? status.nodeHealth;
       final torState = netTorState(settings, status);
       final info = ref.watch(deskNodeInfoProvider(url)).value;
+      final shownInfo = info?.withNodeHeight(status.nodeHeight);
+      final behindSettled = _behindSettled(nodeReadsBehind(url, shownInfo), ref.watch(nodeBlipWindowProvider));
       final v = remoteNodeView(
         context.l10n,
         url,
-        info?.withNodeHeight(status.nodeHeight),
+        shownInfo,
+        behindSettled: behindSettled,
         health: health,
         downSince: health == ServiceHealth.down ? _downSince : null,
         torOn: torState != TorState.off,

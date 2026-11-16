@@ -14,10 +14,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../log.dart';
 import '../../builtin_node.dart' show NodeTomlOptions, NodeFailure, realPortInUse;
 import '../../models.dart' show Chain;
 import '../../net/local_address.dart' show nodeClassOf;
 import '../../node/node.dart';
+import '../../node/node_report.dart';
 import '../../providers.dart' show secretStoreProvider;
 import '../../relay_directory.dart' show NodeHealthState, NetworkStatus;
 import '../../secret_store_api.dart' show MemorySecretStore;
@@ -27,6 +29,7 @@ import '../../settings_file/host_settings.dart' show appConfig;
 
 export '../../builtin_node.dart' show NodeTomlOptions, NodeFailure;
 export '../../node/node.dart';
+export '../../node/node_report.dart' show NodeReportData;
 export '../../relay_directory.dart' show NodeHealthState, NetworkStatus;
 export '../../net/local_address.dart' show NodeClass, nodeClassOf;
 export 'own_node.dart' show OwnerCheck, OwnerOff, OwnerUnavailable, OwnNodeStatus;
@@ -55,6 +58,9 @@ abstract interface class DeskNodeApi {
 
   Future<List<String>> logTail({int lines = 200});
   Future<String> logPath();
+
+  /// The node's state and logs for a problem report; null when the node was not used.
+  Future<NodeReportData?> reportData();
 
   /// The peers, now and every 10 s while listened to.
   Stream<PeerSnapshot> peers();
@@ -95,6 +101,39 @@ final deskNodeProvider = Provider<DeskNodeApi>((ref) => MockDeskNode());
 
 /// The local node's state; loading until the controller is up, an error where the build has none.
 final deskLocalNodeProvider = StreamProvider<LocalNodeState>((ref) => ref.watch(deskNodeProvider).states());
+
+/// True while the local node syncs without getting anywhere for [notSyncingAfter] ([SyncWatch]):
+/// the screens then say it is not syncing and offer a restart, not "catching up" for ever.
+final deskNodeNotSyncingProvider = NotifierProvider<DeskNodeNotSyncing, bool>(DeskNodeNotSyncing.new);
+
+class DeskNodeNotSyncing extends Notifier<bool> {
+  final SyncWatch _watch = SyncWatch();
+
+  @override
+  bool build() {
+    ref.listen(deskLocalNodeProvider, (_, next) {
+      final s = next.value;
+      if (s == null) return;
+      final stuck = _watch.update(s);
+      if (stuck == state) return;
+      logInfo('node', stuck ? 'local node not syncing: no progress for ${notSyncingAfter.inMinutes} min, ${localNodeLogLine(s)}' : 'local node moving again: ${localNodeLogLine(s)}');
+      state = stuck;
+    });
+    final s = ref.read(deskLocalNodeProvider).value;
+    return s != null && _watch.update(s);
+  }
+}
+
+/// The "Restart node" of the not-syncing notice. The wallet stays on the public node meanwhile;
+/// the fallback moves it back once the node has synced.
+Future<void> deskRestartLocalNode(WidgetRef ref) async {
+  logInfo('node', 'restart asked: the local node was not syncing');
+  try {
+    await ref.read(deskNodeProvider).restart();
+  } on Object catch (e) {
+    logWarn('node', 'restart of the local node failed: $e');
+  }
+}
 
 /// The fallback answer, saved through [DeskFallback.set].
 final deskFallbackProvider = AsyncNotifierProvider<DeskFallback, FallbackChoice>(DeskFallback.new);
@@ -242,17 +281,36 @@ class LepicDeskNode implements DeskNodeApi {
   int _choiceSeq = 0;
   LocalNodeState? _state;
   FallbackDecision? _decision;
+
+  /// When the wallet last moved to the public node (this session), for the support report.
+  DateTime? _publicSince;
   late final FallbackSwitch _switch = FallbackSwitch((d) => unawaited(onDecision?.call(d)), timer: _switchTimer);
 
   Future<LocalNodeController> get _c => _ref.read(localNodeControllerProvider(chain).future);
   Future<NodeMaintenance> get _m => _ref.read(nodeMaintenanceProvider(chain).future);
   NodeSettings get _settings => _ref.read(nodeSettingsProvider(chain));
 
+  /// The phase and reason last written to the log.
+  String? _logged;
+
   void _decide() {
     final s = _state, c = _choice;
-    if (s == null || c == null) return;
+    if (s == null) return;
+    // Every change of phase or reason goes to lepic.log, with the heights it was judged on.
+    final key = '${s.phase.name} ${localNodeReason(s)}';
+    if (key != _logged) {
+      _logged = key;
+      logInfo('node', localNodeLogLine(s));
+    }
+    if (c == null) return;
     final d = decideFallback(s, c);
     if (d == _decision) return;
+    if (d.action == FallbackAction.usePublic && _decision?.action != FallbackAction.usePublic) {
+      _publicSince = DateTime.now();
+    } else if (d.action != FallbackAction.usePublic) {
+      _publicSince = null;
+    }
+    if (d.action != _decision?.action) logInfo('node', 'fallback decision ${d.action.name} (local node ${d.localPhase.name})');
     _decision = d;
     _switch.update(d);
   }
@@ -332,6 +390,10 @@ class LepicDeskNode implements DeskNodeApi {
 
   @override
   Future<String> logPath() async => (await _c).logPath;
+
+  @override
+  Future<NodeReportData?> reportData() async =>
+      readNodeReport(await _c, choice: await fallbackChoice(), publicSince: _publicSince);
 
   @override
   Stream<PeerSnapshot> peers() async* {
@@ -514,6 +576,9 @@ class MockDeskNode implements DeskNodeApi {
   Future<String> logPath() async => '${_state.dataFolder}/epic-server.log';
 
   @override
+  Future<NodeReportData?> reportData() async => null;
+
+  @override
   Stream<PeerSnapshot> peers() async* {
     yield _snapshot();
   }
@@ -684,8 +749,9 @@ LocalNodeState mockLocalNode(
   bool userToml = false,
   ChainDataOrigin origin = ChainDataOrigin.own,
   int? bytes,
+  DateTime? now,
 }) {
-  final at = DateTime(2026, 10, 22, 14, 2);
+  final at = now ?? DateTime(2026, 10, 22, 14, 2);
   final syncing = phase == LocalNodePhase.syncing;
   final live = phase != LocalNodePhase.stopped && phase != LocalNodePhase.error;
   return LocalNodeState(

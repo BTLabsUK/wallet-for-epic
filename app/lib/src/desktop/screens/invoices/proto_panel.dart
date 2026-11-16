@@ -4,11 +4,15 @@
 /// reached by hand. Not product UI: its words stay English and it never ships with LEPIC.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/invoice_state.dart';
 import '../../data/mock_wallet.dart';
+import '../../../pairing_fake.dart' show FakeDomainProof;
 import '../../widgets/kit.dart';
 import 'invoice_parts.dart';
 
@@ -18,14 +22,16 @@ class ProtoButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(deskApiProvider) is! MockDeskWallet) return const SizedBox.shrink();
+    // A real wallet: nothing shows. It stays a (zero-size) Positioned child: a plain child of the shell's
+    // Stack would size the Stack to nothing and take the whole page with it.
+    if (ref.watch(deskApiProvider) is! MockDeskWallet) return const Positioned(left: 0, top: 0, width: 0, height: 0, child: SizedBox.shrink());
     return Positioned(
       right: Sp.x5,
       bottom: Sp.x5,
       child: ETip(
         'Demo. Play the other side: payer, service, Epicbox, node, chain, clock',
         child: InvButton(
-          // The web build is the public demo: the button says so (it only exists there).
+          // The mock wallet's demo: the button says so (real wallets never show it).
           label: 'Demo',
           icon: EIcons.prototype,
           kind: EBtnKind.secondary,
@@ -45,7 +51,9 @@ class _ProtoPanel extends ConsumerStatefulWidget {
 }
 
 class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
-  InvoiceProto get _p => (ref.read(deskApiProvider) as MockDeskWallet).proto;
+  InvoiceProto get _p => _mock.proto;
+
+  MockDeskWallet get _mock => ref.read(deskApiProvider) as MockDeskWallet;
 
   void _do(String done, void Function(InvoiceProto p) act) {
     act(_p);
@@ -108,6 +116,22 @@ class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
               ('Same bill again', 'The last paid bill arrived again.', (p) => p.billArrives(same: true)),
               ('Service withdraws', 'The service withdrew an invoice.', (p) => p.serviceWithdraws()),
               ('Service posts', 'The service posted your payment.', (p) => p.servicePosts()),
+            ]),
+            _group('Incoming payments', [
+              ('A payment arrives', 'A payment arrived.', (p) => unawaited((ref.read(deskApiProvider) as MockDeskWallet).simulateIncoming())),
+            ]),
+            _group('Pairing codes (copied: paste on Pair)', [
+              for (final (label, proof, after) in [
+                ('Domain proven', FakeDomainProof.proven, const Duration(seconds: 2)),
+                ('Proof after 12 s', FakeDomainProof.proven, const Duration(seconds: 12)),
+                ('Wrong domain file', FakeDomainProof.refused, const Duration(seconds: 2)),
+                ('Domain unreachable', FakeDomainProof.unreachable, const Duration(seconds: 15)),
+                ('No domain', null, Duration.zero),
+              ])
+                (label, 'A code from Harbor Books is copied: $label.', (p) => unawaited(Clipboard.setData(ClipboardData(text: _mock.demoPairCode(proof: proof, after: after))))),
+            ]),
+            _group('Outgoing payments', [
+              ('Next step', 'The newest send moved one step.', (p) => (ref.read(deskApiProvider) as MockDeskWallet).advanceSend()),
             ]),
             _group('Chain and clock', [
               ('Mine 1 block', 'One block mined.', (p) => p.blocks(1)),

@@ -19,6 +19,7 @@ import '../../ui/common.dart' as common show shortAddress;
 import '../../message_checks.dart' show MessageCheck;
 import '../data/desk_node.dart';
 import '../data/server_look.dart';
+import '../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider;
 import '../desk_l10n.dart';
 import '../screens/settings/prefs.dart';
 import '../screens/settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
@@ -37,7 +38,7 @@ List<ServiceItem> deskStatusShown(WidgetRef ref, List<ServiceItem> items) {
   return [
     for (final i in items)
       offer && i.jump == SettingsJump.epicbox && i.state == EState.risk
-            ? ServiceItem(icon: i.icon, name: i.name, word: i.word, state: EState.warn, second: i.second, marker: i.marker, lines: i.lines, note: i.note, open: i.open, jump: i.jump, byMode: i.byMode)
+            ? ServiceItem(icon: i.icon, name: i.name, word: i.word, state: EState.warn, second: i.second, marker: i.marker, lines: i.lines, note: i.note, open: i.open, jump: i.jump, byMode: i.byMode, standIn: i.standIn)
             : i,
   ];
 }
@@ -63,6 +64,7 @@ List<ServiceItem> graceRailItems(AppLocalizations l, List<ServiceItem> items, {r
               note: i.note,
               open: i.open,
               jump: i.jump,
+              standIn: i.standIn,
             ),
       ];
 
@@ -89,8 +91,10 @@ class DeskStatusPopover extends ConsumerWidget {
     final status = ref.watch(deskProvider.select((s) => s.status));
     final nodes = ref.watch(deskProvider.select((s) => s.nodes)) ?? const <NodeServer>[];
     final boxes = ref.watch(deskProvider.select((s) => s.epicboxes)) ?? const <EpicboxServer>[];
-    final name = i.name;
-    final word = i.word;
+    final standIn = i.standIn;
+    // A public node standing in: "Node · Using public node", its host under it (not "Public node").
+    final name = standIn == null ? i.name : l.deskRailNode;
+    final word = standIn == null ? i.word : l.deskNodeUsingPublic;
     final facts = <DeskFact>[];
     final notes = <String>[];
     Widget tile;
@@ -136,14 +140,18 @@ class DeskStatusPopover extends ConsumerWidget {
         second = modeLine ? i.second : relay;
         secondMono = !modeLine;
         if (address != null && address.isNotEmpty) facts.add((label: l.statusAddress, value: common.shortAddress(address, relay: false), mono: true));
-        panel = DeskMessageCheckPanel(
+        // Message checks run over Epicbox only: nothing to tell while it is off or blocked.
+        if (ref.watch(deskPairNetProvider) == DeskPairNet.online) {
+          panel = DeskMessageCheckPanel(
           ref.watch(deskMessageCheckProvider).value ?? const MessageCheck(),
+          onRetry: () async => ref.read(deskApiProvider).messageChecks?.retry(),
           onOpenKept: () {
             close();
             final nav = deskNavigatorKey.currentContext;
             if (nav != null) unawaited(showDeskKeptMessages(nav));
           },
         );
+        }
       default:
         tile = DeskServiceTile(icon: i.icon, state: i.state);
         if (i.second != '–' && i.second != i.word) second = [i.second, ?i.marker].join(' ');
@@ -170,6 +178,11 @@ class DeskStatusPopover extends ConsumerWidget {
               secondMono: secondMono,
             ),
           ),
+          if (standIn != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(Sp.x3, 0, Sp.x3, Sp.x3),
+              child: Text(standIn.note(l), key: const ValueKey('status-node-standin'), style: ts.small.copyWith(color: standIn.notSyncing ? c.text : c.dim)),
+            ),
           if (facts.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: Sp.x3), child: DeskFactStrip(facts, bottomLine: false)),
           if (notes.isNotEmpty)
             Padding(
@@ -200,6 +213,16 @@ class DeskStatusPopover extends ConsumerWidget {
                 spacing: Sp.x2,
                 runSpacing: Sp.x2,
                 children: [
+                  if (standIn?.notSyncing ?? false)
+                    EButton(
+                      key: const ValueKey('status-node-restart'),
+                      label: l.deskNodeRestart,
+                      size: EBtnSize.sm,
+                      onPressed: () {
+                        close();
+                        unawaited(deskRestartLocalNode(ref));
+                      },
+                    ),
                   EButton(
                     key: ValueKey('status-open-${i.jump.name}'),
                     label: i.open,

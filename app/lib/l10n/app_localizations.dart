@@ -1819,12 +1819,6 @@ abstract class AppLocalizations {
   /// **'Cannot reach the node. The payment waits.'**
   String get homeNoticeDelayed;
 
-  /// Notice: the epicbox relay (a proper name; it carries payments) reported an error not tied to a payment.
-  ///
-  /// In en, this message translates to:
-  /// **'The Epicbox server reported a problem. Retrying.'**
-  String get homeNoticeRelayProblem;
-
   /// Notice: something went wrong with one payment.
   ///
   /// In en, this message translates to:
@@ -19705,23 +19699,41 @@ abstract class AppLocalizations {
   /// **'{name}’s wallet did not finish the pairing in time. Nothing was kept. Try again.'**
   String pairNotCompletedBody(String name);
 
-  /// Notice when the wallet's event stream dropped some events: payments and requests were read again from the wallet.
-  ///
-  /// In en, this message translates to:
-  /// **'Some updates were missed. The lists were read again.'**
-  String get noticeEventsMissed;
-
   /// Status line while the wallet reads its messages (payments address and contacts) and the check takes a moment.
   ///
   /// In en, this message translates to:
   /// **'Checking messages'**
   String get msgChecking;
 
-  /// Status line when the last check of the wallet's messages ended with an error.
+  /// Message check status headline: checks of the payments address on Epicbox kept failing (or a Retry failed), so payments sent to this wallet may wait until it is reached.
   ///
   /// In en, this message translates to:
-  /// **'The last message check failed'**
-  String get msgCheckFailed;
+  /// **'Can\'t reach Epicbox · payments may wait'**
+  String get msgCheckFailedPayments;
+
+  /// Message check status headline: checks of the paired contacts' mailboxes kept failing (or a Retry failed), so their messages may wait.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach contacts\' mailboxes · messages may wait'**
+  String get msgCheckFailedContacts;
+
+  /// Message check details, a failure line: what could not be reached, the payments address on Epicbox. The error follows under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments address on Epicbox'**
+  String get msgCheckFailedWhatPayments;
+
+  /// Message check details, a failure line: what could not be reached, the paired contacts' mailboxes. The error follows under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts\' mailboxes'**
+  String get msgCheckFailedWhatContacts;
+
+  /// Message check details: small group heading over the checks that could not reach their server.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reached'**
+  String get msgCheckGroupFailed;
 
   /// Status: the last check of the wallet's messages ended less than a minute ago.
   ///
@@ -19819,35 +19831,11 @@ abstract class AppLocalizations {
   /// **'More messages wait for the next check'**
   String get msgCheckItemMore;
 
-  /// Detail of the last message check: messages it refused or dropped.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} message turned away} other{{count} messages turned away}}'**
-  String msgCheckItemRefused(int count);
-
-  /// Detail of the last message check: pairings in progress that ended without pairing.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} pairing did not complete} other{{count} pairings did not complete}}'**
-  String msgCheckItemPairingFailed(int count);
-
   /// Detail of the last message check: messages the wallet keeps on this device because it could not take them.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} message could not be read} other{{count} messages could not be read}}'**
   String msgCheckItemUnreadable(int count);
-
-  /// Quiet line under msgCheckItemRefused: why messages were turned away, and that the user need not act.
-  ///
-  /// In en, this message translates to:
-  /// **'Not for this wallet, too large or damaged. Nothing to do.'**
-  String get msgCheckWhyRefusedNothing;
-
-  /// Quiet line under msgCheckItemPairingFailed: why a pairing ended unfinished and what the user can do.
-  ///
-  /// In en, this message translates to:
-  /// **'It ran out of time or was not accepted. You can pair again.'**
-  String get msgCheckWhyPairingFailed;
 
   /// Quiet line under msgCheckItemUnreadable: where such a message is; the row opens the list of these messages.
   ///
@@ -21109,12 +21097,6 @@ abstract class AppLocalizations {
   /// **'{name}’s keys changed. Verify again.'**
   String noticeKeysChanged(String name);
 
-  /// Docked notice when a re-pair is added to a contact but LEPIC refuses the key check (RFC 0002 7.8: one check per slot a day); the new pairing is used.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is paired with new keys. The old keys could not be checked: there is one check a day, and it already ran.'**
-  String noticeKeyCheckRefused(String name);
-
   /// Docked notice for HomeRelayUnreachable.
   ///
   /// In en, this message translates to:
@@ -21336,12 +21318,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invoice'**
   String get reqFileTitle;
-
-  /// Docked warning for OutboxStuck.
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot reach {name} yet. Retrying.'**
-  String noticeOutboxStuck(String name);
 
   /// Docked warning when a contact went over the request cap.
   ///
@@ -22170,12 +22146,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set a new password'**
   String get deskOnbSameNewPassword;
-
-  /// Toast after Skip or Save when neither the store nor the wallet folder could note that Setup was done; {reason} is the error without a trailing stop.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup could not be marked as done: {reason}. It may open again at the next start; Skip setup closes it.'**
-  String deskSetupMarkNotCleared(String reason);
 
   /// Title of the history-backup offer after the first unlock of a restored wallet.
   ///
@@ -24361,12 +24331,6 @@ abstract class AppLocalizations {
   /// **'{file} could not be read. The built-in settings are in use.'**
   String settingsFileReadFailed(String file);
 
-  /// Notice in the Link · HTTP guide when the status server cannot check the port over Tor. Short, impersonal.
-  ///
-  /// In en, this message translates to:
-  /// **'The check needs Tor off.'**
-  String get deskKitReachTorOff;
-
   /// Settings > Backup, after importing a wallet data backup on a computer with other wallets: dialog title when the file's server lists differ from this computer's.
   ///
   /// In en, this message translates to:
@@ -25435,18 +25399,6 @@ abstract class AppLocalizations {
   /// **'{name} signed'**
   String paySigned(String name);
 
-  /// Level 1 Send: heading of the screen shown once a payment is out.
-  ///
-  /// In en, this message translates to:
-  /// **'On its way'**
-  String get payOnItsWay;
-
-  /// Level 1 Send: under On its way.
-  ///
-  /// In en, this message translates to:
-  /// **'You can close this. It shows under Activity until it is done.'**
-  String get payCloseNote;
-
   /// Level 1 Receive: arrival card title, a payment coming in.
   ///
   /// In en, this message translates to:
@@ -25626,24 +25578,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing leaves until you press Send. After that it cannot be taken back.'**
   String get deskSendNothingLeaves;
-
-  /// Heading of Send after a payment went out, at every level. {name} is the contact's name.
-  ///
-  /// In en, this message translates to:
-  /// **'On its way to {name}'**
-  String deskSendLiveTo(String name);
-
-  /// Line under the heading of Send after a payment went out. {amount} is the amount, {name} the contact's name.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC to {name}'**
-  String deskSendLiveAmountTo(String amount, String name);
-
-  /// Line under the heading of Send after a payment went out, when the recipient has no name. {amount} is the amount.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC'**
-  String deskSendLiveAmount(String amount);
 
   /// Deeper payment steps: confirmations so far of the number the wallet waits for.
   ///
@@ -28873,12 +28807,6 @@ abstract class AppLocalizations {
   /// **'Check before paying'**
   String get linkChangedConfirmTitle;
 
-  /// Static line on the Check step while a name service’s message is awaited (no spinner). {label} is the name the pairing shows.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for {label}…'**
-  String nsWaitingFor(String label);
-
   /// Title of the step that replaces Check the words for a name service pairing.
   ///
   /// In en, this message translates to:
@@ -29491,42 +29419,6 @@ abstract class AppLocalizations {
   /// **'Made by a newer version of the app. Update to open this wallet.'**
   String get deskE1ErrWalletTooNew;
 
-  /// epic1 payments are on and the user entered a classic wallet address. 'epic1 payments' is the setting's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Classic address. Turn off epic1 payments to pay it.'**
-  String get deskE1ModeClassicAddress;
-
-  /// epic1 payments are on and the user scanned a classic payment code.
-  ///
-  /// In en, this message translates to:
-  /// **'Classic code. Turn off epic1 payments to use it.'**
-  String get deskE1ModeClassicCode;
-
-  /// epic1 payments are on and the user opened a classic payment file.
-  ///
-  /// In en, this message translates to:
-  /// **'Classic file. Turn off epic1 payments to open it.'**
-  String get deskE1ModeClassicFile;
-
-  /// epic1 payments are off and the user entered an epic1 payment link.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 link. Turn on epic1 payments to pay it.'**
-  String get deskE1ModeEpic1Link;
-
-  /// epic1 payments are off and the user opened an epic1 payment file.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 file. Turn on epic1 payments to open it.'**
-  String get deskE1ModeEpic1File;
-
-  /// Badge on a contact that cannot receive epic1 payments, only classic ones.
-  ///
-  /// In en, this message translates to:
-  /// **'Classic only'**
-  String get deskE1ClassicOnly;
-
   /// The user stopped a payment before it was sent to the network.
   ///
   /// In en, this message translates to:
@@ -29767,60 +29659,6 @@ abstract class AppLocalizations {
   /// **'The answer did not go through. Try again.'**
   String get deskIpPostFailed;
 
-  /// Settings › Transactions: header of the last section, for features that can still change.
-  ///
-  /// In en, this message translates to:
-  /// **'Experimental'**
-  String get deskE1PhExperimental;
-
-  /// Settings switch that turns on the epic1 payment format. "epic1" is a name; keep it as is.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 payments'**
-  String get deskE1PhSwitch;
-
-  /// Title of the dialog shown when turning on epic1 payments.
-  ///
-  /// In en, this message translates to:
-  /// **'Use epic1 payments?'**
-  String get deskE1PhConfirmTitle;
-
-  /// Body of the dialog shown when turning on epic1 payments.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.'**
-  String get deskE1PhConfirmBody;
-
-  /// Confirm button of the "Use epic1 payments?" dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on'**
-  String get deskE1PhTurnOn;
-
-  /// Under the epic1 payments switch while the stored setting differs from the one in use.
-  ///
-  /// In en, this message translates to:
-  /// **'Applies at next unlock'**
-  String get deskE1PhAppliesNext;
-
-  /// Button that locks the wallet so the epic1 setting applies at the next unlock.
-  ///
-  /// In en, this message translates to:
-  /// **'Lock now'**
-  String get deskE1PhLockNow;
-
-  /// Settings › Transactions: header of the epic1 section. A name; keep it as is.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1'**
-  String get deskE1PhSection;
-
-  /// Settings › Transactions in epic1 mode: header above Confirmations.
-  ///
-  /// In en, this message translates to:
-  /// **'Receiving'**
-  String get deskE1PhReceiving;
-
   /// Settings row: the payment link codes made for printing.
   ///
   /// In en, this message translates to:
@@ -29917,12 +29755,6 @@ abstract class AppLocalizations {
   /// **'Any amount'**
   String get deskE1PhAnyAmount;
 
-  /// Receive: a payment from a phone next to this one.
-  ///
-  /// In en, this message translates to:
-  /// **'In person'**
-  String get deskE1PhInPerson;
-
   /// Button that opens Settings › Transactions.
   ///
   /// In en, this message translates to:
@@ -29941,23 +29773,11 @@ abstract class AppLocalizations {
   /// **'{host} is on the local network. Only wallets on this network can pay links made with it.'**
   String deskE1PhLanBody(String host);
 
-  /// Send: label of the one recipient field in epic1 mode.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 link or contact'**
-  String get deskE1PhField;
-
   /// Send: button under the field that pays a phone next to this one.
   ///
   /// In en, this message translates to:
   /// **'Pay in person'**
   String get deskE1PhPayInPerson;
-
-  /// Tooltip of the button that picks a contact.
-  ///
-  /// In en, this message translates to:
-  /// **'Contacts'**
-  String get deskE1PhContacts;
 
   /// Dialog when the link's server is not in the server list.
   ///
@@ -30049,65 +29869,23 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get deskE1PhDone;
 
-  /// Tooltip on a contact that only takes classic payments.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn off epic1 payments to pay this contact'**
-  String get deskE1PhClassicOnlyTip;
-
-  /// Settings › Transactions: title of the section for epic1 payments (a payment format name, kept lowercase).
+  /// Settings › Payments: the name of the epic1 payment method, on the row with its switch and in the line that says a method is off (a payment format name, kept lowercase).
   ///
   /// In en, this message translates to:
   /// **'epic1'**
-  String get deskE1SetGroup;
-
-  /// Settings › Transactions › Experimental: the switch that turns epic1 payments on for this wallet.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 payments'**
   String get deskE1SetSwitch;
 
-  /// The ⓘ text of the epic1 payments switch.
+  /// The ⓘ text of the epic1 payment method in Settings › Payments.
   ///
   /// In en, this message translates to:
-  /// **'Payments go through epic1 only: epic1 links, in-person codes and contacts with epic1. Classic payments still arrive. Turn it off to pay other Epic wallets. Per wallet. Experimental: it can still change.'**
+  /// **'Pay and get paid with epic1 links, in-person codes and epic1 files. Receive has the link among its other ways. When off, none of them open. All wallets.'**
   String get deskE1SetInfo;
 
-  /// Settings search: other words that find the epic1 payments switch, comma-separated.
+  /// Settings search: other words that find the epic1 payment method, comma-separated.
   ///
   /// In en, this message translates to:
-  /// **'epic1, sealed, experimental, links, in person, codes'**
+  /// **'epic1, sealed, links, in person, codes'**
   String get deskE1SetSyn;
-
-  /// Confirm dialog title when turning epic1 payments on.
-  ///
-  /// In en, this message translates to:
-  /// **'Use epic1 payments?'**
-  String get deskE1TurnOnTitle;
-
-  /// Confirm dialog body when turning epic1 payments on.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.'**
-  String get deskE1TurnOnBody;
-
-  /// Confirm button that turns epic1 payments on.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on'**
-  String get deskE1TurnOn;
-
-  /// Under the epic1 payments switch: the change takes effect after the wallet is locked and unlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Applies at next unlock'**
-  String get deskE1AppliesNext;
-
-  /// Button that locks the wallet now so a changed setting applies at the next unlock.
-  ///
-  /// In en, this message translates to:
-  /// **'Lock now'**
-  String get deskE1LockNow;
 
   /// Settings › Transactions › epic1: the row that opens the list of printed payment link codes.
   ///
@@ -30319,12 +30097,6 @@ abstract class AppLocalizations {
   /// **'Cancel and unlock'**
   String get deskE1CancelUnlock;
 
-  /// Send (epic1 mode): the payment is done.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent'**
-  String get deskE1Sent;
-
   /// Send (epic1 mode): the payment was cancelled.
   ///
   /// In en, this message translates to:
@@ -30336,12 +30108,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get deskE1Done;
-
-  /// Tooltip on a contact without epic1 in epic1 mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn off epic1 payments to pay this contact'**
-  String get deskE1ClassicTip;
 
   /// Send (epic1 mode): opens the in-person payment, a code shown on this screen.
   ///
@@ -30372,30 +30138,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From'**
   String get deskImpFrom;
-
-  /// Phone tour, Send step, in epic1 mode: one field for an epic1 link or a contact, and the Pay in person button. Names the button 'Pay in person' as on the screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes first.'**
-  String get deskE1TourPhSendText;
-
-  /// Phone tour, Receive step, in epic1 mode: the epic1 link card and the Request in person button below it. Names the button 'Request in person' as on the screen.
-  ///
-  /// In en, this message translates to:
-  /// **'This wallet’s epic1 link. Share it to get paid. Request in person is for a phone close by.'**
-  String get deskE1TourPhReceiveText;
-
-  /// Desktop tour, Send step, in epic1 mode: the epic1 link field and the Pay in person button.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes before anything leaves.'**
-  String get deskE1TourSendText;
-
-  /// Desktop tour, Receive step, in epic1 mode: the epic1 link card and the In person panel.
-  ///
-  /// In en, this message translates to:
-  /// **'This wallet\'s epic1 link: share it to get paid. Request in person is for a phone next to you.'**
-  String get deskE1TourReceiveText;
 
   /// Badge on a payment that was sealed (only the two wallets in it can read it): to or from a paired contact, or through an epic1 link. "epic1" is a name: keep it as is, never translate.
   ///
@@ -30582,18 +30324,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{via, select, file{via file} link{via epic1 link} inPerson{in person} epicbox{via Epicbox} http{via HTTP} tor{via Tor} qr{via QR} other{via another method}}'**
   String txViaPhrase(String via);
-
-  /// Send result title (Deep end) when the payment has no contact name; via is how it travels, e.g. 'via file'.
-  ///
-  /// In en, this message translates to:
-  /// **'On its way {via}'**
-  String deskSendLiveVia(String via);
-
-  /// Send result line when the payment has no contact name; via is how it travels, e.g. 'via file'.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC {via}'**
-  String deskSendLiveAmountVia(String amount, String via);
 
   /// Cancel dialog body for an outgoing payment that has no contact name or address; via is how it travels.
   ///
@@ -32827,12 +32557,6 @@ abstract class AppLocalizations {
   /// **'Blocks before a payment can be spent'**
   String get phoneSettingsConfirmationsLine;
 
-  /// No description provided for @phoneSettingsEpic1Line.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay and be paid with epic1 links and in-person codes. Classic payments still arrive.'**
-  String get phoneSettingsEpic1Line;
-
   /// No description provided for @phoneHelpSecStart.
   ///
   /// In en, this message translates to:
@@ -33535,12 +33259,6 @@ abstract class AppLocalizations {
   /// **'Not a code this wallet can pay or check.'**
   String get deskE1ErrNotInPerson;
 
-  /// epic1 payments are off and the user scanned an epic1 in-person payment code. 'epic1 payments' is the setting's name.
-  ///
-  /// In en, this message translates to:
-  /// **'epic1 in-person code. Turn on epic1 payments to pay it.'**
-  String get deskE1ModeEpic1Code;
-
   /// Invoice to a contact refused: the contact's card says its wallet does not pay invoices. No name known.
   ///
   /// In en, this message translates to:
@@ -33606,6 +33324,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Address book open'**
   String get deskConJoinDone;
+
+  /// Preview line under Home's field: what Enter opens. The amount reads like '5 EPIC'.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {amount} to {name}'**
+  String deskHomeSendTo(String amount, String name);
+
+  /// Preview line under Home's field: Send opens with this amount, the recipient still to pick.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {amount}'**
+  String deskHomeSendAmount(String amount);
+
+  /// Preview line under Home's field when only the word Send is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get deskHomeSendOnly;
+
+  /// Preview line under Home's field: Request opens with this amount for this contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {amount} from {name}'**
+  String deskHomeRequestFrom(String amount, String name);
+
+  /// Preview line under Home's field: Request opens with this amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {amount}'**
+  String deskHomeRequestAmount(String amount);
+
+  /// Preview line under Home's field: Request opens for this contact, no amount yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Request from {name}'**
+  String deskHomeRequestName(String name);
+
+  /// Preview line under Home's field when only the word Request is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get deskHomeRequestOnly;
+
+  /// An amount that is everything spendable, minus the fee, in Home's preview line.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} (max)'**
+  String deskHomeMaxAmount(String amount);
+
+  /// Home's preview line: the amount is everything spendable, still being worked out.
+  ///
+  /// In en, this message translates to:
+  /// **'max'**
+  String get deskHomeMaxWord;
+
+  /// Preview line under Home's field for a pasted payment code, link or slate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this code in Send'**
+  String get deskHomeOpenCode;
+
+  /// Line under Home's field when the typing names nothing. The typed text is in quotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact or address matches \'{text}\''**
+  String deskHomeNoMatch(String text);
+
+  /// Line under Home's field: the amount is over what can be spent. Enter does nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'More than spendable ({spendable})'**
+  String deskHomeOver(String spendable);
+
+  /// Line under Home's field: the network fee of the send and the balance left after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Fee {fee} · Balance after {after}'**
+  String deskHomeFee(String fee, String after);
+
+  /// Line under Home's field: the text after 'for' goes into the message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message: {text}'**
+  String deskHomeMessage(String text);
+
+  /// Line under Home's field: a request was typed while requests are switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests are off.'**
+  String get deskHomeRequestsOff;
+
+  /// Line under Home's field: the contact cannot be sent a request.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has no paired wallet to ask. Request opens without a payer.'**
+  String deskHomeNotPayer(String name);
+
+  /// Title of the operating system's notification when a payment arrives while the wallet window is not in front. The body is the same sentence as the in-app notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment received'**
+  String get deskSysNoticeTitle;
+
+  /// Label of the default action of the Linux notification (clicking it opens the wallet and the payment).
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get deskSysNoticeOpen;
+
+  /// Settings row (Appearance): a switch for showing an arriving payment as the system's notification while the wallet window is not in front.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications'**
+  String get deskSetSystemNotices;
+
+  /// Settings search: other words that find the “System notifications” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'notifications, alerts, toast, banner, desktop notification, payment received, popup'**
+  String get deskSetSynSystemNotices;
+
+  /// Phone Settings › Payments: the one line under the epic1 payment method, what it pays with (no full stop, like the other methods' lines).
+  ///
+  /// In en, this message translates to:
+  /// **'Links, in-person codes and files'**
+  String get deskE1PhSetLine;
+
+  /// Phone Receive: the line under the Other ways to receive row while epic1 is on (the same line as without it, with the epic1 link named first).
+  ///
+  /// In en, this message translates to:
+  /// **'An epic1 link, in person, or with a file'**
+  String get deskE1PhOtherLine;
+
+  /// Send (epic1 mode): under the recipient's address once an epic1 link was read, and the method's name in the Payment sent modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment link'**
+  String get deskE1PaymentLink;
+
+  /// Send (epic1 mode): small label over the note the recipient wrote into the payment link.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from the recipient'**
+  String get deskE1LinkNote;
+
+  /// Send (epic1 mode): badge beside an amount the payment link fixes; it cannot be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by the recipient'**
+  String get deskE1AmountFixed;
+
+  /// Title of the modal after a payment went out, and of the toast when the payment was answered after the modal was closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment sent'**
+  String get deskPaySentTitle;
+
+  /// Sentence under the title of the Payment sent modal. Home and Activity are screens of the app.
+  ///
+  /// In en, this message translates to:
+  /// **'It shows on Home and under Activity until it completes.'**
+  String get deskPaySentBody;
+
+  /// Status line of the Payment sent modal: the payment waits for the other wallet's answer, and no contact names it.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the recipient’s wallet'**
+  String get deskPaySentWaiting;
+
+  /// Status line of the Payment sent modal: both wallets signed, the network has the payment, no block holds it yet. No full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to the network, waiting for a block'**
+  String get deskPaySentPosted;
+
+  /// Pairing window, desktop and phone: a muted line under the four words while the wallet checks the domain the new contact claims. If the domain proves the contact's key, the window turns Verified. {domain} is the domain, e.g. shop.example.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking {domain}…'**
+  String deskPairDomainChecking(String domain);
+
+  /// Pairing window: the line under the Verified title when the contact's domain proved its wallet, so the four words were not needed.
+  ///
+  /// In en, this message translates to:
+  /// **'{domain} confirms this is {name}’s wallet. No words to compare.'**
+  String deskPairDomainVerifiedBody(String name, String domain);
+
+  /// Contact page, desktop and phone, and the invoice review: how a Verified contact was verified when its domain proved its key and the four words were not compared. {domain} is the domain, e.g. shop.example.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified by {domain}'**
+  String deskPairVerifiedByDomain(String domain);
+
+  /// Status bar, node part: the wallet reads the chain through a public node while the user's own node on this computer catches up. Very short; a percent may follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Public node'**
+  String get deskBarPublicNode;
+
+  /// Status bar title and node popover badge: the wallet reads the chain through a public node meanwhile (the node's address follows on its own line).
+  ///
+  /// In en, this message translates to:
+  /// **'Using public node'**
+  String get deskNodeUsingPublic;
+
+  /// Tooltip of the status bar's node part: the public node in use, and the user's own node on this computer is still syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {host} · your node is catching up'**
+  String deskNodeTipCatchingUp(String host);
+
+  /// Tooltip of the status bar's node part: the public node in use, and the user's own node has made no progress for a long while.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {host} · your node is not syncing'**
+  String deskNodeTipNotSyncing(String host);
+
+  /// Status bar, after 'Using public node ·': the user's own node is still syncing. Lower case: it follows a dot.
+  ///
+  /// In en, this message translates to:
+  /// **'your node is catching up'**
+  String get deskNodeCatchingUp;
+
+  /// Status bar, after 'Using public node ·': the user's own node is still syncing, with its progress ("29%"). Lower case: it follows a dot.
+  ///
+  /// In en, this message translates to:
+  /// **'your node is catching up {percent}'**
+  String deskNodeCatchingUpPct(String percent);
+
+  /// Node popover note while a public node stands in for the user's own node that is still syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node is catching up. The wallet moves back to it by itself once it is synced.'**
+  String get deskNodeCatchingUpNote;
+
+  /// Node popover note while a public node stands in for the user's own node that is still syncing, with its progress ("29%").
+  ///
+  /// In en, this message translates to:
+  /// **'Your node is catching up {percent}. The wallet moves back to it by itself once it is synced.'**
+  String deskNodeCatchingUpNotePct(String percent);
+
+  /// Status bar and node popover: the user's own node has made no progress for a long while; a Restart node action follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node is not syncing'**
+  String get deskNodeNotSyncing;
+
+  /// Node popover note and tooltip line: the user's own node has not moved for this many minutes; a Restart node button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Your node is not syncing: no progress for {minutes} min. A restart often gets it going again.'**
+  String deskNodeNotSyncingNote(int minutes);
+
+  /// Settings, Local node: text of the 'Your node is not syncing' notice, under the title; minutes without progress, then the restart hint.
+  ///
+  /// In en, this message translates to:
+  /// **'No progress for {minutes} min. A restart often gets it going again.'**
+  String deskSetLnodeNotSyncingText(int minutes);
+
+  /// Button and status bar action: restarts the user's own node on this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart node'**
+  String get deskNodeRestart;
+
+  /// Status bar, after 'Public node': the user's own node makes no progress. Very short, lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'not syncing'**
+  String get deskNodeMarkerNotSyncing;
 }
 
 class _AppLocalizationsDelegate

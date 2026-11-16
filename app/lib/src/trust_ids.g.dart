@@ -78,6 +78,8 @@ abstract final class TrustIds {
   static const sendPassword = 'g4.send.password';
   static const sendConfirm = 'g4.send.confirm';
   static const sendAnother = 'g4.send.another';
+  static const sendSentActivity = 'g4.send.sent.activity';
+  static const sendSentDone = 'g4.send.sent.done';
   static const sendRoutePaired = 'g4.send.route.paired';
   static const sendRoutePublic = 'g4.send.route.public';
   static const overviewRefresh = 'g4.overview.refresh';
@@ -241,7 +243,7 @@ abstract final class TrustIds {
   static const paymentsStrategyAll = 'g4.payments.strategy.all';
   static const paymentsSplit = 'g4.payments.split';
   static const paymentsInvoices = 'g4.payments.invoices';
-  static const paymentsExperimental = 'g4.payments.experimental';
+  static const paymentsEpic1 = 'g4.payments.epic1';
   static const advancedOutputs = 'g4.advanced.outputs';
   static const advancedSendOptions = 'g4.advanced.sendOptions';
   static const advancedServerDetails = 'g4.advanced.serverDetails';
@@ -366,6 +368,7 @@ abstract final class TrustIds {
   static const sendRecent = 'g4.send.recent';
   static const sendNoaddress = 'g4.send.noaddress';
   static const sendNoaddressPerson = 'g4.send.noaddress.person';
+  static const sendNoaddressEpic1Person = 'g4.send.noaddress.epic1-person';
   static const sendNoaddressFile = 'g4.send.noaddress.file';
   static const sendAddcontact = 'g4.send.addcontact';
   static const sendRoute = 'g4.send.route';
@@ -475,8 +478,6 @@ abstract final class TrustIds {
   static const pairflowSendCheck = 'g4.pairflow.send_check';
   static const pairflowNsJoin = 'g4.pairflow.ns_join';
   static const pairflowNsNotNow = 'g4.pairflow.ns_not_now';
-  static const pairflowNsWaitClose = 'g4.pairflow.ns_wait_close';
-  static const pairflowNsWaitCancel = 'g4.pairflow.ns_wait_cancel';
   static const pairflowNsCheckClose = 'g4.pairflow.ns_check_close';
   static const pairflowNsMatch = 'g4.pairflow.ns_match';
   static const pairflowNsNoMatch = 'g4.pairflow.ns_no_match';
@@ -515,6 +516,7 @@ abstract final class TrustIds {
   static const receiveOther = 'g4.receive.other';
   static const receiveOtherSheet = 'g4.receive.other-sheet';
   static const receiveOtherInPerson = 'g4.receive.other-in-person';
+  static const receiveOtherEpic1 = 'g4.receive.other-epic1';
   static const receiveOtherFile = 'g4.receive.other-file';
   static const receiveOtherTor = 'g4.receive.other-tor';
   static const receiveOtherCancel = 'g4.receive.other-cancel';
@@ -657,6 +659,8 @@ abstract final class TrustIds {
     'g4.send.password',
     'g4.send.confirm',
     'g4.send.another',
+    'g4.send.sent.activity',
+    'g4.send.sent.done',
     'g4.send.route.paired',
     'g4.send.route.public',
     'g4.overview.refresh',
@@ -820,7 +824,7 @@ abstract final class TrustIds {
     'g4.payments.strategy.all',
     'g4.payments.split',
     'g4.payments.invoices',
-    'g4.payments.experimental',
+    'g4.payments.epic1',
     'g4.advanced.outputs',
     'g4.advanced.sendOptions',
     'g4.advanced.serverDetails',
@@ -945,6 +949,7 @@ abstract final class TrustIds {
     'g4.send.recent',
     'g4.send.noaddress',
     'g4.send.noaddress.person',
+    'g4.send.noaddress.epic1-person',
     'g4.send.noaddress.file',
     'g4.send.addcontact',
     'g4.send.route',
@@ -1054,8 +1059,6 @@ abstract final class TrustIds {
     'g4.pairflow.send_check',
     'g4.pairflow.ns_join',
     'g4.pairflow.ns_not_now',
-    'g4.pairflow.ns_wait_close',
-    'g4.pairflow.ns_wait_cancel',
     'g4.pairflow.ns_check_close',
     'g4.pairflow.ns_match',
     'g4.pairflow.ns_no_match',
@@ -1094,6 +1097,7 @@ abstract final class TrustIds {
     'g4.receive.other',
     'g4.receive.other-sheet',
     'g4.receive.other-in-person',
+    'g4.receive.other-epic1',
     'g4.receive.other-file',
     'g4.receive.other-tor',
     'g4.receive.other-cancel',

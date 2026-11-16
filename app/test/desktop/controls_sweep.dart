@@ -108,6 +108,9 @@ class _Recorder implements DeskWalletApi, MockBacked {
   final List<String> calls = [];
 
   @override
+  Stream<IncomingPayment> incomingPayments() => _m.incomingPayments();
+
+  @override
   void dropNodeConnections() => _m.dropNodeConnections();
 
   @override

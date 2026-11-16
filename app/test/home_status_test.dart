@@ -15,7 +15,8 @@ import 'package:epic_wallet/src/relay_directory.dart' as dir;
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart' show networkModeProvider;
 import 'package:epic_wallet/src/ui/home_status.dart';
-import 'package:epic_wallet/src/ui/message_check_panel.dart' show messageCheckRowKey;
+import 'package:epic_wallet/src/ui/message_check_panel.dart' show messageCheckRetryKey, messageCheckRowKey;
+import 'package:epic_wallet/src/pairing_providers.dart' show PairNet, pairNetProvider;
 import 'package:epic_wallet/src/ui/receive_screen.dart'
     show ReceiveTab, receiveTabProvider;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart' show ServerListSheet;
@@ -175,6 +176,7 @@ Future<void> _pump(
   double scale = 1,
   AdvancedPrefs advanced = AdvancedPrefs.none,
   MessageChecks? checks,
+  PairNet? pairNet,
 }) async {
   final t = tip ?? AsyncData(_tip);
   tester.view.physicalSize = Size(width * 3, 2400);
@@ -204,6 +206,7 @@ Future<void> _pump(
         dir.relayDirectoryProvider.overrideWithValue(_Directory()),
         priceSourceProvider.overrideWithValue(_Price()),
         if (checks != null) messageCheckProvider.overrideWith((ref) => messageCheckStream(checks)),
+        if (pairNet != null) pairNetProvider.overrideWithValue(pairNet),
       ],
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
@@ -911,9 +914,7 @@ void main() {
     final delay = appConfig.checkShowAfter;
     final lines = {
       '3 messages read': const CheckOutcome(messages: 3),
-      '1 pairing did not complete': const CheckOutcome(failed: 1),
       '2 messages left for the next check': const CheckOutcome(held: 2),
-      '3 messages turned away': const CheckOutcome(rejected: 1, dropped: 2),
       '1 message could not be read': const CheckOutcome(unreadable: 1),
       'More messages wait for the next check': const CheckOutcome(capped: 1),
     };
@@ -937,6 +938,20 @@ void main() {
       final c = MessageChecks(showAfter: delay, digestGrace: Duration.zero);
       addTearDown(c.dispose);
       return c;
+    }
+
+    for (final net in [PairNet.epicboxOff, PairNet.offline]) {
+      testWidgets('with Epicbox ${net.name}, the footer says nothing about checks', (tester) async {
+        final checks = make();
+        await _pump(tester, checks: checks, pairNet: net);
+        await tester.tap(find.byKey(nodeStatusKey));
+        await tester.pumpAndSettle();
+        await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 3));
+        await settle(tester);
+        expect(inSheet('Checked'), findsNothing);
+        expect(inSheet('3 messages read'), findsNothing);
+        expect(find.byKey(messageCheckRowKey), findsNothing);
+      });
     }
 
     testWidgets('no check yet: the footer says nothing', (tester) async {
@@ -963,13 +978,33 @@ void main() {
       expect(inSheet('Checked just now'), findsOneWidget);
     });
 
-    testWidgets('a failed check says so', (tester) async {
+    testWidgets('a background check that failed once says nothing', (tester) async {
       final checks = make();
       await openSheet(tester, checks);
-      await expectLater(checks.run<int>(CheckSource.collect, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome()), throwsStateError);
+      await expectLater(checks.run<int>(CheckSource.drain, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome()), throwsStateError);
       await settle(tester);
-      expect(inSheet('The last message check failed'), findsOneWidget);
+      expect(inSheet("Can't reach"), findsNothing);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+      // Its show-after timer would outlive the test.
+      checks.forget(CheckSource.drain);
+    });
+
+    testWidgets('a failure the user hears of names what may wait and opens to why and Retry', (tester) async {
+      final checks = make();
+      await openSheet(tester, checks);
+      await expectLater(
+        checks.run<int>(CheckSource.drain, () async => throw StateError('x'), asked: true, outcomeOf: (_) => const CheckOutcome()),
+        throwsStateError,
+      );
+      await settle(tester);
+      expect(inSheet("Can't reach Epicbox · payments may wait"), findsOneWidget);
       expect(inSheet('Checked just now'), findsNothing);
+      await tester.ensureVisible(find.byKey(messageCheckRowKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(messageCheckRowKey));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(inSheet('Payments address on Epicbox'), findsOneWidget);
+      expect(find.byKey(messageCheckRetryKey), findsOneWidget);
     });
 
     for (final MapEntry(key: line, value: outcome) in lines.entries) {

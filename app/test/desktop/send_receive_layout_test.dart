@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Send and Receive (desktop): Send has no method strip, the address decides the method line, and
-// Review leads to the password and the send's live card; a declined send ends that card. Receive
+// Review leads to the password and the Payment sent modal, whose line follows the payment (a
+// declined send says so) and whose method is Epicmail for a relay the status site marks. Receive
 // has its switch and the Payment files card with one Open.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/known_relays.dart' show recipientRelay;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/trust_ids.dart';
+import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'review_password.dart';
 
 final _l = englishStrings;
 
@@ -23,6 +28,15 @@ class _Wallet extends MockDeskWallet {
   /// Once set, the send still waiting for its recipient is listed as cancelled, declined by its
   /// receiver: the core's word after a `declined` notice.
   bool declined = false;
+
+  /// Once set, the status site lists the relay of [_to] with its Epicmail mark.
+  bool epicmail = false;
+
+  @override
+  Future<List<EpicboxServer>> epicboxes() async => [
+    ...await super.epicboxes(),
+    if (epicmail) EpicboxServer(domain: recipientRelay(_to)!.host, epicmail: true),
+  ];
 
   @override
   Future<SendResult> send(SendRequest request) {
@@ -71,17 +85,24 @@ Future<_Wallet> _pump(WidgetTester tester, Widget screen) async {
 }
 
 /// Review, then the password the send asks for, then the confirm.
-Future<void> _reviewAndSend(WidgetTester tester) async {
+/// Opens the review and sends; [atReview] checks the review dialog before the send.
+Future<void> _reviewAndSend(WidgetTester tester, {void Function()? atReview}) async {
   await tester.ensureVisible(find.widgetWithText(EButton, _l.deskSendReview));
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(EButton, _l.deskSendReview));
   await tester.pumpAndSettle();
   expect(find.text(_l.deskSendReviewTitle), findsOneWidget);
+  atReview?.call();
   await tester.enterText(find.descendant(of: find.widgetWithText(EField, _l.deskSendPassword), matching: find.byType(TextField)), 'secret-pass');
   await tester.pump();
   await tester.tap(find.byWidgetPredicate((w) => w is EButton && w.semanticsId == TrustIds.sendConfirm));
-  await tester.pumpAndSettle();
+  await pumpSent(tester);
 }
+
+final _sent = find.byKey(const ValueKey('payment-sent'));
+
+/// [text] on the Payment sent modal's status line.
+Finder _now(String text) => find.descendant(of: find.byKey(const ValueKey('payment-sent-now')), matching: find.text(text));
 
 SendScreen _send() => SendScreen(arg: SendArgs(recipient: _to, amount: '1', epicboxHealth: ServiceHealth.ok));
 
@@ -94,28 +115,75 @@ void main() {
     await _reviewAndSend(tester);
     expect(wallet.sent, hasLength(1));
     expect(wallet.sent.single.method, TxMethod.epicbox);
-    // The page now shows the payment's steps, not the old "Sent" card.
-    expect(find.byKey(const ValueKey('send-done')), findsOneWidget);
-    expect(find.text(_l.deskSendDoneViaEpicbox), findsNothing);
+    // The Payment sent modal over the emptied form: the address short, the method, the amount.
+    expect(_sent, findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.text(_l.deskPaySentTitle)), findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.text(_l.methodEpicbox)), findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.byType(EShortAddress)), findsOneWidget);
+    expect(_now(_l.deskPaySentWaiting), findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.byKey(epic1SealedKey)), findsNothing, reason: 'a plain Epicbox payment is not sealed');
+    expect(find.byKey(const ValueKey('send-route-epicbox')), findsNothing, reason: 'To is empty again');
+
+    // Done closes it; the form is ready for the next payment.
+    await tester.tap(find.byKey(const ValueKey('payment-sent-done')));
+    await tester.pumpAndSettle();
+    expect(_sent, findsNothing);
+    expect(find.widgetWithText(EButton, _l.deskSendReview), findsOneWidget);
   });
 
-  testWidgets('a send its receiver declines ends the live card: Declined by the receiver, and why', (tester) async {
+  testWidgets('an Epicbox payment through a relay the status site marks is named Epicmail', (tester) async {
+    final wallet = await _pump(tester, _send());
+    final via = find.byKey(const ValueKey('send-summary-via'));
+    expect(find.descendant(of: via, matching: find.text(_l.methodEpicbox)), findsOneWidget);
+    expect(find.descendant(of: via, matching: find.byIcon(EIcons.epicbox)), findsNothing);
+
+    wallet.epicmail = true;
+    await tester.runAsync(() => _container.read(deskProvider.notifier).refresh());
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: via, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
+    expect(find.descendant(of: via, matching: find.byIcon(EIcons.epicbox)), findsOneWidget);
+    // The line under the address names it the same way.
+    final route = find.byKey(const ValueKey('send-route-epicbox'));
+    expect(find.descendant(of: route, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
+    expect(find.descendant(of: route, matching: find.text(_l.methodEpicbox)), findsNothing);
+
+    await _reviewAndSend(
+      tester,
+      atReview: () {
+        // Check and send's Via row too.
+        final reviewVia = find.byKey(const ValueKey('send-review-via'));
+        expect(find.descendant(of: reviewVia, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
+        expect(find.descendant(of: reviewVia, matching: find.text(_l.methodEpicbox)), findsNothing);
+      },
+    );
+    expect(find.descendant(of: _sent, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.text(_l.methodEpicbox)), findsNothing);
+  });
+
+  testWidgets('View in Activity in the modal goes to the payment', (tester) async {
+    await _pump(tester, _send());
+    await _reviewAndSend(tester);
+    await tester.tap(find.byKey(const ValueKey('payment-sent-activity')));
+    await tester.pumpAndSettle();
+    expect(_sent, findsNothing);
+    final at = _container.read(deskNavProvider);
+    expect(at.route, DeskRoute.activity);
+    expect(at.arg, isA<int>());
+  });
+
+  testWidgets('a send its receiver declines: the modal says Declined by the receiver', (tester) async {
     final wallet = await _pump(tester, _send());
     await _reviewAndSend(tester);
-    expect(find.byKey(const ValueKey('send-done')), findsOneWidget);
+    expect(_now(_l.deskPaySentWaiting), findsOneWidget);
     // The receiver's `declined` notice: the core cancelled the send, the list says so.
     wallet.declined = true;
     await tester.runAsync(() => _container.read(deskProvider.notifier).refresh());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('send-done')), findsNothing);
-    expect(find.byKey(const ValueKey('send-cancelled')), findsOneWidget);
-    expect(find.text(_l.txStatusReceiverDeclined), findsOneWidget);
-    expect(find.text(_l.txDetailsReceiverDeclined), findsOneWidget);
-    expect(find.text(_l.payOnItsWay), findsNothing);
-    expect(find.text(_l.payCloseNote), findsNothing);
-    // The way on stays: a new send, and the row under Activity.
-    expect(find.widgetWithText(EButton, _l.deskSendNewSend), findsOneWidget);
+    expect(_now(_l.txStatusReceiverDeclined), findsOneWidget);
+    expect(find.descendant(of: _sent, matching: find.byType(ESpinner)), findsNothing);
+    // The way on stays: the row under Activity, and Done.
     expect(find.widgetWithText(EButton, _l.deskSendViewTx), findsOneWidget);
+    expect(find.widgetWithText(EButton, _l.commonDone), findsOneWidget);
   });
 
   testWidgets('Receive: the switch and the Payment files card with one Open for every file', (tester) async {

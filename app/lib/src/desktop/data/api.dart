@@ -28,6 +28,10 @@ import 'invoices.dart';
 import 'models.dart';
 
 abstract interface class DeskWalletApi {
+  /// Payments the listener accepts while the wallet is open, one event each (the phone's
+  /// "received" notice); the open wallet's only.
+  Stream<IncomingPayment> incomingPayments();
+
   // Wallets on this computer and opening one.
   /// The wallets of this network; [WalletEntry.current] is the one [unlock] opens.
   Future<List<WalletEntry>> wallets();
@@ -539,7 +543,7 @@ abstract interface class DeskWalletApi {
   /// core without it. The types are the core's (`models.dart`), shared with the phone.
   PairingApi get pairing;
 
-  /// epic1 payments of the open wallet (`epic1.dart`), shared with the phone: the switch, links,
+  /// epic1 payments of the open wallet (`epic1.dart`), shared with the phone: links,
   /// in-person codes. Null while locked or on a core without them.
   Epic1Wallet? get epic1;
 

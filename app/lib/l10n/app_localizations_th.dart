@@ -1085,10 +1085,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get homeNoticeDelayed => 'เชื่อมต่อโหนดไม่ได้ รายการรออยู่';
 
   @override
-  String get homeNoticeRelayProblem =>
-      'เซิร์ฟเวอร์ Epicbox แจ้งว่ามีปัญหา กำลังลองใหม่';
-
-  @override
   String get homeNoticePaymentFailed => 'รายการหนึ่งไม่สำเร็จ';
 
   @override
@@ -12239,13 +12235,24 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get noticeEventsMissed => 'พลาดการอัปเดตบางส่วน อ่านรายการใหม่แล้ว';
-
-  @override
   String get msgChecking => 'กำลังตรวจสอบข้อความ';
 
   @override
-  String get msgCheckFailed => 'การตรวจสอบข้อความครั้งล่าสุดล้มเหลว';
+  String get msgCheckFailedPayments =>
+      'เชื่อมต่อ Epicbox ไม่ได้ · การชำระเงินอาจล่าช้า';
+
+  @override
+  String get msgCheckFailedContacts =>
+      'เชื่อมต่อกล่องข้อความของผู้ติดต่อไม่ได้ · ข้อความอาจล่าช้า';
+
+  @override
+  String get msgCheckFailedWhatPayments => 'ที่อยู่รับชำระเงินบน Epicbox';
+
+  @override
+  String get msgCheckFailedWhatContacts => 'กล่องข้อความของผู้ติดต่อ';
+
+  @override
+  String get msgCheckGroupFailed => 'เชื่อมต่อไม่ได้';
 
   @override
   String get msgCheckedJustNow => 'ตรวจสอบเมื่อสักครู่';
@@ -12352,26 +12359,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get msgCheckItemMore => 'มีข้อความอีกที่รอการตรวจสอบครั้งถัดไป';
 
   @override
-  String msgCheckItemRefused(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ปฏิเสธข้อความ $count ข้อความ',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String msgCheckItemPairingFailed(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'การจับคู่ $count รายการไม่เสร็จสมบูรณ์',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String msgCheckItemUnreadable(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12380,14 +12367,6 @@ class AppLocalizationsTh extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get msgCheckWhyRefusedNothing =>
-      'ไม่ใช่ของกระเป๋านี้ ใหญ่เกินไป หรือเสียหาย ไม่ต้องทำอะไร';
-
-  @override
-  String get msgCheckWhyPairingFailed =>
-      'หมดเวลาหรือไม่ได้รับการยอมรับ คุณจับคู่ใหม่ได้';
 
   @override
   String get msgCheckWhyUnreadableOpen =>
@@ -13207,11 +13186,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String noticeKeyCheckRefused(String name) {
-    return '$name จับคู่ด้วยคีย์ใหม่แล้ว ตรวจคีย์เก่าไม่ได้ เพราะตรวจได้วันละครั้งและตรวจไปแล้ว';
-  }
-
-  @override
   String noticeRelayDown(String name) {
     return 'เซิร์ฟเวอร์ Epicbox ของ $name ไม่ตอบสนอง';
   }
@@ -13350,11 +13324,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqFileTitle => 'ใบแจ้งหนี้';
-
-  @override
-  String noticeOutboxStuck(String name) {
-    return 'ยังติดต่อ $name ไม่ได้ กำลังลองใหม่';
-  }
 
   @override
   String noticeTooMany(String name) {
@@ -13973,11 +13942,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOnbSameNewPassword => 'ตั้งรหัสผ่านใหม่';
-
-  @override
-  String deskSetupMarkNotCleared(String reason) {
-    return 'บันทึกว่าตั้งค่าเสร็จไม่ได้: $reason ครั้งหน้าอาจแสดงอีก กด ข้ามการตั้งค่า เพื่อออก';
-  }
 
   @override
   String get deskOvRestoredImportTitle => 'กู้คืนกระเป๋าเงินแล้ว';
@@ -15452,9 +15416,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskKitReachTorOff => 'การตรวจนี้ต้องปิด Tor';
-
-  @override
   String get deskSetBackupServersTitle => 'ใช้เซิร์ฟเวอร์จากไฟล์นี้?';
 
   @override
@@ -16137,12 +16098,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get payOnItsWay => 'กำลังไป';
-
-  @override
-  String get payCloseNote => 'ปิดหน้านี้ได้ รายการจะอยู่ในกิจกรรมจนกว่าจะเสร็จ';
-
-  @override
   String payArrivalFrom(String amount, String name) {
     return '$amount จาก $name';
   }
@@ -16252,21 +16207,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskSendNothingLeaves =>
       'จะไม่มีอะไรออกไปจนกว่าจะกดส่ง หลังจากนั้นเรียกคืนไม่ได้';
-
-  @override
-  String deskSendLiveTo(String name) {
-    return 'กำลังไปหา $name';
-  }
-
-  @override
-  String deskSendLiveAmountTo(String amount, String name) {
-    return '$amount EPIC ให้ $name';
-  }
-
-  @override
-  String deskSendLiveAmount(String amount) {
-    return '$amount EPIC';
-  }
 
   @override
   String deskPayConfirmingComma(int count, int target) {
@@ -18225,11 +18165,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get linkChangedConfirmTitle => 'ตรวจสอบก่อนจ่าย';
 
   @override
-  String nsWaitingFor(String label) {
-    return 'กำลังรอ $label…';
-  }
-
-  @override
   String get nsCodeTitle => 'ตรวจรหัส';
 
   @override
@@ -18629,29 +18564,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'สร้างโดยแอปเวอร์ชันใหม่กว่า อัปเดตเพื่อเปิดกระเป๋าเงินนี้';
 
   @override
-  String get deskE1ModeClassicAddress =>
-      'ที่อยู่แบบคลาสสิก ปิดการชำระเงิน epic1 เพื่อจ่าย';
-
-  @override
-  String get deskE1ModeClassicCode =>
-      'รหัสแบบคลาสสิก ปิดการชำระเงิน epic1 เพื่อใช้';
-
-  @override
-  String get deskE1ModeClassicFile =>
-      'ไฟล์แบบคลาสสิก ปิดการชำระเงิน epic1 เพื่อเปิด';
-
-  @override
-  String get deskE1ModeEpic1Link =>
-      'ลิงก์ epic1 เปิดการชำระเงิน epic1 เพื่อจ่าย';
-
-  @override
-  String get deskE1ModeEpic1File =>
-      'ไฟล์ epic1 เปิดการชำระเงิน epic1 เพื่อเปิด';
-
-  @override
-  String get deskE1ClassicOnly => 'คลาสสิกเท่านั้น';
-
-  @override
   String get deskE1PaymentStopped => 'หยุดการชำระเงินแล้ว ไม่มีสิ่งใดถูกส่ง';
 
   @override
@@ -18789,34 +18701,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskIpPostFailed => 'ส่งคำตอบไม่สำเร็จ ลองอีกครั้ง';
 
   @override
-  String get deskE1PhExperimental => 'ทดลอง';
-
-  @override
-  String get deskE1PhSwitch => 'การชำระเงิน epic1';
-
-  @override
-  String get deskE1PhConfirmTitle => 'ใช้การชำระเงิน epic1 หรือไม่';
-
-  @override
-  String get deskE1PhConfirmBody =>
-      'จากนั้นจะจ่ายเงินให้วอลเล็ตที่มี epic1 เท่านั้น การชำระเงินแบบคลาสสิกยังเข้ามาได้ ปิดเพื่อจ่ายให้วอลเล็ต Epic อื่น';
-
-  @override
-  String get deskE1PhTurnOn => 'เปิด';
-
-  @override
-  String get deskE1PhAppliesNext => 'มีผลเมื่อปลดล็อกครั้งถัดไป';
-
-  @override
-  String get deskE1PhLockNow => 'ล็อกตอนนี้';
-
-  @override
-  String get deskE1PhSection => 'epic1';
-
-  @override
-  String get deskE1PhReceiving => 'การรับ';
-
-  @override
   String get deskE1PhPrinted => 'ลิงก์สำหรับพิมพ์';
 
   @override
@@ -18875,9 +18759,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskE1PhAnyAmount => 'จำนวนใดก็ได้';
 
   @override
-  String get deskE1PhInPerson => 'แบบพบหน้า';
-
-  @override
   String get deskE1PhSettings => 'การตั้งค่า';
 
   @override
@@ -18889,13 +18770,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskE1PhField => 'ลิงก์ epic1 หรือผู้ติดต่อ';
-
-  @override
   String get deskE1PhPayInPerson => 'จ่ายแบบพบหน้า';
-
-  @override
-  String get deskE1PhContacts => 'ผู้ติดต่อ';
 
   @override
   String get deskE1PhUnknownTitle => 'ส่งผ่านเซิร์ฟเวอร์นี้หรือไม่';
@@ -18947,37 +18822,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskE1PhDone => 'เสร็จสิ้น';
 
   @override
-  String get deskE1PhClassicOnlyTip =>
-      'ปิดการชำระเงิน epic1 เพื่อจ่ายให้ผู้ติดต่อนี้';
-
-  @override
-  String get deskE1SetGroup => 'epic1';
-
-  @override
-  String get deskE1SetSwitch => 'การชำระเงิน epic1';
+  String get deskE1SetSwitch => 'epic1';
 
   @override
   String get deskE1SetInfo =>
-      'การชำระเงินใช้ epic1 เท่านั้น: ลิงก์ epic1 รหัสชำระแบบพบหน้า และผู้ติดต่อที่มี epic1 การชำระเงินแบบดั้งเดิมยังเข้ามาได้ ปิดเพื่อจ่ายให้กระเป๋า Epic อื่น ตั้งค่าแยกตามกระเป๋า ทดลอง: อาจยังเปลี่ยนแปลงได้';
+      'จ่ายและรับเงินด้วยลิงก์ epic1 รหัสชำระแบบพบหน้า และไฟล์ epic1 ลิงก์อยู่ใน รับ ในวิธีรับเงินอื่น เมื่อปิด จะไม่เปิดสิ่งเหล่านี้ ทุกกระเป๋า';
 
   @override
-  String get deskE1SetSyn => 'epic1, ปิดผนึก, ทดลอง, ลิงก์, พบหน้า, รหัส';
-
-  @override
-  String get deskE1TurnOnTitle => 'ใช้การชำระเงิน epic1 หรือไม่';
-
-  @override
-  String get deskE1TurnOnBody =>
-      'จากนั้นจะจ่ายเงินให้กระเป๋าที่มี epic1 เท่านั้น การชำระเงินแบบดั้งเดิมยังเข้ามาได้ ปิดเพื่อจ่ายให้กระเป๋า Epic อื่น';
-
-  @override
-  String get deskE1TurnOn => 'เปิด';
-
-  @override
-  String get deskE1AppliesNext => 'มีผลเมื่อปลดล็อกครั้งถัดไป';
-
-  @override
-  String get deskE1LockNow => 'ล็อกเลย';
+  String get deskE1SetSyn => 'epic1, ปิดผนึก, ลิงก์, พบหน้า, รหัส';
 
   @override
   String get deskE1PrintedCodes => 'ลิงก์ที่พิมพ์';
@@ -19100,17 +18952,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskE1CancelUnlock => 'ยกเลิกและปลดล็อก';
 
   @override
-  String get deskE1Sent => 'ส่งแล้ว';
-
-  @override
   String get deskE1Cancelled => 'ยกเลิกการชำระเงินแล้ว';
 
   @override
   String get deskE1Done => 'เสร็จ';
-
-  @override
-  String get deskE1ClassicTip =>
-      'ปิดการชำระเงิน epic1 เพื่อจ่ายให้ผู้ติดต่อนี้';
 
   @override
   String get deskE1PayInPerson => 'จ่ายต่อหน้า';
@@ -19127,22 +18972,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskImpFrom => 'จาก';
-
-  @override
-  String get deskE1TourPhSendText =>
-      'วางลิงก์ epic1 หรือเลือกผู้ติดต่อ «จ่ายแบบพบหน้า» ใช้กับโทรศัพท์ที่อยู่ข้างคุณ จะมีการตรวจสอบก่อนเสมอ';
-
-  @override
-  String get deskE1TourPhReceiveText =>
-      'ลิงก์ epic1 ของคุณ แชร์เพื่อรับเงิน «ขอเงินแบบพบหน้า» ใช้กับโทรศัพท์ที่อยู่ข้างคุณ';
-
-  @override
-  String get deskE1TourSendText =>
-      'วางลิงก์ epic1 หรือเลือกผู้ติดต่อ «จ่ายต่อหน้า» ใช้กับโทรศัพท์ที่อยู่ข้างคุณ จะมีการตรวจสอบก่อนส่งทุกครั้ง';
-
-  @override
-  String get deskE1TourReceiveText =>
-      'ลิงก์ epic1 ของกระเป๋าเงินนี้ แชร์เพื่อรับเงิน «ขอเงินแบบพบหน้า» ใช้กับโทรศัพท์ที่อยู่ข้างคุณ';
 
   @override
   String get deskE1Sealed => 'ปิดผนึกด้วย epic1';
@@ -19278,16 +19107,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'other': 'ด้วยวิธีอื่น',
     });
     return '$_temp0';
-  }
-
-  @override
-  String deskSendLiveVia(String via) {
-    return 'กำลังไป $via';
-  }
-
-  @override
-  String deskSendLiveAmountVia(String amount, String via) {
-    return '$amount EPIC $via';
   }
 
   @override
@@ -20579,10 +20398,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'จำนวนบล็อกก่อนที่เงินจะใช้จ่ายได้';
 
   @override
-  String get phoneSettingsEpic1Line =>
-      'จ่ายและรับด้วยลิงก์ epic1 และโค้ดต่อหน้า การจ่ายแบบเดิมยังเข้ามาตามปกติ';
-
-  @override
   String get phoneHelpSecStart => 'เริ่มต้นใช้งาน';
 
   @override
@@ -21002,10 +20817,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskE1ErrNotInPerson => 'กระเป๋านี้จ่ายหรือตรวจสอบโค้ดนี้ไม่ได้';
 
   @override
-  String get deskE1ModeEpic1Code =>
-      'โค้ดแบบพบตัว epic1 เปิดการชำระเงิน epic1 เพื่อจ่าย';
-
-  @override
   String get pairRefusesInvoices =>
       'กระเป๋าเงินของผู้ติดต่อนี้ไม่ชำระใบแจ้งหนี้';
 
@@ -21042,4 +20853,181 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskConJoinDone => 'เปิดสมุดที่อยู่แล้ว';
+
+  @override
+  String deskHomeSendTo(String amount, String name) {
+    return 'ส่ง $amount ให้ $name';
+  }
+
+  @override
+  String deskHomeSendAmount(String amount) {
+    return 'ส่ง $amount';
+  }
+
+  @override
+  String get deskHomeSendOnly => 'ส่ง';
+
+  @override
+  String deskHomeRequestFrom(String amount, String name) {
+    return 'ขอ $amount จาก $name';
+  }
+
+  @override
+  String deskHomeRequestAmount(String amount) {
+    return 'ขอ $amount';
+  }
+
+  @override
+  String deskHomeRequestName(String name) {
+    return 'ขอจาก $name';
+  }
+
+  @override
+  String get deskHomeRequestOnly => 'ขอ';
+
+  @override
+  String deskHomeMaxAmount(String amount) {
+    return '$amount (สูงสุด)';
+  }
+
+  @override
+  String get deskHomeMaxWord => 'สูงสุด';
+
+  @override
+  String get deskHomeOpenCode => 'เปิดรหัสนี้ในหน้าส่ง';
+
+  @override
+  String deskHomeNoMatch(String text) {
+    return 'ไม่มีผู้ติดต่อหรือที่อยู่ที่ตรงกับ \'$text\'';
+  }
+
+  @override
+  String deskHomeOver(String spendable) {
+    return 'มากกว่ายอดที่ใช้ได้ ($spendable)';
+  }
+
+  @override
+  String deskHomeFee(String fee, String after) {
+    return 'ค่าธรรมเนียม $fee · ยอดคงเหลือหลังส่ง $after';
+  }
+
+  @override
+  String deskHomeMessage(String text) {
+    return 'ข้อความ: $text';
+  }
+
+  @override
+  String get deskHomeRequestsOff => 'คำขอปิดอยู่';
+
+  @override
+  String deskHomeNotPayer(String name) {
+    return '$name ไม่มีกระเป๋าที่จับคู่ไว้ให้ขอ คำขอจะเปิดโดยไม่มีผู้จ่าย';
+  }
+
+  @override
+  String get deskSysNoticeTitle => 'ได้รับการชำระเงิน';
+
+  @override
+  String get deskSysNoticeOpen => 'เปิด';
+
+  @override
+  String get deskSetSystemNotices => 'การแจ้งเตือนของระบบ';
+
+  @override
+  String get deskSetSynSystemNotices =>
+      'แจ้งเตือน, การแจ้งเตือน, แบนเนอร์, ป๊อปอัป, ได้รับการชำระเงิน, เดสก์ท็อป';
+
+  @override
+  String get deskE1PhSetLine => 'ลิงก์ รหัสชำระแบบพบหน้า และไฟล์';
+
+  @override
+  String get deskE1PhOtherLine => 'ลิงก์ epic1 ตัวต่อตัว หรือด้วยไฟล์';
+
+  @override
+  String get deskE1PaymentLink => 'ลิงก์ชำระเงิน';
+
+  @override
+  String get deskE1LinkNote => 'ข้อความจากผู้รับ';
+
+  @override
+  String get deskE1AmountFixed => 'กำหนดโดยผู้รับ';
+
+  @override
+  String get deskPaySentTitle => 'ส่งการชำระเงินแล้ว';
+
+  @override
+  String get deskPaySentBody => 'แสดงที่หน้าแรกและในประวัติจนกว่าจะสำเร็จ';
+
+  @override
+  String get deskPaySentWaiting => 'รอกระเป๋าของผู้รับ';
+
+  @override
+  String get deskPaySentPosted => 'ส่งเข้าเครือข่ายแล้ว รอเข้าบล็อก';
+
+  @override
+  String deskPairDomainChecking(String domain) {
+    return 'กำลังตรวจ $domain…';
+  }
+
+  @override
+  String deskPairDomainVerifiedBody(String name, String domain) {
+    return '$domain ยืนยันว่านี่คือกระเป๋าเงินของ $name ไม่ต้องเทียบคำ';
+  }
+
+  @override
+  String deskPairVerifiedByDomain(String domain) {
+    return 'ยืนยันผ่าน $domain';
+  }
+
+  @override
+  String get deskBarPublicNode => 'โหนดสาธารณะ';
+
+  @override
+  String get deskNodeUsingPublic => 'กำลังใช้โหนดสาธารณะ';
+
+  @override
+  String deskNodeTipCatchingUp(String host) {
+    return 'กำลังใช้ $host · โหนดของคุณกำลังตามให้ทัน';
+  }
+
+  @override
+  String deskNodeTipNotSyncing(String host) {
+    return 'กำลังใช้ $host · โหนดของคุณไม่ซิงค์';
+  }
+
+  @override
+  String get deskNodeCatchingUp => 'โหนดของคุณกำลังตามให้ทัน';
+
+  @override
+  String deskNodeCatchingUpPct(String percent) {
+    return 'โหนดของคุณกำลังตามให้ทัน $percent';
+  }
+
+  @override
+  String get deskNodeCatchingUpNote =>
+      'โหนดของคุณกำลังตามให้ทัน กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ';
+
+  @override
+  String deskNodeCatchingUpNotePct(String percent) {
+    return 'โหนดของคุณกำลังตามให้ทัน $percent กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ';
+  }
+
+  @override
+  String get deskNodeNotSyncing => 'โหนดของคุณไม่ซิงค์';
+
+  @override
+  String deskNodeNotSyncingNote(int minutes) {
+    return 'โหนดของคุณไม่ซิงค์ ไม่คืบหน้า $minutes นาที การเริ่มใหม่มักช่วยได้';
+  }
+
+  @override
+  String deskSetLnodeNotSyncingText(int minutes) {
+    return 'ไม่คืบหน้า $minutes นาที การเริ่มใหม่มักช่วยได้';
+  }
+
+  @override
+  String get deskNodeRestart => 'เริ่มโหนดใหม่';
+
+  @override
+  String get deskNodeMarkerNotSyncing => 'ไม่ซิงค์';
 }

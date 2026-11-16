@@ -22,6 +22,7 @@ import '../../data/pairing_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
+import '../transfer/epicbox_notice.dart' show EpicboxDownNotice;
 import '../transfer/file_panels.dart' show FileChip, ResultPanel, ResultGlyph;
 import '../transfer/finalize_screen.dart' show FinalizeArgs;
 import '../transfer/qr_payment.dart';
@@ -67,6 +68,16 @@ List<PairingRecord> deskRequestPayers(Iterable<PairingRecord> all) => [
   return (title: l.deskInvIssuerFailed, body: null);
 }
 
+/// A request opened with its fields filled in (Home's field): [to] is a pairing id or a
+/// [Contact], none for a request to pick the payer later.
+class RequestArgs {
+  const RequestArgs({this.to, this.amount, this.message});
+
+  final Object? to;
+  final String? amount;
+  final String? message;
+}
+
 class IssueInvoiceScreen extends ConsumerStatefulWidget {
   const IssueInvoiceScreen({super.key, this.arg});
 
@@ -106,6 +117,12 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
   }
 
   void _apply(Object? a) {
+    if (a is RequestArgs) {
+      _apply(a.to);
+      if (a.amount != null) _amount.text = a.amount!;
+      if (a.message != null) _message.text = a.message!;
+      return;
+    }
     if (a is String) {
       _to = a;
     } else if (a is Contact) {
@@ -233,7 +250,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     final ts = context.ts;
     final st = ref.watch(deskProvider);
     final book = ref.watch(deskInvoicesProvider);
-    final relayDown = st.status?.epicboxHealth == ServiceHealth.down || book?.check == InvoiceCheck.failed;
+    final relayDown = st.status?.epicboxHealth == ServiceHealth.down;
     final payers = deskRequestPayers(ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[]);
     final amountErr = _submitted ? _amountError() : null;
     final bytes = _messageBytes;
@@ -270,7 +287,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
         Text(byFile ? l.reqNewLead : l.reqNewLeadContacts, style: ts.bodyDim),
         SizedBox(height: Sp.x5),
         if (relayDown && !toFile) ...[
-          ENotice(tone: ETone.risk, icon: EIcons.epicbox, title: l.deskInvIssuerRelayDown),
+          const EpicboxDownNotice(),
           SizedBox(height: Sp.x5),
         ],
         EField(

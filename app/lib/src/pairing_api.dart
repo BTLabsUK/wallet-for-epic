@@ -13,6 +13,7 @@
 /// [WalletError] of kind [WalletErrorKind.pairingFailed]; [pairingFailureOf] says why.
 library;
 
+import 'domain_check.dart' show DomainStatus;
 import 'models.dart';
 
 /// How long a code (the standing one, or the one a request carries) is good for (RFC 7.1).
@@ -35,6 +36,22 @@ const int privatePayloadMaxBytes = 32 * 1024;
 
 /// How many words the check shows.
 const int sasWordCount = 4;
+
+/// The most a confirmed code's pairing waits for its sender's domain before the words show.
+const Duration pairDomainHold = Duration(seconds: 3);
+
+/// Holds the step after a confirm while the sender's domain is asked ([PairingRecord.domainProvable]),
+/// until the verdict or [pairDomainHold]. A contact with no claim, or one whose domain was refused
+/// already, goes on at once. A check that outlasts the cap goes on running and still verifies.
+/// Read the pairing again afterwards. Never throws.
+Future<void> holdForDomain(PairingApi api, PairingRecord? record) async {
+  if (record == null || !record.domainProvable || record.domainStatus == DomainStatus.refused) return;
+  try {
+    await api.proveByDomain(record.id).timeout(pairDomainHold);
+  } on Object {
+    // Not proven in time: the words show, and a later proof still ends it Verified.
+  }
+}
 
 abstract interface class PairingApi {
   /// True when this core pairs. Every other call throws when it is false.
@@ -68,6 +85,14 @@ abstract interface class PairingApi {
   /// when it opens; a contact event tells the lists a status changed. Never throws; does
   /// nothing for a contact that claims no domain.
   Future<void> checkDomain(String id);
+
+  /// The answerer, once the confirm is in ([PairingRecord.domainProvable]): checks the domain
+  /// the inviter claims, and when its file proves the pairing's key, ends the pairing Verified
+  /// as They match would, with no words. True when it did. False for a pairing that is not
+  /// [PairingRecord.domainProvable], or when the domain is not proven: the file is missing,
+  /// wrong or unreachable, or the network mode or Tor let no request out. One check per
+  /// pairing runs at a time; a second call shares it. Never throws.
+  Future<bool> proveByDomain(String id);
 
   /// Accepts the move of [id] to [relay] (its [PairingRecord.requestedRelay]): the contact is
   /// moved and the move recorded. The caller adds [relay] to the Epicbox servers first when it
@@ -367,6 +392,9 @@ class NoPairing implements PairingApi {
 
   @override
   Future<void> checkDomain(String id) async {}
+
+  @override
+  Future<bool> proveByDomain(String id) async => false;
 
   @override
   Future<void> acceptRelayMove(String id, String relay) async {}

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import '../../../ui/via.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -44,7 +43,6 @@ import '../../app/tour.dart';
 import '../../desk_l10n.dart';
 import '../../data/pairing_state.dart' show DeskPairNet, deskContactPairingProvider, deskPairNetProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairsProvider;
 import '../../widgets/kit.dart';
-import '../../widgets/pay_steps.dart' show DeskPaymentSteps;
 import '../scan/desk_scan.dart';
 import '../scan/desk_scan_text.dart';
 import '../pairing/pair_screens.dart' show deskOpenPairingText, showDeskCheckWords;
@@ -59,20 +57,20 @@ import 'qr_payment.dart';
 import 'send_advanced.dart';
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature, confirmNetworkModeSwitch;
-import '../../data/method_names.dart' show methodKindOf;
+import '../../data/method_names.dart' show methodKindOf, relayListedAsEpicmail;
 import '../../../name_service/name_service.dart' show NameServiceTrust, LinkOpened, LinkOutcome, LinkRefused, nameServiceMembershipProvider, paymentRefusalsProvider;
 import '../../../l10n.dart' show localDay;
 import '../../../scan/incoming_link.dart' show linkClockProvider;
 import '../../../scan/scan_router.dart';
 import '../../../ui/link_send.dart' show amountEdited, linkRefusalText;
 import '../wallet/contacts_screen.dart' show ContactsArgs;
-import '../wallet/tx_display.dart' show statusOf, viaOf;
 import 'link_trust.dart';
+import 'payment_sent.dart';
 import '../../../scan/scan_text.dart';
 import 'send_code.dart';
-import '../../../epic1.dart' show PaymentMode, looksLikeEpic1Link, looksLikeEpictx;
-import '../../../recipient.dart' show epic1AddressOnly;
-import '../epic1/epic1_files.dart' show jumpToEpic1Switch, showEpic1ModeDialog;
+import '../../../epic1.dart' show looksLikeEpic1Link, looksLikeEpictx;
+import '../../../recipient.dart' show epic1Shaped, epic1Unwrap;
+import '../epic1/epic1_files.dart' show openDeskEpictx, showEpic1OffStop;
 import '../epic1/send_link.dart' show Epic1SendPage;
 import 'send_summary_rows.dart';
 import '../../../ui/theme/protocol.dart' show CornerTicksPainter;
@@ -101,7 +99,15 @@ class SendArgs {
     this.code,
     this.codeOrigin = CodeOrigin.link,
     this.pairingTo,
+    this.all = false,
+    this.focusTo = false,
   });
+
+  /// To takes the focus when the form opens: the epic1 form's link was cleared.
+  final bool focusTo;
+
+  /// Send everything spendable (minus the fee), as Send's own Max does; [amount] is ignored.
+  final bool all;
 
   /// A paired contact with no address, by its pairing id: paid through its mailbox. A
   /// [contact] with no address and a pairing that pays this way opens the same.
@@ -267,9 +273,9 @@ final _sendKeeperProvider = Provider<_SendKeeper>((ref) {
   return _SendKeeper();
 });
 
-/// Send: in epic1 mode the epic1 page, unless a contact was picked (the paired send goes
-/// native by itself; a contact with only an epic1 link pays that on the epic1 page);
-/// otherwise today's form.
+/// Send: the classic form is the start. An epic1 link (a desktop link, [SendArgs.code], a link
+/// typed in To) opens the epic1 page while epic1 is on; a contact with only an epic1 link pays
+/// that link there. The paired send goes native by itself.
 class SendScreen extends ConsumerWidget {
   const SendScreen({super.key, this.arg});
 
@@ -278,12 +284,14 @@ class SendScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = arg;
-    final contact = a is Contact || (a is SendArgs && (a.contact != null || a.pairingTo != null));
-    if (ref.watch(deskPaymentModeProvider) == PaymentMode.epic1) {
-      if (!contact) return Epic1SendPage(code: a is SendArgs ? a.code ?? a.recipient : null, amount: a is SendArgs ? a.amount : null);
-      final picked = a is Contact ? a : (a as SendArgs).contact;
-      if (picked != null) {
-        if (contactEpic1Link(ref, picked) case final link?) return Epic1SendPage(key: ValueKey(link), code: link);
+    if (ref.watch(deskEpic1OnProvider)) {
+      final text = a is SendArgs ? a.code ?? a.recipient : null;
+      if (text != null && epic1Shaped(text)) {
+        return Epic1SendPage(key: ValueKey(text), code: epic1Unwrap(text.trim()), amount: a is SendArgs ? a.amount : null);
+      }
+      final picked = a is Contact ? a : (a is SendArgs ? a.contact : null);
+      if (picked != null && !(a is SendArgs && a.pairingTo != null)) {
+        if (contactEpic1Link(ref, picked) case final link?) return Epic1SendPage(key: ValueKey(link), code: link, amount: a is SendArgs ? a.amount : null);
       }
     }
     return _ClassicSend(arg: arg);
@@ -485,11 +493,17 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         if (mounted) unawaited(_loadFee());
       });
     }
+    if (args.all) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_sendAll());
+      });
+    }
     if (args.code case final code?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) openPaymentText(code, origin: args.codeOrigin);
       });
     }
+    if (args.focusTo) _focusTo();
     // Send opened plainly (its tab, Overview) takes the form as it was left.
     final kept = _keeper.kept;
     _keeper.kept = null;
@@ -500,13 +514,13 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _toTouched = true;
       case SendStep.review || SendStep.sending:
         WidgetsBinding.instance.addPostFrameCallback((_) => _openReview(startBusy: args.step == SendStep.sending));
+      case SendStep.done:
+        WidgetsBinding.instance.addPostFrameCallback((_) => _shotSent());
       // The shot result reads the amount, which needs the language: built in
       // didChangeDependencies, before the first frame.
-      case SendStep.done:
-        _shotStep = SendStep.done;
       case SendStep.fileReady:
         _file = true;
-        _shotStep = SendStep.fileReady;
+        _shotFile = true;
       case SendStep.failed:
         _failure = (l) => l.deskSendNoAnswer;
         _submitted = true;
@@ -515,18 +529,25 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     }
   }
 
-  /// A shot step whose result is still to be built ([didChangeDependencies]).
-  SendStep? _shotStep;
+  /// The file-ready shot's result is still to be built ([didChangeDependencies]).
+  bool _shotFile = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final step = _shotStep;
-    if (step == null) return;
-    _shotStep = null;
-    _result = step == SendStep.done
-        ? SendDone(_shotTx(TxMethod.epicbox, _args.recipient))
-        : SendFileReady(_shotTx(TxMethod.file, null), 'f0e1d2c3.tx');
+    if (!_shotFile) return;
+    _shotFile = false;
+    _result = SendFileReady(_shotTx(TxMethod.file, null), 'f0e1d2c3.tx');
+  }
+
+  /// The shot of the Payment sent modal: the payment the shot names, over the form emptied as
+  /// after a send.
+  void _shotSent() {
+    if (!mounted) return;
+    final tx = _shotTx(TxMethod.epicbox, _args.recipient);
+    final name = _contactOf(ref.read(deskProvider).contacts)?.name;
+    _reset();
+    unawaited(_showSent(tx, name: name, to: tx.counterparty));
   }
 
   Tx _shotTx(TxMethod m, String? to) => Tx(
@@ -561,10 +582,12 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   /// What the page keeps when it closes: a form with something in it, never a finished one.
   _KeptSend? get _toKeep {
-    if (_result != null || (_to.text.isEmpty && _amount.text.isEmpty && _message.text.isEmpty && _pairingTo == null)) return null;
+    // An epic1 link is paid on its own form: it is not part of this form's draft.
+    final to = looksLikeEpic1Link(_to.text) ? '' : _to.text;
+    if (_result != null || (to.isEmpty && _amount.text.isEmpty && _message.text.isEmpty && _pairingTo == null)) return null;
     return _KeptSend(
       wallet: _wallet,
-      to: _to.text,
+      to: to,
       amount: _all ? '' : _amount.text,
       message: _message.text,
       file: _file,
@@ -823,6 +846,16 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   void _onToFocus() {
     if (_toFocus.hasFocus || !mounted || _file) return;
+    // A typed epic1 link is read once To is left, as a pasted one is at once; with epic1 off
+    // the off line shows under To.
+    if (looksLikeEpic1Link(_to.text)) {
+      if (ref.read(deskEpic1OnProvider)) {
+        openPaymentText(_to.text, origin: CodeOrigin.paste);
+      } else {
+        setState(() => _codeError = (l) => l.netBlockMethodOff(l.deskE1SetSwitch));
+      }
+      return;
+    }
     setState(() => _settleTo(ref.read(deskProvider)));
   }
 
@@ -1134,15 +1167,22 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     });
     void dialog(IconData icon, String title, String body, String shown) =>
         showCodeDialog(context, icon: icon, title: title, text: body, code: shown);
-    // epic1 payments are off: their links and files say how to turn them on.
-    // An epic1 address alone is paid in neither mode.
+    // An epic1 link goes to the epic1 page while epic1 is on; off, it stops with the off line.
+    // A link only arrives here pasted or typed in To: the page reads it, and brings the form
+    // back for anything it cannot pay.
     if (looksLikeEpic1Link(text)) {
-      fieldError((l) => epic1AddressOnly(text) ? l.epic1AddressAlone : l.deskE1ModeEpic1Link);
+      setState(() => _to.text = _lastTo);
+      if (ref.read(deskEpic1OnProvider)) {
+        ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(code: epic1Unwrap(text.trim()), amount: _amount.text.trim().isEmpty ? null : _amount.text.trim()));
+      } else {
+        unawaited(showEpic1OffStop(context, ref));
+      }
       return true;
     }
+    // An epic1 file's text opens its flow; with epic1 off that stops with the off line.
     if (looksLikeEpictx(text)) {
       setState(() => _to.text = _lastTo);
-      unawaited(showEpic1ModeDialog(context, ref, l.deskE1ModeEpic1File));
+      unawaited(openDeskEpictx(context, ref, text.trim()));
       return true;
     }
     switch (code) {
@@ -1677,6 +1717,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       dismissible: false,
       builder: (_) => _ReviewDialog(
         draft: draft,
+        epicmail: draft.method == TxMethod.epicbox && relayListedAsEpicmail(ref.read(deskProvider).epicboxes, _relayOf(ref.read(deskProvider), draft.route)),
         startBusy: startBusy,
         checkPassword: api.checkPassword,
         // The core chooses the inputs again when it sends: an output that finished confirming
@@ -1711,6 +1752,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       ),
     );
     if (!mounted || res == null) return;
+    // Out now, not waiting in the outbox for Epicbox.
+    final sent = res is SendDone && !draft.queued;
     setState(() {
       switch (res) {
         case final SendFailed failed:
@@ -1721,22 +1764,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           _result = null;
         default:
           _failure = null;
-          _result = res;
+          // A payment that went out shows in the modal over the emptied form; a queued one and a
+          // written file keep their page.
+          _result = sent ? null : res;
           _plainFile = null;
           if (res is SendDone) {
-            if (link != null) {
-              _paidLink = link;
-              unawaited(api.recordLinkPayment(link.request, ref.read(linkClockProvider)().millisecondsSinceEpoch ~/ 1000, txId: res.tx.slateId));
-            } else {
-              _paidLink = null;
-            }
-            _queuedFor = draft.queued ? draft.contactName : null;
-            _sentTo = draft.contactName;
+            if (link != null) unawaited(api.recordLinkPayment(link.request, ref.read(linkClockProvider)().millisecondsSinceEpoch ~/ 1000, txId: res.tx.slateId));
+            _paidLink = sent ? null : link;
+            _queuedFor = sent ? null : draft.contactName;
             _to.clear();
             _amount.clear();
             _message.clear();
             _fee = null;
             _submitted = false;
+            _toTouched = false;
             _code = null;
             _pairingTo = null;
             _contactId = null;
@@ -1745,7 +1786,41 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           }
       }
     });
+    if (res is SendDone && sent) unawaited(_showSent(res.tx, name: draft.contactName, to: draft.to, route: draft.route, link: link));
   }
+
+  /// The Payment sent modal for [tx], which went to [name] or to the address [to], by the
+  /// method of [route] (Epicbox for a pairing's mailbox, which has none). A payment made from a
+  /// [link] offers its payee as a contact.
+  Future<void> _showSent(Tx tx, {String? name, String? to, RecipientInput? route, LinkOpened? link}) {
+    final l = context.l10n;
+    final st = ref.read(deskProvider);
+    final epicmail = tx.method == TxMethod.epicbox && relayListedAsEpicmail(st.epicboxes, _relayOf(st, route));
+    return showPaymentSent(
+      context,
+      txId: tx.id,
+      amount: tx.amount,
+      sent: tx,
+      name: name,
+      address: to,
+      method: epicmail ? l.relayNameEpicmail : (route == null ? l.methodEpicbox : sendMethodName(l, route)),
+      methodIcon: route == null ? EIcons.epicbox : _RouteLine.iconOf(route),
+      mark: tx.method == TxMethod.epicbox ? EIcons.epicbox : null,
+      more: link == null ? null : (key: const ValueKey('send-link-save-contact'), label: l.sendSaveContact, icon: EIcons.contacts, run: () => _saveContact(link)),
+    );
+  }
+
+  /// The relay an Epicbox payment goes through: the one in the address [to], or the wallet's
+  /// own for a pairing's mailbox (no address); null for any other method.
+  EpicboxRelay? _relayOf(DeskState st, RecipientInput? to) {
+    if (to != null) return to.kind == RecipientInputKind.epicbox ? recipientRelay(to.address) : null;
+    final own = st.status?.epicbox;
+    return own == null ? null : EpicboxRelay(host: own.domain, port: own.port);
+  }
+
+  /// Contacts, adding the payee of the link [paid]: the address and the listed name filled.
+  void _saveContact(LinkOpened paid) =>
+      ref.read(deskNavProvider.notifier).go(DeskRoute.contacts, ContactsArgs(adding: true, address: paid.request.card.address, name: paid.payeeLabel));
 
   /// After a failed send through the pairing: the same payment to the contact's public
   /// Epicbox address, through the review again.
@@ -1758,7 +1833,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     await _review();
   }
 
-  /// The link the last send paid, for Save as contact on the page after it.
+  /// The link the last, queued send paid, for Save as contact on its card.
   LinkOpened? _paidLink;
 
   /// The last send was a mailbox payment queued while Epicbox is off: to whom, for its notice.
@@ -1798,6 +1873,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     _message.clear();
     _fee = null;
     _submitted = false;
+    _toTouched = false;
   });
 
   @override
@@ -1834,7 +1910,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             child: res is SendFileReady
                 ? _fileReady(res, nav)
                 : res is SendDone
-                ? _done(res, nav)
+                ? _queued(res, nav)
                 : LayoutBuilder(
                     builder: (context, box) {
                       final wide = box.maxWidth >= Lay.xl;
@@ -1905,86 +1981,30 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     );
   }
 
-  /// After a send: the payment's live steps ([DeskPaymentSteps]), the way
-  /// to a new send and to Activity. A mailbox payment queued while Epicbox is off keeps the
-  /// plain result card: nothing has gone out yet. One that ends cancelled meanwhile (its
-  /// receiver declined it) says so in the row's words.
-  Widget _done(SendDone r, DeskNav nav) {
+  /// A mailbox payment queued while Epicbox is off: nothing has gone out yet, so the page keeps
+  /// its result card, with the way to a new send and to Activity.
+  Widget _queued(SendDone r, DeskNav nav) {
     final l = context.l10n;
-    final queued = _queuedFor != null;
     final paid = _paidLink;
-    final actions = [
-      EButton.primary(semanticsId: TrustIds.sendAnother, label: l.deskSendNewSend, icon: EIcons.send, onPressed: _reset),
-      EButton(label: l.deskSendViewTx, onPressed: () => nav.go(DeskRoute.activity, r.tx.id)),
-      // A payment from a link: its payee as a contact, the address and the listed name filled.
-      if (paid != null)
-        EButton(
-          key: const ValueKey('send-link-save-contact'),
-          label: l.sendSaveContact,
-          icon: EIcons.contacts,
-          onPressed: () => nav.go(DeskRoute.contacts, ContactsArgs(adding: true, address: paid.request.card.address, name: paid.payeeLabel)),
-        ),
-    ];
-    if (queued) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: Max.form),
-        child: ResultPanel(
-          key: const ValueKey('send-queued'),
-          // Queued, not sent yet: the waiting tile, never the done check.
-          glyph: const ResultGlyph.waiting(),
-          title: l.sendQueuedHeadline,
-          text: l.sendQueuedBody(_queuedFor!),
-          body: EMoney(r.tx.amount, size: Fs.lg, color: context.dc.txSent),
-          // The one result card: gold = this screen's next action, outlined = Activity.
-          actions: actions,
-        ),
-      );
-    }
-    // The payment as the wallet lists it now, so the steps move on their own.
-    final live = ref.watch(deskProvider.select((s) => s.txs))?.where((t) => r.tx.slateId.isNotEmpty ? t.slateId == r.tx.slateId : t.id == r.tx.id).firstOrNull ?? r.tx;
-    final name = _sentTo ?? live.contactName;
-    // No name: the path it took ("via file"), when that is known.
-    final via = name == null ? viaOf(live) : null;
-    final amount = formatEpicL(l, r.tx.amount);
-    // Over before it finished: its receiver declined it, or it was cancelled under Activity.
-    // The row's words for the title; a declined send says the balance is unchanged.
-    if (live.state == TxState.cancelled) {
-      final (word, _) = statusOf(l, live);
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: Max.form),
-        child: ResultPanel(
-          key: const ValueKey('send-cancelled'),
-          glyph: const ResultGlyph(icon: EIcons.cancel, tone: ETone.neutral),
-          title: word,
-          text: name != null ? l.deskSendLiveAmountTo(amount, name) : (via != null ? l.deskSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskSendLiveAmount(amount)),
-          body: live.receiverDeclined ? Text(l.txDetailsReceiverDeclined, style: context.ts.body) : null,
-          actions: actions,
-        ),
-      );
-    }
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: Max.form),
       child: ResultPanel(
-        key: const ValueKey('send-done'),
-        // On its way: the steps under it say how far; the tile says it is under way.
-        glyph: const ResultGlyph(icon: EIcons.send, tone: ETone.info),
-        title: name != null ? l.deskSendLiveTo(name) : (via != null ? l.deskSendLiveVia(viaPhrase(l, via)) : l.payOnItsWay),
-        text: name != null ? l.deskSendLiveAmountTo(amount, name) : (via != null ? l.deskSendLiveAmountVia(amount, viaPhrase(l, via)) : l.deskSendLiveAmount(amount)),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DeskPaymentSteps(tx: live),
-            SizedBox(height: Sp.x4),
-            Text(l.payCloseNote, style: context.ts.small),
-          ],
-        ),
-        actions: actions,
+        key: const ValueKey('send-queued'),
+        // Queued, not sent yet: the waiting tile, never the done check.
+        glyph: const ResultGlyph.waiting(),
+        title: l.sendQueuedHeadline,
+        text: l.sendQueuedBody(_queuedFor!),
+        body: EMoney(r.tx.amount, size: Fs.lg, color: context.dc.txSent),
+        // The one result card: gold = this screen's next action, outlined = Activity.
+        actions: [
+          EButton.primary(semanticsId: TrustIds.sendAnother, label: l.deskSendNewSend, icon: EIcons.send, onPressed: _reset),
+          EButton(label: l.deskSendViewTx, onPressed: () => nav.go(DeskRoute.activity, r.tx.id)),
+          // A payment from a link: its payee as a contact.
+          if (paid != null) EButton(key: const ValueKey('send-link-save-contact'), label: l.sendSaveContact, icon: EIcons.contacts, onPressed: () => _saveContact(paid)),
+        ],
       ),
     );
   }
-
-  /// The name of whom the last send went to, for the page after it; null for an address.
-  String? _sentTo;
 
   /// The file written: "Sealed for Anna" for a sealed one, with Send as plain instead, which
   /// asks first and writes the plain copy of the same payment (RFC 9.3).
@@ -2418,19 +2438,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             _Suggestions(contacts: matches, onPick: _use, addressOf: (x) => _bestAddress(x, st), pairingOf: (x) => contactPairingOnly(ref, x)),
           ],
           ..._underTo(st, picked),
-          if (_codeError != null && looksLikeEpic1Link(_to.text) && !epic1AddressOnly(_to.text)) ...[
-            SizedBox(height: Sp.x2),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: EButton.ghost(
-                key: const ValueKey('e1-classic-settings'),
-                label: l.deskRecvSettings,
-                icon: EIcons.settings,
-                size: EBtnSize.inline,
-                onPressed: () => jumpToEpic1Switch(ref),
-              ),
-            ),
-          ],
           // A payment request's banner: it keeps the last code's words while it closes.
           ExpandFade(
             open: code != null && code.problems.isNotEmpty && _codeBanner,
@@ -2595,6 +2602,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     add(_RouteLine(
       key: ValueKey('send-route-${r.kind.name}'),
       to: r,
+      epicmail: relayListedAsEpicmail(st.epicboxes, _relayOf(st, r)),
       tag: sendRouteTag(l, r, phone: false, overTor: hold == null && sendOverTor(r, mode: mode, torOn: _torOn(st))),
       torStarts: hold == null && _torStarts(st),
       change: others.length < 2
@@ -2746,7 +2754,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final gate = _gate(st);
     // The line under Review, and whether it names a block: then Review is off until it clears.
     final (hint, blocker) = switch (null) {
-      _ when res is SendDone => (_queuedFor == null ? l.deskSendHintSent : l.deskSendHintQueued, true),
+      _ when res is SendDone => (l.deskSendHintQueued, true),
       // The address in To is held by the mode or Tor: the notice's sentence, once more here.
       _ when _hold(st) != null => (sendHoldText(l, _hold(st)!), true),
       // The network mode first, as the banner: Offline does not poll a node that is not local,
@@ -2785,8 +2793,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _ => r.contacted,
       }),
     };
+    final epicmail = !_file && relayListedAsEpicmail(st.epicboxes, _relayOf(st, _viaPairing ? null : r));
     return SendSummaryPanel(
-      via: via,
+      via: epicmail ? l.relayNameEpicmail : via,
+      viaIcon: epicmail ? EIcons.epicbox : null,
       viaSub: viaSub,
       to: _viaPairing ? ref.watch(deskPairingNameProvider(_pairingId!)) : _contactOf(st.contacts)?.name,
       amount: n,
@@ -2829,7 +2839,9 @@ class SendSummaryPanel extends StatelessWidget {
     required this.onReview,
     required this.reviewLabel,
     this.reviewTip,
+    this.titleTrailing,
     this.via,
+    this.viaIcon,
     this.viaSub,
     this.to,
     this.summary,
@@ -2843,18 +2855,23 @@ class SendSummaryPanel extends StatelessWidget {
     this.reviewId = TrustIds.sendReview,
   });
 
-  /// The Review button's key and test id (epic1 mode's Send names its own).
+  /// The Review button's key and test id (the epic1 Send names its own).
   final Key? reviewKey;
   final String reviewId;
 
-  /// The method this send goes by, and under it where it goes; null hides the row.
+  /// At the end of the title's band (the epic1 logo for a payment link).
+  final Widget? titleTrailing;
+
+  /// The method this send goes by, its glyph before the name, and under it where it goes;
+  /// null hides the row.
   final String? via;
+  final IconData? viaIcon;
   final String? viaSub;
 
   /// Whom it goes to, when a contact or a pairing names it: under the amount.
   final String? to;
 
-  /// Balance after, the lock rows and the split line; epic1 mode's Send leaves them out.
+  /// Balance after, the lock rows and the split line; the epic1 Send leaves them out.
   final bool lockRows;
 
   /// The Review button sits in the panel; false when the narrow page pins it to the bottom.
@@ -2887,7 +2904,7 @@ class SendSummaryPanel extends StatelessWidget {
   final bool reviewing;
   final VoidCallback? onReview;
 
-  /// "Review", or "Send" in epic1 mode; never what holds it.
+  /// "Review", or "Send" for an epic1 link; never what holds it.
   final String reviewLabel;
 
   /// The short reason the button is off ("Waiting for Tor"), on hover; the line under it says it.
@@ -2909,6 +2926,7 @@ class SendSummaryPanel extends StatelessWidget {
       foregroundPainter: CornerTicksPainter(c.tick, length: 14.u, width: 1.5),
       child: EPanel(
         title: l.deskSendSummary,
+        titleTrailing: titleTrailing,
         padding: EdgeInsets.all(Sp.panel),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2941,7 +2959,13 @@ class SendSummaryPanel extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(via!, style: ts.body, textAlign: TextAlign.end),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (viaIcon != null) ...[Icon(viaIcon, size: Ctl.iconSm, color: c.dim), SizedBox(width: Sp.x1)],
+                              Flexible(child: Text(via!, style: ts.body, textAlign: TextAlign.end)),
+                            ],
+                          ),
                           if (viaSub != null && viaSub!.isNotEmpty)
                             Text(viaSub!, style: ts.mono(size: Fs.xs, color: c.dim), textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
@@ -2998,11 +3022,14 @@ class _MethodGlyph extends StatelessWidget {
 /// Over Tor), the host exactly as it will be contacted (the host in bold), "Tor starts when you
 /// send." for an onion while the Tor switch is off, and [change] for a contact's other addresses.
 class _RouteLine extends StatelessWidget {
-  const _RouteLine({super.key, required this.to, this.tag, this.torStarts = false, this.change});
+  const _RouteLine({super.key, required this.to, this.tag, this.torStarts = false, this.change, this.epicmail = false});
 
   final RecipientInput to;
   final String? tag;
   final bool torStarts;
+
+  /// The relay in the address is one the status site marks as Epicmail: the line says so.
+  final bool epicmail;
   final Widget? change;
 
   /// Where the line's text starts: the lines under it line up with it.
@@ -3019,7 +3046,7 @@ class _RouteLine extends StatelessWidget {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    final name = sendMethodName(l, to);
+    final name = epicmail && to.kind == RecipientInputKind.epicbox ? l.relayNameEpicmail : sendMethodName(l, to);
     final mono = ts.mono(size: Fs.xs, color: c.dim);
     final bold = mono.copyWith(color: c.text, fontWeight: FontWeight.w600);
     final where = switch (to.urlKind ?? to.kind) {
@@ -3381,9 +3408,12 @@ class _Suggestions extends StatelessWidget {
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck});
+  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck, this.epicmail = false});
 
   final _Draft draft;
+
+  /// An Epicbox send through a relay the status site marks as Epicmail: Via says Epicmail.
+  final bool epicmail;
   final Future<SendResult> Function(_Draft draft) onConfirm;
   final bool startBusy;
 
@@ -3603,7 +3633,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 key: const ValueKey('send-review-via'),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(route != null && route.isAddress ? sendMethodName(l, route) : via, style: ts.body),
+                  Text(
+                    d.method == TxMethod.epicbox && widget.epicmail ? l.relayNameEpicmail : (route != null && route.isAddress ? sendMethodName(l, route) : via),
+                    style: ts.body,
+                  ),
                   if (d.method != TxMethod.file) Text(d.method == TxMethod.epicbox ? l.sendFactOffline : l.sendFactOnline, style: ts.small),
                 ],
               ),

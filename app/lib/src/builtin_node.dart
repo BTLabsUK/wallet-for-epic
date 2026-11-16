@@ -319,6 +319,12 @@ class NodePorts {
   final int stratum;
 }
 
+/// `peer_min_preferred_outbound_count` of the generated toml. The node (default 4) holds block
+/// sync in `awaiting_peers` while it has fewer outbound peers than this, and mainnet has only
+/// about three healthy peers, so the default stalls sync. 2 keeps a second peer to cross-check
+/// the first and still lets sync run when one of three drops.
+const int nodeMinOutboundPeers = 2;
+
 /// The node's `epic-server.toml`, ported from the Electron GUI's resources/epic-server.toml
 /// (comments dropped). `{{NAME}}` is replaced by [BuiltInNode.renderToml]; strings are quoted
 /// there. `{{P2P_EXTRA}}` holds the [NodeTomlOptions] p2p lines, and is empty without them. Disables the TUI, binds the API to loopback and keeps the log in the node folder.
@@ -340,7 +346,8 @@ run_test_miner = false
 host = "0.0.0.0"
 port = {{P2P_PORT}}
 seeding_type = {{SEEDING}}
-capabilities = "HEADER_HIST | TXHASHSET_HIST | PEER_LIST | TX_KERNEL_HASH | HEADER_FASTSYNC"{{P2P_EXTRA}}
+capabilities = "HEADER_HIST | TXHASHSET_HIST | PEER_LIST | TX_KERNEL_HASH | HEADER_FASTSYNC"
+peer_min_preferred_outbound_count = $nodeMinOutboundPeers{{P2P_EXTRA}}
 
 [server.pool_config]
 accept_fee_base = 100000
@@ -546,6 +553,8 @@ class BuiltInNode {
   String? _userDbRoot;
   DateTime? _startedAt;
   String? _version;
+  int _spawns = 0;
+  NodeProcess? _lastProcess;
   Future<void>? _restarting;
   int _stopCalls = 0;
   bool _disposed = false;
@@ -565,6 +574,14 @@ class BuiltInNode {
   /// When the running process was spawned (a watchdog restart or [restart] spawns a new one);
   /// null while none runs.
   DateTime? get startedAt => _process == null ? null : _startedAt;
+
+  /// How many times this object spawned the node process (the first start, a watchdog restart,
+  /// [restart]); for the support report.
+  int get spawns => _spawns;
+
+  /// The last lines the newest process wrote to stdout and stderr, also after it exited (the
+  /// node keeps no stdout log of its own).
+  List<String> get outputTail => List.of(_lastProcess?.tail ?? const <String>[]);
 
   /// True after [dispose]: the state stream is closed.
   bool get isDisposed => _disposed;
@@ -919,6 +936,8 @@ class BuiltInNode {
     _badSince = null;
     final now = _clock();
     _startedAt = now;
+    _spawns++;
+    _lastProcess = process;
     _version = null;
     _lastAnswer = now;
     _lastDiskCheck = now;
@@ -1535,7 +1554,7 @@ class _IoNodeProcess implements NodeProcess {
         .transform(const LineSplitter())
         .listen((line) {
           tail.add(line);
-          if (tail.length > 20) tail.removeAt(0);
+          if (tail.length > 100) tail.removeAt(0);
         }, onError: (_) {});
     collect(_process.stdout);
     collect(_process.stderr);

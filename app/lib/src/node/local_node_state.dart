@@ -285,3 +285,74 @@ LocalNodeState deriveLocalNodeState(
     at: now,
   );
 }
+
+/// Why the node is in its phase, in a few fixed words for the log: a new reason is a new
+/// word, never a new count.
+String localNodeReason(LocalNodeState s) => switch (s.phase) {
+  LocalNodePhase.stopped => s.stopping ? 'stopping' : 'stopped',
+  LocalNodePhase.starting => 'starting',
+  LocalNodePhase.error => s.stalled ? 'stalled' : 'failed ${s.failure?.name ?? 'unknown'}',
+  LocalNodePhase.synced => 'synced',
+  LocalNodePhase.syncing => _whySyncing(s),
+};
+
+String _whySyncing(LocalNodeState s) {
+  final stage = s.progress?.stage;
+  if (s.readyForTxs != true && stage != null && stage != SyncStage.synced) return 'node ${stage.name}';
+  if (s.readyForTxs == false) return 'node not ready';
+  if ((s.height ?? 0) <= 0) return 'no height';
+  if (s.peers == 0) return 'no peers';
+  final behind = s.blocksBehind;
+  if (behind != null && behind > syncedWithinBlocks) return 'behind the network';
+  return 'node ${stage?.name ?? 'status unknown'}';
+}
+
+/// One log line for a phase or reason change: the phase, the reason, and the heights it was
+/// judged on.
+String localNodeLogLine(LocalNodeState s) =>
+    'local node ${s.phase.name} (${localNodeReason(s)}): height ${s.height ?? '?'}, '
+    'network ${s.networkHeight ?? '?'}, behind ${s.blocksBehind ?? '?'}, peers ${s.peers ?? '?'}, '
+    'ready ${s.readyForTxs ?? '?'}';
+
+/// A syncing node that has not moved for this long reads "not syncing".
+const Duration notSyncingAfter = Duration(minutes: 15);
+
+/// Watches a syncing local node for progress: its height, or any stage's own count (headers,
+/// chain state bytes, kernels, range proofs), going past the best seen. A node that flips
+/// between waiting for peers and a stage without getting further is not progressing. [update]
+/// answers whether [after] has gone by since the last progress, by the states' own clocks.
+class SyncWatch {
+  SyncWatch({this.after = notSyncingAfter});
+
+  final Duration after;
+  int _height = -1;
+  final Map<SyncStage, int> _done = {};
+  DateTime? _since;
+
+  bool update(LocalNodeState s) {
+    if (s.phase != LocalNodePhase.syncing) {
+      _height = -1;
+      _done.clear();
+      _since = null;
+      return false;
+    }
+    var moved = _since == null;
+    final h = s.height ?? 0;
+    if (h > _height) {
+      _height = h;
+      moved = true;
+    }
+    final p = s.progress;
+    final d = p?.done;
+    if (p != null && d != null && d > (_done[p.stage] ?? -1)) {
+      _done[p.stage] = d;
+      moved = true;
+    }
+    // A stage with no count to watch (the chain state checked as a whole) is given its time.
+    if (p != null && _unmeasured.contains(p.stage)) moved = true;
+    if (moved) _since = s.at;
+    return s.at.difference(_since!) >= after;
+  }
+}
+
+const _unmeasured = {SyncStage.chainStateProcessing, SyncStage.compacting, SyncStage.shuttingDown};

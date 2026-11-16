@@ -261,4 +261,92 @@ void main() {
     expect(derive(s), derive(s));
     expect(derive(s).hashCode, derive(s).hashCode);
   });
+
+  group('log reason', () {
+    const running = NodeStatusKind.running;
+    for (final (name, s, dirTip, reason) in <(String, BuiltInNodeState, int?, String)>[
+      (
+        'header sync',
+        BuiltInNodeState(NodeStatusKind.syncing, height: 10, highest: 500, phase: 'header_sync', status: status('header_sync', 10, highest: 500)),
+        null,
+        'node headers',
+      ),
+      (
+        'body sync',
+        BuiltInNodeState(NodeStatusKind.syncing, height: 10, highest: 500, phase: 'body_sync', status: status('body_sync', 10, highest: 500)),
+        null,
+        'node blocks',
+      ),
+      ('running but behind the network', const BuiltInNodeState(running, height: 500, readyForTxs: true, phase: 'no_sync'), 600, 'behind the network'),
+      ('running, not ready', const BuiltInNodeState(running, height: 500, readyForTxs: false, phase: 'no_sync'), null, 'node not ready'),
+      ('synced', const BuiltInNodeState(running, height: 500, readyForTxs: true, phase: 'no_sync'), 505, 'synced'),
+      ('stopped', const BuiltInNodeState.off(), null, 'stopped'),
+    ]) {
+      test(name, () => expect(localNodeReason(derive(s, directoryTip: dirTip)), reason));
+    }
+
+    test('the line holds the phase, the reason and the heights', () {
+      final line = localNodeLogLine(
+        derive(const BuiltInNodeState(running, height: 500, readyForTxs: true, phase: 'no_sync'), directoryTip: 600),
+      );
+      expect(line, contains('local node syncing (behind the network)'));
+      expect(line, contains('height 500'));
+      expect(line, contains('network 600'));
+      expect(line, contains('behind 100'));
+    });
+  });
+
+  group('not syncing watch', () {
+    final t0 = DateTime(2026, 11, 16, 9);
+    LocalNodeState at(int min, {LocalNodePhase phase = LocalNodePhase.syncing, int height = 100, SyncStage stage = SyncStage.blocks, int? done}) => LocalNodeState(
+      phase: phase,
+      dataFolder: '/n',
+      chainDataPath: '/n/chain_data',
+      at: t0.add(Duration(minutes: min)),
+      height: height,
+      progress: SyncProgress(stage, done: done ?? height),
+    );
+
+    test('15 min without progress: not syncing; a new height moves it again', () {
+      final w = SyncWatch();
+      expect(w.update(at(0)), isFalse);
+      expect(w.update(at(14)), isFalse);
+      expect(w.update(at(15)), isTrue);
+      expect(w.update(at(16, height: 101)), isFalse);
+      expect(w.update(at(30)), isFalse);
+      expect(w.update(at(31)), isTrue);
+    });
+
+    test('header progress counts while the height stands', () {
+      final w = SyncWatch();
+      w.update(at(0, stage: SyncStage.headers, done: 500));
+      expect(w.update(at(14, stage: SyncStage.headers, done: 900)), isFalse);
+      expect(w.update(at(28, stage: SyncStage.headers, done: 900)), isFalse);
+      expect(w.update(at(29, stage: SyncStage.headers, done: 900)), isTrue);
+    });
+
+    test('flipping between stages without new blocks stays not syncing', () {
+      final w = SyncWatch();
+      w.update(at(0, done: 100));
+      w.update(at(5, stage: SyncStage.headers, done: 3800000));
+      expect(w.update(at(15, done: 100)), isFalse, reason: 'headers moved at 5');
+      expect(w.update(at(20, stage: SyncStage.headers, done: 3800000)), isTrue);
+    });
+
+    test('a stage with no measure never counts as stuck', () {
+      final w = SyncWatch();
+      w.update(at(0));
+      expect(w.update(at(40, stage: SyncStage.chainStateProcessing)), isFalse);
+    });
+
+    test('leaving syncing resets the watch', () {
+      final w = SyncWatch();
+      w.update(at(0));
+      expect(w.update(at(20)), isTrue);
+      expect(w.update(at(21, phase: LocalNodePhase.synced)), isFalse);
+      expect(w.update(at(22)), isFalse);
+      expect(w.update(at(36)), isFalse);
+      expect(w.update(at(37)), isTrue);
+    });
+  });
 }

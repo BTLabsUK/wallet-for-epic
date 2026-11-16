@@ -274,6 +274,19 @@ class OutputPrefs {
 const Object _keepName = Object();
 
 @immutable
+/// A payment the Epicbox listener just accepted (a sender's slate arrived), for the in-app
+/// notice and the system notification. The row itself comes with the next list read.
+@immutable
+class IncomingPayment {
+  const IncomingPayment({this.txId, this.slateId, this.amount});
+
+  final int? txId;
+  final String? slateId;
+
+  /// In the smallest unit, as [Tx.amount]; null when the core did not say.
+  final int? amount;
+}
+
 class Tx {
   const Tx({
     required this.id,
@@ -434,7 +447,7 @@ class Tx {
   final Epic1Via? epic1Via;
 
   /// Sealed so that only the two wallets in it could read its slates (the core's
-  /// `TxEntry.sealed`): the "Sealed with epic1" mark in epic1 mode.
+  /// `TxEntry.sealed`): the "Sealed with epic1" mark.
   final bool sealed;
 
   /// Sent or received as a slate file: [TxMethod.file] and no epic1 exchange.
@@ -736,7 +749,7 @@ class Contact {
   /// `<56 characters>.onion`.
   final String? tor;
 
-  /// An epic1 link, `epic:epic1…?epicbox=…`, paid in epic1 mode only.
+  /// An epic1 link, `epic:epic1…?epicbox=…`, paid while epic1 is on.
   final String? epic1;
 
   /// The address classic Send uses when nothing else says: Epicbox, else Tor, else HTTP.
@@ -758,7 +771,7 @@ class Contact {
       if (addressOf(k) != null) k,
   ];
 
-  /// [kinds] without the epic1 link: the addresses a method pays (Send outside epic1 mode).
+  /// [kinds] without the epic1 link: the addresses the classic Send form pays.
   List<RecipientKind> get methodKinds => [
     for (final k in kinds)
       if (k != RecipientKind.epic1) k,
@@ -836,7 +849,7 @@ class NodeServer {
 /// One Epicbox relay.
 @immutable
 class EpicboxServer {
-  const EpicboxServer({required this.domain, this.port = 443, this.operator, this.health = ServiceHealth.ok, this.latencyMs, this.icon, this.listedAs});
+  const EpicboxServer({required this.domain, this.port = 443, this.operator, this.health = ServiceHealth.ok, this.latencyMs, this.icon, this.listedAs, this.epicmail = false});
 
   final String domain;
   final int port;
@@ -850,6 +863,9 @@ class EpicboxServer {
   /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
 
+  /// The status site marks it as a relay that runs Epicmail.
+  final bool epicmail;
+
   @override
   bool operator ==(Object other) =>
       other is EpicboxServer &&
@@ -859,10 +875,11 @@ class EpicboxServer {
       health == other.health &&
       latencyMs == other.latencyMs &&
       icon == other.icon &&
-      listedAs == other.listedAs;
+      listedAs == other.listedAs &&
+      epicmail == other.epicmail;
 
   @override
-  int get hashCode => Object.hash(domain, port, operator, health, latencyMs, icon, listedAs);
+  int get hashCode => Object.hash(domain, port, operator, health, latencyMs, icon, listedAs, epicmail);
 }
 
 /// What the status rows and the Overview's status card show.
@@ -1361,6 +1378,7 @@ class DeskSettings {
     this.language,
     this.helpLanguage,
     this.hideAmounts = false,
+    this.systemNotices = true,
     this.directHttp = false,
     this.tor = false,
     this.publicMode = false,
@@ -1403,6 +1421,9 @@ class DeskSettings {
   /// interface ([language]). Chosen with the switch at the top of Help.
   final String? helpLanguage;
   final bool hideAmounts;
+
+  /// An arriving payment also shows as the system's own notification while the window is not in front.
+  final bool systemNotices;
 
   /// The HTTP listener switch: on, it runs while receiving is on. Not saved: at unlock it is
   /// what Start with the wallet says.
@@ -1467,6 +1488,7 @@ class DeskSettings {
     String? Function()? language,
     String? Function()? helpLanguage,
     bool? hideAmounts,
+    bool? systemNotices,
     bool? directHttp,
     bool? tor,
     bool? publicMode,
@@ -1491,6 +1513,7 @@ class DeskSettings {
     language: language != null ? language() : this.language,
     helpLanguage: helpLanguage != null ? helpLanguage() : this.helpLanguage,
     hideAmounts: hideAmounts ?? this.hideAmounts,
+    systemNotices: systemNotices ?? this.systemNotices,
     directHttp: directHttp ?? this.directHttp,
     tor: tor ?? this.tor,
     publicMode: publicMode ?? this.publicMode,

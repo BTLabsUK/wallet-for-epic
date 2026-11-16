@@ -25,7 +25,7 @@ import '../../name_service/receipts.dart' show LinkPaymentRecords, MemoryLinkPay
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../network.dart' show EpicboxRelay;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show epicboxKey, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, InvoiceEvent, QrSlateProgress, TxEntry, PairingCaps, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations, UnmatchedNotice;
+import '../../models.dart' show epicboxKey, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, InvoiceEvent, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations, UnmatchedNotice;
 import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../boosts.dart' show Boosts, MemoryBoosts;
@@ -441,7 +441,6 @@ class MockDeskWallet implements DeskWalletApi {
     notRemembered = false;
     if (ok) {
       _fails = 0;
-      epic1Fake.reopen();
       openedRemembered = false;
       notRemembered = remember && storeRefuses;
       remember && !storeRefuses ? _remembered.add(_selected) : _remembered.remove(_selected);
@@ -454,7 +453,6 @@ class MockDeskWallet implements DeskWalletApi {
     if (!_remembered.contains(_selected)) return false;
     await _wait(2);
     await _copyStore();
-    epic1Fake.reopen();
     openedRemembered = true;
     return true;
   }
@@ -1327,6 +1325,64 @@ class MockDeskWallet implements DeskWalletApi {
   int get sessionRevision => _sessionRevision;
   int _sessionRevision = 0;
 
+  final _incoming = StreamController<IncomingPayment>.broadcast();
+
+  @override
+  Stream<IncomingPayment> incomingPayments() => _incoming.stream;
+
+  /// The Demo panel's "A payment arrives": a payment from the first contact lands in the list
+  /// and the listener's event follows, as the core's does.
+  Future<void> simulateIncoming({double epic = 12.5}) async {
+    final tx = Tx(
+      id: _nextId++,
+      slateId: 'aa${_rng.nextInt(99999999).toString().padLeft(8, '0')}-1b2c-4d3e-8f4a-5b6c7d8e9f0a',
+      direction: TxDirection.received,
+      state: TxState.confirming,
+      method: TxMethod.epicbox,
+      amount: _epic(epic),
+      fee: 0,
+      created: DateTime.now(),
+      counterparty: _contacts[0].address,
+      contactName: _contacts[0].name,
+    );
+    _txs.insert(0, tx);
+    _changes.add(null);
+    _incoming.add(IncomingPayment(txId: tx.id, slateId: tx.slateId, amount: tx.amount));
+  }
+
+  /// The Demo panel's "Next step": the newest send still under way moves one step on, as the
+  /// recipient's answer, the network and its blocks move a real one. False with none under way.
+  bool advanceSend() {
+    final i = _txs.indexWhere((t) => !t.incoming && !t.coinbase && t.flow != TxFlow.invoice && (t.state == TxState.waitingRecipient || t.state == TxState.posted || t.state == TxState.confirming));
+    if (i < 0) return false;
+    final t = _txs[i];
+    final next = switch (t.state) {
+      TxState.waitingRecipient => TxState.posted,
+      TxState.posted => TxState.confirming,
+      _ => TxState.confirmed,
+    };
+    _txs[i] = Tx(
+      id: t.id,
+      slateId: t.slateId,
+      direction: t.direction,
+      state: next,
+      method: t.method,
+      amount: t.amount,
+      fee: t.fee,
+      created: t.created,
+      confirmations: switch (next) {
+        TxState.confirming => 1,
+        TxState.confirmed => _minConf,
+        _ => 0,
+      },
+      counterparty: t.counterparty,
+      contactName: t.contactName,
+      message: t.message,
+    );
+    _changes.add(null);
+    return true;
+  }
+
   /// The prototype shows its other side's moves on the page itself.
   @override
   Stream<InvoiceNotice> invoiceNotices() => const Stream.empty();
@@ -1457,8 +1513,8 @@ class MockDeskWallet implements DeskWalletApi {
     return spendBack ? CancelResult.spentBack : CancelResult.stoppedWaiting;
   }
 
-  /// The epic1 payments of the selected wallet: the switch's stored value applies at unlock.
-  final FakeEpic1 epic1Fake = FakeEpic1(on: _previewEpic1);
+  /// The epic1 payments of the selected wallet.
+  final FakeEpic1 epic1Fake = FakeEpic1();
 
   @override
   Epic1Wallet? get epic1 => epic1Fake;
@@ -1492,6 +1548,16 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   Future<void> forgetPeers({required Duration olderThan}) async => forgetPeersCalls.add(olderThan);
+
+  /// A code of a shop for the Demo panel: its sender confirms 2 s after the answer. With
+  /// [proof] the shop claims harbor-books.example, whose check takes [after] and ends as
+  /// [proof] says; without, it claims no domain.
+  String demoPairCode({FakeDomainProof? proof, Duration after = const Duration(seconds: 2)}) => pairing.inviteLinkFrom(
+    name: 'Harbor Books',
+    kind: PairingParty.shop,
+    domain: proof == null ? null : (domain: 'harbor-books.example', proof: proof, after: after),
+    confirmAfter: const Duration(seconds: 2),
+  );
 
   FakePairing _seedPairing(FakePairing p) {
     p.clock = () => proto.now;
@@ -1813,6 +1879,6 @@ class _MockDeviceHost implements DeviceHost {
   set heldOutputs(Set<String> commitments) {}
 }
 
-/// `?epic1` on the web prototype's URL: the wallet opens in epic1 mode and Anna's payment went
-/// sealed, for reviews of the epic1 screens. Tests and release builds never see it.
+/// `?epic1` on the web prototype's URL: Anna's payment went sealed, for reviews of the sealed
+/// mark. Tests and release builds never see it.
 bool get _previewEpic1 => kIsWeb && Uri.base.queryParameters.containsKey('epic1');

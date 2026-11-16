@@ -23,10 +23,11 @@ class NodeView {
     this.marker,
     this.eta,
     this.lines = const [],
+    this.standIn,
   });
 
   /// A node in [shown]: its one word and state (state_language.dart).
-  NodeView.of(AppLocalizations l, ShownState shown, {required this.host, this.marker, this.eta, this.lines = const []}) : word = shown.word(l), state = EState.of(shown);
+  NodeView.of(AppLocalizations l, ShownState shown, {required this.host, this.marker, this.eta, this.lines = const [], this.standIn}) : word = shown.word(l), state = EState.of(shown);
 
   /// Synced, Behind, Not answering, Checking, Starting, Syncing, Stalled, Failed, Stopped.
   final String word;
@@ -45,7 +46,33 @@ class NodeView {
   /// The tooltip's lines, only the known ones.
   final List<String> lines;
 
+  /// The public node standing in for the local node while it is starting or syncing.
+  final NodeStandIn? standIn;
+
   String get second => marker == null ? host : metaLine([host, marker]);
+}
+
+/// A public node the wallet reads through while the local node catches up ([percent], when
+/// known) or makes no progress ([notSyncing]).
+class NodeStandIn {
+  const NodeStandIn({required this.host, this.percent, this.notSyncing = false});
+
+  final String host;
+  final String? percent;
+  final bool notSyncing;
+
+  /// "Using node.example.org · your node is catching up".
+  String tip(AppLocalizations l) => notSyncing ? l.deskNodeTipNotSyncing(host) : l.deskNodeTipCatchingUp(host);
+
+  /// The status bar's "your node is catching up 29%" after "Using public node".
+  String detail(AppLocalizations l) => percent == null ? l.deskNodeCatchingUp : l.deskNodeCatchingUpPct(percent!);
+
+  /// The node popover's note.
+  String note(AppLocalizations l) => notSyncing
+      ? l.deskNodeNotSyncingNote(notSyncingAfter.inMinutes)
+      : percent == null
+      ? l.deskNodeCatchingUpNote
+      : l.deskNodeCatchingUpNotePct(percent!);
 }
 
 /// 2914414 → "2,914,414" (`2.914.414` in German), for text shown.
@@ -105,11 +132,19 @@ String ownAddress(String url) {
   return u.hasPort ? '$host:${u.port}' : host;
 }
 
+/// Whether [info] reads the node as behind the network (the amber "N behind").
+bool nodeReadsBehind(String url, NodeInfo? info, {bool mine = false}) {
+  if (info == null) return false;
+  final behind = info.blocksBehind;
+  final own = shownClass(url, info, mine: mine).own;
+  return (behind != null && behind > syncedWithinBlocks) || (own && info.head == NodeHead.behind);
+}
+
 /// A remote node from its [NodeInfo] (null: nothing known yet). [health] is the wallet's own
 /// view when the info has not come in. A node the wallet itself reaches ([health] ok: its tip
 /// check or a sync answered) is never "Not answering" because the info probe failed, as one
 /// over Tor can while the wallet syncs through it.
-NodeView remoteNodeView(AppLocalizations l, String url, NodeInfo? info, {ServiceHealth? health, DateTime? downSince, bool torOn = false, bool mine = false}) {
+NodeView remoteNodeView(AppLocalizations l, String url, NodeInfo? info, {ServiceHealth? health, DateTime? downSince, bool torOn = false, bool mine = false, bool behindSettled = true}) {
   // An own node: "Your node" in the status bar, "Your node · 192.168.1.24:<port>" in the tooltip.
   final own = shownClass(url, info, mine: mine).own;
   final full = own ? metaLine([l.deskOwnYourNode, ownAddress(url)]) : nodeHost(url);
@@ -118,6 +153,8 @@ NodeView remoteNodeView(AppLocalizations l, String url, NodeInfo? info, {Service
   if (probeFailed && health == ServiceHealth.ok) return NodeView.of(l, ShownState.synced, host: host, lines: [full]);
   // A blip (the wallet reads the node as checking) is not "Not answering" yet.
   if (probeFailed && health == ServiceHealth.checking) return NodeView.of(l, ShownState.checking, host: host, lines: [full]);
+  // A slow answer is an answer: the probe failing beside it does not make the node silent.
+  if (probeFailed && health == ServiceHealth.slow) return NodeView.of(l, ShownState.slow, host: host, lines: [full]);
   final down = health == ServiceHealth.down || probeFailed;
   if (down) {
     return NodeView.of(l, ShownState.notAnswering,
@@ -146,9 +183,11 @@ NodeView remoteNodeView(AppLocalizations l, String url, NodeInfo? info, {Service
   final second = metaLine([
     if (latency != null) info.latencyOverTor ? l.deskNodeLatencyOverTor(digits(l, latency)) : l.deskNodeLatency(digits(l, latency)),
     if (info.version != null) 'v${info.version}',
-    if (old && info.releasedVersion != null) l.deskNodeNewerOut(info.releasedVersion!),
+    if (old && own && info.releasedVersion != null) l.deskNodeNewerOut(info.releasedVersion!),
   ]);
-  if ((behind != null && behind > syncedWithinBlocks) || (own && info.head == NodeHead.behind)) {
+  if (nodeReadsBehind(url, info, mine: mine)) {
+    // Behind for a moment is a node catching up: amber only once it has lasted.
+    if (!behindSettled) return NodeView.of(l, ShownState.checking, host: host, lines: [full]);
     return NodeView.of(l, ShownState.behind,
       host: host,
       marker: behind == null ? null : l.deskNodeMarkerBehind(digits(l, behind)),
@@ -186,7 +225,8 @@ bool isLocalNodeUrl(String url) {
 /// The local node (§16). [fallbackUrl] is the public node the wallet actually reads through
 /// meanwhile (the wallet's own node URL when it is not the local one): the second line then
 /// names that node, whatever the local node's phase, and the tooltip says which is which.
-NodeView localNodeView(AppLocalizations l, LocalNodeState? s, {String? fallbackUrl}) {
+/// [notSyncing]: the node has made no progress for [notSyncingAfter] (`deskNodeNotSyncingProvider`).
+NodeView localNodeView(AppLocalizations l, LocalNodeState? s, {String? fallbackUrl, bool notSyncing = false}) {
   final name = l.deskNodeLocal;
   final fallback = fallbackUrl == null || isLocalNodeUrl(fallbackUrl) ? null : nodeHost(fallbackUrl);
   final host = fallback != null ? serviceHost('Node', fallback) : name; // l10n-ok: serviceHost's row key
@@ -197,11 +237,29 @@ NodeView localNodeView(AppLocalizations l, LocalNodeState? s, {String? fallbackU
       return NodeView.of(l, ShownState.starting,
         host: host,
         marker: l.deskNodeMarkerStarting,
+        standIn: fallback == null ? null : NodeStandIn(host: fallback),
         lines: [name, l.deskNodeConnectingPeers, if (fallback != null) l.deskNodeUsingUntilSynced(fallback)],
       );
     case LocalNodePhase.syncing:
       final pct = p?.overall == null ? null : syncPercent(l, p!.overall!);
+      final standIn = fallback == null ? null : NodeStandIn(host: fallback, percent: pct, notSyncing: notSyncing);
+      if (notSyncing) {
+        // Amber, not red: the wallet works through the public node meanwhile.
+        return NodeView(
+          word: ShownState.stalled.word(l),
+          state: fallback == null ? EState.of(ShownState.stalled) : EState.warn,
+          host: host,
+          marker: l.deskNodeMarkerNotSyncing,
+          standIn: standIn,
+          lines: [
+            metaLine([name, if (s.height != null) digits(l, s.height!)]),
+            l.deskNodeNotSyncingNote(notSyncingAfter.inMinutes),
+            if (fallback != null) l.deskNodeUsingMeanwhile(fallback),
+          ],
+        );
+      }
       return NodeView.of(l, ShownState.syncing,
+        standIn: standIn,
         host: host,
         marker: pct,
         eta: syncEtaText(l, s.etaTotal),

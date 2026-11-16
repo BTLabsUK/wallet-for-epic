@@ -7,8 +7,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/history/wallet_history.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
+import 'package:epic_wallet/src/message_checks.dart';
+import 'package:epic_wallet/src/network_gate.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
@@ -56,6 +59,9 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   bool get isDisposed => false;
   @override
   bool nativeDirectInUse() => false;
+
+  @override
+  Future<List<lepic.Epic1AnswerView>> epic1Answers({required lepic.ContactRelayMode relayMode}) async => const [];
 
   @override
   void lock() {}
@@ -722,6 +728,52 @@ void main() {
         (await session.issuedInvoice(slateId: a.slateId))!.state,
         IssuedInvoiceState.waiting,
       );
+    });
+  });
+
+  group('message checks with Epicbox off', () {
+    Future<void> fail(CheckSource source) => expectLater(
+      session.checks.run<int>(source, () async => throw StateError('relay down'), asked: true, outcomeOf: (_) => const CheckOutcome()),
+      throwsStateError,
+    );
+
+    setUp(() => addTearDown(() {
+      NetGate.setEpicbox(true);
+      NetGate.set(NetworkMode.standard);
+    }));
+
+    test('the drain does not run and is no failed check', () async {
+      NetGate.setEpicbox(false);
+      expect(await session.drainPayments(), const PaymentsDrainReport());
+      expect(wallet.calls, isNot(contains('drainEpicbox')));
+      expect(session.checks.value.failed, isFalse);
+    });
+
+    test('the collect does not run and is no failed check', () async {
+      NetGate.setEpicbox(false);
+      expect(await session.pairing.collect(trigger: PairingCollectTrigger.pull), 0);
+      expect(session.checks.value, const MessageCheck());
+    });
+
+    for (final source in CheckSource.values) {
+      test('a failed ${source.name} from before is forgotten when the switch turns off', () async {
+        await fail(source);
+        expect(session.checks.value.failed, isTrue);
+        NetGate.setEpicbox(false);
+        expect(session.checks.value.failed, isFalse);
+      });
+
+      test('a failed ${source.name} from before is forgotten in Node only', () async {
+        await fail(source);
+        NetGate.set(NetworkMode.nodeOnly);
+        expect(session.checks.value.failed, isFalse);
+      });
+    }
+
+    test('with Epicbox on a failed check stays until the next good one', () async {
+      await fail(CheckSource.collect);
+      NetGate.set(NetworkMode.torOnly);
+      expect(session.checks.value.failed, isTrue);
     });
   });
 

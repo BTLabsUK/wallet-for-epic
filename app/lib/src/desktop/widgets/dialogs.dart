@@ -69,7 +69,17 @@ class EDialog extends StatelessWidget {
     this.dismissible = true,
     this.foot,
     this.keys = const [],
+    this.minBodyHeight,
+    this.minFootHeight,
   });
+
+  /// The body is at least this tall, so a flow of steps in one window keeps one size (the
+  /// pairing window): the steps share it, and the body still scrolls when the window is short.
+  final double? minBodyHeight;
+
+  /// The buttons' area is at least this tall (buttons on top, room below), so a step with one
+  /// row of buttons keeps the frame of a step whose footer stacks.
+  final double? minFootHeight;
 
   /// More [EKeyHint]s for the strip, after Esc (a list's ↑ ↓, what Enter takes).
   final List<Widget> keys;
@@ -187,14 +197,19 @@ class EDialog extends StatelessWidget {
                   if (body != null)
                     Flexible(
                       child: SingleChildScrollView(
-                        child: Padding(padding: EdgeInsets.fromLTRB(padX, m.bodyTop, padX, 0), child: body),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(padX, m.bodyTop, padX, 0),
+                          child: minBodyHeight == null ? body : ConstrainedBox(constraints: BoxConstraints(minHeight: minBodyHeight!), child: body),
+                        ),
                       ),
                     ),
                   if (foot != null) Padding(padding: EdgeInsets.fromLTRB(padX, Sp.x4, padX, 0), child: foot),
                   if (actions.isNotEmpty)
                     Padding(
                       padding: EdgeInsets.fromLTRB(padX, m.footTop, padX, 0),
-                      child: EModalButtons(actions: actions),
+                      child: minFootHeight == null
+                          ? EModalButtons(actions: actions)
+                          : ConstrainedBox(constraints: BoxConstraints(minHeight: minFootHeight!), child: EModalButtons(actions: actions)),
                     ),
                   if (strip)
                     EModalKeys(
@@ -386,7 +401,8 @@ class EDrawer extends StatelessWidget {
 /// fold under the title (a digest's kinds), a chevron unfolds them, each a way somewhere; such
 /// a toast stays while the pointer is over it or it is unfolded. A toast
 /// goes with the screen it was shown on; one that [stay]s shows again on the next, until it is
-/// closed or the window leaves the wallet (lock, welcome).
+/// closed or the window leaves the wallet (lock, welcome). A [persistent] toast waits for the
+/// user: it has a close button and no clock (an arriving payment); others queue behind it.
 void showEToast(
   BuildContext context,
   String title, {
@@ -395,6 +411,7 @@ void showEToast(
     ({String label, VoidCallback run})? action,
     List<({String label, VoidCallback run})> items = const [],
     bool stay = false,
+    bool persistent = false,
   }) {
     final c = context.dc;
     final toasts = deskToastsOf(context);
@@ -416,7 +433,10 @@ void showEToast(
               toasts.hide();
               action.run();
             },
-      trailing: trailing,
+      trailing: trailing ??
+          (persistent
+              ? EIconButton(icon: EIcons.close, label: context.l10n.commonClose, tabStop: false, onPressed: toasts.hide)
+              : null),
     );
     // A toast with items keeps its own clock: it stops while the pointer is over the toast or
     // the items are unfolded, so the host's own must not run out first.
@@ -437,14 +457,14 @@ void showEToast(
               )
             : head(),
       ),
-      folds ? const Duration(days: 1) : Duration(seconds: action == null ? 4 : 10),
+      folds || persistent ? const Duration(days: 1) : Duration(seconds: action == null ? 4 : 10),
     );
     _closeWithScreen(
       context,
       toasts,
       shown,
       showAgain: () => stay && !acted,
-      again: () => showEToast(context, title, text: text, tone: tone, action: action, items: items, stay: true),
+      again: () => showEToast(context, title, text: text, tone: tone, action: action, items: items, stay: true, persistent: persistent),
     );
   }
 

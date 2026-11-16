@@ -1046,9 +1046,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNoticeDelayed => '无法连接节点。付款等待中。';
 
   @override
-  String get homeNoticeRelayProblem => 'Epicbox 服务器报告了问题，正在重试。';
-
-  @override
   String get homeNoticePaymentFailed => '有一笔付款失败。';
 
   @override
@@ -11829,13 +11826,22 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noticeEventsMissed => '部分更新已错过。列表已重新读取。';
-
-  @override
   String get msgChecking => '正在检查消息';
 
   @override
-  String get msgCheckFailed => '上次消息检查失败';
+  String get msgCheckFailedPayments => '无法连接 Epicbox · 付款可能会延迟';
+
+  @override
+  String get msgCheckFailedContacts => '无法连接联系人的信箱 · 消息可能会延迟';
+
+  @override
+  String get msgCheckFailedWhatPayments => 'Epicbox 上的收款地址';
+
+  @override
+  String get msgCheckFailedWhatContacts => '联系人的信箱';
+
+  @override
+  String get msgCheckGroupFailed => '无法连接';
 
   @override
   String get msgCheckedJustNow => '刚刚检查过';
@@ -11942,26 +11948,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get msgCheckItemMore => '还有更多消息等待下次检查';
 
   @override
-  String msgCheckItemRefused(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 条消息已被拒收',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String msgCheckItemPairingFailed(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 次配对未完成',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String msgCheckItemUnreadable(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11970,12 +11956,6 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get msgCheckWhyRefusedNothing => '不属于这个钱包、太大或已损坏。无需操作。';
-
-  @override
-  String get msgCheckWhyPairingFailed => '超时了，或未被接受。你可以重新配对。';
 
   @override
   String get msgCheckWhyUnreadableOpen => '保留在此设备上。打开后可重试或移除。';
@@ -12766,11 +12746,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String noticeKeyCheckRefused(String name) {
-    return '$name 已用新密钥配对。无法核对旧密钥：每天只能核对一次，今天已核对过。';
-  }
-
-  @override
   String noticeRelayDown(String name) {
     return '$name 的 Epicbox 服务器没有响应。';
   }
@@ -12905,11 +12880,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reqFileTitle => '账单';
-
-  @override
-  String noticeOutboxStuck(String name) {
-    return '暂时无法联系 $name。正在重试。';
-  }
 
   @override
   String noticeTooMany(String name) {
@@ -13498,11 +13468,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskOnbSameNewPassword => '设置新密码';
-
-  @override
-  String deskSetupMarkNotCleared(String reason) {
-    return '无法将设置标记为已完成：$reason。下次启动时可能会再次显示；“跳过设置”可直接离开。';
-  }
 
   @override
   String get deskOvRestoredImportTitle => '钱包已恢复';
@@ -14933,9 +14898,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskKitReachTorOff => '此检查需要关闭 Tor。';
-
-  @override
   String get deskSetBackupServersTitle => '使用此文件中的服务器？';
 
   @override
@@ -15580,12 +15542,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get payOnItsWay => '已发出';
-
-  @override
-  String get payCloseNote => '可以关闭此页。完成前会显示在“活动”中。';
-
-  @override
   String payArrivalFrom(String amount, String name) {
     return '$amount 来自 $name';
   }
@@ -15694,21 +15650,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSendNothingLeaves => '按下“发送”之前不会发出任何内容。发出后无法撤回。';
-
-  @override
-  String deskSendLiveTo(String name) {
-    return '正在发往 $name';
-  }
-
-  @override
-  String deskSendLiveAmountTo(String amount, String name) {
-    return '$amount EPIC 给 $name';
-  }
-
-  @override
-  String deskSendLiveAmount(String amount) {
-    return '$amount EPIC';
-  }
 
   @override
   String deskPayConfirmingComma(int count, int target) {
@@ -17574,11 +17515,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkChangedConfirmTitle => '付款前请核对';
 
   @override
-  String nsWaitingFor(String label) {
-    return '正在等待 $label…';
-  }
-
-  @override
   String get nsCodeTitle => '核对代码';
 
   @override
@@ -17963,24 +17899,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1ErrWalletTooNew => '由更新版本的应用创建。请更新后打开此钱包。';
 
   @override
-  String get deskE1ModeClassicAddress => '经典地址。关闭 epic1 付款后才能支付。';
-
-  @override
-  String get deskE1ModeClassicCode => '经典码。关闭 epic1 付款后才能使用。';
-
-  @override
-  String get deskE1ModeClassicFile => '经典文件。关闭 epic1 付款后才能打开。';
-
-  @override
-  String get deskE1ModeEpic1Link => 'epic1 链接。开启 epic1 付款后才能支付。';
-
-  @override
-  String get deskE1ModeEpic1File => 'epic1 文件。开启 epic1 付款后才能打开。';
-
-  @override
-  String get deskE1ClassicOnly => '仅经典';
-
-  @override
   String get deskE1PaymentStopped => '付款已停止。未发送任何内容。';
 
   @override
@@ -18116,34 +18034,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskIpPostFailed => '回应未送达。请重试。';
 
   @override
-  String get deskE1PhExperimental => '实验性';
-
-  @override
-  String get deskE1PhSwitch => 'epic1 付款';
-
-  @override
-  String get deskE1PhConfirmTitle => '使用 epic1 付款？';
-
-  @override
-  String get deskE1PhConfirmBody =>
-      '之后付款只发往支持 epic1 的钱包。经典付款仍会到达。关闭后可向其他任何 Epic 钱包付款。';
-
-  @override
-  String get deskE1PhTurnOn => '开启';
-
-  @override
-  String get deskE1PhAppliesNext => '下次解锁时生效';
-
-  @override
-  String get deskE1PhLockNow => '立即锁定';
-
-  @override
-  String get deskE1PhSection => 'epic1';
-
-  @override
-  String get deskE1PhReceiving => '收款';
-
-  @override
   String get deskE1PhPrinted => '打印的链接';
 
   @override
@@ -18202,9 +18092,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1PhAnyAmount => '任意金额';
 
   @override
-  String get deskE1PhInPerson => '面对面';
-
-  @override
   String get deskE1PhSettings => '设置';
 
   @override
@@ -18216,13 +18103,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskE1PhField => 'epic1 链接或联系人';
-
-  @override
   String get deskE1PhPayInPerson => '面对面付款';
-
-  @override
-  String get deskE1PhContacts => '联系人';
 
   @override
   String get deskE1PhUnknownTitle => '通过此服务器发送？';
@@ -18274,36 +18155,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1PhDone => '完成';
 
   @override
-  String get deskE1PhClassicOnlyTip => '关闭 epic1 付款以向此联系人付款';
-
-  @override
-  String get deskE1SetGroup => 'epic1';
-
-  @override
-  String get deskE1SetSwitch => 'epic1 付款';
+  String get deskE1SetSwitch => 'epic1';
 
   @override
   String get deskE1SetInfo =>
-      '付款只通过 epic1：epic1 链接、面对面付款码和支持 epic1 的联系人。经典付款仍会到达。关闭后可向其他 Epic 钱包付款。按钱包设置。实验性：仍可能变化。';
+      '通过 epic1 链接、面对面付款码和 epic1 文件付款和收款。链接在“接收”的其他收款方式中。关闭后，这些都不会打开。所有钱包。';
 
   @override
-  String get deskE1SetSyn => 'epic1, 密封, 实验, 链接, 面对面, 码';
-
-  @override
-  String get deskE1TurnOnTitle => '使用 epic1 付款？';
-
-  @override
-  String get deskE1TurnOnBody =>
-      '之后付款只发往支持 epic1 的钱包。经典付款仍会到达。关闭后可向其他任何 Epic 钱包付款。';
-
-  @override
-  String get deskE1TurnOn => '开启';
-
-  @override
-  String get deskE1AppliesNext => '下次解锁时生效';
-
-  @override
-  String get deskE1LockNow => '立即锁定';
+  String get deskE1SetSyn => 'epic1, 密封, 链接, 面对面, 码';
 
   @override
   String get deskE1PrintedCodes => '打印的链接';
@@ -18425,16 +18284,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1CancelUnlock => '取消并解锁';
 
   @override
-  String get deskE1Sent => '已发送';
-
-  @override
   String get deskE1Cancelled => '付款已取消';
 
   @override
   String get deskE1Done => '完成';
-
-  @override
-  String get deskE1ClassicTip => '关闭 epic1 付款以向此联系人付款';
 
   @override
   String get deskE1PayInPerson => '当面付款';
@@ -18450,19 +18303,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskImpFrom => '来自';
-
-  @override
-  String get deskE1TourPhSendText =>
-      '粘贴 epic1 链接，或选择联系人。“面对面付款”用于身边的手机。发出前会先确认。';
-
-  @override
-  String get deskE1TourPhReceiveText => '你的 epic1 链接。分享它即可收款。“面对面收款”用于身边的手机。';
-
-  @override
-  String get deskE1TourSendText => '粘贴 epic1 链接，或选择联系人。“当面付款”用于身边的手机。发出前会先确认。';
-
-  @override
-  String get deskE1TourReceiveText => '这个钱包的 epic1 链接：分享它即可收款。“当面请求”用于身边的手机。';
 
   @override
   String get deskE1Sealed => '已用 epic1 密封';
@@ -18594,16 +18434,6 @@ class AppLocalizationsZh extends AppLocalizations {
       'other': '通过其他方式',
     });
     return '$_temp0';
-  }
-
-  @override
-  String deskSendLiveVia(String via) {
-    return '正在$via发送';
-  }
-
-  @override
-  String deskSendLiveAmountVia(String amount, String via) {
-    return '$amount EPIC（$via）';
   }
 
   @override
@@ -19831,9 +19661,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsConfirmationsLine => '付款需要经过多少个区块才算可花费';
 
   @override
-  String get phoneSettingsEpic1Line => '用 epic1 链接和当面码付款与收款。经典付款仍可到账。';
-
-  @override
   String get phoneHelpSecStart => '开始使用';
 
   @override
@@ -20235,9 +20062,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1ErrNotInPerson => '此钱包无法支付或核对此码。';
 
   @override
-  String get deskE1ModeEpic1Code => 'epic1 当面代码。开启 epic1 付款后才能支付。';
-
-  @override
   String get pairRefusesInvoices => '此联系人的钱包不支付账单。';
 
   @override
@@ -20271,4 +20095,179 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskConJoinDone => '通讯录已打开';
+
+  @override
+  String deskHomeSendTo(String amount, String name) {
+    return '向 $name 发送 $amount';
+  }
+
+  @override
+  String deskHomeSendAmount(String amount) {
+    return '发送 $amount';
+  }
+
+  @override
+  String get deskHomeSendOnly => '发送';
+
+  @override
+  String deskHomeRequestFrom(String amount, String name) {
+    return '向 $name 请求 $amount';
+  }
+
+  @override
+  String deskHomeRequestAmount(String amount) {
+    return '请求 $amount';
+  }
+
+  @override
+  String deskHomeRequestName(String name) {
+    return '向 $name 请求';
+  }
+
+  @override
+  String get deskHomeRequestOnly => '请求';
+
+  @override
+  String deskHomeMaxAmount(String amount) {
+    return '$amount（最大）';
+  }
+
+  @override
+  String get deskHomeMaxWord => '最大';
+
+  @override
+  String get deskHomeOpenCode => '在发送中打开此代码';
+
+  @override
+  String deskHomeNoMatch(String text) {
+    return '没有联系人或地址匹配 \'$text\'';
+  }
+
+  @override
+  String deskHomeOver(String spendable) {
+    return '超过可用金额（$spendable）';
+  }
+
+  @override
+  String deskHomeFee(String fee, String after) {
+    return '手续费 $fee · 之后余额 $after';
+  }
+
+  @override
+  String deskHomeMessage(String text) {
+    return '留言：$text';
+  }
+
+  @override
+  String get deskHomeRequestsOff => '请求已关闭。';
+
+  @override
+  String deskHomeNotPayer(String name) {
+    return '$name 没有可请求的已配对钱包。请求将不带付款人打开。';
+  }
+
+  @override
+  String get deskSysNoticeTitle => '已收到付款';
+
+  @override
+  String get deskSysNoticeOpen => '打开';
+
+  @override
+  String get deskSetSystemNotices => '系统通知';
+
+  @override
+  String get deskSetSynSystemNotices => '通知, 提醒, 横幅, 弹窗, 收到付款, 桌面通知';
+
+  @override
+  String get deskE1PhSetLine => '链接、面对面付款码和文件';
+
+  @override
+  String get deskE1PhOtherLine => 'epic1 链接、当面，或用文件';
+
+  @override
+  String get deskE1PaymentLink => '付款链接';
+
+  @override
+  String get deskE1LinkNote => '收款方的备注';
+
+  @override
+  String get deskE1AmountFixed => '由收款方设定';
+
+  @override
+  String get deskPaySentTitle => '付款已发送';
+
+  @override
+  String get deskPaySentBody => '完成之前，它会显示在首页和“活动”中。';
+
+  @override
+  String get deskPaySentWaiting => '等待收款方的钱包';
+
+  @override
+  String get deskPaySentPosted => '已广播到网络，等待打包进区块';
+
+  @override
+  String deskPairDomainChecking(String domain) {
+    return '正在检查 $domain…';
+  }
+
+  @override
+  String deskPairDomainVerifiedBody(String name, String domain) {
+    return '$domain 确认这是 $name 的钱包。无需比对词语。';
+  }
+
+  @override
+  String deskPairVerifiedByDomain(String domain) {
+    return '已通过 $domain 验证';
+  }
+
+  @override
+  String get deskBarPublicNode => '公共节点';
+
+  @override
+  String get deskNodeUsingPublic => '正在使用公共节点';
+
+  @override
+  String deskNodeTipCatchingUp(String host) {
+    return '正在使用 $host · 你的节点正在追赶';
+  }
+
+  @override
+  String deskNodeTipNotSyncing(String host) {
+    return '正在使用 $host · 你的节点没有在同步';
+  }
+
+  @override
+  String get deskNodeCatchingUp => '你的节点正在追赶';
+
+  @override
+  String deskNodeCatchingUpPct(String percent) {
+    return '你的节点正在追赶 $percent';
+  }
+
+  @override
+  String get deskNodeCatchingUpNote => '你的节点正在追赶。同步完成后，钱包会自动切回该节点。';
+
+  @override
+  String deskNodeCatchingUpNotePct(String percent) {
+    return '你的节点正在追赶 $percent。同步完成后，钱包会自动切回该节点。';
+  }
+
+  @override
+  String get deskNodeNotSyncing => '你的节点没有在同步';
+
+  @override
+  String deskNodeNotSyncingNote(int minutes) {
+    return '你的节点没有在同步：$minutes 分钟没有进展。重启通常能解决。';
+  }
+
+  @override
+  String deskSetLnodeNotSyncingText(int minutes) {
+    return '$minutes 分钟没有进展。重启通常能解决。';
+  }
+
+  @override
+  String get deskNodeRestart => '重启节点';
+
+  @override
+  String get deskNodeMarkerNotSyncing => '未同步';
 }

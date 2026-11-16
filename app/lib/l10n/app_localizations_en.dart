@@ -1099,10 +1099,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNoticeDelayed => 'Cannot reach the node. The payment waits.';
 
   @override
-  String get homeNoticeRelayProblem =>
-      'The Epicbox server reported a problem. Retrying.';
-
-  @override
   String get homeNoticePaymentFailed => 'A payment failed.';
 
   @override
@@ -12543,14 +12539,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noticeEventsMissed =>
-      'Some updates were missed. The lists were read again.';
-
-  @override
   String get msgChecking => 'Checking messages';
 
   @override
-  String get msgCheckFailed => 'The last message check failed';
+  String get msgCheckFailedPayments =>
+      'Can\'t reach Epicbox · payments may wait';
+
+  @override
+  String get msgCheckFailedContacts =>
+      'Can\'t reach contacts\' mailboxes · messages may wait';
+
+  @override
+  String get msgCheckFailedWhatPayments => 'Payments address on Epicbox';
+
+  @override
+  String get msgCheckFailedWhatContacts => 'Contacts\' mailboxes';
+
+  @override
+  String get msgCheckGroupFailed => 'Not reached';
 
   @override
   String get msgCheckedJustNow => 'Checked just now';
@@ -12665,28 +12671,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgCheckItemMore => 'More messages wait for the next check';
 
   @override
-  String msgCheckItemRefused(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count messages turned away',
-      one: '$count message turned away',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String msgCheckItemPairingFailed(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pairings did not complete',
-      one: '$count pairing did not complete',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String msgCheckItemUnreadable(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12696,14 +12680,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get msgCheckWhyRefusedNothing =>
-      'Not for this wallet, too large or damaged. Nothing to do.';
-
-  @override
-  String get msgCheckWhyPairingFailed =>
-      'It ran out of time or was not accepted. You can pair again.';
 
   @override
   String get msgCheckWhyUnreadableOpen =>
@@ -13525,11 +13501,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String noticeKeyCheckRefused(String name) {
-    return '$name is paired with new keys. The old keys could not be checked: there is one check a day, and it already ran.';
-  }
-
-  @override
   String noticeRelayDown(String name) {
     return 'Cannot reach $name’s Epicbox server.';
   }
@@ -13669,11 +13640,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqFileTitle => 'Invoice';
-
-  @override
-  String noticeOutboxStuck(String name) {
-    return 'Cannot reach $name yet. Retrying.';
-  }
 
   @override
   String noticeTooMany(String name) {
@@ -14309,11 +14275,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbSameNewPassword => 'Set a new password';
-
-  @override
-  String deskSetupMarkNotCleared(String reason) {
-    return 'Setup could not be marked as done: $reason. It may open again at the next start; Skip setup closes it.';
-  }
 
   @override
   String get deskOvRestoredImportTitle => 'Wallet restored';
@@ -15817,9 +15778,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskKitReachTorOff => 'The check needs Tor off.';
-
-  @override
   String get deskSetBackupServersTitle => 'Use the servers from this file?';
 
   @override
@@ -16510,13 +16468,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get payOnItsWay => 'On its way';
-
-  @override
-  String get payCloseNote =>
-      'You can close this. It shows under Activity until it is done.';
-
-  @override
   String payArrivalFrom(String amount, String name) {
     return '$amount from $name';
   }
@@ -16627,21 +16578,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskSendNothingLeaves =>
       'Nothing leaves until you press Send. After that it cannot be taken back.';
-
-  @override
-  String deskSendLiveTo(String name) {
-    return 'On its way to $name';
-  }
-
-  @override
-  String deskSendLiveAmountTo(String amount, String name) {
-    return '$amount EPIC to $name';
-  }
-
-  @override
-  String deskSendLiveAmount(String amount) {
-    return '$amount EPIC';
-  }
 
   @override
   String deskPayConfirmingComma(int count, int target) {
@@ -18610,11 +18546,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkChangedConfirmTitle => 'Check before paying';
 
   @override
-  String nsWaitingFor(String label) {
-    return 'Waiting for $label…';
-  }
-
-  @override
   String get nsCodeTitle => 'Check the code';
 
   @override
@@ -19015,29 +18946,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Made by a newer version of the app. Update to open this wallet.';
 
   @override
-  String get deskE1ModeClassicAddress =>
-      'Classic address. Turn off epic1 payments to pay it.';
-
-  @override
-  String get deskE1ModeClassicCode =>
-      'Classic code. Turn off epic1 payments to use it.';
-
-  @override
-  String get deskE1ModeClassicFile =>
-      'Classic file. Turn off epic1 payments to open it.';
-
-  @override
-  String get deskE1ModeEpic1Link =>
-      'epic1 link. Turn on epic1 payments to pay it.';
-
-  @override
-  String get deskE1ModeEpic1File =>
-      'epic1 file. Turn on epic1 payments to open it.';
-
-  @override
-  String get deskE1ClassicOnly => 'Classic only';
-
-  @override
   String get deskE1PaymentStopped => 'Payment stopped. Nothing was posted.';
 
   @override
@@ -19177,34 +19085,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskIpPostFailed => 'The answer did not go through. Try again.';
 
   @override
-  String get deskE1PhExperimental => 'Experimental';
-
-  @override
-  String get deskE1PhSwitch => 'epic1 payments';
-
-  @override
-  String get deskE1PhConfirmTitle => 'Use epic1 payments?';
-
-  @override
-  String get deskE1PhConfirmBody =>
-      'Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.';
-
-  @override
-  String get deskE1PhTurnOn => 'Turn on';
-
-  @override
-  String get deskE1PhAppliesNext => 'Applies at next unlock';
-
-  @override
-  String get deskE1PhLockNow => 'Lock now';
-
-  @override
-  String get deskE1PhSection => 'epic1';
-
-  @override
-  String get deskE1PhReceiving => 'Receiving';
-
-  @override
   String get deskE1PhPrinted => 'Printed links';
 
   @override
@@ -19263,9 +19143,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskE1PhAnyAmount => 'Any amount';
 
   @override
-  String get deskE1PhInPerson => 'In person';
-
-  @override
   String get deskE1PhSettings => 'Settings';
 
   @override
@@ -19277,13 +19154,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskE1PhField => 'epic1 link or contact';
-
-  @override
   String get deskE1PhPayInPerson => 'Pay in person';
-
-  @override
-  String get deskE1PhContacts => 'Contacts';
 
   @override
   String get deskE1PhUnknownTitle => 'Send through this server?';
@@ -19336,38 +19207,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskE1PhDone => 'Done';
 
   @override
-  String get deskE1PhClassicOnlyTip =>
-      'Turn off epic1 payments to pay this contact';
-
-  @override
-  String get deskE1SetGroup => 'epic1';
-
-  @override
-  String get deskE1SetSwitch => 'epic1 payments';
+  String get deskE1SetSwitch => 'epic1';
 
   @override
   String get deskE1SetInfo =>
-      'Payments go through epic1 only: epic1 links, in-person codes and contacts with epic1. Classic payments still arrive. Turn it off to pay other Epic wallets. Per wallet. Experimental: it can still change.';
+      'Pay and get paid with epic1 links, in-person codes and epic1 files. Receive has the link among its other ways. When off, none of them open. All wallets.';
 
   @override
-  String get deskE1SetSyn =>
-      'epic1, sealed, experimental, links, in person, codes';
-
-  @override
-  String get deskE1TurnOnTitle => 'Use epic1 payments?';
-
-  @override
-  String get deskE1TurnOnBody =>
-      'Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.';
-
-  @override
-  String get deskE1TurnOn => 'Turn on';
-
-  @override
-  String get deskE1AppliesNext => 'Applies at next unlock';
-
-  @override
-  String get deskE1LockNow => 'Lock now';
+  String get deskE1SetSyn => 'epic1, sealed, links, in person, codes';
 
   @override
   String get deskE1PrintedCodes => 'Printed links';
@@ -19490,16 +19337,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskE1CancelUnlock => 'Cancel and unlock';
 
   @override
-  String get deskE1Sent => 'Sent';
-
-  @override
   String get deskE1Cancelled => 'Payment cancelled';
 
   @override
   String get deskE1Done => 'Done';
-
-  @override
-  String get deskE1ClassicTip => 'Turn off epic1 payments to pay this contact';
 
   @override
   String get deskE1PayInPerson => 'Pay in person';
@@ -19516,22 +19357,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskImpFrom => 'From';
-
-  @override
-  String get deskE1TourPhSendText =>
-      'Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes first.';
-
-  @override
-  String get deskE1TourPhReceiveText =>
-      'This wallet’s epic1 link. Share it to get paid. Request in person is for a phone close by.';
-
-  @override
-  String get deskE1TourSendText =>
-      'Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes before anything leaves.';
-
-  @override
-  String get deskE1TourReceiveText =>
-      'This wallet\'s epic1 link: share it to get paid. Request in person is for a phone next to you.';
 
   @override
   String get deskE1Sealed => 'Sealed with epic1';
@@ -19667,16 +19492,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'other': 'via another method',
     });
     return '$_temp0';
-  }
-
-  @override
-  String deskSendLiveVia(String via) {
-    return 'On its way $via';
-  }
-
-  @override
-  String deskSendLiveAmountVia(String amount, String via) {
-    return '$amount EPIC $via';
   }
 
   @override
@@ -21003,10 +20818,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Blocks before a payment can be spent';
 
   @override
-  String get phoneSettingsEpic1Line =>
-      'Pay and be paid with epic1 links and in-person codes. Classic payments still arrive.';
-
-  @override
   String get phoneHelpSecStart => 'Getting started';
 
   @override
@@ -21429,10 +21240,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskE1ErrNotInPerson => 'Not a code this wallet can pay or check.';
 
   @override
-  String get deskE1ModeEpic1Code =>
-      'epic1 in-person code. Turn on epic1 payments to pay it.';
-
-  @override
   String get pairRefusesInvoices =>
       'This contact’s wallet does not pay invoices.';
 
@@ -21470,4 +21277,182 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskConJoinDone => 'Address book open';
+
+  @override
+  String deskHomeSendTo(String amount, String name) {
+    return 'Send $amount to $name';
+  }
+
+  @override
+  String deskHomeSendAmount(String amount) {
+    return 'Send $amount';
+  }
+
+  @override
+  String get deskHomeSendOnly => 'Send';
+
+  @override
+  String deskHomeRequestFrom(String amount, String name) {
+    return 'Request $amount from $name';
+  }
+
+  @override
+  String deskHomeRequestAmount(String amount) {
+    return 'Request $amount';
+  }
+
+  @override
+  String deskHomeRequestName(String name) {
+    return 'Request from $name';
+  }
+
+  @override
+  String get deskHomeRequestOnly => 'Request';
+
+  @override
+  String deskHomeMaxAmount(String amount) {
+    return '$amount (max)';
+  }
+
+  @override
+  String get deskHomeMaxWord => 'max';
+
+  @override
+  String get deskHomeOpenCode => 'Open this code in Send';
+
+  @override
+  String deskHomeNoMatch(String text) {
+    return 'No contact or address matches \'$text\'';
+  }
+
+  @override
+  String deskHomeOver(String spendable) {
+    return 'More than spendable ($spendable)';
+  }
+
+  @override
+  String deskHomeFee(String fee, String after) {
+    return 'Fee $fee · Balance after $after';
+  }
+
+  @override
+  String deskHomeMessage(String text) {
+    return 'Message: $text';
+  }
+
+  @override
+  String get deskHomeRequestsOff => 'Requests are off.';
+
+  @override
+  String deskHomeNotPayer(String name) {
+    return '$name has no paired wallet to ask. Request opens without a payer.';
+  }
+
+  @override
+  String get deskSysNoticeTitle => 'Payment received';
+
+  @override
+  String get deskSysNoticeOpen => 'Open';
+
+  @override
+  String get deskSetSystemNotices => 'System notifications';
+
+  @override
+  String get deskSetSynSystemNotices =>
+      'notifications, alerts, toast, banner, desktop notification, payment received, popup';
+
+  @override
+  String get deskE1PhSetLine => 'Links, in-person codes and files';
+
+  @override
+  String get deskE1PhOtherLine => 'An epic1 link, in person, or with a file';
+
+  @override
+  String get deskE1PaymentLink => 'Payment link';
+
+  @override
+  String get deskE1LinkNote => 'Note from the recipient';
+
+  @override
+  String get deskE1AmountFixed => 'Set by the recipient';
+
+  @override
+  String get deskPaySentTitle => 'Payment sent';
+
+  @override
+  String get deskPaySentBody =>
+      'It shows on Home and under Activity until it completes.';
+
+  @override
+  String get deskPaySentWaiting => 'Waiting for the recipient’s wallet';
+
+  @override
+  String get deskPaySentPosted => 'Posted to the network, waiting for a block';
+
+  @override
+  String deskPairDomainChecking(String domain) {
+    return 'Checking $domain…';
+  }
+
+  @override
+  String deskPairDomainVerifiedBody(String name, String domain) {
+    return '$domain confirms this is $name’s wallet. No words to compare.';
+  }
+
+  @override
+  String deskPairVerifiedByDomain(String domain) {
+    return 'Verified by $domain';
+  }
+
+  @override
+  String get deskBarPublicNode => 'Public node';
+
+  @override
+  String get deskNodeUsingPublic => 'Using public node';
+
+  @override
+  String deskNodeTipCatchingUp(String host) {
+    return 'Using $host · your node is catching up';
+  }
+
+  @override
+  String deskNodeTipNotSyncing(String host) {
+    return 'Using $host · your node is not syncing';
+  }
+
+  @override
+  String get deskNodeCatchingUp => 'your node is catching up';
+
+  @override
+  String deskNodeCatchingUpPct(String percent) {
+    return 'your node is catching up $percent';
+  }
+
+  @override
+  String get deskNodeCatchingUpNote =>
+      'Your node is catching up. The wallet moves back to it by itself once it is synced.';
+
+  @override
+  String deskNodeCatchingUpNotePct(String percent) {
+    return 'Your node is catching up $percent. The wallet moves back to it by itself once it is synced.';
+  }
+
+  @override
+  String get deskNodeNotSyncing => 'Your node is not syncing';
+
+  @override
+  String deskNodeNotSyncingNote(int minutes) {
+    return 'Your node is not syncing: no progress for $minutes min. A restart often gets it going again.';
+  }
+
+  @override
+  String deskSetLnodeNotSyncingText(int minutes) {
+    return 'No progress for $minutes min. A restart often gets it going again.';
+  }
+
+  @override
+  String get deskNodeRestart => 'Restart node';
+
+  @override
+  String get deskNodeMarkerNotSyncing => 'not syncing';
 }

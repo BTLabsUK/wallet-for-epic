@@ -42,6 +42,7 @@ class EPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.title,
+    this.titleTrailing,
     this.head,
     this.foot,
     this.padding,
@@ -52,6 +53,9 @@ class EPanel extends StatelessWidget {
 
   final Widget child;
   final String? title;
+
+  /// At the end of the [title]'s band (a logo).
+  final Widget? titleTrailing;
 
   /// In place of [title]: anything that fits a header band (tabs, a title and a close button).
   final Widget? head;
@@ -108,7 +112,11 @@ class EPanel extends StatelessWidget {
               constraints: BoxConstraints(minHeight: Ctl.header),
               alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-              child: head ?? Epic1Text(title!, style: context.ts.label),
+              child:
+                  head ??
+                  (titleTrailing == null
+                      ? Epic1Text(title!, style: context.ts.label)
+                      : Row(children: [Expanded(child: Epic1Text(title!, style: context.ts.label)), titleTrailing!])),
             ),
           body,
           if (foot != null)
@@ -957,7 +965,7 @@ double get setRowMinWords => 240.u;
 /// or a large interface scale); [stacked] always puts the control under the text (wide
 /// controls such as a combobox).
 class ESetRow extends StatelessWidget {
-  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.hintHelp, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.badge, this.anchor, this.advancedBy});
+  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.hintHelp, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.leadingWidget, this.badge, this.anchor, this.advancedBy});
 
   /// The row's id in the settings registry (`settings_registry.dart`): search jumps here.
   final String? anchor;
@@ -995,6 +1003,9 @@ class ESetRow extends StatelessWidget {
 
   /// A glyph before the words (a payment method's icon), 18 u, in the dim colour.
   final IconData? leading;
+
+  /// [leading] for a glyph that is no [IconData] (the epic1 blocks): the same 18 u slot.
+  final Widget? leadingWidget;
 
   /// A badge before [text] (a trust state, as the contact shows it).
   final Widget? badge;
@@ -1039,12 +1050,12 @@ class ESetRow extends StatelessWidget {
         ],
       ],
     );
-    final words = leading == null
+    final words = leading == null && leadingWidget == null
         ? text
         : Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(padding: EdgeInsets.only(top: 1.u), child: Icon(leading, size: 18.u, color: c.dim)),
+              Padding(padding: EdgeInsets.only(top: 1.u), child: leadingWidget ?? Icon(leading, size: 18.u, color: c.dim)),
               SizedBox(width: Sp.x3),
               Expanded(child: text),
             ],

@@ -1089,6 +1089,8 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     _session = session;
     _sessionRevision++;
+    // Nothing the user can do about it; the next unlock copies the records again.
+    if (session.storeOpen == core.StoreOpenOutcome.plainFallback) logWarn('wallet', 'session runs on the unencrypted records');
     session.heldOutputs = _deviceHeld;
     // What the wallet learned about keys silent since: dropped on every open.
     unawaited(
@@ -2378,9 +2380,9 @@ class LepicDeskWallet implements DeskWalletApi {
     final entries = _withDevices(raw);
     final contacts = await _open.contacts();
     // Any of a contact's addresses names it, as the address reads in a row (an onion with or
-    // without its http://).
+    // without its http://). Two contacts with one address: the first names it, as in Send's To.
     final names = {
-      for (final c in contacts)
+      for (final c in contacts.reversed)
         for (final a in c.addresses) parseRecipient(a).address: c.name,
     };
     // A payment through a pairing has no address: the contact it is attached to names it.
@@ -2640,6 +2642,7 @@ class LepicDeskWallet implements DeskWalletApi {
             latencyMs: r.status?.latencyMs,
             icon: r.status?.icon,
             listedAs: r.status?.operator,
+            epicmail: r.status?.epicmail ?? false,
           ),
       ];
       _boxesAt = DateTime.now();
@@ -4114,6 +4117,9 @@ class LepicDeskWallet implements DeskWalletApi {
             _epicboxHealth = ServiceHealth.down;
             _relayMaybeBlocked(e.reason ?? e.message);
           case core.ListenerEventKind.received || core.ListenerEventKind.finalized || core.ListenerEventKind.expired:
+            if (e.kind == core.ListenerEventKind.received && !_incoming.isClosed) {
+              _incoming.add(IncomingPayment(txId: e.txId, slateId: e.slateId, amount: e.amount?.toInt()));
+            }
             unawaited(_reload());
           case core.ListenerEventKind.stopped:
             _epicboxHealth = ServiceHealth.off;
@@ -5061,6 +5067,10 @@ class LepicDeskWallet implements DeskWalletApi {
   StreamSubscription<core.IssuerEvent>? _issuerSub;
   StreamSubscription<core.PairingEvent>? _pairingSub;
   final _invoiceNotices = StreamController<InvoiceNotice>.broadcast();
+  final _incoming = StreamController<IncomingPayment>.broadcast();
+
+  @override
+  Stream<IncomingPayment> incomingPayments() => _incoming.stream;
 
   /// How long invoices stay payable here (Settings › Invoices); kept per wallet in the
   /// wallet's saved data under [_invoiceExpiryKey] and read back when the invoices start.
@@ -5479,6 +5489,12 @@ class LepicDeskWallet implements DeskWalletApi {
   @override
   Future<InvoiceBook> checkInvoices() async {
     final session = _open;
+    // Epicbox off (switch, kill switch, Node only): nothing to collect or drain, not a failure.
+    if (NetGate.epicboxOff) {
+      _invoiceCheck = InvoiceCheck.ok;
+      _invoiceProblem = null;
+      return invoices();
+    }
     _invoiceCheck = InvoiceCheck.checking;
     try {
       await _collectInvoices(session);
@@ -5884,6 +5900,7 @@ class LepicDeskWallet implements DeskWalletApi {
     // screen), so after a lock the close never ended and closing waited its 40 s.
     unawaited(_changes.close());
     unawaited(_invoiceNotices.close());
+    unawaited(_incoming.close());
     step('done');
   }
 }

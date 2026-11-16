@@ -1319,10 +1319,6 @@
   "@homeNoticeDelayed": {
     "description": "Notice: the answer to a payment arrived but the node (the Epic Cash server the wallet reads the chain from) could not be reached; the wallet retries."
   },
-  "homeNoticeRelayProblem": "The Epicbox server reported a problem. Retrying.",
-  "@homeNoticeRelayProblem": {
-    "description": "Notice: the epicbox relay (a proper name; it carries payments) reported an error not tied to a payment."
-  },
   "homeNoticePaymentFailed": "A payment failed.",
   "@homeNoticePaymentFailed": {
     "description": "Notice: something went wrong with one payment."
@@ -16689,17 +16685,29 @@
       }
     }
   },
-  "noticeEventsMissed": "Some updates were missed. The lists were read again.",
-  "@noticeEventsMissed": {
-    "description": "Notice when the wallet's event stream dropped some events: payments and requests were read again from the wallet."
-  },
   "msgChecking": "Checking messages",
   "@msgChecking": {
     "description": "Status line while the wallet reads its messages (payments address and contacts) and the check takes a moment."
   },
-  "msgCheckFailed": "The last message check failed",
-  "@msgCheckFailed": {
-    "description": "Status line when the last check of the wallet's messages ended with an error."
+  "msgCheckFailedPayments": "Can't reach Epicbox · payments may wait",
+  "@msgCheckFailedPayments": {
+    "description": "Message check status headline: checks of the payments address on Epicbox kept failing (or a Retry failed), so payments sent to this wallet may wait until it is reached."
+  },
+  "msgCheckFailedContacts": "Can't reach contacts' mailboxes · messages may wait",
+  "@msgCheckFailedContacts": {
+    "description": "Message check status headline: checks of the paired contacts' mailboxes kept failing (or a Retry failed), so their messages may wait."
+  },
+  "msgCheckFailedWhatPayments": "Payments address on Epicbox",
+  "@msgCheckFailedWhatPayments": {
+    "description": "Message check details, a failure line: what could not be reached, the payments address on Epicbox. The error follows under it."
+  },
+  "msgCheckFailedWhatContacts": "Contacts' mailboxes",
+  "@msgCheckFailedWhatContacts": {
+    "description": "Message check details, a failure line: what could not be reached, the paired contacts' mailboxes. The error follows under it."
+  },
+  "msgCheckGroupFailed": "Not reached",
+  "@msgCheckGroupFailed": {
+    "description": "Message check details: small group heading over the checks that could not reach their server."
   },
   "msgCheckedJustNow": "Checked just now",
   "@msgCheckedJustNow": {
@@ -16813,26 +16821,6 @@
   "@msgCheckItemMore": {
     "description": "Detail of the last message check: a mailbox still had messages when the check stopped."
   },
-  "msgCheckItemRefused": "{count, plural, one{{count} message turned away} other{{count} messages turned away}}",
-  "@msgCheckItemRefused": {
-    "description": "Detail of the last message check: messages it refused or dropped.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "1"
-      }
-    }
-  },
-  "msgCheckItemPairingFailed": "{count, plural, one{{count} pairing did not complete} other{{count} pairings did not complete}}",
-  "@msgCheckItemPairingFailed": {
-    "description": "Detail of the last message check: pairings in progress that ended without pairing.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "1"
-      }
-    }
-  },
   "msgCheckItemUnreadable": "{count, plural, one{{count} message could not be read} other{{count} messages could not be read}}",
   "@msgCheckItemUnreadable": {
     "description": "Detail of the last message check: messages the wallet keeps on this device because it could not take them.",
@@ -16842,14 +16830,6 @@
         "example": "1"
       }
     }
-  },
-  "msgCheckWhyRefusedNothing": "Not for this wallet, too large or damaged. Nothing to do.",
-  "@msgCheckWhyRefusedNothing": {
-    "description": "Quiet line under msgCheckItemRefused: why messages were turned away, and that the user need not act."
-  },
-  "msgCheckWhyPairingFailed": "It ran out of time or was not accepted. You can pair again.",
-  "@msgCheckWhyPairingFailed": {
-    "description": "Quiet line under msgCheckItemPairingFailed: why a pairing ended unfinished and what the user can do."
   },
   "msgCheckWhyUnreadableOpen": "Kept on this device. Open it to try again or remove it.",
   "@msgCheckWhyUnreadableOpen": {
@@ -18176,16 +18156,6 @@
       }
     }
   },
-  "noticeKeyCheckRefused": "{name} is paired with new keys. The old keys could not be checked: there is one check a day, and it already ran.",
-  "@noticeKeyCheckRefused": {
-    "description": "Docked notice when a re-pair is added to a contact but LEPIC refuses the key check (RFC 0002 7.8: one check per slot a day); the new pairing is used.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Anna"
-      }
-    }
-  },
   "noticeRelayDown": "Cannot reach {name}’s Epicbox server.",
   "@noticeRelayDown": {
     "description": "Docked notice for HomeRelayUnreachable.",
@@ -18391,16 +18361,6 @@
   "reqFileTitle": "Invoice",
   "@reqFileTitle": {
     "description": "Title of the request file screen."
-  },
-  "noticeOutboxStuck": "Cannot reach {name} yet. Retrying.",
-  "@noticeOutboxStuck": {
-    "description": "Docked warning for OutboxStuck.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Anna"
-      }
-    }
   },
   "noticeTooMany": "{name} sent too many invoices.",
   "@noticeTooMany": {
@@ -19196,15 +19156,6 @@
   "deskOnbSameNewPassword": "Set a new password",
   "@deskOnbSameNewPassword": {
     "description": "Third button of the \"already here\" dialog; replaces that wallet's password with this phrase."
-  },
-  "deskSetupMarkNotCleared": "Setup could not be marked as done: {reason}. It may open again at the next start; Skip setup closes it.",
-  "@deskSetupMarkNotCleared": {
-    "description": "Toast after Skip or Save when neither the store nor the wallet folder could note that Setup was done; {reason} is the error without a trailing stop.",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
   },
   "deskOvRestoredImportTitle": "Wallet restored",
   "@deskOvRestoredImportTitle": {
@@ -21312,10 +21263,6 @@
       }
     }
   },
-  "deskKitReachTorOff": "The check needs Tor off.",
-  "@deskKitReachTorOff": {
-    "description": "Notice in the Link · HTTP guide when the status server cannot check the port over Tor. Short, impersonal."
-  },
   "deskSetBackupServersTitle": "Use the servers from this file?",
   "@deskSetBackupServersTitle": {
     "description": "Settings > Backup, after importing a wallet data backup on a computer with other wallets: dialog title when the file's server lists differ from this computer's."
@@ -22267,14 +22214,6 @@
       }
     }
   },
-  "payOnItsWay": "On its way",
-  "@payOnItsWay": {
-    "description": "Level 1 Send: heading of the screen shown once a payment is out."
-  },
-  "payCloseNote": "You can close this. It shows under Activity until it is done.",
-  "@payCloseNote": {
-    "description": "Level 1 Send: under On its way."
-  },
   "payArrivalFrom": "{amount} from {name}",
   "@payArrivalFrom": {
     "description": "Level 1 Receive: arrival card title, a payment coming in.",
@@ -22450,40 +22389,6 @@
   "deskSendNothingLeaves": "Nothing leaves until you press Send. After that it cannot be taken back.",
   "@deskSendNothingLeaves": {
     "description": "Line under the Send button on Send at the Shallow level, and under the title of the password dialog that follows."
-  },
-  "deskSendLiveTo": "On its way to {name}",
-  "@deskSendLiveTo": {
-    "description": "Heading of Send after a payment went out, at every level. {name} is the contact's name.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Alice"
-      }
-    }
-  },
-  "deskSendLiveAmountTo": "{amount} EPIC to {name}",
-  "@deskSendLiveAmountTo": {
-    "description": "Line under the heading of Send after a payment went out. {amount} is the amount, {name} the contact's name.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5000"
-      },
-      "name": {
-        "type": "String",
-        "example": "Alice"
-      }
-    }
-  },
-  "deskSendLiveAmount": "{amount} EPIC",
-  "@deskSendLiveAmount": {
-    "description": "Line under the heading of Send after a payment went out, when the recipient has no name. {amount} is the amount.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5000"
-      }
-    }
   },
   "deskPayConfirmingComma": "Confirming, {count} of {target}",
   "@deskPayConfirmingComma": {
@@ -25205,15 +25110,6 @@
   "@linkChangedConfirmTitle": {
     "description": "Title of the extra confirm before sending to a listing that changed wallet."
   },
-  "nsWaitingFor": "Waiting for {label}…",
-  "@nsWaitingFor": {
-    "description": "Static line on the Check step while a name service’s message is awaited (no spinner). {label} is the name the pairing shows.",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
   "nsCodeTitle": "Check the code",
   "@nsCodeTitle": {
     "description": "Title of the step that replaces Check the words for a name service pairing."
@@ -25795,30 +25691,6 @@
   "@deskE1ErrWalletTooNew": {
     "description": "The wallet's data was written by a newer app version."
   },
-  "deskE1ModeClassicAddress": "Classic address. Turn off epic1 payments to pay it.",
-  "@deskE1ModeClassicAddress": {
-    "description": "epic1 payments are on and the user entered a classic wallet address. 'epic1 payments' is the setting's name."
-  },
-  "deskE1ModeClassicCode": "Classic code. Turn off epic1 payments to use it.",
-  "@deskE1ModeClassicCode": {
-    "description": "epic1 payments are on and the user scanned a classic payment code."
-  },
-  "deskE1ModeClassicFile": "Classic file. Turn off epic1 payments to open it.",
-  "@deskE1ModeClassicFile": {
-    "description": "epic1 payments are on and the user opened a classic payment file."
-  },
-  "deskE1ModeEpic1Link": "epic1 link. Turn on epic1 payments to pay it.",
-  "@deskE1ModeEpic1Link": {
-    "description": "epic1 payments are off and the user entered an epic1 payment link."
-  },
-  "deskE1ModeEpic1File": "epic1 file. Turn on epic1 payments to open it.",
-  "@deskE1ModeEpic1File": {
-    "description": "epic1 payments are off and the user opened an epic1 payment file."
-  },
-  "deskE1ClassicOnly": "Classic only",
-  "@deskE1ClassicOnly": {
-    "description": "Badge on a contact that cannot receive epic1 payments, only classic ones."
-  },
   "deskE1PaymentStopped": "Payment stopped. Nothing was posted.",
   "@deskE1PaymentStopped": {
     "description": "The user stopped a payment before it was sent to the network."
@@ -26004,42 +25876,6 @@
   "@deskIpPostFailed": {
     "description": "The answer could not be posted to the server; the user can retry."
   },
-  "deskE1PhExperimental": "Experimental",
-  "@deskE1PhExperimental": {
-    "description": "Settings › Transactions: header of the last section, for features that can still change."
-  },
-  "deskE1PhSwitch": "epic1 payments",
-  "@deskE1PhSwitch": {
-    "description": "Settings switch that turns on the epic1 payment format. \"epic1\" is a name; keep it as is."
-  },
-  "deskE1PhConfirmTitle": "Use epic1 payments?",
-  "@deskE1PhConfirmTitle": {
-    "description": "Title of the dialog shown when turning on epic1 payments."
-  },
-  "deskE1PhConfirmBody": "Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.",
-  "@deskE1PhConfirmBody": {
-    "description": "Body of the dialog shown when turning on epic1 payments."
-  },
-  "deskE1PhTurnOn": "Turn on",
-  "@deskE1PhTurnOn": {
-    "description": "Confirm button of the \"Use epic1 payments?\" dialog."
-  },
-  "deskE1PhAppliesNext": "Applies at next unlock",
-  "@deskE1PhAppliesNext": {
-    "description": "Under the epic1 payments switch while the stored setting differs from the one in use."
-  },
-  "deskE1PhLockNow": "Lock now",
-  "@deskE1PhLockNow": {
-    "description": "Button that locks the wallet so the epic1 setting applies at the next unlock."
-  },
-  "deskE1PhSection": "epic1",
-  "@deskE1PhSection": {
-    "description": "Settings › Transactions: header of the epic1 section. A name; keep it as is."
-  },
-  "deskE1PhReceiving": "Receiving",
-  "@deskE1PhReceiving": {
-    "description": "Settings › Transactions in epic1 mode: header above Confirmations."
-  },
   "deskE1PhPrinted": "Printed links",
   "@deskE1PhPrinted": {
     "description": "Settings row: the payment link codes made for printing."
@@ -26132,10 +25968,6 @@
   "@deskE1PhAnyAmount": {
     "description": "Button that goes back to a link without a set amount."
   },
-  "deskE1PhInPerson": "In person",
-  "@deskE1PhInPerson": {
-    "description": "Receive: a payment from a phone next to this one."
-  },
   "deskE1PhSettings": "Settings",
   "@deskE1PhSettings": {
     "description": "Button that opens Settings › Transactions."
@@ -26153,17 +25985,9 @@
       }
     }
   },
-  "deskE1PhField": "epic1 link or contact",
-  "@deskE1PhField": {
-    "description": "Send: label of the one recipient field in epic1 mode."
-  },
   "deskE1PhPayInPerson": "Pay in person",
   "@deskE1PhPayInPerson": {
     "description": "Send: button under the field that pays a phone next to this one."
-  },
-  "deskE1PhContacts": "Contacts",
-  "@deskE1PhContacts": {
-    "description": "Tooltip of the button that picks a contact."
   },
   "deskE1PhUnknownTitle": "Send through this server?",
   "@deskE1PhUnknownTitle": {
@@ -26235,45 +26059,17 @@
   "@deskE1PhDone": {
     "description": "Button that closes the finished send."
   },
-  "deskE1PhClassicOnlyTip": "Turn off epic1 payments to pay this contact",
-  "@deskE1PhClassicOnlyTip": {
-    "description": "Tooltip on a contact that only takes classic payments."
-  },
-  "deskE1SetGroup": "epic1",
-  "@deskE1SetGroup": {
-    "description": "Settings › Transactions: title of the section for epic1 payments (a payment format name, kept lowercase)."
-  },
-  "deskE1SetSwitch": "epic1 payments",
+  "deskE1SetSwitch": "epic1",
   "@deskE1SetSwitch": {
-    "description": "Settings › Transactions › Experimental: the switch that turns epic1 payments on for this wallet."
+    "description": "Settings › Payments: the name of the epic1 payment method, on the row with its switch and in the line that says a method is off (a payment format name, kept lowercase)."
   },
-  "deskE1SetInfo": "Payments go through epic1 only: epic1 links, in-person codes and contacts with epic1. Classic payments still arrive. Turn it off to pay other Epic wallets. Per wallet. Experimental: it can still change.",
+  "deskE1SetInfo": "Pay and get paid with epic1 links, in-person codes and epic1 files. Receive has the link among its other ways. When off, none of them open. All wallets.",
   "@deskE1SetInfo": {
-    "description": "The ⓘ text of the epic1 payments switch."
+    "description": "The ⓘ text of the epic1 payment method in Settings › Payments."
   },
-  "deskE1SetSyn": "epic1, sealed, experimental, links, in person, codes",
+  "deskE1SetSyn": "epic1, sealed, links, in person, codes",
   "@deskE1SetSyn": {
-    "description": "Settings search: other words that find the epic1 payments switch, comma-separated."
-  },
-  "deskE1TurnOnTitle": "Use epic1 payments?",
-  "@deskE1TurnOnTitle": {
-    "description": "Confirm dialog title when turning epic1 payments on."
-  },
-  "deskE1TurnOnBody": "Payments then go only to wallets with epic1. Classic payments still arrive. Turn it off to pay any other Epic wallet.",
-  "@deskE1TurnOnBody": {
-    "description": "Confirm dialog body when turning epic1 payments on."
-  },
-  "deskE1TurnOn": "Turn on",
-  "@deskE1TurnOn": {
-    "description": "Confirm button that turns epic1 payments on."
-  },
-  "deskE1AppliesNext": "Applies at next unlock",
-  "@deskE1AppliesNext": {
-    "description": "Under the epic1 payments switch: the change takes effect after the wallet is locked and unlocked."
-  },
-  "deskE1LockNow": "Lock now",
-  "@deskE1LockNow": {
-    "description": "Button that locks the wallet now so a changed setting applies at the next unlock."
+    "description": "Settings search: other words that find the epic1 payment method, comma-separated."
   },
   "deskE1PrintedCodes": "Printed links",
   "@deskE1PrintedCodes": {
@@ -26450,10 +26246,6 @@
   "@deskE1CancelUnlock": {
     "description": "Send (epic1 mode): cancels the payment and frees the coins it held."
   },
-  "deskE1Sent": "Sent",
-  "@deskE1Sent": {
-    "description": "Send (epic1 mode): the payment is done."
-  },
   "deskE1Cancelled": "Payment cancelled",
   "@deskE1Cancelled": {
     "description": "Send (epic1 mode): the payment was cancelled."
@@ -26461,10 +26253,6 @@
   "deskE1Done": "Done",
   "@deskE1Done": {
     "description": "Send (epic1 mode): closes the result."
-  },
-  "deskE1ClassicTip": "Turn off epic1 payments to pay this contact",
-  "@deskE1ClassicTip": {
-    "description": "Tooltip on a contact without epic1 in epic1 mode."
   },
   "deskE1PayInPerson": "Pay in person",
   "@deskE1PayInPerson": {
@@ -26485,22 +26273,6 @@
   "deskImpFrom": "From",
   "@deskImpFrom": {
     "description": "Receive a file › result: label before the sender (a paired contact's name, or Unknown sender for a plain file)."
-  },
-  "deskE1TourPhSendText": "Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes first.",
-  "@deskE1TourPhSendText": {
-    "description": "Phone tour, Send step, in epic1 mode: one field for an epic1 link or a contact, and the Pay in person button. Names the button 'Pay in person' as on the screen."
-  },
-  "deskE1TourPhReceiveText": "This wallet’s epic1 link. Share it to get paid. Request in person is for a phone close by.",
-  "@deskE1TourPhReceiveText": {
-    "description": "Phone tour, Receive step, in epic1 mode: the epic1 link card and the Request in person button below it. Names the button 'Request in person' as on the screen."
-  },
-  "deskE1TourSendText": "Paste an epic1 link or pick a contact. Pay in person is for a phone next to you. A review comes before anything leaves.",
-  "@deskE1TourSendText": {
-    "description": "Desktop tour, Send step, in epic1 mode: the epic1 link field and the Pay in person button."
-  },
-  "deskE1TourReceiveText": "This wallet's epic1 link: share it to get paid. Request in person is for a phone next to you.",
-  "@deskE1TourReceiveText": {
-    "description": "Desktop tour, Receive step, in epic1 mode: the epic1 link card and the In person panel."
   },
   "deskE1Sealed": "Sealed with epic1",
   "@deskE1Sealed": {
@@ -26713,30 +26485,6 @@
   "@txViaPhrase": {
     "description": "How a payment with no contact name or address travels, for a sentence like 'Sending {via}': via file, via epic1 link, in person, via Epicbox, via HTTP, via Tor, via QR.",
     "placeholders": {
-      "via": {
-        "type": "String",
-        "example": "via file"
-      }
-    }
-  },
-  "deskSendLiveVia": "On its way {via}",
-  "@deskSendLiveVia": {
-    "description": "Send result title (Deep end) when the payment has no contact name; via is how it travels, e.g. 'via file'.",
-    "placeholders": {
-      "via": {
-        "type": "String",
-        "example": "via file"
-      }
-    }
-  },
-  "deskSendLiveAmountVia": "{amount} EPIC {via}",
-  "@deskSendLiveAmountVia": {
-    "description": "Send result line when the payment has no contact name; via is how it travels, e.g. 'via file'.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "10 EPIC"
-      },
       "via": {
         "type": "String",
         "example": "via file"
@@ -28525,7 +28273,6 @@
   "@phoneSettingsConfirmationsLine": {
     "description": "Line under the Confirmations stepper."
   },
-  "phoneSettingsEpic1Line": "Pay and be paid with epic1 links and in-person codes. Classic payments still arrive.",
   "phoneHelpSecStart": "Getting started",
   "phoneHelpSecHow": "How payments work",
   "phoneHelpSecNetwork": "Networks and privacy",
@@ -29122,10 +28869,6 @@
   "@deskE1ErrNotInPerson": {
     "description": "A scanned animated code is neither an in-person code this wallet can pay nor an answer to one of its own codes (altered, or meant for another device)."
   },
-  "deskE1ModeEpic1Code": "epic1 in-person code. Turn on epic1 payments to pay it.",
-  "@deskE1ModeEpic1Code": {
-    "description": "epic1 payments are off and the user scanned an epic1 in-person payment code. 'epic1 payments' is the setting's name."
-  },
   "pairRefusesInvoices": "This contact’s wallet does not pay invoices.",
   "@pairRefusesInvoices": {
     "description": "Invoice to a contact refused: the contact's card says its wallet does not pay invoices. No name known."
@@ -29174,5 +28917,317 @@
   "deskConJoinDone": "Address book open",
   "@deskConJoinDone": {
     "description": "Toast after the address book was opened with another wallet's password."
+  },
+  "deskHomeSendTo": "Send {amount} to {name}",
+  "@deskHomeSendTo": {
+    "description": "Preview line under Home's field: what Enter opens. The amount reads like '5 EPIC'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      },
+      "name": {
+        "type": "String",
+        "example": "BT Labs"
+      }
+    }
+  },
+  "deskHomeSendAmount": "Send {amount}",
+  "@deskHomeSendAmount": {
+    "description": "Preview line under Home's field: Send opens with this amount, the recipient still to pick.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      }
+    }
+  },
+  "deskHomeSendOnly": "Send",
+  "@deskHomeSendOnly": {
+    "description": "Preview line under Home's field when only the word Send is typed."
+  },
+  "deskHomeRequestFrom": "Request {amount} from {name}",
+  "@deskHomeRequestFrom": {
+    "description": "Preview line under Home's field: Request opens with this amount for this contact.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      },
+      "name": {
+        "type": "String",
+        "example": "BT Labs"
+      }
+    }
+  },
+  "deskHomeRequestAmount": "Request {amount}",
+  "@deskHomeRequestAmount": {
+    "description": "Preview line under Home's field: Request opens with this amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      }
+    }
+  },
+  "deskHomeRequestName": "Request from {name}",
+  "@deskHomeRequestName": {
+    "description": "Preview line under Home's field: Request opens for this contact, no amount yet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "BT Labs"
+      }
+    }
+  },
+  "deskHomeRequestOnly": "Request",
+  "@deskHomeRequestOnly": {
+    "description": "Preview line under Home's field when only the word Request is typed."
+  },
+  "deskHomeMaxAmount": "{amount} (max)",
+  "@deskHomeMaxAmount": {
+    "description": "An amount that is everything spendable, minus the fee, in Home's preview line.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "99.9925 EPIC"
+      }
+    }
+  },
+  "deskHomeMaxWord": "max",
+  "@deskHomeMaxWord": {
+    "description": "Home's preview line: the amount is everything spendable, still being worked out."
+  },
+  "deskHomeOpenCode": "Open this code in Send",
+  "@deskHomeOpenCode": {
+    "description": "Preview line under Home's field for a pasted payment code, link or slate."
+  },
+  "deskHomeNoMatch": "No contact or address matches '{text}'",
+  "@deskHomeNoMatch": {
+    "description": "Line under Home's field when the typing names nothing. The typed text is in quotes.",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "xyz"
+      }
+    }
+  },
+  "deskHomeOver": "More than spendable ({spendable})",
+  "@deskHomeOver": {
+    "description": "Line under Home's field: the amount is over what can be spent. Enter does nothing.",
+    "placeholders": {
+      "spendable": {
+        "type": "String",
+        "example": "100 EPIC"
+      }
+    }
+  },
+  "deskHomeFee": "Fee {fee} · Balance after {after}",
+  "@deskHomeFee": {
+    "description": "Line under Home's field: the network fee of the send and the balance left after it.",
+    "placeholders": {
+      "fee": {
+        "type": "String",
+        "example": "0.0075 EPIC"
+      },
+      "after": {
+        "type": "String",
+        "example": "94.9925 EPIC"
+      }
+    }
+  },
+  "deskHomeMessage": "Message: {text}",
+  "@deskHomeMessage": {
+    "description": "Line under Home's field: the text after 'for' goes into the message.",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "concert tickets"
+      }
+    }
+  },
+  "deskHomeRequestsOff": "Requests are off.",
+  "@deskHomeRequestsOff": {
+    "description": "Line under Home's field: a request was typed while requests are switched off."
+  },
+  "deskHomeNotPayer": "{name} has no paired wallet to ask. Request opens without a payer.",
+  "@deskHomeNotPayer": {
+    "description": "Line under Home's field: the contact cannot be sent a request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "deskSysNoticeTitle": "Payment received",
+  "@deskSysNoticeTitle": {
+    "description": "Title of the operating system's notification when a payment arrives while the wallet window is not in front. The body is the same sentence as the in-app notice."
+  },
+  "deskSysNoticeOpen": "Open",
+  "@deskSysNoticeOpen": {
+    "description": "Label of the default action of the Linux notification (clicking it opens the wallet and the payment)."
+  },
+  "deskSetSystemNotices": "System notifications",
+  "@deskSetSystemNotices": {
+    "description": "Settings row (Appearance): a switch for showing an arriving payment as the system's notification while the wallet window is not in front."
+  },
+  "deskSetSynSystemNotices": "notifications, alerts, toast, banner, desktop notification, payment received, popup",
+  "@deskSetSynSystemNotices": {
+    "description": "Settings search: other words that find the “System notifications” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
+  "deskE1PhSetLine": "Links, in-person codes and files",
+  "@deskE1PhSetLine": {
+    "description": "Phone Settings › Payments: the one line under the epic1 payment method, what it pays with (no full stop, like the other methods' lines)."
+  },
+  "deskE1PhOtherLine": "An epic1 link, in person, or with a file",
+  "@deskE1PhOtherLine": {
+    "description": "Phone Receive: the line under the Other ways to receive row while epic1 is on (the same line as without it, with the epic1 link named first)."
+  },
+  "deskE1PaymentLink": "Payment link",
+  "@deskE1PaymentLink": {
+    "description": "Send (epic1 mode): under the recipient's address once an epic1 link was read, and the method's name in the Payment sent modal."
+  },
+  "deskE1LinkNote": "Note from the recipient",
+  "@deskE1LinkNote": {
+    "description": "Send (epic1 mode): small label over the note the recipient wrote into the payment link."
+  },
+  "deskE1AmountFixed": "Set by the recipient",
+  "@deskE1AmountFixed": {
+    "description": "Send (epic1 mode): badge beside an amount the payment link fixes; it cannot be changed."
+  },
+  "deskPaySentTitle": "Payment sent",
+  "@deskPaySentTitle": {
+    "description": "Title of the modal after a payment went out, and of the toast when the payment was answered after the modal was closed."
+  },
+  "deskPaySentBody": "It shows on Home and under Activity until it completes.",
+  "@deskPaySentBody": {
+    "description": "Sentence under the title of the Payment sent modal. Home and Activity are screens of the app."
+  },
+  "deskPaySentWaiting": "Waiting for the recipient’s wallet",
+  "@deskPaySentWaiting": {
+    "description": "Status line of the Payment sent modal: the payment waits for the other wallet's answer, and no contact names it."
+  },
+  "deskPaySentPosted": "Posted to the network, waiting for a block",
+  "@deskPaySentPosted": {
+    "description": "Status line of the Payment sent modal: both wallets signed, the network has the payment, no block holds it yet. No full stop."
+  },
+  "deskPairDomainChecking": "Checking {domain}…",
+  "@deskPairDomainChecking": {
+    "description": "Pairing window, desktop and phone: a muted line under the four words while the wallet checks the domain the new contact claims. If the domain proves the contact's key, the window turns Verified. {domain} is the domain, e.g. shop.example.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskPairDomainVerifiedBody": "{domain} confirms this is {name}’s wallet. No words to compare.",
+  "@deskPairDomainVerifiedBody": {
+    "description": "Pairing window: the line under the Verified title when the contact's domain proved its wallet, so the four words were not needed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskPairVerifiedByDomain": "Verified by {domain}",
+  "@deskPairVerifiedByDomain": {
+    "description": "Contact page, desktop and phone, and the invoice review: how a Verified contact was verified when its domain proved its key and the four words were not compared. {domain} is the domain, e.g. shop.example.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBarPublicNode": "Public node",
+  "@deskBarPublicNode": {
+    "description": "Status bar, node part: the wallet reads the chain through a public node while the user's own node on this computer catches up. Very short; a percent may follow."
+  },
+  "deskNodeUsingPublic": "Using public node",
+  "@deskNodeUsingPublic": {
+    "description": "Status bar title and node popover badge: the wallet reads the chain through a public node meanwhile (the node's address follows on its own line)."
+  },
+  "deskNodeTipCatchingUp": "Using {host} · your node is catching up",
+  "@deskNodeTipCatchingUp": {
+    "description": "Tooltip of the status bar's node part: the public node in use, and the user's own node on this computer is still syncing.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "node.example.org"
+      }
+    }
+  },
+  "deskNodeTipNotSyncing": "Using {host} · your node is not syncing",
+  "@deskNodeTipNotSyncing": {
+    "description": "Tooltip of the status bar's node part: the public node in use, and the user's own node has made no progress for a long while.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "node.example.org"
+      }
+    }
+  },
+  "deskNodeCatchingUp": "your node is catching up",
+  "@deskNodeCatchingUp": {
+    "description": "Status bar, after 'Using public node ·': the user's own node is still syncing. Lower case: it follows a dot."
+  },
+  "deskNodeCatchingUpPct": "your node is catching up {percent}",
+  "@deskNodeCatchingUpPct": {
+    "description": "Status bar, after 'Using public node ·': the user's own node is still syncing, with its progress (\"29%\"). Lower case: it follows a dot.",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "example": "29%"
+      }
+    }
+  },
+  "deskNodeCatchingUpNote": "Your node is catching up. The wallet moves back to it by itself once it is synced.",
+  "@deskNodeCatchingUpNote": {
+    "description": "Node popover note while a public node stands in for the user's own node that is still syncing."
+  },
+  "deskNodeCatchingUpNotePct": "Your node is catching up {percent}. The wallet moves back to it by itself once it is synced.",
+  "@deskNodeCatchingUpNotePct": {
+    "description": "Node popover note while a public node stands in for the user's own node that is still syncing, with its progress (\"29%\").",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "example": "29%"
+      }
+    }
+  },
+  "deskNodeNotSyncing": "Your node is not syncing",
+  "@deskNodeNotSyncing": {
+    "description": "Status bar and node popover: the user's own node has made no progress for a long while; a Restart node action follows."
+  },
+  "deskNodeNotSyncingNote": "Your node is not syncing: no progress for {minutes} min. A restart often gets it going again.",
+  "@deskNodeNotSyncingNote": {
+    "description": "Node popover note and tooltip line: the user's own node has not moved for this many minutes; a Restart node button follows.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "15"
+      }
+    }
+  },
+  "deskSetLnodeNotSyncingText": "No progress for {minutes} min. A restart often gets it going again.",
+  "@deskSetLnodeNotSyncingText": {
+    "description": "Settings, Local node: text of the 'Your node is not syncing' notice, under the title; minutes without progress, then the restart hint.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "15"
+      }
+    }
+  },
+  "deskNodeRestart": "Restart node",
+  "@deskNodeRestart": {
+    "description": "Button and status bar action: restarts the user's own node on this computer."
+  },
+  "deskNodeMarkerNotSyncing": "not syncing",
+  "@deskNodeMarkerNotSyncing": {
+    "description": "Status bar, after 'Public node': the user's own node makes no progress. Very short, lower case."
   }
 }
